@@ -105,7 +105,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -113,6 +113,22 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `8a52edcd` (branch `agent/cc-schema-apply`, on `origin/main` `84b3ba56`; live `version.txt` = `84b3ba56`), 2026-11-28 ~20:45 UTC. No database write. State folder `S=/srv/critter-ai/agent-state/missions/cc-schema-apply`; query files and outputs in `$S/queries/` [NN].
+
+- Install: `node_modules` present, `npm ls --depth=0` clean. Migrate: n/a (no migration history; `db/schema.sql` is never run).
+- `npm run typecheck`: pass. `npm run lint`: exit 0. `npm test`: 186/186 pass.
+- `npm run e2e:fresh` against the dev copy (the brief's guarded subshell, `current_database() = phaser_june_dev`): **1563/1563** checks pass, seed 7. Artifact `$S/e2e-baseline/` (`report.json`, screenshots, `run.log`). Every later e2e must reach 1563.
+- `bash deploy/check.sh`: pass. API snapshots: `$S/places-baseline.json` (`/api/places/`, `jq -S .`, sha256 `e724c6b6…`), `$S/pool-lengths-baseline.json` (`{"species":76,"clues":3653,"facts":491}`).
+- **[01] live / [02] dev `schema-check.sql`** (origin/main's file plus a database guard; `-qAt`): 372 / 371 lines, both exit 0. Diff = only the drift `docs/DATABASE_SCHEMA.md` lists: owners (`critter_dev` on the copy: 2 schemas, 16 relations) and the database grants (live `PUBLIC TEMPORARY` + `critter_app CONNECT`; copy `PUBLIC CONNECT,TEMPORARY`).
+- **[03] live / [04] dev inventory** (read only):
+  - `datacl`: `phaser_june` `{=T/postgres,postgres=CTc/postgres,critter_app=c/postgres}`; `phaser_june_dev` NULL (default: `=Tc/critter_dev,critter_dev=CTc/critter_dev`), so PUBLIC can connect to the copy today.
+  - Roles (non-`pg_`): `critter_app` (login, `statement_timeout=15s`), `critter_dev` (login, `60s`), `postgres` (super). No `critter_reader`.
+  - Grants: PUBLIC: CONNECT/TEMPORARY on 5 databases' defaults, EXECUTE on 824 functions, SELECT on `spatial_ref_sys` + 4 extension views, USAGE on `public`. `critter_app`: CONNECT `phaser_june`, USAGE `public`, SELECT on `species`, `species_deduction_clues`, `species_facts`, `content_sources`, both matviews (same in the copy, copied by its refresh). `critter_dev`: owner on the copy (CONNECT/CREATE/TEMPORARY, all on 48 relations, 4 schemas).
+  - Extensions (both): `pg_stat_statements 1.11`, `pgcrypto 1.3`, `plpgsql 1.0`, `postgis 3.5.2`, `uuid-ossp 1.1`. Large objects: 0.
+  - Indexes (both): 26 in the three schemas, the 4 redundant ones among them.
+  - Rows (both): 76 species, 3653 clues, 491 facts.
+- **Each proposal's pre-checks, read as booleans** ([03] live, [04] dev: identical): P01 copy exists t, role absent t, `dev_public_connect_before` t; P02 redundant 4 of 4, covering unique valid 2 of 2; P03 columns 3 of 3, dependents 0; P04 extensions 2 of 2 (46 members), outside dependents 0; P05 `critter_app` TEMPORARY t (via PUBLIC), `postgres` t. **Live matches every draft's expectation**: no Decision rule triggered.
 
 ## Architecture
 
@@ -134,5 +150,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-11-28 20:58 UTC · Baseline: typecheck, lint, test 186/186, e2e (dev copy) 1563/1563, check.sh pass; read-only queries [01]-[04] live and dev, API snapshots saved; every proposal's pre-checks hold on both databases.
 
 ## Summary
