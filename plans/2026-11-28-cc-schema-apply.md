@@ -823,7 +823,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
   - Then `state.sql` reads not applied on the copy, `$S/live-check.sh p0N-dev-rb` passes, and `$S/e2e.sh p0N-rb` prints `1563/1563`.
   - Record: line 1 reads "copy: applied <UTC>, rolled back <UTC>; live: not applied (<why>)". Then the Write record and the Log.
 
-- [ ] S12 · **Repo SQL, DEPLOY and the access doc** (U6 and U8, which the Units allow to merge). No database touched.
+- [x] S12 · **Repo SQL, DEPLOY and the access doc** (U6 and U8, which the Units allow to merge). No database touched.
   - If `origin/main` has moved and touches a file below, rebase first (Units).
   - `<D>` is each proposal's live date, from its line 1. Edit only for what is applied on live: a proposal not applied keeps its lines, and P03 rolled back on both moves its columns last (finding 11).
   - The edits come from the Data model's "Repo edits":
@@ -979,6 +979,7 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 · Steps: one proposal's writes per session (S1–S15), so U1 splits into S3 (P01 + login) and S4 (P05), U5 into S8–S10: 5 live dumps instead of AD4's 2. Order and commands unchanged; smaller sessions keep each write, its checks and its rollback inside one session's time budget.
 - 2026-11-28 · S2: `reader-check.sh` step 1 reads the count and P05's state through `$S/db.sh live` rather than a bare `env -u DATABASE_URL ./scripts/db`: same route, plus the toolkit's pair check and off-peak guard (DRY). `reader-grants.sql` opens with `role_exists`, so a missing role stops at a check of its own rather than at `::regrole`. The `reader-login.mjs` failure-mode tests are kept as `$S/p01-finish/reader-login-tests.sh` (a copy of the helper pointed at a fake `scripts/db` in `/tmp`, so no test can reach a database), repeatable for a later rotation.
 - 2026-11-28 · S10 tally: P02, P03, P04 applied on live and the copy (state [50] live, [52] copy); no lock timeouts in S8–S10, so no deferred attempts. S11 has nothing listed: "none needed".
+- 2026-11-28 · S12: `docs/DATABASE_ACCESS.md` gains a `### The dev copy` heading after the new reader subsection, so the copy's paragraphs and its Runbook don't read as part of `critter_reader`'s; its opening says "This part" instead of "The rest of this section". All five proposals are applied on live, so every edit used `<D>` = 2026-11-28 and none was skipped.
 
 ## Log
 
@@ -999,5 +1000,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 23:31 UTC · S9 (from `3da49ff8`, origin/main `84b3ba56`): state [42] live `p03 3`, [43] copy `p03 0`; nothing else running; dump `phaser_june-2026-11-28T233007Z.dump` (121.8 MB, in `daily/`). P03 live exit 0, committed 23:30:27Z, every check 1, both pool queries plan [44]; state [45] `p03 0`; `live-check.sh p03` OK [46] (API unchanged, so the app's prepared statements re-planned). P03 line 1 live clause.
 - 2026-11-28 23:33 UTC · S10 (from `69fdc61f`, origin/main `84b3ba56`): state [47] live `p04 2`, [48] copy `p04 0`; nothing else running; dump `phaser_june-2026-11-28T233149Z.dump` (121.8 MB, in `daily/`). P04 live exit 0, committed 23:32:10Z, every check 1, `pg_stat_statements`, `plpgsql`, `postgis` remain [49]; state [50] `p04 0`; `live-check.sh p04` OK [51]. No deferred attempts. Tally: live [50] and copy [52] both read every proposal applied. P04 line 1 live clause.
 - 2026-11-28 23:36 UTC · S11 (from `1c13919d`, origin/main `84b3ba56`): none needed; S10 listed no proposal unapplied on live ([50] live, [52] copy all applied). No DB touched.
+- 2026-11-28 23:45 UTC · S12 (from `974af4a9`, origin/main `84b3ba56`): no DB touched. Edited `db/schema.sql` (header, 3 columns, 4 indexes, clue-index comment, DO block re-grants views to `critter_reader`), `init/01-extensions.sql`, `init/README.md`, `deploy/db/app-role.sql` (REVOKE TEMPORARY from PUBLIC), `deploy/db/dev-role.sql` (REVOKE CONNECT on the copy from PUBLIC), `docs/DEPLOY.md` rebuild step 6, `schema-check.sql` header comment, `docs/DATABASE_ACCESS.md` (writes-only `postgres`, reader subsection + guarded subshell + no session `SET`, runbook step 1 creates the copy closed, step 2 repeats the close). typecheck, lint 0; `npm test` 186/186; V8 empty; `<D>` and `DRAFT` greps empty; V5 hits only `docs/DATABASE_SCHEMA.md`, `docs/schema/phaser-june.mmd` (S13) and schema.sql's "dropped" note; column order vs [10]'s expected live: same-order ×5.
 
 ## Summary

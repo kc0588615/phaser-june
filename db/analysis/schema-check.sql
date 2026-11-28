@@ -3,8 +3,8 @@ SET LOCAL statement_timeout = '30s';
 -- Schema check: the live definitions of the database's own objects, one line each in a fixed sorted order, to
 -- compare with db/schema.sql by reading both (docs/DATABASE_SCHEMA.md#schema-check). Read only: it changes nothing.
 --   ./scripts/db -qAt -f db/analysis/schema-check.sql > schema-check.out
--- Run it on the live database and on the dev copy (docs/DATABASE_ACCESS.md) and diff the two outputs: owners and the
--- database's grants differ by design (docs/DATABASE_SCHEMA.md#dev-copy-phaser_june_dev); anything else is drift.
+-- Run it on the live database and on the dev copy (docs/DATABASE_ACCESS.md) and diff the two outputs: they differ only
+-- in the ways docs/DATABASE_SCHEMA.md#dev-copy-phaser_june_dev lists; anything else is drift.
 --
 -- Covers the schemas public, oneearth and natural_earth. Extension members (PostGIS's spatial_ref_sys and views, any
 -- schema) aren't listed: the grant section sums their privileges per extension as "<k> of <n>" members. Grants read

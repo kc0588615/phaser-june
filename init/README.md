@@ -4,7 +4,7 @@ Scripts in this directory run **once** on first container start (when data dir i
 
 | File | Purpose |
 |------|---------|
-| `01-extensions.sql` | Enable postgis, pgcrypto, uuid-ossp, pg_stat_statements |
+| `01-extensions.sql` | Enable postgis and pg_stat_statements |
 
 ## Adding more
 

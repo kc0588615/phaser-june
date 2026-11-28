@@ -61,10 +61,11 @@ Always obtain credentials from `DATABASE_URL`; never paste a connection URL,
 password, token, or private key into commands, documentation, or logs.
 `.env.local` is gitignored.
 
-The current `DATABASE_URL` role is `postgres`, a production superuser. This is
-current reality, not the desired least-privilege end state. Default to read-only
-queries. Run writes only when explicitly authorized, name the affected tables,
-and use an explicit transaction.
+`.env.local`'s role is `postgres`, a superuser: use it for writes only (content
+builds, view refreshes, imports, schema changes; owner, 2026-11-01). Read-only
+work uses `critter_reader`
+([Read-only work](#read-only-work-critter_reader)). Run writes only when
+explicitly authorized, name the affected tables, and use an explicit transaction.
 
 ## Direct PgBouncer access
 
@@ -182,16 +183,48 @@ Content builds, range imports and `REFRESH MATERIALIZED VIEW CONCURRENTLY`
 ## Agents on the Oracle VPS
 
 **Since 2026-11-01 (owner's decision), agents on the Oracle box use the live
-`phaser_june` as `postgres`, through PgBouncer (`db.critterconnect.org:6432`, TLS).**
+`phaser_june` through PgBouncer (`db.critterconnect.org:6432`, TLS): as `postgres`
+for writes, and since 2026-11-28 as `critter_reader` for reads (below).**
 Writes reach real players. (The game itself writes nothing, so an e2e run only reads.) Backups
 run nightly; take a fresh dump (`deploy/backup/pg-backup.sh` on the server) before a
 schema change or bulk write.
+
+### Read-only work: critter_reader
+
+`critter_reader` (`db/proposals/01-read-only-agent-role.sql`, 2026-11-28) can
+read the mapped tables, views and sequences of live `phaser_june` and write none
+of them; it can't connect to the dev copy. Its settings are in the Oracle VPS's
+`/srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only` (mode
+600, outside git):
+
+```text
+DATABASE_URL=postgres://critter_reader:<password>@db.critterconnect.org:6432/phaser_june?sslmode=require
+```
+
+Load it so that a failed load stops: `scripts/db` otherwise falls back to
+`.env.local`, which is `postgres`, and the role protects nothing.
+
+```bash
+( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only || exit 1; set +a
+  : "${DATABASE_URL:?read-only settings not loaded}"
+  [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ] ||
+    { echo 'FAIL: not critter_reader on phaser_june'; exit 1; }
+  ./scripts/db -f <query file> )
+```
+
+Query files keep `BEGIN TRANSACTION READ ONLY`. No session-level `SET`: through
+PgBouncer's transaction pooling it reaches the next client; use `SET LOCAL` inside
+the query file's transaction. A table added later stays closed to the role until
+someone grants it (`GRANT SELECT ON <schema.table> TO critter_reader;`). Rotating
+its password: that file's header.
+
+### The dev copy
 
 CI's e2e job connects to the copy below as `critter_dev` (GitHub secret
 `E2E_DATABASE_URL`), so a schema change the app reads must reach `phaser_june_dev`
 too, or that job goes red. The refresh steps are below.
 
-The rest of this section describes the scrubbed copy they used before: role
+This part describes the scrubbed copy they used before: role
 `critter_dev` on database `phaser_june_dev`, which still exists. It has no player
 identities, and its settings are kept on the Oracle box if agents go back to it. Port 55432 and
 the `postgres-tunnel` skill are WSL-only. How the VPS itself runs lives in its
@@ -216,17 +249,22 @@ The role's login was set 2026-10-18. Its password is in the Oracle VPS's
 Steps 1 and 3 run on the Hetzner host (`pg_dump` 17 lives in the container),
 step 2 from WSL through the tunnel. To refresh the copy later, repeat 1–2.
 
-1. Copy prod:
+1. Copy prod. The copy is created closed to PUBLIC before the restore brings in
+   live's grants, so no live-only role (`critter_app`, `critter_reader`) gets a
+   session in it; each `-c` runs on its own, as `CREATE DATABASE` needs:
 
    ```bash
    docker exec postgis dropdb -U postgres --if-exists phaser_june_dev
-   docker exec postgis createdb -U postgres phaser_june_dev
+   docker exec postgis psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+     -c 'CREATE DATABASE phaser_june_dev ALLOW_CONNECTIONS false' \
+     -c 'REVOKE CONNECT ON DATABASE phaser_june_dev FROM PUBLIC' \
+     -c 'ALTER DATABASE phaser_june_dev ALLOW_CONNECTIONS true'
    docker exec postgis sh -c 'pg_dump -U postgres phaser_june | psql -q -v ON_ERROR_STOP=1 -U postgres -d phaser_june_dev'
    ```
 
 2. `deploy/db/dev-role.sql`: removes player identities from the copy, hands it
    to `critter_dev`, grants prod's connecting roles explicitly, then closes prod
-   to PUBLIC.
+   to PUBLIC, and repeats the close of the copy to PUBLIC.
 
    ```bash
    node "$HOME/.agents/skills/postgres-tunnel/scripts/psql-tunnel.mjs" -f deploy/db/dev-role.sql
