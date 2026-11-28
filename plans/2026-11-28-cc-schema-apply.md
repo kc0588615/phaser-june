@@ -723,7 +723,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 | P01 | live | `phaser_june-2026-11-28T223650Z.dump` (pulled) | 22:37:12 → 22:37:13 | 0 | [18], all post-checks 1; `dev_public_connect_before` t; state [19] `p01 t 16 f`, copy [20] `t 0 f` | `p01` OK; `db.sh dev` reaches copy | — |
 | login | live | (P01's) | 22:37:37 → 22:37:38 | 0 | [21] guard, `reader_is_plain_nologin`, `reader_logs_in` 1; secret grep 0; state [22] `login t` | `login` OK | — |
 | P05 | live | `phaser_june-2026-11-28T223948Z.dump` | 22:40:10 → 22:40:11 | 0 | [25], `app_has_temp_before`, `app_has_no_temp`, `app_still_connects` 1; datacl drops PUBLIC; state [26] `p05 f` | `p05` OK; reader-check [27] `after-p05`, TEMP 42501 | — |
-| P02 | dev | — | | | | | |
+| P02 | dev | — | 22:41:57 → 22:41:57 | 0 | [29], `four_redundant`, `covering_valid`, `dropped` 1; plans use the covering unique indexes; state [28] `p02 4` → [30] `p02 0` | `p02-dev` OK | `e2e-p02/` 1563/1563 |
 | P03 | dev | — | | | | | |
 | P04 | dev | — | | | | | |
 | P02 | live | | | | | | — |
@@ -790,7 +790,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
     - With no reader login (S3), run `$S/db.sh live -f $S/p01-finish/reader-grants.sql` instead. It must exit 0, and Goal 1 is recorded unmet (AD11).
   - Record: the Write record (P05), P05's line 1, and the Log.
 
-- [ ] S5 · **Dev copy: P02** (U2).
+- [x] S5 · **Dev copy: P02** (U2).
   - Run the state read (the copy reads `p02 4`), then check that nothing else is running.
   - Run `$S/db.sh dev -v target=phaser_june_dev -f db/proposals/02-drop-redundant-indexes.sql`, saved as `NN-p02-dev.out`. It must exit 0.
   - `state.sql` reads `p02 0` on the copy, `$S/live-check.sh p02-dev` passes, and `$S/e2e.sh p02` prints `1563/1563`.
@@ -991,5 +991,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 22:35 UTC · S2: proposal edits (P01 D1 `writes_none` + MAINTAIN/relkind f, D2 `plain_nologin` + createdb/createrole/replication, D3 header: agent login, helper path, `\password` route, PgBouncer reload sentence, `-F/` pair check; refresh note with `<D>`; P02 SC1 `covering_valid` by full definition; P04 D6 `both_installed`); line 1 still DRAFT. `$S/p01-finish/`: `reader-login.mjs` `sql` → `apply` (self-test in every mode, spawns `scripts/db -v VERBOSITY=sqlstate -f -` without DATABASE_URL, psql's status), `reader-tests.sql` asserts `species_live`, new `reader-check.sh`, `reader-grants.sql`, `reader-nologin.sql`, `reader-login-tests.sh`. Verify: self-test pass; FM1–FM6 22/22 PASS (fake scripts/db, exit 7 passed through, no secret on output); `reader-check.sh` exit 1 at `db.sh: refused` [14]; `reader-grants.sql` exit 3 at `role_exists` [15] (reads only); edited checks match [05] dry runs (role name only); test 186/186, typecheck, lint pass; diff vs origin/main: only `db/proposals/0{1,2,4}` + plan; secret scan clean. No DB write.
 - 2026-11-28 22:39 UTC · S3 (from `4f3be410`, origin/main `84b3ba56`): state [16] live / [17] dev not applied; dump `phaser_june-2026-11-28T223650Z.dump` (121.8 MB), `game-backup-pull` copied it. P01 live exit 0, committed 22:37:13Z, every post-check 1 [18]; state [19] `p01 t 16 f`, copy [20] `t 0 f`; `live-check.sh p01` OK; `db.sh dev` still reaches the copy. Read-only file written (600 critter-ai); `reader-login.mjs apply` exit 0, committed 22:37:38Z [21] (secret grep 0); state [22] `login t`; `live-check.sh login` OK. PgBouncer accepted the reader. `reader-check.sh` exit 0 [23], phase before-p05: reader sees 76 species; INSERT 25006 (default) / 42501 (READ WRITE); CREATE TABLE 42501; TEMP 00000 (bullet 3 waits for S4); copy refused. P01 line 1 + `<D>` filled.
 - 2026-11-28 22:42 UTC · S4 (from `9bfce453`, origin/main `84b3ba56`): state [24] live `p01 t 16 f`, `login t`, `p05 t`; dump `phaser_june-2026-11-28T223948Z.dump` (121.8 MB, in `daily/`). P05 live exit 0, committed 22:40:11Z, every post-check 1 [25] (datacl now `{postgres=CTc,critter_app=c,critter_reader=c}`); state [26] `p05 f`; `live-check.sh p05` OK. `reader-check.sh` exit 0 [27], phase after-p05: all four Goal 1 bullets pass (INSERT 25006/42501, CREATE 42501, TEMP 42501, copy refused); secret grep 0. P05 line 1 filled.
+- 2026-11-28 22:56 UTC · S5 (from `b45619ed`, origin/main `84b3ba56`): copy state [28] `p02 4`, nothing else running. P02 dev exit 0, committed 22:41:57Z, every check 1, EXPLAINs use the covering unique indexes [29]; state [30] `p02 0`; `live-check.sh p02-dev` OK; `e2e.sh p02` 1563/1563 (`$S/e2e-p02/`, `e2e-s1/` pruned). P02 line 1 dev clause.
 
 ## Summary

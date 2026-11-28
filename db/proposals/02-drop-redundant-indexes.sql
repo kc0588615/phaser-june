@@ -1,4 +1,5 @@
--- DRAFT: not applied. Proposal 02 (cc-schema-map, finding F4; docs/DATABASE_SCHEMA.md#content-tables-public).
+-- Applied: phaser_june_dev 2026-11-28T22:41:57Z as critter_dev (no dump: dev copy); post-checks passed.
+-- Proposal 02 (cc-schema-map, finding F4; docs/DATABASE_SCHEMA.md#content-tables-public).
 --
 -- Drops four btree indexes whose keys are the leading columns of a unique index on the same table, so Postgres can
 -- use the unique index for every lookup they serve (including the ON DELETE CASCADE from species):
