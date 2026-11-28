@@ -730,7 +730,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 | P03 | live | | | | | | — |
 | P04 | live | | | | | | — |
 
-- [ ] S1 · **Toolkit, then read-only dry runs** (U0, part 1). Failure modes below come first. No database write. Its `db.sh live` reads run outside 03:00–04:45 UTC.
+- [x] S1 · **Toolkit, then read-only dry runs** (U0, part 1). Failure modes below come first. No database write. Its `db.sh live` reads run outside 03:00–04:45 UTC.
   - Write into `$S/`, to the Toolkit's contracts: `offpeak.sh` (db-retire's, verbatim), `db.sh` (4 modes), `state.sql`, `dump.sh`, `live-check.sh`, `e2e.sh`, and `rollback-p01.sql` … `rollback-p05.sql`. Start from db-retire's `db.sh`, `dump.sh`, `live-check.sh` and `offpeak.sh` (`/srv/critter-ai/agent-state/missions/db-retire/`), with this mission's paths. Then `chmod +x $S/*.sh`.
   - Verify (reads only):
     - `bash -n` passes on each `.sh`, and `$S/offpeak.sh` exits as the clock says.
@@ -986,5 +986,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 21:48 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (dev copy closed during refresh, uncertain commits checked before retry, dev rollback when live skips incl. P03 column order, verification follows actual P01/P05 outcome, smoke after every write), 2 should-consider. No DB query.
 - 2026-11-28 22:01 UTC · Revision: architect resolved all 8 MUST-FIX + 3 MISSED, adopted all 7 SHOULD-CONSIDER (exit-status + state.sql for uncertain commits, U5r copy follows live, AD9 P03 column order, AD10 smoke + brief rollback rule after every write, AD11 checks follow actual P01/P05, refresh runbook creates copy closed). No DB touched.
 - 2026-11-28 22:12 UTC · Steps: planner wrote S1–S15 (+ Failure modes for the toolkit, Write record table) and Verification V1–V10 from the revised Units; no DB touched.
+- 2026-11-28 22:30 UTC · S1: toolkit in `$S/` (offpeak.sh verbatim, db.sh 4 modes, state.sql, dump.sh, live-check.sh, e2e.sh, rollback-p01…p05.sql; bash -n ok). db.sh FM1–6 pass (unknown mode, reader with no file, wrong pair on a /tmp copy, live at a shimmed 03:30, `select 1/0` exits 3, no URL on any output; caller's SQL never ran on a refusal); pair checks dev, dev-postgres (P04's route reaches `postgres/phaser_june_dev`), live pass. [12] live / [13] dev state.sql: `f 0 t`, `f`, `4`, `3`, `2`, `t` on both. Rollback diffs: only guard lines, BEGIN/COMMIT, and p01's two post-`\connect` checks. live-check.sh s1 OK (39 OK lines), baseline sha256 still `e724c6b6`, a changed baseline or pool length exits 1 (/tmp test). e2e.sh s1 1563/1563 (`$S/e2e-s1/`, baseline kept). No secret in outputs; typecheck, lint pass. state.sql's wrong-database guard read only (PgBouncer routes no other database to test). No DB write.
 
 ## Summary
