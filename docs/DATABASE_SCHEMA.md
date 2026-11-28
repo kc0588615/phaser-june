@@ -373,7 +373,12 @@ It runs read-only:
 
 ```bash
 rm -f /tmp/schema-check-live.out /tmp/schema-check-dev.out   # no stale output from an earlier run
-./scripts/db -qAt -f db/analysis/schema-check.sql > /tmp/schema-check-live.out
+# Live as critter_reader (docs/DATABASE_ACCESS.md#read-only-work-critter_reader). WSL has no reader file: there run ./scripts/db (.env.local's postgres; the query only reads).
+( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only || exit 1; set +a
+  : "${DATABASE_URL:?read-only settings not loaded}"
+  [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ] ||
+    { echo 'FAIL: not critter_reader on phaser_june'; exit 1; }
+  ./scripts/db -qAt -f db/analysis/schema-check.sql > /tmp/schema-check-live.out )
 ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy || exit 1; set +a
   : "${DATABASE_URL:?dev-copy settings not loaded}"
   ./scripts/db -qAt -f db/analysis/schema-check.sql > /tmp/schema-check-dev.out )
