@@ -727,7 +727,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 | P03 | dev | — | 22:57:24 → 22:57:25 | 0 | [32], `guard_target`, `three_columns`, `no_dependents`, `dropped` 1; pool queries plan; state [31] `p03 3` → [33] `p03 0` | `p03-dev` OK | `e2e-p03/` 1563/1563 |
 | P04 | dev | — | 23:12:49 → 23:12:50 | 0 | [35] via `dev-postgres` (landed `phaser_june_dev`), `guard_target`, `both_installed`, `no_outside_dependents`, `dropped` 1; 3 extensions remain; state [34] `p04 2` → [36] `p04 0` | `p04-dev` OK | `e2e-p04/` 1563/1563 |
 | P02 | live | `phaser_june-2026-11-28T232808Z.dump` | 23:28:27 → 23:28:28 | 0 | [39], `guard_target`, `four_redundant`, `covering_valid`, `dropped` 1; plans use the covering unique indexes; state [37] `p02 4` (copy [38] `p02 0`) → [40] `p02 0` | `p02` OK [41] | — |
-| P03 | live | | | | | | — |
+| P03 | live | `phaser_june-2026-11-28T233007Z.dump` | 23:30:27 → 23:30:27 | 0 | [44], `guard_target`, `three_columns`, `no_dependents`, `dropped` 1; pool queries plan; state [42] `p03 3` (copy [43] `p03 0`) → [45] `p03 0` | `p03` OK [46] | — |
 | P04 | live | | | | | | — |
 
 - [x] S1 · **Toolkit, then read-only dry runs** (U0, part 1). Failure modes below come first. No database write. Its `db.sh live` reads run outside 03:00–04:45 UTC.
@@ -809,7 +809,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
   - Any other failure follows Failure handling. The copy's rollback then comes in S11.
   - Record: the Write record, line 1's live clause, and the Log.
 
-- [ ] S9 · **Live: P03** (U5, part 2). As S8, with 03; it needs S6 to have passed. `state.sql` goes from `p03 3` to `p03 0`, and the tag is `p03`. `live-check.sh p03` is the proof that the app's prepared statements re-plan (Risks).
+- [x] S9 · **Live: P03** (U5, part 2). As S8, with 03; it needs S6 to have passed. `state.sql` goes from `p03 3` to `p03 0`, and the tag is `p03`. `live-check.sh p03` is the proof that the app's prepared statements re-plan (Risks).
 
 - [ ] S10 · **Live: P04, the deferred attempts, the tally** (U5, part 3).
   - As S8, with 04; it needs S7 to have passed. `state.sql` goes from `p04 2` to `p04 0`, and the tag is `p04`.
@@ -995,5 +995,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 23:11 UTC · S6 (from `607b3b96`, origin/main `84b3ba56`): copy state [31] `p03 3`, nothing else running. P03 dev exit 0, committed 22:57:25Z, every check 1, both pool queries plan [32]; state [33] `p03 0`; `live-check.sh p03-dev` OK; `e2e.sh p03` 1563/1563 (`$S/e2e-p03/`, `e2e-p02/` pruned). P03 line 1 dev clause.
 - 2026-11-28 23:26 UTC · S7 (from `b57fb807`, origin/main `84b3ba56`): copy state [34] `p04 2`, nothing else running. P04 dev via `db.sh dev-postgres` (the untested `-d` route reached `postgres/phaser_june_dev`; guard passed) exit 0, committed 23:12:50Z, every check 1, `pg_stat_statements`, `plpgsql`, `postgis` remain [35]; state [36] `p04 0`; `live-check.sh p04-dev` OK; `e2e.sh p04` 1563/1563 (`$S/e2e-p04/`, `e2e-p03/` pruned). P04 line 1 dev clause.
 - 2026-11-28 23:30 UTC · S8 (from `b4123c55`, origin/main `84b3ba56`): state [37] live `p02 4`, [38] copy `p02 0`; nothing else running; dump `phaser_june-2026-11-28T232808Z.dump` (121.8 MB, in `daily/`). P02 live exit 0, committed 23:28:28Z, every check 1, EXPLAINs use the covering unique indexes [39]; state [40] `p02 0`; `live-check.sh p02` OK [41]. P02 line 1 live clause.
+- 2026-11-28 23:31 UTC · S9 (from `3da49ff8`, origin/main `84b3ba56`): state [42] live `p03 3`, [43] copy `p03 0`; nothing else running; dump `phaser_june-2026-11-28T233007Z.dump` (121.8 MB, in `daily/`). P03 live exit 0, committed 23:30:27Z, every check 1, both pool queries plan [44]; state [45] `p03 0`; `live-check.sh p03` OK [46] (API unchanged, so the app's prepared statements re-planned). P03 line 1 live clause.
 
 ## Summary

@@ -1,4 +1,4 @@
--- Applied: phaser_june_dev 2026-11-28T22:57:25Z as critter_dev (no dump: dev copy); post-checks passed.
+-- Applied: phaser_june_dev 2026-11-28T22:57:25Z as critter_dev (no dump: dev copy); phaser_june 2026-11-28T23:30:27Z as postgres (dump phaser_june-2026-11-28T233007Z.dump); post-checks passed.
 -- Proposal 03 (cc-schema-map, finding F3; docs/DATABASE_SCHEMA.md#species).
 --
 -- Drops species.created_at, species.updated_at and species_deduction_clues.created_at.
