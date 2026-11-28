@@ -32,7 +32,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- Before: the named target is this database, the four indexes are as described, and both covering unique indexes
--- are valid.
+-- are valid, matched by full definition.
 \if :{?target}
 \else
   \echo 'Stopped: name the target, -v target=phaser_june_dev (rehearsal) or -v target=phaser_june (live). Nothing was changed.'
@@ -47,8 +47,9 @@ WHERE schemaname = 'public' AND (indexname, indexdef) IN (
   ('ix_species_facts_species', 'CREATE INDEX ix_species_facts_species ON public.species_facts USING btree (species_id)'),
   ('ix_species_facts_category', 'CREATE INDEX ix_species_facts_category ON public.species_facts USING btree (species_id, category)'));
 SELECT 1 / (count(*) = 2)::int AS covering_valid FROM pg_index
-WHERE indisunique AND indisvalid AND indexrelid IN ('public.uq_deduction_clues_species_cat_order'::regclass,
-                                                    'public.species_facts_species_id_category_sort_order_key'::regclass);
+WHERE indisunique AND indisvalid AND pg_get_indexdef(indexrelid) IN (
+  'CREATE UNIQUE INDEX uq_deduction_clues_species_cat_order ON public.species_deduction_clues USING btree (species_id, category, reveal_order)',
+  'CREATE UNIQUE INDEX species_facts_species_id_category_sort_order_key ON public.species_facts USING btree (species_id, category, sort_order)');
 
 DROP INDEX public.ix_deduction_clues_species, public.ix_deduction_clues_category,
            public.ix_species_facts_species, public.ix_species_facts_category RESTRICT;

@@ -30,7 +30,8 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
--- Before: the named target is this database, and nothing outside each extension depends on its members.
+-- Before: the named target is this database, both extensions are installed, and nothing outside each extension
+-- depends on its members.
 \if :{?target}
 \else
   \echo 'Stopped: name the target, -v target=phaser_june_dev (rehearsal) or -v target=phaser_june (live). Nothing was changed.'
@@ -38,6 +39,7 @@ SET LOCAL lock_timeout = '5s';
 \endif
 SELECT current_database() AS connected_to, :'target' AS target;
 SELECT 1 / (current_database() = :'target' AND :'target' IN ('phaser_june_dev', 'phaser_june'))::int AS guard_target;
+SELECT 1 / (count(*) = 2)::int AS both_installed FROM pg_extension WHERE extname IN ('pgcrypto', 'uuid-ossp');
 WITH members AS (
   SELECT de.classid, de.objid
   FROM pg_depend de JOIN pg_extension e ON e.oid = de.refobjid
