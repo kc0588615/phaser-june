@@ -1,4 +1,6 @@
--- DRAFT: not applied. Proposal 01 (cc-schema-map, finding F1; docs/DATABASE_SCHEMA.md#roles-and-grants).
+-- Applied: phaser_june 2026-11-28T22:37:13Z as postgres (dump phaser_june-2026-11-28T223650Z.dump); post-checks passed;
+-- login 2026-11-28T22:37:38Z (SCRAM verifier + LOGIN, reader-login.mjs apply).
+-- Proposal 01 (cc-schema-map, finding F1; docs/DATABASE_SCHEMA.md#roles-and-grants).
 --
 -- A read-only login role, critter_reader, for agents' and scripts' read-only work on the live phaser_june. Today every
 -- agent session connects as postgres, a superuser (rolsuper and rolbypassrls), so a read-only task stays read-only only
@@ -134,4 +136,4 @@ COMMIT;
 --   DROP ROLE critter_reader;
 --   COMMIT;
 -- Refresh, while this role exists: docs/DATABASE_ACCESS.md#runbook's step 1 creates a refreshed copy closed to PUBLIC,
--- and deploy/db/dev-role.sql repeats the close after it (since <D>).
+-- and deploy/db/dev-role.sql repeats the close after it (since 2026-11-28).
