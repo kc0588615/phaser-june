@@ -1,4 +1,5 @@
--- DRAFT: not applied. Proposal 04 (cc-schema-map, finding F5; docs/DATABASE_SCHEMA.md#extensions-functions-triggers).
+-- Applied: phaser_june_dev 2026-11-28T23:12:50Z as postgres (no dump: dev copy); post-checks passed.
+-- Proposal 04 (cc-schema-map, finding F5; docs/DATABASE_SCHEMA.md#extensions-functions-triggers).
 --
 -- Drops pgcrypto and uuid-ossp.
 --   - init/01-extensions.sql installed them on the first container start.
