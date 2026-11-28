@@ -2,10 +2,11 @@
 %% Source of truth for the ERD. Renders: phaser-june.html / -dark.html, phaser-june.svg / -dark.svg
 %% (diagram-design, profile critter-connect). The map it follows: docs/DATABASE_SCHEMA.md.
 %% Mapped read-only on 2026-11-26 (cc-schema-map, query log [03] columns, [04] keys and indexes, [05] views).
+%% cc-schema-apply (P03) dropped species.created_at, species.updated_at and species_deduction_clues.created_at on 2026-11-28.
 %% Conventions:
 %% - Every table and materialized view, every column in physical order, with its SQL type.
 %%   Mermaid types can't hold a comma or a space, so: numeric(65,30) and geometry(...) are spelled out in the
-%%   comment, float8 = double precision, timestamptz = timestamp with time zone, varchar = character varying.
+%%   comment, float8 = double precision, varchar = character varying.
 %% - PK primary key, FK foreign key, UK unique (constraint or unique index). A UK on several columns of one table
 %%   is one composite unique key, named in the comments.
 %% - Solid line (--) = a foreign key. Dotted line (..) = a logical join the code makes, with no foreign key;
@@ -30,8 +31,6 @@ species {
     text family
     text genus
     text conservation_code
-    timestamptz created_at "not null, default now()"
-    timestamptz updated_at "not null, default now()"
     text redlist_url
     text photo_url
     text photo_credit
@@ -46,7 +45,6 @@ species_deduction_clues {
     text[] compare_tags "GIN index ix_deduction_clues_compare"
     smallint reveal_order UK "default 1; composite UK"
     boolean is_filtering "default true"
-    timestamptz created_at "not null, default now()"
     integer species_id FK, UK "to species.id ON DELETE CASCADE; composite UK"
     text source_key FK "to content_sources.key, nullable"
     text source_url
