@@ -722,7 +722,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 |---|---|---|---|---|---|---|---|
 | P01 | live | `phaser_june-2026-11-28T223650Z.dump` (pulled) | 22:37:12 → 22:37:13 | 0 | [18], all post-checks 1; `dev_public_connect_before` t; state [19] `p01 t 16 f`, copy [20] `t 0 f` | `p01` OK; `db.sh dev` reaches copy | — |
 | login | live | (P01's) | 22:37:37 → 22:37:38 | 0 | [21] guard, `reader_is_plain_nologin`, `reader_logs_in` 1; secret grep 0; state [22] `login t` | `login` OK | — |
-| P05 | live | | | | | | — |
+| P05 | live | `phaser_june-2026-11-28T223948Z.dump` | 22:40:10 → 22:40:11 | 0 | [25], `app_has_temp_before`, `app_has_no_temp`, `app_still_connects` 1; datacl drops PUBLIC; state [26] `p05 f` | `p05` OK; reader-check [27] `after-p05`, TEMP 42501 | — |
 | P02 | dev | — | | | | | |
 | P03 | dev | — | | | | | |
 | P04 | dev | — | | | | | |
@@ -779,7 +779,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
   - If PgBouncer refuses the login, or a P01 check in `reader-check.sh` fails: follow their Failure handling rows.
   - Record: the Write record (P01, login). P01's line 1 gets its live clause plus `login <UTC>`, and the `<D>` in its refresh note is filled. Then the Log.
 
-- [ ] S4 · **Live: P05; Goal 1 complete** (U1, part 2).
+- [x] S4 · **Live: P05; Goal 1 complete** (U1, part 2).
   - Run the Start rule, then the state read. Live reads `p01 t 16 f` and `p05 t`, with `login t` (or `f` if S3 recorded a refusal).
   - `f=$($S/dump.sh | tail -n 1)`.
   - P05:
@@ -990,5 +990,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 22:30 UTC · S1: toolkit in `$S/` (offpeak.sh verbatim, db.sh 4 modes, state.sql, dump.sh, live-check.sh, e2e.sh, rollback-p01…p05.sql; bash -n ok). db.sh FM1–6 pass (unknown mode, reader with no file, wrong pair on a /tmp copy, live at a shimmed 03:30, `select 1/0` exits 3, no URL on any output; caller's SQL never ran on a refusal); pair checks dev, dev-postgres (P04's route reaches `postgres/phaser_june_dev`), live pass. [12] live / [13] dev state.sql: `f 0 t`, `f`, `4`, `3`, `2`, `t` on both. Rollback diffs: only guard lines, BEGIN/COMMIT, and p01's two post-`\connect` checks. live-check.sh s1 OK (39 OK lines), baseline sha256 still `e724c6b6`, a changed baseline or pool length exits 1 (/tmp test). e2e.sh s1 1563/1563 (`$S/e2e-s1/`, baseline kept). No secret in outputs; typecheck, lint pass. state.sql's wrong-database guard read only (PgBouncer routes no other database to test). No DB write.
 - 2026-11-28 22:35 UTC · S2: proposal edits (P01 D1 `writes_none` + MAINTAIN/relkind f, D2 `plain_nologin` + createdb/createrole/replication, D3 header: agent login, helper path, `\password` route, PgBouncer reload sentence, `-F/` pair check; refresh note with `<D>`; P02 SC1 `covering_valid` by full definition; P04 D6 `both_installed`); line 1 still DRAFT. `$S/p01-finish/`: `reader-login.mjs` `sql` → `apply` (self-test in every mode, spawns `scripts/db -v VERBOSITY=sqlstate -f -` without DATABASE_URL, psql's status), `reader-tests.sql` asserts `species_live`, new `reader-check.sh`, `reader-grants.sql`, `reader-nologin.sql`, `reader-login-tests.sh`. Verify: self-test pass; FM1–FM6 22/22 PASS (fake scripts/db, exit 7 passed through, no secret on output); `reader-check.sh` exit 1 at `db.sh: refused` [14]; `reader-grants.sql` exit 3 at `role_exists` [15] (reads only); edited checks match [05] dry runs (role name only); test 186/186, typecheck, lint pass; diff vs origin/main: only `db/proposals/0{1,2,4}` + plan; secret scan clean. No DB write.
 - 2026-11-28 22:39 UTC · S3 (from `4f3be410`, origin/main `84b3ba56`): state [16] live / [17] dev not applied; dump `phaser_june-2026-11-28T223650Z.dump` (121.8 MB), `game-backup-pull` copied it. P01 live exit 0, committed 22:37:13Z, every post-check 1 [18]; state [19] `p01 t 16 f`, copy [20] `t 0 f`; `live-check.sh p01` OK; `db.sh dev` still reaches the copy. Read-only file written (600 critter-ai); `reader-login.mjs apply` exit 0, committed 22:37:38Z [21] (secret grep 0); state [22] `login t`; `live-check.sh login` OK. PgBouncer accepted the reader. `reader-check.sh` exit 0 [23], phase before-p05: reader sees 76 species; INSERT 25006 (default) / 42501 (READ WRITE); CREATE TABLE 42501; TEMP 00000 (bullet 3 waits for S4); copy refused. P01 line 1 + `<D>` filled.
+- 2026-11-28 22:42 UTC · S4 (from `9bfce453`, origin/main `84b3ba56`): state [24] live `p01 t 16 f`, `login t`, `p05 t`; dump `phaser_june-2026-11-28T223948Z.dump` (121.8 MB, in `daily/`). P05 live exit 0, committed 22:40:11Z, every post-check 1 [25] (datacl now `{postgres=CTc,critter_app=c,critter_reader=c}`); state [26] `p05 f`; `live-check.sh p05` OK. `reader-check.sh` exit 0 [27], phase after-p05: all four Goal 1 bullets pass (INSERT 25006/42501, CREATE 42501, TEMP 42501, copy refused); secret grep 0. P05 line 1 filled.
 
 ## Summary
