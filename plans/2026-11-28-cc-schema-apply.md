@@ -724,7 +724,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 | login | live | (P01's) | 22:37:37 → 22:37:38 | 0 | [21] guard, `reader_is_plain_nologin`, `reader_logs_in` 1; secret grep 0; state [22] `login t` | `login` OK | — |
 | P05 | live | `phaser_june-2026-11-28T223948Z.dump` | 22:40:10 → 22:40:11 | 0 | [25], `app_has_temp_before`, `app_has_no_temp`, `app_still_connects` 1; datacl drops PUBLIC; state [26] `p05 f` | `p05` OK; reader-check [27] `after-p05`, TEMP 42501 | — |
 | P02 | dev | — | 22:41:57 → 22:41:57 | 0 | [29], `four_redundant`, `covering_valid`, `dropped` 1; plans use the covering unique indexes; state [28] `p02 4` → [30] `p02 0` | `p02-dev` OK | `e2e-p02/` 1563/1563 |
-| P03 | dev | — | | | | | |
+| P03 | dev | — | 22:57:24 → 22:57:25 | 0 | [32], `guard_target`, `three_columns`, `no_dependents`, `dropped` 1; pool queries plan; state [31] `p03 3` → [33] `p03 0` | `p03-dev` OK | `e2e-p03/` 1563/1563 |
 | P04 | dev | — | | | | | |
 | P02 | live | | | | | | — |
 | P03 | live | | | | | | — |
@@ -797,7 +797,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
   - A failure after `COMMIT` follows the Failure handling row for U2–U4: roll back the copy, and P02 gets no live run (S8 then records "skipped").
   - Record: the Write record. Line 1 gets its dev clause, replacing the `DRAFT` line. Then the Log.
 
-- [ ] S6 · **Dev copy: P03** (U3). As S5, with `db/proposals/03-drop-unread-timestamps.sql`. `state.sql` goes from `p03 3` to `p03 0`. The tags are `p03-dev` (live-check) and `p03` (e2e).
+- [x] S6 · **Dev copy: P03** (U3). As S5, with `db/proposals/03-drop-unread-timestamps.sql`. `state.sql` goes from `p03 3` to `p03 0`. The tags are `p03-dev` (live-check) and `p03` (e2e).
 
 - [ ] S7 · **Dev copy: P04** (U4). As S5, with `$S/db.sh dev-postgres -v target=phaser_june_dev -f db/proposals/04-drop-unused-extensions.sql`. `state.sql` goes from `p04 2` to `p04 0`. The tags are `p04-dev` and `p04`. If the run lands anywhere else, its guard stops it. Then find a route that names `phaser_june_dev`, and never weaken the guard (Decision rules).
 
@@ -992,5 +992,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 22:39 UTC · S3 (from `4f3be410`, origin/main `84b3ba56`): state [16] live / [17] dev not applied; dump `phaser_june-2026-11-28T223650Z.dump` (121.8 MB), `game-backup-pull` copied it. P01 live exit 0, committed 22:37:13Z, every post-check 1 [18]; state [19] `p01 t 16 f`, copy [20] `t 0 f`; `live-check.sh p01` OK; `db.sh dev` still reaches the copy. Read-only file written (600 critter-ai); `reader-login.mjs apply` exit 0, committed 22:37:38Z [21] (secret grep 0); state [22] `login t`; `live-check.sh login` OK. PgBouncer accepted the reader. `reader-check.sh` exit 0 [23], phase before-p05: reader sees 76 species; INSERT 25006 (default) / 42501 (READ WRITE); CREATE TABLE 42501; TEMP 00000 (bullet 3 waits for S4); copy refused. P01 line 1 + `<D>` filled.
 - 2026-11-28 22:42 UTC · S4 (from `9bfce453`, origin/main `84b3ba56`): state [24] live `p01 t 16 f`, `login t`, `p05 t`; dump `phaser_june-2026-11-28T223948Z.dump` (121.8 MB, in `daily/`). P05 live exit 0, committed 22:40:11Z, every post-check 1 [25] (datacl now `{postgres=CTc,critter_app=c,critter_reader=c}`); state [26] `p05 f`; `live-check.sh p05` OK. `reader-check.sh` exit 0 [27], phase after-p05: all four Goal 1 bullets pass (INSERT 25006/42501, CREATE 42501, TEMP 42501, copy refused); secret grep 0. P05 line 1 filled.
 - 2026-11-28 22:56 UTC · S5 (from `b45619ed`, origin/main `84b3ba56`): copy state [28] `p02 4`, nothing else running. P02 dev exit 0, committed 22:41:57Z, every check 1, EXPLAINs use the covering unique indexes [29]; state [30] `p02 0`; `live-check.sh p02-dev` OK; `e2e.sh p02` 1563/1563 (`$S/e2e-p02/`, `e2e-s1/` pruned). P02 line 1 dev clause.
+- 2026-11-28 23:11 UTC · S6 (from `607b3b96`, origin/main `84b3ba56`): copy state [31] `p03 3`, nothing else running. P03 dev exit 0, committed 22:57:25Z, every check 1, both pool queries plan [32]; state [33] `p03 0`; `live-check.sh p03-dev` OK; `e2e.sh p03` 1563/1563 (`$S/e2e-p03/`, `e2e-p02/` pruned). P03 line 1 dev clause.
 
 ## Summary

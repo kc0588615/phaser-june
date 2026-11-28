@@ -1,4 +1,5 @@
--- DRAFT: not applied. Proposal 03 (cc-schema-map, finding F3; docs/DATABASE_SCHEMA.md#species).
+-- Applied: phaser_june_dev 2026-11-28T22:57:25Z as critter_dev (no dump: dev copy); post-checks passed.
+-- Proposal 03 (cc-schema-map, finding F3; docs/DATABASE_SCHEMA.md#species).
 --
 -- Drops species.created_at, species.updated_at and species_deduction_clues.created_at.
 --   - Nothing reads them: no code under src/ or scripts/, no test, no practice SQL, and no view.
