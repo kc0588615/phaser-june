@@ -107,7 +107,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -593,6 +593,30 @@ The rules hold throughout: live writes outside 03:00–04:45 UTC, never while an
 
 ## Architecture review (Fable)
 
+From `architecture-reviewer`, 2026-11-28, on `2150d940` (fetched; `origin/main` = `84b3ba56`). Read the five proposals, `$S/p01-finish/`, `$S/queries/` [05]–[11], `scripts/db`, `schema-check.sql`, `db/schema.sql`, `deploy/db/*.sql`, `pg-backup.sh`, `game-backup-pull`, `docker-compose.yml`, the API routes and db-retire's tools. No database touched.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **A lost connection doesn't mean "nothing was committed"** (Failure handling, row 1). If the link drops after psql sent `COMMIT`, the change may be in. The retry then stops at the first pre-check (`role_absent`, `four_redundant`, `reader_is_plain_nologin`…), and row 2 files an applied change as failed: its other database, its checks and its repo edits are skipped while the database has it. Fix: split row 1 by psql's exit status, which `scripts/db` passes through and the write template already prints.
+   - Exit 3 (a statement failed under `ON_ERROR_STOP`, `lock_timeout` included): nothing committed, since `COMMIT` is each file's last statement. Retry as written.
+   - Exit 2 (no connection, or it dropped): state unknown. Run the "interrupted live unit" state read first, on that database. Change present: it committed; go on to the after-write checks, and record that the post-check output was cut short (U9's schema check covers it). Change absent: retry.
+   - The same for `reader-login.mjs apply` and for every rollback file.
+2. **No rule for a proposal that ends unapplied on live after its dev-copy run committed** (rows 1 and 2: a live pre-check fails, or `lock_timeout` three times; U5). AD3 covers only a rollback after a live `COMMIT`. As written, the copy keeps the change, live doesn't, the repo edits are skipped, and Goal 4's dev diff shows a drift kind the map doesn't list. Fix: extend AD3 to "a proposal that isn't applied on live at the end of U5 gets `rollback-p0N.sql` on the copy (P04 through `dev-postgres`), then `e2e.sh`", and say so in both rows. For `lock_timeout` only, one more attempt at the end of U5 before giving up is cheaper than the rollback.
+3. **The brief's "after every write" checks are missing on three writes.** The DoD asks, after every write, for `deploy/check.sh` and the two API comparisons. U2–U4 (dev-copy writes) run only the post-checks and the e2e, and U1 runs nothing between `apply` and `reader-check.sh`. Add `live-check.sh p0N-dev` to U2–U4 and `live-check.sh login` after `apply` (one line each; the reviewers read the logs against the DoD).
+
+MISSED:
+1. `docs/DATABASE_SCHEMA.md:332` ("`species_deduction_clues` all but `created_at`") becomes false after P03; the Data model's Dev copy list names only 324, 338 and 339.
+2. The row "APIs answer 200 but content differs: don't roll back, save a new baseline" departs from the brief's "any other failure runs that proposal's rollback", and no AD records it. The reasoning holds (none of the five changes a row; `/api/places` is ordered; the pool check is lengths only), so record it as a decision, and keep `places-baseline.json`: save the new snapshot under another name.
+3. Rotation and the restore step (`docs/DEPLOY.md:110`, "as P01's header describes") depend on `reader-login.mjs`, which lives outside git in one mission's state folder (AD5). Keep `\password critter_reader` at a terminal (owner; psql hashes client-side) in P01's header as the route that needs no helper.
+
+SHOULD-CONSIDER:
+1. `apply`: add `-v VERBOSITY=terse` to the psql args. No error then prints a `LINE` with statement text, whatever the cause; it costs one flag and doesn't rely on the regex argument.
+2. A mechanical check in U6 and the final Verification beside the manual read of `schema.sql`: `rg -n 'created_at|updated_at|ix_deduction_clues_(species|category)|ix_species_facts_|pgcrypto|uuid-ossp' --glob '!plans/**' --glob '!db/proposals/**'` hits only the intended "dropped on <D>" notes. It finds MISSED 1.
+3. `rollback-p01.sql` spans two databases: put a `current_database()` check after each `\connect`, not only the target guard at the top.
+4. Fewer sessions (KISS): U2–U4 fit one unit (three write + e2e pairs, each e2e still names its proposal), and U6 with U8 another. In the start rule, a background wait caps at 2 h and 02:30→04:45 is 2 h 15: chain two, or start the buffer at 02:45.
+5. `e2e.sh` keeps the brief's `psql "$DATABASE_URL"` guard, which puts the URL in argv, while `db.sh` was built to avoid that. Let `e2e.sh` call `db.sh dev`'s pair check, then export the file for the e2e (DRY).
+
 ## Architecture review (Astra)
 
 ## Revision notes
@@ -614,5 +638,6 @@ The rules hold throughout: live writes outside 03:00–04:45 UTC, never while an
 
 - 2026-11-28 20:58 UTC · Baseline: typecheck, lint, test 186/186, e2e (dev copy) 1563/1563, check.sh pass; read-only queries [01]-[04] live and dev, API snapshots saved; every proposal's pre-checks hold on both databases.
 - 2026-11-28 21:36 UTC · Architecture: db-designer re-checked P01–P05 read-only live + dev [05]–[11] (all match; drafts p01-finish/, erd-build/, expected schema-check); architect wrote Findings + Target design (AD1–AD8, units U0–U9); one MUST-FIX (reader-login.mjs must not print the verifier). No DB write.
+- 2026-11-28 21:55 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (exit-2 connection loss vs committed, dev-applied/live-unapplied rollback rule, live-check after every write), 3 missed, 5 should-consider. No DB query.
 
 ## Summary
