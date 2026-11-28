@@ -854,6 +854,11 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
   - Handoff: set H23 to `Status: closed` and move it under `## Closed`. Its `**Picked up:**` line names what ran where (Write record), the commit and the dumps. New items only from Failure handling.
   - Record: the Log.
 
+- [ ] S14a · **Astra MF1: the schema map's live check reads as `critter_reader`.** In `docs/DATABASE_SCHEMA.md`'s schema-check block (≈ line 376), the live run goes through the guarded reader subshell (as `docs/DATABASE_ACCESS.md#read-only-work-critter_reader`: load the read-only file `|| exit 1`, `:?` check, `current_user/current_database` = `critter_reader/phaser_june`); one comment line says WSL has no reader file and runs it as `.env.local`'s `postgres` (a read-only query). No DB write. Verify: run the edited block as written on the Oracle VPS (outside 03:00–04:45 UTC); live line 1 is `database phaser_june `, the diff exits 0 or 1 (not 2), and the live output sorted equals `$S/queries/10-dd-expected-live.sorted`; typecheck, lint 0.
+- [ ] S14b · **Astra MF2: P01's rotation text.** `db/proposals/01-read-only-agent-role.sql`'s header (≈ lines 38–43): the helper's `apply` only gives the first login (it requires `NOT rolcanlogin`), so rotation is `\password critter_reader` in `./scripts/db` as `postgres` (client-side hash), then the mode-600 settings file by hand, then the reader's guarded subshell to prove it; PgBouncer reload note kept. No rotation is run. `docs/DATABASE_ACCESS.md`'s "Rotating its password: that file's header" stays true. Verify: `rg -n 'rotate|rotat' db/proposals/01-read-only-agent-role.sql` reads as above; typecheck, lint 0.
+- [ ] S14c · **Astra MF3: V1's reproduce line.** In this plan's V1, drop "or the brief's guarded block (Definition of done)" (it puts `DATABASE_URL` in `psql`'s arguments); reproduce is `$S/e2e.sh <tag>` only. The Brief itself is the owner's text and stays. Verify: `grep -n 'Reproduce' plans/2026-11-28-cc-schema-apply.md` shows only `e2e.sh`.
+- [ ] S14d · **Astra MF4: DEPLOY's rebuild checks P02–P04.** `docs/DEPLOY.md` rebuild step 6: after the restore, a dump from before 2026-11-28 23:32 UTC (P04's live commit; P02 23:28, P03 23:30) predates P02–P04, so run `db/proposals/02`, `03`, `04` in order as their headers say (first confirm from each header that an already-applied database stops at its pre-check, before any change), before step 7 copies the database to dev. No DB write. Verify: read the step back; V8 empty; typecheck, lint 0.
+
 **Then the code reviews, which are not checklist items** (session rule 6 runs them):
 1. Astra's, under `## Code review (Astra)`. Its MUST-FIX steps are inserted here, before S15.
 2. Once those steps are done, Gemini's (`gemini-review --code origin/main <plan>`), under `## Code review (Gemini)`. Its MUST-FIX steps are inserted here too.
@@ -969,6 +974,22 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 
 ## Code review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. [docs/DATABASE_SCHEMA.md:376](docs/DATABASE_SCHEMA.md:376) — In a fresh shell, the live schema check loads `.env.local` and runs as `postgres`. Use the guarded `critter_reader` invocation here and in the [one-off read example](docs/DATABASE_ACCESS.md:77).
+2. [db/proposals/01-read-only-agent-role.sql:38](db/proposals/01-read-only-agent-role.sql:38) — The recommended password-rotation helper requires `NOT rolcanlogin`. It aborts before changing the active reader’s password. Document rotation with `\password critter_reader` and update the mode-600 settings file after success.
+3. [plans/2026-11-28-cc-schema-apply.md:924](plans/2026-11-28-cc-schema-apply.md:924) — The E2E reproduction instructions still recommend a fallback that expands the password-bearing `DATABASE_URL` into `psql`’s process arguments. Use the existing `e2e.sh` command exclusively.
+4. [docs/DEPLOY.md:110](docs/DEPLOY.md:110) — The rebuild restores P01 and P05 permissions but never checks P02–P04. The last recorded mission dump predates P04, so following the runbook with that dump reinstalls both removed extensions and copies them to dev. Check the restored schema and apply outstanding proposals before refreshing dev.
+
+SHOULD-CONSIDER:
+
+- [docs/DATABASE_ACCESS.md:262](docs/DATABASE_ACCESS.md:262) — Make refresh stop if `pg_dump` fails. The pipeline reports only `psql`’s status, so a dump interrupted between complete SQL statements can leave a partial copy and still report success.
+
+**Disposition (2026-11-28):** MUST-FIX 1 (schema check's live run), 2, 3 and 4 accepted as S14a–S14d. MUST-FIX 1's second half (`DATABASE_ACCESS.md:77`) rejected: Decisions. SHOULD-CONSIDER (refresh's `pg_dump | psql` pipe hides a failed dump) goes to the Summary for the owner.
+
+## Code review (Gemini)
 
 ## Release
 
@@ -980,6 +1001,7 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 · S2: `reader-check.sh` step 1 reads the count and P05's state through `$S/db.sh live` rather than a bare `env -u DATABASE_URL ./scripts/db`: same route, plus the toolkit's pair check and off-peak guard (DRY). `reader-grants.sql` opens with `role_exists`, so a missing role stops at a check of its own rather than at `::regrole`. The `reader-login.mjs` failure-mode tests are kept as `$S/p01-finish/reader-login-tests.sh` (a copy of the helper pointed at a fake `scripts/db` in `/tmp`, so no test can reach a database), repeatable for a later rotation.
 - 2026-11-28 · S10 tally: P02, P03, P04 applied on live and the copy (state [50] live, [52] copy); no lock timeouts in S8–S10, so no deferred attempts. S11 has nothing listed: "none needed".
 - 2026-11-28 · S12: `docs/DATABASE_ACCESS.md` gains a `### The dev copy` heading after the new reader subsection, so the copy's paragraphs and its Runbook don't read as part of `critter_reader`'s; its opening says "This part" instead of "The rest of this section". All five proposals are applied on live, so every edit used `<D>` = 2026-11-28 and none was skipped.
+- 2026-11-28 · Astra code review MF1, second half rejected: `docs/DATABASE_ACCESS.md:77` lists `scripts/db`'s forms (writes and WSL's `--production` included) under Direct PgBouncer access; lines 64–67 already send read-only work to `critter_reader`, and its section shows the guarded subshell. A reader example there would repeat that section (DRY) and doesn't apply on WSL, which has no reader file.
 
 ## Log
 
@@ -1003,5 +1025,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 23:45 UTC · S12 (from `974af4a9`, origin/main `84b3ba56`): no DB touched. Edited `db/schema.sql` (header, 3 columns, 4 indexes, clue-index comment, DO block re-grants views to `critter_reader`), `init/01-extensions.sql`, `init/README.md`, `deploy/db/app-role.sql` (REVOKE TEMPORARY from PUBLIC), `deploy/db/dev-role.sql` (REVOKE CONNECT on the copy from PUBLIC), `docs/DEPLOY.md` rebuild step 6, `schema-check.sql` header comment, `docs/DATABASE_ACCESS.md` (writes-only `postgres`, reader subsection + guarded subshell + no session `SET`, runbook step 1 creates the copy closed, step 2 repeats the close). typecheck, lint 0; `npm test` 186/186; V8 empty; `<D>` and `DRAFT` greps empty; V5 hits only `docs/DATABASE_SCHEMA.md`, `docs/schema/phaser-june.mmd` (S13) and schema.sql's "dropped" note; column order vs [10]'s expected live: same-order ×5.
 - 2026-11-28 23:58 UTC · S13 (from `4e864c12`, origin/main `84b3ba56`): no DB touched. db-designer edited `docs/DATABASE_SCHEMA.md` (header + `[aNN]` log citations, species/clues/facts, extensions N1, roles+grants incl. `critter_reader` row/bullet, PUBLIC nothing on live, new `## Findings` F1–F6+N1, dev copy drift incl. reader lines + ACLs + gaps, schema-check comment, 115 columns; shifted `deploy/db/` line refs) and copied `$S/erd-build/` mmd + 4 renders into `docs/schema/` (provenance line dated). V6: parse 11,115,8; self_check OK + geometry 0 findings ×2; SVGs parse; same-columns ×5; entities-match (vs [10] expected live); 0 timestamp hits in renders. V5 rg: only dated "dropped" notes; V8 empty; `<D>` grep empty; typecheck, lint 0.
 - 2026-11-28 23:52 UTC · S14 (from `5029d1a8`, origin/main `84b3ba56`): no DB write. All five applied, so `10-dd-expected-schema-check.py` unchanged. V3 `reader-check.sh` exit 0 [53], phase after-p05 = P05 line 1 (76 species; INSERT 25006/42501, CREATE 42501, TEMP 42501, copy refused; secret grep 0). V4 via `db.sh reader` [54] live-same, `db.sh dev` [55] dev-listed-drift-only. V5 [56]: rg hits only dated "dropped" notes; `<D>`, DRAFT greps empty; same-order ×5. H23 closed, moved under Closed with its Picked up line. typecheck, lint 0.
+- 2026-11-28 23:55 UTC · Astra code review (`astra-review --code origin/main`, exit 0): APPROVE_WITH_CHANGES, 4 MUST-FIX (schema check live as reader, P01 rotation text, V1 reproduce fallback, DEPLOY rebuild P02–P04), 1 SHOULD-CONSIDER (refresh pipe). Accepted as S14a–S14d; MF1's DATABASE_ACCESS:77 half rejected (Decisions). No DB touched.
 
 ## Summary
