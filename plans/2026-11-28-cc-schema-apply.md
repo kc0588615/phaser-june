@@ -817,7 +817,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
   - Last, `state.sql` on live and on the copy. Each of P02 to P04 is now either applied on both, or not applied on live with its handoff item, and then listed under Decisions for S11.
   - Record: the Write record and the Log.
 
-- [ ] S11 · **The copy follows live** (U5r). Check it off as "none needed" if S10 listed nothing.
+- [x] S11 · **The copy follows live** (U5r). Check it off as "none needed" if S10 listed nothing. **None needed:** S10's tally (live [50], copy [52]) reads P02–P04 applied on both.
   - One listed proposal per session. If S10 listed more than one, first split this step into S11a, S11b and so on, in list order with P03 last (AD9).
   - For each, roll it back on the copy: `$S/db.sh dev -v target=phaser_june_dev -f $S/rollback-p0N.sql` (P04 through `dev-postgres`), saved as `NN-p0N-dev-rb.out`. It must exit 0.
   - Then `state.sql` reads not applied on the copy, `$S/live-check.sh p0N-dev-rb` passes, and `$S/e2e.sh p0N-rb` prints `1563/1563`.
@@ -998,5 +998,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 23:30 UTC · S8 (from `b4123c55`, origin/main `84b3ba56`): state [37] live `p02 4`, [38] copy `p02 0`; nothing else running; dump `phaser_june-2026-11-28T232808Z.dump` (121.8 MB, in `daily/`). P02 live exit 0, committed 23:28:28Z, every check 1, EXPLAINs use the covering unique indexes [39]; state [40] `p02 0`; `live-check.sh p02` OK [41]. P02 line 1 live clause.
 - 2026-11-28 23:31 UTC · S9 (from `3da49ff8`, origin/main `84b3ba56`): state [42] live `p03 3`, [43] copy `p03 0`; nothing else running; dump `phaser_june-2026-11-28T233007Z.dump` (121.8 MB, in `daily/`). P03 live exit 0, committed 23:30:27Z, every check 1, both pool queries plan [44]; state [45] `p03 0`; `live-check.sh p03` OK [46] (API unchanged, so the app's prepared statements re-planned). P03 line 1 live clause.
 - 2026-11-28 23:33 UTC · S10 (from `69fdc61f`, origin/main `84b3ba56`): state [47] live `p04 2`, [48] copy `p04 0`; nothing else running; dump `phaser_june-2026-11-28T233149Z.dump` (121.8 MB, in `daily/`). P04 live exit 0, committed 23:32:10Z, every check 1, `pg_stat_statements`, `plpgsql`, `postgis` remain [49]; state [50] `p04 0`; `live-check.sh p04` OK [51]. No deferred attempts. Tally: live [50] and copy [52] both read every proposal applied. P04 line 1 live clause.
+- 2026-11-28 23:36 UTC · S11 (from `1c13919d`, origin/main `84b3ba56`): none needed; S10 listed no proposal unapplied on live ([50] live, [52] copy all applied). No DB touched.
 
 ## Summary
