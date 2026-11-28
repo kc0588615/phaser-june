@@ -1,4 +1,4 @@
--- Applied: phaser_june_dev 2026-11-28T22:41:57Z as critter_dev (no dump: dev copy); post-checks passed.
+-- Applied: phaser_june_dev 2026-11-28T22:41:57Z as critter_dev (no dump: dev copy); phaser_june 2026-11-28T23:28:28Z as postgres (dump phaser_june-2026-11-28T232808Z.dump); post-checks passed.
 -- Proposal 02 (cc-schema-map, finding F4; docs/DATABASE_SCHEMA.md#content-tables-public).
 --
 -- Drops four btree indexes whose keys are the leading columns of a unique index on the same table, so Postgres can

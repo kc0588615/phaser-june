@@ -726,7 +726,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 | P02 | dev | — | 22:41:57 → 22:41:57 | 0 | [29], `four_redundant`, `covering_valid`, `dropped` 1; plans use the covering unique indexes; state [28] `p02 4` → [30] `p02 0` | `p02-dev` OK | `e2e-p02/` 1563/1563 |
 | P03 | dev | — | 22:57:24 → 22:57:25 | 0 | [32], `guard_target`, `three_columns`, `no_dependents`, `dropped` 1; pool queries plan; state [31] `p03 3` → [33] `p03 0` | `p03-dev` OK | `e2e-p03/` 1563/1563 |
 | P04 | dev | — | 23:12:49 → 23:12:50 | 0 | [35] via `dev-postgres` (landed `phaser_june_dev`), `guard_target`, `both_installed`, `no_outside_dependents`, `dropped` 1; 3 extensions remain; state [34] `p04 2` → [36] `p04 0` | `p04-dev` OK | `e2e-p04/` 1563/1563 |
-| P02 | live | | | | | | — |
+| P02 | live | `phaser_june-2026-11-28T232808Z.dump` | 23:28:27 → 23:28:28 | 0 | [39], `guard_target`, `four_redundant`, `covering_valid`, `dropped` 1; plans use the covering unique indexes; state [37] `p02 4` (copy [38] `p02 0`) → [40] `p02 0` | `p02` OK [41] | — |
 | P03 | live | | | | | | — |
 | P04 | live | | | | | | — |
 
@@ -801,7 +801,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 
 - [x] S7 · **Dev copy: P04** (U4). As S5, with `$S/db.sh dev-postgres -v target=phaser_june_dev -f db/proposals/04-drop-unused-extensions.sql`. `state.sql` goes from `p04 2` to `p04 0`. The tags are `p04-dev` and `p04`. If the run lands anywhere else, its guard stops it. Then find a route that names `phaser_june_dev`, and never weaken the guard (Decision rules).
 
-- [ ] S8 · **Live: P02** (U5, part 1). Only if S5 passed; otherwise check it off as "skipped (S5: <why>)".
+- [x] S8 · **Live: P02** (U5, part 1). Only if S5 passed; otherwise check it off as "skipped (S5: <why>)".
   - Run the Start rule and the state read (live `p02 4`, copy `p02 0`), then `f=$($S/dump.sh | tail -n 1)`.
   - Run `$S/db.sh live -v target=phaser_june -f db/proposals/02-drop-redundant-indexes.sql`, saved as `NN-p02-live.out`. It must exit 0.
   - `state.sql` reads `p02 0` on live, and `$S/live-check.sh p02` passes.
@@ -994,5 +994,6 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - 2026-11-28 22:56 UTC · S5 (from `b45619ed`, origin/main `84b3ba56`): copy state [28] `p02 4`, nothing else running. P02 dev exit 0, committed 22:41:57Z, every check 1, EXPLAINs use the covering unique indexes [29]; state [30] `p02 0`; `live-check.sh p02-dev` OK; `e2e.sh p02` 1563/1563 (`$S/e2e-p02/`, `e2e-s1/` pruned). P02 line 1 dev clause.
 - 2026-11-28 23:11 UTC · S6 (from `607b3b96`, origin/main `84b3ba56`): copy state [31] `p03 3`, nothing else running. P03 dev exit 0, committed 22:57:25Z, every check 1, both pool queries plan [32]; state [33] `p03 0`; `live-check.sh p03-dev` OK; `e2e.sh p03` 1563/1563 (`$S/e2e-p03/`, `e2e-p02/` pruned). P03 line 1 dev clause.
 - 2026-11-28 23:26 UTC · S7 (from `b57fb807`, origin/main `84b3ba56`): copy state [34] `p04 2`, nothing else running. P04 dev via `db.sh dev-postgres` (the untested `-d` route reached `postgres/phaser_june_dev`; guard passed) exit 0, committed 23:12:50Z, every check 1, `pg_stat_statements`, `plpgsql`, `postgis` remain [35]; state [36] `p04 0`; `live-check.sh p04-dev` OK; `e2e.sh p04` 1563/1563 (`$S/e2e-p04/`, `e2e-p03/` pruned). P04 line 1 dev clause.
+- 2026-11-28 23:30 UTC · S8 (from `b4123c55`, origin/main `84b3ba56`): state [37] live `p02 4`, [38] copy `p02 0`; nothing else running; dump `phaser_june-2026-11-28T232808Z.dump` (121.8 MB, in `daily/`). P02 live exit 0, committed 23:28:28Z, every check 1, EXPLAINs use the covering unique indexes [39]; state [40] `p02 0`; `live-check.sh p02` OK [41]. P02 line 1 live clause.
 
 ## Summary
