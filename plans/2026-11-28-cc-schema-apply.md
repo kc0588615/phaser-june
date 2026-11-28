@@ -106,7 +106,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -132,6 +132,465 @@ From `8a52edcd` (branch `agent/cc-schema-apply`, on `origin/main` `84b3ba56`; li
 
 ## Architecture
 
+From `architect`, 2026-11-28, on `5d24e455` (fetched; `origin/main` = `84b3ba56`). Read: the five proposals, `$S/p01-finish/`, `scripts/db`, `deploy/db/*.sql`, `db/schema.sql`, `db/analysis/schema-check.sql`, `docker-compose.yml`, `deploy/backup/pg-backup.sh`, `docs/DEPLOY.md`, `docs/DATABASE_ACCESS.md`, and db-retire's state-folder tools. No database touched. The Data model below (db-designer) holds the per-proposal evidence and the exact edits; this part reviews them and gives the order of work. The Data model's Order gives P02 to P04 a live dump each, and its Target design gives the end state of the database. Where the Order differs from the Units below, the Units take precedence (AD4).
+
+### Findings
+
+Ranked by impact.
+
+1. **MUST-FIX (draft): `reader-login.mjs sql` writes the verifier to stdout** (`$S/p01-finish/reader-login.mjs:5-7, 55-66`).
+   - The only thing that keeps it out of the session transcript, which the runner stores, is the operator's `| ./scripts/db -f -`. A forgotten pipe or a `| tee` would put it there for good.
+   - The verifier counts as login material: with its StoredKey, one captured SCRAM exchange gives the ClientKey (RFC 5802 §9).
+   - It breaks fail-safe design and the spirit of the brief's never-print rule.
+   - **Fix:** replace `sql` with `apply <file>`. It runs the self-test, builds the same SQL, and gives it to psql itself: `spawnSync(<worktree>/scripts/db, ['-f', '-'], { input: sql, stdio: ['pipe', 'inherit', 'inherit'], env: <process.env without DATABASE_URL> })`, and exits with psql's status. Then no mode writes a secret to stdout.
+   - The SQL's own guard (`postgres` on `phaser_june`) stays the real guard. psql echoes no statement text (no `-a`/`-e`). Only a syntax error prints a `LINE`, and the helper's format regex rules that out.
+2. **Goal 1's write tests can't show a permission error under the role's default, and the brief's `SET` would leak.** D4 holds, and transaction pooling makes it worse (`docker-compose.yml:52`, `POOL_MODE: transaction`).
+   - Under `default_transaction_read_only = on`, Postgres refuses an `INSERT` or `CREATE` with 25006 before it checks privileges.
+   - A bare `SET default_transaction_read_only = off` runs as its own transaction on some server connection, and the next transaction may land on another one.
+   - Worse, the connection it ran on keeps `off` for the next `critter_reader` client: in transaction mode PgBouncer runs no `server_reset_query`. The brief's literal test is unreliable, and it would weaken the next agent's default.
+   - Decided in **AD1**. The draft `reader-tests.sql` is right, with two edits:
+     - It prints the species count but doesn't check it. Pass `-v species_live=<n>` and assert `count(*) = :species_live`. `<n>` is read as `postgres` just before (`env -u DATABASE_URL ./scripts/db -tAc 'select count(*) from species'`, a read).
+     - The copy-refused case is a separate shell snippet (Data model). Put both in one script, `$S/p01-finish/reader-check.sh <before-p05|after-p05>`, so the final Verification reruns the identical test. Exit 0 means Goal 1 passes.
+   - Leave 15 s between two runs of the copy case. PgBouncer's `server_login_retry` may answer a quick repeat with a cached error.
+3. **The guards and the window live only in prose.**
+   - About 15 database runs are ahead: the proposals on each database, the login, the tests, any rollback and the final checks. Each would retype one of four env and guard snippets: the brief's e2e block, the headers' dev block, P04's `-d` route and P01's reader subshell.
+   - Nothing enforces 03:00–04:45 UTC or the dump confirmation. A wrong-database run is still stopped by each file's `guard_target`, but those two rules have no guard.
+   - db-retire solved exactly this with state-folder tools that carried 5 live writes (`plans/2026-11-15-db-retire.md:534-570`; `/srv/critter-ai/agent-state/missions/db-retire/{db,offpeak,dump,live-check,places}.sh`).
+   - **Fix (DRY, an established interface):** copy them and adapt the paths (Toolkit, below).
+4. **The db-designer's proposal edits are right, and none widens a change.** Checked against the files:
+   - D1, `writes_none` gains `MAINTAIN` and relkind `f` (`01:90-96`; PG17 syntax, and live is 17.5);
+   - D2, `plain_nologin` (`01:82-83`);
+   - D3, the header (`01:30-38`, `127-128`);
+   - SC1, the covering indexes matched by full definition (`02:49-51`);
+   - D6, `both_installed` (`04:40`);
+   - line 1's `Applied:`.
+
+   One addition to D3: for the next rotation, P01's header names the helper's VPS path (`$S/p01-finish/reader-login.mjs`) beside the method, and says that "PgBouncer may keep the old secret for a pool it already holds; a refused login right after a rotation needs a PgBouncer reload (owner)".
+5. **P01 without default privileges is correct.**
+   - Nothing routine recreates a relation:
+     - the content build upserts and deletes rows (`scripts/content.ts:28-37`);
+     - `scripts/import-natural-earth.mjs:62` truncates;
+     - `scripts/iucn.ts` inserts;
+     - `REFRESH MATERIALIZED VIEW` keeps grants.
+   - So the reader's 16 grants survive every routine job, and a new table stays closed and fails loud (42501) until someone grants it.
+   - Default privileges would be a grant outside P01, and would open future tables by default.
+6. **Adding `critter_reader` to `db/schema.sql:246-253`'s DO block is correct.**
+   - The block covers one case: someone recreates a view from this file's text, which drops the view's grants.
+   - After P01, live grants the reader SELECT on both materialized views, so the block must give both roles their read back. Use a second `IF EXISTS … critter_reader` in the same form, and make the comment name both roles.
+   - This doesn't make `schema.sql` the record of the reader's grants. P01 is that record: no rerunnable reader file exists, and Scope adds none.
+7. **P01 makes `docs/DEPLOY.md:110` false, and the designer's replacement is right in substance.**
+   - After P01, the dump GRANTs to `critter_reader`, and pg_restore reports an error for each GRANT to a missing role.
+   - A plain `pg_dump -Fc` (`pg-backup.sh:20`) carries neither the database ACL nor role settings.
+   - Keep it one step:
+     - before the restore: `CREATE ROLE critter_app NOLOGIN; CREATE ROLE critter_reader NOLOGIN;`;
+     - after it: `app-role.sql`, which now also revokes PUBLIC's TEMPORARY, so P05 needs nothing more here;
+     - then the reader's three role-level statements, and its login "as `db/proposals/01-read-only-agent-role.sql`'s header says".
+8. **`schema-check.sql` needs no code change, but one comment clause becomes false.**
+   - Its role section prints only roles that hold a grant (`schema-check.sql:139-141`). The copy holds none of the reader's grants, so the reader's 20 lines show on live only, with no code change.
+   - Lines 6-7 ("owners and the database's grants differ by design; anything else is drift") are then false.
+   - **Fix (DRY):** point at the one list rather than repeat it: "…and diff the two outputs: they differ only in the ways docs/DATABASE_SCHEMA.md#dev-copy-phaser_june_dev lists; anything else is drift." See AD6.
+9. **`docs/DATABASE_ACCESS.md` needs three things beyond the designer's list:**
+   - The bold opening of "Agents on the Oracle VPS" (`:184-186`) says agents "use the live `phaser_june` as `postgres`". It becomes: as `postgres` for writes, as `critter_reader` for reads.
+   - The new reader subsection adds: "no session-level `SET`: through transaction pooling it reaches the next client; use `SET LOCAL` inside the query file's transaction".
+   - The rewrite of `:64-67` keeps "Run writes only when explicitly authorized, name the affected tables, and use an explicit transaction."
+10. **SHOULD-CONSIDER, in the map:** the new Findings table lists F1–F6 only. N1 isn't a cc-schema-map finding and has no action in Scope, so the one clause in Extensions ("installed, not loaded") is enough.
+11. **Rollback caveats** (no change to the files):
+    - P03's rollback adds the columns back at the end of each table. After it, `db/schema.sql` keeps them, moved to the end to match live.
+    - P01's rollback `\connect`s fine through `scripts/db`: psql keeps `PGPASSWORD`, and `postgres` reaches the copy through PgBouncer [07].
+    - Every in-file post-check runs before `COMMIT`, so a failing one aborts the whole transaction. Rollbacks are only for failures found after `COMMIT` (e2e, `check.sh`, the APIs).
+
+**Fine as they are:**
+
+- P03: every reader in `src/` lists its columns (`src/lib/cluePool.ts:13-22`), with no `SELECT *` and no plpgsql function.
+- P04 and its dev route [07], and P05.
+- The designer's `app-role.sql`, `dev-role.sql` and `init/` edits. A superuser's REVOKE acts as the owner, so after `dev-role.sql:24`'s owner change the copy's ACL is `{=T/critter_dev,critter_dev=CTc/critter_dev}`, the same as P01 leaves it.
+- The ERD drafts and the Goal 4 expected-output generator [10].
+
+### Target design
+
+#### Toolkit (state folder only, AD5)
+
+U0 writes these from db-retire's tools, with this mission's paths. None prints a URL, and none uses `set -x` or `env`.
+
+| File | Contract |
+|---|---|
+| `$S/offpeak.sh` | db-retire's, verbatim: exits 1 inside 03:00–04:45 UTC. |
+| `$S/db.sh <mode> <scripts/db args>` | Loads one route. Checks that `./scripts/db -tA -F/ -c 'select current_user, current_database()'` prints the mode's pair (no URL in argv). Then runs `exec ./scripts/db "$@"` from the worktree. Modes below. |
+| `$S/dump.sh` | db-retire's: `offpeak.sh`, then `pg-backup.sh` over ssh. Parses `backup ok:`, runs `ls -l` on that file in `daily/` and prints its name. |
+| `$S/live-check.sh <tag>` | Saves `/api/places/` (`jq -S .`) as `$S/places-<tag>.json` and `cmp`s it with `places-baseline.json`. Checks the pool's three lengths (`jq -c '{species: (.species\|length), clues: (.clues\|length), facts: (.facts\|length)}'`) equal `pool-lengths-baseline.json`. Runs `bash deploy/check.sh`. |
+| `$S/e2e.sh <tag>` | Runs the brief's e2e block verbatim, then requires `1563/1563 checks passed`. Copies the artifact and `run.log` to `$S/e2e-<tag>/`. Deletes the worktree's copy and the previous intermediate `$S/e2e-*`, never `e2e-baseline` or the final run. |
+| `$S/p01-finish/reader-login.mjs` | `self-test`, `env <file>`, `apply <file>` (finding 1). |
+| `$S/p01-finish/reader-check.sh <phase>` | Goal 1 (finding 2; AD1 table). |
+| `$S/rollback-p0N.sql`, `$S/p01-finish/reader-nologin.sql` | Each proposal's rollback block, uncommented, in `BEGIN … COMMIT`, under that proposal's own guard lines (`\set ON_ERROR_STOP on`, the `\if :{?target}` block, `guard_target`). `reader-nologin.sql` guards on `postgres` and `phaser_june`, then runs `ALTER ROLE critter_reader NOLOGIN PASSWORD NULL`. All are written before any write and run only on failure. |
+
+The `db.sh` modes:
+
+| Mode | Route | Required pair |
+|---|---|---|
+| `dev` | the dev-copy file, loaded with `\|\| exit 1` | `critter_dev/phaser_june_dev` |
+| `dev-postgres` | P04 only: `unset DATABASE_URL`, then `-d phaser_june_dev` ahead of the args (the pair check uses it too) | `postgres/phaser_june_dev` |
+| `live` | `unset DATABASE_URL`, then `offpeak.sh` | `postgres/phaser_june` |
+| `reader` | the read-only file, loaded with `\|\| exit 1` (P01's header subshell) | `critter_reader/phaser_june` |
+
+**A write:**
+
+```sh
+date -u +%FT%TZ
+$S/db.sh <mode> -v target=<db> -f db/proposals/0N-….sql > $S/queries/NN-p0N-<db>.out 2>&1
+echo "exit $?"
+date -u +%FT%TZ
+```
+
+- The second stamp is the commit time, for line 1 and the Summary.
+- Read the `.out` after each run; it holds no secret.
+- New query files are numbered from [12].
+
+#### Units
+
+One unit per session. Each ends with the app working, committed and pushed.
+
+| Unit | Does | Done when |
+|---|---|---|
+| **U0 Prep** (no database write) | Makes the designer's proposal edits plus finding 4's addition, the edits to the drafts (findings 1, 2), the toolkit and the rollback files. Checks: `reader-login.mjs self-test`; its refusals, tried on `/tmp` files (the designer's list); `bash -n` on each script; `db.sh dev` and `db.sh live` print the right pair (a read); `db.sh reader` fails (no file yet). | typecheck, lint and test pass; the proposal edits are committed before any proposal runs. |
+| **U1 Live: P01, P05, the login, Goal 1** | Start rule. `dump.sh`, then `game-backup-pull`; `pull.log`'s last line says `copied <that file>`. P01 (`db.sh live`), `live-check.sh p01`, and `db.sh dev -tAc 'select 1'` (CI's route still reaches the copy). P05, then `live-check.sh p05`. `reader-login.mjs env <read-only file>`, then `apply`, then `reader-check.sh after-p05`. Line 1 of files 01 and 05. | Goal 1, all four bullets. P01's and P05's post-checks pass. The brief's "before each live write" and "after every write" hold. |
+| **U2 P02, dev copy** | `db.sh dev -v target=phaser_june_dev -f db/proposals/02-…`, then `e2e.sh p02`. | Post-checks pass; the e2e reaches 1563. |
+| **U3 P03, dev copy** | The same, with 03. | The same. |
+| **U4 P04, dev copy** | `db.sh dev-postgres -v target=phaser_june_dev -f db/proposals/04-…`, then `e2e.sh p04`. | The same. |
+| **U5 Live: P02, P03, P04** | Start rule, then `dump.sh`. Then, for each proposal whose dev unit passed, in that order: `db.sh live -v target=phaser_june -f …`, then `live-check.sh p0N`. Line 1 of files 02 to 04. | Goal 2. One dump covers the three, back to back in one session (brief). |
+| **U6 Repo SQL and DEPLOY** | `db/schema.sql` (Data model's edits, plus finding 6), `init/01-extensions.sql`, `init/README.md`, `deploy/db/app-role.sql`, `deploy/db/dev-role.sql`, `docs/DEPLOY.md:110` (finding 7), `schema-check.sql:6-7` (finding 8). `<D>` is each proposal's live date, from its line 1. | typecheck, lint and test pass; `git diff --stat origin/main` stays within Scope. |
+| **U7 Map and ERD** | The `db-designer` subagent, which owns both (Notes), applies its Data model list to `docs/DATABASE_SCHEMA.md` (with finding 10). It copies `$S/erd-build/` into `docs/schema/`, rebuilt if `<D>` isn't 2026-11-28. | The ERD parses to 11 entities, 115 columns and 8 links (`parse-mmd.mjs`), and the renders match `db/schema.sql`. |
+| **U8 Access doc** | `docs/DATABASE_ACCESS.md`: Data model's edits plus finding 9. `AGENTS.md` and `docs/DRIZZLE_ORM_GUIDE.md` need nothing: no line of theirs names a dropped object, or says that reads go as `postgres`. | typecheck and lint pass. |
+| **U9 Goal 4, Goal 1 again, H23** | Runs `db.sh reader -qAt -f db/analysis/schema-check.sql` (live, AD7) and `db.sh dev -qAt -f …`, saving both to `$S/queries/`. Then `diff <(LC_ALL=C sort <out>) $S/queries/10-dd-expected-<db>.sorted` on each. If any proposal was skipped or rolled back, edit [10]'s sets and regenerate first. Reads the live output against `db/schema.sql` (columns, indexes, extensions). Runs `reader-check.sh after-p05`. Closes H23. | Goal 4: both diffs empty. Goal 1 passes again. |
+
+Then the brief's ending:
+
+1. Astra's code review, then its fix steps.
+2. Gemini's code review, then its fix steps.
+3. The final Verification: typecheck, lint, test, `e2e.sh final`, `reader-check.sh`, Goal 4's diffs, the ERD, and `git diff --stat`.
+4. The Summary, then the release.
+
+U6 to U8 may merge if the planner wants fewer sessions. They all come after U5, so the dates are known and the files describe what ran.
+
+**Start rule for the live units (U1, U5):**
+
+- Start only when `date -u +%H%M` is outside 0230–0445. Inside it, wait in the session until 04:45 UTC (a background wait); don't end the session.
+- `offpeak.sh` refuses 03:00–04:45 outright, in both `dump.sh` and `db.sh live`.
+- The dev units and the reader's reads have no window.
+
+**An interrupted live unit:**
+
+- The next session reads the state first, as `db.sh live -tA` reads: `pg_roles`, `datacl`, `pg_indexes`, `pg_extension` and the columns.
+- It then takes a new dump (a dump covers one session's writes) and runs only what's missing.
+- A proposal that already ran stops cleanly at its first pre-check.
+- The login resumes too: `env` refuses an existing file, and `apply` reuses it while the role is still `NOLOGIN`.
+
+#### Goal 1: how it runs, what passes (AD1)
+
+`reader-check.sh <phase>` runs three things:
+
+1. It reads `n` as `postgres` (`env -u DATABASE_URL ./scripts/db -tAc 'select count(*) from species'`).
+2. It runs `$S/db.sh reader -v phase=<phase> -v species_live=$n -f $S/p01-finish/reader-tests.sql`.
+3. It runs `out=$($S/db.sh reader -d phaser_june_dev -tA -c 'select 1' 2>&1)`, which must fail with the expected message. `db.sh`'s own pair check runs on `phaser_june` first.
+
+| Check | Pass |
+|---|---|
+| `current_user, current_database()` | `critter_reader/phaser_june` |
+| `count(*) FROM species` | equals `n` |
+| one table per schema, `clue_match_places` and `species_id_seq` | each read succeeds |
+| `INSERT … SELECT 1 WHERE false`, under the role's default | 25006: the read-only default refuses it |
+| the same `INSERT`, in `BEGIN READ WRITE` | 42501 |
+| `CREATE TABLE public.critter_reader_probe`, in `BEGIN READ WRITE` | 42501 |
+| `CREATE TEMP TABLE`, in `BEGIN READ WRITE`, after P05 | 42501 (00000 with `before-p05`) |
+| connecting to `phaser_june_dev` | refused: `permission denied for database "phaser_june_dev"` |
+
+Every write attempt runs in a transaction that ends in `ROLLBACK`.
+
+#### Failure handling (AD2, AD3)
+
+| What fails | Where | Action |
+|---|---|---|
+| A network blip, or `lock_timeout` (5 s) | any run | Nothing was committed. Retry twice, a minute apart. Then add a handoff item (`Blocks: nothing`), skip that proposal and go on. |
+| An in-file pre- or post-check | any run | psql stopped inside the transaction, so nothing changed. Record the output, add one handoff item, and don't run that proposal on its other database. |
+| `pg-backup.sh` or `game-backup-pull` | U1, U5 | No live write in this session. Apply the blip rule, then add a handoff item (`Blocks: live P0N`). |
+| After `COMMIT`: an e2e under 1563, or a failing check | dev copy | Run `rollback-p0N.sql` on the copy, skip that proposal's live run, and add a handoff item. |
+| After `COMMIT`: `check.sh` reports BAD, or an API doesn't answer 200 | live | Run `rollback-p0N.sql` on live, then on the copy (AD3). Run `live-check.sh` again, and add a handoff item. |
+| The APIs answer 200, but `/api/places/` or a pool length differs | live | None of the five changes a row the APIs read, so content changed underneath (an owner's build). Don't roll back. Record the diff, save the new snapshot as the baseline, and add a handoff item for the owner to confirm. |
+| PgBouncer refuses `critter_reader` | U1 | The brief's rule: run `reader-nologin.sql` and delete the file. Record psql's first stderr line (it holds no secret) and add a handoff item. The role and its grants stay. |
+| `reader-check.sh` fails any other way: a refused read, or a write giving an unexpected SQLSTATE | U1 | Run `reader-nologin.sql`, delete the file, then run `rollback-p01.sql`. It has two transactions, and gives PUBLIC its CONNECT on the copy back, since `dev_public_connect_before` was t. Add a handoff item. P05 stays. |
+
+#### Decisions
+
+- **AD1, Goal 1:** `BEGIN READ WRITE` stands for "after `SET default_transaction_read_only = off`". It is the same switch, but for one transaction, so it can't leak to another client through transaction pooling (finding 2). Under the default, 25006 counts as refused. A permission error (42501) can only appear once read-only is off, and there it's required. The Summary says so.
+- **AD2, lock timeouts:** a lock timeout counts like a network blip (twice, a minute apart). Nothing was committed, so there's nothing to roll back.
+- **AD3, rolling back both databases:** a live rollback also rolls the copy back, so that live, the copy and the repo files keep agreeing (Goal 4). That proposal's repo edits are then skipped, and its line 1 records "applied, then rolled back".
+- **AD4, how the work is split:**
+  - P01, P05, the login and Goal 1 share one live session under one dump. `ALTER ROLE` is in no dump anyway, and the PgBouncer question comes up first, so any handoff reaches the owner earliest.
+  - P02 to P04 run on the copy one per session, each with its e2e. Their live runs share one session under one dump: 2 mission dumps instead of 4, less load on the server and its disk, and fewer sessions that have to avoid the window.
+  - P01 and P05 get no e2e of their own. They have no dev-copy run, and the copy's e2e connects as its owner `critter_dev`, whom neither touches. U1's `db.sh dev` read and U2's e2e show that CI's role still reaches the copy.
+- **AD5, where the tools live:** only in the state folder. Scope excludes `scripts/`, `db/proposals/` admits `*.sql` only, and `git diff --stat origin/main` must stay within Scope. P01's header carries the method and the helper's VPS path.
+- **AD6, `schema-check.sql`:** the header comment changes, and only to point at the map's drift list (finding 8). Its code needs nothing (Scope: "only if it must learn"), but the comment would otherwise be false.
+- **AD7, reads after the login:** live read-only checks run as `critter_reader` (`db.sh reader`), Goal 4's schema check included, so the mission uses the route it documents. If a read the role is meant for fails, add a handoff item (a gap in P01) and rerun that check as `postgres`.
+- **AD8, the new drift kind:** the copy lacks the reader's 20 lines because it predates P01, and a refresh is out of Scope. U7 lists this kind in the map before U9 compares, so Goal 4's "kinds the map lists" holds.
+
+#### Rejected alternatives
+
+- **A literal session `SET default_transaction_read_only = off` in Goal 1:** through transaction pooling it may miss the next transaction, and it stays on the server connection for the next reader client.
+- **`PGOPTIONS='-c default_transaction_read_only=off'`:** PgBouncer refuses unknown startup options.
+- **Default privileges for `critter_reader`:** they would open future tables, and they're outside P01.
+- **The helper or the tools in `scripts/` or `db/proposals/`:** outside Scope.
+- **psql's `\password` through a fake terminal (`script`):** the password would pass through a pty and the session's output.
+- **A libpq binding for the verifier:** none is installed (no psycopg or psycopg2), and network installs are off.
+- **All five live writes in one session:** too long for one unit, and it mixes the login's PgBouncer branch with the schema changes.
+- **One live session and dump per proposal (db-retire's layout):** 4 dumps and 4 sessions to keep out of the window, for writes that take milliseconds. The brief lets one dump cover writes run back to back.
+- **One e2e after all three dev-copy runs:** a failure couldn't name its proposal.
+- **An e2e after P01 or P05:** it can't see either change (AD4).
+- **Rolling back only the database that failed:** live and the copy would then disagree, and Goal 4 would report it as drift.
+
+#### Risks
+
+- **PgBouncer and the new login:**
+  - It is expected to work. The Data model shows PgBouncer's default `auth_query` running as `postgres`, and `critter_dev` already logs in this way.
+  - If PgBouncer refuses it, the Decision rule applies, with no change to the server.
+  - No session connects as the reader before `apply` commits.
+- **Transaction pooling:**
+  - A session `SET` leaks between clients of a pool (AD1, finding 9).
+  - The role's own settings (`default_transaction_read_only`, `statement_timeout`) apply on every server connection that PgBouncer opens as the reader, so they hold.
+- **Prepared statements after P03:**
+  - The live app uses postgres.js with named prepared statements (`src/db/index.ts:19-23`), straight to the db container. It re-plans once the `DROP COLUMN` invalidates them.
+  - "cached plan must not change result type" needs a `SELECT *` or a plpgsql function, and neither exists.
+  - `live-check.sh p03` proves this through the app's own connection.
+- **Locks on live:**
+  - P02 and P03 hold ACCESS EXCLUSIVE on `species`, the clues and the facts for milliseconds. While one waits (at most 5 s), pool requests queue behind it.
+  - `dump.sh` returns only once `pg_dump`, which holds ACCESS SHARE on every table, has finished, and the window keeps the nightly dump away.
+  - A long reader, such as an owner's open QGIS transaction, makes the write time out (AD2).
+- **Dumps:**
+  - Each is 117 MB (`pull.log`). Hetzner keeps the 2 extra ones for 14 days, and `game-backup-pull` keeps 3 here (9.3 GB free).
+  - Line 1 and the Summary name the dump each write relied on.
+- **Secrets:**
+  - The password exists only in the mode-600 file and in the helper's memory. The verifier exists only in psql's stdin and `pg_authid`.
+  - A failed `ALTER ROLE` would put its text in the server log (`log_min_error_statement = error`). The guards before it make that unlikely, and the verifier alone can't log in.
+- **CI:** its e2e may read the copy during a dev-copy write. The write's `lock_timeout` covers that (AD2).
+
+### Data model
+
+From `db-designer`, 2026-11-28, read-only. `S=/srv/critter-ai/agent-state/missions/cc-schema-apply`. New queries [05]–[11] in `$S/queries/` (each `.sql` beside its `.out`; every file `BEGIN TRANSACTION READ ONLY` … `ROLLBACK`, guarded by `current_database()`); cc-schema-map's log cited as [m NN]. Drafts for the implementing sessions, none run against a database: `$S/p01-finish/` (login helper, Goal 1 tests), `$S/erd-build/` (ERD source and renders), `$S/queries/10-dd-expected-*.sorted` (Goal 4). Nothing was written to either database.
+
+**Verdict:** all five drafts still match live and the copy, and none has a defect that changes what it does. Edits to make before running: the two Notes suggestions, two cheap guards, header text. Two catches for the Steps: Goal 1's write tests must use `BEGIN READ WRITE` (D4), and `pg_stat_statements` is installed but not loaded (N1).
+
+#### Per proposal, against live [05] and the copy [06][07]
+
+| | Still matches | Defects and edits |
+|---|---|---|
+| **P01** | No `critter_reader` yet. The copy's `datacl` is still NULL, so PUBLIC can connect. The three schemas hold 21 relations: 7 `r`, 4 `v`, 2 `m` and 5 `S` in `public`, plus 1 and 2 `r`. None is foreign or partitioned. Only the built-in `pg_monitor` memberships exist [11]. The same on the copy [06]. | **D1 (SC3):** `writes_none` misses PG17's `MAINTAIN` and relkind `f`. 17.5 accepts `MAINTAIN`: owner t, `critter_app` f [05]. The edited check, dry-run for `critter_app`, gives `writes_none` t on both databases [05][06]. **D2:** `plain_nologin` doesn't check `CREATEDB`, `CREATEROLE` or `REPLICATION`; add them. **D3:** the header still gives the login to the owner (lines 30-31), and the refresh note (127-128) says "until dev-role.sql does it". Rewrite both (below). Idempotent: a second run stops at `role_absent`, and a wrong database or a missing target stops at `guard_target`. |
+| **P02** | The 4 indexes match by name and definition. The covering indexes match by definition: 2 [05][06]. | **SC1:** match the covering pair by full `pg_get_indexdef` (name, table, method, columns, no predicate), like the four. That count is 2 on both databases. `ix_deduction_clues_species` is still being scanned: `idx_scan` 166 live and 250 on the copy, against 87 on 11-26 [m01]. Something looks clues up by species; afterwards the unique index (leading `species_id`) serves those lookups, which the post-check EXPLAIN shows. No other defect. A second run stops at `four_redundant`. |
+| **P03** | Same column lists on both databases [05][06]. | None. `src/` lists its columns everywhere (`src/lib/cluePool.ts:13-22`) and has no `SELECT *`. So postgres.js's prepared statements keep their result type ("cached plan must not change result type" can't occur). The build's `json_populate_recordset(NULL::<table>)` (`scripts/content.ts:33`) follows the new row type. A second run stops at `three_columns`. |
+| **P04** | 46 members and 0 outside dependents on both. Owner `postgres` on both, so `critter_dev` can't drop them. The rollback's versions 1.3 and 1.1 are the server defaults [05][06]. **The untested dev-copy route works:** `./scripts/db -d phaser_june_dev` with `.env.local` lands on `phaser_june_dev` as `postgres` through PgBouncer [07]. | **D6 (minor):** nothing checks that both extensions are present. On a second run `no_outside_dependents` passes vacuously, and the `DROP` itself stops ("does not exist"), so nothing changes. Add `both_installed` for a clean stop. |
+| **P05** | `critter_app` has TEMPORARY through PUBLIC, and `postgres` through its own grant [05]. `critter_dev` has it too, through PUBLIC; it can't connect to live, and it loses TEMPORARY along with PUBLIC. | None. A second run stops at `app_has_temp_before`. |
+
+Rollbacks are comment blocks with no target guard. When one runs, put it in a file headed by its proposal's own guard lines (`\if :{?target}` … `guard_target`).
+
+**Exact edits** (the implementing session makes them; no edit widens a change):
+
+```sql
+-- P01, replaces lines 82-83:
+SELECT 1 / (NOT rolsuper AND NOT rolcanlogin AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole
+            AND NOT rolreplication)::int AS plain_nologin
+FROM pg_roles WHERE rolname = 'critter_reader';
+-- P01, replaces lines 92-96 (comment at 86-89: add "MAINTAIN (PG17) and foreign tables included"):
+       1 / (NOT bool_or(CASE WHEN c.relkind = 'S' THEN has_sequence_privilege('critter_reader', c.oid, 'USAGE, UPDATE')
+                             ELSE has_table_privilege('critter_reader', c.oid,
+                                                      'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN') END))::int AS writes_none
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname IN ('public', 'oneearth', 'natural_earth') AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S');
+-- P02, replaces lines 49-51 (comment 34-35: "...both covering unique indexes are valid, matched by full definition"):
+SELECT 1 / (count(*) = 2)::int AS covering_valid FROM pg_index
+WHERE indisunique AND indisvalid AND pg_get_indexdef(indexrelid) IN (
+  'CREATE UNIQUE INDEX uq_deduction_clues_species_cat_order ON public.species_deduction_clues USING btree (species_id, category, reveal_order)',
+  'CREATE UNIQUE INDEX species_facts_species_id_category_sort_order_key ON public.species_facts USING btree (species_id, category, sort_order)');
+-- P04, after line 40:
+SELECT 1 / (count(*) = 2)::int AS both_installed FROM pg_extension WHERE extname IN ('pgcrypto', 'uuid-ossp');
+```
+
+- **P01 header, lines 30-35:** "The role is created NOLOGIN. Read the post-checks' output first. Then an agent (owner, H23, 2026-11-28) gives it its login. A fresh random password goes straight into the settings file (mode 600). The role gets that password only as a SCRAM-SHA-256 verifier computed on the Oracle VPS (RFC 5802/7677: PBKDF2-SHA-256, 4096 iterations, a random 16-byte salt), never as plain text in SQL: `ALTER ROLE critter_reader PASSWORD 'SCRAM-SHA-256$4096:<salt>$<StoredKey>:<ServerKey>'; ALTER ROLE critter_reader LOGIN;`. To rotate, do the same with a new file." Keep the PgBouncer sentence. In the guarded subshell (line 38), check both names, as the runbook does: `[ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ]`.
+- **P01 lines 127-128:** "deploy/db/dev-role.sql re-closes the copy's PUBLIC CONNECT after each refresh (since <D>)."
+- **Every file's line 1:** `-- Applied: <db> <UTC> as <role> (dump <file>); post-checks passed.` One clause per database. The rollback block stays.
+
+#### P01's finishing step: the login (agent-owned)
+
+**PgBouncer will accept the new role without any change:**
+
+- `docker-compose.yml:47-56` sets `AUTH_TYPE: scram-sha-256` and `DATABASE_URLS` (as `postgres`), with no `AUTH_FILE`, `AUTH_USER` or `AUTH_QUERY`.
+- The image writes `[databases] phaser_june = host=db port=5432 auth_user=postgres` (the owner's grep, `docs/DATABASE_ACCESS.md:243-245`), so every other role is looked up with PgBouncer's default `auth_query`. That query runs as `postgres`, a superuser, and finds any role that has `LOGIN` and a password.
+- Neither `auth_user` nor `userlist.txt` needs an entry for `critter_reader`, and PgBouncer needs no restart.
+- Proof: `critter_dev`, also not the `auth_user`, logs in the same way. [06] and [09] ran as `critter_dev` through `db.critterconnect.org:6432` ([08] shows the dev-copy file's host, port and user). The runbook's check (`docs/DATABASE_ACCESS.md` step 4) shows PgBouncer passing the server's `permission denied for database` back to the client.
+- With `AUTH_TYPE scram-sha-256`, PgBouncer can authenticate only a stored SCRAM secret. It then logs in to Postgres with the client's SCRAM keys, which works because it read that same verifier from Postgres.
+- **CONNECT:** `phaser_june` gives PUBLIC no CONNECT (`{=T/postgres,…}` [05]). So `critter_reader` needs its own grant, which is P01 line 68. The `auth_query` connection is `postgres`'s and needs nothing for the new role.
+
+**The settings that matter** [05]:
+
+- `password_encryption = scram-sha-256` and `scram_iterations = 4096`. A string that already has the verifier's format is stored as given, whatever these say.
+- **N1:** `shared_preload_libraries` is empty, and no `pg_stat_statements.*` setting exists, also not through `session_`/`local_preload_libraries` [11]. So the extension is installed but its library isn't loaded, and it records nothing today. The brief's concern doesn't arise now; it would if the library were ever loaded.
+- `log_statement = none` and `log_min_duration_statement = -1`, so a successful `ALTER ROLE` isn't logged. `log_min_error_statement = error`, so a failed one would be, with its text.
+
+The verifier is what makes all of this safe. It can't log in by itself. An offline guess against it means guessing 192 random bits. With one sniffed SCRAM exchange as well, a client could be impersonated, but every exchange runs inside TLS (`sslmode=require`).
+
+**Connections:** the new user adds one PgBouncer pool, of at most 20 server connections. `max_connections` is 100, with 3 reserved [11], and agents use one connection at a time.
+
+**How it runs.** The helper `$S/p01-finish/reader-login.mjs` is a draft that writes no secret to any output:
+
+1. `node $S/p01-finish/reader-login.mjs self-test` checks the PBKDF2 and HMAC chain against RFC 7677's example exchange. It passes: client proof and server signature match.
+2. `node … env /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only` creates the file.
+   - Its content is `DATABASE_URL=postgresql://critter_reader:<48 hex>@db.critterconnect.org:6432/phaser_june?sslmode=require`, unquoted like the dev-copy file [08].
+   - It is mode 600 (`wx`, so it never overwrites). The password comes from Node's `randomBytes`, so it is never in argv, a shell variable or stdout.
+3. `node … sql <file> | ./scripts/db -f -` (with `DATABASE_URL` unset, so `.env.local`, `postgres`) pipes one transaction to psql on stdin:
+   - guard `current_database() = 'phaser_june' AND current_user = 'postgres'`;
+   - `reader_is_plain_nologin`;
+   - `ALTER ROLE … PASSWORD '<verifier>'` and `ALTER ROLE … LOGIN`;
+   - `reader_logs_in`.
+
+   Before it prints anything, the helper refuses a file that isn't mode 600, isn't `critter_reader`'s, or whose password isn't 48 hex characters. It also checks the verifier's format, since Postgres would treat a malformed verifier as a plain password. Tried on throwaway files in `/tmp`: a second `env` is refused, the wrong role is refused, a world-readable file is refused, and the SQL prints.
+4. Don't try to log in as `critter_reader` before step 3 commits, so that PgBouncer holds no result for it.
+5. **If the login fails:**
+   - Rollback per the Decision rule: a guarded `BEGIN; … ALTER ROLE critter_reader NOLOGIN PASSWORD NULL; … COMMIT;`, then delete the settings file.
+   - On a later rotation, PgBouncer may keep the old secret for the pool it already has; a refusal right after a rotation can need a PgBouncer reload, which is the owner's.
+
+**Goal 1's tests** are drafted in `$S/p01-finish/reader-tests.sql`. They run through the guarded subshell with `./scripts/db -v phase=after-p05 -f …`:
+
+- **The guard:** `current_user = critter_reader` on `phaser_june`, and a known phase.
+- **Reads:** `species` (76), `clue_match_places`, `natural_earth.countries`, `oneearth.eco_sym_colors`, and `species_id_seq`.
+- **D4, writes:**
+  - Under the role's default, every transaction is read only. Postgres then refuses a write with **25006 before it checks privileges**, so a permission error (42501) can only show in `BEGIN READ WRITE`.
+  - A bare `SET default_transaction_read_only = off` isn't certain to reach the next transaction's server connection through transaction pooling.
+  - So the file expects:
+    - `INSERT` (`SELECT 1 WHERE false`, no row even if misrouted) in a default transaction: 25006;
+    - the same `INSERT` in `BEGIN READ WRITE`: 42501;
+    - `CREATE TABLE public.…` in `BEGIN READ WRITE`: 42501;
+    - `CREATE TEMP TABLE`: 42501 after P05 (00000 with `phase=before-p05`).
+  - Each runs in a transaction that ends `ROLLBACK`; psql's `:SQLSTATE` capture was checked on the copy [09].
+- **The copy is refused**, in the same subshell, the runbook's pattern:
+
+  ```sh
+  out=$(./scripts/db -d phaser_june_dev -tA -c 'select 1' 2>&1) && { echo 'FAIL: reached phaser_june_dev'; exit 1; }
+  case $out in *'permission denied for database "phaser_june_dev"'*) echo OK ;; *) echo "FAIL: ${out%%$'\n'*}"; exit 1 ;; esac
+  ```
+
+**Left open, as P01 says:** large objects, through PUBLIC's EXECUTE on `lo_*` (`lo_compat_privileges` is off and there are 0 objects [05]).
+
+#### Order
+
+1. **P01, then P05, back to back under one dump, both live only.** They are catalog-only, with no lock on any table players read. P01's REVOKE of the copy's CONNECT runs from live, since `pg_database` is shared.
+2. **The login step and Goal 1's tests** (`phase=after-p05`). If P05 failed, use `before-p05`. After this, every read-only check of the later steps can use `critter_reader`.
+3. **P02, P03 and P04, one at a time,** each as: the dev copy, its post-checks, an e2e on the copy (1563 checks), then live after a dump.
+   - P02 and P03 run on the copy as `critter_dev`.
+   - P04 runs on the copy as `postgres` through `-d phaser_june_dev` [07].
+   - Any order among the three works. P02 first is the shortest lock.
+4. **The repo files and docs** (below), once every write has landed.
+5. **Goal 4.**
+
+The rules hold throughout: live writes outside 03:00–04:45 UTC, never while an e2e runs, and P01 before step 2's tests.
+
+#### Goal 4: the expected schema check
+
+`schema-check.sql` needs **no code change**: its generic grant and role sections print `critter_reader` by themselves. Only its header comment (lines 6-7) lists the expected live/copy drift; it adds "and `critter_reader`'s grants and role line (live only)".
+
+`$S/queries/10-dd-expected-schema-check.py` applies the five changes to the Baseline's [01] and [02]. It writes `10-dd-expected-live.sorted` (381 lines) and `10-dd-expected-dev.sorted` (360). The check is `diff <(LC_ALL=C sort <final>.out) $S/queries/10-dd-expected-<db>.sorted`, and exit 0 means as designed.
+
+**On both databases:**
+
+- 2 `extension` lines and 2 `grant extension` lines go;
+- 4 `index` lines go;
+- 3 `column` lines go, and the columns after them renumber: `species` 10–14, clues 07–09.
+
+**On live, the database grants become** `critter_app CONNECT` and `critter_reader CONNECT`. PUBLIC's `TEMPORARY` goes, and these lines are added:
+
+- 16 `grant <relation> to critter_reader SELECT`;
+- 3 `grant schema … USAGE`;
+- `role critter_reader login settings {default_transaction_read_only=on,statement_timeout=30s}`.
+
+**On the copy,** `grant database to PUBLIC CONNECT,TEMPORARY` becomes `… PUBLIC TEMPORARY`.
+
+**Live against the copy** then differs in the owners, the database grants, and the 20 `critter_reader` lines. If the login was refused, the role line reads `nologin`.
+
+#### Repo edits (after the writes; `<D>` is the proposal's live date)
+
+- **`db/schema.sql`**
+  - Header lines 17-19 become: "Extensions, as live has them (<D>): postgis; pg_stat_statements (installed for monitoring, but shared_preload_libraries doesn't load it, so it collects nothing); init/01-extensions.sql installs both. plpgsql is built in. pgcrypto and uuid-ossp were dropped on <D> (db/proposals/04)."
+  - Delete lines 46-47 (`species.created_at`, `updated_at`), line 64 (the clues' `created_at`), lines 70-71 and lines 85-86 (the 4 `CREATE INDEX`).
+  - Line 69 gets the comment `-- also serves per-species lookups and the cascade from species`.
+  - The DO block (lines 246-253) also re-grants the views to `critter_reader` when it exists, in the same `IF EXISTS` form. Recreating a view drops its grants, and live has the reader's SELECT on both views after P01.
+- **`init/01-extensions.sql`:** delete lines 5-6. **`init/README.md:7`:** "Enable postgis and pg_stat_statements".
+- **`deploy/db/app-role.sql`:** after line 15, inside the DO block, as line 15 does it: `EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());`. Comment: "a recreated database starts from the default ACL (proposal 05)". On `phaser_june` this is the brief's literal statement.
+- **`deploy/db/dev-role.sql`:** after line 24 (the owner change, so the grantor is `critter_dev`, as P01 leaves it): `REVOKE CONNECT ON DATABASE phaser_june_dev FROM PUBLIC;`. Comment: "createdb gives PUBLIC CONNECT, which would let the live-only roles critter_app and critter_reader in (proposal 01)".
+- **`docs/DATABASE_SCHEMA.md`** (this agent's to describe; the implementer edits it):
+  - **Line 3:** "as on 2026-11-26, plus cc-schema-apply's five changes (<D>, `db/proposals/`)". Name this mission's query log beside cc-schema-map's.
+  - **`species` (54, 60, 66):**
+    - drop the `created_at`, `updated_at` row;
+    - drop the column-order bullet;
+    - "Written by" says P03 dropped them on <D> (F3).
+  - **Clues (80, 91-94):**
+    - drop the row;
+    - Indexes keep the unique and the GIN, with "the unique index serves per-species lookups and the cascade (P02, <D>, F4)".
+  - **Facts (120):** the same note.
+  - **Extensions (283-289):**
+    - drop the `pgcrypto`/`uuid-ossp` bullet ("dropped <D>, F5");
+    - for `pg_stat_statements`, "installed, not loaded (N1)";
+    - "`init/01-extensions.sql` installs postgis and pg_stat_statements".
+  - **Roles and grants (292-320):**
+    - add the row `critter_reader | yes | no | default_transaction_read_only=on, statement_timeout=30s | agents' read-only work on live, through PgBouncer (read-only settings file)`;
+    - the `postgres` row's use becomes "writes by agents and scripts";
+    - add a bullet: SELECT on the 11 mapped relations and 5 sequences, USAGE on the 3 schemas, CONNECT on `phaser_june` only; effective, it reads 21 of 21 and writes none, `MAINTAIN` included; no TEMPORARY; large objects still open; no default privileges, so a new table stays closed until granted;
+    - line 307 becomes "can't create temporary tables since P05 (<D>, F6)";
+    - line 308: PUBLIC holds nothing on `phaser_june`;
+    - line 310: "PUBLIC, and with it `critter_app` and `critter_reader`", without the 46;
+    - drop the two `pgcrypto`/`uuid-ossp` lines from the code block.
+  - **Dev copy (324, 338, 339):**
+    - the drift is owners, database grants, and `critter_reader`'s grants and role line, live only;
+    - the copy's ACL is `{=T/critter_dev,critter_dev=CTc/critter_dev}`, so only `critter_dev` and `postgres` connect;
+    - a refresh copies the reader's relation and schema grants (harmless without CONNECT), and `dev-role.sql` re-closes CONNECT;
+    - column numbers: both databases now have gaps.
+  - **Schema check (369):** the diff comment matches `schema-check.sql`'s.
+  - **Diagrams (382):** 118 becomes 115 columns, twice.
+  - **New `## Findings` table** before `## Dev copy`:
+    - F1: done <D>, P01 with its login, and P05;
+    - F2: open, the owner said `later` (H23);
+    - F3: done <D>, P03;
+    - F4: done <D>, P02;
+    - F5: done <D>, P04;
+    - F6: done <D>, P05;
+    - N1: noted; the server's config is out of scope.
+
+    The inline "(finding Fn)" mentions get "done <D>".
+- **ERD (`docs/schema/`):**
+  - **What changes:** `species` loses `created_at` and `updated_at`, and `species_deduction_clues` loses `created_at`. No other table, column or link changes, since the ERD draws no roles, extensions or plain indexes.
+  - **Drafts, ready to copy:** `$S/erd-build/phaser-june.mmd` and `$S/erd-build/out/phaser-june{,-dark}.{html,svg}`.
+    - **The `.mmd`** loses the 3 lines plus the `timestamptz` legend term, and gains a provenance line. Mermaid 12.2.0 parses it to 11 entities, 115 columns and 8 relationships, the cardinalities unchanged (`$S/erd-build/parse-mmd.out`).
+    - **The renders:** the old generator rebuilds the committed HTML byte for byte. The new one changes only "+ 14" → "+ 12 more columns" (`species`), "+ 6" → "+ 5" (clues) and the eyebrow date. `self_check.py --offline` passes and both SVGs parse.
+  - **Dials, kept from cc-schema-map:** ER type, detail `faithful` (11 nodes in 4 zones), size `fit` 960×928, audience `engineer`, HTML exported to SVG with `export_svg.py --system-fonts`, profile `critter-connect` (the repo's `.diagram-design`). No plugin file was touched.
+  - If the live date isn't 2026-11-28, rerun `python3 -I $S/erd-build/build.py $S/erd-build/out <D>` and the two exports.
+- **`docs/DATABASE_ACCESS.md`:**
+  - Lines 64-67 become: "`.env.local`'s role is `postgres`, a superuser: use it for writes only (content builds, view refreshes, imports, schema changes; owner, 2026-11-01). Read-only work uses `critter_reader`."
+  - Under "Agents on the Oracle VPS", a new `### Read-only work: critter_reader` gives the file, the URL shape with `<password>`, and the guarded subshell with the `-F/` check. Query files keep `BEGIN TRANSACTION READ ONLY`.
+  - Runbook step 2 adds "and closes the copy to PUBLIC".
+- **`docs/DEPLOY.md:110`:** P01 makes this line false, because the dump will then grant to `critter_reader` too. The new text:
+
+  > `CREATE ROLE critter_app NOLOGIN; CREATE ROLE critter_reader NOLOGIN;` (the dump holds no roles; it grants to these two). After the restore, `deploy/db/app-role.sql`, then for the reader `GRANT CONNECT ON DATABASE phaser_june TO critter_reader; ALTER ROLE critter_reader SET default_transaction_read_only = on; ALTER ROLE critter_reader SET statement_timeout = '30s';` and its verifier and LOGIN as P01's header describes.
+
+  The reason: database-level grants and role settings aren't in a dump made without `--create`.
+- **`AGENTS.md`, `docs/DRIZZLE_ORM_GUIDE.md`:** no line becomes false.
+
+#### Target design
+
+- **Schema:** the same 11 relations. `species` has 14 columns and `species_deduction_clues` 9. The clues and facts keep their PK, unique and GIN indexes, and lose the four prefix indexes.
+- **Extensions:** `postgis`, `pg_stat_statements` (inert, N1) and `plpgsql`.
+- **Roles:**
+  - `postgres` does writes;
+  - `critter_app` is unchanged, minus TEMPORARY;
+  - `critter_reader` reads live only.
+- **Database ACLs:**
+  - live `{postgres=CTc/postgres,critter_app=c/postgres,critter_reader=c/postgres}`;
+  - the copy `{=T/critter_dev,critter_dev=CTc/critter_dev}`.
+- **Code:** no read or write in `src/` or `scripts/` changes. No query names a dropped object, and the pool and places APIs return the same bytes.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -149,8 +608,11 @@ From `8a52edcd` (branch `agent/cc-schema-apply`, on `origin/main` `84b3ba56`; li
 
 ## Decisions
 
+- 2026-11-28 · Architecture decisions AD1–AD8 (Goal 1's pass criteria under transaction pooling, retries, rollbacks on both databases, unit split, tools in the state folder, `schema-check.sql` comment only, reads as `critter_reader`, the new drift kind): `## Architecture` → Target design → Decisions.
+
 ## Log
 
 - 2026-11-28 20:58 UTC · Baseline: typecheck, lint, test 186/186, e2e (dev copy) 1563/1563, check.sh pass; read-only queries [01]-[04] live and dev, API snapshots saved; every proposal's pre-checks hold on both databases.
+- 2026-11-28 21:36 UTC · Architecture: db-designer re-checked P01–P05 read-only live + dev [05]–[11] (all match; drafts p01-finish/, erd-build/, expected schema-check); architect wrote Findings + Target design (AD1–AD8, units U0–U9); one MUST-FIX (reader-login.mjs must not print the verifier). No DB write.
 
 ## Summary
