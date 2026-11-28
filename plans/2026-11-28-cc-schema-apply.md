@@ -110,7 +110,7 @@ Out:
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -700,7 +700,272 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 
 ## Steps
 
+`S=/srv/critter-ai/agent-state/missions/cc-schema-apply`. The Units (Target design) in their order, one session per step. Split per the lead (2026-11-28): a session runs at most one proposal's writes. So U0 is S1–S2, U1 is S3 (P01 and its login) and S4 (P05), and U5 is S8–S10, one live proposal and one dump each. This refines AD4 (5 mission dumps, not 2). What runs, and in what order, is unchanged.
+
+**Every step:**
+1. Start: `git fetch origin --prune`; name the branch and commit; `git status` clean (session rule 1 otherwise).
+2. Never print a URL or password: no `cat` of a settings file, no `set -x`, no `env`, no `echo` of a URL. Every `.out` in `$S/queries/` must be secret-free; S3 greps its login output before reading it.
+3. End: one Log line (UTC, what ran, results). `npm run typecheck` and `npm run lint` must pass (the pre-push hook runs them). Then commit the plan with its files and push.
+
+**Every database step (S3–S11):**
+1. **State first.** Run `$S/db.sh live -f $S/state.sql` and/or `$S/db.sh dev -f $S/state.sql` on the databases the step touches, saved as `$S/queries/NN-state-<db>.out` (NN = the next free number, from [12]). Each line must read what earlier steps left (the Toolkit's applied and not-applied values). If the step's own change already reads applied, an interrupted session committed it: go to its after-write checks ("An interrupted live unit"). Any other value stops that proposal, with a handoff item.
+2. **Nothing else running.** `pgrep -af 'e2e(-fresh|-site)?\.mjs'` prints nothing. Before a dev-copy write, `gh run list -R kc0588615/phaser-june --status in_progress` also prints nothing (CI's e2e reads the copy). Otherwise wait.
+3. **Live steps:** follow the Start rule (outside 02:30–04:45 UTC; inside it, wait in the session with two chained background waits). Then run `f=$($S/dump.sh | tail -n 1)` before the first write; `$f` goes in the Write record.
+4. **A write** uses the Target design's "A write" template, with its `.out` in `$S/queries/`. The exit status decides what happened (Failure handling, row 1). Read the `.out`: every in-file check printed and `COMMIT` was reached.
+5. **After every write,** on each database it touched: `state.sql` reads it applied, and `$S/live-check.sh <tag>` passes. A dev-copy write also needs `$S/e2e.sh <tag>` to print `1563/1563 checks passed` (it runs the brief's guarded dev-copy e2e).
+6. **Any failure:** follow the Failure handling table, row by row. Its handoff items use the handoff format, with `Blocks: nothing` unless the row says otherwise.
+7. **Record:** the step's Write record row. The proposal's line 1, `-- Applied: <db> <UTC> as <role> (dump <file>); post-checks passed.`, one clause per database: the dev clause in its dev step, live's added in its live step. Decisions for any judgement call.
+
+**Write record** (the Summary reads it)
+
+| Write | DB | Dump | Start → commit (UTC) | Exit | `.out`, post-checks | live-check | e2e |
+|---|---|---|---|---|---|---|---|
+| P01 | live | | | | | | — |
+| login | live | (P01's) | | | | | — |
+| P05 | live | | | | | | — |
+| P02 | dev | — | | | | | |
+| P03 | dev | — | | | | | |
+| P04 | dev | — | | | | | |
+| P02 | live | | | | | | — |
+| P03 | live | | | | | | — |
+| P04 | live | | | | | | — |
+
+- [ ] S1 · **Toolkit, then read-only dry runs** (U0, part 1). Failure modes below come first. No database write. Its `db.sh live` reads run outside 03:00–04:45 UTC.
+  - Write into `$S/`, to the Toolkit's contracts: `offpeak.sh` (db-retire's, verbatim), `db.sh` (4 modes), `state.sql`, `dump.sh`, `live-check.sh`, `e2e.sh`, and `rollback-p01.sql` … `rollback-p05.sql`. Start from db-retire's `db.sh`, `dump.sh`, `live-check.sh` and `offpeak.sh` (`/srv/critter-ai/agent-state/missions/db-retire/`), with this mission's paths. Then `chmod +x $S/*.sh`.
+  - Verify (reads only):
+    - `bash -n` passes on each `.sh`, and `$S/offpeak.sh` exits as the clock says.
+    - The `db.sh` tests under Failure modes pass. `reader` is refused, since there's no read-only file yet.
+    - `$S/db.sh dev -tAc 'select 1'`, and the same with `dev-postgres` and `live`: each passes its pair check.
+    - `state.sql` through `db.sh live` and `db.sh dev`, saved as `$S/queries/12-state-live.out` and `13-state-dev.out`: all six lines read "not applied" (`f 0 t`, `f`, `4`, `3`, `2`, `t`).
+    - Each rollback file, diffed against its proposal's `-- Rollback:` block uncommented, differs only by the guard lines and `BEGIN`/`COMMIT`. `rollback-p01.sql` checks `current_database()` and `current_user` after each `\connect`.
+    - `$S/live-check.sh s1` exits 0, and `sha256sum $S/places-baseline.json` still starts `e724c6b6`.
+    - `$S/e2e.sh s1` prints `1563/1563 checks passed`, and both `$S/e2e-s1/` and `$S/e2e-baseline/` exist. This proves the tool before any write depends on it.
+  - Record: the Log only. No repo file changes.
+
+- [ ] S2 · **Proposal edits and P01's finishing tools** (U0, part 2). Failure modes below come first. No database write.
+  - Repo, from the Data model's "Exact edits" and its P01 header text, with finding 4's additions:
+    - `db/proposals/01-read-only-agent-role.sql`: `plain_nologin` (D2); `writes_none` with `MAINTAIN` and relkind `f`, plus its comment (D1); header lines 30-38 (D3: the helper's path, the `\password` route, the PgBouncer sentence, the `-F/` pair check in the subshell); and the refresh note (127-128), with `<D>` left literal for S3 to fill.
+    - `db/proposals/02-drop-redundant-indexes.sql`: `covering_valid` by full definition, and the comment at 34-35 (SC1).
+    - `db/proposals/04-drop-unused-extensions.sql`: `both_installed` after line 40 (D6).
+    - Line 1 stays `DRAFT: not applied` until each proposal runs.
+  - State folder, `$S/p01-finish/`:
+    - `reader-login.mjs`: replace `sql` with `apply <file>` (finding 1). It runs the self-test, then spawns `<worktree>/scripts/db -v VERBOSITY=sqlstate -f -` with `DATABASE_URL` removed and the SQL on stdin only, and exits with psql's status. Update the header comment.
+    - `reader-tests.sql`: assert `count(*) = :species_live` (finding 2).
+    - New: `reader-check.sh` (Goal 1, steps 1–3: it takes the phase from P05's state and prints it), `reader-grants.sql` (AD11) and `reader-nologin.sql` (Toolkit).
+  - Verify:
+    - `node $S/p01-finish/reader-login.mjs self-test` passes.
+    - The `reader-login.mjs` tests under Failure modes pass, run on `/tmp` files with a dummy password.
+    - `bash -n` passes on `reader-check.sh`, and the script exits non-zero at `db.sh: refused` (no read-only file yet).
+    - `$S/db.sh live -f $S/p01-finish/reader-grants.sql` exits 3 at its first check, since the role doesn't exist yet (read only).
+    - The edited `writes_none` and `covering_valid` match the queries that [05] and [06] dry-ran. Read them side by side: only the role name differs.
+    - `npm test` exits 0, and `git diff --stat origin/main` lists only `db/proposals/0{1,2,4}-*.sql` and the plan.
+  - Record: the Log. These edits are committed before S3 (U0's done rule).
+
+- [ ] S3 · **Live: P01, then its login; Goal 1 before P05** (U1, part 1). The first live write.
+  - Run the Start rule, then the state read (live and copy read not applied).
+  - The dump:
+    - `f=$($S/dump.sh | tail -n 1)`, then `/srv/critter-ai/ops/bin/game-backup-pull`.
+    - `tail -n 1 /srv/critter-ai/agent-state/game-backups/pull.log` must say `copied $f`.
+    - If either fails, no live write runs (Failure handling, last row).
+  - P01:
+    - Run `$S/db.sh live -v target=phaser_june -f db/proposals/01-read-only-agent-role.sql` through the write template, saved as `NN-p01-live.out`. It must exit 0.
+    - `state.sql` reads `p01 t 16 f` on live and `p01 t 0 f` on the copy.
+    - `$S/live-check.sh p01` passes, and `$S/db.sh dev -tAc 'select 1'` passes (CI's route still reaches the copy).
+  - The login (Data model, "How it runs"). Nothing connects as the reader before `apply` commits.
+    - `node $S/p01-finish/reader-login.mjs env /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only`, then `stat -c %a` on the file prints `600`.
+    - Run the write template with `node $S/p01-finish/reader-login.mjs apply <that file>` in place of `db.sh`, saved as `NN-login-live.out`. It must exit 0. Before reading the output, `grep -cE 'SCRAM-SHA-256\$|critter_reader:[0-9a-f]{48}@' <out>` must print 0.
+    - `state.sql` reads `login t` on live, and `$S/live-check.sh login` passes.
+  - Goal 1: `$S/p01-finish/reader-check.sh > $S/queries/NN-reader-check-s3.out 2>&1` exits 0 and prints the phase `before-p05`. Bullets 1, 2 and 4 pass. The TEMP check gives 00000, so bullet 3 waits for S4. A rerun waits 15 s first (finding 2).
+  - If PgBouncer refuses the login, or a P01 check in `reader-check.sh` fails: follow their Failure handling rows.
+  - Record: the Write record (P01, login). P01's line 1 gets its live clause plus `login <UTC>`, and the `<D>` in its refresh note is filled. Then the Log.
+
+- [ ] S4 · **Live: P05; Goal 1 complete** (U1, part 2).
+  - Run the Start rule, then the state read. Live reads `p01 t 16 f` and `p05 t`, with `login t` (or `f` if S3 recorded a refusal).
+  - `f=$($S/dump.sh | tail -n 1)`.
+  - P05:
+    - Run `$S/db.sh live -v target=phaser_june -f db/proposals/05-revoke-public-temp.sql`, saved as `NN-p05-live.out`. It must exit 0.
+    - `state.sql` reads `p05 f` on live, and `$S/live-check.sh p05` passes.
+  - Goal 1: `reader-check.sh > $S/queries/NN-reader-check-s4.out 2>&1` exits 0 and prints the phase `after-p05`. All four bullets pass (TEMP gives 42501).
+    - If only the TEMP check fails, P05 is rolled back (Failure handling) and P01 stays.
+    - With no reader login (S3), run `$S/db.sh live -f $S/p01-finish/reader-grants.sql` instead. It must exit 0, and Goal 1 is recorded unmet (AD11).
+  - Record: the Write record (P05), P05's line 1, and the Log.
+
+- [ ] S5 · **Dev copy: P02** (U2).
+  - Run the state read (the copy reads `p02 4`), then check that nothing else is running.
+  - Run `$S/db.sh dev -v target=phaser_june_dev -f db/proposals/02-drop-redundant-indexes.sql`, saved as `NN-p02-dev.out`. It must exit 0.
+  - `state.sql` reads `p02 0` on the copy, `$S/live-check.sh p02-dev` passes, and `$S/e2e.sh p02` prints `1563/1563`.
+  - A failure after `COMMIT` follows the Failure handling row for U2–U4: roll back the copy, and P02 gets no live run (S8 then records "skipped").
+  - Record: the Write record. Line 1 gets its dev clause, replacing the `DRAFT` line. Then the Log.
+
+- [ ] S6 · **Dev copy: P03** (U3). As S5, with `db/proposals/03-drop-unread-timestamps.sql`. `state.sql` goes from `p03 3` to `p03 0`. The tags are `p03-dev` (live-check) and `p03` (e2e).
+
+- [ ] S7 · **Dev copy: P04** (U4). As S5, with `$S/db.sh dev-postgres -v target=phaser_june_dev -f db/proposals/04-drop-unused-extensions.sql`. `state.sql` goes from `p04 2` to `p04 0`. The tags are `p04-dev` and `p04`. If the run lands anywhere else, its guard stops it. Then find a route that names `phaser_june_dev`, and never weaken the guard (Decision rules).
+
+- [ ] S8 · **Live: P02** (U5, part 1). Only if S5 passed; otherwise check it off as "skipped (S5: <why>)".
+  - Run the Start rule and the state read (live `p02 4`, copy `p02 0`), then `f=$($S/dump.sh | tail -n 1)`.
+  - Run `$S/db.sh live -v target=phaser_june -f db/proposals/02-drop-redundant-indexes.sql`, saved as `NN-p02-live.out`. It must exit 0.
+  - `state.sql` reads `p02 0` on live, and `$S/live-check.sh p02` passes.
+  - Lock timeouts: retry twice, a minute apart. If it still times out, it gets one last attempt in S10 (AD2).
+  - Any other failure follows Failure handling. The copy's rollback then comes in S11.
+  - Record: the Write record, line 1's live clause, and the Log.
+
+- [ ] S9 · **Live: P03** (U5, part 2). As S8, with 03; it needs S6 to have passed. `state.sql` goes from `p03 3` to `p03 0`, and the tag is `p03`. `live-check.sh p03` is the proof that the app's prepared statements re-plan (Risks).
+
+- [ ] S10 · **Live: P04, the deferred attempts, the tally** (U5, part 3).
+  - As S8, with 04; it needs S7 to have passed. `state.sql` goes from `p04 2` to `p04 0`, and the tag is `p04`.
+  - Then, under this step's dump and back to back: one more attempt for each proposal that S8, S9 or this step left at lock timeouts, each followed by `state.sql` and `live-check.sh p0N`. This is the one exception to one proposal per session (AD2).
+  - Last, `state.sql` on live and on the copy. Each of P02 to P04 is now either applied on both, or not applied on live with its handoff item, and then listed under Decisions for S11.
+  - Record: the Write record and the Log.
+
+- [ ] S11 · **The copy follows live** (U5r). Check it off as "none needed" if S10 listed nothing.
+  - One listed proposal per session. If S10 listed more than one, first split this step into S11a, S11b and so on, in list order with P03 last (AD9).
+  - For each, roll it back on the copy: `$S/db.sh dev -v target=phaser_june_dev -f $S/rollback-p0N.sql` (P04 through `dev-postgres`), saved as `NN-p0N-dev-rb.out`. It must exit 0.
+  - Then `state.sql` reads not applied on the copy, `$S/live-check.sh p0N-dev-rb` passes, and `$S/e2e.sh p0N-rb` prints `1563/1563`.
+  - Record: line 1 reads "copy: applied <UTC>, rolled back <UTC>; live: not applied (<why>)". Then the Write record and the Log.
+
+- [ ] S12 · **Repo SQL, DEPLOY and the access doc** (U6 and U8, which the Units allow to merge). No database touched.
+  - If `origin/main` has moved and touches a file below, rebase first (Units).
+  - `<D>` is each proposal's live date, from its line 1. Edit only for what is applied on live: a proposal not applied keeps its lines, and P03 rolled back on both moves its columns last (finding 11).
+  - The edits come from the Data model's "Repo edits":
+    - `db/schema.sql`: header lines 17-19, the 3 columns, the 4 indexes, the comment at line 69, and the DO block gaining `critter_reader` (finding 6);
+    - `init/01-extensions.sql` and `init/README.md`;
+    - `deploy/db/app-role.sql` and `deploy/db/dev-role.sql`;
+    - `docs/DEPLOY.md:110` (finding 7);
+    - the comment at `db/analysis/schema-check.sql:6-7` (finding 8, AD6);
+    - `docs/DATABASE_ACCESS.md` (finding 9): lines 64-67, the bold opening of "Agents on the Oracle VPS", a new `### Read-only work: critter_reader` with P01's guarded subshell and the line against session-level `SET`, runbook step 1 creating the copy closed, and step 2's "repeats the close".
+  - Verify:
+    - `npm run typecheck`, `npm run lint` and `npm test` exit 0.
+    - V8 passes, and `rg -n '<D>' db deploy init docs` prints nothing.
+    - V5's `rg` read hits only "dropped <D>" notes, `docs/DATABASE_SCHEMA.md` and `docs/schema/phaser-june.mmd` (both S13's).
+
+- [ ] S13 · **Map and ERD** (U7). The `db-designer` subagent makes the edits; the session verifies and commits.
+  - `docs/DATABASE_SCHEMA.md`: the Data model's list. That covers line 3; species, clues and facts; extensions; roles and grants; the dev copy, with line 332 and AD8's drift kind; the schema check; diagrams at 115 columns; and the new `## Findings` table (F1–F6 with their dates, plus N1). AD9's drift kind goes in only if S11 rolled P03 back on the copy.
+  - `docs/schema/`: copy in `$S/erd-build/phaser-june.mmd` and `$S/erd-build/out/phaser-june{,-dark}.{html,svg}`.
+    - If P03's live date isn't 2026-11-28, first run `python3 -I $S/erd-build/build.py $S/erd-build/out <D>`, then the skill's `export_svg.py --system-fonts` on each HTML.
+    - If P03 isn't applied on live, leave `docs/schema/` as committed.
+  - Verify: V6 (expect `11,118,8` if P03 isn't applied on live), then typecheck and lint.
+
+- [ ] S14 · **Goal 4, Goal 1 again, H23** (U9).
+  - If any proposal was skipped or rolled back, first edit the sets in `$S/queries/10-dd-expected-schema-check.py` and rerun it (`python3 -I`, in `$S/queries/`). For P03 rolled back on the copy only, the dev file keeps its three lines, moved last (AD9). Record it under Decisions.
+  - Run V3, V4 and V5, with outputs in `$S/queries/`.
+    - If the live diff through `db.sh reader` isn't empty, rerun it as `db.sh live` to tell what the role can see from real drift.
+    - If a read the role is meant for fails, add a handoff item (AD7).
+  - `reader-check.sh`'s printed phase must match P05's line 1 (AD11).
+  - Handoff: set H23 to `Status: closed` and move it under `## Closed`. Its `**Picked up:**` line names what ran where (Write record), the commit and the dumps. New items only from Failure handling.
+  - Record: the Log.
+
+**Then the code reviews, which are not checklist items** (session rule 6 runs them):
+1. Astra's, under `## Code review (Astra)`. Its MUST-FIX steps are inserted here, before S15.
+2. Once those steps are done, Gemini's (`gemini-review --code origin/main <plan>`), under `## Code review (Gemini)`. Its MUST-FIX steps are inserted here too.
+
+- [ ] S15 · **Final Verification and Summary** (session rule 7). Run this only once both code reviews are recorded and every step they added is checked. Until then, a session's unit is the next review, and this step stays unchecked.
+  - Run V1–V10 in order, one job at a time, and record each result in the Log.
+  - Write `## Summary`, per the brief's list:
+    - per proposal: where it ran, its UTC commit times, its dump and its post-check results (Write record);
+    - read-only work from now on: the settings file and P01's guarded subshell, ready for the ops server map;
+    - Goal 1 as AD1 reads it (`BEGIN READ WRITE` stands for the session `SET`), and any bullet left unmet;
+    - still open: large objects (P01's header) and F2 (`later`);
+    - production content build: not needed, since no content changed;
+    - the reviews' SHOULD-CONSIDER items;
+    - the cost, from `mission usage`.
+  - Set `status: done`, commit and push. The release follows as its own unit (session rule 8). There, a failed smoke test means a code revert, never a database rollback.
+
+### Failure modes
+
+Operational failures (exit status, blips, lock timeouts, checks, rollbacks, PgBouncer, smoke) are in the Architecture's Failure handling table; this section doesn't repeat them. It lists the ways S1's and S2's tools could fail, written before their code, each with its isolated test.
+
+- **`db.sh`:**
+  1. An unknown mode: prints `db.sh: refused`, exits 1.
+  2. A missing or unloadable settings file (`reader` before S3): refused, and never falls back to `.env.local`.
+  3. The wrong user/database pair: refused before the caller's args run.
+  4. `live` inside 03:00–04:45: refused by `offpeak.sh`.
+  5. psql's status lost: `$S/db.sh dev -v ON_ERROR_STOP=1 -f <(printf 'select 1/0;\n')` must exit 3.
+  6. A URL printed: no mode's stdout or stderr matches `postgres(ql)?://`.
+- **`reader-login.mjs`:**
+  1. A self-test mismatch: every mode refuses.
+  2. `env` on an existing path: refused, and the file is unchanged.
+  3. `apply` on a missing file, a file not mode 600, a URL user other than `critter_reader`, or a password that isn't 48 hex characters: exits 1 before psql starts.
+  4. A malformed verifier: refused before psql starts.
+  5. A secret on any output: none of the runs above prints the dummy password or `SCRAM-SHA-256$`.
+  6. `apply` reaching live during a test: never. Only S3 runs it on a valid file. Its psql-status passthrough is read in the code, and S3's exit line shows it.
+- **`live-check.sh`:**
+  1. It rewrites the baseline: `places-baseline.json`'s sha256 must be unchanged after S1's run.
+  2. It hides a failure: read the code; any non-200, difference or `BAD` must exit 1.
+- **`e2e.sh`:**
+  1. It runs against the wrong database: `db.sh dev`'s pair check refuses first.
+  2. It passes short of 1563: it requires the literal `1563/1563 checks passed`.
+  3. It deletes a kept artifact: `e2e-baseline/` (and later `e2e-final/`) must survive S1's run.
+- **`state.sql`:**
+  1. It writes: it runs inside `BEGIN TRANSACTION READ ONLY` … `ROLLBACK`.
+  2. It runs on the wrong database: its guard stops it.
+  3. It reads a value outside the two expected sets: that means someone else changed the database (Toolkit).
+- **`reader-check.sh`:**
+  1. A wrong phase: the script prints the phase it read, and U9 compares it with P05's line 1.
+  2. No settings file: `db.sh reader` refuses (S2's test).
+  3. The copy case passing on some other error: only `permission denied for database "phaser_june_dev"` counts.
+- **Rollback files:**
+  1. A body that differs from the proposal's own block: S1's diff catches it.
+  2. A run on the wrong database: each keeps `guard_target`, and `rollback-p01.sql` checks the database and user after each `\connect`.
+
+### Risks / open questions
+
+- **Dumps:** the split takes 5 mission dumps, not AD4's 2. At 117 MB each, Hetzner keeps them 14 days, and only S3's is pulled here.
+- **The window:** a live step that starts near 02:30 UTC waits up to 2 h 15 in the session.
+- **A content build by the owner** between steps changes `/api/places/` and fails `live-check.sh`. The rollback then doesn't clear it, so AD10 stops all writes until the owner answers.
+- **The ERD:** if a proposal other than P03 ends unapplied, the ERD doesn't change. Only P03 touches drawn columns.
+
 ## Verification
+
+Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-apply` with a clean tree, after `git fetch origin --prune`. Run one job at a time, outside 03:00–04:45 UTC (V9 reads through `db.sh live`). `S=/srv/critter-ai/agent-state/missions/cc-schema-apply`; `NN` is the next free query number.
+
+- **V1 · E2E (first).**
+  - `$S/e2e.sh final` must print `1563/1563 checks passed`, the Baseline's count.
+  - Artifact: `$S/e2e-final/` (`report.json`, screenshots, `run.log`), kept beside `$S/e2e-baseline/`.
+  - Reproduce: run `$S/e2e.sh <tag>` at the final commit, or the brief's guarded block (Definition of done) from the worktree. It uses seed 7, and the same seed gives the same run.
+- **V2 · Repo checks.** `npm run typecheck`, `npm run lint` and `npm test` exit 0 (186/186).
+- **V3 · Goal 1.**
+  - `$S/p01-finish/reader-check.sh > $S/queries/NN-reader-check-final.out 2>&1; echo "exit $?"` prints `exit 0`, with a phase that matches P05's line 1 (`after-p05`).
+  - With no reader login, `$S/db.sh live -f $S/p01-finish/reader-grants.sql` exits 0 instead, and Goal 1 is reported unmet (AD11).
+- **V4 · Goal 4.** Both diffs print their word. The expected files are as S14 left them; the dev one holds only the drift kinds `docs/DATABASE_SCHEMA.md#dev-copy-phaser_june_dev` lists.
+  ```bash
+  $S/db.sh reader -qAt -f db/analysis/schema-check.sql > $S/queries/NN-final-live-schema-check.out   # db.sh live if no reader login
+  $S/db.sh dev    -qAt -f db/analysis/schema-check.sql > $S/queries/NN-final-dev-schema-check.out
+  diff <(LC_ALL=C sort $S/queries/NN-final-live-schema-check.out) $S/queries/10-dd-expected-live.sorted && echo live-same
+  diff <(LC_ALL=C sort $S/queries/NN-final-dev-schema-check.out)  $S/queries/10-dd-expected-dev.sorted  && echo dev-listed-drift-only
+  ```
+- **V5 · `db/schema.sql` matches live.**
+  - `rg -n 'created_at|updated_at|ix_deduction_clues_(species|category)|ix_species_facts_|pgcrypto|uuid-ossp' --glob '!plans/**' --glob '!db/proposals/**'`: every hit is a "dropped <D>" note, or belongs to a proposal not applied.
+  - `rg -n '<D>' db deploy init docs` and `rg -n '^-- DRAFT: not applied' db/proposals` print nothing (the second may list a proposal applied nowhere).
+  - The column order, checked against V4's live output, prints `same-order` 5 times:
+  ```bash
+  L=$S/queries/NN-final-live-schema-check.out
+  for t in content_sources species species_deduction_clues species_facts habitat_colormap; do
+    diff <(grep "^column $t " $L | awk '{print $4}') \
+         <(sed -n "/^CREATE TABLE $t (/,/^);/p" db/schema.sql | sed '1d;$d' | grep -v -E '^ *(UNIQUE|PRIMARY KEY|CONSTRAINT|--)' | awk '{print $1}') && echo "$t same-order"; done
+  ```
+- **V6 · ERD.** Every line passes. The ERD source parses, and the renders show the same tables and columns as `db/schema.sql` (`$L` is V5's live output):
+  ```bash
+  node $S/erd-build/parse-mmd.mjs docs/schema/phaser-june.mmd 11,115,8          # exit 0; 11,118,8 if P03 isn't applied on live
+  P=$(ls -d ~/.claude/plugins/cache/diagram-design/diagram-design/*/ | tail -1)
+  for h in docs/schema/phaser-june.html docs/schema/phaser-june-dark.html; do
+    python3 -I ${P}skills/diagram-design/scripts/self_check.py --offline $h; python3 -I ${P}scripts/verify-geometry.py $h; done   # 0 findings each
+  for s in docs/schema/phaser-june.svg docs/schema/phaser-june-dark.svg; do python3 -I -c 'import sys,xml.etree.ElementTree as E; E.parse(sys.argv[1])' $s; done
+  for t in content_sources species species_deduction_clues species_facts habitat_colormap; do     # same-columns 5 times
+    diff <(sed -n "/^$t {/,/^}/p" docs/schema/phaser-june.mmd | sed '1d;$d' | awk '{print $2}') \
+         <(sed -n "/^CREATE TABLE $t (/,/^);/p" db/schema.sql | sed '1d;$d' | grep -v -E '^ *(UNIQUE|PRIMARY KEY|CONSTRAINT|--)' | awk '{print $1}') && echo "$t same-columns"; done
+  diff <(grep -E '^relation ' $L | grep -v ' sequence ' | awk '{print $2}' | sed 's/.*\.//' | sort) \
+       <(grep -E '^[a-z_]+ \{$' docs/schema/phaser-june.mmd | awk '{print $1}' | sort) && echo entities-match
+  grep -c -E 'created_at|updated_at' docs/schema/*.svg docs/schema/*.html           # 0 each, when P03 is applied on live
+  ```
+- **V7 · Smoke.** `$S/live-check.sh final` exits 0: `/api/places/` equals `places-baseline.json`, the pool lengths equal `{"species":76,"clues":3653,"facts":491}`, and `bash deploy/check.sh` passes.
+- **V8 · Scope.** Run `git diff --stat origin/main`. This must print nothing:
+  ```bash
+  git diff --name-only origin/main | grep -v -E '^(plans/2026-11-28-cc-schema-apply\.md|db/proposals/0[1-5]-[a-z-]+\.sql|db/schema\.sql|db/analysis/schema-check\.sql|init/(01-extensions\.sql|README\.md)|deploy/db/(app|dev)-role\.sql|docs/(DATABASE_SCHEMA|DATABASE_ACCESS|DEPLOY|DRIZZLE_ORM_GUIDE)\.md|docs/schema/[^/]+|AGENTS\.md)$'
+  ```
+- **V9 · Final state.** `state.sql` through `db.sh live` and `db.sh dev`, saved as `$S/queries/NN-state-live-final.out` and `NN-state-dev-final.out`. Each proposal reads as the Write record says. Applied reads `t 16 f` live (`t 0 f` on the copy), then `t`, `0`, `0`, `0`, `f`.
+- **V10 · No secret leaked.**
+  - `stat -c '%a %U' /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only` prints `600 critter-ai`.
+  - `rg -l 'critter_reader:[0-9a-f]{48}@|SCRAM-SHA-256\$4096:[A-Za-z0-9+/]{20}' /srv/critter-ai/worktrees/cc-schema-apply $S` prints nothing.
 
 ## Code review (Astra)
 
@@ -711,6 +976,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 
 - 2026-11-28 · Architecture decisions AD1–AD8 (Goal 1's pass criteria under transaction pooling, retries, rollbacks on both databases, unit split, tools in the state folder, `schema-check.sql` comment only, reads as `critter_reader`, the new drift kind): `## Architecture` → Target design → Decisions.
 - 2026-11-28 · Revision after Fable and Astra: AD2 revised (psql's exit status and `state.sql` decide what committed; lock timeouts get one more try at U5's end), AD3 revised (the copy follows live, new unit U5r), AD7 revised (`state.sql` and no-login reads as `postgres`); new AD9 (P03's column order after a copy-only rollback is a listed drift kind), AD10 (a failed smoke check rolls back per the brief; the baseline never changes; a failure that outlasts the rollback stops all writes), AD11 (Goal 1 follows what P01 and P05 committed; a P05 failure never rolls back P01). Same place; item by item in Revision notes.
+- 2026-11-28 · Steps: one proposal's writes per session (S1–S15), so U1 splits into S3 (P01 + login) and S4 (P05), U5 into S8–S10: 5 live dumps instead of AD4's 2. Order and commands unchanged; smaller sessions keep each write, its checks and its rollback inside one session's time budget.
 
 ## Log
 
@@ -719,5 +985,6 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 - 2026-11-28 21:45 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (exit-2 connection loss vs committed, dev-applied/live-unapplied rollback rule, live-check after every write), 3 missed, 5 should-consider. No DB query.
 - 2026-11-28 21:48 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (dev copy closed during refresh, uncertain commits checked before retry, dev rollback when live skips incl. P03 column order, verification follows actual P01/P05 outcome, smoke after every write), 2 should-consider. No DB query.
 - 2026-11-28 22:01 UTC · Revision: architect resolved all 8 MUST-FIX + 3 MISSED, adopted all 7 SHOULD-CONSIDER (exit-status + state.sql for uncertain commits, U5r copy follows live, AD9 P03 column order, AD10 smoke + brief rollback rule after every write, AD11 checks follow actual P01/P05, refresh runbook creates copy closed). No DB touched.
+- 2026-11-28 22:12 UTC · Steps: planner wrote S1–S15 (+ Failure modes for the toolkit, Write record table) and Verification V1–V10 from the revised Units; no DB touched.
 
 ## Summary
