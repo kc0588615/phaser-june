@@ -108,7 +108,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -619,6 +619,23 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+From `astra-review`, 2026-11-28, on `44a0c1db`. No database touched.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. **Close the dev copy before restoring data.** The refresh runbook restores live grants while the new database still allows PUBLIC to connect. A reader session admitted during that window survives the later revoke. Create the copy with connections disabled, revoke PUBLIC `CONNECT` from another database, then enable connections for the restore. [Refresh runbook](/srv/critter-ai/worktrees/cc-schema-apply/docs/DATABASE_ACCESS.md:219) · [PostgreSQL privilege rules](https://www.postgresql.org/docs/17/ddl-priv.html)
+2. **Resolve uncertain commits before retrying.** A lost connection after `COMMIT` can leave a proposal applied. Check the affected database before retrying, skipping, or rolling back. For P01’s two-transaction rollback, check each database separately.
+3. **Reconcile dev when live skips a proposal.** U2–U4 can commit on dev before a live pre-check or lock timeout prevents application. Roll back the dev change and verify the resulting schema. P03 needs explicit handling because its rollback appends the timestamp columns, changing their order.
+4. **Make verification follow the actual P01 and P05 outcomes.** U1 and U9 require `after-p05` even if P05 failed. That can trigger rollback of a working P01. Select the TEMP expectation from P05’s committed state. If reader login failed, verify the retained grants as `postgres` and record Goal 1 as unmet.
+5. **Preserve the acceptance baseline.** U2–U4 and the login step omit required post-write smoke checks. Run them after each write. A changed payload with HTTP 200 still fails the comparison. Preserve the original snapshot and follow the brief’s rollback rule.
+
+SHOULD-CONSIDER:
+
+1. Cover restores from the required pre-P01 dump. It lacks the reader’s schema and relation grants. Verify a mapped-table read before declaring reader access restored.
+2. Recheck remote freshness before execution. This review covered `agent/cc-schema-apply` at `44a0c1db`. The read-only checkout blocked the fetch.
+
 ## Revision notes
 
 ## Steps
@@ -639,5 +656,6 @@ SHOULD-CONSIDER:
 - 2026-11-28 20:58 UTC · Baseline: typecheck, lint, test 186/186, e2e (dev copy) 1563/1563, check.sh pass; read-only queries [01]-[04] live and dev, API snapshots saved; every proposal's pre-checks hold on both databases.
 - 2026-11-28 21:36 UTC · Architecture: db-designer re-checked P01–P05 read-only live + dev [05]–[11] (all match; drafts p01-finish/, erd-build/, expected schema-check); architect wrote Findings + Target design (AD1–AD8, units U0–U9); one MUST-FIX (reader-login.mjs must not print the verifier). No DB write.
 - 2026-11-28 21:45 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (exit-2 connection loss vs committed, dev-applied/live-unapplied rollback rule, live-check after every write), 3 missed, 5 should-consider. No DB query.
+- 2026-11-28 21:48 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (dev copy closed during refresh, uncertain commits checked before retry, dev rollback when live skips incl. P03 column order, verification follows actual P01/P05 outcome, smoke after every write), 2 should-consider. No DB query.
 
 ## Summary
