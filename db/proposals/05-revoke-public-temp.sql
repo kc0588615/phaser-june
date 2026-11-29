@@ -1,4 +1,5 @@
--- DRAFT: not applied. Proposal 05 (cc-schema-map, finding F6; docs/DATABASE_SCHEMA.md#roles-and-grants).
+-- Applied: phaser_june 2026-11-28T22:40:11Z as postgres (dump phaser_june-2026-11-28T223948Z.dump); post-checks passed.
+-- Proposal 05 (cc-schema-map, finding F6; docs/DATABASE_SCHEMA.md#roles-and-grants).
 --
 -- Revokes PUBLIC's TEMPORARY privilege on phaser_june. The database still grants it by default (datacl
 -- {=T/postgres,...}, query log 07). So critter_app, which M13 made SELECT-only, can still create temporary

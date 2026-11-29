@@ -22,6 +22,9 @@ ALTER ROLE critter_dev SET statement_timeout = '60s';
 GRANT CONNECT ON DATABASE phaser_june TO critter_app, postgres;
 REVOKE CONNECT ON DATABASE phaser_june FROM PUBLIC;
 ALTER DATABASE phaser_june_dev OWNER TO critter_dev;
+-- createdb gives PUBLIC CONNECT, which would let the live-only roles critter_app
+-- and critter_reader in (db/proposals/01).
+REVOKE CONNECT ON DATABASE phaser_june_dev FROM PUBLIC;
 
 \connect phaser_june_dev
 BEGIN;

@@ -14,9 +14,10 @@
 --   natural_earth.countries      Natural Earth countries (scripts/import-natural-earth.mjs)
 -- Kept though nothing reads it (owner, audit Q18), like habitat_colormap below:
 -- oneearth.eco_sym_colors, the bioregions' legend colors.
--- Extensions, as live has them (2026-11-26): postgis; pg_stat_statements
--- (monitoring); pgcrypto and uuid-ossp, which no SQL in the repo calls;
--- init/01-extensions.sql installs all four. plpgsql is built in.
+-- Extensions, as live has them (2026-11-28): postgis; pg_stat_statements
+-- (installed for monitoring, but shared_preload_libraries doesn't load it, so it
+-- collects nothing); init/01-extensions.sql installs both. plpgsql is built in.
+-- pgcrypto and uuid-ossp were dropped on 2026-11-28 (db/proposals/04).
 BEGIN;
 SET LOCAL search_path = public;
 
@@ -43,8 +44,6 @@ CREATE TABLE species (
   family             text,
   genus              text,
   conservation_code  text,                    -- IUCN Red List category, e.g. 'EN'
-  created_at         timestamptz NOT NULL DEFAULT now(),
-  updated_at         timestamptz NOT NULL DEFAULT now(),
   redlist_url        text,                    -- the species' Red List assessment
   photo_url          text,                    -- Wikimedia Commons, reusable with credit
   photo_credit       text,
@@ -61,14 +60,12 @@ CREATE TABLE species_deduction_clues (
   compare_tags  text[],
   reveal_order  smallint NOT NULL DEFAULT 1,
   is_filtering  boolean NOT NULL DEFAULT true,
-  created_at    timestamptz NOT NULL DEFAULT now(),
   species_id    integer NOT NULL REFERENCES species(id) ON DELETE CASCADE,
   source_key    text REFERENCES content_sources(key),
   source_url    text
 );
+-- also serves per-species lookups and the cascade from species
 CREATE UNIQUE INDEX uq_deduction_clues_species_cat_order ON species_deduction_clues (species_id, category, reveal_order);
-CREATE INDEX ix_deduction_clues_species ON species_deduction_clues (species_id);
-CREATE INDEX ix_deduction_clues_category ON species_deduction_clues (species_id, category);
 CREATE INDEX ix_deduction_clues_compare ON species_deduction_clues USING gin (compare_tags);
 
 -- Fun facts: field notes in the field guide, after the hand-written clues (src/clueGame/questionMatchContent.ts).
@@ -82,8 +79,6 @@ CREATE TABLE species_facts (
   source_url  text,
   UNIQUE (species_id, category, sort_order)
 );
-CREATE INDEX ix_species_facts_species ON species_facts (species_id);
-CREATE INDEX ix_species_facts_category ON species_facts (species_id, category);
 
 -- Legend of the habitat raster: pixel value -> IUCN habitat class and kind
 -- (e.g. 106 = Forest - Subtropical-tropical moist lowland). Nothing reads it; the
@@ -244,11 +239,15 @@ JOIN largest l USING (key);
 CREATE UNIQUE INDEX clue_match_places_key ON clue_match_places (key);
 
 -- Recreating a view drops its grants; give the app role (deploy/db/app-role.sql)
--- its read back, or /api/places returns 500.
+-- and the agents' read-only role (db/proposals/01) their read back, or
+-- /api/places returns 500.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'critter_app') THEN
     GRANT SELECT ON clue_match_places, clue_match_ranges TO critter_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'critter_reader') THEN
+    GRANT SELECT ON clue_match_places, clue_match_ranges TO critter_reader;
   END IF;
 END $$;
 

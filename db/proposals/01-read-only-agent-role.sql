@@ -1,4 +1,6 @@
--- DRAFT: not applied. Proposal 01 (cc-schema-map, finding F1; docs/DATABASE_SCHEMA.md#roles-and-grants).
+-- Applied: phaser_june 2026-11-28T22:37:13Z as postgres (dump phaser_june-2026-11-28T223650Z.dump); post-checks passed;
+-- login 2026-11-28T22:37:38Z (SCRAM verifier + LOGIN, reader-login.mjs apply).
+-- Proposal 01 (cc-schema-map, finding F1; docs/DATABASE_SCHEMA.md#roles-and-grants).
 --
 -- A read-only login role, critter_reader, for agents' and scripts' read-only work on the live phaser_june. Today every
 -- agent session connects as postgres, a superuser (rolsuper and rolbypassrls), so a read-only task stays read-only only
@@ -27,15 +29,25 @@
 --
 -- Run once, as postgres, on phaser_june, naming the target (a missing or different name stops before any change):
 --   ./scripts/db -v target=phaser_june -f db/proposals/01-read-only-agent-role.sql
--- The role is created NOLOGIN. Read the post-checks' output (effective access) first. Then the owner, once, in
--- ./scripts/db:  \password critter_reader  and  ALTER ROLE critter_reader LOGIN;
--- Then a settings file beside the dev-copy one, /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only
--- (mode 600): the same DATABASE_URL with this role. PgBouncer needs no change: other roles log in through its
--- auth_user (docker-compose.yml, pgbouncer service). Load the file so that a failed load stops: scripts/db otherwise
--- falls back to .env.local, which is postgres, and the role protects nothing:
+-- The role is created NOLOGIN. Read the post-checks' output (effective access) first. Then an agent (owner, H23,
+-- 2026-11-28) gives it its login. A fresh random password goes straight into a settings file beside the dev-copy one,
+-- /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only (mode 600): the same DATABASE_URL with this
+-- role. The role gets that password only as a SCRAM-SHA-256 verifier computed on the Oracle VPS (RFC 5802/7677:
+-- PBKDF2-SHA-256, 4096 iterations, a random 16-byte salt), never as plain text in SQL:
+--   ALTER ROLE critter_reader PASSWORD 'SCRAM-SHA-256$4096:<salt>$<StoredKey>:<ServerKey>'; ALTER ROLE critter_reader LOGIN;
+-- That first login used the helper /srv/critter-ai/agent-state/missions/cc-schema-apply/p01-finish/reader-login.mjs
+-- (env, then apply); its apply refuses a role that already logs in (it requires NOT rolcanlogin), so it can't rotate.
+-- To rotate: as postgres (.env.local), \password critter_reader at a terminal in ./scripts/db (psql hashes it on the
+-- client, so only a verifier reaches the server); then put the new password in the settings file's DATABASE_URL by
+-- hand, mode 600; then run the guarded subshell below, whose check (critter_reader/phaser_june) must pass. PgBouncer
+-- needs no change: other roles log in through its auth_user (docker-compose.yml, pgbouncer service). PgBouncer may
+-- keep the old secret for a pool it already holds; a refused login right after a rotation needs a PgBouncer reload
+-- (owner). Load the file so that a failed load stops: scripts/db otherwise falls back to .env.local, which is
+-- postgres, and the role protects nothing:
 --   ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only || exit 1; set +a
 --     : "${DATABASE_URL:?read-only settings not loaded}"
---     [ "$(./scripts/db -tA -c 'select current_user')" = critter_reader ] || { echo 'FAIL: not critter_reader'; exit 1; }
+--     [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ] ||
+--       { echo 'FAIL: not critter_reader on phaser_june'; exit 1; }
 --     ./scripts/db -f <query file> )
 -- Same later change: deploy/db/dev-role.sql gains the REVOKE CONNECT on phaser_june_dev, because a refreshed copy
 -- starts from the default ACL again; docs/DATABASE_ACCESS.md gives read-only work this route.
@@ -79,21 +91,22 @@ REVOKE CONNECT ON DATABASE phaser_june_dev FROM PUBLIC;
 -- After, while it still can't log in: what the role can actually do (has_*_privilege counts PUBLIC's grants too).
 -- Each check fails loud.
 SELECT rolname, rolsuper, rolcanlogin, rolconfig FROM pg_roles WHERE rolname = 'critter_reader';
-SELECT 1 / (NOT rolsuper AND NOT rolcanlogin AND NOT rolbypassrls)::int AS plain_nologin
+SELECT 1 / (NOT rolsuper AND NOT rolcanlogin AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole
+            AND NOT rolreplication)::int AS plain_nologin
 FROM pg_roles WHERE rolname = 'critter_reader';
 SELECT 1 / (count(*) = 0)::int AS member_of_nothing
 FROM pg_auth_members WHERE member = 'critter_reader'::regrole;
 -- Every relation and sequence in the three schemas readable (a table created since this draft fails here: decide
--- whether to grant it); none writable. writes_none covers relations only: PUBLIC's TEMPORARY (proposal 05) and its
--- EXECUTE on the large-object functions (lo_create, lo_from_bytea) still let the role create objects once a session
--- turns off default_transaction_read_only.
+-- whether to grant it); none writable, MAINTAIN (PG17) and foreign tables included. writes_none covers relations
+-- only: PUBLIC's TEMPORARY (proposal 05) and its EXECUTE on the large-object functions (lo_create, lo_from_bytea)
+-- still let the role create objects once a session turns off default_transaction_read_only.
 SELECT 1 / bool_and(CASE WHEN c.relkind = 'S' THEN has_sequence_privilege('critter_reader', c.oid, 'SELECT')
                          ELSE has_table_privilege('critter_reader', c.oid, 'SELECT') END)::int AS reads_all,
        1 / (NOT bool_or(CASE WHEN c.relkind = 'S' THEN has_sequence_privilege('critter_reader', c.oid, 'USAGE, UPDATE')
                              ELSE has_table_privilege('critter_reader', c.oid,
-                                                      'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER') END))::int AS writes_none
+                                                      'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN') END))::int AS writes_none
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname IN ('public', 'oneearth', 'natural_earth') AND c.relkind IN ('r', 'p', 'v', 'm', 'S');
+WHERE n.nspname IN ('public', 'oneearth', 'natural_earth') AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S');
 SELECT 1 / (NOT bool_or(has_schema_privilege('critter_reader', nspname, 'CREATE')))::int AS creates_nothing
 FROM pg_namespace WHERE nspname IN ('public', 'oneearth', 'natural_earth');
 SELECT 1 / (NOT has_database_privilege('critter_reader', 'phaser_june', 'CREATE'))::int AS no_create_schema;
@@ -124,5 +137,5 @@ COMMIT;
 --   DROP OWNED BY critter_reader;
 --   DROP ROLE critter_reader;
 --   COMMIT;
--- Refresh, while this role exists: dropdb/createdb starts the copy from the default ACL, PUBLIC CONNECT included, so
--- rerun REVOKE CONNECT ON DATABASE phaser_june_dev FROM PUBLIC; after it, until deploy/db/dev-role.sql does it (above).
+-- Refresh, while this role exists: docs/DATABASE_ACCESS.md#runbook's step 1 creates a refreshed copy closed to PUBLIC,
+-- and deploy/db/dev-role.sql repeats the close after it (since 2026-11-28).

@@ -13,6 +13,8 @@ BEGIN
     CREATE ROLE critter_app NOLOGIN;
   END IF;
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO critter_app', current_database());
+  -- A recreated database starts from the default ACL (db/proposals/05).
+  EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
 END $$;
 
 GRANT USAGE ON SCHEMA public TO critter_app;
