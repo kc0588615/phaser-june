@@ -1004,6 +1004,14 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- Rebase: none needed (branch already on `origin/main` `84b3ba56`). Full Verification re-run 00:28–00:45 UTC: V1–V10 pass. E2E 1563/1563 (`$S/e2e-release/`), typecheck/lint 0, test 186/186, reader-check exit 0 phase after-p05 [67], schema-check live-same [68] / dev-listed-drift-only [69], V5 [70], V6 [71], smoke OK [72], V8 in scope (20 files), state unchanged from S15 [73] live / [74] copy, secret file 600 critter-ai, secret scan none.
+- PR #91 (https://github.com/kc0588615/phaser-june/pull/91); CI `check` pass 3m10s, `e2e` pass 12m3s (run 46207832878).
+- Merge commit `4c554567eaf6c100ed65a829cb3b7e4611eaba24` (`gh pr merge 91 --merge`).
+- `deploy critter-connect` exit 0, last line: `deploy critter-connect: live at https://critterconnect.org`. Log: `/srv/critter-ai/agent-state/missions/cc-schema-apply/deploy-release.log`.
+- Smoke: `version.txt` = `4c554567…`; play.critterconnect.org/ 200, critterconnect.org/ 200; `live-check.sh release-deployed` OK [75] (`/api/places/` = baseline, pool lengths 76/3653/491, `deploy/check.sh` 39 OK). No page changed (docs, SQL and ERD only); no DB change shipped.
+
+Result: done
+
 ## Decisions
 
 - 2026-11-28 · Architecture decisions AD1–AD8 (Goal 1's pass criteria under transaction pooling, retries, rollbacks on both databases, unit split, tools in the state folder, `schema-check.sql` comment only, reads as `critter_reader`, the new drift kind): `## Architecture` → Target design → Decisions.
@@ -1044,6 +1052,7 @@ SHOULD-CONSIDER:
 - 2026-11-29 00:05 UTC · S14d (from `cb1d4d04`, origin/main `84b3ba56`): no DB touched. `docs/DEPLOY.md` rebuild step 6: a dump from before 2026-11-28 23:32 UTC brings back what P02–P04 dropped, so run 02, 03, 04 in order with their headers' live command, before step 7's dev copy; checked each header: pre-check (`four_redundant`, `three_columns`, `both_installed`) inside BEGIN under ON_ERROR_STOP, so an already-applied database stops before any change. V8 empty; typecheck, lint 0.
 - 2026-11-29 00:20 UTC · Gemini code review (`gemini-review --code origin/main`, exit 0): APPROVE, no MUST-FIX, 5 SHOULD-CONSIDER (rebuild's reader login inline, P04 boundary time, `unset DATABASE_URL` in the guarded subshell, refresh `pipefail`, refresh checks reader refused on copy) → Summary. No DB touched.
 - 2026-11-29 00:28 UTC · S15 (from `d0fbc55f`, origin/main `84b3ba56`): final Verification, no DB write. V1 `e2e.sh final` 1563/1563 (`$S/e2e-final/`, kept beside `e2e-baseline/`; `e2e-p04/` pruned). V2 typecheck, lint 0, test 186/186. V3 `reader-check.sh` exit 0 [59], phase after-p05 = P05 line 1 (76 species; INSERT 25006/42501, CREATE 42501, TEMP 42501, copy refused). V4 `db.sh reader` [60] live-same, `db.sh dev` [61] dev-listed-drift-only. V5 [62]: only dated "dropped" notes; `<D>`, DRAFT greps empty; same-order ×5. V6 [63]: parse 11,115,8; self_check + geometry 0 findings ×2; SVGs parse; same-columns ×5; entities-match; 0 timestamp hits. V7 `live-check.sh final` OK [64]. V8 empty (20 files). V9 live [65] `p01 t 16 f`, `login t`, 0, 0, 0, `f`; copy [66] `p01 t 0 f`, rest same. V10 `600 critter-ai`; secret rg none. (V5's bare `rg` read stdin in a non-tty shell; reran with an explicit path and `</dev/null`.)
+- 2026-11-29 00:58 UTC · Release: Verification re-run V1–V10 pass (e2e 1563/1563, `$S/e2e-release/`); PR #91 CI check + e2e pass; merged `4c554567`; `deploy critter-connect` OK; version.txt `4c554567`, smoke OK [75].
 
 ## Summary
 
@@ -1092,4 +1101,4 @@ Each proposal's line 1 now says what ran where; its rollback block stays in the 
 
 **Cost** (`mission usage cc-schema-apply`, list price, through S15's first start): 26 sessions, 195 minutes. Opus 5.5 $40.79 and Fable 5.2 $3.67, about $44.46. Astra's and Gemini's runs are not counted there.
 
-**Release:** next unit (deploy). The PR ships no database change; the writes are already live. A failed smoke test means a code revert, never a database rollback.
+**Release:** done 2026-11-29. PR #91 merged (`4c554567`) after CI `check` and `e2e` passed; `deploy critter-connect` OK, live `version.txt` = `4c554567`, smoke OK. No database change shipped; the writes were already live.
