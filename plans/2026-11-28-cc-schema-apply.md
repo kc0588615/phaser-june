@@ -2,7 +2,7 @@
 mission: cc-schema-apply
 project: critter-connect
 branch: agent/cc-schema-apply
-status: active
+status: done
 started: 2026-11-28 20:40 UTC
 ---
 
@@ -863,7 +863,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 1. Astra's, under `## Code review (Astra)`. Its MUST-FIX steps are inserted here, before S15.
 2. Once those steps are done, Gemini's (`gemini-review --code origin/main <plan>`), under `## Code review (Gemini)`. Its MUST-FIX steps are inserted here too.
 
-- [ ] S15 · **Final Verification and Summary** (session rule 7). Run this only once both code reviews are recorded and every step they added is checked. Until then, a session's unit is the next review, and this step stays unchecked.
+- [x] S15 · **Final Verification and Summary** (session rule 7). Run this only once both code reviews are recorded and every step they added is checked. Until then, a session's unit is the next review, and this step stays unchecked.
   - Run V1–V10 in order, one job at a time, and record each result in the Log.
   - Write `## Summary`, per the brief's list:
     - per proposal: where it ran, its UTC commit times, its dump and its post-check results (Write record);
@@ -1043,5 +1043,53 @@ SHOULD-CONSIDER:
 - 2026-11-29 00:01 UTC · S14c (from `df7a9278`, origin/main `84b3ba56`): plan only, no DB. V1's Reproduce line now `$S/e2e.sh <tag>` only (dropped the brief's guarded block, which puts `DATABASE_URL` in psql args); Brief untouched. `grep -n Reproduce` shows only e2e.sh.
 - 2026-11-29 00:05 UTC · S14d (from `cb1d4d04`, origin/main `84b3ba56`): no DB touched. `docs/DEPLOY.md` rebuild step 6: a dump from before 2026-11-28 23:32 UTC brings back what P02–P04 dropped, so run 02, 03, 04 in order with their headers' live command, before step 7's dev copy; checked each header: pre-check (`four_redundant`, `three_columns`, `both_installed`) inside BEGIN under ON_ERROR_STOP, so an already-applied database stops before any change. V8 empty; typecheck, lint 0.
 - 2026-11-29 00:20 UTC · Gemini code review (`gemini-review --code origin/main`, exit 0): APPROVE, no MUST-FIX, 5 SHOULD-CONSIDER (rebuild's reader login inline, P04 boundary time, `unset DATABASE_URL` in the guarded subshell, refresh `pipefail`, refresh checks reader refused on copy) → Summary. No DB touched.
+- 2026-11-29 00:28 UTC · S15 (from `d0fbc55f`, origin/main `84b3ba56`): final Verification, no DB write. V1 `e2e.sh final` 1563/1563 (`$S/e2e-final/`, kept beside `e2e-baseline/`; `e2e-p04/` pruned). V2 typecheck, lint 0, test 186/186. V3 `reader-check.sh` exit 0 [59], phase after-p05 = P05 line 1 (76 species; INSERT 25006/42501, CREATE 42501, TEMP 42501, copy refused). V4 `db.sh reader` [60] live-same, `db.sh dev` [61] dev-listed-drift-only. V5 [62]: only dated "dropped" notes; `<D>`, DRAFT greps empty; same-order ×5. V6 [63]: parse 11,115,8; self_check + geometry 0 findings ×2; SVGs parse; same-columns ×5; entities-match; 0 timestamp hits. V7 `live-check.sh final` OK [64]. V8 empty (20 files). V9 live [65] `p01 t 16 f`, `login t`, 0, 0, 0, `f`; copy [66] `p01 t 0 f`, rest same. V10 `600 critter-ai`; secret rg none. (V5's bare `rg` read stdin in a non-tty shell; reran with an explicit path and `</dev/null`.)
 
 ## Summary
+
+All five proposals are applied: P01 and P05 on live only, and P02, P03 and P04 on the dev copy first, then on live. P01's role is in use: `critter_reader` has a password and `LOGIN`, and its settings file is in place. The repo's schema files, docs and ERD match the result. Players saw no change: `/api/places/` and the pool lengths matched the baseline after every write, and so did the final check. No rollback ran and no new handoff item was needed. H23 is closed.
+
+**Per proposal** (the Write record has every check; query logs `[NN]` in `/srv/critter-ai/agent-state/missions/cc-schema-apply/queries/`; dumps in Hetzner's `/var/backups/critter-connect/daily/`):
+
+| Proposal | Where | Committed (UTC, 2026-11-28) | Dump | Post-checks |
+|---|---|---|---|---|
+| P01 read-only role | live | 22:37:13; password + `LOGIN` 22:37:38 | `phaser_june-2026-11-28T223650Z.dump` (also pulled to the Oracle VPS by `game-backup-pull`) | all 1 [18], [21]; copy refused by its existing CONNECT ACL [20] |
+| P05 PUBLIC `TEMPORARY` revoked | live | 22:40:11 | `phaser_june-2026-11-28T223948Z.dump` | all 1 [25]; `critter_app` still connects |
+| P02 drop 4 redundant indexes | copy, then live | copy 22:41:57, live 23:28:28 | live: `phaser_june-2026-11-28T232808Z.dump` | all 1 on both [29], [39]; the pool queries use the covering unique indexes; e2e 1563/1563 after the copy run |
+| P03 drop 3 timestamp columns | copy, then live | copy 22:57:25, live 23:30:27 | live: `phaser_june-2026-11-28T233007Z.dump` | all 1 on both [32], [44]; e2e 1563/1563 after the copy run |
+| P04 drop `pgcrypto`, `uuid-ossp` | copy (as `postgres`), then live | copy 23:12:50, live 23:32:10 | live: `phaser_june-2026-11-28T233149Z.dump` | all 1 on both [35], [49]; `pg_stat_statements`, `plpgsql`, `postgis` remain; e2e 1563/1563 after the copy run |
+
+Each proposal's line 1 now says what ran where; its rollback block stays in the file.
+
+**Final Verification (S15, 2026-11-29 00:09–00:28 UTC):** every check passed, V1 to V10. E2E 1563/1563 against the dev copy; artifact `/srv/critter-ai/agent-state/missions/cc-schema-apply/e2e-final/` (`report.json`, screenshots, `run.log`; reproduce with `$S/e2e.sh <tag>`, seed 7). typecheck, lint 0; `npm test` 186/186. Goal 1 passes through the read-only file [59]. Goal 4: `schema-check.sql` live as `critter_reader` matches the expected file [60], and the copy shows only listed drift [61]. ERD parses (11 tables, 115 columns, 8 relationships) and matches `db/schema.sql` [63]. Smoke OK [64]; scope: 20 files, all in Scope; secret scan clean.
+
+**Goal 1, as AD1 reads it:** the brief's "also after `SET default_transaction_read_only = off`" is tested as `BEGIN READ WRITE`. It is the same switch for one transaction, so through PgBouncer's transaction pooling it can't leak to the next client. Under the default, an `INSERT` fails 25006 (read-only transaction). With read-only off, `INSERT` and `CREATE TABLE` fail 42501 (permission denied), and so does `CREATE TEMP TABLE` after P05. Connecting to `phaser_june_dev` is refused. Every bullet is met.
+
+**Read-only work from now on** (for the ops server map; the source is `docs/DATABASE_ACCESS.md#read-only-work-critter_reader`):
+- Settings: `/srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only` (mode 600, `critter-ai`), with `DATABASE_URL` as `critter_reader` through PgBouncer `db.critterconnect.org:6432/phaser_june?sslmode=require`. Oracle VPS only; WSL has no reader file.
+- Run reads through the guarded subshell. Load the file with `|| exit 1`, because `scripts/db` otherwise falls back to `.env.local`, which is `postgres`:
+  ```bash
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only || exit 1; set +a
+    : "${DATABASE_URL:?read-only settings not loaded}"
+    [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ] ||
+      { echo 'FAIL: not critter_reader on phaser_june'; exit 1; }
+    ./scripts/db -f <query file> )
+  ```
+- Writes keep using `postgres` (`.env.local`). A table added later needs `GRANT SELECT … TO critter_reader`. Rotation: `\password critter_reader` as `postgres`, then update the file by hand (P01's header).
+
+**Still open:**
+- Large objects: `critter_reader` can still create large objects (EXECUTE on `lo_create` and the rest, P01's header). This was left open on purpose, as the draft says.
+- F2, the clue and fact id rule: owner answered `later`.
+
+**Production content build:** not needed. No content changed.
+
+**Reviews:** architecture reviews: Fable and Astra both APPROVE_WITH_CHANGES, and every MUST-FIX was resolved in Revision. Code reviews: Astra APPROVE_WITH_CHANGES, with 4 MUST-FIX fixed as S14a–S14d (half of MF1 rejected, see Decisions); Gemini APPROVE, no MUST-FIX. SHOULD-CONSIDER items for the owner, none applied:
+1. Refresh runbook (`docs/DATABASE_ACCESS.md` ≈262): `sh -c 'pg_dump … | psql …'` reports only `psql`'s status, so an interrupted dump can leave a partial copy and still report success. Use `bash -o pipefail -c` (Astra, and Gemini SC4).
+2. `docs/DEPLOY.md` rebuild step 6 points to P01's header for the reader's password and `LOGIN`. That header's first-login helper lives in the mission state folder. State `ALTER ROLE critter_reader LOGIN;` plus `\password critter_reader` inline instead, as for `critter_app` and `critter_dev` (Gemini SC1).
+3. The same step's boundary "before 2026-11-28 23:32 UTC": P04 committed at 23:32:10Z, so 23:33 would remove a 10-second ambiguity (Gemini SC2).
+4. Add `unset DATABASE_URL;` at the start of the guarded subshell (`DATABASE_ACCESS.md` ≈208, `DATABASE_SCHEMA.md` ≈377, P01 header ≈47) for defense in depth (Gemini SC3).
+5. Refresh runbook step 4: also check that `critter_reader` is refused on `phaser_june_dev` (Gemini SC5).
+
+**Cost** (`mission usage cc-schema-apply`, list price, through S15's first start): 26 sessions, 195 minutes. Opus 5.5 $40.79 and Fable 5.2 $3.67, about $44.46. Astra's and Gemini's runs are not counted there.
+
+**Release:** next unit (deploy). The PR ships no database change; the writes are already live. A failed smoke test means a code revert, never a database rollback.
