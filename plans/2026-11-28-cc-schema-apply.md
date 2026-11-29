@@ -856,7 +856,7 @@ From `architect`, 2026-11-28, on `b74b845e`. No database touched; no draft in `$
 
 - [x] S14a · **Astra MF1: the schema map's live check reads as `critter_reader`.** In `docs/DATABASE_SCHEMA.md`'s schema-check block (≈ line 376), the live run goes through the guarded reader subshell (as `docs/DATABASE_ACCESS.md#read-only-work-critter_reader`: load the read-only file `|| exit 1`, `:?` check, `current_user/current_database` = `critter_reader/phaser_june`); one comment line says WSL has no reader file and runs it as `.env.local`'s `postgres` (a read-only query). No DB write. Verify: run the edited block as written on the Oracle VPS (outside 03:00–04:45 UTC); live line 1 is `database phaser_june `, the diff exits 0 or 1 (not 2), and the live output sorted equals `$S/queries/10-dd-expected-live.sorted`; typecheck, lint 0.
 - [x] S14b · **Astra MF2: P01's rotation text.** `db/proposals/01-read-only-agent-role.sql`'s header (≈ lines 38–43): the helper's `apply` only gives the first login (it requires `NOT rolcanlogin`), so rotation is `\password critter_reader` in `./scripts/db` as `postgres` (client-side hash), then the mode-600 settings file by hand, then the reader's guarded subshell to prove it; PgBouncer reload note kept. No rotation is run. `docs/DATABASE_ACCESS.md`'s "Rotating its password: that file's header" stays true. Verify: `rg -n 'rotate|rotat' db/proposals/01-read-only-agent-role.sql` reads as above; typecheck, lint 0.
-- [ ] S14c · **Astra MF3: V1's reproduce line.** In this plan's V1, drop "or the brief's guarded block (Definition of done)" (it puts `DATABASE_URL` in `psql`'s arguments); reproduce is `$S/e2e.sh <tag>` only. The Brief itself is the owner's text and stays. Verify: `grep -n 'Reproduce' plans/2026-11-28-cc-schema-apply.md` shows only `e2e.sh`.
+- [x] S14c · **Astra MF3: V1's reproduce line.** In this plan's V1, drop "or the brief's guarded block (Definition of done)" (it puts `DATABASE_URL` in `psql`'s arguments); reproduce is `$S/e2e.sh <tag>` only. The Brief itself is the owner's text and stays. Verify: `grep -n 'Reproduce' plans/2026-11-28-cc-schema-apply.md` shows only `e2e.sh`.
 - [ ] S14d · **Astra MF4: DEPLOY's rebuild checks P02–P04.** `docs/DEPLOY.md` rebuild step 6: after the restore, a dump from before 2026-11-28 23:32 UTC (P04's live commit; P02 23:28, P03 23:30) predates P02–P04, so run `db/proposals/02`, `03`, `04` in order as their headers say (first confirm from each header that an already-applied database stops at its pre-check, before any change), before step 7 copies the database to dev. No DB write. Verify: read the step back; V8 empty; typecheck, lint 0.
 
 **Then the code reviews, which are not checklist items** (session rule 6 runs them):
@@ -926,7 +926,7 @@ Run in S15, and again in the release. Work in the worktree on `agent/cc-schema-a
 - **V1 · E2E (first).**
   - `$S/e2e.sh final` must print `1563/1563 checks passed`, the Baseline's count.
   - Artifact: `$S/e2e-final/` (`report.json`, screenshots, `run.log`), kept beside `$S/e2e-baseline/`.
-  - Reproduce: run `$S/e2e.sh <tag>` at the final commit, or the brief's guarded block (Definition of done) from the worktree. It uses seed 7, and the same seed gives the same run.
+  - Reproduce: run `$S/e2e.sh <tag>` at the final commit. It uses seed 7, and the same seed gives the same run.
 - **V2 · Repo checks.** `npm run typecheck`, `npm run lint` and `npm test` exit 0 (186/186).
 - **V3 · Goal 1.**
   - `$S/p01-finish/reader-check.sh > $S/queries/NN-reader-check-final.out 2>&1; echo "exit $?"` prints `exit 0`, with a phase that matches P05's line 1 (`after-p05`).
@@ -1029,5 +1029,7 @@ SHOULD-CONSIDER:
 
 - 2026-11-28 23:58 UTC · S14a (from `c44a0904`, origin/main `84b3ba56`): no DB write. `docs/DATABASE_SCHEMA.md` schema-check block: live run via the guarded `critter_reader` subshell + WSL comment line. Ran as written: exit 1 (differ), live line 1 `database phaser_june `, live sorted = `10-dd-expected-live.sorted` (live-same) [57], diff [58]; with the reader file missing it stops at exit 2 (no fallback to `postgres`). typecheck, lint 0.
 - 2026-11-29 00:00 UTC · S14b (from `d2eccea3`, origin/main `84b3ba56`): no DB touched, no rotation run. `db/proposals/01-read-only-agent-role.sql` header: helper named as first-login only (`apply` needs `NOT rolcanlogin`); rotation = `\password critter_reader` in `./scripts/db` as postgres, settings file by hand (mode 600), guarded subshell's check must pass; PgBouncer reload note kept. Comments only; DATABASE_ACCESS "that file's header" still true. rg rotat reads as intended; typecheck, lint 0.
+
+- 2026-11-29 00:01 UTC · S14c (from `df7a9278`, origin/main `84b3ba56`): plan only, no DB. V1's Reproduce line now `$S/e2e.sh <tag>` only (dropped the brief's guarded block, which puts `DATABASE_URL` in psql args); Brief untouched. `grep -n Reproduce` shows only e2e.sh.
 
 ## Summary
