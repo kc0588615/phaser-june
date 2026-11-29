@@ -1029,7 +1029,6 @@ SHOULD-CONSIDER:
 
 - 2026-11-28 23:58 UTC · S14a (from `c44a0904`, origin/main `84b3ba56`): no DB write. `docs/DATABASE_SCHEMA.md` schema-check block: live run via the guarded `critter_reader` subshell + WSL comment line. Ran as written: exit 1 (differ), live line 1 `database phaser_june `, live sorted = `10-dd-expected-live.sorted` (live-same) [57], diff [58]; with the reader file missing it stops at exit 2 (no fallback to `postgres`). typecheck, lint 0.
 - 2026-11-29 00:00 UTC · S14b (from `d2eccea3`, origin/main `84b3ba56`): no DB touched, no rotation run. `db/proposals/01-read-only-agent-role.sql` header: helper named as first-login only (`apply` needs `NOT rolcanlogin`); rotation = `\password critter_reader` in `./scripts/db` as postgres, settings file by hand (mode 600), guarded subshell's check must pass; PgBouncer reload note kept. Comments only; DATABASE_ACCESS "that file's header" still true. rg rotat reads as intended; typecheck, lint 0.
-
 - 2026-11-29 00:01 UTC · S14c (from `df7a9278`, origin/main `84b3ba56`): plan only, no DB. V1's Reproduce line now `$S/e2e.sh <tag>` only (dropped the brief's guarded block, which puts `DATABASE_URL` in psql args); Brief untouched. `grep -n Reproduce` shows only e2e.sh.
 
 ## Summary
