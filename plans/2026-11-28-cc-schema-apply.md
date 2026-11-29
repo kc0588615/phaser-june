@@ -991,6 +991,17 @@ SHOULD-CONSIDER:
 
 ## Code review (Gemini)
 
+VERDICT: APPROVE
+MUST-FIX: none
+SHOULD-CONSIDER:
+1. [docs/DEPLOY.md:110](docs/DEPLOY.md:110) — "then its password and LOGIN as that file's header says" points to P01's header, whose first-login helper (`reader-login.mjs`) hardcodes the mission worktree path that won't exist after merge; stating `ALTER ROLE critter_reader LOGIN;` + `\password critter_reader` directly (matching `critter_app` and `critter_dev`) makes rebuild self-contained.
+2. [docs/DEPLOY.md:110](docs/DEPLOY.md:110) — P04 live committed at `2026-11-28T23:32:10Z`; using `2026-11-28 23:33 UTC` (or `23:32:10Z`) avoids a 10-second boundary ambiguity.
+3. [docs/DATABASE_ACCESS.md:208](docs/DATABASE_ACCESS.md:208) (and [docs/DATABASE_SCHEMA.md:377](docs/DATABASE_SCHEMA.md:377), [db/proposals/01-read-only-agent-role.sql:47](db/proposals/01-read-only-agent-role.sql:47)) — Add `unset DATABASE_URL;` at the start of the guarded subshell (as `db.sh` does) for defense-in-depth before the `current_user/current_database` check.
+4. [docs/DATABASE_ACCESS.md:262](docs/DATABASE_ACCESS.md:262) — `sh -c 'pg_dump ... | psql ...'` hides a `pg_dump` failure behind `psql`'s exit status; `bash -o pipefail -c` would fail loud on an interrupted dump (also noted by Astra).
+5. [docs/DATABASE_ACCESS.md:286-303](docs/DATABASE_ACCESS.md:286) — Add a `critter_reader` refusal check on `phaser_june_dev` to Runbook step 4 so refreshes verify the closed copy directly.
+
+**Disposition (2026-11-29):** no MUST-FIX, so no steps added. SHOULD-CONSIDER 1–5 go to the Summary for the owner (4 repeats Astra's).
+
 ## Release
 
 ## Decisions
@@ -1031,5 +1042,6 @@ SHOULD-CONSIDER:
 - 2026-11-29 00:00 UTC · S14b (from `d2eccea3`, origin/main `84b3ba56`): no DB touched, no rotation run. `db/proposals/01-read-only-agent-role.sql` header: helper named as first-login only (`apply` needs `NOT rolcanlogin`); rotation = `\password critter_reader` in `./scripts/db` as postgres, settings file by hand (mode 600), guarded subshell's check must pass; PgBouncer reload note kept. Comments only; DATABASE_ACCESS "that file's header" still true. rg rotat reads as intended; typecheck, lint 0.
 - 2026-11-29 00:01 UTC · S14c (from `df7a9278`, origin/main `84b3ba56`): plan only, no DB. V1's Reproduce line now `$S/e2e.sh <tag>` only (dropped the brief's guarded block, which puts `DATABASE_URL` in psql args); Brief untouched. `grep -n Reproduce` shows only e2e.sh.
 - 2026-11-29 00:05 UTC · S14d (from `cb1d4d04`, origin/main `84b3ba56`): no DB touched. `docs/DEPLOY.md` rebuild step 6: a dump from before 2026-11-28 23:32 UTC brings back what P02–P04 dropped, so run 02, 03, 04 in order with their headers' live command, before step 7's dev copy; checked each header: pre-check (`four_redundant`, `three_columns`, `both_installed`) inside BEGIN under ON_ERROR_STOP, so an already-applied database stops before any change. V8 empty; typecheck, lint 0.
+- 2026-11-29 00:20 UTC · Gemini code review (`gemini-review --code origin/main`, exit 0): APPROVE, no MUST-FIX, 5 SHOULD-CONSIDER (rebuild's reader login inline, P04 boundary time, `unset DATABASE_URL` in the guarded subshell, refresh `pipefail`, refresh checks reader refused on copy) → Summary. No DB touched.
 
 ## Summary
