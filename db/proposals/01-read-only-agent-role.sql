@@ -35,13 +35,15 @@
 -- role. The role gets that password only as a SCRAM-SHA-256 verifier computed on the Oracle VPS (RFC 5802/7677:
 -- PBKDF2-SHA-256, 4096 iterations, a random 16-byte salt), never as plain text in SQL:
 --   ALTER ROLE critter_reader PASSWORD 'SCRAM-SHA-256$4096:<salt>$<StoredKey>:<ServerKey>'; ALTER ROLE critter_reader LOGIN;
--- To rotate, do the same with a new file: the helper is
--- /srv/critter-ai/agent-state/missions/cc-schema-apply/p01-finish/reader-login.mjs on the Oracle VPS (env, then apply).
--- With no helper: \password critter_reader at a terminal in ./scripts/db (psql hashes it on the client, so only a
--- verifier reaches the server), then the settings file by hand, mode 600. PgBouncer needs no change: other roles log
--- in through its auth_user (docker-compose.yml, pgbouncer service). PgBouncer may keep the old secret for a pool it
--- already holds; a refused login right after a rotation needs a PgBouncer reload (owner). Load the file so that a
--- failed load stops: scripts/db otherwise falls back to .env.local, which is postgres, and the role protects nothing:
+-- That first login used the helper /srv/critter-ai/agent-state/missions/cc-schema-apply/p01-finish/reader-login.mjs
+-- (env, then apply); its apply refuses a role that already logs in (it requires NOT rolcanlogin), so it can't rotate.
+-- To rotate: as postgres (.env.local), \password critter_reader at a terminal in ./scripts/db (psql hashes it on the
+-- client, so only a verifier reaches the server); then put the new password in the settings file's DATABASE_URL by
+-- hand, mode 600; then run the guarded subshell below, whose check (critter_reader/phaser_june) must pass. PgBouncer
+-- needs no change: other roles log in through its auth_user (docker-compose.yml, pgbouncer service). PgBouncer may
+-- keep the old secret for a pool it already holds; a refused login right after a rotation needs a PgBouncer reload
+-- (owner). Load the file so that a failed load stops: scripts/db otherwise falls back to .env.local, which is
+-- postgres, and the role protects nothing:
 --   ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only || exit 1; set +a
 --     : "${DATABASE_URL:?read-only settings not loaded}"
 --     [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ] ||
