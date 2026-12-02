@@ -94,7 +94,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -306,6 +306,21 @@ SHOULD-CONSIDER
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. Make polygon verification restartable. The import commits before verification, the proposed staging table requires the omitted `ogc_fid`, and a retry refuses existing rows. Stage the exported columns, require five one-to-one matches with `ST_Equals = true`, and accept an already verified copy.
+2. Verify all range inputs used by the 78 profiles. Checking the five new polygons and the two map tables leaves the existing polygons unchecked. A difference in an older animal’s geometry can change which countries meet the two-animal threshold and produce incorrect live clues.
+3. Define recovery if the trial stops after building the shared CI database. `content -- build` replaces all clues and facts but only upserts species. Rebuilding the previous revision would leave trial species behind. Record how to restore the previous content and both views together.
+4. Use `./scripts/db` for the database guards. Passing `"$DATABASE_URL"` to `psql` puts credentials in process arguments. The repository wrapper already keeps them out.
+
+SHOULD-CONSIDER:
+
+1. Make Country Occurrence review part of step 4 for every country added by the range diff, including older animals.
+2. Choose E2E seeds that deal each new animal as the mystery and record both IDs in the reports.
+3. Have the owner verify that the content revision matches the deployed revision before the live build. `main` can advance between deployment and handoff.
+
 
 ## Architecture review (Gemini)
 
@@ -328,5 +343,6 @@ SHOULD-CONSIDER
 - 2026-12-02 03:32 UTC · Architecture: `architect` wrote findings + target design (10 work units); read-only DB queries only. Key risks: Klipspringer IUCN page unreachable from VPS (fallback order set); 4 countries appear on older animals (Aardvark DJ/Somaliland/SO, Maned Wolf UY) need `notPresent` check; dev copy never updated by doc steps. No code, so no checks to run.
 - 2026-12-02 03:45 UTC · Fable review: APPROVE WITH CHANGES, 3 MUST-FIX (old-site Wayback IUCN route for 77; doc step 3/4 `notPresent` order + map-vs-list rule; `## Content evidence` table for reviewers). Read-only DB checks only; no code, no checks to run.
 - 2026-12-02 03:50 UTC · Astra review: skipped, `astra-review` exit 4 (Codex login expired); handoff H24 asks owner to run `codex login --device-auth`. No code, no checks to run.
+- 2026-12-02 04:31 UTC · Astra review (after H24 login renewal): APPROVE WITH CHANGES, 4 MUST-FIX (restartable polygon verify; check all range inputs, not just 5 new; recovery if trial stops after shared CI DB build; `./scripts/db` for guards). No code, no checks to run.
 
 ## Summary
