@@ -605,7 +605,7 @@ Standing rules for every step (on top of "In a mission session"):
   - Record: trial-log row "3 research (78)".
   - Checks: only the plan changed; typecheck, lint.
 
-- [ ] S6 · **Southern Tamandua profile and citations (unit 4, part 2).** Doc step: 3.
+- [x] S6 · **Southern Tamandua profile and citations (unit 4, part 2).** Doc step: 3.
   - `db/content/animals/78-southern-tamandua.json` (model `52-giant-anteater.json`), as S4: `iucnId` 21350, `redList` 210445394, `notPresent` from `overlap-78.txt` and the capture; the grasping-tail note untagged (finding 4).
   - Citations; preview `tamandua` clean (no `PROBLEM`, no `cite warn`); left-out rows marked.
   - Record: trial-log row "3 (78)"; Log line: `npm test` red only on 77's and 78's Range warnings.
@@ -863,6 +863,8 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 · S3 (77): `activity` = twilight: ADW (tier 2) and SDZWA (tier 3) say most active early morning and late afternoon; WP (tier 4) "typically nocturnal" loses (`CONTENT_SOURCES.md` higher-tier rule). `elevation` proposed left out: IUCN gives only an upper limit (4,380 m), and a `[0, 4380]` would show an unsourced "from 0". `big_ears` left out (ADW large vs WP short). `big_leaper` and `rarely_drinks` marked borderline for S4.
 - 2026-12-02 · S4 (77): `elevation` left out (IUCN gives only an upper limit; `[0, 4380]` would be unsourced); 4,380 m stated in the `high_mountains` note instead. `big_leaper` and `rarely_drinks` dropped (quotes don't state the sign's meaning: 3–3.6 m is jump height; no "days" without drinking). `eye_glands`, `dung_piles`, `camouflage` cite Wikipedia (tier 4) because ADW/SDZWA don't say "large", "heaps at borders" or "camouflage". 17 tagged notes, all existing signs.
 - 2026-12-02 · S5 (78): `activity` = night: ADW (tier 2) "mainly nocturnal but … occasionally active during the day" and Smithsonian "primarily nocturnal" beat XEN's (tier 3) "nocturnal, diurnal, or crepuscular" (vault's `any` not used). `trees` left out (13–64 % in trees). `lifespan` medium: longest record found is AnAge's 19 years (captivity), under the 20-year line. No `notPresent`: Country Occurrence is all Native Extant. `long_tail` kept: tail/head-body midpoints 0.70–0.86 in all three sources (≥ ⅔). `hisses`, `super_hearing` left out (no "loud", no "exceptionally sharp").
+- 2026-12-02 · S6 (78): values only from Content evidence rows; no row left out beyond S5's. 14 tagged notes, all existing signs; grasping-tail and hissing notes untagged (no active sign; `hisses` needs "loud"). xenarthrans.org cited as `ngo` with a per-item `url` (precedent: 54). Trait notes for activity, social and diet reworded or dropped because preview showed them repeating the generated sentence. No `elevation` issue: IUCN gives both limits (0, 2,000 m).
+
 
 ## Log
 
@@ -879,5 +881,7 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 05:23 UTC · S3: Klipspringer research. `parallel-search` MCP absent in mission session (doc gap, S12); old-site Wayback IUCN captures (details + classify) readable, citation e.T15485A50191264, CDX confirms latest; ADW, SDZWA, WP read. 44 `## Content evidence` rows (9 traits, redList, notPresent BDI, habitats, 19 candidate signs; left-outs). Typecheck, lint exit 0.
 - 2026-12-02 05:27 UTC · S4: `77-klipspringer.json` (9 traits, BDI `notPresent`, 10 habitats, 21 clues of which 17 tagged with existing signs, 7 facts incl. 3 key_fact) + 4 `citations.json` entries. `content -- preview klipspringer` and full preview: no `PROBLEM`, no `cite warn`. Typecheck, lint exit 0. `npm test` 185/186, red only on finding 7: "Klipspringer: no tagged Range clue (every profile needs one)", "Klipspringer: no Range clue or fact (every profile needs one)" (clears at S7).
 - 2026-12-02 05:52 UTC · S5: Southern Tamandua research. MCP absent again; new-site Wayback capture `20261121231713` rendered (LC, 2025, trend unknown, all 13 countries Native Extant, 0–2,000 m) and its PDF view `20261121231715` (habitat table: 9 kinds over forest/savanna/shrubland); CDX: 210445394 latest. ADW, Smithsonian, XEN (200 with browser headers), WP, AnAge (19 yr) read. 38 Content evidence rows (9 traits incl. `trees` left out, redList, no `notPresent`, habitats, elevation, 14 tagged notes, 1 untagged grasping-tail). Typecheck, lint exit 0.
+- 2026-12-02 05:34 UTC · S6: `78-southern-tamandua.json` (8 traits, `trees` left out, no `notPresent`, 12 habitats, elevation 0–2,000 m, 19 clues of which 14 tagged with existing signs, 8 facts incl. 3 key_fact) + 4 `citations.json` entries. `content -- preview tamandua` and full preview: no `PROBLEM`, no `cite warn`. Typecheck, lint exit 0. `npm test` 185/186, red only on finding 7: "Klipspringer: no tagged Range clue (every profile needs one)", "Klipspringer: no Range clue or fact (every profile needs one)", "Southern Tamandua: no tagged Range clue (every profile needs one)", "Southern Tamandua: no Range clue or fact (every profile needs one)" (clears at S7).
+
 
 ## Summary

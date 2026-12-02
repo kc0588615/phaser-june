@@ -369,6 +369,10 @@
     "accessed": "2026-09-25",
     "cite": "Eatroff, A. 2002. \"Solenodon paradoxus\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Tamandua_tetradactyla/": {
+    "accessed": "2026-12-02",
+    "cite": "Gorog, A. 1999. \"Tamandua tetradactyla\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Tapirus_bairdii/": {
     "accessed": "2026-09-29",
     "cite": "Wells, J. 2009. \"Tapirus bairdii\" (On-line), Animal Diversity Web."
@@ -1035,6 +1039,9 @@
   "https://nationalzoo.si.edu/animals/news/why-do-cheetahs-have-spots-and-other-cheetah-facts": {
     "accessed": "2026-11-23"
   },
+  "https://nationalzoo.si.edu/animals/southern-tamandua": {
+    "accessed": "2026-12-02"
+  },
   "https://nationalzoo.si.edu/animals/tiger": {
     "accessed": "2026-09-25"
   },
@@ -1498,6 +1505,11 @@
     "accessed": "2026-09-25",
     "cite": "Kennerley, R., Turvey, S.T. & Young, R. 2020. Solenodon paradoxus. The IUCN Red List of Threatened Species 2020: e.T20321A22327218. https://dx.doi.org/10.2305/IUCN.UK.2020-3.RLTS.T20321A22327218.en."
   },
+  "https://www.iucnredlist.org/species/21350/210445394": {
+    "accessed": "2026-12-02",
+    "cite": "Molina, K., Wallace, R.B., De Thoisy, B., Pool, M., Aliaga-Rossel, E., Santos, P., Miranda, F., Bertassoni, A., Noss, A. & Plese, T. 2025. Tamandua tetradactyla. The IUCN Red List of Threatened Species 2025: e.T21350A210445394. https://dx.doi.org/10.2305/IUCN.UK.2025-1.RLTS.T21350A210445394.en.",
+    "archive": "https://web.archive.org/web/20261121231713/https://www.iucnredlist.org/species/21350/210445394"
+  },
   "https://www.iucnredlist.org/species/21471/45173340": {
     "accessed": "2026-11-23",
     "cite": "Garcìa, M., Jordan, C., O'Farril, G., Poot, C., Meyer, N., Estrada, N., Leonardo, R., Naranjo, E., Simons, Á., Herrera, A., Urgilés, C., Schank, C., Boshoff, L. & Ruiz-Galeano, M. 2016. Tapirus bairdii. The IUCN Red List of Threatened Species 2016: e.T21471A45173340. https://dx.doi.org/10.2305/IUCN.UK.2016-1.RLTS.T21471A45173340.en."
@@ -1821,6 +1833,10 @@
   "https://www2.gov.bc.ca/assets/gov/environment/plants-animals-and-ecosystems/species-ecosystems-at-risk/brochures/vancouver_island_marmot.pdf": {
     "accessed": "2026-11-23",
     "cite": "British Columbia Ministry of Environment, Lands and Parks. n.d. Vancouver Island Marmot."
+  },
+  "https://xenarthrans.org/species/anteaters/southern-tamandua/": {
+    "accessed": "2026-12-02",
+    "cite": "IUCN SSC Anteater, Sloth and Armadillo Specialist Group. n.d. Southern Tamandua."
   },
   "https://xenarthrans.org/species/sloths/brown-throated-three-toed-sloth/": {
     "accessed": "2026-11-23",
