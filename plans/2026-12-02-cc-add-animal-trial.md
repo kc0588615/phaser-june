@@ -97,7 +97,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -557,7 +557,191 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+Standing rules for every step (on top of "In a mission session"):
+- `S=/srv/critter-ai/agent-state/missions/cc-add-animal-trial`. Run from the worktree root. One heavy job at a time.
+- Database commands only through `$S/dev.sh <cmd>` or `$S/live-ro.sh <cmd>` (S1 writes them: the Architecture "Guards" block as scripts). Never `.env.local`, never another checkout's env file. `content -- preview|photos`, `npm test`, the bot, typecheck and lint don't connect.
+- Each step adds its rows to `$S/trial-log.md` (`| doc step | who | command | result | verdict: as doc / broke / doc wrong | fix or open |`), one Log line, and Decisions for significant calls. Problems seen in other animals' content go to `$S/noticed.md` (for the Summary). Commit code and plan together; push.
+- Checks: typecheck and lint at least; each step names more.
+- A fix to code, a check or a script lands with its doc line in the same commit (decision rule). A step that outgrows one session is split into new items; do the first.
+- From S10 until the merge: a session that ends the mission (`MISSION_BLOCKED`) while dev holds the branch's content first runs `$S/dev.sh ./scripts/db -1 -f $S/dev-restore.sql` and logs it (section 2).
+- Disk (3 GB free): at most two e2e folders (`e2e-rehearsal/`, `e2e-final/`). Delete CSVs, thumbs, `.next-places` and each moved `e2e-artifacts/<run>/` when the step says.
+- Planner's additions to the architecture: the guard as two wrapper scripts (same check, one copy); the sets helper's replay self-check against the baseline report (S1); a restore dry run, with the hash compared inside the restore's own transaction, before the first dev build (S10); `e2e-baseline/` cut to its `report.json` (two-folder rule, S11); the final Verification always refreshes both views and runs e2e three times (plain + two seeded).
+
+- [ ] S1 · **Guards, before-snapshot, golden `ranges` (unit 1).** Doc steps: 4 (golden, 76 profiles, on dev) and 6 (bot, before).
+  - Write `$S/dev.sh` and `$S/live-ro.sh` against Failure modes F1/F10: `set -eu`; load the env file (`critter-connect.env.local.dev-copy` / `.read-only`) or exit 1; `./scripts/db -tA -F/ -c 'select current_user, current_database()'` must equal `critter_dev/phaser_june_dev` / `critter_reader/phaser_june`, else exit 1; `exec "$@"`. No echo of the URL. Prove each: through its own wrapper it prints its pair; a copy of `dev.sh` pointed at the read-only file exits 1 on `true`.
+  - Bot before: `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,south-america,north-america > $S/balance-before-4places.txt`; the same with `--deals` (default places) `> $S/deals-before.txt`.
+  - Sets helper `$S/tools/sets.ts` (section 6, Artifacts; never committed), against H1–H2: `sets <place>…` (every distinct suspect set: members, dealt deck, whether `size` splits the set and the deck), `seeds <place> <id> [n]` (first n seeds in 1–2000 where `<id>` is a round's mystery within 4 rounds), `replay <place> <seed>` (the 4 mystery ids). Self-check: `replay continent:africa 7` prints `7 68 46 41`, as `e2e-baseline/report.json`. Run `sets` for africa, south-america, asia, north-america `> $S/sets-before.txt`.
+  - Golden: `time $S/dev.sh npm run content -- ranges > $S/ranges-golden.txt 2>&1`, then `git diff --quiet -- db/content/animals`. On a diff: `git diff -- db/content/animals > $S/ranges-golden.patch`, `git checkout -- db/content/animals`, a Decisions line, go on.
+  - Record: create `$S/trial-log.md`; rows "4 golden" (time, diff or none) and "6 bot before".
+  - Checks: `git status` shows only the plan; typecheck, lint.
+
+- [ ] S2 · **Step 2b: copy the range rows to dev; inputs check, areas, overlaps (unit 2).** Doc steps: 1 and 2 (logged as Danby reported), 2b (new).
+  - Write `iucn-export.sql`, `iucn-copy-dev.sql` (section 2, verbatim), `iucn-inputs-check.sql`, `overlap.sql` (`:iucn` variable) in `$S/`, against F1–F12.
+  - Export: `$S/live-ro.sh ./scripts/db -f $S/iucn-export.sql` → `$S/iucn-rows.csv`. Not 5 data rows: stop (brief's Notes), handoff item, `MISSION_BLOCKED`. Log the count and `sha256sum`.
+  - Copy: `$S/dev.sh ./scripts/db -1 -f $S/iucn-copy-dev.sql > $S/iucn-copy-dev.txt`: five lines, `same_row` and `st_equals` all `t`; `last_value` of `iucn_ogc_fid_seq` is 273. Delete the CSV.
+  - Inputs: run `iucn-inputs-check.sql` under both wrappers → `inputs-live.txt`, `inputs-dev.txt`; `diff` empty (207 row lines + 2 map lines). A difference: record it; S7 then runs `ranges` through `live-ro.sh` (Risks).
+  - `$S/dev.sh ./scripts/db -f` the area query → `iucn-areas.txt` (15485 kept ≈ all − 2,642 km²). `overlap.sql` with `-v iucn=` 15485, 21350, 41504, 4819 → `overlap-77.txt`, `-78`, `-57`, `-72` (expect 26 and 14 codes for 77 and 78).
+  - Record: trial-log rows 1, 2 (Notes, findings a–c) and 2b (commands, times, result).
+  - Checks: typecheck, lint; `$S/live-ro.sh ./scripts/db -tA -c 'select (select count(*) from species), (select count(*) from iucn)'` prints `76|207`.
+
+- [ ] S3 · **Klipspringer research (unit 3, part 1).** Doc step: 3, research (`docs/CONTENT_SOURCES.md#research-access`).
+  - Try the documented route first (`parallel-search` MCP); record whether the session has it. Then finding 1's route: old-site capture `20180916035543` of `details/15485/0` (citation must read `e.T15485A50191264`), habitats `details/classify/15485/0` (`20170528100729`, `20180512145902`), the latest-assessment CDX check; ADW `Oreotragus_oreotragus`; other tiers per `CONTENT_SOURCES.md`; the vault's `clue-design.md` as leads only.
+  - Save capture URLs and extracted text in `$S/research/77/`.
+  - Create `## Content evidence` above `## Decisions` (form: section 3) with 77's rows: each trait in section 3's list, `redList` fields, `notPresent` BDI, systems, habitats, elevation, and each candidate tagged note (sign + the page's words). A claim with no quote gets no row and stays out of the profile.
+  - Record: trial-log row "3 research (77)": the route that worked, the doc gap.
+  - Checks: only the plan changed; typecheck, lint.
+
+- [ ] S4 · **Klipspringer profile and citations (unit 3, part 2).** Doc step: 3.
+  - `db/content/animals/77-klipspringer.json` (models `50-addax`, `68-hirola`, `69-dama-gazelle`; type `AnimalProfile`), values only from Content evidence rows: ids, taxonomy, `iucnId` 15485, `redList` (50191264, LC, 2016, stable), `notPresent` drafted from `overlap-77.txt` (BDI `possibly-extinct`; CMR, LSO, SDN map vs page, kept), systems, habitats, elevation, traits, clues (narrative notes, then one per sign; tags only from active `SIGNS` whose `meaning` the words state; avoid section 3's giveaway words), at least one `key_fact`. No `range`, no `photo`.
+  - `db/content/citations.json`: one entry per cited page (section 3, `citations.json` row). Glossary only if a note keeps a science word.
+  - `npm run content -- preview klipspringer` until no `PROBLEM` and no `cite warn` line. A witness-name problem on a held sign: leave that note untagged and record it (no edits to existing signs).
+  - Mark Content evidence rows for claims left out as "left out".
+  - Record: trial-log row "3 (77)" (preview problems hit, fixes). The Log line says `npm test` is red only on 77's Range/geography warnings (finding 7), quoting the failing lines.
+  - Checks (finding 7's gate): preview clean, typecheck, lint.
+
+- [ ] S5 · **Southern Tamandua research (unit 4, part 1).** Doc step: 3, research.
+  - Documented route first, then route 2: new-site capture `20261121231713` of `/species/21350/210445394` (category, 2025, trend, Country Occurrence, 0–2,000 m, habitats, DOI citation); the latest-assessment CDX check; ADW `Tamandua_tetradactyla`; `xenarthrans.org` (`ngo`; browser headers or Wayback; needs a `cite`); the longest lifespan record against the 20-year line; the tail-to-body ratio for `long_tail`; `trees` left out (section 3).
+  - `$S/research/78/`; Content evidence rows for 78, including Country Occurrence for the 13 overlap codes.
+  - Record: trial-log row "3 research (78)".
+  - Checks: only the plan changed; typecheck, lint.
+
+- [ ] S6 · **Southern Tamandua profile and citations (unit 4, part 2).** Doc step: 3.
+  - `db/content/animals/78-southern-tamandua.json` (model `52-giant-anteater.json`), as S4: `iucnId` 21350, `redList` 210445394, `notPresent` from `overlap-78.txt` and the capture; the grasping-tail note untagged (finding 4).
+  - Citations; preview `tamandua` clean (no `PROBLEM`, no `cite warn`); left-out rows marked.
+  - Record: trial-log row "3 (78)"; Log line: `npm test` red only on 77's and 78's Range warnings.
+  - Checks: preview, typecheck, lint.
+
+- [ ] S7 · **Step 4 on the dev copy, then the Country Occurrence check (unit 5).** Doc step: 4.
+  - As written, once: `time $S/dev.sh npm run content -- ranges > $S/ranges-run.txt 2>&1` (through `live-ro.sh` instead if S2's inputs differed). A refusal or "no range map": stop and record (the doc's own rule).
+  - `git diff -- db/content/animals > $S/ranges-diff.patch`. Expected (section 1, step 4): 77 21 countries, 78 11, 57 +DJI +SOL +SOM, 72 +URY; every other file unchanged, or exactly `ranges-golden.patch`. Other changes are kept and handled the same way (decision rule).
+  - Finding 2: for every code the diff added (all of 77's and 78's, each older animal's new code), read that animal's Country Occurrence in its `redList.url` assessment (77/78: `research/`; 57: `details/41504/0` `20180916035147`; 72: `details/4819/0` `20180919134947`; the `e.T` id must match). Expected: 72 gains `{ "code": "URY", "status": "possibly-extinct" }`, 57 nothing; 77's and 78's `notPresent` final.
+  - Content evidence rows: 57 DJI, SOL (Somalia's status), SOM; 72 URY; 77 CMR, LSO, SDN (map vs page; SDN adds North Africa).
+  - `npm run content -- preview` for 57, 72, 77, 78: clean.
+  - Record: trial-log row 4 (time, output, the live-only target and missing `notPresent` check as doc findings).
+  - Checks: typecheck, lint, `npm test` exit 0 (finding 7 cleared).
+
+- [ ] S8 · **Photos (unit 6).** Doc step: 5.
+  - `npm run content -- photos`; `git diff --name-only` lists only 77 and 78.
+  - Download each 500 px thumb to `$S/research/photo-7x.jpg` and look at it. Keep only a live animal of the species (`T_tetradactyla_1.jpg` only if Commons' description or categories name *T. tetradactyla*). A drawing, mount or other species: choose a Commons photo by hand per `CONTENT_SOURCES.md` Photos and record it. Delete the thumbs.
+  - Record: trial-log row 5.
+  - Checks: preview both clean, typecheck, lint, `npm test`.
+
+- [ ] S9 · **Step 6, agent part: tests, bot after, sets and e2e seeds (unit 7).** Doc step: 6 (PR, merge and deploy are the release unit's).
+  - Typecheck, lint, `npm test` exit 0. `npm run site:build`; `grep -Eq '78(<!-- -->)? real animals' out/site/index.html` (finding 10).
+  - Bot: S1's two commands → `balance-after.txt`, `deals-after.txt`. Helper: `sets` → `sets-after.txt`, plus `seeds continent:africa 77 5` and `seeds continent:south-america 78 5`.
+  - `$S/balance-compare.md`: Asia and North America round lines and sets unchanged (controls; a change is a finding); Africa and South America before/after; each set holding 77 or 78 (members, seeds, dealt deck, size split in set and deck) against the vault's expectation (section 4).
+  - Record: trial-log row "6 test + bot"; rows "6 PR, merge, deploy" say "release unit".
+  - Checks: as above.
+
+- [ ] S10 · **Steps 7–8 rehearsal on dev, part 1: gate, snapshot, proven restore, build, refresh, check (unit 8).** Doc steps: 7, 8 (finding 3's rehearsal).
+  - Gate: `git fetch origin --prune; git diff --name-only origin/main -- src ':!src/site'` lists at most `src/clueGame/glossary.ts` and `speciesInfo.ts`. Record it. A failed gate adds S11's `origin/main` run; the rehearsal goes on.
+  - Write `dev-snapshot.sql`, `dev-content-hash.sql`, `dev-restore.sql` (section 2) and `refresh.sql` (`SET LOCAL statement_timeout = 0;` + both refreshes), against R1–R9.
+  - Snapshot: `$S/dev.sh ./scripts/db -f $S/dev-snapshot.sql` (4 CSVs); hash → `dev-content-before.txt`.
+  - Restore dry run on the unchanged copy: `$S/dev.sh ./scripts/db -1 -f $S/dev-restore.sql` commits (its in-transaction hash check passes), and a fresh hash equals `dev-content-before.txt`. No build until it does.
+  - Log line naming the snapshot files and the restore command; commit and push before the build (R9).
+  - Step 7 as written, but on dev from the branch: `time $S/dev.sh npm run content -- build` (expect `0 citation warnings`).
+  - Step 8 as written: `time $S/dev.sh ./scripts/db "REFRESH MATERIALIZED VIEW CONCURRENTLY clue_match_ranges;"`, then `clue_match_places`. On a statement timeout: `$S/dev.sh ./scripts/db -1 -f $S/refresh.sql` (finding 5). Then `$S/dev.sh npm run content -- check`: `Pool: 78 playable of 78 species, ...` and `0 errors, 0 warnings.`
+  - The doc's `## Checks` queries under `dev.sh`; `clue_match_ranges.area_km2` for 77 and 78 equals `iucn-areas.txt`'s kept (finding 6b).
+  - `/api/places`: port 3102 free (`ss -ltn`); in the background `NEXT_DIST_DIR=.next-places $S/dev.sh node_modules/.bin/next dev -p 3102`; `curl -s localhost:3102/api/places`: 77 in `continent:africa`'s `speciesIds`, 78 in `continent:south-america`'s. Stop it; `rm -rf .next-places`.
+  - Record: `$S/dev-rehearsal.txt` (built commit, outputs, timings, places excerpt); trial-log rows 7 and 8 (build, refresh, check).
+  - Checks: typecheck, lint.
+
+- [ ] S11 · **Step 8 "play" on dev: two seeded e2e runs (unit 8, part 2).** Doc step: 8 (play).
+  - With S9's first seeds: `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:africa E2E_SEED=<s77> $S/dev.sh npm run e2e:fresh`, then `continent:south-america` with `<s78>`. Each exits 0 with `N/N checks passed`, and its `report.json` `rounds[].mysteryId` includes 77 (resp. 78). A miss: the next seed, and the replay miss recorded (H1).
+  - Artifacts: `$S/e2e-rehearsal/africa-77/report.json` and `$S/e2e-rehearsal/south-america-78/` (report + screenshots). Move `e2e-baseline/report.json` to `$S/baseline-e2e-report.json`; delete `e2e-baseline/` and the moved `e2e-artifacts/<run>/`.
+  - Only if S10's gate failed: one `e2e:fresh` from `git worktree add --detach /tmp/cc-main origin/main` (`node_modules` symlinked; Scope never touches the lockfile) against the rehearsed copy. If it fails, run the restore and record; then `git worktree remove --force /tmp/cc-main`.
+  - Record: trial-log row "8 play" (rounds, mystery ids).
+  - Checks: typecheck, lint.
+
+- [ ] S12 · **Docs (unit 9).** Doc steps: the fixes to 2–9.
+  - `docs/SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal`:
+    - step 2: `git pull --ff-only` first; `import` runs over `DATABASE_URL`, no tunnel; a presence-3 polygon imports and stays out (77's 2,642 km²) (finding 6).
+    - new step 2b (agent, VPS, before the PR): export, the one-transaction copy (md5 only, `-1`, `ON COMMIT DROP`), the inputs check on both sides (finding 3).
+    - step 3: `notPresent` from the overlap list, finished at step 4. Step 4: on the dev copy once 2b matches (owner may still use live), measured time, Country Occurrence for every added country (finding 2b).
+    - step 6: the new continent in `--places` (8); the site shows the new count at the deploy (10).
+    - step 7: `git pull --ff-only` first (6c). Step 8: measured refresh times (5).
+    - new step 9 (agent, VPS, after step 8): dev build from `main`, refreshes, `check`; the pre-merge rehearsal rule (gate, snapshot and restore ready, the PR says so) (3).
+    - `## Checks`: the overlap, copy and inputs queries. `:33`'s `MULTIPOLYGON` only if touched (9).
+  - `docs/CONTENT_SOURCES.md`: `#research-access` routes 1–5 with the CDX filter and the `e.T` match rule (1); `:25`'s Somaliland and map-vs-page sentences (2d).
+  - `AGENTS.md`: PR #88's two lines, verbatim from `gh pr diff 88`, on this branch's file. `CONTEXT.md` only if a term changed.
+  - Prove the doc's SQL as written: copy its overlap, inputs-check and 2b blocks into files and run them under the wrappers. 2b's rerun inserts nothing and verifies; delete its CSV. Outputs equal S2's.
+  - Record: trial-log "fix or open" filled per doc step; `DATABASE_SCHEMA.md` counts (finding 9) as open. Log line: PR #88 can close.
+  - Checks: typecheck, lint, `npm test`.
+
+- [ ] S13 · **Handoff item, trial table, PR body (unit 10).** Doc steps: 7–8 for the owner.
+  - `/srv/critter-ai/handoff/critter-connect.md`: the next free `H<n>` (H24 is the highest today), handoff format, `From: cc-add-animal-trial`, `Blocks: nothing yet (run after the release deploy)`. Steps, ready to copy (WSL, repo root): 1. `curl -s https://play.critterconnect.org/version.txt` shows the merge commit or later; 2. the fresh dump (step 1's command); 3. `git checkout main && git pull --ff-only`; 4. `git diff --stat <stamp> HEAD -- db/content` prints nothing (else stop: deploy first); 5. `npm run content -- build` (expect `0 citation warnings`); 6. the two `./scripts/db "REFRESH MATERIALIZED VIEW CONCURRENTLY ...;"` (S10's dev times); 7. `npm run content -- check` with S10's exact summary line; 8. play `https://play.critterconnect.org/explore/?seed=1`. Note that critterconnect.org shows 78 from the deploy on (finding 10). Reply: "done", or the failing step's output.
+  - `$S/trial-log.md`: the final table, doc steps 1–9 and 2b (who, command, worked / broke / doc wrong, fixed, open); live 6–8 say "release unit" / "owner, H<n>".
+  - `$S/pr-body.md` for the release unit: what changed; the dev rehearsal (gate result, built commit, snapshot and restore paths); critterconnect.org shows 78 before the live build; PR #88 can close; H<n>.
+  - Checks: typecheck, lint.
+
+After S13 the runner's rules take over: the code review(s) (rule 6), then the Verification below, the Summary and the release (rules 7–8).
+
 ## Verification
+
+The final run (rule 7), and again at release after the rebase (rule 8). From the worktree root, `S=/srv/critter-ai/agent-state/missions/cc-add-animal-trial`, one job at a time. Artifact: `$S/e2e-final/` (replaced on a rerun).
+
+1. **Dev copy at the final commit** (doc steps 7–8, on dev):
+   ```
+   $S/dev.sh npm run content -- build                # "0 citation warnings"
+   $S/dev.sh ./scripts/db -1 -f $S/refresh.sql       # both views; always (cheap, no judgment call)
+   $S/dev.sh npm run content -- check                # "Pool: 78 playable of 78 species, ..." and "0 errors, 0 warnings."
+   $S/dev.sh ./scripts/db -tA -c "select species_id, round(area_km2) from clue_match_ranges where species_id in (77, 78) order by 1"   # = iucn-areas.txt kept
+   ```
+   Outputs → `$S/dev-final.txt`.
+2. **E2E, game** (seeds from S11; rerun the helper's `seeds` if profiles changed after S9):
+   ```
+   export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+   $S/dev.sh npm run e2e:fresh                                                       # CI's form, seed 7
+   E2E_PLACE=continent:africa E2E_SEED=<s77> $S/dev.sh npm run e2e:fresh
+   E2E_PLACE=continent:south-america E2E_SEED=<s78> $S/dev.sh npm run e2e:fresh
+   ```
+   Each exits 0 with `N/N checks passed`; `rounds[].mysteryId` includes 77 in the Africa run and 78 in the South America run. Move each `e2e-artifacts/<run>/` to `$S/e2e-final/default/`, `africa-77/`, `south-america-78/`.
+3. **E2E, site:** `npm run site:build` (`out/site/index.html` says 78 real animals); port 3101 free; `npm run site:serve` in the background; `npm run e2e:site` exits 0; stop the server. Keep `report.json` and the home screenshots in `$S/e2e-final/site/`; delete the rest.
+4. **Static:** `npm run typecheck`, `npm run lint`, `npm test` exit 0; `npm run content -- preview` for klipspringer, tamandua, aardvark, maned wolf: no `PROBLEM`, no `cite warn`. Outputs → `$S/final-checks.txt`.
+5. **Bot:** S1's two commands → `balance-final.txt`, `deals-final.txt`. `diff` against `balance-after.txt` / `deals-after.txt` is empty, or every difference is explained in `balance-compare.md` (profiles changed after S9). Before/after: `balance-compare.md`.
+6. **Live untouched:** `$S/live-ro.sh ./scripts/db -tA -c 'select (select count(*) from species), (select count(*) from iucn)'` prints `76|207` (until the owner's build).
+7. **Scope:** `git fetch origin --prune; git diff --stat origin/main > $S/final-diffstat.txt`, and this prints nothing:
+   ```
+   git diff --name-only origin/main | grep -Ev '^(db/content/(animals/[0-9]{2}-[a-z-]+\.json|citations\.json|sources\.json)|src/clueGame/(signs|glossary|speciesInfo|profiles)\.ts|scripts/(content|iucn|photos)\.ts|tests/.+|src/site/.+|docs/(SHAPEFILE_BEST_PRACTICES|CONTENT_SOURCES)\.md|AGENTS\.md|CONTEXT\.md|plans/2026-12-02-cc-add-animal-trial\.md)$'
+   ```
+   Also: every older profile in the diff is in `ranges-diff.patch` (72 also for `notPresent`); code, check, script and test files only with a trial-log fix row; `sources.json` only with a new key a fact cites. `git status --porcelain` is empty.
+
+**Artifact:** `$S/e2e-final/` (three game runs, each `report.json` + screenshots; `site/report.json`), plus `dev-final.txt`, `final-checks.txt`, `final-diffstat.txt`, `balance-final.txt`, `deals-final.txt`. Reproduce: the commands above against a dev copy built from the same commit; the same seed gives the same run. `e2e-rehearsal/` stays as the latest intermediate; nothing older.
+
+**Summary inputs** (rule 7): trial table ← `trial-log.md`; other animals' countries ← `ranges-diff.patch` + Content evidence; sets and balance ← `balance-compare.md`; birds ← section 5 + the trial's findings; problems in other animals ← `noticed.md`; PR #88 can close; production build needed (H<n>); `mission usage`.
+
+## Failure modes
+
+Written before the SQL files and the helper exist (owner's rule for parts tested in isolation). Each must fail loud.
+
+Row copy and inputs check (S1, S2):
+- F1 Wrong database or user (env file missing or wrong): the wrapper exits 1 before the command; S1 proves it.
+- F2 Live has not 5 rows for 15485/21350: export count → stop.
+- F3 The CSV changes a value (numeric scale, NULL vs empty, EWKB): full-row md5 differs → `RAISE`, rollback.
+- F4 PgBouncer sends statements to different backends, or the temp table outlives the transaction: `-1` and `ON COMMIT DROP`.
+- F5 A rerun after a committed copy duplicates rows: the `NOT EXISTS` insert and the count-5 check.
+- F6 A partial or different earlier set on dev: `RAISE`; never delete dev rows by hand.
+- F7 `ogc_fid` 269–273 taken on dev: key violation, rollback; record.
+- F8 The sequence stays behind the copied ids: `setval`; `last_value` = 273.
+- F9 `ST_Equals` throws: rollback; all 5 rows are valid, so a throw means the rows differ.
+- F10 A secret in output or argv: no `cat`, `env`, `set -x` or echo of a URL; SQL in files; `scripts/db` passes the password as `PGPASSWORD`.
+- F11 Dev's inputs differ from live's: `diff` not empty → S7 runs `ranges` through `live-ro.sh`.
+- F12 A live hash statement hits the 30 s cap: `SET LOCAL statement_timeout` inside the read-only transaction.
+
+Dev snapshot and restore (S10):
+- R1 `build` writes a table the snapshot lacks: read `scripts/content.ts`'s build first (today: `content_sources`, `species`, `species_deduction_clues`, `species_facts`).
+- R2 FK order: delete facts, clues, species, sources; load sources, species, clues, facts.
+- R3 Columns reordered or added since the snapshot: `\copy ... WITH (FORMAT csv, HEADER MATCH)` (PostgreSQL 17) fails.
+- R4 Sequences behind `max(id)`: `setval` each.
+- R5 The places refresh hits the 60 s cap: `SET LOCAL statement_timeout = 0` in the same transaction.
+- R6 A restore commits a different state: it compares the content hash with `dev-content-before` inside its transaction and raises unless equal; the S10 dry run proves it.
+- R7 The CSVs are gone when a restore is needed: only the release unit deletes them, after the merge.
+- R8 CI reads half a restore: one transaction.
+- R9 A session dies mid-build with no record: the Log names the files and the restore command, pushed before the build.
+
+Sets helper (S1, S9, S11):
+- H1 The replay differs from the game's deal (pool source, rng order, the 8-recent rule): S1's self-check against `e2e-baseline/report.json`; S11 checks `mysteryId` and takes the next seed on a miss.
+- H2 The bundle pulls in browser-only code: esbuild or the run fails; import only the pure `src/clueGame/` modules.
 
 ## Code review (Astra)
 
@@ -570,6 +754,7 @@ SHOULD-CONSIDER:
 - 2026-12-02 · Klipspringer keeps Sudan (map counts it, Country Occurrence doesn't name it), per the map-vs-page precedent (`plans/2026-11-20-clue-data-dealer.md:1416`); this adds North Africa to its regions. Listed for the owner in the Summary.
 - 2026-12-02 · Pre-merge dev build stays only as this trial's gated rehearsal with snapshot + restore ready; the doc's standard dev build is post-merge (Gemini MUST-FIX 2).
 - 2026-12-02 · Tamandua's grasping-tail note stays untagged; no new sign (Gemini SC4).
+- 2026-12-02 · Planner's additions to the architecture accepted: guard as two wrapper scripts (`$S/dev.sh`, `$S/live-ro.sh`); sets-helper self-check vs baseline report (S1); restore dry run before first dev build (S10); `e2e-baseline/` cut to `report.json` (two-folder disk rule); final Verification always refreshes both views and runs e2e 3× (plain + 2 seeded).
 
 ## Log
 
@@ -580,5 +765,6 @@ SHOULD-CONSIDER:
 - 2026-12-02 04:31 UTC · Astra review (after H24 login renewal): APPROVE WITH CHANGES, 4 MUST-FIX (restartable polygon verify; check all range inputs, not just 5 new; recovery if trial stops after shared CI DB build; `./scripts/db` for guards). No code, no checks to run.
 - 2026-12-02 04:38 UTC · Gemini review: APPROVE WITH CHANGES, 2 MUST-FIX (staging verify in one transaction w/ `ON COMMIT DROP` under PgBouncer transaction pooling; don't make pre-merge `content -- build` on `phaser_june_dev` the standard doc step). No code, no checks to run.
 - 2026-12-02 05:00 UTC · Revision: `architect` resolved all 9 MUST-FIX (Fable 3, Astra 4, Gemini 2), none rejected; read-only DB queries + Wayback reads only. New facts: Klipspringer IUCN page readable via old-site Wayback (both animals expected to finish); Maned Wolf needs `notPresent` URY possibly-extinct; dev = live except 5 new rows. No code, no checks to run.
+- 2026-12-02 05:15 UTC · Steps: `planner` wrote S1–S13 (architect units 1–10; animals split research/profile), Verification (E2E first, artifact `e2e-final/`) and Failure modes (row copy, restore, sets helper). No code, no checks to run.
 
 ## Summary
