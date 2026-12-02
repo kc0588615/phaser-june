@@ -46,9 +46,9 @@ One content build per change, after the app deploy. Each step says who runs it: 
 A new animal:
 
 1. **Owner, WSL:** a fresh dump, `ssh play.critterconnect.org /opt/critter-connect/deploy/backup/pg-backup.sh` (`AGENTS.md` asks for one before a bulk write).
-2. **Owner, WSL:** `git checkout main && git pull --ff-only` (a stale checkout may run an old `scripts/iucn.ts`), then `npm run iucn -- find|import` (above; the shapefiles are on his machine only). Check `id_no` and the names first (above). A presence-3 polygon (possibly extant) imports with the rest; `ranges` and both views leave it out (the Klipspringer's 2,642 km² one).
+2. **Owner, WSL:** `git checkout main && git pull --ff-only` (a stale checkout may run an old `scripts/iucn.ts`), then `npm run iucn -- find|import` (above; the shapefiles are on his machine only). Check `id_no` and the names first (above). A presence-3 polygon (possibly extant) imports with the rest; `ranges` and both views leave it out (the Klipspringer's 2,642 km² one) unless the animal has no presence-1 or -2 polygon, when they keep every polygon (`presence` above).
 
-   **2b. Agent, Oracle VPS, before the PR:** copy the new `iucn` rows to the dev copy `phaser_june_dev`, which CI's e2e plays and step 4 reads. Export them from live under the read-only guard, load them under the dev-copy guard in one transaction that checks every row byte for byte, then run the inputs check under both guards and `diff` the outputs: they must be identical (SQL and guards in [Checks](#checks); seconds each). A range row with no `species` row is invisible to the game and both views, so this is safe before the merge. A failed check rolls the load back: record it; never delete dev rows by hand, except a replaced map's old rows (delete that `id_no` on the dev copy first, as the owner did on live).
+   **2b. Agent, Oracle VPS, before the PR:** copy the new `iucn` rows to the dev copy `phaser_june_dev`, which CI's e2e plays and step 4 reads. Export them from live under the read-only guard, load them under the dev-copy guard in one transaction that checks every row byte for byte, then run the inputs check under both guards and `diff` the outputs: they must be identical (SQL and guards in [Checks](#checks); seconds each). A range row with no `species` row is invisible to the game and both views, so this is safe before the merge. A failed check rolls the load back: record it; never delete dev rows by hand. A replaced map (the owner deleted its old rows on live and imported the new) uses the load's commented `DELETE` line, so the old dev rows go in the same transaction and come back if anything fails.
 
 3. **Agent or owner:** the profile, `db/content/animals/<id>-<slug>.json`: a new animal takes the next id, ids never change, and `iucnId` is the import's `id_no`. Research routes: `docs/CONTENT_SOURCES.md#research-access`. Draft `redList.notPresent` from the overlap query ([Checks](#checks)) against the assessment's Country Occurrence list; step 4 finishes it. A clue or fact on a page not yet in `citations.json` gets its entry in the same commit (`docs/CONTENT_SOURCES.md#citations`). Then `npm run content -- preview [name]` until it prints no `PROBLEM` line (a `checkProfile` problem or a `checkCitations` error); aim for no `cite warn` line either (a page showing the fallback citation). `npm test` stays red on the new profile's "no Range clue" warnings until step 4 writes its `range` (preview doesn't run `validatePool`).
 4. **Agent or owner:** `npm run content -- ranges`, once, off-peak. Agents run it on the dev copy under the dev-copy guard, once step 2b's inputs check matched; the owner may run it on live (it only reads). It reads each profile's `id` and `iucnId` and the `iucn`, One Earth and Natural Earth tables, never `species`, so it needs no build first. It rewrites every profile's realms and countries in one read-only query: 1 min 42 s on the dev copy, stopped at 15 min. It refuses and writes nothing while a profile has a `PROBLEM` or two profiles share an `id` or `iucnId`. "no range map" for the new animal means that database has no `iucn` rows for its `iucnId`: stop. Older animals can gain countries too, because a country needs two animals (batch 2 added eSwatini, Malawi, Rwanda and Algeria to the aardvark and cheetah; the trial added Djibouti, Somalia and Somaliland to the aardvark and Uruguay to the maned wolf). Commit every profile it rewrote. Then, for every country the diff adds to any profile (all of the new animal's, and each code an older animal gained), read that animal's Country Occurrence in its `redList.url` assessment and add `notPresent` as `docs/CONTENT_SOURCES.md` (Rules) says: the maned wolf's assessment lists Uruguay as possibly extinct, so without its entry its country clue would have named Uruguay. No check catches this.
@@ -75,28 +75,36 @@ A range row with no profile is ignored by `ranges`; one with no `species` row is
 
 Guards (load the settings so a failed load stops, then check user and database; never `.env.local` on the Oracle VPS, which is live as `postgres`): read-only live as `critter_reader/phaser_june` (`docs/DATABASE_ACCESS.md#read-only-work-critter_reader`), the dev copy as `critter_dev/phaser_june_dev` (`docs/DATABASE_ACCESS.md#runbook`, step 4). PgBouncer pools per transaction, so every file below runs in one transaction (`BEGIN … COMMIT`, or `./scripts/db -1 -f`), with `SET LOCAL` and `ON COMMIT DROP` only.
 
-Step 2b, export (live, read-only guard; the new animals' `id_no`s): `./scripts/db -v ids=15485,21350 -f export.sql`
+Step 2b runs export and load from one fresh directory per run, `cd "$(mktemp -d)"`, holding `export.sql` and `load.sql`, with the repo's `scripts/db` by its full path: psql resolves the relative `iucn-rows.csv` in `\g` and `\copy` against its own working directory, so no other run's CSV is read (`\copy` takes no psql variables, so the path can't be one). Delete the directory after.
+
+Export (live, read-only guard; the new animals' `id_no`s): `<repo>/scripts/db -v ids=15485,21350 -f export.sql`
 ```sql
 BEGIN TRANSACTION READ ONLY;
-COPY (SELECT * FROM iucn WHERE id_no IN (:ids) ORDER BY ogc_fid) TO STDOUT WITH (FORMAT csv, HEADER) \g /tmp/iucn-rows.csv
+COPY (SELECT * FROM iucn WHERE id_no IN (:ids) ORDER BY ogc_fid) TO STDOUT WITH (FORMAT csv, HEADER) \g iucn-rows.csv
 COMMIT;
 ```
 
-Step 2b, load and check (dev-copy guard): `./scripts/db -1 -f load.sql`, then delete the CSV. It copies every column, `ogc_fid` too, so a full-row md5 (byte-equal geometry) proves each row. A rerun after a committed copy inserts nothing and checks again; a partial or different set, or an `ogc_fid` dev already uses, rolls everything back.
+Load and check (dev-copy guard, the same `ids`): `<repo>/scripts/db -v ids=15485,21350 -1 -f load.sql`. It copies every column, `ogc_fid` too, so a full-row md5 (byte-equal geometry) proves each row. It raises unless the CSV holds exactly the requested taxa (none missing, none extra). A rerun after a committed copy inserts nothing and checks again; a partial or different set, or an `ogc_fid` dev already uses, rolls everything back. The sequence moves last, only forward, after every check.
 ```sql
+SELECT set_config('cc.ids', :'ids', true) IS NOT NULL AS ids_set;
 CREATE TEMP TABLE live_rows ON COMMIT DROP AS SELECT * FROM iucn WITH NO DATA;
-\copy live_rows FROM '/tmp/iucn-rows.csv' WITH (FORMAT csv, HEADER)
+\copy live_rows FROM 'iucn-rows.csv' WITH (FORMAT csv, HEADER)
+DO $$ BEGIN
+  IF (SELECT array_agg(DISTINCT id_no ORDER BY id_no) FROM live_rows) IS DISTINCT FROM
+     (SELECT array_agg(DISTINCT trim(x)::numeric ORDER BY trim(x)::numeric) FROM unnest(string_to_array(current_setting('cc.ids'), ',')) x)
+  THEN RAISE EXCEPTION 'CSV taxa are not the requested ids %', current_setting('cc.ids'); END IF;
+END $$;
+-- A replaced map only (step 2b): DELETE FROM iucn WHERE id_no IN (SELECT id_no FROM live_rows);
 INSERT INTO iucn SELECT * FROM live_rows   -- all or none
 WHERE NOT EXISTS (SELECT 1 FROM iucn WHERE id_no IN (SELECT id_no FROM live_rows));
-SELECT setval('iucn_ogc_fid_seq', (SELECT max(ogc_fid) FROM iucn));
 SELECT ogc_fid, d.id_no::bigint, d.presence::int, md5(d::text) = md5(l::text) AS same_row
 FROM iucn d JOIN live_rows l USING (ogc_fid) ORDER BY 1;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM live_rows) = 0
-     OR (SELECT count(*) FROM iucn WHERE id_no IN (SELECT id_no FROM live_rows)) <> (SELECT count(*) FROM live_rows)
+  IF (SELECT count(*) FROM iucn WHERE id_no IN (SELECT id_no FROM live_rows)) <> (SELECT count(*) FROM live_rows)
      OR (SELECT count(*) FROM iucn d JOIN live_rows l USING (ogc_fid) WHERE md5(d::text) = md5(l::text)) <> (SELECT count(*) FROM live_rows)
   THEN RAISE EXCEPTION 'dev iucn rows are not the live rows'; END IF;
 END $$;
+SELECT setval('iucn_ogc_fid_seq', GREATEST((SELECT max(ogc_fid) FROM iucn), (SELECT last_value FROM iucn_ogc_fid_seq)));
 ```
 
 Step 2b, inputs check (under both guards; `diff` the two outputs, which must be identical): every `iucn` row, and the map tables on the columns `ranges` and both views read.
