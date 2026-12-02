@@ -96,7 +96,7 @@ Out:
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -118,151 +118,334 @@ Database state (read-only queries):
 
 ## Architecture
 
-Read on `agent/cc-add-animal-trial` @ `1f01e463` (`origin/main` `4c554567` + Baseline, fetched 2026-12-02). Database facts below come from read-only queries run 2026-12-02 inside the brief's guard: live through the read-only file as `critter_reader` (no INSERT on `iucn`, `transaction_read_only = on`, 30 s cap), the dev copy as `critter_dev` (60 s cap).
+Read on `agent/cc-add-animal-trial` @ `1f01e463` (`origin/main` `4c554567` + Baseline, fetched 2026-12-02); revised @ `131d4ba7` after the three reviews (see `## Revision notes`). Database facts come from read-only queries run 2026-12-02 inside the guards below: live as `critter_reader` (no INSERT or TEMP on it, `transaction_read_only = on`, 30 s cap), the dev copy as `critter_dev` (60 s cap).
+
+**Guards (every database command).** The repo's documented form (`docs/DATABASE_ACCESS.md:208-211`, `:293-297`): the settings load stops on failure, then `./scripts/db` checks user and database. `scripts/db` passes the password as `PGPASSWORD`, never in argv. This is the brief's guard plus the user check; no bare `psql "$DATABASE_URL"` anywhere.
+```
+( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy || exit 1; set +a
+  [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_dev/phaser_june_dev ] || exit 1
+  <command> )
+```
+Live reads use the same form with `critter-connect.env.local.read-only` and `critter_reader/phaser_june`. Their query files start `BEGIN TRANSACTION READ ONLY`. SQL lives in files run with `./scripts/db -f` (`-1` for writes). PgBouncer (:6432) pools per transaction (`docker-compose.yml:51`, `DATABASE_ACCESS.md:41-44`), so no session `SET` and no temp object outliving its transaction: use `SET LOCAL` and `ON COMMIT DROP` only.
 
 ### Findings (ranked by impact)
 
-1. **IUCN assessment pages can't be read from a mission session the way the docs say.** `docs/CONTENT_SOURCES.md:121-122` routes IUCN through the `parallel-search` MCP; mission sessions have no such server (`~/.claude.json` has none, `.mcp.json` lists only context7 and playwright). `curl` gets 403 from `www.`, `staging-www.` (`/details/15485/0`, `/species/.../pdf`) and `api.iucnredlist.org`, browser User-Agent or not. Wayback works only sometimes: the Tamandua's capture `20261121231713` of `/species/21350/210445394` is fully rendered (category, published year 2025, trend Unknown, Country Occurrence with statuses, elevation 0–2,000 m, habitat classes Forest, Savanna, Shrubland, the citation line with its DOI), but all three Klipspringer captures of `/species/15485/50191264` (2025-06-10, 2025-07-08, 2026-01-11) are 2 KB script shells. Neither has the level-2 habitat table or the narrative. Impact: the Klipspringer's `redList`, `notPresent`, habitats and elevation; the Country Occurrence checks of finding 2; every IUCN-cited note's `cite`. Breaks fail fast (the documented route silently doesn't exist here). **Fix (in Scope, doc):** a VPS route in `#research-access`, in this order: (1) the session's own web-fetch tool on `staging-www`, if it has one; (2) Wayback CDX, newest status-200 capture whose text contains "Geographic Range" (skip shells); (3) Save Page Now once (`https://web.archive.org/save/<url>`), then CDX again; (4) the `cite` line rebuilt from the assessment's Crossref DOI record (precedent `plans/2026-11-07-fact-sources.md`, Decisions step 12). Level-2 habitat kinds only from a readable source; otherwise classes only: questions ask classes only (`PREFIX_CATEGORY`, `src/clueGame/questionMatch.ts:18-24`), so a missing kind is "no record", never a wrong answer. Also confirm 50191264 is still the Klipspringer's latest assessment (CDX prefix `iucnredlist.org/species/15485/`). If no route yields its Country Occurrence, the decision rule applies: finish the Tamandua, handoff item for the page, record.
+1. **IUCN pages can't be read from a mission session the way the docs say; the old site's Wayback captures can.** `docs/CONTENT_SOURCES.md:121-122` routes IUCN through the `parallel-search` MCP, which mission sessions lack (not in `~/.claude.json` or `.mcp.json`). `curl` gets 403 from `www.`, `staging-www.` and `api.iucnredlist.org`. New-site Wayback captures are hit or miss: the Tamandua's `/species/21350/210445394` capture `20261121231713` is rendered (category, published 2025, trend Unknown, Country Occurrence, 0–2,000 m, habitat classes, citation with DOI). Every Klipspringer capture of `/species/15485/50191264` is a shell (2 KB, or status 520 from 2026-02-28 on). The old site was server-rendered (Fable). Read 2026-12-02 with `id_`:
+   - 15485 `20180916035543` cites `e.T15485A50191264`: LC, published 2016, trend Stable, Terrestrial, upper limit 4,380 m, Native ×21, Possibly extinct: Burundi.
+   - 41504 `20180916035147` cites `e.T41504A21286437`; 4819 `20180919134947` cites `e.T4819A88135664`. Both are the assessments in the profiles' `redList.url`.
+   - The habitat table: `details/classify/15485/0` captures `20170528100729` and `20180512145902`.
+   - CDX lists only 4650367 (older) and 50191264 for 15485, so 50191264 is the latest.
 
-2. **`notPresent` was only checked for countries visible at the time, and this trial unhides four.** The 2026-11-20 back-fill listed codes "in today's `range.countries`" (`plans/2026-11-20-clue-data-dealer.md:533`) plus three review fixes; a country that `HAVING count(*) >= 2` (`scripts/content.ts:111`) hid was never checked, though `CONTENT_SOURCES.md:25` asks for "every country ... overlapping the animal's range polygons". Measured (section 4): the Klipspringer unhides **DJI, SOL and SOM for the Aardvark (57)**; the Tamandua unhides **URY for the Maned Wolf (72)**, which has no `notPresent` at all. If those assessments mark one of them not extant, the country clue names it; `checkProfile` can't know (it has no assessment). Whether any entry is due is still open. **Fix (in Scope, forced by the rewrite):** check the four codes against assessments 41504/21286437 and 4819/88135664, add the entries the lists call for, record each answer. Somaliland (`SOL`) is Natural Earth's own code with no IUCN entry: it takes Somalia's status (one sentence in `CONTENT_SOURCES.md:25`). **Record only:** the same hole for the other 74 animals' hidden countries.
+   The documented route silently doesn't exist here, which breaks fail fast. **Fix (in Scope, doc `#research-access`):** a VPS route, in this order:
+   1. The session's own web-fetch tool on `staging-www`, if it has one.
+   2. New-site Wayback: CDX `url=iucnredlist.org/species/<taxon>/<assessment>&filter=statuscode:200`; take the newest capture whose text has "Geographic Range" (skip shells).
+   3. Old-site Wayback: CDX `url=iucnredlist.org/details/<taxon>/0&filter=statuscode:200` (habitats: `details/classify/<taxon>/0`). Read the raw page at `https://web.archive.org/web/<ts>id_/<original>`. Use it only when its citation's `e.T<taxon>A<assessment>` equals the assessment id in `redList.url`; otherwise it is an older version.
+   4. Save Page Now once, then route 2 again.
+   5. The `cite` line from the assessment's Crossref DOI record (precedent `plans/2026-11-07-fact-sources.md`, Decisions step 12).
 
-3. **The add-an-animal steps never update the dev copy.** Steps 1–8 (`docs/SHAPEFILE_BEST_PRACTICES.md:46-59`) write rows and content to live only, and step 4 targets "the live one" (`:51`), yet CI's e2e plays the dev copy, which "must keep up with live" (`docs/DATABASE_SCHEMA.md:338`). An agent on the VPS has no documented, writable rehearsal target. Breaks separation of environments (CI and live drift) and leaves step 4 without a target agents may use. **Fix (in Scope, doc, from this trial's evidence):** a new agent step after step 2: copy the new `iucn` rows to the dev copy (section 2's commands), run step 4 there, and rehearse steps 7–8 there before the PR. The dev copy then already matches live after the owner's build.
+   Latest-assessment check: CDX `url=iucnredlist.org/species/<taxon>/&matchType=prefix&filter=original:.*/species/<taxon>/.*`. CDX drops the trailing slash, so without the filter `15485/` also returns taxa 154858 and 154859. `archive` is the viewer URL (without `id_`). `cite` also drops "Downloaded on ..." (`checkCitations` only catches "Accessed"). Level-2 habitat kinds come only from a readable table or text; otherwise use classes only, since questions ask classes only (`PREFIX_CATEGORY`, `src/clueGame/questionMatch.ts:18-24`). Expected outcome: both animals finish, 77 by route 3 and 78 by route 2. The decision rule still applies to a real failure. If no route reads an older animal's page, record it as open with a handoff item.
 
-4. **A prehensile tail has no active sign.** `climbing_tail` is retired (`src/clueGame/signs.ts:75`) and `signProblems` rejects it (`signs.ts:412`). The tamandua's grasping tail is its clearest body difference from the Giant Anteater. **Fix (in Scope):** leave that note untagged, or add one sign (for example `grasping_tail`, `body`) with a `meaning`, a `witness` that avoids the label and the holder's giveaway words (section 3), and only rules that pass entailment; in the same commit bump the pinned active count at `tests/clueGame/signs.test.ts:101` (201). **Record only:** the Sunda Pangolin's untagged note "Its long tail can grip branches..." (`24-sunda-pangolin.json:92`) could take it.
+2. **`notPresent` was only checked for countries visible at the time; this trial unhides four, and one entry is due.** The 2026-11-20 back-fill checked codes "in today's `range.countries`" (`plans/2026-11-20-clue-data-dealer.md:533`). `CONTENT_SOURCES.md:25` asks for "every country ... overlapping the animal's range polygons" but gives no query. The doc also writes `notPresent` at step 3 (`SHAPEFILE_BEST_PRACTICES.md:50`), before step 4 (`:51`) produces any country, and asks for no check after step 4. Measured (section 4): the Klipspringer unhides **DJI, SOL and SOM for the Aardvark (57)**; the Tamandua unhides **URY for the Maned Wolf (72)**. The captures from finding 1 answer all four:
+   - 41504/21286437 lists Djibouti and Somalia as Native, so no entry; SOL takes Somalia's status.
+   - **4819/88135664 lists Uruguay as "Possibly extinct".** Without an entry the Maned Wolf's country clue would name Uruguay. `checkProfile` can't catch this, because it has no assessment.
 
-5. **Step 8 on the dev copy can hit `critter_dev`'s 60 s cap.** `clue_match_places` took 45 s there at 76 animals (`deploy/db/dev-role.sql:38`); the Tamandua's main polygon has 15,201 points; `scripts/db` sets no timeout. **Containment:** run as written and time it; on a statement timeout (rolls back, no change) rerun as `dev-role.sql:39` says: `BEGIN; SET LOCAL statement_timeout = 0; REFRESH ...; COMMIT;`. Dev only (the owner's role has no cap); the measured time goes into the doc.
+   **Fix (in Scope):**
+   - (a) Content: 72 gains `{ "code": "URY", "status": "possibly-extinct" }`, its first entry. Each of the four answers goes in `## Content evidence`.
+   - (b) Doc, step 3: `notPresent` comes from the overlap list and is finished at step 4. Step 4: after `ranges`, for every country the diff adds to any profile (all of the new animal's, and each code an older animal gained), check that animal's Country Occurrence (the assessment in its `redList.url`) and add `notPresent`.
+   - (c) The overlap query goes in the doc's Checks (section 2); its output is an artifact.
+   - (d) `CONTENT_SOURCES.md:25` gains two sentences. Somaliland (`SOL`, Natural Earth's own code, no IUCN entry) takes Somalia's status. A country the map counts but the list doesn't name stays, because no status fits it (precedent: the Giant Pangolin's AGO, `plans/2026-11-20-clue-data-dealer.md:1416`), and the PR lists it as "map vs page". For 77 these are CMR, LSO and SDN. SDN is 77's only North Africa country, so keeping it adds that region; its Range Description says "from north-eastern Sudan". This goes in Content evidence and in the Summary for the owner.
 
-6. **Danby's step 2 findings (a)–(c).** Doc fixes (in Scope) at step 2 (`SHAPEFILE_BEST_PRACTICES.md:49`) and Import (`:21`): (a) `import` runs over `DATABASE_URL` (PgBouncer :6432, TLS) as is; no tunnel; `CLUE_USE_TUNNEL=1` is only the alternative route. (b) `:35` already says ranges and views keep presence 1–2; add that a presence-3 polygon imports with the rest and stays out, proven here (section 2) by `clue_match_ranges.area_km2` for 77 equal to the presence-1–2 union measured on live (row `ogc_fid` 269, 2,642 km², left out). (c) steps 2 and 7: `git pull --ff-only` on `main` first.
+   **Record only:** the same hole for the other 74 animals' hidden countries.
 
-7. **Preview hides the warnings `npm test` and `check` fail on.** `content -- preview` (`scripts/content.ts:145-158`) runs `checkProfile`, `witnessNameProblems`, `checkCitations`, not `validatePool`, whose "every profile needs one" warnings (`src/clueGame/validatePool.ts:83-91`) fail `tests/clueGame/content.test.ts:19`. A new profile can't clear the Range one before step 4. Not a bug (the doc runs `npm test` at step 6). Record only.
+3. **The steps never update the dev copy, and making pre-merge dev builds the norm would break CI.** Steps 1–8 (`SHAPEFILE_BEST_PRACTICES.md:46-59`) write to live only, and step 4 targets "the live one" (`:51`). Yet CI's e2e plays the dev copy (`.github/workflows/ci.yml:62-75`), which "must keep up with live" (`docs/DATABASE_SCHEMA.md:338`), and no step gives an agent a writable target. Gemini: building a branch's content into the shared dev copy before the merge makes every other PR's CI play content `main`'s code may not read (a bird's `covering:feathers` has no question text or face on `main`). `main`'s `content -- check` there also errors on uncited pages (`src/clueGame/validatePool.ts:55`) until `citations.json` merges. **Fix (in Scope, doc), from this trial's evidence:**
+   - New step **2b, agent, VPS, before the PR:** copy the new `iucn` rows to the dev copy and check them (section 2: one restartable transaction, then the inputs check on both sides). This is safe before the merge, because a range row with no `species` row is invisible to the game and both views (`:66`).
+   - Step **4:** agents run it on the dev copy once 2b's inputs check matches. The owner may still run it on live.
+   - New step **9, agent, VPS, after step 8:** on the dev copy, `content -- build` from `main`, both refreshes, then `content -- check` (same summary line as live). CI then plays what live plays.
+   - A **pre-merge dev build** is a rehearsal, not a step. It is allowed only when the branch changes no game code `main` lacks: `git diff --name-only origin/main -- src ':!src/site'` lists at most `src/clueGame/glossary.ts` and `speciesInfo.ts`. Then `main` plays that copy as the branch's own e2e did, except that it shows new pages uncited (name and link, `src/clueGame/pool.ts:86-91`). The snapshot and restore of section 2 must be ready, and the PR says so.
 
-8. **The bot's defaults don't show the Tamandua or list sets.** Rounds default to `--places africa,asia` (`scripts/balance-044.ts:355`); `--deals` prints members only for multi-region decks (`:299-305`). Before/after runs pass `--places africa,asia,south-america`; the set list comes from a helper kept outside the repo (section 6). `balance-044.ts` is not a Scope file. In Scope: one doc clause at step 6 ("add the new animal's continent to `--places`").
+   This trial is such a rehearsal (unit 8), so the brief's steps 7–8 run on dev before the release. After the merge the dev copy already holds `main`'s content; the release unit rebuilds it only if the rebase brought `db/content` changes.
 
-9. **Nits.** `SHAPEFILE_BEST_PRACTICES.md:33` calls `wkb_geometry` `MULTIPOLYGON`; the column is `geometry(Geometry,4326)` and the rows are MULTIPOLYGON (fix only if the line is touched). `src/site/shots.ts:56` alt "2 of 76 animals found" describes a screenshot taken at 76: leave it (a new count would misdescribe the image). Other "76" mentions are dated records.
+4. **A prehensile tail has no active sign, so the note stays untagged.** `climbing_tail` is retired (`src/clueGame/signs.ts:75`) and `signProblems` rejects it (`:412`). A new sign held by the Tamandua alone could never deal as a witness note, because a sign must fit 2 or more suspects (`fits >= 2`, `src/clueGame/animalBoard.ts:250`). The Sunda Pangolin's note is out of Scope, and `CONTENT_SOURCES.md:107` says "never invent one". So there is no `signs.ts` or `signs.test.ts` change. Every other candidate sign in section 3 exists and is active (checked). **Record only (birds):** a shared `grasping_tail` sign (Tamandua, plus the Sunda Pangolin's note at `24-sunda-pangolin.json:92`) would need its own sign-off (`plans/2026-11-23-sign-audit.md`). The brief's "add a sign" rule conflicts with `:107`.
 
-Checked and fine: `ranges` keys on the profiles, reads only, and is bounded (`scripts/content.ts:186-193`); `writeProfile` keeps every other field (`:198-199`); adding animals only adds countries (`HAVING` is monotone in animals; realms are per animal), and a `notPresent` code may be absent from `range.countries` (`src/clueGame/profiles.ts:337-348`), so no entry can fail `checkProfile`; `build` refuses before touching the database (`content.ts:205-207`); clue and fact ids `id × 100 + position` (`profiles.ts:430,442`); `connect()` loads `.env.local` without override (`scripts/connect.ts:8`), and so does `scripts/db` (`:15`), so the guard's `DATABASE_URL` wins; `speciesInfo.ts:116-144` already names PILOSA, MYRMECOPHAGIDAE, ARTIODACTYLA and BOVIDAE, and the glossary has Pilosa, Artiodactyla, Kopje, Prehensile, Arboreal, Territory; every country the new ranges count in has a region (`regions.ts`); Wikipedia's lead images for both are photos named for the species, and ADW answers `curl` (200).
+5. **Step 8 on the dev copy can hit `critter_dev`'s 60 s cap.** `clue_match_places` took 45 s there at 76 animals (`deploy/db/dev-role.sql:38`), the Tamandua's main polygon has 15,201 points, and `scripts/db` sets no timeout. **Containment:** run the step as written and time it. A statement timeout rolls back and changes nothing; on one, rerun as `dev-role.sql:39` says, as a `./scripts/db -1 -f` file: `SET LOCAL statement_timeout = 0; REFRESH ...;`. This is dev only (the owner's role has no cap). The measured time goes into the doc.
+
+6. **Danby's step 2 findings (a)–(c).** Doc fixes (in Scope) at step 2 (`SHAPEFILE_BEST_PRACTICES.md:49`) and Import (`:21`):
+   - (a) `import` runs over `DATABASE_URL` (PgBouncer :6432, TLS) as is, with no tunnel; `CLUE_USE_TUNNEL=1` is only the alternative route.
+   - (b) `:35` already says the ranges and views keep presence 1–2. Add that a presence-3 polygon imports with the rest and stays out. The proof: after step 8, `clue_match_ranges.area_km2` for 77 equals the presence-1–2 union from section 2's area query (`ogc_fid` 269, 2,642 km², left out).
+   - (c) Steps 2 and 7 start with `git pull --ff-only` on `main`.
+
+7. **Preview hides the warnings that `npm test` and `check` fail on.** `content -- preview` (`scripts/content.ts:145-158`) runs `checkProfile`, `witnessNameProblems` and `checkCitations`, but not `validatePool`. `validatePool`'s "every profile needs one" warnings (`src/clueGame/validatePool.ts:83-91`) fail `tests/clueGame/content.test.ts:19`, and a new profile can't clear the Range one before step 4. Not a bug, since the doc runs `npm test` at step 6. Consequence: units 3–4 commit with `npm test` red on exactly those warnings, so their gate is preview, typecheck and lint, and the Log says so. `npm test` is green again from unit 5. Record only.
+
+8. **The bot's defaults don't show the Tamandua or list sets.** Rounds default to `--places africa,asia` (`scripts/balance-044.ts:355`). The before and after runs pass `--places africa,asia,south-america,north-america`, with Asia and North America as controls. `--deals` lists members only for multi-region decks (`:299-305`), so the set list comes from a helper kept outside the repo (section 6). `balance-044.ts` is not a Scope file. In Scope: one doc clause at step 6 ("add the new animal's continent to `--places`").
+
+9. **Nits.**
+   - `SHAPEFILE_BEST_PRACTICES.md:33` calls `wkb_geometry` `MULTIPOLYGON`; the column is `geometry(Geometry,4326)` and its rows are MULTIPOLYGON. Fix only if the line is touched.
+   - `src/site/shots.ts:56`'s alt text "2 of 76 animals found" describes a screenshot taken at 76: leave it.
+   - `docs/DATABASE_SCHEMA.md:19,46,59,160,193,271` count 76 species and 202 polygons. Live has held 207 polygons since step 2, and no step mentions the file. It is not a Scope file: record it in the trial log and the Summary.
+
+10. **The deploy announces 78 animals before live has them.** `src/site/render.tsx:41-50` counts the profiles (`Home.tsx:79`, "{n} real animals"). Step 6's deploy therefore shows 78 on critterconnect.org while play. keeps 76 until step 7. It is harmless and short-lived, but undocumented. **Fix (in Scope, doc):** a clause at step 6 and a note in the handoff item. The final Verification adds `npm run site:build` and `npm run e2e:site`, which CI's `check` job runs (`ci.yml:36-47`). No count text needs editing.
+
+Checked and fine:
+- `ranges` keys on the profiles, only reads, and is bounded (`scripts/content.ts:186-193`). `writeProfile` keeps every other field (`:198-199`).
+- Adding animals only adds countries: `HAVING` is monotone in animals, and realms are per animal. A `notPresent` code may be absent from `range.countries` (`src/clueGame/profiles.ts:337-348`), so no entry can fail `checkProfile`.
+- `build` refuses before touching the database (`content.ts:205-207`).
+- Clue and fact ids are `id × 100 + position` (`profiles.ts:430,442`).
+- `connect()` loads `.env.local` without override (`scripts/connect.ts:8`), and so does `scripts/db` (`:15`), so the guard's `DATABASE_URL` wins.
+- `speciesInfo.ts:116-144` already names PILOSA, MYRMECOPHAGIDAE, ARTIODACTYLA and BOVIDAE. The glossary has Pilosa, Artiodactyla, Kopje, Prehensile, Arboreal and Territory.
+- Every country the new ranges count in has a region (`regions.ts`).
+- Wikipedia's lead images for both animals are photos named for the species, and ADW answers `curl` with 200.
+- Measured 2026-12-02: dev and live hold the same 202 older `iucn` rows, byte for byte (full-row md5 by `ogc_fid`). Both map tables match on the columns `ranges` and the views read. Each statement took 1.3 s or less on either side, well under `critter_reader`'s 30 s cap.
 
 ### 1. The doc on trial, step by step
 
 | Step | Who | Code that runs | Prediction and failure points for 77/78 |
 |---|---|---|---|
 | 1 dump | Danby, WSL | `deploy/backup/pg-backup.sh` | Done 02:48 UTC (Notes). |
-| 2 find, import | Danby, WSL | `scripts/iucn.ts` via `connect.ts` | Done: 15485 ×3 (presence 1, 1, 3), 21350 ×2, `ogc_fid` 269–273, all `ST_IsValid` (re-checked). Findings (a)–(c): finding 6. |
-| 3 profile, citations, preview | agent | `content -- preview <name>`: `checkProfile` (fields, habitats, `notPresent` codes, source pages, then `signProblems`), `witnessNameProblems`, `checkCitations` | IUCN access (finding 1); a witness sentence naming a holder (giveaway words in section 3); a sign the notes need that doesn't exist (finding 4); `cite warn` for IUCN, SDZWA or `ngo` pages without a `cite`. No range yet, so no geography clue (expected). |
-| 4 ranges | agent, on the dev copy (brief) | `assertProfilesReady`, then `RANGES_SQL` read only, 15 min cap | Rewrites 77 (21 countries), 78 (11), 57 (+DJI +SOL +SOM), 72 (+URY); every other file byte-identical. Trinidad holds 4,751 km² of the Tamandua's range, under 5,000: no Caribbean, so not in North America. Then finding 2. |
-| 5 photos | agent | `content -- photos` → `findPhoto` (`scripts/photos.ts`) | Klipspringer: `Maasai_klipspringer_(Oreotragus_oreotragus_schillingsi)_male_Serengeti.jpg`; Tamandua: `T_tetradactyla_1.jpg` (kept only if Commons' description or categories name the species). Look at both. |
-| 6 test, bot, PR, deploy | agent | `npm test`, `balance-044.ts`, release | `signs.test.ts:101` if a sign is added; bot `--places` (finding 8). |
-| 7 build | Danby on live after release; agent rehearses on dev | `content -- build` | Rehearsal runs from the branch (the doc's "main, never a branch" rule is about live). Expect `0 citation warnings`. |
-| 8 refresh, check, play | same | `scripts/db` REFRESH ×2, `content -- check`, `/explore/?seed=1` | Places refresh may pass 60 s on dev (finding 5). Expect `Pool: 78 playable of 78 species, ...` and `0 errors, 0 warnings.`; play = `e2e:fresh` with `E2E_SEED=1`. |
+| 2 find, import | Danby, WSL | `scripts/iucn.ts` via `connect.ts` | Done: 15485 ×3 (presence 3, 1, 1), 21350 ×2, `ogc_fid` 269–273, all `ST_IsValid` (re-checked). Findings (a)–(c): finding 6. |
+| 2b copy to dev (new, written by this trial) | agent, VPS | section 2's files through `./scripts/db`; no new script | Rows 269–273 identical to live. The inputs check is identical over all 207 rows and both map tables. A failed check rolls everything back. |
+| 3 profile, citations, preview | agent | `content -- preview <name>`: `checkProfile` (fields, habitats, `notPresent` codes, source pages, then `signProblems`), `witnessNameProblems`, `checkCitations` | IUCN by finding 1's route (77 by the old site, 78 by its new-site capture); `notPresent` drafted from the overlap list. A witness sentence naming a holder (giveaway words in section 3). The tail note stays untagged (finding 4). `cite warn` for IUCN, SDZWA or `ngo` pages without a `cite`. No range yet, so `npm test` stays red on the Range warnings (finding 7). |
+| 4 ranges | agent, on the dev copy after 2b | `assertProfilesReady`, then `RANGES_SQL` (read only, 15 min cap) | Rewrites 77 (21 countries), 78 (11), 57 (+DJI +SOL +SOM) and 72 (+URY); every other file stays byte-identical. Trinidad holds 4,751 km² of the Tamandua's range, under 5,000, so the Tamandua gets no Caribbean country and isn't in North America. Then finding 2's checks: 72 gains `notPresent` URY; 57 gains nothing. |
+| 5 photos | agent | `content -- photos` → `findPhoto` (`scripts/photos.ts`) | Klipspringer: `Maasai_klipspringer_(Oreotragus_oreotragus_schillingsi)_male_Serengeti.jpg`. Tamandua: `T_tetradactyla_1.jpg`, kept only if Commons' description or categories name the species. Look at both. |
+| 6 test, bot, PR, deploy | agent | `npm test`, `balance-044.ts`, release | Bot `--places` (finding 8). The site shows 78 at deploy (finding 10). |
+| 7 build | Danby on live after the release; agent rehearses on dev (gated, finding 3) | `content -- build` | The rehearsal runs from the branch, after section 2's snapshot. The doc's "main, never a branch" rule is about live. Expect `0 citation warnings`. |
+| 8 refresh, check, play | same | `./scripts/db` REFRESH ×2, `content -- check`, play | The places refresh may pass 60 s on dev (finding 5). Expect `Pool: 78 playable of 78 species, ...` and `0 errors, 0 warnings.`. Play = two `e2e:fresh` runs whose seeds deal 77 and 78 (section 4). |
+| 9 dev copy after live (new) | agent, after the owner's build | build from `main`, refreshes, `check` | Covered here by the rehearsal and by the final Verification's rebuild from the final commit, which is `main` after the merge. Not run separately. |
 
-### 2. Dev-copy rehearsal: the row copy
+### 2. Dev copy: row copy, inputs check, snapshot and restore
 
-Facts: both `iucn` tables have the same 30 columns in the same order; `id_no`, `origin`, `presence`, `seasonal`, `yrcompiled`, `generalisd`, `shape_leng`, `shape_area` are `numeric(65,30)`; `wkb_geometry` is `geometry(Geometry,4326)`. Live: 207 rows, new rows `ogc_fid` 269–273. Dev: 202 rows, max `ogc_fid` 268, sequence at 268; `critter_dev` has INSERT and sequence USAGE.
+Facts:
+- Both `iucn` tables have the same 30 columns in the same order. `id_no`, `origin`, `presence`, `seasonal`, `yrcompiled`, `generalisd`, `shape_leng` and `shape_area` are `numeric(65,30)`; `wkb_geometry` is `geometry(Geometry,4326)`.
+- Live: 207 rows. The new rows `ogc_fid` 269–273 hold about 620 KB of row text; the largest has 15,201 points.
+- Dev: 202 rows, max `ogc_fid` 268, `iucn_ogc_fid_seq` at 268. `critter_dev` owns the table and its sequence.
 
-**Method:** `psql \copy` of a query to CSV, then `\copy` into the dev table, with every column but `ogc_fid` (a surrogate key; dev's sequence assigns 269–273, the same numbers, and stays right). CSV round-trips exactly: geometry as hex EWKB, numerics with all 30 decimals, NULL apart from empty text. No new script; the file is about 1 MB. Put the commands in `.sql` files (one `\copy` per line; `"class"` quoted, `docs/SHAPEFILE_BEST_PRACTICES.md:32`) and run them with `psql -v ON_ERROR_STOP=1 -f`.
+**Copy (restartable, one transaction).** Copy every column, `ogc_fid` included. Dev's 269–273 are free, and a fixed id keeps a rolled-back try from shifting the ids. CSV round-trips exactly: geometry as hex EWKB, numerics with all 30 decimals, NULL distinct from empty text.
+- **Export** (live guard, `iucn-export.sql`): `BEGIN TRANSACTION READ ONLY;` then `\copy (SELECT * FROM iucn WHERE id_no IN (15485, 21350) ORDER BY ogc_fid) TO '<state>/iucn-rows.csv' WITH (FORMAT csv, HEADER)`, then `COMMIT;`. Log the row count and sha256.
+- **Load and verify** (dev guard, `./scripts/db -1 -f iucn-copy-dev.sql`, one transaction):
+  ```sql
+  CREATE TEMP TABLE live_rows ON COMMIT DROP AS SELECT * FROM iucn WITH NO DATA;
+  \copy live_rows FROM '<state>/iucn-rows.csv' WITH (FORMAT csv, HEADER)
+  INSERT INTO iucn SELECT * FROM live_rows   -- all or nothing: a rerun after a committed copy inserts none
+  WHERE NOT EXISTS (SELECT 1 FROM iucn WHERE id_no IN (15485, 21350));
+  SELECT setval('iucn_ogc_fid_seq', (SELECT max(ogc_fid) FROM iucn));
+  SELECT ogc_fid, d.id_no::bigint, d.presence::int, md5(d::text) = md5(l::text) AS same_row,
+         ST_Equals(d.wkb_geometry, l.wkb_geometry) AS st_equals
+  FROM iucn d JOIN live_rows l USING (ogc_fid) ORDER BY 1;          -- the evidence lines
+  DO $$ BEGIN
+    IF (SELECT count(*) FROM live_rows) <> 5
+       OR (SELECT count(*) FROM iucn WHERE id_no IN (15485, 21350)) <> 5
+       OR (SELECT count(*) FROM iucn d JOIN live_rows l USING (ogc_fid)
+           WHERE md5(d::text) = md5(l::text) AND ST_Equals(d.wkb_geometry, l.wkb_geometry)) <> 5
+    THEN RAISE EXCEPTION 'dev rows for 15485/21350 are not the 5 live rows'; END IF;
+  END $$;
+  ```
+  - The first run inserts and verifies. A rerun inserts nothing and verifies, so it accepts an already verified copy.
+  - A partial or different set raises, which rolls everything back and stops the unit. Record it; never delete dev rows by hand.
+  - `ST_Equals` is the brief's literal check, and it is safe here because all 5 rows are valid. It throws on invalid geometry, and raw polygons can be invalid (`SHAPEFILE_BEST_PRACTICES.md:36`), so the doc's step 2b uses only the full-row md5 (byte-equal EWKB).
+- Delete the CSV once the check passes. Its sha256 is in the log.
 
-- **Export (live):** the read-only file's guard, asserting both `current_database() = phaser_june` and `current_user = critter_reader`; then `\copy (SELECT <cols> FROM iucn WHERE id_no IN (15485, 21350) ORDER BY ogc_fid) TO '<state>/iucn-rows.csv' WITH (FORMAT csv, HEADER)`.
-- **Import (dev):** the brief's guard; refuse unless `count(*) FROM iucn WHERE id_no IN (15485, 21350)` is 0; then `psql -1 ... -f`: `\copy iucn (<cols>) FROM '<state>/iucn-rows.csv' WITH (FORMAT csv, HEADER)`.
-- **Check (`iucn-copy-check.sql`, the same file on both sides, outputs diffed, must be identical):** the row count; per row `id_no::bigint, presence::int, md5(ST_AsEWKB(wkb_geometry))` and `md5` of `row(<every column but ogc_fid and the geometry>)::text`, ordered; and one `count(*), md5(string_agg(md5(t::text), '' ORDER BY md5(t::text)))` line each for `natural_earth.countries` and `oneearth.oneearth_bioregion` (8 MB and 65 MB, a few seconds). Byte-equal EWKB implies `ST_Equals`; for the brief's literal check, on dev in the same session load the CSV into `CREATE TEMP TABLE live_rows (LIKE iucn)` and count `ST_Equals(d.wkb_geometry, l.wkb_geometry)` over pairs joined on `(id_no, presence, shape_area)`: 5 of 5. The two map tables prove `ranges` on dev reads the same inputs live would.
-- **Area (live, for finding 6b):** `SELECT id_no::bigint, round(ST_Area(ST_Union(ST_MakeValid(wkb_geometry)) FILTER (WHERE presence IN (1, 2))::geography) / 1e6) AS kept_km2, round(ST_Area(ST_Union(ST_MakeValid(wkb_geometry))::geography) / 1e6) AS all_km2 FROM iucn WHERE id_no IN (15485, 21350) GROUP BY 1`. After step 8, `clue_match_ranges.area_km2` for 77 and 78 must equal `kept_km2`.
-- Delete the CSV once the check passes (log its sha256): IUCN data, tight disk.
+**Inputs check** (`iucn-inputs-check.sql`, run under both guards, outputs diffed, must be identical):
+- Every `iucn` row: `SELECT ogc_fid, id_no::bigint, presence::int, md5(i::text) FROM iucn i ORDER BY ogc_fid`. That is 207 lines, so it covers every polygon of all 78 profiles.
+- `natural_earth.countries` on `(adm0_a3, name, continent, ST_AsEWKB(geom))` and `oneearth.oneearth_bioregion` on `(realm, ST_AsEWKB(wkb_geometry))`. Each prints one line: `count(*), md5(string_agg(h, '' ORDER BY h))` over per-row md5s. These are exactly the columns `RANGES_SQL` and both views read; `docs/DATABASE_SCHEMA.md:349-353` never proved the other columns equal.
+- One statement per table, each 1.3 s or less (measured before the copy: identical except the 5 new rows). If one ever nears 30 s on live, add `SET LOCAL statement_timeout` inside the transaction.
+
+**Area** (dev, after the copy; finding 6b): `SELECT id_no::bigint, round(ST_Area(ST_Union(ST_MakeValid(wkb_geometry)) FILTER (WHERE presence IN (1, 2))::geography) / 1e6) AS kept_km2, round(ST_Area(ST_Union(ST_MakeValid(wkb_geometry))::geography) / 1e6) AS all_km2 FROM iucn WHERE id_no IN (15485, 21350) GROUP BY 1`. After step 8, `clue_match_ranges.area_km2` for 77 and 78 must equal `kept_km2`.
+
+**Overlap** (`overlap.sql`, dev after the copy; this also becomes the doc's Checks query, finding 2):
+```sql
+-- countries an animal's kept range overlaps, largest first: the notPresent checklist (docs/CONTENT_SOURCES.md, Rules)
+WITH r AS (SELECT wkb_geometry AS geom, presence FROM iucn WHERE id_no = <iucnId>),
+k AS (SELECT ST_Union(ST_MakeValid(geom)) AS geom FROM r
+      WHERE presence IN (1, 2) OR NOT EXISTS (SELECT 1 FROM r WHERE presence IN (1, 2)))
+SELECT c.adm0_a3, c.name, round(ST_Area(ST_Intersection(ST_MakeValid(c.geom), k.geom)::geography) / 1e6) AS km2
+FROM k JOIN natural_earth.countries c ON ST_Intersects(ST_MakeValid(c.geom), k.geom) ORDER BY km2 DESC;
+```
+Measured on live, 0.7 s for both animals: 77 gives 26 codes and 78 gives 14 (section 3). 78's list is section 3's 13 plus FRA, which is French Guiana. `ranges` drops it because `country_shapes` keeps only a country's home-continent parts, so it needs no check. Run it for 77, 78, 57 and 72. Outputs: `overlap-*.txt`.
+
+**Dev snapshot and restore.** `content -- build` deletes every clue and fact but only upserts species and sources (`scripts/content.ts:210-216`). Building `main` again would therefore leave 77 and 78 behind and both views stale. So, once, before the first dev build (unit 8):
+- **Snapshot** (dev guard, read-only, `dev-snapshot.sql`): `\copy (SELECT * FROM <t> ORDER BY id) TO '<state>/dev-before-<t>.csv' WITH (FORMAT csv, HEADER)` for `content_sources`, `species`, `species_deduction_clues` and `species_facts` (under 1 MB). Then save `dev-content-hash.sql`'s output to `dev-content-before.txt`.
+- **`dev-content-hash.sql`** (read-only): per content table, `count(*), md5(string_agg(md5(t::text), '' ORDER BY id))`. `clue_match_ranges` is hashed on `(species_id, area_km2)` and `clue_match_places` on `(key, species_ids)`. Only non-geometry columns, because a union can reorder vertices.
+- **Restore** (`dev-restore.sql`, dev guard, `./scripts/db -1 -f`):
+  1. One transaction, so the content and both views change together: `DELETE FROM species_facts; DELETE FROM species_deduction_clues; DELETE FROM species; DELETE FROM content_sources;`.
+  2. `\copy` the four CSVs back: sources, species, clues, facts.
+  3. `setval` each `id` sequence to its `max(id)`, as `load` does.
+  4. `SET LOCAL statement_timeout = 0;` and both `REFRESH MATERIALIZED VIEW CONCURRENTLY`.
+  5. Run `dev-content-hash.sql` again; its output must match `dev-content-before.txt`.
+
+  The `iucn` rows stay: they match live and are invisible without a `species` row.
+- **When to restore:** any session that ends the mission while the dev copy holds content `main` doesn't (`MISSION_BLOCKED` before the merge, or a release failure whose merge is reverted) runs the restore first and logs it. Unit 8 writes both files and their paths into the Log before it builds, so the owner or a later session can restore if the mission is stopped from outside. After the merge the snapshot is moot: the release unit deletes the CSVs.
 
 ### 3. The content work
 
-Model files: `50-addax.json`, `68-hirola.json`, `69-dama-gazelle.json` (African bovids), `52-giant-anteater.json`. Type: `AnimalProfile` (`src/clueGame/profiles.ts:32-71`). Pattern in every profile: short narrative notes, then one note per sign; facts have no tags.
+Model files: `50-addax.json`, `68-hirola.json`, `69-dama-gazelle.json` (African bovids), `52-giant-anteater.json`. Type: `AnimalProfile` (`src/clueGame/profiles.ts:32-71`). The pattern in every profile is short narrative notes, then one note per sign; facts have no tags.
 
 | Field | How it's produced | 77 Klipspringer | 78 Southern Tamandua |
 |---|---|---|---|
-| ids, names, `taxonomy`, `iucnId` | by hand; `iucnId` = the import's `id_no` (shapefile `sci_name` matches) | `Oreotragus oreotragus`, Mammalia/Artiodactyla/Bovidae/Oreotragus, 15485 | `Tamandua tetradactyla`, Mammalia/Pilosa/Myrmecophagidae/Tamandua, 21350 |
-| `redList` | latest assessment (finding 1): category, year published, trend if given, url | 50191264 unless newer; no rendered capture yet | 210445394: 2025, trend `unknown` (capture) |
-| `notPresent` | every country the polygons overlap that Country Occurrence marks extinct, possibly extinct or uncertain (`CONTENT_SOURCES.md:25`) | overlaps 26: AGO BDI BWA CAF CMR COD DJI ERI ETH KEN LSO MOZ MWI NAM NGA RWA SDN SDS SOL SOM SWZ TZA UGA ZAF ZMB ZWE. SDN is its only North African country | overlaps 13: ARG BOL BRA BRI COL ECU GUY PER PRY SUR TTO URY VEN; the capture lists the named ones extant (confirm) |
-| `systems`, `habitats`, `elevation` | IUCN; kinds only from a readable source (finding 1) | must include `rocky` if `kopjes` is used | terrestrial; forest, savanna, shrubland; [0, 2000] |
-| `traits` | highest tier that states it; leave out when unsourced or sources disagree (`trees`: `CONTENT_SOURCES.md:28,68`) | vault starting values to verify: size medium (8–18 kg), fur, plants, social pairs, birth live, young one, lifespan medium, trees no (needs a quote); activity only if sources agree | size medium (3.5–8.4 kg), fur, insects, activity any, alone, live, one, lifespan (check the longest record against the 20-year line); `trees` left out (13–64 % of time in trees) |
-| `clues` | hand-written; tags only from `SIGNS` whose `meaning` the words state; never generated tags (`profiles.ts:364-365`) | candidates to check: `kopjes`, `climbs_boulders`, `big_leaper`, `hooves`, `horns`, `eye_glands`, `dung_piles` or `scent_marks`, `territorial`, `whistle_calls`, `rarely_drinks`, `stands_on_hind_legs`, `leaf_eater`, `high_mountains` | `long_tongue`, `toothless`, `pointed_snout`, `digging_claws`, `raids_termite_mounds`, `walks_on_knuckles`, `climber`, `often_in_trees` (implies no trait), `stands_on_hind_legs`, `poor_eyesight`, `long_tail` (check the ratio), the tail sign (finding 4) |
+| ids, names, `taxonomy`, `iucnId` | by hand; `iucnId` = the import's `id_no` (the shapefile's `sci_name` matches) | `Oreotragus oreotragus`, Mammalia/Artiodactyla/Bovidae/Oreotragus, 15485 | `Tamandua tetradactyla`, Mammalia/Pilosa/Myrmecophagidae/Tamandua, 21350 |
+| `redList` | the latest assessment (finding 1): category, year published, trend if given, url | 50191264 (the only current id); old-site capture `20180916035543`: LC, 2016, Stable | 210445394: 2025, trend `unknown` (capture) |
+| `notPresent` | every country the polygons overlap that Country Occurrence marks extinct, possibly extinct or uncertain (`CONTENT_SOURCES.md:25`); finished at step 4 (finding 2) | overlaps 26: AGO BDI BWA CAF CMR COD DJI ERI ETH KEN LSO MOZ MWI NAM NGA RWA SDN SDS SOL SOM SWZ TZA UGA ZAF ZMB ZWE. Capture: Burundi possibly extinct, so `{ BDI, possibly-extinct }`. CMR, LSO and SDN are map vs page (kept); SOL takes Somalia's status (Native) | overlaps 13: ARG BOL BRA BRI COL ECU GUY PER PRY SUR TTO URY VEN (plus FRA, dropped by `ranges`). The capture lists the named ones as extant (confirm) |
+| `systems`, `habitats`, `elevation` | IUCN; kinds only from a readable source (finding 1) | Terrestrial; upper limit 4,380 m; classes and kinds from `details/classify/15485/0`; must include `rocky` if `kopjes` is used | terrestrial; forest, savanna, shrubland; [0, 2000] |
+| `traits` | the highest tier that states it; leave it out when unsourced or sources disagree (`trees`: `CONTENT_SOURCES.md:28,68`) | vault starting values to verify: size medium (8–18 kg), fur, plants, social pairs, birth live, young one, lifespan medium, trees no (needs a quote); activity only if sources agree | size medium (3.5–8.4 kg), fur, insects, activity any, alone, live, one, lifespan (check the longest record against the 20-year line); `trees` left out (13–64 % of time in trees) |
+| `clues` | hand-written; tags only from `SIGNS` whose `meaning` the words state; never generated tags (`profiles.ts:364-365`) | candidates to check (all active): `kopjes`, `climbs_boulders`, `big_leaper`, `hooves`, `horns`, `eye_glands`, `dung_piles` or `scent_marks`, `territorial`, `whistle_calls`, `rarely_drinks`, `stands_on_hind_legs`, `leaf_eater`, `high_mountains` | `long_tongue`, `toothless`, `pointed_snout`, `digging_claws`, `raids_termite_mounds`, `walks_on_knuckles`, `climber`, `often_in_trees` (implies no trait), `stands_on_hind_legs`, `poor_eyesight`, `long_tail` (check the ratio); the grasping-tail note untagged (finding 4) |
 | `facts` | at least one `key_fact` (`profiles.ts:373`) | | |
-| `citations.json` | one entry per cited page (`CONTENT_SOURCES.md:136-160`): ADW "To cite this page"; IUCN the citation line minus "Accessed on…" or the DOI form; SDZWA "How to cite"; Smithsonian none needed; `xenarthrans.org` (key `ngo`) answers 406 to plain `curl`: try browser headers or Wayback, and it needs a `cite` | | |
+| `citations.json` | one entry per cited page (`CONTENT_SOURCES.md:136-160`): ADW "To cite this page"; IUCN the citation line minus "Accessed on…"/"Downloaded on…", or the DOI form, with `archive` set to the Wayback viewer URL; SDZWA "How to cite"; Smithsonian needs none; `xenarthrans.org` (key `ngo`) answers 406 to plain `curl`, so try browser headers or Wayback, and it needs a `cite` | | |
 | `range` | never by hand: step 4 | | |
-| `photo` | step 5, then by eye (download the 500 px thumb, view it) | | |
+| `photo` | step 5, then by eye (download the 500 px thumb and view it) | | |
 
-Giveaway words the witness sentences of every held sign must avoid (`giveawaysOf`, `src/clueGame/questionMatchContent.ts:71-82`): 77: klipspringer, oreotragus, mammal(s), antelope(s), goat(s), cattle, its 21 country names and its region names (East, Central, North, Southern, West Africa); 78: tamandua, tetradactyla, myrmecophagidae, pilosa, mammal(s), sloth(s), anteater(s), its 11 country names, South America. Existing sentences pass for the current holders; a new sign's sentence must too. No `speciesInfo` change is needed; glossary entries only if a note keeps a science word ("preorbital", "midden"), and plain words are preferred. No new `sources.json` key expected.
+Giveaway words the witness sentences of every held sign must avoid (`giveawaysOf`, `src/clueGame/questionMatchContent.ts:71-82`):
+- 77: klipspringer, oreotragus, mammal(s), antelope(s), goat(s), cattle, its 21 country names, and its region names (East, Central, North, Southern, West Africa).
+- 78: tamandua, tetradactyla, myrmecophagidae, pilosa, mammal(s), sloth(s), anteater(s), its 11 country names, and South America.
+
+Existing sentences pass for their current holders. No `speciesInfo` change is needed. Add glossary entries only if a note keeps a science word ("preorbital", "midden"); plain words are preferred. No new `sources.json` key is expected.
+
+**Content evidence (for reviewers).** Units 3 and 4 each end by adding rows to a `## Content evidence` section of this plan, placed above `## Decisions`, in the form `| Animal | Field | Value | Page (the archive URL when read from Wayback) | The page's words (≤ 25) |`. There is one row per trait, `redList` field, `notPresent` entry, habitat, elevation and tagged note. Unit 5 adds the four finding-2 rows (57: DJI, SOL, SOM; 72: URY) and the map-vs-page rows (77: CMR, LSO, SDN). A claim with no quote stays out of the profile, as the source rules say. Reviewers sample against these rows.
 
 ### 4. Impact on the other 76 animals
 
-**Mechanism.** `country_animals` (`scripts/content.ts:105-112`) keeps a country only when at least two profiles' kept ranges cover `LEAST(5 % of the range, 5,000 km²)` of it, and `ranges` rewrites every profile from one query, so a new animal can lift a country from one holder to two and add it to the older holder. It never removes one; realms don't depend on other animals. `notPresent` can't break (finding list, "fine"); the real risk is finding 2.
+**Mechanism.** `country_animals` (`scripts/content.ts:105-112`) keeps a country only when at least two profiles' kept ranges each cover `LEAST(5 % of the range, 5,000 km²)` of it. `ranges` rewrites every profile from one query, so a new animal can lift a country from one holder to two and add it to the older holder. It never removes one, and realms don't depend on other animals. `notPresent` entries can't break ("Checked and fine"); the real risk was finding 2.
 
 **Measured prediction** (new rows on live, the 76 ranges on dev, the same rule; the full run confirms):
 
 | Country | Holders today above the line | New holder | Effect |
 |---|---|---|---|
-| DJI | Aardvark 21,727 km² | Klipspringer 5,366 | Aardvark + Djibouti |
-| SOL | Aardvark 166,686 | Klipspringer 77,347 | Aardvark + Somaliland |
-| SOM | Aardvark 471,141 (Cheetah, Savanna Elephant, Wild Dog, Black Rhino under the line) | Klipspringer 18,619 | Aardvark + Somalia |
-| URY | Maned Wolf 15,617 (the Giant Anteater's Uruguay polygon is presence 4: out) | Tamandua 66,599 | Maned Wolf + Uruguay |
+| DJI | Aardvark 21,727 km² | Klipspringer 5,366 | Aardvark gains Djibouti (Native in 41504/21286437) |
+| SOL | Aardvark 166,686 | Klipspringer 77,347 | Aardvark gains Somaliland (takes Somalia's status: Native) |
+| SOM | Aardvark 471,141 (Cheetah, Savanna Elephant, Wild Dog and Black Rhino under the line) | Klipspringer 18,619 | Aardvark gains Somalia (Native) |
+| URY | Maned Wolf 15,617 (the Giant Anteater's Uruguay polygon is presence 4, so out) | Tamandua 66,599 | Maned Wolf's `range.countries` gains URY, and so does its `notPresent` (Possibly extinct in 4819/88135664), so its clue stays as it is |
 
-Every other country the two count in is already listed by some profile (two or more holders), so no other file changes. No region or continent changes (both animals already hold East Africa and South America), so older animals' records, sets and rounds stay the same; only the Aardvark's and Maned Wolf's country clue text and tags change.
+Every other country the two animals count in is already listed by some profile, so no other file changes. No region or continent changes, because both animals already hold East Africa and South America. Older animals' records, sets and rounds therefore stay the same; only the Aardvark's country clue text and tags change.
 
-**Look-alike sets.** `pickSuspectSet` (`src/clueGame/animalBoard.ts:214-227`) takes the place's pool (continents from the regions of `presentCountries`), sorts the others by shared class, order and family, then `likeness` (`questionMatch.ts:167`), then id, keeps a candidate only while the full table still tells the set apart, and returns null unless `dealClues` (`:165`) finds a 4-question deck. Prediction (vault research, to verify): Africa, seed Klipspringer → Addax, Hirola, Dama Gazelle (Bovidae), Okapi (Artiodactyla), all `size:large`, so `size:large` is a 1-against-4 split: the expected contrast. South America, seed Tamandua → Giant Anteater (family), Brown-throated Sloth (order), then mammals by likeness (vault: Giant Armadillo, Andean Bear); `size:large` splits Giant Anteater and Andean Bear from the three medium ones. The Summary reports, per set holding 77 or 78: members, seeds that make it, the dealt deck, and whether the size split is in the set and in the deck.
+**Look-alike sets.** `pickSuspectSet` (`src/clueGame/animalBoard.ts:214-227`) takes the place's pool (continents from the regions of `presentCountries`). It sorts the other animals by shared class, order and family, then `likeness` (`questionMatch.ts:167`), then id. It keeps a candidate only while the full table still tells the set apart, and returns null unless `dealClues` (`:165`) finds a 4-question deck. Predictions (vault research, to verify):
+- Africa, seed Klipspringer: Addax, Hirola, Dama Gazelle (Bovidae) and Okapi (Artiodactyla), all `size:large`, so `size:large` is the expected 1-against-4 split.
+- South America, seed Tamandua: Giant Anteater (family), Brown-throated Sloth (order), then mammals by likeness (vault: Giant Armadillo, Andean Bear). `size:large` splits the Giant Anteater and Andean Bear from the three medium animals.
 
-**Balance bot.** It reads only the profile files (`scripts/balance-044.ts:336-340` → `animalsFromProfiles`), never the database. Asia and North America are controls: their lines and `--deals` sets must not change.
+The Summary reports, for each set holding 77 or 78: members, the seeds that make it, the dealt deck, and whether the size split is in the set and in the deck.
+
+**E2E seeds.** The sets helper also replays `useAnimalSession`'s `deal` (`src/components/animalBoard/useAnimalSession.ts:73-84`: `mulberry32(seed)`, sets in pool order, the 8-recent rule). It lists seeds where 77 (Africa) or 78 (South America) is the mystery within `E2E_ROUNDS` 4. Unit 8 runs one such seed per place. The reports' `rounds[].mysteryId` (`scripts/e2e.mjs:2162`) prove which animal each round dealt; a miss means the replay is wrong: try the next seed and record the miss.
+
+**Balance bot.** It reads only the profile files (`scripts/balance-044.ts:336-340` → `animalsFromProfiles`), never the database. Asia and North America are controls: their round lines and `--deals` sets must not change.
 
 ### 5. Readiness for birds (findings and recommendation only)
 
-- **Where a range is read:** three joins on `iucn.id_no`: `RANGES_SQL` (`scripts/content.ts:52-55`), `clue_match_ranges` and `clue_match_places` (`db/schema.sql:110`, `:170`). Presence 1–2 with fallback; `seasonal` and `origin` are not filtered, so a migrant's breeding and wintering polygons would both count.
-- **Option A, rows in `iucn`:** no code change, but breaks "source-owned: raw IUCN columns" (`SHAPEFILE_BEST_PRACTICES.md:32`), mixes provenance, and a later real import of that id would be skipped (`iucn.ts` skips present ids).
-- **Option B (recommended):** a sibling table (for example `range_manual`: `id_no numeric`, `presence numeric`, `wkb_geometry geometry(MultiPolygon,4326)`, plus source and permission text) and one plain view `range_polygons` (`iucn` UNION ALL the sibling, the three columns) that all three joins read: one definition of "a range polygon" (DRY), raw IUCN rows untouched, a Checks query that no `id_no` sits in both. Load with `ST_GeomFromGeoJSON` from a hand-drawn GeoJSON, `presence = 1`, valid, SRID 4326.
-- **`iucnId`:** the bird's real IUCN Red List taxon id (BirdLife assesses every bird): it is `species.iucn_id` (`bigint NOT NULL UNIQUE`, `db/schema.sql:39`) and matches `redList.url`. A made-up id could collide with a real taxon.
-- **What else a bird hits:** no `feathers` value (`Covering`, `profiles.ts:23`; questions); `travelOf` flies only gliders and bats (`animalBoard.ts:321-328`); no bird orders or families in `ORDER_NAMES`/`FAMILY_NAMES` or the glossary (text falls back to "Its order is ..."); generated range clues are sourced `iucn_range` (`profiles.ts:271,276`) and the map credit names IUCN (`CONTENT_SOURCES.md:164-168`), both wrong for eBird-drawn ranges; the owner's shapefile groups have no birds, so `iucn -- find|import` can't help; finding 1 (IUCN access) applies as is; Country Occurrence adds statuses like vagrant and passage that `notPresent` doesn't model; finding 2's hidden-country check applies to every bird added.
+- **Where a range is read:** three joins on `iucn.id_no`: `RANGES_SQL` (`scripts/content.ts:52-55`), `clue_match_ranges` and `clue_match_places` (`db/schema.sql:110`, `:170`). They keep presence 1–2 with a fallback. `seasonal` and `origin` are not filtered, so a migrant's breeding and wintering polygons would both count.
+- **Option A, rows in `iucn`:** needs no code change, but breaks "source-owned: raw IUCN columns" (`SHAPEFILE_BEST_PRACTICES.md:32`) and mixes provenance. A later real import of that id would be skipped (`iucn.ts` skips present ids).
+- **Option B (recommended):** a sibling table (for example `range_manual`: `id_no numeric`, `presence numeric`, `wkb_geometry geometry(MultiPolygon,4326)`, plus source and permission text) and one plain view `range_polygons` (`iucn` UNION ALL the sibling, those three columns) that all three joins read. That gives one definition of "a range polygon" (DRY) and leaves the raw IUCN rows untouched. Add a Checks query that no `id_no` sits in both tables. Load from hand-drawn GeoJSON with `ST_GeomFromGeoJSON`, `presence = 1`, valid, SRID 4326. Option B also needs:
+  - `GRANT SELECT` on both new objects to `critter_reader` (there are no default privileges, `docs/DATABASE_SCHEMA.md:309`), and `critter_dev` ownership on the dev copy.
+  - The practice SQL (`db/analysis/clue-match/04_realm_shares.sql:16`, `06_ranges_for_qgis.sql:16`) and `tests/clueGame/content.test.ts:47-52` (counts of `presence IN (1, 2)`) moved to the view.
+  - Step 2b's copy extended to the sibling table.
+- **`iucnId`:** the bird's real IUCN Red List taxon id (BirdLife assesses every bird). It becomes `species.iucn_id` (`bigint NOT NULL UNIQUE`, `db/schema.sql:39`) and matches `redList.url`. A made-up id could collide with a real taxon.
+- **What else a bird hits:**
+  - No `feathers` value (`Covering`, `profiles.ts:23`), so no question for it.
+  - `travelOf` flies only gliders and bats (`animalBoard.ts:321-328`).
+  - No bird orders or families in `ORDER_NAMES`/`FAMILY_NAMES` or the glossary (text falls back to "Its order is ...").
+  - Generated range clues are sourced `iucn_range` (`profiles.ts:271,276`) and the map credit names IUCN (`CONTENT_SOURCES.md:164-168`); both are wrong for ranges drawn from eBird.
+  - The owner's shapefile groups have no birds, so `iucn -- find|import` can't help.
+  - Finding 1 (IUCN access) applies as is.
+  - Country Occurrence adds statuses like vagrant and passage that `notPresent` doesn't model.
+  - Finding 2's checks of step 4's added countries apply to every bird added.
+  - The globe's continents (`clue_match_places`, `db/schema.sql:207-220`, per continent, ignoring `notPresent`) and the game's (`presentCountries`) can disagree for wide-ranging or vagrant birds.
+  - A bird's tail or wing note may need signs that don't exist yet (finding 4's sign-off).
+  - A pre-merge dev build of bird content would break CI until `main` reads `feathers` (finding 3's rule): build the dev copy after the merge.
 
 ### 6. Target design
 
-No component or boundary changes: profiles in git stay the source; `ranges` (database read) writes `range`; `build` writes rows; the two views derive from rows and `iucn`; the app reads views and rows; the bot reads profiles. This mission adds content, at most one sign, and doc steps.
+No component boundary changes. Profiles in git stay the source. `ranges` (a database read) writes `range`, and `build` writes rows. The two views derive from those rows and from `iucn`. The app reads views and rows; the bot reads profiles. The dev copy gets range rows before the PR (step 2b) and content after the merge (step 9), or earlier only in a gated rehearsal with a restore ready (finding 3). This mission adds content, one `notPresent` entry for an older animal, and doc steps. It adds no sign and no code, unless the trial breaks something.
 
 **Work units, in order** (one session each):
 
-1. **Before-snapshot and golden run** (no database write): bot `--places africa,asia,south-america` and `--deals`; the sets helper; then `content -- ranges` on the dev copy with the 76 profiles and `git diff --quiet -- db/content/animals` (proves dev data and query reproduce the committed profiles; times step 4). A diff means pre-existing drift: stop and record before the copy.
-2. **Row copy and checks** (section 2), plus the live area query. Log steps 1–2 as Danby reported.
-3. **Klipspringer profile** (step 3): research by finding 1's route, profile, citations, sign or glossary additions with the test bump, preview clean.
-4. **Tamandua profile** (step 3), same.
-5. **Step 4** on the dev copy, as written; commit every rewritten file; diff artifact; then finding 2's four checks and entries, with the Somaliland sentence.
-6. **Step 5** photos, by eye.
-7. **Step 6, agent part:** typecheck, lint, `npm test`, bot and `--deals` and helper after; before/after comparison and set list for the Summary.
-8. **Steps 7–8 rehearsal on dev:** build, both refreshes timed, `check`, `/api/places` from a dev server under the guard (77 under `continent:africa`, 78 under `continent:south-america`), `clue_match_ranges.area_km2` against section 2, `e2e:fresh` with `E2E_SEED=1`, plus runs with `E2E_PLACE=continent:africa` and `continent:south-america`.
-9. **Docs:** `SHAPEFILE_BEST_PRACTICES.md` (findings 3, 6, 8, measured timings), `CONTENT_SOURCES.md` (finding 1's route; finding 2's sentence if not already in unit 5), `AGENTS.md` (PR #88's two lines, verbatim: "`deploy/check.sh` checks play., apex and www." and "on the Oracle VPS set `CHROME_PATH=~/.local/bin/chrome-nosandbox` (only `deploy/check.sh` picks it unset)"; the Summary says #88 can close). A fix that changes how a step works lands with its doc line (decision rule).
-10. **Handoff item** for the live build, numbers from unit 8.
+1. **Before-snapshot and golden run** (no database write):
+   - Bot `--places africa,asia,south-america,north-america` and `--deals`; the sets helper (sets plus seed replay).
+   - `content -- ranges` on the dev copy with the 76 profiles, then `git diff --quiet -- db/content/animals`. This times step 4 and shows whether the committed profiles match today's data.
+   - A diff is drift in the committed profiles, because dev's older inputs equal live's (measured). Keep it as `ranges-golden.patch`, restore the files, record it, and go on; unit 5's diff is read against it.
+2. **Step 2b:**
+   - Export, then the copy transaction (section 2).
+   - The inputs check under both guards, outputs diffed.
+   - The area query and the overlap query for 77, 78, 57 and 72.
+   - Log steps 1–2 as Danby reported them.
+3. **Klipspringer profile (step 3):**
+   - Research by finding 1's route (old-site capture for 50191264), then profile and citations; glossary only if a note keeps a science word.
+   - Preview clean; `## Content evidence` rows.
+   - Gate: preview, typecheck, lint. `npm test` is red only on the new profile's Range and geography warnings (finding 7); the Log says so.
+4. **Tamandua profile (step 3):** the same, by route 2.
+5. **Step 4 on the dev copy, as written:**
+   - Commit every rewritten file; `ranges-diff.patch`.
+   - Finding 2: Country Occurrence for every added code (expected: 72 gains URY `possibly-extinct`, 57 gains nothing), with Content evidence rows.
+   - `npm test` green.
+6. **Step 5:** photos, checked by eye.
+7. **Step 6, agent part:**
+   - Typecheck, lint, `npm test`.
+   - Bot, `--deals` and the helper, after the changes.
+   - Before/after comparison, set list, and the e2e seeds for unit 8.
+8. **Steps 7–8, gated rehearsal on dev:**
+   - Check the gate (finding 3). Write the snapshot, `dev-restore.sql` and their paths into the Log first.
+   - Build, then both refreshes, timed. Then `check`.
+   - `/api/places` from a dev server under the guard: 77 under `continent:africa`, 78 under `continent:south-america`.
+   - `clue_match_ranges.area_km2` against the area query.
+   - Two `e2e:fresh` runs (`E2E_PLACE=continent:africa` and `continent:south-america`, seeds from unit 7). Their reports must show 77 and 78 as a round's mystery.
+   - If the gate fails, add one `e2e:fresh` from a detached `origin/main` worktree against the rehearsed copy. If that run fails, restore.
+9. **Docs:**
+   - `SHAPEFILE_BEST_PRACTICES.md`: steps 2b and 9; the rehearsal rule; step 3/4 `notPresent` (finding 2b); the Checks overlap, copy and inputs queries; findings 6, 8 and 10; measured timings.
+   - `CONTENT_SOURCES.md`: finding 1's route; finding 2's two sentences.
+   - `AGENTS.md`: PR #88's two lines, verbatim: "`deploy/check.sh` checks play., apex and www." and "on the Oracle VPS set `CHROME_PATH=~/.local/bin/chrome-nosandbox` (only `deploy/check.sh` picks it unset)". The Summary says #88 can close.
+   - A fix that changes how a step works lands with its doc line (decision rule).
+10. **Handoff item for the live build,** with numbers from unit 8:
+    - First, `curl -s https://play.critterconnect.org/version.txt` must show the merge commit or a later one, and `git diff --stat <stamp> HEAD -- db/content` must be empty, so the profiles built match the deployed `citations.json`.
+    - A note that the site already shows 78 (finding 10).
 
-**Artifacts** (`/srv/critter-ai/agent-state/missions/cc-add-animal-trial/`, all text but the e2e folders, well under 100 MB): `trial-log.md` (step, who, command, result, verdict); `ranges-golden.txt`, `ranges-run.txt`, `ranges-diff.patch`; `balance-before-3places.txt`, `balance-after.txt`, `deals-before.txt`, `deals-after.txt`, `sets-before.txt`, `sets-after.txt`; `tools/sets.ts` (bundled with the worktree's `node_modules/.bin/esbuild --bundle --platform=node --tsconfig=<worktree>/tsconfig.json`, run from the worktree; it calls `animalsFromProfiles`, `pickSuspectSet` and `dealClues` per seed and prints members and deck; never committed); `iucn-copy-*.sql` and their live and dev outputs, `iucn-areas-live.txt`; `dev-rehearsal.txt` (build, timings, check, places excerpt); `research/` (capture URLs and extracted text only); e2e: `e2e-baseline/`, the latest intermediate, `e2e-final/`.
+**Final Verification (for the planner):** typecheck, lint, `npm test`, the bot, `site:build` + `e2e:site`. Then the dev copy rebuilt from the final commit (refreshes only if ranges changed), then `e2e:fresh`.
+
+**Release:** after the merge the dev copy holds `main`'s content; rebuild it only if the rebase changed `db/content`. Delete `dev-before-*.csv`. A failed release whose merge is reverted runs the restore.
+
+**Artifacts** (`/srv/critter-ai/agent-state/missions/cc-add-animal-trial/`; all text except the e2e folders, well under 100 MB):
+- `trial-log.md` (step, who, command, result, verdict).
+- Ranges: `ranges-golden.txt`, `ranges-golden.patch` (if any), `ranges-run.txt`, `ranges-diff.patch`.
+- Bot and sets: `balance-before-4places.txt`, `balance-after.txt`, `deals-before.txt`, `deals-after.txt`, `sets-before.txt`, `sets-after.txt` (with e2e seeds).
+- `tools/sets.ts`: bundled with the worktree's `node_modules/.bin/esbuild --bundle --platform=node --tsconfig=<worktree>/tsconfig.json` and run from the worktree. It calls `animalsFromProfiles`, `pickSuspectSet`, `dealClues` and the seed replay. Never committed.
+- Copy and checks: `iucn-export.sql`, `iucn-copy-dev.sql` and its output; `iucn-inputs-check.sql` with `inputs-live.txt` and `inputs-dev.txt`; `overlap.sql` and `overlap-*.txt`; `iucn-areas.txt`.
+- Snapshot and restore: `dev-snapshot.sql`, `dev-content-hash.sql`, `dev-content-before.txt`, `dev-before-*.csv` (deleted at release), `dev-restore.sql`; `dev-rehearsal.txt` (build, timings, check, places excerpt).
+- `research/`: capture URLs and extracted text only.
+- e2e: `e2e-baseline/`, the latest intermediate run, `e2e-final/`. Unit 8 keeps both runs' `report.json` and only the latest run's screenshots.
 
 **Risks and containment**
 
 | Risk | Containment |
 |---|---|
-| A write reaches live | Every database command inside a guard; live only through the read-only file, asserting database and user; never `/srv/critter-ai/critter-connect/.env.local` |
-| A secret printed | No `cat`, `env`, `set -x` or echo of URLs; commands in `.sql` files |
-| IUCN unreadable (finding 1) | The route; the Klipspringer can wait (decision rule) |
-| Golden run differs | Stop before the copy; record as pre-existing drift |
-| Places refresh times out (finding 5) | `dev-role.sql:39`'s rerun |
-| Other PRs' CI e2e meet 78 animals on the dev copy before the merge | Main's pool door skips an unknown sign with a warning (`questionMatchContent.ts:180-184`) and shows an uncited page as name and link (`src/clueGame/pool.ts:86-91`), so it still plays; build dev late (unit 8); say so in the PR |
-| Content errors | Highest-tier sources only, unsourced traits left out, reviewers sample traits against pages |
-| Content changes after unit 8 | The final Verification rebuilds dev from the final commit (refreshes only if ranges changed) before the e2e |
-| Disk | At most two e2e folders besides the baseline; CSV deleted |
+| A write reaches live | Every database command runs inside a guard that checks user and database through `./scripts/db`. Live only as `critter_reader` (no INSERT, no TEMP). Never `/srv/critter-ai/critter-connect/.env.local` |
+| A secret printed or in argv | `./scripts/db` only (password via `PGPASSWORD`); no `cat`, `env`, `set -x` or echo of URLs; SQL in files |
+| Temp objects or settings leak across pooled transactions | `-1`, `ON COMMIT DROP`, `SET LOCAL` only |
+| Copy interrupted or retried | One transaction with an all-or-nothing insert; the verify accepts a verified copy; a raise rolls everything back |
+| Dev inputs differ from live | The inputs check runs before step 4. On a difference: record it, and run step 4 through the read-only file instead (`ranges` only reads, and `SET LOCAL statement_timeout` works for any role) |
+| IUCN unreadable (finding 1) | All four pages were already read once by the route; the decision rule covers a real failure |
+| Golden run differs | Record it, attribute it, go on |
+| Places refresh times out (finding 5) | Rerun with `SET LOCAL statement_timeout = 0` |
+| The dev copy holds the branch's content before the merge (other PRs' CI) | The gate: no game code `main` lacks, so `main` plays the copy as the branch's e2e did (uncited pages show as name and link). Build late (unit 8); the PR says so |
+| The mission stops with the branch's content on dev | Snapshot first; `dev-restore.sql` (one transaction: content and both views); hashes identical |
+| Content errors | Highest-tier sources only, unsourced traits left out, and `## Content evidence` quotes for reviewers' samples |
+| Content changes after unit 8 | The final Verification rebuilds dev from the final commit |
+| The site shows 78 before live has them | Doc clause and handoff note (finding 10) |
+| Disk | e2e folders: baseline, latest intermediate, final; CSVs deleted |
 
 **In Scope vs record only**
 
 | In Scope (fix here) | Record only (Summary) |
 |---|---|
-| Profiles 77, 78; `citations.json`; Aardvark and Maned Wolf range rewrites and any `notPresent` they force | `notPresent` audit of the other animals' hidden countries |
-| At most the signs the notes need, with `signs.test.ts:101`; glossary only if used | Sunda Pangolin's note could take a tail sign |
-| Doc: findings 1, 2 (Somaliland), 3, 6, 8; AGENTS.md PR #88 lines | Preview not running `validatePool` (7); bot `--deals` set listing (8); `shots.ts` alt (9) |
+| Profiles 77 and 78; `citations.json`; the Aardvark and Maned Wolf range rewrites; the Maned Wolf's `notPresent` URY | `notPresent` audit of the other animals' hidden countries |
+| No sign change (tail note untagged); glossary only if used | A shared grasping-tail sign; `CONTENT_SOURCES.md:107` vs the brief's sign rule (4) |
+| Doc: finding 1's route; finding 2 (step 3/4, Checks overlap, Somaliland and map-vs-page sentences); finding 3 (steps 2b and 9, the rehearsal rule, the copy and inputs queries); findings 6, 8 and 10; `AGENTS.md` PR #88 lines | Preview not running `validatePool` (7); bot set listing (8); `shots.ts` alt and `DATABASE_SCHEMA.md` counts (9) |
 
 ### Rejected alternatives
 
-- Run `ranges` on live through the read-only file (the doc's literal target): same inputs, but the brief rehearses on dev and the dev copy needs the rows anyway (finding 3).
-- Danby imports the shapefile into the dev copy too: owner work for what two `\copy` commands do, provably identically.
-- Binary `COPY`, or `pg_dump`: binary can't be inspected; `pg_dump` can't filter rows.
-- Copy `ogc_fid` as well: needs a `setval` after; the sequence gives the same ids.
-- A new `iucn -- copy` script: two documented `psql` commands are simpler (KISS).
+- Run `ranges` on live through the read-only file as the agents' standard. It works, since it only reads, but the brief rehearses on dev and the dev copy needs the rows anyway. Kept as the fallback if the inputs check differs.
+- Danby imports the shapefile into the dev copy too: owner work for what one `\copy` and one transaction do, provably identically.
+- Binary `COPY` or `pg_dump` for the rows: binary can't be inspected, and `pg_dump` can't filter rows.
+- Leave out `ogc_fid` (the first design): a rolled-back try uses up sequence values, so the ids could drift from live and every full-row check would need an exception. Copying it costs one `setval`.
+- A session temp table, or a verify separate from the load: PgBouncer pools per transaction, and a separate verify can't roll back a bad load.
+- `ST_Equals` in the doc's copy check: it throws on invalid raw polygons; byte-equal rows prove more.
+- Restore by rebuilding `main`: `build` only upserts species, so 77 and 78 would stay, it needs a second worktree, and it isn't exact if dev wasn't at `main`. The CSV snapshot is exact and restores in one transaction.
+- A pre-merge dev build as the documented standard step: it breaks other PRs' CI for content `main` can't read (birds).
+- A new `iucn -- copy` script: two documented SQL files are simpler (KISS).
 - Extend `balance-044.ts --deals` to list sets: not a Scope file; a helper outside the repo reuses the same functions.
-- Reuse retired `climbing_tail`: retired tags are rejected by design (`signs.ts:27-28`).
+- A new `grasping_tail` sign for the Tamandua alone: a witness note needs 2 holders, and the doc says never invent one.
+- Reuse the retired `climbing_tail`: retired tags are rejected by design (`signs.ts:27-28`).
 - Birds in `iucn` itself: breaks source ownership (section 5).
 
 ## Architecture review (Fable)
@@ -339,6 +522,39 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+2026-12-02, `architect`, the single revision round. Evidence came from read-only queries inside the documented guards and from public Wayback pages; nothing was written to either database.
+
+**MUST-FIX (all resolved; none rejected)**
+- **Fable 1** (old-site Wayback). Finding 1 gains route 3 (CDX `details/<taxon>/0`, raw `id_` page), the `e.T<taxon>A<assessment>` match rule, the CDX `original` filter, and the `archive` and "Downloaded on" notes. All three captures were read and their ids match `redList.url`; 50191264 is confirmed as the latest assessment. "Finish the Tamandua" is gone as the expected outcome. Updated: section 3's `redList`/`notPresent`/habitat rows and the risks.
+- **Fable 2** (step 3/4 order, overlap query, map vs page). Finding 2 (b)–(d): the doc's step 3/4 sentences, the overlap query for Checks (section 2, measured: 26 codes for 77; 14 for 78, FRA explained), and the Somaliland and map-vs-page sentences for `CONTENT_SOURCES.md:25`, with 77's CMR, LSO and SDN as examples. The captures settle the four codes, and the Maned Wolf's URY entry is due. Updated: section 1 rows 3–4, unit 5, In Scope.
+- **Fable 3** (evidence for reviewers). Section 3 adds "Content evidence": a `## Content evidence` table, filled by units 3, 4 and 5.
+- **Astra 1** (restartable verify). Section 2's Copy now copies all columns including `ogc_fid`, in one transaction with an all-or-nothing insert, `setval`, and a verify that accepts an already verified copy and raises (rolling back) otherwise. This reverses the first design's "omit `ogc_fid`" (Rejected alternatives). It also settles Fable SC1's `LIKE iucn` failure.
+- **Astra 2** (all range inputs). Section 2's inputs check covers every `iucn` row (207, so all polygons of the 78 profiles) plus both map tables on the columns `RANGES_SQL` and the views read, under both guards, outputs diffed. Measured now: identical except the 5 new rows, each statement 1.3 s or less. Added to unit 2, with a fallback in Risks.
+- **Astra 3** (recovery after a dev build). Section 2's "Dev snapshot and restore": a CSV snapshot of the four tables `build` writes, plus a content and view hash, taken before the first dev build. The restore runs in one transaction (deletes, reload, `setval`, both refreshes) and the hashes must match. It also says when to run it. A rebuild of `main` was rejected (it only upserts species; Rejected alternatives). Dev's FKs were checked: only clues and facts reference `species` and `content_sources`. Updated: unit 8, Release, Risks.
+- **Astra 4** (`./scripts/db`). The "Guards" paragraph uses the repo's guard form (`DATABASE_ACCESS.md:208-211`, `:293-297`), which checks user and database through `./scripts/db`; every SQL file runs through it, with no `psql "$DATABASE_URL"`. This deviates from the brief's literal guard, on purpose: same intent, stricter, no password in argv. Record it under Decisions.
+- **Gemini 1** (PgBouncer transaction pooling). The "Guards" paragraph and section 2 use `-1`, `ON COMMIT DROP` and `SET LOCAL` only; the doc's step 2b carries the same rule (finding 3).
+- **Gemini 2** (no pre-merge dev build as the standard). Finding 3 now splits the doc: 2b copies rows before the PR (invisible without `species`), step 4 runs on dev after the inputs check, and step 9 builds the dev copy after the merge. A pre-merge dev build is only a gated rehearsal: the `git diff --name-only origin/main -- src ':!src/site'` gate, with the snapshot and restore ready. This trial's unit 8 is that rehearsal, which keeps the brief's pre-release steps 7–8.
+- **Overlaps and conflicts:** Astra 1 and Gemini 1 make one design (a single transaction). Astra 2 and Fable SC2 make one check. Gemini 2 against the brief's pre-merge rehearsal: the brief keeps the rehearsal (gated, with a restore), and the doc's standard is post-merge.
+
+**SHOULD-CONSIDER**
+- Taken:
+  - Fable 1: CTAS staging, `ogc_fid` compared, `./scripts/db -f`.
+  - Fable 2: all rows; map tables on the read columns only.
+  - Fable 3: units 3–4 gate on preview, typecheck and lint (finding 7).
+  - Fable 4 and Astra 2: two e2e runs with seeds where 77 and 78 are the mystery, proven by `rounds[].mysteryId` (section 4).
+  - Fable 5, in part: a golden-run diff is recorded and the mission goes on; `north-america` added to `--places`; the Summary items stay the planner's.
+  - Fable's MISSED item: the `DATABASE_SCHEMA.md` counts, record only (finding 9).
+  - Astra 1: same as Fable 2.
+  - Astra 3: the `version.txt` and `db/content` diff check in the handoff (unit 10).
+  - Gemini 1: md5 in the doc, `ST_Equals` only here.
+  - Gemini 2: measured; one statement per table; `SET LOCAL` if ever needed.
+  - Gemini 3: finding 10, plus `site:build`/`e2e:site` in the final Verification.
+  - Gemini 4: finding 4, the tail note untagged; no sign or test change.
+  - Gemini 5: section 5's Option B needs, plus the globe-vs-game drift.
+- Declined:
+  - Fable 5's handoff item for a golden-run diff: the decision rule adds a handoff item only when Danby must act, and the committed rewrite fixes the drift.
+  - Gemini 4's reconciling of `CONTENT_SOURCES.md:107` with `:72`: no sign is added, so it isn't exercised; recorded for birds (finding 4).
+
 ## Steps
 
 ## Verification
@@ -350,6 +566,11 @@ SHOULD-CONSIDER:
 
 ## Decisions
 
+- 2026-12-02 · Guards use the repo's `./scripts/db` form (checks database and user; password stays out of argv) instead of the brief's literal `psql "$DATABASE_URL"` guard (Astra MUST-FIX 4). Same intent, stricter.
+- 2026-12-02 · Klipspringer keeps Sudan (map counts it, Country Occurrence doesn't name it), per the map-vs-page precedent (`plans/2026-11-20-clue-data-dealer.md:1416`); this adds North Africa to its regions. Listed for the owner in the Summary.
+- 2026-12-02 · Pre-merge dev build stays only as this trial's gated rehearsal with snapshot + restore ready; the doc's standard dev build is post-merge (Gemini MUST-FIX 2).
+- 2026-12-02 · Tamandua's grasping-tail note stays untagged; no new sign (Gemini SC4).
+
 ## Log
 
 - 2026-12-02 03:05 UTC · Baseline: typecheck, lint, test (186/186), balance bot, e2e:fresh on dev copy (1563/1563) all pass; live has the 5 new `iucn` rows, dev copy none.
@@ -358,5 +579,6 @@ SHOULD-CONSIDER:
 - 2026-12-02 03:50 UTC · Astra review: skipped, `astra-review` exit 4 (Codex login expired); handoff H24 asks owner to run `codex login --device-auth`. No code, no checks to run.
 - 2026-12-02 04:31 UTC · Astra review (after H24 login renewal): APPROVE WITH CHANGES, 4 MUST-FIX (restartable polygon verify; check all range inputs, not just 5 new; recovery if trial stops after shared CI DB build; `./scripts/db` for guards). No code, no checks to run.
 - 2026-12-02 04:38 UTC · Gemini review: APPROVE WITH CHANGES, 2 MUST-FIX (staging verify in one transaction w/ `ON COMMIT DROP` under PgBouncer transaction pooling; don't make pre-merge `content -- build` on `phaser_june_dev` the standard doc step). No code, no checks to run.
+- 2026-12-02 05:00 UTC · Revision: `architect` resolved all 9 MUST-FIX (Fable 3, Astra 4, Gemini 2), none rejected; read-only DB queries + Wayback reads only. New facts: Klipspringer IUCN page readable via old-site Wayback (both animals expected to finish); Maned Wolf needs `notPresent` URY possibly-extinct; dev = live except 5 new rows. No code, no checks to run.
 
 ## Summary
