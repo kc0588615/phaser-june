@@ -1,0 +1,327 @@
+{
+  "id": 78,
+  "commonName": "Southern Tamandua",
+  "scientificName": "Tamandua tetradactyla",
+  "taxonomy": {
+    "class": "Mammalia",
+    "order": "Pilosa",
+    "family": "Myrmecophagidae",
+    "genus": "Tamandua"
+  },
+  "iucnId": 21350,
+  "redList": {
+    "category": "LC",
+    "year": 2025,
+    "trend": "unknown",
+    "url": "https://www.iucnredlist.org/species/21350/210445394"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:mangrove",
+    "forest:tropical_swamp",
+    "forest:tropical_moist_montane",
+    "savanna",
+    "savanna:dry",
+    "savanna:moist",
+    "shrubland",
+    "shrubland:tropical_dry",
+    "shrubland:tropical_moist"
+  ],
+  "elevation": [
+    0,
+    2000
+  ],
+  "traits": {
+    "covering": {
+      "value": "fur",
+      "note": "Its fur is short and dense.",
+      "source": "smithsonian"
+    },
+    "size": {
+      "value": "medium",
+      "note": "It weighs 3.5 to 8.4 kg.",
+      "source": "ngo",
+      "url": "https://xenarthrans.org/species/anteaters/southern-tamandua/"
+    },
+    "diet": {
+      "value": "insects",
+      "note": "It eats mainly ants and termites.",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "night",
+      "note": "It is sometimes active by day too.",
+      "source": "adw"
+    },
+    "social": {
+      "value": "alone",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "live",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "note": "A mother has a single baby; twins are rare.",
+      "source": "smithsonian"
+    },
+    "lifespan": {
+      "value": "medium",
+      "note": "One lived 9 and a half years in a zoo.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "morphology",
+      "text": "Many are pale tan or golden, with a black patch shaped like a vest.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The underside of its tail is bare, which helps it grip branches.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "diet",
+      "text": "It also raids bee nests for honey.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "When threatened, it hisses and gives off a bad smell.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "conservation",
+      "text": "Road traffic, wildfires and the loss of its forests threaten it in parts of its range.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its tongue can be up to 40 cm long.",
+      "tags": [
+        "long_tongue"
+      ],
+      "source": "ngo",
+      "url": "https://xenarthrans.org/species/anteaters/southern-tamandua/"
+    },
+    {
+      "category": "morphology",
+      "text": "It has no teeth; a muscular gizzard in its stomach helps it digest its food.",
+      "tags": [
+        "toothless"
+      ],
+      "source": "smithsonian"
+    },
+    {
+      "category": "morphology",
+      "text": "Its long, curved snout ends in a mouth opening only about as wide as a pencil.",
+      "tags": [
+        "pointed_snout"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It opens ant and termite nests with a large claw on each front foot.",
+      "tags": [
+        "digging_claws"
+      ],
+      "source": "ngo",
+      "url": "https://xenarthrans.org/species/anteaters/southern-tamandua/"
+    },
+    {
+      "category": "diet",
+      "text": "Its very strong front legs rip open ant and termite nests.",
+      "tags": [
+        "raids_termite_mounds"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It walks on the outsides of its hands, so its sharp claws don't stab its palms.",
+      "tags": [
+        "walks_on_knuckles"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It moves easily through trees but is clumsy on the ground.",
+      "tags": [
+        "climber"
+      ],
+      "source": "smithsonian"
+    },
+    {
+      "category": "behavior",
+      "text": "It spends much of its time feeding up in trees.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "To defend itself, it stands on its back legs, balanced on its tail, and reaches out with its claws.",
+      "tags": [
+        "stands_on_hind_legs"
+      ],
+      "source": "smithsonian"
+    },
+    {
+      "category": "behavior",
+      "text": "Its eyes are small and it sees poorly; it finds ants and termites by smell.",
+      "tags": [
+        "poor_eyesight"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its tail is long: 40 to 67 cm, against 47 to 77 cm for its head and body.",
+      "tags": [
+        "long_tail"
+      ],
+      "source": "ngo",
+      "url": "https://xenarthrans.org/species/anteaters/southern-tamandua/"
+    },
+    {
+      "category": "morphology",
+      "text": "Some are tan all over, and some are black all over.",
+      "tags": [
+        "black_coat"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "A mother carries her baby on her back for its first months.",
+      "tags": [
+        "carries_young_on_back"
+      ],
+      "source": "smithsonian"
+    },
+    {
+      "category": "habitat",
+      "text": "It also lives in damaged forests and woods on the edges of towns, and even inside cities.",
+      "tags": [
+        "town_dweller"
+      ],
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Its name comes from the Tupi language of Brazil and means \"ant-catcher\".",
+      "source": "ngo",
+      "url": "https://xenarthrans.org/species/anteaters/southern-tamandua/"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its mouth opening is only about 6 mm wide, the width of a pencil eraser.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "key_fact",
+      "text": "People in the Amazon have sometimes used it to rid their homes of ants and termites.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "If threatened in a tree, it grips a branch with its back feet and tail, leaving its arms and claws free to fight.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "In the rainforest, a cloud of flies and mosquitoes often follows it by day, and it wipes them from its eyes.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_prey",
+      "text": "Most of the ants and termites it eats live in trees.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "life_description",
+      "text": "A baby looks nothing like its parents: its coat can be anything from white to black.",
+      "source": "adw"
+    },
+    {
+      "category": "threat",
+      "text": "Many died in Bolivia's severe wildfires of 2019 to 2021.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/21350/210445394",
+    "adw": "https://animaldiversity.org/accounts/Tamandua_tetradactyla/",
+    "smithsonian": "https://nationalzoo.si.edu/animals/southern-tamandua"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "ARG",
+        "name": "Argentina"
+      },
+      {
+        "code": "BOL",
+        "name": "Bolivia"
+      },
+      {
+        "code": "BRA",
+        "name": "Brazil"
+      },
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "GUY",
+        "name": "Guyana"
+      },
+      {
+        "code": "PRY",
+        "name": "Paraguay"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      },
+      {
+        "code": "SUR",
+        "name": "Suriname"
+      },
+      {
+        "code": "URY",
+        "name": "Uruguay"
+      },
+      {
+        "code": "VEN",
+        "name": "Venezuela"
+      }
+    ]
+  },
+  "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/T_tetradactyla_1.jpg",
+    "credit": "Sinara Conessa",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:T_tetradactyla_1.jpg"
+  }
+}

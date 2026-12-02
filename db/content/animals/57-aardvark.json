@@ -367,6 +367,10 @@
         "name": "Dem. Rep. Congo"
       },
       {
+        "code": "DJI",
+        "name": "Djibouti"
+      },
+      {
         "code": "GNQ",
         "name": "Eq. Guinea"
       },
@@ -445,6 +449,14 @@
       {
         "code": "SLE",
         "name": "Sierra Leone"
+      },
+      {
+        "code": "SOM",
+        "name": "Somalia"
+      },
+      {
+        "code": "SOL",
+        "name": "Somaliland"
       },
       {
         "code": "ZAF",

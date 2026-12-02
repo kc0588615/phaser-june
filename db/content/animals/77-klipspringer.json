@@ -1,0 +1,384 @@
+{
+  "id": 77,
+  "commonName": "Klipspringer",
+  "scientificName": "Oreotragus oreotragus",
+  "taxonomy": {
+    "class": "Mammalia",
+    "order": "Artiodactyla",
+    "family": "Bovidae",
+    "genus": "Oreotragus"
+  },
+  "iucnId": 15485,
+  "redList": {
+    "category": "LC",
+    "year": 2016,
+    "trend": "stable",
+    "url": "https://www.iucnredlist.org/species/15485/50191264",
+    "notPresent": [
+      {
+        "code": "BDI",
+        "status": "possibly-extinct"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:tropical_dry",
+    "shrubland:tropical_moist",
+    "shrubland:tropical_high_altitude",
+    "shrubland:mediterranean",
+    "rocky",
+    "desert",
+    "desert:hot"
+  ],
+  "traits": {
+    "covering": {
+      "value": "fur",
+      "note": "Its coarse hairs are hollow and lie flat.",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "It weighs 8 to 18 kg.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "plants",
+      "note": "It eats leaves, fruit and flowers.",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "twilight",
+      "note": "It is most active in the early morning and late afternoon.",
+      "source": "adw"
+    },
+    "social": {
+      "value": "pairs",
+      "note": "Most live as a male and female pair, sometimes with their young.",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It moves about on the ground and on rocks.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "live",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "note": "A mother has a single young about every 16 months.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "One lived almost 26 years in a zoo.",
+      "source": "literature",
+      "url": "https://genomics.senescence.info/species/entry.php?species=Oreotragus_oreotragus"
+    }
+  },
+  "clues": [
+    {
+      "category": "morphology",
+      "text": "It stands only about 50 cm tall at the shoulder.",
+      "source": "sdzwa"
+    },
+    {
+      "category": "diet",
+      "text": "It drinks very little, getting most of its water from its food and from dew on plants.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It can travel up to 10 km across flat land to reach another rocky hill.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its young stay hidden among the rocks for their first few months.",
+      "source": "sdzwa"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives on kopjes: rocky hills and piles of boulders that rise out of the open plains.",
+      "tags": [
+        "kopjes"
+      ],
+      "source": "sdzwa"
+    },
+    {
+      "category": "behavior",
+      "text": "It climbs steep rock faces and jumps from rock to rock.",
+      "tags": [
+        "climbs_boulders"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It walks on the very tips of its small, hard hooves.",
+      "tags": [
+        "hooves"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Males have short, straight, spike-like horns; in some places females have them too.",
+      "tags": [
+        "horns"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It has large, dark scent glands in front of its eyes.",
+      "tags": [
+        "eye_glands"
+      ],
+      "source": "wikipedia"
+    },
+    {
+      "category": "behavior",
+      "text": "It marks the edges of its territory with big dung heaps, up to 1 m across.",
+      "tags": [
+        "dung_piles"
+      ],
+      "source": "wikipedia"
+    },
+    {
+      "category": "behavior",
+      "text": "It pokes twigs into the glands by its eyes, leaving small black smears of scent around its home.",
+      "tags": [
+        "scent_marks"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A male chases away others of its kind that come into its territory.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "When alarmed, it gives a shrill whistle.",
+      "tags": [
+        "whistle_calls"
+      ],
+      "source": "sdzwa"
+    },
+    {
+      "category": "behavior",
+      "text": "Its alarm call is loud enough to be heard 0.7 km away.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It sometimes stands on its back legs to reach fruit or flowers.",
+      "tags": [
+        "stands_on_hind_legs"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "Fruit and flowers make up about two thirds of its food.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "Leaves are one of its main foods, and it eats even more of them in winter or dry spells.",
+      "tags": [
+        "leaf_eater"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives high up in mountains too, as high as 4,380 m.",
+      "tags": [
+        "high_mountains"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its belly, chin and lips are white.",
+      "tags": [
+        "white_belly"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its yellowish-gray to reddish-brown coat blends in with the rocks.",
+      "tags": [
+        "camouflage"
+      ],
+      "source": "wikipedia"
+    },
+    {
+      "category": "morphology",
+      "text": "Its tail is tiny, hardly more than a stub.",
+      "tags": [
+        "stubby_tail"
+      ],
+      "source": "adw"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Its name means \"cliff-jumper\" in Afrikaans.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Each hoof is only about as wide as a small coin, yet it can land a jump on a patch of rock not much bigger.",
+      "source": "sdzwa"
+    },
+    {
+      "category": "behavior",
+      "text": "It was long said to jump 7.6 m straight up; 3 to 3.6 m is now thought more accurate.",
+      "source": "sdzwa"
+    },
+    {
+      "category": "behavior",
+      "text": "When a predator comes, a pair runs to higher ground, then turns to face it and calls in turn, the male first.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Ticks wait on its scent-marked twigs and climb aboard when it comes back to mark them again.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_flora",
+      "text": "It sometimes eats thick, juicy succulent plants just for the water in them.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "Settlers once stuffed and cushioned saddles with its hair.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/15485/50191264",
+    "adw": "https://animaldiversity.org/accounts/Oreotragus_oreotragus/",
+    "sdzwa": "https://animals.sandiegozoo.org/animals/klipspringer",
+    "wikipedia": "https://en.wikipedia.org/wiki/Klipspringer"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "AGO",
+        "name": "Angola"
+      },
+      {
+        "code": "BWA",
+        "name": "Botswana"
+      },
+      {
+        "code": "COD",
+        "name": "Dem. Rep. Congo"
+      },
+      {
+        "code": "DJI",
+        "name": "Djibouti"
+      },
+      {
+        "code": "ERI",
+        "name": "Eritrea"
+      },
+      {
+        "code": "SWZ",
+        "name": "eSwatini"
+      },
+      {
+        "code": "ETH",
+        "name": "Ethiopia"
+      },
+      {
+        "code": "KEN",
+        "name": "Kenya"
+      },
+      {
+        "code": "MWI",
+        "name": "Malawi"
+      },
+      {
+        "code": "MOZ",
+        "name": "Mozambique"
+      },
+      {
+        "code": "NAM",
+        "name": "Namibia"
+      },
+      {
+        "code": "NGA",
+        "name": "Nigeria"
+      },
+      {
+        "code": "SOM",
+        "name": "Somalia"
+      },
+      {
+        "code": "SOL",
+        "name": "Somaliland"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      },
+      {
+        "code": "SDS",
+        "name": "S. Sudan"
+      },
+      {
+        "code": "SDN",
+        "name": "Sudan"
+      },
+      {
+        "code": "TZA",
+        "name": "Tanzania"
+      },
+      {
+        "code": "UGA",
+        "name": "Uganda"
+      },
+      {
+        "code": "ZMB",
+        "name": "Zambia"
+      },
+      {
+        "code": "ZWE",
+        "name": "Zimbabwe"
+      }
+    ]
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Maasai_klipspringer_%28Oreotragus_oreotragus_schillingsi%29_male_Serengeti.jpg/500px-Maasai_klipspringer_%28Oreotragus_oreotragus_schillingsi%29_male_Serengeti.jpg",
+    "credit": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Maasai_klipspringer_(Oreotragus_oreotragus_schillingsi)_male_Serengeti.jpg"
+  }
+}
