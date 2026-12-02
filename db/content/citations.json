@@ -273,6 +273,10 @@
     "accessed": "2026-09-25",
     "cite": "Aguilar, B. 2020. \"Okapia johnstoni\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Oreotragus_oreotragus/": {
+    "accessed": "2026-12-02",
+    "cite": "Ewacha, M. 2013. \"Oreotragus oreotragus\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Orycteropus_afer/": {
     "accessed": "2026-09-27",
     "cite": "Ratzloff, E. 2011. \"Orycteropus afer\" (On-line), Animal Diversity Web."
@@ -412,6 +416,10 @@
   "https://animals.sandiegozoo.org/animals/jaguar": {
     "accessed": "2026-11-23",
     "cite": "San Diego Zoo Wildlife Alliance. n.d. Jaguar. San Diego Zoo Animals & Plants."
+  },
+  "https://animals.sandiegozoo.org/animals/klipspringer": {
+    "accessed": "2026-12-02",
+    "cite": "San Diego Zoo Wildlife Alliance. n.d. Klipspringer. San Diego Zoo Animals & Plants."
   },
   "https://animals.sandiegozoo.org/animals/okapi": {
     "accessed": "2026-09-25",
@@ -700,6 +708,9 @@
   },
   "https://en.wikipedia.org/wiki/Javan_rhinoceros": {
     "accessed": "2026-09-25"
+  },
+  "https://en.wikipedia.org/wiki/Klipspringer": {
+    "accessed": "2026-12-02"
   },
   "https://en.wikipedia.org/wiki/Livingstone%27s_fruit_bat": {
     "accessed": "2026-09-25"
@@ -1409,6 +1420,11 @@
   "https://www.iucnredlist.org/species/15188/51140517": {
     "accessed": "2026-09-25",
     "cite": "Mallon, D., Kümpel, N., Quinn, A., Shurter, S., Lukas, J., Hart, J.A., Mapilanga, J., Beyers, R. & Maisels, F. 2015. Okapia johnstoni. The IUCN Red List of Threatened Species 2015: e.T15188A51140517. https://dx.doi.org/10.2305/IUCN.UK.2015-4.RLTS.T15188A51140517.en."
+  },
+  "https://www.iucnredlist.org/species/15485/50191264": {
+    "accessed": "2026-12-02",
+    "cite": "IUCN SSC Antelope Specialist Group. 2016. Oreotragus oreotragus. The IUCN Red List of Threatened Species 2016: e.T15485A50191264.",
+    "archive": "https://web.archive.org/web/20180916035543/http://www.iucnredlist.org/details/15485/0"
   },
   "https://www.iucnredlist.org/species/15933/129038584": {
     "accessed": "2026-09-27",
