@@ -567,7 +567,7 @@ Standing rules for every step (on top of "In a mission session"):
 - Disk (3 GB free): at most two e2e folders (`e2e-rehearsal/`, `e2e-final/`). Delete CSVs, thumbs, `.next-places` and each moved `e2e-artifacts/<run>/` when the step says.
 - Planner's additions to the architecture: the guard as two wrapper scripts (same check, one copy); the sets helper's replay self-check against the baseline report (S1); a restore dry run, with the hash compared inside the restore's own transaction, before the first dev build (S10); `e2e-baseline/` cut to its `report.json` (two-folder rule, S11); the final Verification always refreshes both views and runs e2e three times (plain + two seeded).
 
-- [ ] S1 · **Guards, before-snapshot, golden `ranges` (unit 1).** Doc steps: 4 (golden, 76 profiles, on dev) and 6 (bot, before).
+- [x] S1 · **Guards, before-snapshot, golden `ranges` (unit 1).** Doc steps: 4 (golden, 76 profiles, on dev) and 6 (bot, before).
   - Write `$S/dev.sh` and `$S/live-ro.sh` against Failure modes F1/F10: `set -eu`; load the env file (`critter-connect.env.local.dev-copy` / `.read-only`) or exit 1; `./scripts/db -tA -F/ -c 'select current_user, current_database()'` must equal `critter_dev/phaser_june_dev` / `critter_reader/phaser_june`, else exit 1; `exec "$@"`. No echo of the URL. Prove each: through its own wrapper it prints its pair; a copy of `dev.sh` pointed at the read-only file exits 1 on `true`.
   - Bot before: `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,south-america,north-america > $S/balance-before-4places.txt`; the same with `--deals` (default places) `> $S/deals-before.txt`.
   - Sets helper `$S/tools/sets.ts` (section 6, Artifacts; never committed), against H1–H2: `sets <place>…` (every distinct suspect set: members, dealt deck, whether `size` splits the set and the deck), `seeds <place> <id> [n]` (first n seeds in 1–2000 where `<id>` is a round's mystery within 4 rounds), `replay <place> <seed>` (the 4 mystery ids). Self-check: `replay continent:africa 7` prints `7 68 46 41`, as `e2e-baseline/report.json`. Run `sets` for africa, south-america, asia, north-america `> $S/sets-before.txt`.
@@ -755,6 +755,7 @@ Sets helper (S1, S9, S11):
 - 2026-12-02 · Pre-merge dev build stays only as this trial's gated rehearsal with snapshot + restore ready; the doc's standard dev build is post-merge (Gemini MUST-FIX 2).
 - 2026-12-02 · Tamandua's grasping-tail note stays untagged; no new sign (Gemini SC4).
 - 2026-12-02 · Planner's additions to the architecture accepted: guard as two wrapper scripts (`$S/dev.sh`, `$S/live-ro.sh`); sets-helper self-check vs baseline report (S1); restore dry run before first dev build (S10); `e2e-baseline/` cut to `report.json` (two-folder disk rule); final Verification always refreshes both views and runs e2e 3× (plain + 2 seeded).
+- 2026-12-02 · S1 golden `ranges` on dev showed no diff, so no `ranges-golden.patch`: S7's diff is read against the committed profiles directly. Sets helper is bundled fresh each run (`$S/tools/sets.sh`) so S9/S11 see the new profiles without a manual rebuild.
 
 ## Log
 
@@ -766,5 +767,6 @@ Sets helper (S1, S9, S11):
 - 2026-12-02 04:38 UTC · Gemini review: APPROVE WITH CHANGES, 2 MUST-FIX (staging verify in one transaction w/ `ON COMMIT DROP` under PgBouncer transaction pooling; don't make pre-merge `content -- build` on `phaser_june_dev` the standard doc step). No code, no checks to run.
 - 2026-12-02 05:00 UTC · Revision: `architect` resolved all 9 MUST-FIX (Fable 3, Astra 4, Gemini 2), none rejected; read-only DB queries + Wayback reads only. New facts: Klipspringer IUCN page readable via old-site Wayback (both animals expected to finish); Maned Wolf needs `notPresent` URY possibly-extinct; dev = live except 5 new rows. No code, no checks to run.
 - 2026-12-02 05:06 UTC · Steps: `planner` wrote S1–S13 (architect units 1–10; animals split research/profile), Verification (E2E first, artifact `e2e-final/`) and Failure modes (row copy, restore, sets helper). No code, no checks to run.
+- 2026-12-02 05:16 UTC · S1: wrappers `$S/dev.sh`, `$S/live-ro.sh` written and proven (each prints its user/db; dev.sh pointed at the read-only file exits 1). Bot before (4 places, 6 m 16 s; africa/asia rows = Baseline) and `--deals` (105 sets, fingerprint aa2e8a0f). Sets helper `$S/tools/sets.ts` (+ `sets.sh` bundler); self-check `replay continent:africa 7` = `7 68 46 41` = baseline report; `sets-before.txt` (africa 23, south-america 9, asia 15, north-america 9 sets). Golden `ranges` on dev: 1 m 40 s, no diff. Typecheck, lint exit 0.
 
 ## Summary
