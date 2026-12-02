@@ -91,7 +91,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -100,6 +100,21 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `bdfec8ae` (branch cut from `origin/main` `4c554567`), 2026-12-02 ~02:55 UTC, Node v24.21.0. `node_modules` already installed by the runner; no migrations (schema baseline `db/schema.sql`, nothing to apply). Worktree `.env.local` is the dev copy (`phaser_june_dev`, header checked; values not printed). Outputs in `/srv/critter-ai/agent-state/missions/cc-add-animal-trial/`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 186/186 pass | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts` | exit 0; africa (26 animals, 23 sets) careful 99% found / 87% ★★★, asia (17, 15 sets) careful 99% / 82% | `balance-before.txt` |
+| E2E | guard (dev copy) + `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh` | exit 0, 1563/1563 checks, seed 7 | `baseline-e2e.txt`, artifact moved to `e2e-baseline/` (`report.json` + screenshots) |
+
+Database state (read-only queries):
+- Dev copy `phaser_june_dev`: 76 species; 0 `iucn` rows for `id_no` 15485/21350 (copy still to do).
+- Live `phaser_june` (read-only file): 76 species; 5 `iucn` rows: 15485 presence 1 ×2, presence 3 ×1; 21350 presence 1 ×2. Matches Danby's step 2 (3 + 2 polygons). `id_no` and `presence` are `numeric` (print as `15485.0000…`): note for the row copy.
+- Disk: 3.0 GB free of 45 GB (94%); keep artifacts small.
 
 ## Architecture
 
@@ -123,5 +138,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-02 03:05 UTC · Baseline: typecheck, lint, test (186/186), balance bot, e2e:fresh on dev copy (1563/1563) all pass; live has the 5 new `iucn` rows, dev copy none.
 
 ## Summary
