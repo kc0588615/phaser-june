@@ -94,7 +94,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -306,7 +306,6 @@ SHOULD-CONSIDER
 
 ## Architecture review (Astra)
 
-Skipped: Codex login expired; owner must run: codex login --device-auth (astra-review exit 4; handoff H24).
 
 ## Architecture review (Gemini)
 
