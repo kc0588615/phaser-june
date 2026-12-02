@@ -599,7 +599,7 @@ Standing rules for every step (on top of "In a mission session"):
   - Record: trial-log row "3 (77)" (preview problems hit, fixes). The Log line says `npm test` is red only on 77's Range/geography warnings (finding 7), quoting the failing lines.
   - Checks (finding 7's gate): preview clean, typecheck, lint.
 
-- [ ] S5 · **Southern Tamandua research (unit 4, part 1).** Doc step: 3, research.
+- [x] S5 · **Southern Tamandua research (unit 4, part 1).** Doc step: 3, research.
   - Documented route first, then route 2: new-site capture `20261121231713` of `/species/21350/210445394` (category, 2025, trend, Country Occurrence, 0–2,000 m, habitats, DOI citation); the latest-assessment CDX check; ADW `Tamandua_tetradactyla`; `xenarthrans.org` (`ngo`; browser headers or Wayback; needs a `cite`); the longest lifespan record against the 20-year line; the tail-to-body ratio for `long_tail`; `trees` left out (section 3).
   - `$S/research/78/`; Content evidence rows for 78, including Country Occurrence for the 13 overlap codes.
   - Record: trial-log row "3 research (78)".
@@ -804,6 +804,54 @@ Form (section 3): `| Animal | Field | Value | Page | The page's words (≤ 25) |
 
 Fact leads for S4 (facts need no evidence row): ADW "The name klipspringer comes from the Afrikaans language and describes the mammal's ability to jump from rock to rock"; SDZWA hooves "each about the diameter of a dime … can jump onto a landing pad the size of a silver dollar"; ADW "In the past, settlers used klipspringer hair to stuff and cushion saddles"; ADW alarm calls "in duet with the male's call shortly followed by the female's"; ADW ticks wait on scent-marked twigs; WP pairs stay "within 5 m" of each other; SDZWA the 25-foot jump "is now thought that is an exaggeration".
 
+Short names for 78's pages (read 2026-12-02; `$S/research/78/sources.md`):
+- **IUCN-S 78** = https://web.archive.org/web/20261121231713/https://www.iucnredlist.org/species/21350/210445394 (new site, rendered; citation `e.T21350A210445394`; CDX lists only 47442916 (older) and 210445394).
+- **IUCN-P 78** = https://web.archive.org/web/20261121231715/https://www.iucnredlist.org/species/21350/210445394/pdf (the same assessment's PDF view: text, Appendix habitat table, elevation fields).
+- **ADW 78** = https://animaldiversity.org/accounts/Tamandua_tetradactyla/ · **NZP 78** = https://nationalzoo.si.edu/animals/southern-tamandua · **XEN 78** = https://xenarthrans.org/species/anteaters/southern-tamandua/ (IUCN SSC Anteater, Sloth and Armadillo Specialist Group, key `ngo`) · **WP 78** = https://en.wikipedia.org/wiki/Southern_tamandua (revid 1387277891) · AnAge (check only, not a source key).
+
+| Animal | Field | Value | Page | The page's words (≤ 25) |
+|---|---|---|---|---|
+| 78 | trait size | medium | XEN 78 | "It weighs between 3.5 and 8.4 kg". NZP: "typically weighs around 10 pounds (4.5 kilograms)" (over 2 up to 30) |
+| 78 | trait covering | fur | NZP 78 | "Southern tamanduas have short dense fur" |
+| 78 | trait diet | insects | IUCN-P 78 | "It mainly feeds on ants and termites, but also attacks bee nests to eat honey". XEN: "feed primarily on ants and termites" |
+| 78 | trait activity | night | ADW 78 | "mainly nocturnal but is occasionally active during the day". NZP: "primarily nocturnal". XEN (tier 3) "nocturnal, diurnal, or crepuscular depending on … prey" loses to ADW (tier 2) |
+| 78 | trait social | alone | IUCN-P 78 | "Typically, this solitary species has pale tan or golden fur". ADW: "These animals are solitary" |
+| 78 | trait trees | **left out** | ADW 78 | "spends 13 to 64 percent of its time in trees" (not "most of its active life"); ADW also tags it "arboreal": no clear yes or no |
+| 78 | trait birth | live | ADW 78 | "Gestation ranges from 130 to 150 days and one young is born in the spring" |
+| 78 | trait young | one | NZP 78 | "a single offspring is born. Twin births can occur, but are uncommon" |
+| 78 | trait lifespan | medium | ADW 78 | "The maximum captive lifespan recorded is 9 years 6 months". Longest record found: AnAge "19 years (captivity)" (Weigl 2005): still under 20 |
+| 78 | redList category | LC | IUCN-S 78 | "IUCN Red List Category and Criteria - Global Assessment Least Concern ver 3.1" |
+| 78 | redList year | 2025 | IUCN-S 78 | "Date assessed 10 May 2024 Year published 2025" (year = published) |
+| 78 | redList trend | unknown | IUCN-S 78 | "Current population trend Unknown" |
+| 78 | redList url | /species/21350/210445394 | IUCN-S 78 | "The IUCN Red List of Threatened Species 2025: e.T21350A210445394" |
+| 78 | notPresent | none | IUCN-S 78 | Country Occurrence lists only "Native Extant (resident)": every overlap code named (FRA via "French Guiana"); no extinct, possibly extinct or uncertain entry |
+| 78 | Country Occurrence (no entry) | ARG BOL BRA COL ECU GUY PER PRY SUR TTO URY VEN, FRA (French Guiana) | IUCN-S 78 | "Extant (resident) Argentina (…); Bolivia …; Brazil (…); Colombia …; Ecuador …; French Guiana; Guyana; Paraguay; Peru; Suriname; Trinidad and Tobago; Uruguay; Venezuela" |
+| 78 | map vs page | BRI (Brazilian I., 3 km²) | IUCN-S 78 | not a Country Occurrence entry; a disputed islet on the Brazil–Uruguay border, both Native. Below any threshold; S7 confirms `ranges` drops it |
+| 78 | systems | terrestrial | IUCN-S 78 | "System Terrestrial" |
+| 78 | habitat | forest, forest:tropical_dry, :tropical_moist_lowland, :mangrove, :tropical_swamp, :tropical_moist_montane | IUCN-P 78 | "1.5. Forest - Subtropical/Tropical Dry … 1.6. … Moist Lowland … 1.7. … Mangrove Vegetation Above High Tide Level … 1.8. … Swamp … 1.9. … Moist Montane" (all Suitable) |
+| 78 | habitat | savanna, savanna:dry, savanna:moist | IUCN-P 78 | "2. Savanna -> 2.1. Savanna - Dry … 2.2. Savanna - Moist" (Suitable) |
+| 78 | habitat | shrubland, shrubland:tropical_dry, shrubland:tropical_moist | IUCN-P 78 | "3.5. Shrubland - Subtropical/Tropical Dry … 3.6. Shrubland - Subtropical/Tropical Moist" (Suitable) |
+| 78 | elevation | [0, 2000] | IUCN-S 78 | "Upper elevation limit 2,000 metres Lower elevation limit 0 metres". WP (tier 4) "up to 1,600 m" loses |
+| 78 | note: `long_tongue` | tongue up to 40 cm | XEN 78 | "it has a small, toothless mouth, a long tongue (of up to 40 cm)". ADW: "rounded tongues (up to 40 cm in length) to lick up the insects" |
+| 78 | note: `toothless` | no teeth | NZP 78 | "Tamanduas are toothless species, but have a muscular gizzard". XEN: "small, toothless mouth" |
+| 78 | note: `pointed_snout` | long snout | ADW 78 | "The snout is long and decurved with an opening only as wide as the diameter of a pencil" |
+| 78 | note: `digging_claws` | claws open nests | XEN 78 | "the third one bearing a prominent claw that they use to open ant and termite nests". NZP: "use their forelimbs and claws to excavate insect nests" |
+| 78 | note: `raids_termite_mounds` | rips open nests | ADW 78 | "use their extremely strong forelibs to rip open nests". XEN: "claw that they use to open ant and termite nests" |
+| 78 | note: `walks_on_knuckles` | walks on hand sides | ADW 78 | "To avoid puncturing their palms with their sharp claws, they walk on the outsides of their hands" |
+| 78 | note: `climber` | moves easily in trees | NZP 78 | "They move easily in and through trees, but are awkward on the ground" |
+| 78 | note: `often_in_trees` | feeds and shelters in trees | ADW 78 | "spends much of its time foraging arboreally". NZP: "When they are not active, tamanduas commonly shelter in tree hollows" |
+| 78 | note: `stands_on_hind_legs` | stands to fight | NZP 78 | "tamanduas stand on their hind legs balancing themselves with their tail, and reach out with their claws" |
+| 78 | note: `poor_eyesight` | small eyes, finds food by smell | ADW 78 | "This animal has small eyes and poor vision". ADW: ants and termites "which they locate by scent" |
+| 78 | note: `long_tail` | tail ≥ ⅔ head-body | XEN 78 | "head-body length of 47–77 cm and a prehensile tail of 40–67 cm" (midpoints 53.5 / 62 = 0.86; ADW 400–590 vs 535–880 mm, 0.70; NZP 0.74) |
+| 78 | note: `black_coat` | some all black | IUCN-P 78 | "uniformly tan to black colouration also occurs". ADW: "solid blonde, brown, or black". XEN: "can be golden, brownish or black" |
+| 78 | note: `carries_young_on_back` | young ride on back | NZP 78 | "mothers carry young tamanduas on their backs throughout the first months of life". ADW: "It rides on the mother's back" |
+| 78 | note: `town_dweller` | lives near towns | IUCN-P 78 | "It also occurs in degraded or disturbed forests, forest fragments, periurban forests and even urban settings" |
+| 78 | note: untagged | grasping tail | NZP 78 | "The underside of their tails is fur-less; this allows them to grip tree branches". ADW: "prehensile tail". No active sign (finding 4) |
+| 78 | left out | `hisses`, `super_hearing` | ADW 78 / NZP 78 | `hisses` needs "loud": ADW "communicate when aggravated by hissing" (note untagged). `super_hearing` needs "exceptionally sharp": ADW only "hearing is an important sense" |
+| 78 | left out | `scent_marks`, `five_front_claws`, `four_toes` | ADW 78 | anal-gland scent is a defense, not marking ("releasing an unpleasant scent from the anal gland"); "four clawed digits on the forefeet and five on the hindfeet" fits neither |
+
+Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi … and means ant-catcher"; NZP mouth opening "about the width of a pencil eraser—a mere 0.25 inches (6 millimeters)"; NZP "muscular gizzard in the stomach"; ADW used by Amazonian people "to rid their homes of ants and termites"; ADW in a tree "grasps a branch with its hindfeet and tail, leaving its arms and long, curved claws free"; ADW "surrounded during the day by a cloud of flies and mosquitoes"; IUCN-P "vest" coat ("pale tan or golden fur with a black vest"); XEN young "of about 390 grams"; ADW young's "coat varies from white to black".
+
 ## Decisions
 
 - 2026-12-02 · Guards use the repo's `./scripts/db` form (checks database and user; password stays out of argv) instead of the brief's literal `psql "$DATABASE_URL"` guard (Astra MUST-FIX 4). Same intent, stricter.
@@ -814,6 +862,7 @@ Fact leads for S4 (facts need no evidence row): ADW "The name klipspringer comes
 - 2026-12-02 · S1 golden `ranges` on dev showed no diff, so no `ranges-golden.patch`: S7's diff is read against the committed profiles directly. Sets helper is bundled fresh each run (`$S/tools/sets.sh`) so S9/S11 see the new profiles without a manual rebuild.
 - 2026-12-02 · S3 (77): `activity` = twilight: ADW (tier 2) and SDZWA (tier 3) say most active early morning and late afternoon; WP (tier 4) "typically nocturnal" loses (`CONTENT_SOURCES.md` higher-tier rule). `elevation` proposed left out: IUCN gives only an upper limit (4,380 m), and a `[0, 4380]` would show an unsourced "from 0". `big_ears` left out (ADW large vs WP short). `big_leaper` and `rarely_drinks` marked borderline for S4.
 - 2026-12-02 · S4 (77): `elevation` left out (IUCN gives only an upper limit; `[0, 4380]` would be unsourced); 4,380 m stated in the `high_mountains` note instead. `big_leaper` and `rarely_drinks` dropped (quotes don't state the sign's meaning: 3–3.6 m is jump height; no "days" without drinking). `eye_glands`, `dung_piles`, `camouflage` cite Wikipedia (tier 4) because ADW/SDZWA don't say "large", "heaps at borders" or "camouflage". 17 tagged notes, all existing signs.
+- 2026-12-02 · S5 (78): `activity` = night: ADW (tier 2) "mainly nocturnal but … occasionally active during the day" and Smithsonian "primarily nocturnal" beat XEN's (tier 3) "nocturnal, diurnal, or crepuscular" (vault's `any` not used). `trees` left out (13–64 % in trees). `lifespan` medium: longest record found is AnAge's 19 years (captivity), under the 20-year line. No `notPresent`: Country Occurrence is all Native Extant. `long_tail` kept: tail/head-body midpoints 0.70–0.86 in all three sources (≥ ⅔). `hisses`, `super_hearing` left out (no "loud", no "exceptionally sharp").
 
 ## Log
 
@@ -829,5 +878,6 @@ Fact leads for S4 (facts need no evidence row): ADW "The name klipspringer comes
 - 2026-12-02 05:20 UTC · S2: live export 5 rows (sha256 7f7aa6a9…); one-transaction copy to dev `INSERT 0 5`, all 5 rows md5 + `ST_Equals` equal, seq 273; rerun inserts 0 and verifies; CSV deleted. Inputs check live = dev (207 iucn rows + both map tables). Areas: 77 kept 5,218,050 km² (all − 2,642 presence-3), 78 12,732,832. Overlaps 77: 26 codes, 78: 14, 57: 45, 72: 7 (as predicted). Live still 76|207. Typecheck, lint exit 0.
 - 2026-12-02 05:23 UTC · S3: Klipspringer research. `parallel-search` MCP absent in mission session (doc gap, S12); old-site Wayback IUCN captures (details + classify) readable, citation e.T15485A50191264, CDX confirms latest; ADW, SDZWA, WP read. 44 `## Content evidence` rows (9 traits, redList, notPresent BDI, habitats, 19 candidate signs; left-outs). Typecheck, lint exit 0.
 - 2026-12-02 05:27 UTC · S4: `77-klipspringer.json` (9 traits, BDI `notPresent`, 10 habitats, 21 clues of which 17 tagged with existing signs, 7 facts incl. 3 key_fact) + 4 `citations.json` entries. `content -- preview klipspringer` and full preview: no `PROBLEM`, no `cite warn`. Typecheck, lint exit 0. `npm test` 185/186, red only on finding 7: "Klipspringer: no tagged Range clue (every profile needs one)", "Klipspringer: no Range clue or fact (every profile needs one)" (clears at S7).
+- 2026-12-02 05:52 UTC · S5: Southern Tamandua research. MCP absent again; new-site Wayback capture `20261121231713` rendered (LC, 2025, trend unknown, all 13 countries Native Extant, 0–2,000 m) and its PDF view `20261121231715` (habitat table: 9 kinds over forest/savanna/shrubland); CDX: 210445394 latest. ADW, Smithsonian, XEN (200 with browser headers), WP, AnAge (19 yr) read. 38 Content evidence rows (9 traits incl. `trees` left out, redList, no `notPresent`, habitats, elevation, 14 tagged notes, 1 untagged grasping-tail). Typecheck, lint exit 0.
 
 ## Summary
