@@ -95,7 +95,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -324,6 +324,19 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Session-scoped `CREATE TEMP TABLE` violates PgBouncer transaction pooling** (`plans/2026-12-02-cc-add-animal-trial.md:162, 166`; `docker-compose.yml:51`; `docs/DATABASE_ACCESS.md:41-44`). PgBouncer on `:6432` runs `POOL_MODE: transaction`, which forbids session-scoped temporary objects across transactions. Running `CREATE TEMP TABLE live_rows`, `\copy`, and `SELECT ... ST_Equals` via `-f` without an explicit single transaction lets PgBouncer route statements to different backends (`relation "live_rows" does not exist`), and omitting `ON COMMIT DROP` leaks `live_rows` onto the pooled backend session after `COMMIT` (breaking retries or later clients with `already exists`). Wrap the staging verify in one transaction (`BEGIN; ... COMMIT;` / `-1`) with `ON COMMIT DROP`, and carry that constraint into any reusable doc step.
+2. **Finding 3 codifies pre-merge `content -- build` on shared CI DB `phaser_june_dev` as the permanent doc workflow** (`plans/2026-12-02-cc-add-animal-trial.md:129, 230, 244`; `.github/workflows/ci.yml:62-75`; `docs/SHAPEFILE_BEST_PRACTICES.md:66`; `docs/CONTENT_SOURCES.md:177-183`; `src/clueGame/questionMatch.ts:58-59, 122`; `src/clueGame/clueFaces.ts:6`; `scripts/e2e.mjs:98-111`). Copying `iucn` rows and running read-only `ranges` on `phaser_june_dev` pre-PR is safe (rows without `species` are invisible to the game/views). Building content and refreshing views on `phaser_june_dev` *before* merge is only tolerable here because 77–78 add no new trait values or schema; making it the documented standard step will break CI `e2e` on `main` and unrelated PRs for the very next mission (birds' `covering:feathers` has no `QUESTION_TEXT`/`COLUMN_LABEL`/`FACES` on `main`, rendering raw tags/`❓` and risking header-fit failures) and breaks `main`'s `content -- check` against `phaser_june_dev` until `citations.json` merges. Split Finding 3's doc step: pre-PR copy `iucn` + `ranges` on dev; gate pre-merge dev builds to backward-compatible content-only PRs (or require restoring dev after rehearsal) and run the standard dev build/refresh after merge.
+
+SHOULD-CONSIDER:
+1. **Don't generalize raw `ST_Equals` into `docs/SHAPEFILE_BEST_PRACTICES.md`:** `docs/SHAPEFILE_BEST_PRACTICES.md:36` notes raw IUCN polygons can self-intersect; PostGIS `ST_Equals` throws GEOS `TopologyException` on invalid geometries. Keep `ST_Equals` for the brief's valid-row check here, but document byte-equal `ST_AsEWKB` (or `ST_OrderingEquals`) for future animals.
+2. **Guard `iucn-copy-check.sql` against `critter_reader`'s 30 s `statement_timeout`** (`db/proposals/01-read-only-agent-role.sql:88`; `docs/DATABASE_SCHEMA.md:24, 28`): hashing ~145 MB of TOASTed geometries (`iucn` + `oneearth_bioregion` + `countries`) in one statement can time out on live; hash per table and use `SET LOCAL statement_timeout` inside `BEGIN TRANSACTION READ ONLY` (`docs/DATABASE_ACCESS.md:215-216`) if needed.
+3. **Account for automatic website count bump on deploy:** `src/site/render.tsx:41-50, 72-74` and `Dockerfile:17-23` compute the count from `db/content/animals/`, so step 6's deploy immediately publishes "78 real animals" on `critterconnect.org` (`Home.tsx:79`, `Teachers.tsx:124`) while `play.critterconnect.org` still serves 76 until Danby runs step 7. Note this window in the doc/handoff and include `npm run site:build` + `e2e:site` (`.github/workflows/ci.yml:36-47`) in verification.
+4. **Prefer leaving Tamandua's prehensile-tail note untagged (Finding 4):** with Sunda Pangolin out of Scope, a 1-holder `grasping_tail` sign can never deal as a witness note (`src/clueGame/animalBoard.ts:250`, `fits >= 2`), and adding a new sign conflicts with `docs/CONTENT_SOURCES.md:107` ("never invent one"). If adding new signs is intended for future animals, reconcile `:107` with `:72` in the same PR.
+5. **Tighten Section 5 (bird readiness):** Option B (`range_manual` + `range_polygons`) also requires explicit `GRANT SELECT` to `critter_reader` (`docs/DATABASE_SCHEMA.md:309`, no default privileges), `critter_dev` ownership, and updates to `db/analysis/clue-match/04_realm_shares.sql:16`, `06_ranges_for_qgis.sql:16`, and `tests/clueGame/content.test.ts:47-52`; also flag globe-vs-game continent drift (`clue_match_places` at `db/schema.sql:208-220` aggregates by continent and ignores `notPresent`, whereas `scripts/content.ts:105-111` + `src/clueGame/profiles.ts:233-236` filter per-country `HAVING count(*) >= 2` minus `notPresent`), which wide-ranging or vagrant birds will hit.
+
 ## Revision notes
 
 ## Steps
@@ -344,5 +357,6 @@ SHOULD-CONSIDER:
 - 2026-12-02 03:45 UTC · Fable review: APPROVE WITH CHANGES, 3 MUST-FIX (old-site Wayback IUCN route for 77; doc step 3/4 `notPresent` order + map-vs-list rule; `## Content evidence` table for reviewers). Read-only DB checks only; no code, no checks to run.
 - 2026-12-02 03:50 UTC · Astra review: skipped, `astra-review` exit 4 (Codex login expired); handoff H24 asks owner to run `codex login --device-auth`. No code, no checks to run.
 - 2026-12-02 04:31 UTC · Astra review (after H24 login renewal): APPROVE WITH CHANGES, 4 MUST-FIX (restartable polygon verify; check all range inputs, not just 5 new; recovery if trial stops after shared CI DB build; `./scripts/db` for guards). No code, no checks to run.
+- 2026-12-02 04:38 UTC · Gemini review: APPROVE WITH CHANGES, 2 MUST-FIX (staging verify in one transaction w/ `ON COMMIT DROP` under PgBouncer transaction pooling; don't make pre-merge `content -- build` on `phaser_june_dev` the standard doc step). No code, no checks to run.
 
 ## Summary
