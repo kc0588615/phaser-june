@@ -13,7 +13,13 @@
     "category": "NT",
     "year": 2015,
     "trend": "unknown",
-    "url": "https://www.iucnredlist.org/species/4819/88135664"
+    "url": "https://www.iucnredlist.org/species/4819/88135664",
+    "notPresent": [
+      {
+        "code": "URY",
+        "status": "possibly-extinct"
+      }
+    ]
   },
   "systems": [
     "terrestrial"
@@ -354,6 +360,10 @@
       {
         "code": "PRY",
         "name": "Paraguay"
+      },
+      {
+        "code": "URY",
+        "name": "Uruguay"
       }
     ]
   },

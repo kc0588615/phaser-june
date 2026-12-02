@@ -266,5 +266,56 @@
     "iucn": "https://www.iucnredlist.org/species/21350/210445394",
     "adw": "https://animaldiversity.org/accounts/Tamandua_tetradactyla/",
     "smithsonian": "https://nationalzoo.si.edu/animals/southern-tamandua"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "ARG",
+        "name": "Argentina"
+      },
+      {
+        "code": "BOL",
+        "name": "Bolivia"
+      },
+      {
+        "code": "BRA",
+        "name": "Brazil"
+      },
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "GUY",
+        "name": "Guyana"
+      },
+      {
+        "code": "PRY",
+        "name": "Paraguay"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      },
+      {
+        "code": "SUR",
+        "name": "Suriname"
+      },
+      {
+        "code": "URY",
+        "name": "Uruguay"
+      },
+      {
+        "code": "VEN",
+        "name": "Venezuela"
+      }
+    ]
   }
 }

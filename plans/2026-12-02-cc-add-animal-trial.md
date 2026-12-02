@@ -611,7 +611,7 @@ Standing rules for every step (on top of "In a mission session"):
   - Record: trial-log row "3 (78)"; Log line: `npm test` red only on 77's and 78's Range warnings.
   - Checks: preview, typecheck, lint.
 
-- [ ] S7 · **Step 4 on the dev copy, then the Country Occurrence check (unit 5).** Doc step: 4.
+- [x] S7 · **Step 4 on the dev copy, then the Country Occurrence check (unit 5).** Doc step: 4.
   - As written, once: `time $S/dev.sh npm run content -- ranges > $S/ranges-run.txt 2>&1` (through `live-ro.sh` instead if S2's inputs differed). A refusal or "no range map": stop and record (the doc's own rule).
   - `git diff -- db/content/animals > $S/ranges-diff.patch`. Expected (section 1, step 4): 77 21 countries, 78 11, 57 +DJI +SOL +SOM, 72 +URY; every other file unchanged, or exactly `ranges-golden.patch`. Other changes are kept and handled the same way (decision rule).
   - Finding 2: for every code the diff added (all of 77's and 78's, each older animal's new code), read that animal's Country Occurrence in its `redList.url` assessment (77/78: `research/`; 57: `details/41504/0` `20180916035147`; 72: `details/4819/0` `20180919134947`; the `e.T` id must match). Expected: 72 gains `{ "code": "URY", "status": "possibly-extinct" }`, 57 nothing; 77's and 78's `notPresent` final.
@@ -850,6 +850,18 @@ Short names for 78's pages (read 2026-12-02; `$S/research/78/sources.md`):
 | 78 | left out | `hisses`, `super_hearing` | ADW 78 / NZP 78 | `hisses` needs "loud": ADW "communicate when aggravated by hissing" (note untagged). `super_hearing` needs "exceptionally sharp": ADW only "hearing is an important sense" |
 | 78 | left out | `scent_marks`, `five_front_claws`, `four_toes` | ADW 78 | anal-gland scent is a defense, not marking ("releasing an unpleasant scent from the anal gland"); "four clawed digits on the forefeet and five on the hindfeet" fits neither |
 
+Step 4 rows (S7, Country Occurrence of each code `ranges` added to an older animal; also the final word on 77's map-vs-page codes). Pages:
+- **IUCN-D 57** = https://web.archive.org/web/20180916035147/http://www.iucnredlist.org/details/41504/0 (citation `e.T41504A21286437`, = 57's `redList.url`). **IUCN-D 72** = https://web.archive.org/web/20180919134947/http://www.iucnredlist.org/details/4819/0 (citation `e.T4819A88135664`, = 72's `redList.url`). Copies: `$S/research/57/`, `$S/research/72/`.
+
+| Animal | Field | Value | Page | The page's words (≤ 25) |
+|---|---|---|---|---|
+| 57 | range DJI (added by step 4) | present, no `notPresent` | IUCN-D 57 | "Native: … Côte d'Ivoire; Djibouti; Equatorial Guinea …" |
+| 57 | range SOM (added) | present, no `notPresent` | IUCN-D 57 | "Native: … Sierra Leone; Somalia; South Africa …" |
+| 57 | range SOL (added) | present, no `notPresent` (takes Somalia's status) | IUCN-D 57 | no IUCN entry for Somaliland; Somalia "Native" |
+| 72 | range URY (added) | `notPresent` `{ URY, possibly-extinct }` (added) | IUCN-D 72 | "Native: Argentina; Bolivia …; Brazil; Paraguay; Peru Possibly extinct: Uruguay" |
+| 77 | range after step 4 | SDN in `range.countries` (kept, map vs page); CMR, LSO not in it (one holder only); BDI not in it (`notPresent` stays) | IUCN-D 77 | "Native: Angola; Botswana; … Zimbabwe Possibly extinct: Burundi" |
+| 78 | range after step 4 | 11 countries, all Native Extant; no `notPresent` | IUCN-S 78 | "Extant (resident)" for every country (row above); BRI (3 km²) not kept by `ranges` |
+
 Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi … and means ant-catcher"; NZP mouth opening "about the width of a pencil eraser—a mere 0.25 inches (6 millimeters)"; NZP "muscular gizzard in the stomach"; ADW used by Amazonian people "to rid their homes of ants and termites"; ADW in a tree "grasps a branch with its hindfeet and tail, leaving its arms and long, curved claws free"; ADW "surrounded during the day by a cloud of flies and mosquitoes"; IUCN-P "vest" coat ("pale tan or golden fur with a black vest"); XEN young "of about 390 grams"; ADW young's "coat varies from white to black".
 
 ## Decisions
@@ -864,6 +876,7 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 · S4 (77): `elevation` left out (IUCN gives only an upper limit; `[0, 4380]` would be unsourced); 4,380 m stated in the `high_mountains` note instead. `big_leaper` and `rarely_drinks` dropped (quotes don't state the sign's meaning: 3–3.6 m is jump height; no "days" without drinking). `eye_glands`, `dung_piles`, `camouflage` cite Wikipedia (tier 4) because ADW/SDZWA don't say "large", "heaps at borders" or "camouflage". 17 tagged notes, all existing signs.
 - 2026-12-02 · S5 (78): `activity` = night: ADW (tier 2) "mainly nocturnal but … occasionally active during the day" and Smithsonian "primarily nocturnal" beat XEN's (tier 3) "nocturnal, diurnal, or crepuscular" (vault's `any` not used). `trees` left out (13–64 % in trees). `lifespan` medium: longest record found is AnAge's 19 years (captivity), under the 20-year line. No `notPresent`: Country Occurrence is all Native Extant. `long_tail` kept: tail/head-body midpoints 0.70–0.86 in all three sources (≥ ⅔). `hisses`, `super_hearing` left out (no "loud", no "exceptionally sharp").
 - 2026-12-02 · S6 (78): values only from Content evidence rows; no row left out beyond S5's. 14 tagged notes, all existing signs; grasping-tail and hissing notes untagged (no active sign; `hisses` needs "loud"). xenarthrans.org cited as `ngo` with a per-item `url` (precedent: 54). Trait notes for activity, social and diet reworded or dropped because preview showed them repeating the generated sentence. No `elevation` issue: IUCN gives both limits (0, 2,000 m).
+- 2026-12-02 · S7: Maned Wolf gains `notPresent` `{ URY, possibly-extinct }` (its own assessment's Country Occurrence), the one `notPresent` change step 4 forced. The URY gap predates this trial (URY always overlapped its polygons); other older profiles' overlap-only gaps go to `noticed.md`, not swept (Scope). Aardvark's SDN/LSO `uncertain` not on the 2018 capture: noted, not changed.
 
 
 ## Log
@@ -883,5 +896,6 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 05:52 UTC · S5: Southern Tamandua research. MCP absent again; new-site Wayback capture `20261121231713` rendered (LC, 2025, trend unknown, all 13 countries Native Extant, 0–2,000 m) and its PDF view `20261121231715` (habitat table: 9 kinds over forest/savanna/shrubland); CDX: 210445394 latest. ADW, Smithsonian, XEN (200 with browser headers), WP, AnAge (19 yr) read. 38 Content evidence rows (9 traits incl. `trees` left out, redList, no `notPresent`, habitats, elevation, 14 tagged notes, 1 untagged grasping-tail). Typecheck, lint exit 0.
 - 2026-12-02 05:34 UTC · S6: `78-southern-tamandua.json` (8 traits, `trees` left out, no `notPresent`, 12 habitats, elevation 0–2,000 m, 19 clues of which 14 tagged with existing signs, 8 facts incl. 3 key_fact) + 4 `citations.json` entries. `content -- preview tamandua` and full preview: no `PROBLEM`, no `cite warn`. Typecheck, lint exit 0. `npm test` 185/186, red only on finding 7: "Klipspringer: no tagged Range clue (every profile needs one)", "Klipspringer: no Range clue or fact (every profile needs one)", "Southern Tamandua: no tagged Range clue (every profile needs one)", "Southern Tamandua: no Range clue or fact (every profile needs one)" (clears at S7).
 
+- 2026-12-02 05:38 UTC · S7: `ranges` on dev (1 m 42 s, exit 0) rewrote exactly 57 (+DJI +SOM +SOL), 72 (+URY), 77 (21 countries), 78 (11), as predicted; `ranges-diff.patch`. Country Occurrence: 57's adds Native; 72 "Possibly extinct: Uruguay" → `notPresent` URY added. Preview 57/72/77/78 + full: 0 PROBLEM, 0 cite warn. Typecheck, lint exit 0; `npm test` 186/186 (finding 7 cleared).
 
 ## Summary
