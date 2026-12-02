@@ -584,7 +584,7 @@ Standing rules for every step (on top of "In a mission session"):
   - Record: trial-log rows 1, 2 (Notes, findings a–c) and 2b (commands, times, result).
   - Checks: typecheck, lint; `$S/live-ro.sh ./scripts/db -tA -c 'select (select count(*) from species), (select count(*) from iucn)'` prints `76|207`.
 
-- [ ] S3 · **Klipspringer research (unit 3, part 1).** Doc step: 3, research (`docs/CONTENT_SOURCES.md#research-access`).
+- [x] S3 · **Klipspringer research (unit 3, part 1).** Doc step: 3, research (`docs/CONTENT_SOURCES.md#research-access`).
   - Try the documented route first (`parallel-search` MCP); record whether the session has it. Then finding 1's route: old-site capture `20180916035543` of `details/15485/0` (citation must read `e.T15485A50191264`), habitats `details/classify/15485/0` (`20170528100729`, `20180512145902`), the latest-assessment CDX check; ADW `Oreotragus_oreotragus`; other tiers per `CONTENT_SOURCES.md`; the vault's `clue-design.md` as leads only.
   - Save capture URLs and extracted text in `$S/research/77/`.
   - Create `## Content evidence` above `## Decisions` (form: section 3) with 77's rows: each trait in section 3's list, `redList` fields, `notPresent` BDI, systems, habitats, elevation, and each candidate tagged note (sign + the page's words). A claim with no quote gets no row and stays out of the profile.
@@ -748,6 +748,62 @@ Sets helper (S1, S9, S11):
 
 ## Release
 
+## Content evidence
+
+Form (section 3): `| Animal | Field | Value | Page | The page's words (≤ 25) |`. Pages read 2026-12-02; copies and extracts in `$S/research/<id>/` (`sources.md` lists every URL). Short names for the archive pages:
+- **IUCN-D 77** = https://web.archive.org/web/20180916035543/http://www.iucnredlist.org/details/15485/0 (old site; its citation reads `e.T15485A50191264`, the assessment in 77's `redList.url`; CDX lists no newer assessment than 50191264).
+- **IUCN-C 77** = https://web.archive.org/web/20180512145902/http://www.iucnredlist.org/details/classify/15485/0 (same citation; capture 20170528100729 lists the same 7 rows).
+- **ADW 77** = https://animaldiversity.org/accounts/Oreotragus_oreotragus/ · **SDZWA 77** = https://animals.sandiegozoo.org/animals/klipspringer · **WP 77** = https://en.wikipedia.org/wiki/Klipspringer (revid 1378834555).
+
+| Animal | Field | Value | Page | The page's words (≤ 25) |
+|---|---|---|---|---|
+| 77 | trait size | medium | ADW 77 | "small antelope weighing between 8 and 18 kg" (8–18 kg: over 2 up to 30) |
+| 77 | trait covering | fur | ADW 77 | "the hairs of the klipspringer are hollow and smoothed flat" |
+| 77 | trait diet | plants | ADW 77 | "Primary Diet herbivore folivore frugivore … Plant Foods leaves fruit flowers" (no animal food in ADW, SDZWA or WP) |
+| 77 | trait activity | twilight | ADW 77 | "active both during the day and the night, but are considered most active early morning and late afternoon". SDZWA: "active mostly during the early morning and late afternoon hours". WP (tier 4) "Typically nocturnal" loses to the higher tiers |
+| 77 | trait social | pairs | ADW 77 | "found solitary, in monogamous pairs, or as a family group … The average group size is 2.6". WP: "form pairs that might last until one dies" |
+| 77 | trait trees | no | ADW 77 | "restricted to rocky habitat including rocky hills or outcrops, koppies, and gorges with rocky sides". WP: some climbed trees "up to 5.4 m" (climbs, lives on rock: a no) |
+| 77 | trait birth | live | ADW 77 | "viviparous … A single young is born (weight approximately 1 kg)" |
+| 77 | trait young | one | ADW 77 | "Female klipspringers will give birth to a single offspring every 16 months" |
+| 77 | trait lifespan | medium | ADW 77 | "A klipspringer in captivity was recorded to live up to 17 years and 10 months" (5 to 20) |
+| 77 | redList category | LC | IUCN-D 77 | "Red List Category & Criteria: Least Concern ver 3.1" |
+| 77 | redList year | 2016 | IUCN-D 77 | "Year Published: 2016" |
+| 77 | redList trend | stable | IUCN-D 77 | "Current Population Trend: Stable" |
+| 77 | redList url | /species/15485/50191264 | IUCN-D 77 | "The IUCN Red List of Threatened Species 2016: e.T15485A50191264" |
+| 77 | notPresent | BDI possibly-extinct | IUCN-D 77 | "Possibly extinct: Burundi" |
+| 77 | Country Occurrence (no entry) | AGO BWA CAF COD DJI ERI ETH KEN MWI MOZ NAM NGA RWA SOM ZAF SDS SWZ TZA UGA ZMB ZWE | IUCN-D 77 | "Native: Angola; Botswana; Central African Republic; Congo, The Democratic Republic of the; Djibouti; Eritrea; Ethiopia; Kenya; Malawi; …" (21 Native, full list in `iucn-details.txt`) |
+| 77 | Country Occurrence (no entry) | SOL | IUCN-D 77 | takes Somalia's status: "Native: … Somalia" |
+| 77 | map vs page (kept) | CMR, LSO, SDN | IUCN-D 77 | not named in Country Occurrence; overlaps 239, 18, 32,068 km². SDN: "wide distribution from north-eastern Sudan, Eritrea, northern Somalia and the Ethiopian Highlands" |
+| 77 | systems | terrestrial | IUCN-D 77 | "Systems: Terrestrial" |
+| 77 | habitat | savanna, savanna:dry | IUCN-C 77 | "2. Savanna -> 2.1. Savanna - Dry suitability: Suitable" |
+| 77 | habitat | shrubland, shrubland:tropical_dry, :tropical_moist, :tropical_high_altitude, :mediterranean | IUCN-C 77 | "3.5. Shrubland - Subtropical/Tropical Dry … 3.6. … Moist … 3.7. … High Altitude … 3.8. Shrubland - Mediterranean-type Shrubby Vegetation" (all Suitable) |
+| 77 | habitat | rocky | IUCN-C 77 | "6. Rocky areas (eg. inland cliffs, mountain peaks) suitability: Marginal" |
+| 77 | habitat | desert, desert:hot | IUCN-C 77 | "8. Desert -> 8.1. Desert - Hot suitability: Suitable" |
+| 77 | elevation | upper 4,380 m only; **left out** unless S4 finds a lower bound | IUCN-D 77 | "Upper elevation limit (metres): 4380". No source gives a lower limit; `elevation` is `[low, high]` and its clue reads "from 0 to …", so 0 would be unsourced |
+| 77 | note: `kopjes` | rocky hills/rock piles on African plains | ADW 77 | "restricted to rocky habitat including rocky hills or outcrops, koppies, and gorges with rocky sides". SDZWA: "lives among rock formations in Africa called kopjes" |
+| 77 | note: `climbs_boulders` | climbs cliffs and rocks | ADW 77 | "describes the mammal's ability to jump from rock to rock or its capability to climb up steep rock faces". WP: "deftly climb and jump over rocky surfaces" |
+| 77 | note: `big_leaper` (borderline) | jumps 3–3.6 m, ~3× its length | SDZWA 77 | "10 to 12 feet (3 to 3.6 meters) is more accurate". Body length: ADW "between 75 and 115 cm". The note must state both; S4 drops it if it can't |
+| 77 | note: `hooves` | walks on hoof tips | ADW 77 | "the last joints of the digits are rotated so klipspringers can walk on the tips of their hooves" |
+| 77 | note: `horns` | males' short spikes | ADW 77 | "Within South Africa, only the males have horns … the horns are short, straight spikes that are only ringed near the base" |
+| 77 | note: `eye_glands` | glands in front of the eyes | WP 77 | "prominent preorbital glands near the eyes". ADW: "preorbital glands, which are narrow black slits found in the corner of their eyes" |
+| 77 | note: `dung_piles` | dung heaps at borders | WP 77 | "Klipspringer form large dung heaps, nearly 1 m (3 ft 3 in) across and 10 cm (4 in) deep, at the borders of territories". SDZWA: "dung middens" |
+| 77 | note: `scent_marks` (gland marks, separate note) | marks twigs with gland scent | ADW 77 | "scent mark by inserting bare twigs or grass pieces into their preorbital cavities, which leaves behind 4 to 6 mm smears" |
+| 77 | note: `territorial` | defends territory | ADW 77 | "When a klipspringer invades another klipspringer's territory, the male chases the intruder away" |
+| 77 | note: `whistle_calls` | shrill whistle | SDZWA 77 | "When alarmed, the sentinel lets out a shrill whistle to alert others". ADW: "a trumpet-like whistle that is exhaled through the nostrils"; WP: "a shrill whistle" |
+| 77 | note: `loud_calls` | alarm heard 0.7 km | ADW 77 | "a single klipspringer will emit a loud alarm call, which can be heard from 0.7 km away" |
+| 77 | note: `rarely_drinks` (borderline) | water from food and dew | ADW 77 | "Klipspringers consume very little water … They attain most of their water from their food or from the dew". "Days or longer" not stated; ADW adds "When water is available, they will drink" |
+| 77 | note: `stands_on_hind_legs` | stands to reach food | ADW 77 | "In some cases, klipspringers will stand on their back legs to reach specific fruits or flowers" |
+| 77 | note: `fruit_eater` | fruit and flowers ~⅔ | ADW 77 | "fruits and flowers make up approximately two thirds of klipspringer diets" |
+| 77 | note: `leaf_eater` | leaves a main food | ADW 77 | "Klipspringers are frugivores and folivores" ; "when it is winter or conditions are dry, klipspringers will eat more leaves". IUCN-D: "primarily browsers" |
+| 77 | note: `high_mountains` | up to 4,380 m | IUCN-D 77 | "dependent on rocky and mountainous terrain … occurring up to 4,380 m in the Ethiopian Highlands". ADW: "rocky mountains as high as 4000 meters" |
+| 77 | note: `white_belly` | white underside | WP 77 | "the underbelly is white". ADW: "The underside of their body, their chin, and the area surrounding their lips are white" |
+| 77 | note: `camouflage` | coat blends with rocks | WP 77 | "The coat … yellowish gray to reddish brown, acts as an efficient camouflage in its rocky habitat" (WP only; higher tiers silent) |
+| 77 | note: `stubby_tail` | tiny tail | ADW 77 | "their tails are small and rudimentary". WP: "The tail measures 6.5–10.5 cm" |
+| 77 | left out | `big_ears` | ADW 77 / WP 77 | ADW "Their ears are rounded and large" vs WP "short ears marked with black": sources disagree |
+| 77 | left out | `never_climbs`, `crevice_hider`, `fast_runner`, `climber` | WP 77 / SDZWA 77 / ADW 77 | WP: climbed trees "up to 5.4 m"; SDZWA: only "Youngsters are hidden in rock crevices"; ADW "can outrun many of their predators" gives no speed; `climber` is implied by `climbs_boulders` |
+
+Fact leads for S4 (facts need no evidence row): ADW "The name klipspringer comes from the Afrikaans language and describes the mammal's ability to jump from rock to rock"; SDZWA hooves "each about the diameter of a dime … can jump onto a landing pad the size of a silver dollar"; ADW "In the past, settlers used klipspringer hair to stuff and cushion saddles"; ADW alarm calls "in duet with the male's call shortly followed by the female's"; ADW ticks wait on scent-marked twigs; WP pairs stay "within 5 m" of each other; SDZWA the 25-foot jump "is now thought that is an exaggeration".
+
 ## Decisions
 
 - 2026-12-02 · Guards use the repo's `./scripts/db` form (checks database and user; password stays out of argv) instead of the brief's literal `psql "$DATABASE_URL"` guard (Astra MUST-FIX 4). Same intent, stricter.
@@ -756,6 +812,7 @@ Sets helper (S1, S9, S11):
 - 2026-12-02 · Tamandua's grasping-tail note stays untagged; no new sign (Gemini SC4).
 - 2026-12-02 · Planner's additions to the architecture accepted: guard as two wrapper scripts (`$S/dev.sh`, `$S/live-ro.sh`); sets-helper self-check vs baseline report (S1); restore dry run before first dev build (S10); `e2e-baseline/` cut to `report.json` (two-folder disk rule); final Verification always refreshes both views and runs e2e 3× (plain + 2 seeded).
 - 2026-12-02 · S1 golden `ranges` on dev showed no diff, so no `ranges-golden.patch`: S7's diff is read against the committed profiles directly. Sets helper is bundled fresh each run (`$S/tools/sets.sh`) so S9/S11 see the new profiles without a manual rebuild.
+- 2026-12-02 · S3 (77): `activity` = twilight: ADW (tier 2) and SDZWA (tier 3) say most active early morning and late afternoon; WP (tier 4) "typically nocturnal" loses (`CONTENT_SOURCES.md` higher-tier rule). `elevation` proposed left out: IUCN gives only an upper limit (4,380 m), and a `[0, 4380]` would show an unsourced "from 0". `big_ears` left out (ADW large vs WP short). `big_leaper` and `rarely_drinks` marked borderline for S4.
 
 ## Log
 
@@ -769,5 +826,6 @@ Sets helper (S1, S9, S11):
 - 2026-12-02 05:06 UTC · Steps: `planner` wrote S1–S13 (architect units 1–10; animals split research/profile), Verification (E2E first, artifact `e2e-final/`) and Failure modes (row copy, restore, sets helper). No code, no checks to run.
 - 2026-12-02 05:16 UTC · S1: wrappers `$S/dev.sh`, `$S/live-ro.sh` written and proven (each prints its user/db; dev.sh pointed at the read-only file exits 1). Bot before (4 places, 6 m 16 s; africa/asia rows = Baseline) and `--deals` (105 sets, fingerprint aa2e8a0f). Sets helper `$S/tools/sets.ts` (+ `sets.sh` bundler); self-check `replay continent:africa 7` = `7 68 46 41` = baseline report; `sets-before.txt` (africa 23, south-america 9, asia 15, north-america 9 sets). Golden `ranges` on dev: 1 m 40 s, no diff. Typecheck, lint exit 0.
 - 2026-12-02 05:20 UTC · S2: live export 5 rows (sha256 7f7aa6a9…); one-transaction copy to dev `INSERT 0 5`, all 5 rows md5 + `ST_Equals` equal, seq 273; rerun inserts 0 and verifies; CSV deleted. Inputs check live = dev (207 iucn rows + both map tables). Areas: 77 kept 5,218,050 km² (all − 2,642 presence-3), 78 12,732,832. Overlaps 77: 26 codes, 78: 14, 57: 45, 72: 7 (as predicted). Live still 76|207. Typecheck, lint exit 0.
+- 2026-12-02 05:23 UTC · S3: Klipspringer research. `parallel-search` MCP absent in mission session (doc gap, S12); old-site Wayback IUCN captures (details + classify) readable, citation e.T15485A50191264, CDX confirms latest; ADW, SDZWA, WP read. 44 `## Content evidence` rows (9 traits, redList, notPresent BDI, habitats, 19 candidate signs; left-outs). Typecheck, lint exit 0.
 
 ## Summary
