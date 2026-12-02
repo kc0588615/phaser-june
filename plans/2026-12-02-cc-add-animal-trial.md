@@ -575,7 +575,7 @@ Standing rules for every step (on top of "In a mission session"):
   - Record: create `$S/trial-log.md`; rows "4 golden" (time, diff or none) and "6 bot before".
   - Checks: `git status` shows only the plan; typecheck, lint.
 
-- [ ] S2 · **Step 2b: copy the range rows to dev; inputs check, areas, overlaps (unit 2).** Doc steps: 1 and 2 (logged as Danby reported), 2b (new).
+- [x] S2 · **Step 2b: copy the range rows to dev; inputs check, areas, overlaps (unit 2).** Doc steps: 1 and 2 (logged as Danby reported), 2b (new).
   - Write `iucn-export.sql`, `iucn-copy-dev.sql` (section 2, verbatim), `iucn-inputs-check.sql`, `overlap.sql` (`:iucn` variable) in `$S/`, against F1–F12.
   - Export: `$S/live-ro.sh ./scripts/db -f $S/iucn-export.sql` → `$S/iucn-rows.csv`. Not 5 data rows: stop (brief's Notes), handoff item, `MISSION_BLOCKED`. Log the count and `sha256sum`.
   - Copy: `$S/dev.sh ./scripts/db -1 -f $S/iucn-copy-dev.sql > $S/iucn-copy-dev.txt`: five lines, `same_row` and `st_equals` all `t`; `last_value` of `iucn_ogc_fid_seq` is 273. Delete the CSV.
@@ -768,5 +768,6 @@ Sets helper (S1, S9, S11):
 - 2026-12-02 05:00 UTC · Revision: `architect` resolved all 9 MUST-FIX (Fable 3, Astra 4, Gemini 2), none rejected; read-only DB queries + Wayback reads only. New facts: Klipspringer IUCN page readable via old-site Wayback (both animals expected to finish); Maned Wolf needs `notPresent` URY possibly-extinct; dev = live except 5 new rows. No code, no checks to run.
 - 2026-12-02 05:06 UTC · Steps: `planner` wrote S1–S13 (architect units 1–10; animals split research/profile), Verification (E2E first, artifact `e2e-final/`) and Failure modes (row copy, restore, sets helper). No code, no checks to run.
 - 2026-12-02 05:16 UTC · S1: wrappers `$S/dev.sh`, `$S/live-ro.sh` written and proven (each prints its user/db; dev.sh pointed at the read-only file exits 1). Bot before (4 places, 6 m 16 s; africa/asia rows = Baseline) and `--deals` (105 sets, fingerprint aa2e8a0f). Sets helper `$S/tools/sets.ts` (+ `sets.sh` bundler); self-check `replay continent:africa 7` = `7 68 46 41` = baseline report; `sets-before.txt` (africa 23, south-america 9, asia 15, north-america 9 sets). Golden `ranges` on dev: 1 m 40 s, no diff. Typecheck, lint exit 0.
+- 2026-12-02 05:20 UTC · S2: live export 5 rows (sha256 7f7aa6a9…); one-transaction copy to dev `INSERT 0 5`, all 5 rows md5 + `ST_Equals` equal, seq 273; rerun inserts 0 and verifies; CSV deleted. Inputs check live = dev (207 iucn rows + both map tables). Areas: 77 kept 5,218,050 km² (all − 2,642 presence-3), 78 12,732,832. Overlaps 77: 26 codes, 78: 14, 57: 45, 72: 7 (as predicted). Live still 76|207. Typecheck, lint exit 0.
 
 ## Summary
