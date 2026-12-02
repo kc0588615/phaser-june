@@ -317,5 +317,11 @@
         "name": "Venezuela"
       }
     ]
+  },
+  "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/T_tetradactyla_1.jpg",
+    "credit": "Sinara Conessa",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:T_tetradactyla_1.jpg"
   }
 }
