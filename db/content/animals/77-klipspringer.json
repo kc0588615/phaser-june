@@ -77,9 +77,10 @@
       "source": "adw"
     },
     "lifespan": {
-      "value": "medium",
-      "note": "One lived to almost 18 years in a zoo.",
-      "source": "adw"
+      "value": "long",
+      "note": "One lived almost 26 years in a zoo.",
+      "source": "literature",
+      "url": "https://genomics.senescence.info/species/entry.php?species=Oreotragus_oreotragus"
     }
   },
   "clues": [
@@ -243,8 +244,8 @@
   "facts": [
     {
       "category": "key_fact",
-      "text": "Its name is Dutch for \"rock jumper\".",
-      "source": "sdzwa"
+      "text": "Its name means \"cliff-jumper\" in Afrikaans.",
+      "source": "iucn"
     },
     {
       "category": "key_fact",
