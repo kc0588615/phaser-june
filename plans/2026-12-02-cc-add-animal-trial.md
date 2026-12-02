@@ -674,7 +674,24 @@ Standing rules for every step (on top of "In a mission session"):
   - `$S/pr-body.md` for the release unit: what changed; the dev rehearsal (gate result, built commit, snapshot and restore paths); critterconnect.org shows 78 before the live build; PR #88 can close; H<n>.
   - Checks: typecheck, lint.
 
-After S13 the runner's rules take over: the code review(s) (rule 6), then the Verification below, the Summary and the release (rules 7–8).
+- [ ] S14 · **Klipspringer fixes from Astra's code review (MF1, SC2).**
+  - `lifespan`: `long`, note "One lived almost 26 years in a zoo." (or as the cited page words it), `source` `literature`, `url` the AnAge entry `https://genomics.senescence.info/species/entry.php?species=Oreotragus_oreotragus` (cites Weigl 2005, *Longevity of Mammals in Captivity*). Save the page to `$S/research/77/anage.html`. Add its `citations.json` entry. If a tier-2 page states the record with a DOI (a Mammalian Species account), prefer it; record the choice under Decisions. ADW's "almost 18 years" doesn't contradict: the band takes the longest known.
+  - The "rock jumper" fact: IUCN (tier 1) wording, e.g. "Its name means \"cliff-jumper\" in Afrikaans.", `source` `iucn` (the profile's `redList.url` page; no new citation entry if one exists). Add Content evidence rows for both changes (form in `## Content evidence`).
+  - Checks: `npm run content -- preview klipspringer` and full preview: no `PROBLEM`, no `cite warn`; typecheck, lint; `npm test`. Clue and fact counts unchanged (H25's expected `check` line holds; say so in the Log).
+  - Record: trial-log row "review fix MF1/SC2".
+- [ ] S15 · **Southern Tamandua `long_tail` source (MF6).** Read Hayssen 2011, *Tamandua tetradactyla*, Mammalian Species 43(875):64–74 (DOI `10.1644/875.1`; Astra's link `https://academic.oup.com/mspecies/article-pdf/43/875/64/8269137/43-875-64.pdf#page=3`; else Smithsonian or Wayback copies). Save to `$S/research/78/`. If its paired measurements show every adult's tail ≥ ⅔ of head and body: re-cite the clue to `literature` (tier 2, beats XEN's tier 3) with the DOI `url`, reword its text to what the paper states, keep `long_tail`, add the `citations.json` entry and a Content evidence row. If the paper can't be read: keep the current clue, record it as unverified under Decisions and in the Summary (no guess).
+  - Checks: preview tamandua + full: no `PROBLEM`, no `cite warn`; typecheck, lint; `npm test`; clue count unchanged.
+- [ ] S16 · **Step-2b SQL and presence-3 wording (MF2, MF3, MF4, SC1).** Failure modes first (owner's rule), added to `## Failure modes` before the SQL changes: F13 a replaced map's old dev rows deleted, then the load fails (MF2); F14 a requested taxon missing from the export, or a CSV from another run (MF3); F15 `setval` lowers the sequence or runs before the check (MF4). Then in `docs/SHAPEFILE_BEST_PRACTICES.md`:
+  - MF3: export and load run from a fresh `cd "$(mktemp -d)"` with a relative `iucn-rows.csv` (both `\g` and `\copy` resolve against psql's cwd: test it); the load also takes `-v ids=` and the `DO` block raises unless the CSV's distinct `id_no` set equals the requested ids (pass them with `SELECT set_config('cc.ids', :'ids', true)`, read with `current_setting`).
+  - MF2: a replaced map's delete moves into the load's transaction (`DELETE FROM iucn WHERE id_no IN (SELECT id_no FROM live_rows);` before the INSERT, for that case only); step 2b's "delete that `id_no` on the dev copy first" sentence goes.
+  - MF4: `setval` after the `DO` check, never lower: `GREATEST(max(ogc_fid), last_value)`.
+  - SC1: read `scripts/content.ts`'s `ranges` SQL and both views' definitions (`db/schema.sql`); if presence 3 is kept when a species has no presence-1/2 rows, say so in step 2's sentence.
+  - Prove as written under `$S/dev.sh` (copy to `$S/doc-proof/`): the rerun inserts 0 and verifies, sequence unchanged; negative tests raise and roll back: ids with an extra taxon (`15485,21350,99999999`), the replaced-map form in a transaction forced to fail after the DELETE (rows still there after). Delete the CSVs.
+  - Checks: typecheck, lint; dev `iucn` count for 15485/21350 still 5; live untouched (`76|207`).
+- [ ] S17 · **IUCN currency check (MF5).** `docs/CONTENT_SOURCES.md` (latest-assessment check, `#research-access`): Crossref lists every published assessment DOI, `https://api.crossref.org/works?query.bibliographic=<Genus+species>&filter=prefix:10.2305&rows=20&select=DOI,issued,title` (take the species' own `T<taxon>A…`, not subspecies); the newest DOI is the latest; Wayback CDX stays a second check; if neither settles it, the PR says "currency unverified". Run it for 77 and 78; save to `$S/research/<id>/crossref.json`. 77: expect only `T15485A4650367` (2008) and `T15485A50191264` (2016). If 78 shows a newer assessment than `210445394`, update its `redList` from that assessment and re-run S7's Country Occurrence read.
+  - Checks: typecheck, lint; preview 77/78 if a profile changed.
+
+After S17 the runner's rules take over: the code review(s) (rule 6), then the Verification below, the Summary and the release (rules 7–8).
 
 ## Verification
 
@@ -744,6 +761,30 @@ Sets helper (S1, S9, S11):
 - H2 The bundle pulls in browser-only code: esbuild or the run fails; import only the pure `src/clueGame/` modules.
 
 ## Code review (Astra)
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. `db/content/animals/77-klipspringer.json:80` — `lifespan:medium` makes the game answer “Can it live more than 20 years?” incorrectly. A Klipspringer lived 25.9 years at Frankfurt Zoo. Set the trait to `long`, update its source, and rerun the affected balance and seeded checks. [AnAge record](https://genomics.senescence.info/species/entry.php?species=Oreotragus_oreotragus)
+2. `docs/SHAPEFILE_BEST_PRACTICES.md:51` — Deleting an existing dev range before loading its replacement loses the original if verification fails. Stage the replacement, then delete, insert and verify in one transaction.
+3. `docs/SHAPEFILE_BEST_PRACTICES.md:88` — The loader derives the expected taxa from a shared `/tmp` CSV. A missing requested taxon or another worktree’s export can pass verification. Use a per-run file and compare its taxon set with the requested IDs before inserting.
+4. `docs/SHAPEFILE_BEST_PRACTICES.md:91` — `setval(max(ogc_fid))` runs before verification, survives rollback and can rewind past an ID reserved by a concurrent import. Serialize writers and advance the sequence only when needed after validation. [PostgreSQL sequence semantics](https://www.postgresql.org/docs/16/functions-sequence.html)
+5. `docs/CONTENT_SOURCES.md:129` — The highest assessment ID in Wayback can miss a newer, uncaptured IUCN assessment. Verify currency against IUCN or record it as unverified.
+6. `db/content/animals/78-southern-tamandua.json:192` — Dividing the midpoints of separate tail and body length ranges does not establish the `long_tail` sign’s two-thirds threshold. Keep the sign and cite paired measurements. All 22 adults in the published sample exceeded the threshold. [Mammalian Species, p. 66](https://academic.oup.com/mspecies/article-pdf/43/875/64/8269137/43-875-64.pdf#page=3)
+
+SHOULD-CONSIDER:
+
+- `docs/SHAPEFILE_BEST_PRACTICES.md:49` — Qualify the presence-3 exclusion. Both views and `ranges` retain those polygons when the species has no presence-1 or presence-2 rows.
+- `db/content/animals/77-klipspringer.json:246` — Use the Afrikaans attribution given by the profile’s higher-tier sources for “rock jumper.” [Animal Diversity Web](https://animaldiversity.org/accounts/Oreotragus_oreotragus/)
+
+**Disposition (2026-12-02, mission session):** all 6 MUST-FIX accepted, checked against sources and code first; both SHOULD-CONSIDER folded in (each is a doc or tier-rule error). Steps S14–S17 below.
+- MF1 real: AnAge entry read, "One specimen lived 25.9 years at Frankfurt Zoo" (Weigl 2005); band rule `long > 20 (longest known, zoo records included)` (`CONTENT_SOURCES.md:59`). → S14.
+- MF2–4 real, small: the step-2b load SQL (`SHAPEFILE_BEST_PRACTICES.md#checks`). → S16, one step (same 15 lines; see Decisions).
+- MF5 real: Wayback CDX can miss an uncaptured assessment. Crossref DOI listing (prefix 10.2305) is an independent check; for 77 it lists 2008 and 2016 only, so `T15485A50191264` is current. → S17.
+- MF6 real as a sourcing gap (midpoint ratios don't prove the ⅔ line); the sign stays. → S15.
+- SC1 (presence-3 wording) → S16, after reading `ranges` and both views' SQL.
+- SC2: IUCN (tier 1) says "Klipspringer means 'cliff-jumper' in Afrikaans" (`$S/research/77/iucn-details.txt`); the fact cites SDZWA (tier 3) "Dutch for rock jumper". Higher tier wins (`CONTENT_SOURCES.md` Rules). → S14.
 
 
 ## Release
@@ -882,6 +923,8 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 · S11: seeded e2e runs on other places can fail e2e's coverage checks ("a run sees X", `count(...) >= 1`), which are tuned to CI's seed 7, with no bug. Africa seeds 10, 24, 36 (77 in round 1 on each) all miss a field-guide "move" break (`bad: 0`); seed 36 misses only that, so it is the Africa seed for the final Verification, with that one check accepted. South America seed 12 passes 1450/1450. Seed 10's clipped "DWGM" initials (De Winton's Golden Mole, 320 px) are pre-existing UI, out of Scope: `noticed.md`, Summary.
 - 2026-12-02 · S12: doc's step-2b SQL is generic, not the trial's files: export takes ids as `-v ids=` via `COPY … TO STDOUT \g /tmp/iucn-rows.csv` (`\copy` doesn't interpolate psql variables; tested), and the load derives ids and counts from the CSV, so its `DO` check needs no variables. Doc copy check uses md5 only (no `ST_Equals`, per architecture). 2b written as a sub-paragraph of step 2, so steps 3–8 keep their numbers (other docs cite them). Trait-note authoring line not added (optional; preview shows it). A replaced map is the one exception to "never delete dev rows".
 
+- 2026-12-02 · Astra code review: all 6 MUST-FIX accepted (see `## Code review (Astra)`), none rejected; SC1 and SC2 folded in (a doc error and a tier-rule error). MF2–4 are one step (S16), not three: they edit the same 15-line SQL block and are proven by one run; splitting would cost three sessions for one test.
+
 ## Log
 
 - 2026-12-02 03:05 UTC · Baseline: typecheck, lint, test (186/186), balance bot, e2e:fresh on dev copy (1563/1563) all pass; live has the 5 new `iucn` rows, dev copy none.
@@ -907,5 +950,6 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 06:50 UTC · S11: doc step 8 "play" on dev (branch content): helper replays right on 4 seeds. Africa seed 10 1597/1600, 24 1423/1425, 36 1566/1567 (Klipspringer found in round 1 each; failures are seed-coverage checks + pre-existing DWGM 320 px initials); South America seed 12 1450/1450 exit 0 (Tamandua round-2 mystery). Artifacts `$S/e2e-rehearsal/{africa-77,africa-77-seed10,africa-77-seed24,south-america-78}/`; baseline cut to `$S/baseline-e2e-report.json`. S10 gate passed, so no `origin/main` run. Typecheck, lint exit 0.
 - 2026-12-02 07:10 UTC · S12: docs. `SHAPEFILE_BEST_PRACTICES.md`: step 2 pull + presence-3 + no tunnel, new 2b (dev copy rows), step 3 `notPresent` draft + `npm test` red until 4, step 4 on dev + Country Occurrence of added codes + 1 m 42 s, step 6 `--places` + site count, step 7 pull, step 8 times, new step 9 + pre-merge rehearsal rule, Checks: guards, export/load/inputs/overlap SQL. `CONTENT_SOURCES.md`: VPS IUCN routes 1–5, Somaliland + map-vs-page, upper-only elevation. `AGENTS.md`: PR #88's two lines (PR #88 can close). Doc SQL proven as written (`$S/doc-proof/`): export sha256 = S2, rerun inserts 0 + verifies, 2 negative tests raise + roll back, inputs live = dev = S2, overlaps 77/78/57/72 = S2. Trial-log fixes table; `DATABASE_SCHEMA.md` counts open. Typecheck, lint exit 0; `npm test` 186/186; live 76|207.
 - 2026-12-02 07:25 UTC · S13: handoff H25 (owner's live build after the deploy: version check, dump, pull, `db/content` diff vs stamp, build, both refreshes, `check` expecting `Pool: 78 playable of 78 species, 3751 clues (3125 deductive), 506 facts.` / 0/0, play `?seed=1`; content unchanged since S10's built `b551abe4`, so the line holds). `$S/trial-log.md` final table (steps 1–9 + 2b; live 7–8 = owner H25, 6 PR/merge/deploy = release unit). `$S/pr-body.md` for the release. Typecheck, lint exit 0.
+- 2026-12-02 07:11 UTC · Astra code review (`astra-review --code origin/main`, exit 0): APPROVE_WITH_CHANGES, 6 MUST-FIX (Klipspringer lifespan `long`: 25.9 yr zoo record; step-2b SQL: delete in-transaction, per-run CSV + requested-ids check, `setval` after check; IUCN currency beyond Wayback; Tamandua `long_tail` paired source), 2 SC. All checked (AnAge, IUCN text, Crossref) and accepted; steps S14–S17 added. Output `$S/astra-code-review.md`. No code changed, no checks to run.
 
 ## Summary
