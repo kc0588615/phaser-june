@@ -2,7 +2,7 @@
 mission: cc-add-animal-trial
 project: critter-connect
 branch: agent/cc-add-animal-trial
-status: active
+status: done
 started: 2026-12-02 02:52 UTC
 ---
 
@@ -936,6 +936,9 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 · S16: the empty-CSV check (`count(*) = 0`) dropped: the new taxa-set check raises on an empty CSV (NULL ≠ requested). No `LOCK TABLE` to serialize writers: dev has one writer (missions), `GREATEST` never rewinds, and an `ogc_fid` clash is a key violation that rolls back. Replaced-map `DELETE` is a commented line in the one load file rather than a second file (one copy of the SQL).
 - 2026-12-02 · S17: Crossref query uses `rows=100`, not the step's `rows=20`: Tamandua's query has 27 hits (Edentata notes, other `tetradactyla` taxa), so 20 could drop an assessment. Doc keeps only DOIs with `.t<taxon>a` and notes `issued` is the assessment date, not the `year` field's publication year (78: issued 2024-05-10, DOI `2025-1`, `year` 2025 stays).
 
+- 2026-12-02 · Final: no Gemini code review. The brief's "the usual Fable, Astra and Gemini reviews" names the pipeline's architecture reviews (all three ran); a Gemini code review runs only when a brief asks for one, and this brief asks only for the usual set. Astra's code review covered the content sample (it checked traits against sources: MF1, MF6).
+- 2026-12-02 · Final Verification: the default e2e (seed 7) failed 1/1566 on its first run (`no row moves until the move has settled`, round 1 move 8, a row change 1 s after settle while gems flew; load avg 2.3 on 2 CPUs). The branch changes no game code, and a rerun with the same seed and rounds passed 1566/1566, so this is the known timing flake (the owner calls the e2e timing steps advisory, 2026-11-14). Both reports kept.
+
 ## Log
 
 - 2026-12-02 03:05 UTC · Baseline: typecheck, lint, test (186/186), balance bot, e2e:fresh on dev copy (1563/1563) all pass; live has the 5 new `iucn` rows, dev copy none.
@@ -967,7 +970,65 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 07:30 UTC · S16: F13–F15 written first; step-2b export/load rewritten (per-run `mktemp -d` + relative CSV, `-v ids=` taxa-set check, replaced-map `DELETE` inside the load, `setval` last with `GREATEST`); presence-3 sentence qualified (fallback when no presence 1–2, read in `scripts/content.ts:59` and both views in `db/schema.sql`). Proved on dev (`$S/doc-proof/s16/proof.txt`, doc SQL = proven files byte for byte): rerun INSERT 0 0, 5/5 same_row, `last_value` 273; ids +99999999 and ids 15485 alone raise; replaced map with forced error after DELETE and the full delete+reinsert+verify then forced rollback both leave dev's 5 rows identical (md5 unchanged); load from a dir without the CSV fails; CSV never in `/tmp` root or repo. CSV and temp dirs deleted. Dev 15485/21350 = 5; live `76|207`. Typecheck, lint exit 0.
 - 2026-12-02 07:28 UTC · S17: IUCN currency via Crossref (prefix 10.2305, `$S/research/{77,78}/crossref.json`): 77 latest `A50191264` (2016-1), 78 latest `A210445394` (2025-1); both `redList` current, CDX agrees; no profile change. `CONTENT_SOURCES.md` latest-assessment check now Crossref first, CDX second, else "currency unverified". Typecheck, lint exit 0.
 
+- 2026-12-02 08:45 UTC · Final Verification at `f3bbd4c8`: dev build + refresh (52 s) + check 78 playable 0/0, areas = kept; e2e default 1566/1566 (first run 1 timing flake, rerun clean), Africa s36 1566/1567 (accepted coverage check), South America s12 1450/1450, site 444/444; typecheck, lint, test 186/186, previews clean; bot/sets: only Africa moved (S14's lifespan; `balance-compare.md`); live 76|207; scope 9 files clean. Summary written, `status: done`; `pr-body.md` updated. Artifact `$S/e2e-final/`.
+
 ## Summary
 
-Draft notes for the final Summary (rule 7):
-- Tamandua `long_tail`: ⅔ tail-to-body line unverified by paired measurements (Hayssen 2011 unreadable from the VPS; S15). Clue kept on XEN's ranges. Owner may check p. 66 of the paper.
+Two animals added as a trial of `docs/SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal`: **77 Klipspringer** (IUCN 15485, Africa) and **78 Southern Tamandua** (21350, South America), both finished. The doc was fixed wherever the trial broke it. No code, check or sign change was needed. Final commit `f3bbd4c8`, on `origin/main` 4c554567 (unchanged since the start).
+
+**Step-by-step table** (detail: `$S/trial-log.md`, `$S` = `/srv/critter-ai/agent-state/missions/cc-add-animal-trial`):
+
+| doc step | who | worked / broke | fixed (doc) | still open |
+|---|---|---|---|---|
+| 1 dump | Danby, WSL | worked | - | - |
+| 2 find, import | Danby, WSL | worked; doc unclear | no tunnel needed (`DATABASE_URL`); presence-3 polygon imports but stays out (unless a species has no presence 1–2); pull `main` first | - |
+| 2b copy rows to dev (new) | agent | new step, worked | step 2b + SQL in Checks: per-run dir, taxa-set check, one transaction, md5 per row, `setval` last; proven on dev with negative tests | - |
+| 3 research | agent | doc wrong: its MCP route doesn't exist in missions, `curl` to IUCN is 403 | VPS routes 1–5 (Wayback old/new site, `--compressed`); latest-assessment check via Crossref DOIs, then CDX | - |
+| 3 profile + citations | agent | worked, with gaps | `notPresent` drafted from an overlap query; `npm test` red until step 4; upper-only elevation rule | `content -- preview` doesn't run `validatePool`; trait notes that repeat the generated sentence (no check) |
+| 4 ranges | agent, dev copy | worked; doc wrong twice | run on dev after 2b; check each added country against that animal's Country Occurrence | no code check catches a missing `notPresent` |
+| 5 photos | agent | worked | - | - |
+| 6 test + bot | agent | worked | bot `--places` must name the new continent; site shows the new count from the deploy | - |
+| 6 PR, merge, deploy | release unit | (next unit) | - | - |
+| 7 build | rehearsal on dev (gated, snapshot + proven restore); live: owner H25 | worked on dev | pull `main`; pre-merge rehearsal rule | live: H25 |
+| 8 refresh, check, play | rehearsal on dev; live: owner H25 | worked: 78 playable, 0/0; refresh 18 s + 34 s | measured times; how to read seeded e2e failures | live: H25 |
+| 9 dev build from `main` (new) | agent | new step | step 9 | dev already holds the final content (Verification 1 built `f3bbd4c8`), so nothing to do after the merge |
+
+Also open, outside Scope: `docs/DATABASE_SCHEMA.md` counts (76 species, 202 polygons) are stale; a `MULTIPOLYGON` nit at `SHAPEFILE_BEST_PRACTICES.md:33`.
+
+**Other animals' countries** (`content -- ranges`, `$S/ranges-diff.patch`; a country needs ≥ 2 animals' polygons):
+- 57 Aardvark gains Djibouti, Somalia and Somaliland (the Klipspringer's range brings each to two animals). Its Country Occurrence lists all three as Native, so no `notPresent`.
+- 72 Maned Wolf gains Uruguay (the Tamandua's range). Its own assessment says "Possibly extinct: Uruguay", so it gets `notPresent` `{ URY, possibly-extinct }`. The gap predates the trial: URY already overlapped its polygons.
+- The other 74 profiles are byte-identical. `notPresent` didn't break: 77's BDI isn't in its `range.countries`, which the rule allows.
+- The Klipspringer keeps Sudan, which the map counts but Country Occurrence doesn't name (map-vs-page precedent). That adds North Africa to its regions.
+
+**Look-alike sets and balance** (`$S/balance-compare.md`):
+- Africa 26 → 27 animals, 23 → 21 sets. The Klipspringer joins Okapi, Addax, Hirola and Dama Gazelle; that deck asks size, as the vault expected. After MF1 (`lifespan` long) it also replaces the Okapi in the Black Rhinoceros's set (elephants, zebra, rhino). Careful ★★★ 87 → 91%; final rows within ±1 point of S9.
+- South America 14 → 15, 9 → 10 sets; the Tamandua is in 6 of 10. Its own set (Giant Anteater, Brown-throated Sloth, Giant Armadillo, Andean Bear) asks size, which splits the two anteaters, as the vault expected. Careful ★★★ 92 → 90%, reader 73 → 65%: the expected look-alike effect; no balance setting is in Scope.
+- Asia and North America (controls): identical. `--deals`: 106/106 decks tell all 5 apart.
+
+**Content caveats for the owner:**
+- Tamandua `long_tail`: the ⅔ tail-to-body line isn't verified by paired measurements. Hayssen 2011 (DOI `10.1644/875.1`) couldn't be read from the VPS (OUP/BioOne bot walls). The clue stays on xenarthrans.org's ranges (midpoint ratios 0.70–0.86). The owner may check p. 66 of the paper.
+- Aardvark's `notPresent` SDN/LSO `uncertain` isn't on the 2018 capture of its assessment (not changed). Other older profiles may lack `notPresent` for overlap-only countries, as the Maned Wolf did; a sweep with `overlap.sql` would find them.
+- At 320 px, De Winton's Golden Mole's initials "DWGM" clip to "DWG" (an older UI issue, seen in a seeded e2e run). The places view and the bot differ by one animal per continent (a pre-existing difference between geometry and countries).
+
+**Readiness for birds** (Architecture section 5 + the trial):
+- **Range entry, recommended: Option B.** A sibling table `range_manual` (`id_no`, `presence`, `wkb_geometry MultiPolygon 4326`, source and permission text), loaded from hand-drawn GeoJSON (`ST_GeomFromGeoJSON`, `presence = 1`, valid). One plain view `range_polygons` (`iucn` UNION ALL `range_manual`) that `RANGES_SQL`, `clue_match_ranges` and `clue_match_places` all read. It needs: `GRANT SELECT` to `critter_reader`, `critter_dev` ownership on dev, the practice SQL and `content.test.ts` counts moved to the view, step 2b extended to the table, and a Checks query that no `id_no` sits in both tables. Option A (rows in `iucn`) needs no code, but it mixes provenance, and a later real IUCN import of that id would be skipped.
+- **`iucnId`:** the bird's real IUCN Red List taxon id (BirdLife assesses every bird). It becomes `species.iucn_id` (unique) and matches `redList.url`; a made-up id could collide with a real taxon.
+- **What a bird still hits:** no `feathers` covering (no question or face); `travelOf` flies only gliders and bats; no bird orders or families in the names or glossary; generated range clues and the map credit say IUCN, which is wrong for eBird-drawn ranges; `iucn -- find|import` can't help (no bird shapefiles); the views don't filter `seasonal`, so breeding and wintering polygons would both count; vagrant and passage statuses aren't modelled by `notPresent`; the globe's continents and the game's can disagree for wide-ranging birds; wing or tail notes may need new signs (needs a sign-off).
+- **From the trial:** IUCN pages are reachable from the VPS only through Wayback (step 3 routes); step 4's Country Occurrence check will matter more for birds; build bird content into the dev copy only after the merge, because a pre-merge build breaks other PRs' CI until `main` reads `feathers`.
+
+**Production content build: yes, owner.** Handoff **H25** has the dump, pull, build, both refreshes, `check` expecting `Pool: 78 playable of 78 species, 3751 clues (3125 deductive), 506 facts.` and 0/0, then play. Verification 1 confirmed that line at the final commit. The release deploy ships first; until H25, live keeps 76 animals and nothing breaks.
+
+**PR #88 can close:** its two `AGENTS.md` lines are applied here.
+
+**Reviews:** architecture: Fable, Astra and Gemini each APPROVE WITH CHANGES; all 9 MUST-FIX resolved. Code: Astra APPROVE_WITH_CHANGES, 6 MUST-FIX all accepted and fixed (S14–S17), 2 SHOULD-CONSIDER folded in. No Gemini code review (see Decisions).
+
+**Final Verification** (`f3bbd4c8`; artifact `$S/e2e-final/`):
+- Dev build `0 citation warnings`; check 78 playable, 0/0; areas = `iucn-areas.txt` (`dev-final.txt`).
+- E2E default seed 7: 1566/1566 on the rerun. The first run failed 1 timing check (`no row moves until the move has settled`, round 1 move 8, load avg 2.3; report kept in `default-flaky-1st/`).
+- Africa seed 36: 1566/1567. The only failure is the accepted field-guide coverage check (`moves: 0, bad: 0`); mysteries `77 15 69 63`.
+- South America seed 12: 1450/1450; mysteries `36 78 19 72`. Site: 444/444.
+- Typecheck, lint, `npm test` 186/186, previews clean (`final-checks.txt`). Bot: only Africa moved, explained above. Live untouched: `76|207`. Scope: 9 files, all allowed (`final-diffstat.txt`).
+- Reproduce: Verification's commands against a dev copy built from `f3bbd4c8`; the same seed gives the same run.
+
+**Cost** (`mission usage`, before this session): 26 sessions, 217 min; list price Opus $42.83, Fable $3.85, Haiku $0.01 (≈ $46.7).
