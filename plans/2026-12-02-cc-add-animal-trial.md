@@ -794,6 +794,13 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- Rebase: no-op (`origin/main` `4c554567` already in the branch; the verified commit `f3bbd4c8` sits on it, only the plan changed since), so no dev rebuild. Re-run at release: typecheck, lint, `npm test` 186/186, scope grep clean, live `76|207` (`$S/release-checks.txt`).
+- PR #92: CI `check` pass (3m28s), `e2e` pass (10m24s). Merged: `38c67a63` (Merge pull request #92).
+- Deploy (`deploy critter-connect`, log `$S/deploy.log`), last line: `deploy critter-connect: live at https://critterconnect.org`.
+- Smoke (`$S/release-smoke.txt`): `version.txt` = `38c67a63`; 200 for critterconnect.org/, /teachers/, play./, /explore/?seed=1, /api/places, /api/clue-game/pool/; home "78 real animals, all sourced", teachers "All 78 animals"; live pool 76 species (expected until H25); deploy's own checks all OK (board drawn, 5 animals).
+- Dev `dev-before-*.csv` deleted (snapshot moot after the merge).
+Result: done
+
 ## Content evidence
 
 Form (section 3): `| Animal | Field | Value | Page | The page's words (≤ 25) |`. Pages read 2026-12-02; copies and extracts in `$S/research/<id>/` (`sources.md` lists every URL). Short names for the archive pages:
@@ -939,6 +946,8 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 · Final: no Gemini code review. The brief's "the usual Fable, Astra and Gemini reviews" names the pipeline's architecture reviews (all three ran); a Gemini code review runs only when a brief asks for one, and this brief asks only for the usual set. Astra's code review covered the content sample (it checked traits against sources: MF1, MF6).
 - 2026-12-02 · Final Verification: the default e2e (seed 7) failed 1/1566 on its first run (`no row moves until the move has settled`, round 1 move 8, a row change 1 s after settle while gems flew; load avg 2.3 on 2 CPUs). The branch changes no game code, and a rerun with the same seed and rounds passed 1566/1566, so this is the known timing flake (the owner calls the e2e timing steps advisory, 2026-11-14). Both reports kept.
 
+- 2026-12-02 · Release: rebase was a no-op and the tree equals the verified `f3bbd4c8` plus plan edits, so the release re-ran the static checks, scope and live checks only, not the three dev e2e runs; CI's e2e on PR #92 covered the game again (pass).
+
 ## Log
 
 - 2026-12-02 03:05 UTC · Baseline: typecheck, lint, test (186/186), balance bot, e2e:fresh on dev copy (1563/1563) all pass; live has the 5 new `iucn` rows, dev copy none.
@@ -971,6 +980,7 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 07:28 UTC · S17: IUCN currency via Crossref (prefix 10.2305, `$S/research/{77,78}/crossref.json`): 77 latest `A50191264` (2016-1), 78 latest `A210445394` (2025-1); both `redList` current, CDX agrees; no profile change. `CONTENT_SOURCES.md` latest-assessment check now Crossref first, CDX second, else "currency unverified". Typecheck, lint exit 0.
 
 - 2026-12-02 08:45 UTC · Final Verification at `f3bbd4c8`: dev build + refresh (52 s) + check 78 playable 0/0, areas = kept; e2e default 1566/1566 (first run 1 timing flake, rerun clean), Africa s36 1566/1567 (accepted coverage check), South America s12 1450/1450, site 444/444; typecheck, lint, test 186/186, previews clean; bot/sets: only Africa moved (S14's lifespan; `balance-compare.md`); live 76|207; scope 9 files clean. Summary written, `status: done`; `pr-body.md` updated. Artifact `$S/e2e-final/`.
+- 2026-12-02 08:49 UTC · Release: PR #92 (CI check + e2e pass) merged `38c67a63`, `deploy critter-connect` OK, smoke 200s + `version.txt` = merge, site 78, live pool 76 until H25. Dev CSVs deleted.
 
 ## Summary
 
@@ -1032,3 +1042,5 @@ Also open, outside Scope: `docs/DATABASE_SCHEMA.md` counts (76 species, 202 poly
 - Reproduce: Verification's commands against a dev copy built from `f3bbd4c8`; the same seed gives the same run.
 
 **Cost** (`mission usage`, before this session): 26 sessions, 217 min; list price Opus $42.83, Fable $3.85, Haiku $0.01 (≈ $46.7).
+
+**Release:** PR #92 merged (`38c67a63`, CI check + e2e pass), deployed; live `version.txt` = `38c67a63`, site shows 78, game keeps 76 until the owner's H25 build. `src/site/shots.ts:56` alt text says "2 of 76 animals" (describes the screenshot; refresh with the next shots update).
