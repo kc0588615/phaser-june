@@ -267,6 +267,43 @@ No component or boundary changes: profiles in git stay the source; `ranges` (dat
 
 ## Architecture review (Fable)
 
+Verdict: APPROVE WITH CHANGES
+
+Confirmed (2026-12-02, read-only, inside the guards): the findings match the code and both databases. Live as `critter_reader`: `transaction_read_only = on`, no INSERT on `iucn`, no TEMP or CREATE, 207 rows, `ogc_fid` 269–273 with presence 3, 1, 1, 1, 1. Dev as `critter_dev`: owns every table and both views, 202 rows, max `ogc_fid` 268, 0 rows for 15485/21350, 30 columns on both sides, South America open at 15 animals. No design step writes to live: every write runs under the dev guard, `connect()` and `scripts/db` let the environment's `DATABASE_URL` win, and the worktree's `.env.local` is the dev copy. DJI, SOL, SOM and URY are in no profile today; the Aardvark already has two `uncertain` entries, so finding 2 is a real risk. PR #88's two lines match its diff and `deploy/check.sh:12-14,111`. An uncited page still gets a numbered Sources entry (`FactsWithSources.tsx:57-68`), so other PRs' e2e keeps passing on a 78-animal dev copy.
+
+MUST-FIX
+
+1. **Finding 1's route misses the one that works, and would drop the Klipspringer for nothing.**
+   - Evidence: `curl` still gets 403 from `staging-www` and `www`. CDX for `/species/15485/50191264`: every capture from 2026-02-28 to 2026-09-16 is status 520, about 690 bytes, so Save Page Now (route 3) will most likely store the same.
+   - The old site is archived and server-rendered: `https://web.archive.org/web/20180916035543/http://www.iucnredlist.org:80/details/15485/0` (42 KB raw, read with `id_`). It cites `e.T15485A50191264`, the same assessment: Least Concern, published 2016, trend Stable, Systems Terrestrial, upper elevation limit 4,380 m, Country Occurrence Native ×21 (Djibouti, Somalia and South Sudan among them) and Possibly extinct: Burundi. The habitat table has captures too: `details/classify/15485/0` (20170528100729, 20180512145902).
+   - The same route exists for finding 2's checks: `details/41504/0` (20180916035147) and `details/4819/0` (20180919134947). Not opened.
+   - Fix: add to the route, before Save Page Now: for an assessment published before the 2018 redesign, CDX `url=iucnredlist.org/details/<taxon>/0&filter=statuscode:200`, then the raw page. Use it only when its citation's `e.T<taxon>A<assessment>` equals the assessment id in `redList.url`; otherwise it is an older version. `archive` is the viewer URL. `cite` drops "Downloaded on ..." (`checkCitations` only catches "Accessed").
+   - Remove "finish the Tamandua" as the expected outcome for 77; the decision rule stays for a real failure. If the Aardvark's or Maned Wolf's id doesn't match and no route reads the page, record it open and add a handoff item.
+   - CDX drops the trailing slash, so the prefix `species/15485/` returns taxa 154858 and 154859. Add `filter=original:.*/species/15485/.*`.
+
+2. **Finding 2 fixes four cases but not the doc step that causes them.**
+   - Evidence: step 3 (`docs/SHAPEFILE_BEST_PRACTICES.md:50`) writes the profile, `notPresent` included, before step 4 (`:51`) produces any country. Step 4 says "Commit every profile it rewrote" with no Country Occurrence check. `docs/CONTENT_SOURCES.md:25` asks for countries "overlapping the animal's range polygons" and gives no query. The In Scope table lists only the Somaliland sentence for finding 2. The bird mission would repeat the hole.
+   - Fix (a), doc, in Scope: step 4 gains one sentence: after `ranges`, for every country the diff adds to any profile (all of the new animal's, and each code an older animal gained), check that animal's Country Occurrence and add `notPresent`. Step 3 says `notPresent` is finished there. Put the overlap query that produced section 3's "overlaps 26 / 13" lists in the doc's Checks, and its output in the artifacts.
+   - Fix (b), state the rule for a country the map counts but the list doesn't name. For 77 the overlap list has CMR, LSO and SDN, and the capture's list names none of them; its Range Description says "from north-eastern Sudan". `notPresent` has no status for that. The precedent keeps such a country (`plans/2026-11-20-clue-data-dealer.md:1416`, "no region flip"), but SDN is 77's only North Africa country, so here it adds a region. Keep it by the precedent, record each such country as "map vs page" in the evidence table (item 3), and list them in the Summary for the owner.
+
+3. **Reviewers can't check content claims as designed.**
+   - Evidence: the only record of what the pages say is `research/` in the state folder, "capture URLs and extracted text only" (section 6, Artifacts). The code reviews read the diff and the plan. IUCN answers 403 from here, and traits have no `citations.json` entry (`docs/CONTENT_SOURCES.md:136`). The brief asks that "a reviewer checks a sample of traits against their cited pages".
+   - Fix: units 3 and 4 each end by adding a compact table to this plan, under `## Content evidence`. One row per trait, `redList` field, `notPresent` entry, habitat, elevation and tagged note: the value, the page URL (the archive URL when read from Wayback), and the page's own words, 25 words at most. Leave out a claim with no quote, as the source rules already say.
+
+MISSED
+
+- The old-site Wayback captures (item 1).
+- The step 3 / step 4 order for `notPresent`, and countries the Country Occurrence list doesn't name (item 2).
+- `docs/DATABASE_SCHEMA.md:19,46,59,160,193,271` count 76 species and 202 polygons. Live has held 207 since step 2, and the steps never mention this file. It isn't a Scope file: record it in the trial log and the Summary.
+
+SHOULD-CONSIDER
+
+1. Row copy: `CREATE TEMP TABLE live_rows (LIKE iucn)` copies `ogc_fid NOT NULL`, so the `\copy` without `ogc_fid` fails. Use `CREATE TEMP TABLE live_rows AS SELECT <cols> FROM iucn WITH NO DATA`. Also compare `ogc_fid` (269–273 on both sides): a rolled-back import still uses up sequence values. Run the files with `./scripts/db -f`, as `docs/DATABASE_ACCESS.md` does: it keeps the URL out of argv.
+2. "Same inputs as live": run the per-row check over all 207 `iucn` rows, not 5. Hash the two map tables on the columns `ranges` reads only; `docs/DATABASE_SCHEMA.md:349-353` never proved the other columns equal, so a full-row hash can differ for no reason.
+3. Units 3 and 4 commit with `npm test` red until unit 5 (the Range warning, `validatePool.ts:89-90` into `content.test.ts:20`). Steps should name preview, typecheck and lint as their gate and say so in the Log.
+4. Unit 8's e2e: pick seeds that deal 77 and 78 (the sets helper lists them) for the two place runs, and name the rounds in the report. Otherwise "playable" rests on `check` and `/api/places`. Two runs are enough.
+5. Steps: add `mission usage` and the list of problems noticed in other animals to the Summary. A golden-run diff should be recorded with a handoff item and the mission should go on, not stop. The North America control needs `north-america` in `--places`, or it rests on `--deals` alone.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
