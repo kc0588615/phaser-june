@@ -626,7 +626,7 @@ Standing rules for every step (on top of "In a mission session"):
   - Record: trial-log row 5.
   - Checks: preview both clean, typecheck, lint, `npm test`.
 
-- [ ] S9 · **Step 6, agent part: tests, bot after, sets and e2e seeds (unit 7).** Doc step: 6 (PR, merge and deploy are the release unit's).
+- [x] S9 · **Step 6, agent part: tests, bot after, sets and e2e seeds (unit 7).** Doc step: 6 (PR, merge and deploy are the release unit's).
   - Typecheck, lint, `npm test` exit 0. `npm run site:build`; `grep -Eq '78(<!-- -->)? real animals' out/site/index.html` (finding 10).
   - Bot: S1's two commands → `balance-after.txt`, `deals-after.txt`. Helper: `sets` → `sets-after.txt`, plus `seeds continent:africa 77 5` and `seeds continent:south-america 78 5`.
   - `$S/balance-compare.md`: Asia and North America round lines and sets unchanged (controls; a change is a finding); Africa and South America before/after; each set holding 77 or 78 (members, seeds, dealt deck, size split in set and deck) against the vault's expectation (section 4).
@@ -877,6 +877,7 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 - 2026-12-02 · S5 (78): `activity` = night: ADW (tier 2) "mainly nocturnal but … occasionally active during the day" and Smithsonian "primarily nocturnal" beat XEN's (tier 3) "nocturnal, diurnal, or crepuscular" (vault's `any` not used). `trees` left out (13–64 % in trees). `lifespan` medium: longest record found is AnAge's 19 years (captivity), under the 20-year line. No `notPresent`: Country Occurrence is all Native Extant. `long_tail` kept: tail/head-body midpoints 0.70–0.86 in all three sources (≥ ⅔). `hisses`, `super_hearing` left out (no "loud", no "exceptionally sharp").
 - 2026-12-02 · S6 (78): values only from Content evidence rows; no row left out beyond S5's. 14 tagged notes, all existing signs; grasping-tail and hissing notes untagged (no active sign; `hisses` needs "loud"). xenarthrans.org cited as `ngo` with a per-item `url` (precedent: 54). Trait notes for activity, social and diet reworded or dropped because preview showed them repeating the generated sentence. No `elevation` issue: IUCN gives both limits (0, 2,000 m).
 - 2026-12-02 · S7: Maned Wolf gains `notPresent` `{ URY, possibly-extinct }` (its own assessment's Country Occurrence), the one `notPresent` change step 4 forced. The URY gap predates this trial (URY always overlapped its polygons); other older profiles' overlap-only gaps go to `noticed.md`, not swept (Scope). Aardvark's SDN/LSO `uncertain` not on the 2018 capture: noted, not changed.
+- 2026-12-02 · S9: Africa's four hoofed animals (Okapi, Addax, Hirola, Dama Gazelle) now all deal the Klipspringer's set (Africa 23 → 21 distinct sets), and South America's ★★★ drops a few points (reader 73 → 65%). Both are the expected look-alike effect of a medium hoofed animal and a second anteater; no balance setting is in Scope, so recorded for the Summary, not changed.
 
 
 ## Log
@@ -898,5 +899,6 @@ Fact leads for S6: XEN "The name Tamandua comes from the language of the Tupi �
 
 - 2026-12-02 05:38 UTC · S7: `ranges` on dev (1 m 42 s, exit 0) rewrote exactly 57 (+DJI +SOM +SOL), 72 (+URY), 77 (21 countries), 78 (11), as predicted; `ranges-diff.patch`. Country Occurrence: 57's adds Native; 72 "Possibly extinct: Uruguay" → `notPresent` URY added. Preview 57/72/77/78 + full: 0 PROBLEM, 0 cite warn. Typecheck, lint exit 0; `npm test` 186/186 (finding 7 cleared).
 - 2026-12-02 05:40 UTC · S8: `content -- photos` (1 s) wrote `photo` to only 77 (Charles J. Sharp, CC BY-SA 4.0, live male Maasai klipspringer, Serengeti) and 78 (`T_tetradactyla_1.jpg`, Sinara Conessa, CC BY 2.0; Commons description + category name *T. tetradactyla*; live animal). Both checked by eye; no hand pick. Thumbs deleted. Preview 77/78: no PROBLEM, no cite warn; typecheck, lint exit 0; `npm test` 186/186.
+- 2026-12-02 05:49 UTC · S9: typecheck, lint exit 0; `npm test` 186/186; `site:build` says 78 real animals. Bot after (6 m 19 s) + `--deals` + sets helper: controls Asia/North America identical; Africa 27 animals/21 sets (careful ★★★ 87→91%), South America 15/10 sets (careful ★★★ 92→90%, reader 73→65%); 106/106 decks tell 5 apart. Klipspringer and Tamandua sets match the vault (size:large in both decks). E2E seeds: africa 10 (77), south-america 12 (78). `$S/balance-compare.md`.
 
 ## Summary
