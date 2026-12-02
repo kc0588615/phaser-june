@@ -765,6 +765,6 @@ Sets helper (S1, S9, S11):
 - 2026-12-02 04:31 UTC · Astra review (after H24 login renewal): APPROVE WITH CHANGES, 4 MUST-FIX (restartable polygon verify; check all range inputs, not just 5 new; recovery if trial stops after shared CI DB build; `./scripts/db` for guards). No code, no checks to run.
 - 2026-12-02 04:38 UTC · Gemini review: APPROVE WITH CHANGES, 2 MUST-FIX (staging verify in one transaction w/ `ON COMMIT DROP` under PgBouncer transaction pooling; don't make pre-merge `content -- build` on `phaser_june_dev` the standard doc step). No code, no checks to run.
 - 2026-12-02 05:00 UTC · Revision: `architect` resolved all 9 MUST-FIX (Fable 3, Astra 4, Gemini 2), none rejected; read-only DB queries + Wayback reads only. New facts: Klipspringer IUCN page readable via old-site Wayback (both animals expected to finish); Maned Wolf needs `notPresent` URY possibly-extinct; dev = live except 5 new rows. No code, no checks to run.
-- 2026-12-02 05:15 UTC · Steps: `planner` wrote S1–S13 (architect units 1–10; animals split research/profile), Verification (E2E first, artifact `e2e-final/`) and Failure modes (row copy, restore, sets helper). No code, no checks to run.
+- 2026-12-02 05:06 UTC · Steps: `planner` wrote S1–S13 (architect units 1–10; animals split research/profile), Verification (E2E first, artifact `e2e-final/`) and Failure modes (row copy, restore, sets helper). No code, no checks to run.
 
 ## Summary
