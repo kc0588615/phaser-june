@@ -94,7 +94,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -306,6 +306,8 @@ SHOULD-CONSIDER
 
 ## Architecture review (Astra)
 
+Skipped: Codex login expired; owner must run: codex login --device-auth (astra-review exit 4; handoff H24).
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -326,5 +328,6 @@ SHOULD-CONSIDER
 - 2026-12-02 03:05 UTC · Baseline: typecheck, lint, test (186/186), balance bot, e2e:fresh on dev copy (1563/1563) all pass; live has the 5 new `iucn` rows, dev copy none.
 - 2026-12-02 03:32 UTC · Architecture: `architect` wrote findings + target design (10 work units); read-only DB queries only. Key risks: Klipspringer IUCN page unreachable from VPS (fallback order set); 4 countries appear on older animals (Aardvark DJ/Somaliland/SO, Maned Wolf UY) need `notPresent` check; dev copy never updated by doc steps. No code, so no checks to run.
 - 2026-12-02 03:45 UTC · Fable review: APPROVE WITH CHANGES, 3 MUST-FIX (old-site Wayback IUCN route for 77; doc step 3/4 `notPresent` order + map-vs-list rule; `## Content evidence` table for reviewers). Read-only DB checks only; no code, no checks to run.
+- 2026-12-02 03:50 UTC · Astra review: skipped, `astra-review` exit 4 (Codex login expired); handoff H24 asks owner to run `codex login --device-auth`. No code, no checks to run.
 
 ## Summary
