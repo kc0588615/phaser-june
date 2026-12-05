@@ -114,7 +114,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -123,6 +123,22 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `a43945fc` (branch cut from `origin/main` `38c67a63`), 2026-12-05 ~23:00 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). Worktree `.env.local` is NOT the dev copy (its `DATABASE_URL` differs), so every DB command uses the brief's guard (dev-copy env file + `current_database() = phaser_june_dev`). Outputs in `/srv/critter-ai/agent-state/missions/cc-birds-foundations/`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 186/186 pass | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts` | exit 0; africa (27, 21 sets) careful 99% found / 91% ★★★, asia (17, 15 sets) careful 99% / 82% | `balance-before.txt` (final must match byte for byte) |
+| E2E | guard + `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh` | exit 0, 1566/1566 checks, seed 7 | `baseline-e2e.txt`, artifact `e2e-baseline/` |
+
+Database state (read-only queries):
+- Dev copy `phaser_june_dev`: 78 species, 207 `iucn` rows, `clue_match_ranges` 78 rows, `clue_match_places` 5 rows.
+- Live `phaser_june` (read-only file): 78 species, 207 `iucn` rows.
+- Maps in `/srv/critter-ai/agent-state/data/birds/iucn-maps/`: the 5 PNGs from Notes (cassowary, Klipspringer, Sunda Pangolin, Southern Tamandua, Western Long-beaked Echidna); no landlocked map yet (handoff item due when the tracer is ready).
+- Disk: 3.0 GB free of 45 GB (94%); keep artifacts small.
 
 ## Architecture
 
@@ -146,5 +162,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-05 23:10 UTC · Baseline: typecheck, lint, 186/186 unit, balance bot, E2E 1566/1566 all exit 0; dev copy and live both 78 species / 207 iucn rows.
 
 ## Summary
