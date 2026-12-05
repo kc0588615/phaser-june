@@ -115,7 +115,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -142,6 +142,407 @@ Database state (read-only queries):
 
 ## Architecture
 
+Read on `agent/cc-birds-foundations` @ `80ec5d7b` (= `origin/main` `38c67a63` + Baseline), 2026-12-05. Database facts are from read-only queries on the dev copy, run inside the guard (`critter_dev/phaser_june_dev`). PNG facts come from a throwaway `sharp` probe kept in `/tmp`, outside the repo. Context7 wasn't available to the architect, so the implementer checks the `sharp` 0.35 calls named below (`raw()`, `composite` with SVG input, `jpeg()`) against its docs.
+
+### Findings (ranked by impact)
+
+1. **Three readers each define "a range polygon", and all three hard-wire `iucn`.** They are `RANGES_SQL` (`scripts/content.ts:55`), `clue_match_ranges` (`db/schema.sql:110`) and `clue_match_places` (`:170`). The same join appears in the practice SQL (`db/analysis/clue-match/04_realm_shares.sql:16`, `06_ranges_for_qgis.sql:16`) and in the doc's overlap and after-step-8 checks (`docs/SHAPEFILE_BEST_PRACTICES.md:123,134-135`). A second range source would mean editing every one of them, which breaks DRY. **Fix:** a plain view, `range_polygons`, that all of them read (Goal 4).
+2. **The only route that gets a per-map citation to a player is the citation registry, and that route sits outside the listed Scope files.**
+   - Generated range clues are always sourced `iucn_range` (`profiles.ts:271,276`). Players never see a generated clue's source: guide lines carry no source (`questionMatchContent.ts:126-127`), and notes are hand-written clues and facts only (`:152-153`).
+   - So the only range credit a player sees is the hard-coded footer (`JournalSheet.tsx:99`, "Range maps: IUCN Red List.").
+   - Per-animal text reaches the client in exactly three ways: species, clue and fact rows (fixed columns); the bundled `sources.json` and `citations.json`, rendered into `pool.citations` (`cluePool.ts:24`, `pool.ts:86-91`); or a new view column. A new view column would make the deploy depend on Danby's live SQL, which the brief rules out.
+   - `iucn_range`'s template is `"{name}. Accessed {accessed}."` (`sources.json:3`), which can't print a map's citation.
+   - `checkCitations` checks only hand-written clues and facts, and skips `iucn_range` (`profiles.ts:389,393`), so a traced map page would go unchecked.
+   - **Fix:** a traced-range source key, set in the profile's existing `sources` map. Its credit renders through `citations.json`. That takes one new `sources.json` row (Decision D1).
+3. **Nothing can mark a bird's travel.** `travelOf` (`animalBoard.ts:321-328`) flies only Chiroptera and `glider`, and never reads `class`. `wings` (`signs.ts:260`) means "Has wings it flies with". Only the flying fox holds it (`45-livingstones-flying-fox.json:74`), and a flightless bird can't truthfully hold it. No sign marks flightlessness. **Fix:** class Aves flies; a new `flightless` sign walks a bird (Goal 1).
+4. **The coverings are a closed list in five places.**
+   - The type and its texts: `Covering` (`profiles.ts:23`) and `COVERING_TEXT` (`:150-157`), from which `TRAIT_VALUES` (`:313`) derives the values `checkProfile` accepts.
+   - The question texts: `QUESTION_TEXT`, `SHORT_TEXT` and `COLUMN_LABEL` (`questionMatch.ts:58-59,84-85,122`).
+   - `FACES` (`clueFaces.ts:6`), and the vocabulary table in `docs/CONTENT_SOURCES.md:64`.
+   - None of this can move the 78. The dealer builds questions from the set's own traits (`questionGroups`, `animalBoard.ts:94`), and `FIXED_QUESTION_TAGS` (`questionMatch.ts:78`) has no reader.
+   - **Record only:** the bare-skin question reads "(no fur or scales)" (`questionMatch.ts:59`). Adding "feathers" there would change text shown for existing animals.
+5. **Recreating a materialized view in place blocks every reader for the whole rebuild.** A materialized view can't be altered, so it has to be dropped and created again. Building `clue_match_places` took 45 s on dev (`deploy/db/dev-role.sql:38`), and `DROP` holds ACCESS EXCLUSIVE until `COMMIT`. **Fix:** build both new views under temporary names, compare, then drop and rename at the very end, so readers wait only milliseconds (Goal 5).
+6. **Nothing stops one `id_no` from having rows in two range tables.** `iucn -- import` skips an id only if `iucn` already has it (`SHAPEFILE_BEST_PRACTICES.md:21`), and `scripts/iucn.ts` isn't a Scope file. A duplicate would silently join a traced and a real range in all three readers. The accuracy mammals are exactly this case (brief, Goal 3). **Fix:** a trigger on both tables (Goal 4).
+7. **`sharp` is installed but not declared.** It's in the tree only as Next's optional dependency (`package-lock.json` `"optional": true`, 0.35.5, with linux-arm64 and linux-x64 binaries). It's the only image library present: there is no `pngjs`, and no `d3-contour` anywhere on disk. Relying on an undeclared package is fragile. **Fix:** declare it in `devDependencies` at the locked version.
+8. **The PNGs, measured; corrections to the brief's Notes.**
+   - All five share one fixed template: 2208×3360 RGBA, with every pixel opaque. The map frame is x 80–2127 and y 208–2255, 2048×2048. The legend swatches sit at x 84–126: the first row is y 2447–2477, and each further row is 56 px lower. Every inset holds a red box (`R>200, G<100, B<100`).
+   - The fills are see-through, each class at its own opacity:
+     - Ochre `#D48D00` blends at α ≈ 0.72. Its map pixels read (218,170,65) over land (242,243,236), on both the Cassowary and the Klipspringer, so the Cassowary's "solid" fill is see-through too.
+     - Klipspringer purple `#8A4566` blends at α ≈ 0.68.
+     - The Echidna's red "Possibly Extinct" `#A61919` is **hatched**, with light stripes, and blends at α ≈ 0.5.
+   - So α has to be estimated per class.
+   - **The Echidna map isn't the Cassowary's.** It shows the Vogelkop at a 50 km bar, with a hatched presence-4 patch over Salawati.
+   - Each mammal map's citation line equals `iucn.citation || ' ' || yrcompiled`, for example "IUCN (International Union for Conservation of Nature) 2016". That gives a free check of the sidecars on those four maps.
+   - All four mammals have polygons on dev. 15485 has presence 1, 1, 3; 23179 has presence 1 and 4. Each PNG's assessment id equals its profile's `redList.url`.
+9. **The docs will go stale.**
+   - `DATABASE_SCHEMA.md:312` says the project has no functions of its own, and `:305` gives critter_reader's 11 relations.
+   - The ERD renders (`DATABASE_SCHEMA.md:402-405`) need diagram-design's `export_svg.py`, which isn't on the VPS. Each HTML file holds the same inline SVG as its `.svg`, so both get hand-edited.
+   - **Out of Scope, record only:** `docs/CLUE_MATCH.md:38`'s diagram still says "iucn ranges".
+10. **After this change, `content -- ranges` needs the migration.** `RANGES_SQL` will read `range_polygons`, so on live it fails with "relation does not exist" until Danby runs the SQL. That's fail-loud and acceptable: the doc already runs `ranges` on dev (step 4). The handoff says so.
+
+**Checked and fine:**
+- The app reads only `clue_match_ranges` (`src/app/api/clue-game/range/route.ts:20`, `ranges/route.ts:21`), `clue_match_places` (`src/lib/places.ts:15,36`) and the content tables (`cluePool.ts:17-22`). Same columns before and after, so the release doesn't depend on the live SQL.
+- After dev gets the migration, `main`'s CI e2e still plays dev: the materialized views keep their columns, and `iucn` is still there for `main`'s `RANGES_SQL`.
+- `schema-check.sql` already prints functions and triggers (`:133-138`), so it needs no change.
+- `dev-role.sql`'s ownership loops cover new tables, views, materialized views and functions (`:44-66`), so it needs no change.
+- Dev's extensions are only `postgis` 3.5.2 (GEOS 3.9), `pg_stat_statements` and `plpgsql`; there is no `postgis_raster`. `natural_earth.countries` is the 10m set: 258 rows, 548k points, SRID 4326.
+- `CLASS_TEXT`, `CLASS_PLAIN` (`aves`) and `classColor` already know birds.
+
+### Target design
+
+#### Goal 1: game code (additive; every change is a no-op for the 78)
+
+- **Feathers:**
+  - `Covering` gains `'feathers'`, and `COVERING_TEXT.feathers` reads "Its body is covered in feathers.". `TRAIT_VALUES` follows automatically.
+  - `questionMatch.ts` gains `'covering:feathers'` in all three maps: "Is it covered in feathers?", "Covered in feathers?" and "Feathers".
+  - `clueFaces.ts` gains `'covering:feathers': '🪶'`.
+  - `CONTENT_SOURCES.md:64` gains `feathers` (D3).
+- **Flight:**
+  - New active sign `flightless`: `at('habits', "Can't fly: its wings are too small or weak to lift it (a flightless bird).", 'Its wings are too small or weak to lift it off the ground.', { implies: ['class:aves'], denies: ['wings'] })`. The witness sentence avoids "bird", which is in a bird holder's giveaway words (`CLASS_PLAIN.aves`).
+  - `travelOf` becomes: fly when the order is Chiroptera, or the animal is a `glider`, or `familyTree.class.latin === 'Aves'` and it isn't tagged `flightless`. Otherwise the existing swim, dig and walk chain runs, so a penguin tagged `flightless`, `swimmer` and `system:marine` swims, and a cassowary walks.
+  - `wings` doesn't change. A flying bird may hold it through a note; `travelOf` never reads it. `flightless` denies it, and `implies: class:aves` makes `signProblems` reject `flightless` on a non-bird.
+  - `signs.test.ts:101` changes 201 → 202.
+- **Range credit** (D1):
+  - `sources.json` gains `{"id": 17, "key": "iucn_range_traced", "tier": 1, "name": "IUCN Red List map (traced)", "url": "https://www.iucnredlist.org", "notes": "The species' Red List distribution map (PNG), traced into polygons by this project (scripts/trace-range.ts) where IUCN offers no spatial data; realms and countries computed as for iucn_range.", "citeAs": "Range traced from the IUCN Red List map ({cite}). Accessed {accessed}."}`. `FULL_CITATION_KEYS` (`citations.ts:28`) gains the key, so a missing `cite` is an error.
+  - **Profile marking:** no new field. A traced bird sets the existing `sources.iucn_range_traced` to `<redList.url>#geographic-range`. The fragment keeps the `citations.json` key distinct from the assessment page that `iucn` items cite. Its `citations.json` entry is `{ accessed: <PNG download date>, cite: <sidecar citation, verbatim> }`.
+  - `profiles.ts`:
+    - Export `TRACED_RANGE_KEY`.
+    - `profileClues` sources both range clues from `profile.sources?.[TRACED_RANGE_KEY] ? TRACED_RANGE_KEY : 'iucn_range'`. The 78 have no such key, so their rows stay byte-identical (`source_url` stays null).
+    - `checkCitations` adds the traced page as an item when it's set.
+    - New pure query `tracedRangeProblems(profiles, traced: Array<{ idNo; redlistUrl; citation }>, pages)`. It returns one problem for each of: an id traced in the table but not credited in its profile; a profile crediting a trace the table lacks; a `redlist_url` that isn't the profile's `redList.url` or the page without its fragment; a `cite` that isn't the table's `citation`.
+  - `content -- ranges` reads `SELECT DISTINCT id_no::bigint, redlist_url, citation FROM range_traced` in its read-only transaction and refuses before writing anything if there's any problem. That keeps the credit true to the polygons used.
+  - `pool.ts` gains `rangeCredit(pool, speciesId): Citation | null`, beside `keyFacts`: the citation of the page the species' generated range clues (`realm:`/`country:` tags) cite, or null. It's null for the 78, because the `iucn_range` URL has no `citations.json` entry.
+  - `JournalSheet.tsx` renders it as a `text-xxs text-neutral-7` line under `RangeMap`, and only when it isn't null. The footer stays as it is: the traced maps are IUCN Red List maps too.
+  - `questionMatchContent.ts` needs no change: `sourceOf` already takes the registry name and `profile.sources[key]`.
+- **Tests first:**
+  - `feathers` through `checkProfile` and the three question texts and face.
+  - `travelOf` for a flying bird, a flightless bird, a flightless swimmer, a bat and a walker.
+  - `flightless` together with `wings`, and on a mammal: each a problem.
+  - Credits: an IUCN-mapped profile gives `rangeCredit` null and rows `iucn_range`/null. A traced fixture profile gives `"Range traced from the IUCN Red List map (BirdLife International and Handbook of the Birds of the World 2013). Accessed …"`. A traced profile without a `citations.json` entry is a `checkCitations` error.
+  - `tracedRangeProblems`, one case per rule.
+
+#### Goal 2: the tracer
+
+**Layout.**
+- A pure core under `scripts/trace/`, with no I/O, no `sharp` and no database, so CI's `npm test` can bundle it.
+- A CLI, `scripts/trace-range.ts`, run as `npm run trace -- <mode>` (`package.json`: `"trace": "node scripts/run-typescript.mjs scripts/trace-range.ts"`).
+- `sharp` declared in `devDependencies` (`^0.35.5`, the locked version).
+- Core modules:
+  - `template.ts`: the measured layout (finding 8), plus a check that the page is 2208×3360 and the frame's edges are where expected. Anything else: refuse "unknown layout".
+  - `mercator.ts`: EPSG:3857 with R = 6378137. `Fit = { s, x0, y0 }`, with `x = x0 + s·X` and `y = y0 − s·Y`, and its inverse.
+  - `legend.ts`: the sidecar parser, swatch reading, and the IUCN label vocabulary.
+  - `classify.ts`, `georef.ts`, `vectorize.ts`, `raster.ts` (morphology and the exact distance transform).
+  - `index.ts`: `traceMap(raster, sidecar, reference) → TraceResult`, which throws `TraceRefusal`.
+
+**Sidecar** (`<png base>.json` beside the PNG; the agent writes it by looking at the PNG):
+```json
+{ "legend": [ { "label": "Extant (resident)", "color": "#D48D00" } ],
+  "citation": "BirdLife International and Handbook of the Birds of the World 2013",
+  "scaleBarKm": 200 }
+```
+- `id_no` and the assessment id come from the file name `distribution-map-T<id>A<assessment>.png`, and `redlist_url` is derived from them, so the sidecar doesn't repeat them.
+- `npm run trace -- legend <png>` prints each swatch's dominant colour (and its stripe colour, if hatched), for the agent to copy after checking the rows by eye.
+- The vocabulary maps a label exactly as printed to IUCN codes:
+
+  | Label | Presence | Origin | Seasonal | Kept |
+  |---|---|---|---|---|
+  | `Extant (resident)` | 1 | 1 | 1 | yes |
+  | `Probably Extant (resident)` | 2 | 1 | 1 | yes |
+  | `Extant & Reintroduced (resident)` | 1 | 2 | 1 | yes |
+  | `Possibly Extant (resident)` | 3 | | | no |
+  | `Possibly Extinct` | 4 | | | no |
+  | `Extinct` | 5 | | | no |
+  | `Presence Uncertain` | 6 | | | no |
+  | `Extant (breeding)` | | | 2 | no |
+  | `Extant (non-breeding)` | | | 3 | no |
+  | `Extant (passage)` | | | 4 | no |
+  | `Extant & Introduced (resident)` | | 3 | | no |
+
+  The kept rule is presence ∈ {1,2}, seasonal = 1, origin ∈ {1,2}. That's the brief's "resident, native" and the views' presence 1–2. A label not in the table means refuse: add it with its codes first.
+
+**Pipeline, all in the frame.** Each step refuses with a named reason and its metrics.
+
+1. **Legend check.** The tracer reads the swatch column. The swatch count must equal the sidecar's entries, and each swatch's dominant colour must be within ΔE ≤ 12 of its row's `color`. At least one class must be kept. Otherwise refuse.
+2. **Class model** (per class k, swatch colour S): a pixel is P = a·S + (1−a)·B, with the basemap colour B unknown and a ≤ α_k.
+   - **α_k:** the α in [0.30, 0.95] (step 0.01) that maximises the count of pixels whose unblend (P − αS)/(1 − α) lands within 8 of the map's median land or water colour. Land and water come from the colour rules in step 4.
+   - A kept class whose peak has under 500 px is refused.
+   - Hatched classes use both their colours.
+3. **Membership** (the 50 % coverage rule):
+   - A pixel belongs to class k when some a ∈ [α_k/2, α_k] unblends it into the **basemap palette** Π. Π is the 8³ colour bins (count ≥ 20, dilated by one bin) of the pixels that, by the gamut bound, can't be ≥ 50 % of any class.
+   - Labels and borders *under* a fill unblend into Π, so they stay in the class.
+   - A pixel claimed by two classes goes to the smaller unblend residual.
+   - **Unobserved pixels** are on-top ink (L* < 35 and chroma < 15) dilated by 4 px (text plus halo), the scale-bar box and a 3 px frame margin. Each takes the class of its nearest observed pixel (multi-source BFS). A label sitting over the range or its edge is filled from its surroundings, not cut out.
+   - **Cleanup:** closing at r = 2 (bridges on-top border lines), then remove components and holes under 12 px.
+4. **Unknown colours** (D7):
+   - Look for pixels that are unexplained (in no class and not in Π), saturated (HSV S ≥ 0.30) and outside the water-hue band (185–215°).
+   - After an opening at r = 2, which drops roads and other thin lines, any component of 400 px or more means refuse, naming its mean colour and position.
+5. **Georeference** (finding 8: Web Mercator, north-up; so 3 parameters, no rotation):
+   - **Image features:** the pixels where water meets land, within 2 px. Water is `B ≥ 200, B − R ≥ 30, B ≥ G`; land is light and low-chroma. Sea labels border water but aren't land, so they make no edges. Add the mauve border pixels (`R − G ≥ 8, B − G ≥ 8, |R − B| ≤ 20, 150 ≤ G ≤ 225`). Drop every feature within 4 px of any class pixel: a fill over the sea would otherwise draw a false coast.
+   - **Reference** (CLI, read-only): `SELECT ST_AsGeoJSON(ST_Boundary(geom), 6) FROM natural_earth.countries WHERE geom && ST_MakeEnvelope(<first-guess window ×2>)`. That's coasts and borders as one channel, densified in TS to 1 px at the guessed scale.
+   - **First guess:**
+     - Scale: the scale bar's black run, found in the lower-left window, with `scaleBarKm` at the red box's latitude.
+     - Centre: the inset's red box, through the inset's fixed Web Mercator constants (a, b, c). The implementer derives these once from fits seeded with `--center lon,lat`, kept as an override and documented; the guess never decides acceptance.
+   - **Coarse search:** at ¼ resolution (min-pooled distance transform), scale ±25 % in 1 % steps, offsets ± (the guess's uncertainty + 50 px) in 2-coarse-px steps. Score: the mean truncated chamfer distance min(D(p), 8 px) over the projected reference points inside the frame and outside the fill mask.
+   - **Refinement:** ICP on the 5 best basins. Pair each projected point with the nearest image edge (distance-transform argmin), keep pairs within τ = 8 → 4 → τ_acc px, and solve the linear least squares for (s, x0, y0) with 3×3 normal equations. A 4-parameter run with sx and sy free is a diagnostic only.
+   - **Acceptance (stated threshold), all required.** Here τ_acc = max(2 px, 2 km in px), because Natural Earth 10m and Esri's coast differ by km at zoomed-in maps.
+     - Inlier fraction ≥ 0.70 at τ_acc.
+     - Inlier RMS ≤ max(1.2 px, 1 km).
+     - At least 400 inliers, spanning ≥ 40 % of the frame in both x and y.
+     - The next-best basin (≥ 20 px or 2 % scale away) scores ≥ 1.25× worse.
+     - |sx/sy − 1| ≤ 0.01.
+     - The fitted scale is within ±25 % of the scale bar's.
+     - The frame stays within ±180° and ±85°: an antimeridian crossing is refused (D8).
+   - The thresholds are set on the synthetic tests and the Cassowary, then **frozen before the accuracy run** (Goal 3). Any later change is recorded with its reason and the accuracy re-run.
+6. **Vectorise:**
+   - Trace the pixel-edge (crack) boundaries of each kept class's mask: closed rings on pixel corners, so the boundary is the 50 % coverage line, within ±0.5 px.
+   - Map them exactly to EPSG:3857 metres with the fit.
+   - The core returns, per kept class, `{ legend, codes, rings }`, plus the fit and report. Tests read these without a database.
+7. **PostGIS finishing** (CLI, `BEGIN TRANSACTION READ ONLY`, writes nothing):
+   ```sql
+   WITH a AS (SELECT ST_MakeValid(ST_BuildArea(ST_SetSRID(ST_GeomFromGeoJSON($1), 3857))) g),  -- rings as MultiLineString; even-odd nesting
+   s AS (SELECT ST_MakeValid(ST_SimplifyPreserveTopology(g, $2)) g FROM a),                     -- $2 = 0.5 px in metres
+   o AS (SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Transform(g, 4326)), 3)) g FROM s)
+   SELECT ST_AsGeoJSON(g, 6), ST_IsValid(g), GeometryType(g), ST_NumGeometries(g), ST_NPoints(g),
+          round(ST_Area(g::geography) / 1e6) FROM o;
+   ```
+   Refuse unless the result is valid, a `MULTIPOLYGON` and not empty. Worst-case boundary error is 0.5 px from the pixels plus 0.5 px from simplification.
+8. **Outputs** in `--out <dir>`, never in the repo:
+   - `<base>.geojson`: a FeatureCollection, one Feature per kept class, with properties `{ traced: true, id_no, assessment_id, redlist_url, citation, legend, presence, origin, seasonal, map_file, traced_on, fit: { s, x0, y0, inliers, rms_px, km_per_px } }`.
+   - `<base>.overlay.jpg`: the frame at q85, with Natural Earth boundaries (1 px yellow, the fit check) and the trace outline (2 px magenta), composited by `sharp` from an SVG.
+   - `<base>.report.txt`: fit metrics, α per class, pixel counts.
+   - On a refusal, `<base>.refused.txt` holds the reason and metrics, and the CLI exits 1.
+
+**CLI modes.**
+
+| Mode | What it does | Database |
+|---|---|---|
+| `legend <png>` | prints the swatches | none |
+| `trace <png> --out <dir> [--center lon,lat]` | traces the map | read-only; dev guard |
+| `load <geojson>` | loads a trace into `range_traced` (Goal 6) | writes; dev guard, or Danby on live |
+| `measure <geojson>` | accuracy (Goal 3) | read-only |
+
+The core functions are queries; the CLI does the commands (CQS). Budget: under 30 s and under 1 GB per map on the 2-CPU VPS. Nothing is copied: the PNG is read where it lies.
+
+**Failure modes, written first** (`tests/trace/tracer.test.ts`). The synthetic maps come from `tests/trace/synthetic.ts`, generated in code at the real template size:
+- Esri-like land and water, with mauve borders and dark labels with white halos.
+- An ochre class at α 0.72 and a purple class at α 0.68.
+- Swatches, a scale bar and the inset box.
+- A synthetic lon/lat reference: an island with a bay, and two countries sharing a border.
+
+| Test | Map | Expected |
+|---|---|---|
+| T1 known extent and shape | ellipse with a hole, at known lon/lat | fit within 0.5 px and 0.2 % scale; net ring area within 1 %; bbox within 1 px |
+| T2 see-through fill | over textured land, a border and a label under the fill | no holes; area within 1 % |
+| T3 label over the range | on-top ink with halo, inside the range and across its edge | no hole; edge within 2 px |
+| T4 non-resident class | purple patch beside the range, and mauve borders near it | only `Extant (resident)` is output; purple never leaks |
+| T5 unknown colour | green blob not in the sidecar | refuse, naming its colour |
+| T6a unplaceable | all land, no features | refuse with metrics |
+| T6b unplaceable | coasts of a different island | refuse with metrics |
+| T7 legend mismatch | swatch count ≠ sidecar; wrong colour; unknown label; no kept class | refuse |
+
+Also: a Mercator round trip, and ring tracing on tiny masks (a square, a square with a hole, two diagonal pixels).
+
+Defects the tests must catch: a half-pixel offset, a flipped y, equirectangular in place of Mercator, label holes, border cuts, purple↔mauve confusion, hatch leaking into a kept class, a false coast from fill over water, and a wrong α shrinking or growing the edges.
+
+#### Goal 3: accuracy on the mammals
+
+- `measure <geojson>` takes `id_no` from the file, and passes the trace as a **query parameter** in a `READ ONLY` transaction. No table is written, temporary or not (D6), so a trace can never reach `range_traced`.
+- Truth is the doc's kept rule (`SHAPEFILE_BEST_PRACTICES.md:123-125`: presence 1–2, else everything). Per map:
+  - Real km², trace km², IoU, precision (∩/trace) and recall (∩/real), all on geography.
+  - Countries on each side: the doc's overlap query, kept where km² ≥ LEAST(5 % of that side's range, 5,000 km²). Listed as false (trace only) and missed (real only), with km² on both sides so borderline cases show.
+  - A `measure` overlay: the trace in magenta and the truth in cyan. The truth is simplified to 0.5 px in 3857 and projected with the fit.
+- **Maps:** Klipspringer, Sunda Pangolin, Southern Tamandua and Western Long-beaked Echidna, run with the frozen thresholds. The Echidna's hatched presence-4 patch must stay out.
+- **Landlocked map:** if no landlocked PNG is in the folder when the tracer is ready, add a handoff item asking Danby for Ili Pika (`species/15050/45179204`) or Golden Snub-nosed Monkey (`19596/196491153`). The Ethiopian Wolf map may show the Red Sea coast. Don't wait for it.
+- **Artifacts:** `accuracy.md` holds the table: map, km/px, fit inliers and RMS, km², IoU, precision, recall, countries real/trace/false/missed, overlay path.
+- **Verdict rule for the Summary:** "good enough for `country:` clues" when every map has IoU ≥ 0.90 and every false or missed country is borderline (the larger side's overlap under 2× the line). Otherwise the Summary names the failures: small islands under the 12 px floor, borders at continent scale, refused antimeridian maps. Bird missions then must check each traced country against Country Occurrence.
+
+#### Goal 4: storage
+
+```sql
+CREATE TABLE range_traced (                      -- ranges traced from Red List map PNGs (scripts/trace-range.ts); never also in iucn
+  id_no          bigint   NOT NULL,              -- IUCN taxon id = species.iucn_id, from the PNG name T<id_no>A<assessment_id>
+  presence       smallint NOT NULL CHECK (presence IN (1, 2)),   -- IUCN codes of the traced legend class: kept classes only
+  origin         smallint NOT NULL CHECK (origin IN (1, 2)),     -- native, reintroduced
+  seasonal       smallint NOT NULL CHECK (seasonal = 1),         -- resident
+  legend         text     NOT NULL,              -- the class as the map's legend names it
+  assessment_id  bigint   NOT NULL,
+  redlist_url    text     GENERATED ALWAYS AS ('https://www.iucnredlist.org/species/' || id_no::text || '/' || assessment_id::text) STORED,
+  citation       text     NOT NULL CHECK (citation <> ''),       -- the map's own citation line
+  traced_on      date     NOT NULL,
+  wkb_geometry   geometry(MultiPolygon, 4326) NOT NULL CHECK (ST_IsValid(wkb_geometry) AND NOT ST_IsEmpty(wkb_geometry)),
+  PRIMARY KEY (id_no, presence, origin, seasonal)
+);
+CREATE VIEW range_polygons AS                     -- every range polygon, read by RANGES_SQL and both materialized views
+  SELECT id_no, presence, wkb_geometry, false AS traced FROM iucn
+  UNION ALL
+  SELECT id_no::numeric, presence::numeric, wkb_geometry, true FROM range_traced;
+```
+- The view keeps `iucn`'s column names and types (`numeric` and `geometry`), so the three readers change only their relation name, to `JOIN range_polygons i`.
+- There's one row per kept class. The loader replaces all of a species' rows at once, so every row of an id shares one map.
+- **No duplicate `id_no`: a trigger** (D4). It's the only enforcement that holds for every writer: the loader; Danby's `iucn -- import`, which this mission can't change; and the step-2b SQL copy.
+  ```sql
+  CREATE FUNCTION range_id_in_one_table() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
+  BEGIN
+    IF (TG_TABLE_NAME = 'range_traced' AND EXISTS (SELECT 1 FROM iucn WHERE id_no = NEW.id_no))
+       OR (TG_TABLE_NAME = 'iucn' AND EXISTS (SELECT 1 FROM range_traced WHERE id_no = NEW.id_no)) THEN
+      RAISE EXCEPTION 'id_no % would have range rows in both iucn and range_traced; delete the other first (docs/SHAPEFILE_BEST_PRACTICES.md)', NEW.id_no;
+    END IF;
+    RETURN NEW;
+  END $$;
+  CREATE TRIGGER range_traced_one_source BEFORE INSERT OR UPDATE OF id_no ON range_traced FOR EACH ROW EXECUTE FUNCTION range_id_in_one_table();
+  CREATE TRIGGER iucn_one_source BEFORE INSERT OR UPDATE OF id_no ON iucn FOR EACH ROW EXECUTE FUNCTION range_id_in_one_table();
+  ```
+  - Two concurrent transactions could each pass the check, but there's only one operator. The doc's Checks keep an audit query: `SELECT id_no FROM iucn INTERSECT SELECT id_no FROM range_traced` returns 0 rows.
+  - **The test is written before the trigger:** `tests/db/range-traced.sql`, run under the dev guard with `-1` and ending `ROLLBACK`, so it writes nothing. It asserts that each of these raises: a traced row with an `iucn` id; an `iucn` row with a traced id; presence 3; an invalid geometry. A clean row inserts. It fails until the migration runs.
+- **Unique indexes** for `REFRESH … CONCURRENTLY`: `clue_match_ranges_species_id (species_id)` and `clue_match_places_key (key)`, recreated with the same names (Goal 5).
+- **Grant block**, replacing `schema.sql:244-252`, same pattern:
+  - `critter_app` gets `SELECT` on the two materialized views only; the app never reads the new objects.
+  - `critter_reader` (if the role exists) gets `SELECT` on both materialized views, `range_traced` and `range_polygons`. It has no default privileges, so it's 11 → 13 relations.
+  - **The dev owner by construction:** the file asserts `current_user = 'critter_dev'` on `phaser_june_dev` and `postgres` on `phaser_june`, so the owners are right without any `ALTER … OWNER`. Future dev copies get them from `dev-role.sql`'s loops, so it needs no change.
+- **Proof the 78 don't move,** on dev, as artifacts:
+  1. **Before:** `content -- ranges` with the current code; then `git diff --quiet -- db/content/animals`. Snapshot both materialized views in full (CSV, geometry as hex EWKB, about 2 MB).
+  2. **The migration,** timed, with the reader probe (Goal 5).
+  3. **After:**
+     - `content -- ranges` with the branch code; no profile is rewritten.
+     - `views-compare.sql` loads the snapshot into `ON COMMIT DROP` temp tables. Every row must be text-identical, or else have `ST_Equals` geometry with the same `species_ids`/`area_km2` (places: the same `species_ids` and bbox).
+  4. **The Cassowary:** load it into `range_traced`, refresh both views, then repeat step 3. Still identical: no species row has its id.
+  5. **The rest:** the bot byte-identical; `e2e:fresh` and `content -- check` (78, 0/0) on dev.
+
+  The migration's own comparison (below) repeats step 3 on whatever database it runs on.
+
+#### Goal 5: the live SQL
+
+`db/proposals/06-traced-ranges.sql` follows `db/proposals/02`'s established form: a header with rationale, run lines and risk, `-v target`, `1/(cond)::int` assertions, before and after checks, and a commented rollback. Run it as `./scripts/db -v target=phaser_june_dev -f …` (dev, as `critter_dev`), then as `-v target=phaser_june` (live, as `postgres`, after a dump). One transaction:
+1. `\set ON_ERROR_STOP on`, `BEGIN`, `SET LOCAL statement_timeout = 0`, `SET LOCAL lock_timeout = '5s'`. If a lock can't be had within 5 s, it fails rather than queue players behind it, and nothing changes.
+2. Guards:
+   - The target and role assertions.
+   - `range_traced` and `range_polygons` don't exist yet.
+   - Both materialized views and their unique indexes exist, matched by `pg_get_indexdef`.
+3. `CREATE TABLE range_traced`, the function and both triggers, then `CREATE VIEW range_polygons`.
+4. `REFRESH MATERIALIZED VIEW CONCURRENTLY` on both old views, so the comparison compares like with like. Readers aren't blocked.
+5. Create the new views as `clue_match_ranges_next` and `clue_match_places_next` (the `schema.sql` text with `JOIN range_polygons i`), each with its unique index under a `_next` name.
+6. **Comparison, in a `DO` block that raises:**
+   - The same `species_id` set and `area_km2`.
+   - The same `(key, species_ids)` set.
+   - Every geometry is either text-identical or `ST_Equals`.
+   - It also emits a `NOTICE` with the counts of identical and `ST_Equals` rows.
+7. `DROP MATERIALIZED VIEW clue_match_ranges, clue_match_places`, then rename the views and indexes to the old names. This is the only reader block, from here to `COMMIT`.
+8. The grant block.
+9. Fast after-checks: the objects, owners and grants (`has_table_privilege`), both triggers, and the `range_polygons` count = `iucn` + `range_traced`.
+10. `COMMIT`.
+
+The rollback, as comments, refuses unless `range_traced` is empty. It drops the new objects and the triggers, then recreates the two views from `git show 38c67a63:db/schema.sql` (`:103-141`, `:163-252`).
+
+`db/schema.sql` gets the same objects, and the two view definitions reading `range_polygons`. `tests/clueGame/content.test.ts:27`'s drift test adds the proposal file to `sqlFiles`, and asserts that no reader still has `JOIN iucn i`.
+
+**Dev run:**
+- Timed.
+- A **reader probe** runs beside it: `psql` `\timing` with `\watch 0.2` on `SELECT count(*) FROM clue_match_places` and `… clue_match_ranges` through the same PgBouncer route. The blocked time is the maximum latency minus the baseline.
+- Afterwards, the brief's two refreshes and `content -- check`.
+- Expected: about 2–3 minutes in total, with readers blocked well under 1 s. The output and timing are saved as `migration-dev.txt`.
+
+**The handoff item:**
+1. The fresh dump.
+2. `git pull --ff-only` on `main`.
+3. The run line.
+4. Both refreshes, then `content -- check`, expecting the line recorded on dev.
+5. The measured reader block, and the note that `content -- ranges` on live needs this change.
+
+It doesn't gate the release.
+
+#### Goal 6: the loader and the docs
+
+- **Loader:** `npm run trace -- load <geojson>`.
+  - First it checks the file in TS: a FeatureCollection, every feature `traced: true`, one `id_no`, assessment and citation, kept codes only.
+  - Then one transaction: `DELETE FROM range_traced WHERE id_no = $1`, then `INSERT … ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(f->'geometry'), 4326))` per feature.
+  - It ends with a report: legend, km² and points per row.
+  - The DB's CHECKs and the trigger are the final guard. Danby's live load: the handoff gives the VPS path, he copies the file to WSL with `scp`, then runs the same command.
+- **Docs** (each change lands with its code):
+  - **`SHAPEFILE_BEST_PRACTICES.md`:** a new section, "Bird ranges, traced from Red List maps":
+    1. Danby downloads the PNG to `/srv/critter-ai/agent-state/data/birds/iucn-maps/`.
+    2. The agent runs `legend`, writes the sidecar, runs `trace` (a refusal is recorded, never edited), reads the overlay and runs the overlap query.
+    3. The agent loads the trace on dev, then writes the profile's `sources.iucn_range_traced` and its `citations.json` entry, then follows the new-animal steps 3–9.
+    4. Danby's live load comes before step 7's build.
+
+    Also in that file:
+    - Replacing a traced range with real IUCN polygons: delete the traced rows first (the trigger).
+    - The `iucn` table section: the trigger is a guard, not an app column.
+    - Every check query reads `range_polygons`; the inputs check adds `range_traced` rows.
+    - The audit query.
+    - Bird-specific notes: migrants (no resident class) are refused; map-vs-page countries on a traced range are an owner decision for `cc-birds-list`.
+  - **`DATABASE_SCHEMA.md`:** sections for `range_traced`, `range_polygons`, the function and triggers, the materialized views' "Reads" lines, Relationships, Roles and grants (`:301-312`), and the dev-copy notes.
+  - **`docs/schema/`:** `.mmd` first, then both HTML files and both SVGs, hand-edited (finding 9).
+  - **`DATABASE_ACCESS.md`:** a connection-map row for `npm run trace`, and the reader's new relations.
+  - **`db/analysis/clue-match/04` and `06`:** read `range_polygons`.
+  - **`CONTENT_SOURCES.md`:** the tier-table row and the `#citations` traced-range rule (`:15,:145`), plus `:64` feathers (D3).
+  - **`CONTENT_LICENSE.md:19,37`:** `iucn_range_traced` is IUCN-derived. Traces are never committed.
+  - **`AGENTS.md:57,64`:** the trace commands.
+  - **`CONTEXT.md`:** the term "Traced range".
+
+### Risks and limits
+
+| Risk | Containment |
+|---|---|
+| A change moves the 78 | Every change is keyed on things the 78 lack: class Aves, `feathers`, `flightless`, the traced source key, `range_traced` rows. Bot byte-identical; the dev proof (Goal 4); the in-migration comparison |
+| The tracer accepts a wrong placement | Several independent acceptance metrics, plus uniqueness; thresholds frozen before the accuracy run; the overlay is read by a person every time |
+| Small islands, thin coastal strips | The 12 px cleanup floor drops them; reported in the accuracy table and the Summary |
+| Borders at continent scale (about 3.4 km/px) | Measured as false or missed countries; the two-animal rule filters some |
+| Migratory birds (no resident class) | Refused. Recorded for `cc-birds-list` |
+| Antimeridian maps | Refused (D8) |
+| Maps where the fill hides every coast | Refused as unplaceable |
+| An unknown colour that is blue and over the sea | Missed by the frame check, but caught by the legend check (IUCN legends list every class drawn) |
+| Live `content -- ranges` before Danby's SQL | Fails loudly: documented, and in the handoff |
+| Readers blocked during the swap | Milliseconds, with `lock_timeout` 5 s; measured on dev |
+| The shared Hetzner database server | Natural Earth fetch, finishing and `measure` are light read-only queries; the migration runs once |
+| Disk | No PNG copies; JPEG overlays; about 2 MB of snapshot CSVs, deleted after the compare |
+| Declaring `sharp` needs a registry fetch | Try `npm install --save-dev sharp@0.35.5 --prefer-offline` first; same version and binaries |
+
+### Decisions (for the lead to record)
+
+- **D1. Scope extension: one row in `db/content/sources.json`** (`iucn_range_traced`).
+  - Why: Goal 1 names `sources.json` as part of the credit path, and finding 2 shows no in-Scope route can print the map's citation.
+  - It's inert for the 78; the next content build adds one `content_sources` row.
+  - Inside `src/clueGame/`, two files beyond the Scope's parenthetical list: `citations.ts` (one key) and `pool.ts` (`rangeCredit`, beside `keyFacts`).
+  - Fallback, if a reviewer holds Scope strictly: the same code, with `cc-birds-list` adding the row. The first traced bird's `checkProfile` then fails loudly until it does.
+- **D2. Flight:** class Aves flies; a new active sign `flightless` (implies `class:aves`, denies `wings`) walks a bird. `wings` doesn't change.
+- **D3.** `CONTENT_SOURCES.md:64` gains `feathers`, beyond "traced-range credit only". Goal 6 says to update every doc these changes tie to.
+- **D4.** No-duplicate `id_no` is enforced by a trigger on both tables, with one function. Plus the Checks audit query.
+- **D5. Migration by build-then-swap,** not drop-then-create. It's still "drops and recreates both views". It refreshes the old views first, and compares them with the new ones inside the transaction.
+- **D6. The accuracy traces never touch a table:** a query parameter in a `READ ONLY` transaction. That's stricter than the brief's temporary table.
+- **D7.** Unknown colours: the legend check is primary; the frame check is secondary (saturated, non-water-hue, area ≥ 400 px).
+- **D8.** Antimeridian maps are refused in v1. The later fix: fetch the reference with `ST_ShiftLongitude`, and `ST_WrapX` the output.
+- **D9.** `sharp` is declared in `devDependencies`; no other dependency.
+- **D10.** Each traced map's page is `<redList.url>#geographic-range`, a distinct `citations.json` key.
+
+### Rejected alternatives
+
+- **Credits:**
+  - Reuse `iucn_range` with a `{cite}` template: it also edits `sources.json`, and it mixes provenance with the 78's key.
+  - A credit column in `clue_match_ranges`: the deploy would then depend on Danby's SQL, and the credit wouldn't go through the profile.
+  - A code constant with no citation: it fails "with the map's own citation".
+  - `ranges` writing `range.traced` into profiles: the citation still needs `citations.json` to reach the client, so it would be a second copy.
+- **Flight:**
+  - `travelOf` reads `wings`: every flying bird would need a `wings` note, and forgetting one walks it.
+  - A `flies` trait or question: it's a new question, which is out of Scope.
+  - A list of flightless families in code: data in code, and families like rails mix flying and flightless birds.
+- **Storage:**
+  - Birds in `iucn` (Option A): breaks source ownership; the trial rejected it.
+  - A materialized `range_polygons`: a third refresh step and 61 MB duplicated.
+  - Only a loader or `ranges` check for duplicates: leaves `iucn` writes unguarded, or catches the problem after a refresh.
+  - A serial id in `range_traced`: the natural key exists.
+- **Migration:** drop and recreate in place blocks readers for about 60 s; skipping the in-transaction comparison loses the live-side proof.
+- **Vectorisation:**
+  - PostGIS raster: `postgis_raster` isn't installed, and CI has no database.
+  - `d3-contour`: a new dependency and a network install, for about 80 lines.
+  - Interpolated marching squares: the binary 50 % rule's ±0.5 px is enough.
+  - Assembling rings in TS: `ST_BuildArea` already does even-odd nesting.
+- **Georeference:**
+  - The scale bar and inset alone: Mercator scale varies by latitude, and their error is ±15 % or more.
+  - Labels or city dots as control points: there's no OCR.
+  - A full affine fit: the uniform Mercator model is checked by the sx/sy diagnostic instead.
+  - FFT correlation: more complex than a coarse grid plus ICP.
+- **Tooling:** Python/numpy isn't on the VPS (Notes). A PNG decoder of our own: `sharp` is already installed and locked.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -164,5 +565,6 @@ Database state (read-only queries):
 ## Log
 
 - 2026-12-05 23:10 UTC · Baseline: typecheck, lint, 186/186 unit, balance bot, E2E 1566/1566 all exit 0; dev copy and live both 78 species / 207 iucn rows.
+- 2026-12-05 23:48 UTC · Architecture: architect wrote findings + target design (credit via `iucn_range_traced` source key; `flightless` sign; tracer in `scripts/trace/` w/ sharp, NE edge fit + ICP, refuse <70% pts within 2 px; `range_traced` + `range_polygons` view + id_no trigger; build-then-swap live SQL `db/proposals/06-traced-ranges.sql`). Proposed decisions D1–D10 await reviews (D1 extends Scope to `db/content/sources.json`). Doc-only; no checks needed.
 
 ## Summary
