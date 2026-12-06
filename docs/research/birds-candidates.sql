@@ -14,7 +14,7 @@
 --             is missing from AVONET (a split, rename or new species), and no AVONET species of
 --             the genus is missing from BirdLife (a lump or move);
 --   resident  BirdLife 'Not a migrant' and AVONET migration = 1;
---   land      not a BirdLife seabird, AVONET habitat not Marine;
+--   land      not a BirdLife seabird, AVONET habitat known and not Marine;
 --   status    not EX, EW or DD, not possibly extinct (pe, pew);
 --   mass      measured (Dunning, Updated_literature, Updated_live.sample), Traits.inferred
 --             doesn't name Body Mass, and the centroid is known.
@@ -70,7 +70,7 @@ WITH bl AS (
   WHERE NOT e26.extinct
     AND bl.genus NOT IN (SELECT genus FROM changed_genus)
     AND bl.migratory_status = 'Not a migrant' AND av.migration = 1
-    AND NOT bl.seabird AND av.habitat IS DISTINCT FROM 'Marine'
+    AND NOT bl.seabird AND av.habitat <> 'Marine'
     AND bl.rl_category NOT IN ('EX', 'EW', 'DD') AND NOT bl.pe AND NOT bl.pew
     AND av.mass_source IN ('Dunning', 'Updated_literature', 'Updated_live.sample')
     AND coalesce(av.traits_inferred, '') NOT LIKE '%Body Mass%'

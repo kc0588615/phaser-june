@@ -10,10 +10,10 @@ Taxonomy codes and names marked eBird come from the [eBird](https://ebird.org) t
 
 1. **Pool** (`docs/research/birds-candidates.sql`, read-only, on the dev copy's `ref` schema; `scripts/bird-ref.ts` loads it, `docs/DATABASE_ACCESS.md` says how). A bird is in the pool when:
    - BirdLife, AVONET and the BirdLife↔eBird crosswalk join one to one (match type exactly `1BL to 1eBird`), the eBird code and scientific name are the same in the 2021 and 2026 taxonomies, and the genus hasn't been split or lumped since AVONET;
-   - it's resident (BirdLife `Not a migrant` and AVONET migration 1), not a seabird or marine, not EX, EW, DD or possibly extinct;
+   - it's resident (BirdLife `Not a migrant` and AVONET migration 1), not a seabird, its AVONET habitat known and not marine, not EX, EW, DD or possibly extinct;
    - its AVONET mass is measured, not inferred, and its range centroid is known.
 
-   Its continent is the game outline (`clue_match_places`) holding the centroid, else the nearest within 2°. 3,911 birds passed: South America 1,459, Africa 804, Asia 636, Oceania 500, North America 473, none 39.
+   Its continent is the game outline (`clue_match_places`) holding the centroid, else the nearest within 2°. 3,897 birds passed: South America 1,450, Africa 804, Asia 632, Oceania 499, North America 473, none 39.
 2. **Shortlist** about 15 per continent, across 4 or more orders, preferring a range of 10,000–3,000,000 km² (the foundations tracer refused a continent-scale map) and a centroid in an anchor country. Each was checked for a free account (Wikipedia with references, ADW, All About Birds via Wayback, the Red List and BirdLife pages), a Commons photo (PD, CC0, CC BY or CC BY-SA; the thumbnail looked at to confirm a live bird of the species), and its Country Occurrence (extant, native, resident). Birds with thin accounts were dropped.
 3. **Anchor:** each bird must live, in its core range, in a country already held by 2 or more of the 78 animals on its continent, so it plays in that continent's rounds. All 40 have one; no linked pairs were needed.
 4. **Sets:** 3 birds sharing a size band or a diet, split by one or two question traits stated in their accounts, or by a sign. Per continent: 3 or more Red List orders among the 6 picks, at most 2 of one family.
@@ -223,10 +223,10 @@ Bands: tiny < 100 g, small ≤ 2 kg, medium ≤ 30 kg, large ≤ 300 kg, huge ab
 | Continent | Pool birds | Pool split | Pool split with 30 g / 500 g edges | The 78's split |
 |---|---|---|---|---|
 | Africa | 804 | 0.40 | 0.68 | 0.74 |
-| Asia | 636 | 0.48 | 0.73 | 0.69 |
+| Asia | 632 | 0.48 | 0.73 | 0.69 |
 | North America | 473 | 0.35 | 0.66 | 0.75 |
-| South America | 1,459 | 0.32 | 0.61 | 0.63 |
-| Oceania | 500 | 0.47 | 0.72 | 0.50 |
+| South America | 1,450 | 0.32 | 0.61 | 0.63 |
+| Oceania | 499 | 0.47 | 0.72 | 0.50 |
 
 - **The list:** 12 of the 30 picks are medium, far more than the pool's 1–4%, because sets were picked to share a band. 1 of the 10 sets spans two bands (3 with the 30 g / 500 g edges); 38 of 75 same-continent pairs differ in band (45 with the edges). Oceania's 6 are all small. The pool figure is the fair one.
 - **What carries the deduction:** in the 40 continent rounds the dealer dealt no size question at all (1 in 40 world rounds). The decks asked habitat 52 times, region 30, diet 26, young 25, covering 16, system 8; 14 signs were dealt as witness notes, led by `bare_face` 14, `territorial` 13, `feather_crest` 11 and `fruit_eater` 11.
