@@ -21,7 +21,7 @@
 -- pgcrypto and uuid-ossp were dropped on 2026-11-28 (db/proposals/04).
 -- range_traced, range_id_in_one_table() with its triggers, range_polygons, and both
 -- materialized views reading range_polygons: on phaser_june_dev since 2026-12-06
--- (db/proposals/06); live: pending H27 (the owner runs that proposal on phaser_june).
+-- (db/proposals/06); on phaser_june since 2026-12-06 (H27, the owner ran that proposal).
 BEGIN;
 SET LOCAL search_path = public;
 
