@@ -1007,7 +1007,7 @@ SHOULD-CONSIDER:
   - Verify: under `G`, two `npm run trace -- load <cassowary geojson> --target phaser_june_dev` at once (background `&`, `wait`): both exit 0, then `range_traced` holds exactly the file's rows for that id (count and `legend`s); then delete the Cassowary rows again (D12) and check `range_traced` is 0 rows. Save to `$A/s17-load-race.txt`.
   - Checks: base.
 
-- [ ] S18 · **Code review fix 3: the rollback locks `range_traced` before its empty check** (Astra MUST-FIX 3).
+- [x] S18 · **Code review fix 3: the rollback locks `range_traced` before its empty check** (Astra MUST-FIX 3).
   - Files: `db/proposals/06-traced-ranges.sql` rollback comment: `LOCK TABLE range_traced IN ACCESS EXCLUSIVE MODE;` before `traced_empty`.
   - Verify: run the rollback's first four lines (to the check) on dev under `G` in a transaction ending `ROLLBACK`; it exits 0. Save to `$A/s18-rollback-lock.txt`.
   - Checks: base.
@@ -1265,5 +1265,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 05:17 UTC · Astra code review: REJECT, 9 MUST-FIX; 1–8 accepted as fix steps S16–S23 (S15 unchecked, moved last), 9 rejected (Summary is the last unit); see Decisions. Plan-only; no checks needed.
 - 2026-12-06 05:21 UTC · S16: `range_id_in_one_table()` raises unless `transaction_isolation` is read committed (after the lock), same text in proposal 06 and `db/schema.sql` (`diff` equal); race test adds RR (range_traced) + SERIALIZABLE (iucn) writers, failed first on old function (`$A/s16-db-tests-before.txt`); `CREATE OR REPLACE` on dev, owner `critter_dev`, PUBLIC EXECUTE still false; both DB tests exit 0 (`$A/s16-db-tests-after.txt`); dev default isolation read committed, no writer sets another; doc line each in `DATABASE_SCHEMA.md`, `SHAPEFILE_BEST_PRACTICES.md`. typecheck, lint 0; `npm test` 0 in 64 s.
 - 2026-12-06 05:40 UTC · S17: `load` takes `pg_advisory_xact_lock(id_no)` (the trigger's key, reentrant) before its DELETE. Race (`$A/s17-load-race.txt`, script `$A/s17-load-race.sh`): two concurrent loads of the Cassowary on dev failed first on the old loader (one exit 1, duplicate pkey: both deleted 0 rows); after the fix 3/3 runs both exit 0, second replaces 1 row, 1 row `Extant (resident)`; Cassowary rows deleted after each run, `range_traced` 0 rows. Typecheck, lint exit 0; `npm test` 247/247 in 63 s.
+- 2026-12-06 05:45 UTC · S18: proposal 06 rollback comment takes `LOCK TABLE range_traced IN ACCESS EXCLUSIVE MODE` before `traced_empty`. Dev (`G`): rollback's BEGIN/SET LOCAL/LOCK/check + ROLLBACK exit 0, `traced_empty` 1, AccessExclusiveLock held at the check (`$A/s18-rollback-lock.txt`). Typecheck, lint 0; `npm test` 247/247 in 64 s. Comment-only SQL change, so no E2E.
 
 ## Summary

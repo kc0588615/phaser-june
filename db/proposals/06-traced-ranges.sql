@@ -362,6 +362,7 @@ COMMIT;
 --   BEGIN;
 --   SET LOCAL statement_timeout = 0;
 --   SET LOCAL lock_timeout = '5s';
+--   LOCK TABLE range_traced IN ACCESS EXCLUSIVE MODE;  -- before the check, so no load can commit a trace between it and DROP
 --   SELECT 1 / (NOT EXISTS (SELECT 1 FROM range_traced))::int AS traced_empty;
 --   DROP MATERIALIZED VIEW clue_match_ranges, clue_match_places;
 --   DROP VIEW range_polygons;
