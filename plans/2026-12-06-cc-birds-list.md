@@ -96,7 +96,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -385,6 +385,35 @@ Loader tests (`tests/birdRef/`, written first, failure modes listed at the top a
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **AVONET mass isn't always that bird's own (D3, D5, D9).** Checked in the xlsx (md5 as D1; temp copy deleted), sheet `AVONET1_BirdLife`:
+   - `Mass.Source` is measured for 9,258 rows (`Dunning` 8,543, `Updated_literature` 670, `Updated_live.sample` 45). The other 1,751 (16%) are `DataFromSplit` 917 (the parent's mass from before a split), `Inferred` 353, `EltonTraits_GenAvg` 293 (genus average), `EltonTraits_Model` 179 and `EltonTraits_Other` 9. `Traits.inferred` names Body Mass on at least 335 rows.
+   - `Mass` is never `NA`, so D5's "mass not null" filters nothing.
+   - D3 drops these columns, and D9 makes AVONET mass the cited tier-2 source of a profile's `size`. A genus average or modelled mass cited as the bird's own breaks "Leave a trait out rather than guess".
+   - Fix: load `mass_source`, `inference` and `traits_inferred`. D5 keeps only the three measured sources. D9 lets `size` cite AVONET only for those. The CSV shows the mass source.
+2. **`ref.ebird_taxonomy` is mapped from wrong facts (D2, D3).** Checked on the API, versions 2021 and 2026:
+   - The CSV has both `TAXON_ORDER`, a sort number ("2.0"), and `ORDER`, the Latin order. "Headers found by name" into a column `taxon_order` stores the sort number as the order that finding 4 and D10 compare.
+   - `EXTINCT` is `true` or blank, never `True`/`False`. As written, live birds load as null and the load throws on the first `true`.
+   - Fix: `taxon_order` ← `ORDER` (ignore `TAXON_ORDER`); `extinct` ← `true` / blank = false; test F covers both.
+
+MISSED:
+1. D5 and D13 set `statement_timeout = 0`. The dev copy is on the Postgres that serves the live game (`scripts/content.ts:158`), and D6 joins about 5,000 points to 5 continent multipolygons plus a nearest search. Set a bound (`content -- ranges` uses 15 min), not 0.
+2. The "Source tiers" table in `docs/CONTENT_SOURCES.md` (lines 13–18) lists every key. Adopted keys go there too, not only under `## Birds`.
+3. The brief names `ref.avonet_ebird` as an example. The design doesn't load it, and nothing needs it: record that under Decisions.
+4. Small facts, no design effect: the crosswalk has 12 rows with one `NA` name (the "Newly described species"), not 3, and one `1BL to many ebird` in lower case. The heading says D1–D14; there are 15.
+
+SHOULD-CONSIDER:
+1. H28: add the 10 alternates' URLs, and give each bird a tracer-risk note in the CSV (small inland range, continent-scale range). The foundations tracer placed 4 of 6 maps, so one alternate per set may not cover refusals. The Summary's "which continents first" needs the same note.
+2. All About Birds covers US and Canada birds only. Make "at least 3 of North America's 6 have an All About Birds capture" a shortlist rule. Otherwise D9's 3-bird rule rejects the brief's named route because of the list's makeup.
+3. D11: the plain order name and glossary line must describe the Red List's group, not eBird's (per finding 4, Caprimulgiformes with swifts and hummingbirds; Struthioniformes with tinamous, cassowaries and rheas). `profileClues` lowercases `ORDER_NAMES` (`profiles.ts:262`), so avoid proper nouns ("New World").
+4. S2: also run `witnessNameProblems` on the existing signs the candidates doc gives each list bird. No bird profile exists yet, so nothing else checks their sentences against the new D11 nouns.
+5. Loader, simpler:
+   - The two sheets hold only `s` and numeric cells, in deflated entries (checked). Read those and throw on any other cell type, rather than build and test `inlineStr`, `str` and `b`.
+   - Insert with the repo's `json_populate_recordset` shape (`scripts/content.ts:33–36`), one statement per table, rather than bind-parameter batches.
+   - Test the guard's decision as a pure function. The refusal run against live then isn't needed. If it's kept, record it under Decisions, because the Definition of done says every database command uses the dev-copy guard.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -406,5 +435,6 @@ Loader tests (`tests/birdRef/`, written first, failure modes listed at the top a
 
 - 2026-12-06 07:35 UTC · Baseline: typecheck, lint exit 0; `npm test` 248/248 (64.7 s); bot exit 0 (`balance-before.txt`); E2E 1566/1566 (`e2e-baseline/`). Dev copy has no `ref`; 5 continents open.
 - 2026-12-06 08:10 UTC · Architecture: `architect` wrote findings (no clean BirdLife↔eBird join; crosswalk xlsx-only; size 74.5% tiny; no bird names in game) and target design D1–D14 (xlsx/CSV readers on Node built-ins, `scripts/bird-ref.ts` drop+rebuild `ref` with in-transaction db/role guard, centroid-in-outline continents, names before signs). Plan-only change; no DB writes.
+- 2026-12-06 08:25 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (AVONET mass source filter; eBird ORDER/EXTINCT mapping), 4 missed, 5 should-consider; reviewer checked xlsx/CSV facts in a temp dir. Plan-only change.
 
 ## Summary
