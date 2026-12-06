@@ -222,5 +222,20 @@
     "credit": "George Harrison, U.S. Fish and Wildlife Service",
     "license": "Public domain",
     "page": "https://commons.wikimedia.org/wiki/File:Meleagris_ocellata1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "GTM",
+        "name": "Guatemala"
+      },
+      {
+        "code": "MEX",
+        "name": "Mexico"
+      }
+    ]
   }
 }

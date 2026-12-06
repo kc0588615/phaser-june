@@ -228,5 +228,16 @@
     "credit": "Walter Siegmund",
     "license": "CC BY 2.5",
     "page": "https://commons.wikimedia.org/wiki/File:Pica_nuttalli_08036.JPG"
+  },
+  "range": {
+    "realms": [
+      "realm:nearctic"
+    ],
+    "countries": [
+      {
+        "code": "USA",
+        "name": "United States of America"
+      }
+    ]
   }
 }

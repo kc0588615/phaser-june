@@ -207,5 +207,36 @@
     "credit": "Just chaos",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Amazona_auropalliata_-upper_body-8.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "CRI",
+        "name": "Costa Rica"
+      },
+      {
+        "code": "SLV",
+        "name": "El Salvador"
+      },
+      {
+        "code": "GTM",
+        "name": "Guatemala"
+      },
+      {
+        "code": "HND",
+        "name": "Honduras"
+      },
+      {
+        "code": "MEX",
+        "name": "Mexico"
+      },
+      {
+        "code": "NIC",
+        "name": "Nicaragua"
+      }
+    ]
   }
 }

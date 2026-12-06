@@ -225,5 +225,20 @@
     "credit": "Alan D. Wilson",
     "license": "CC BY-SA 2.5",
     "page": "https://commons.wikimedia.org/wiki/File:Callipepla_gambelii_male.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:nearctic"
+    ],
+    "countries": [
+      {
+        "code": "MEX",
+        "name": "Mexico"
+      },
+      {
+        "code": "USA",
+        "name": "United States of America"
+      }
+    ]
   }
 }
