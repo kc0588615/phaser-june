@@ -6,6 +6,10 @@ This doc names the birds and gives the reasoning. The full table (`birds-candida
 
 Taxonomy codes and names marked eBird come from the [eBird](https://ebird.org) taxonomy API (eBird.org, Cornell Lab of Ornithology), used under its non-commercial terms.
 
+**Data credits.**
+- BirdLife checklist (names, SIS IDs, Red List category, migratory status): BirdLife International (2026) Data downloaded from https://datazone.birdlife.org on 05/12/2026 (the DataZone checklist file of that date). Used privately under BirdLife's data terms; no rows are reproduced here.
+- AVONET (mass, habitat, range and centroid used to build the pool): Tobias, J.A. et al. (2022) AVONET: morphological, ecological and geographical data for all birds. *Ecology Letters* 25(3): 581–597. https://doi.org/10.1111/ele.13898. Used privately to choose birds; no values are reproduced here.
+
 ## Method
 
 1. **Pool** (`docs/research/birds-candidates.sql`, read-only, on the dev copy's `ref` schema; `scripts/bird-ref.ts` loads it, `docs/DATABASE_ACCESS.md` says how). A bird is in the pool when:
@@ -194,7 +198,7 @@ Splits (dealer check, continent round):
 Splits (dealer check, continent round):
 
 - **Papuan Hornbill**: dealt (with Pesquet's Parrot, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet plants no, young few no, habitat savanna no, region melanesia yes; witness notes: `fruit_eater`, `throat_patch`, `bare_face`.
-- **Pesquet's Parrot**: dealt (with Pesquet's Parrot, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet plants yes, young few no, habitat savanna no, region melanesia yes; witness notes: `fruit_eater`, `bare_face`.
+- **Pesquet's Parrot**: dealt (with Papuan Hornbill, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet plants yes, young few no, habitat savanna no, region melanesia yes; witness notes: `fruit_eater`, `bare_face`.
 - **Raggiana Bird-of-paradise**: dealt (with Pesquet's Parrot, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet mixed yes, habitat savanna no, region australia-nz no, young one yes; witness notes: `fruit_eater`, `throat_patch`.
 - **Palm Cockatoo**: dealt (with Pesquet's Parrot, Raggiana Bird-of-paradise, Malleefowl, Superb Lyrebird): diet plants no, habitat savanna yes, young many no, region australia-nz yes; witness notes: `fruit_eater`, `seed_spreader`, `territorial`.
 
