@@ -1,6 +1,6 @@
 # IUCN range shapefiles
 
-How an animal's range gets from the IUCN Red List shapefiles into the `iucn` table, and what the game builds from it. Learned importing plan 040 batches 1 and 2 (26 animals). Connection routes: `docs/DATABASE_ACCESS.md`. Writing the profile: `docs/CONTENT_SOURCES.md`.
+How an animal's range gets from the IUCN Red List shapefiles into the `iucn` table, and what the game builds from it. Learned importing plan 040 batches 1 and 2 (26 animals). Birds have no shapefiles: their ranges are traced from the Red List's map pictures into `range_traced` ([Bird ranges](#bird-ranges-traced-from-red-list-maps)). Connection routes: `docs/DATABASE_ACCESS.md`. Writing the profile: `docs/CONTENT_SOURCES.md`.
 
 ## The files
 
@@ -18,7 +18,7 @@ npm run iucn -- find ~/data/iucn/shp "Lycaon pictus" "Tapirus bairdii"      # fi
 npm run iucn -- import ~/data/iucn/shp/MAMMALS_TERRESTRIAL_ONLY/MAMMALS_TERRESTRIAL_ONLY.shp "Lycaon pictus"
 ```
 
-`scripts/iucn.ts` reads the `.dbf` table, then only the matching shapes through the `.shx` offsets, and appends them with every IUCN attribute in one transaction (about a second per file). A species already in `iucn` (same `id_no`) is skipped; to replace a range, delete its rows first. It connects through `DATABASE_URL` as is (PgBouncer :6432, TLS), no tunnel needed; `CLUE_USE_TUNNEL=1` takes the WSL agent tunnel to the same database instead (docs/DATABASE_ACCESS.md#wsl-agentraw-tunnel).
+`scripts/iucn.ts` reads the `.dbf` table, then only the matching shapes through the `.shx` offsets, and appends them with every IUCN attribute in one transaction (about a second per file). A species already in `iucn` (same `id_no`) is skipped; to replace a range, delete its rows first. A species with traced rows (`range_traced`) stops the whole import with "id_no … would have range rows in both iucn and range_traced" (the one-source trigger; live: pending H27); delete the traced rows first ([Changing an existing animal](#adding-or-changing-an-animal)). It connects through `DATABASE_URL` as is (PgBouncer :6432, TLS), no tunnel needed; `CLUE_USE_TUNNEL=1` takes the WSL agent tunnel to the same database instead (docs/DATABASE_ACCESS.md#wsl-agentraw-tunnel).
 
 Why not the standard tools: `shp2pgsql` and `ogr2ogr` aren't installed in WSL, and `shp2pgsql` can't filter rows, so it would push a whole group file through the connection. If the owner installs GDAL (`sudo apt install gdal-bin`), `ogr2ogr` can do the same filtered append:
 
@@ -34,6 +34,8 @@ ogr2ogr -append -f PostgreSQL "PG:..." FILE.shp -nln iucn -nlt PROMOTE_TO_MULTI 
 - Many rows per species (disjoint areas, presence and origin codes). Join on `species.iucn_id = iucn.id_no`, never on `ogc_fid`.
 - `presence`: 1 extant, 2 probably extant, 3 possibly extant, 4 possibly extinct, 5 extinct, 6 uncertain. The views and `content -- ranges` use 1 and 2 and fall back to all polygons for any animal with no polygon of presence 1 or 2, so a hellbender's possibly-extinct rows or a tapir's extinct ones stay off its map.
 - Some polygons are invalid (self-intersections). The views wrap them in `ST_MakeValid`; leave the raw rows as imported. Imported areas match the shapefile's `shape_area`.
+- The trigger `iucn_one_source` (live: pending H27) refuses an insert, or an `id_no` change, for an id that has `range_traced` rows. It's a guard on the source table, not an app column: the columns stay IUCN's. `docs/DATABASE_SCHEMA.md#the-one-source-trigger`.
+- The game's readers (`content -- ranges`, both views) and the checks below read `range_polygons`: `iucn` plus `range_traced`, with `iucn`'s column names and a `traced` flag (live: pending H27). `iucn` itself is read only by `iucn -- import`, the one-source trigger, `trace -- measure` (its truth) and step 2b's copy.
 
 ## `id_no` and names
 
@@ -69,7 +71,50 @@ Changing an existing animal:
 - Its text, traits, clues, facts, sources or photo: steps 3, 6, 7, 8 and 9, without the refreshes.
 - The set of animals or a range: a removed profile, a changed `iucnId`, or a new map for the same `iucnId` (`iucn -- import` skips an id already in `iucn`, so the owner deletes its rows after step 1's dump, then imports). That's the new-animal order, with steps 1, 2 and 2b only for a map not yet in `iucn`: `ranges` over every profile, every profile it rewrote committed in the same PR (others' countries can change too), and both refreshes. A refresh alone leaves the committed realm and country clues stale beside the new map. No code checks this: a range changes only through these steps or an `iucnId` edit in a reviewed PR.
 
+- A traced range replaced by real IUCN polygons (IUCN publishes the species' spatial data): the same order, but delete the traced rows first, on live after step 1's dump and on dev in step 2b's load transaction: `DELETE FROM range_traced WHERE id_no = <id>;`. The one-source trigger refuses the import while they're there (live: pending H27). In the same PR, drop the profile's `sources.iucn_range_traced` and its `citations.json` entry: once the rows are gone, `ranges` and `build` refuse a profile that still credits a trace (`tracedRangeProblems`). The reverse, real polygons replaced by a trace, deletes the `iucn` rows first.
+
 A range row with no profile is ignored by `ranges`; one with no `species` row is invisible to the game. When measuring candidates (import several, compare the places they fill, keep the best), delete the unpicked ones from `iucn` afterwards.
+
+## Bird ranges, traced from Red List maps
+
+IUCN's spatial downloads have no birds, so a bird's range is traced from the picture its Red List page offers ("Download distribution map"): `npm run trace` (`scripts/trace-range.ts`, core in `scripts/trace/`) places the map on the globe by fitting its coasts and borders to Natural Earth, keeps the resident legend classes and writes MultiPolygon 4326 GeoJSON. Its rows go into `range_traced`, never `iucn`; `range_polygons` shows both to every reader (live: pending H27: until the owner runs `db/proposals/06-traced-ranges.sql` on live, `load --target phaser_june` and every query below that names `range_traced` or `range_polygons` fail there). It refuses rather than guesses; a refusal is recorded, never hand-edited to pass. Design, thresholds and the accuracy run: `plans/2026-12-05-cc-birds-foundations.md`.
+
+Nothing traced is committed: the PNGs, sidecars, GeoJSON and overlays stay in `/srv/critter-ai/agent-state/data/birds/` (IUCN's terms forbid redistribution, `CONTENT_LICENSE.md`; the repo is public).
+
+```sh
+npm run trace -- legend <png>                                        # ids, Red List URL, swatch colours (no database)
+npm run trace -- trace <png> --out <dir> [--center lon,lat]          # trace (reads Natural Earth, writes nothing)
+npm run trace -- load <geojson> --target phaser_june_dev|phaser_june  # replace that id's range_traced rows
+npm run trace -- measure <geojson> --png <png>                       # a trace against the id's real iucn polygons (tracer testing only)
+```
+
+1. **Owner, browser:** download the map from the species' Red List page (iucnredlist.org answers 403 to the VPS), keep its name, `distribution-map-T<id_no>A<assessment id>.png` (the tracer reads both ids from it), and copy it to the VPS: `scp <png> critter-ai@170.9.239.99:/srv/critter-ai/agent-state/data/birds/iucn-maps/`.
+2. **Agent, Oracle VPS:** trace it.
+   - `npm run trace -- legend <png>` prints the ids and each swatch's colour (and `hatched`).
+   - Write the sidecar `<png base>.json` beside the PNG, reading the legend labels, the citation line and the scale bar off the picture (its text is near-white; the VPS has no OCR, so crop and look):
+     ```json
+     { "legend": [ { "label": "Extant (resident)", "color": "#D48D00" },
+                   { "label": "Possibly Extinct", "color": "#A61919", "hatched": true } ],
+       "citation": "BirdLife International and Handbook of the Birds of the World 2013",
+       "scaleBarKm": 200 }
+     ```
+     One row per swatch, top to bottom, with `legend`'s colour; labels exactly as printed (`VOCABULARY` in `scripts/trace/legend.ts`; a new label refuses until it's added there with its IUCN codes). Unknown keys refuse.
+   - Under the dev-copy guard ([Checks](#checks)): `npm run trace -- trace <png> --out /srv/critter-ai/agent-state/data/birds/traces`. It writes `<base>.geojson`, `<base>.overlay.jpg` and `<base>.report.txt`, or `<base>.refused.txt` and exits 1. Pass `--center lon,lat` only when it refuses `georef: no inset box`: it replaces the inset's red box as the first guess and loosens no check.
+   - Read the overlay: the magenta outline must follow the fill, labels inside the range stay in, and nothing sits on bold label lettering outside it (the Klipspringer's map had five such specks, 1,022 km² in all).
+3. **Agent, Oracle VPS:** load it on the dev copy, under the guard: `npm run trace -- load <dir>/<base>.geojson --target phaser_june_dev`. One transaction: it asserts the database and the role (`critter_dev`), deletes the id's traced rows and inserts one row per kept class, then prints each row's legend, km² and points. Then run the overlap query ([Checks](#checks)) on the id: it reads `range_polygons`, so it now lists the trace's countries. Then the profile:
+   - `iucnId` is the map's `id_no`, and `redList.url` is the map's assessment, `https://www.iucnredlist.org/species/<id_no>/<assessment id>` (the PNG name): `tracedRangeProblems` refuses any other.
+   - `sources.iucn_range_traced` is `<redList.url>#geographic-range`, and its `citations.json` entry is `{ accessed: <the PNG's download date>, cite: <the sidecar's citation, verbatim> }` (`docs/CONTENT_SOURCES.md#citations`).
+   - Then [A new animal](#adding-or-changing-an-animal)'s steps 3–9, skipping 2 and 2b: the loader already put the rows on dev, and the owner loads live (step 4 below). Step 4's `ranges` and step 3's overlap read the trace, and `ranges` also checks every traced profile against `range_traced` (`tracedRangeProblems`). Step 4's Country Occurrence reading matters more here (below).
+4. **Owner, WSL, before the new-animal step 7's build:** load the same file on live. The handoff item gives its VPS path. After step 1's dump and on `main`: `scp critter-ai@170.9.239.99:/srv/critter-ai/agent-state/data/birds/traces/<base>.geojson .`, then `npm run trace -- load <base>.geojson --target phaser_june` (it asserts `phaser_june` as `postgres`). The build refuses a profile that credits a trace with no matching `range_traced` rows, so the load must come first. Then the agent runs the inputs check under both guards ([Checks](#checks)): live and dev must hold byte-equal `range_traced` rows, since both came from the one file.
+
+What the accuracy run (S12, four mammals with real polygons, frozen thresholds) means for traced `country:` clues:
+- A map the tracer places is good enough: area overlap 0.978–0.985 against the real polygons, and the only wrong country was a borderline miss (Djibouti on the Africa map, 25 km² under the 5,000 km² line). At continent scale (~3 km per pixel) expect borderline border countries; small islets under ~12 px are lost.
+- So every traced country still goes through step 4's Country Occurrence reading, and the overlay is read for specks (step 2). A country the trace gives but the assessment doesn't list goes into `notPresent`.
+- It refuses, by design: a map whose coasts Natural Earth and Esri draw too differently (the Southern Tamandua's South America at 2.8 km per pixel), an inland frame with no coast or country border in it (the Ili Pika's Tian Shan), and any map crossing the antimeridian. These are limits, not bugs; such a bird waits for another reference or is left out.
+
+Bird-specific notes:
+- Only resident classes are kept: `Extant (resident)`, `Probably Extant (resident)`, `Extant & Reintroduced (resident)` (presence 1–2, origin 1–2, seasonal 1, as the views keep for `iucn`). A migrant's map, with breeding, non-breeding or passage classes and no resident one, refuses (`legend: no kept class`); the game has no way to show a seasonal range yet. A kept class drawn hatched refuses too.
+- When the map's countries and the Red List page's Country Occurrence list disagree on a traced range (beyond `notPresent`), which wins is the owner's decision, for `cc-birds-list` to put to him before the first bird.
 
 ## Checks
 
@@ -107,10 +152,11 @@ END $$;
 SELECT setval('iucn_ogc_fid_seq', GREATEST((SELECT max(ogc_fid) FROM iucn), (SELECT last_value FROM iucn_ogc_fid_seq)));
 ```
 
-Step 2b, inputs check (under both guards; `diff` the two outputs, which must be identical): every `iucn` row, and the map tables on the columns `ranges` and both views read.
+Step 2b, inputs check (under both guards; `diff` the two outputs, which must be identical): every `iucn` and `range_traced` row, and the map tables on the columns `ranges` and both views read. Also after a traced range's live load ([Bird ranges](#bird-ranges-traced-from-red-list-maps), step 4). Live: pending H27; until then, run it on live without the `range_traced` line, and expect dev's extra line.
 ```sql
 BEGIN TRANSACTION READ ONLY;
 SELECT ogc_fid, id_no::bigint, presence::int, md5(i::text) FROM iucn i ORDER BY ogc_fid;
+SELECT id_no, presence, origin, seasonal, md5(t::text) FROM range_traced t ORDER BY 1, 2, 3, 4;
 SELECT 'natural_earth.countries', count(*), md5(string_agg(h, '' ORDER BY h))
 FROM (SELECT md5(row(adm0_a3, name, continent, ST_AsEWKB(geom))::text) AS h FROM natural_earth.countries) x;
 SELECT 'oneearth.oneearth_bioregion', count(*), md5(string_agg(h, '' ORDER BY h))
@@ -118,9 +164,9 @@ FROM (SELECT md5(row(realm, ST_AsEWKB(wkb_geometry))::text) AS h FROM oneearth.o
 COMMIT;
 ```
 
-Steps 3–4, overlap: the countries an animal's kept range (presence 1–2) overlaps, largest first, the `notPresent` checklist. `./scripts/db -v iucn=<iucnId> -f overlap.sql` (about a second; either database).
+Steps 3–4, overlap: the countries an animal's kept range (presence 1–2) overlaps, largest first, the `notPresent` checklist. It reads `range_polygons`, so a traced range counts once loaded (live: pending H27). `./scripts/db -v iucn=<iucnId> -f overlap.sql` (about a second; either database).
 ```sql
-WITH r AS (SELECT wkb_geometry AS geom, presence FROM iucn WHERE id_no = :iucn),
+WITH r AS (SELECT wkb_geometry AS geom, presence FROM range_polygons WHERE id_no = :iucn),
 k AS (SELECT ST_Union(ST_MakeValid(geom)) AS geom FROM r
       WHERE presence IN (1, 2) OR NOT EXISTS (SELECT 1 FROM r WHERE presence IN (1, 2)))
 SELECT c.adm0_a3, c.name, round(ST_Area(ST_Intersection(ST_MakeValid(c.geom), k.geom)::geography) / 1e6) AS km2
@@ -128,11 +174,16 @@ FROM k JOIN natural_earth.countries c ON ST_Intersects(ST_MakeValid(c.geom), k.g
 ```
 It lists more than `ranges` keeps (a country's parts off its home continent, `FRA` for French Guiana, and small overlaps). Read each against the assessment.
 
+Audit, any time (either database; live: pending H27): no `id_no` has rows in both tables. 0 rows; the one-source trigger keeps it so.
+```sql
+SELECT id_no FROM iucn INTERSECT SELECT id_no FROM range_traced;
+```
+
 After step 8:
 ```sql
--- every species has a range; no leftover ranges
-SELECT s.id, s.common_name FROM species s LEFT JOIN iucn i ON i.id_no = s.iucn_id::numeric WHERE i.ogc_fid IS NULL;
-SELECT DISTINCT i.id_no, i.sci_name FROM iucn i LEFT JOIN species s ON s.iucn_id::numeric = i.id_no WHERE s.id IS NULL;
+-- every species has a range, IUCN's or traced; no leftover ranges (live: pending H27)
+SELECT s.id, s.common_name FROM species s LEFT JOIN range_polygons i ON i.id_no = s.iucn_id::numeric WHERE i.id_no IS NULL;
+SELECT DISTINCT i.id_no, i.traced FROM range_polygons i LEFT JOIN species s ON s.iucn_id::numeric = i.id_no WHERE s.id IS NULL;
 
 -- places per kind, and thin ones (a continent opens at 12 animals, MIN_PLACE_ANIMALS)
 SELECT kind, count(*) AS places, count(*) FILTER (WHERE cardinality(species_ids) <= 2) AS two_or_less,
