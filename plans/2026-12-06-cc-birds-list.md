@@ -763,6 +763,12 @@ Every P1 and P2 step: base checks (the repo is unchanged), and the continent's d
 
 - [x] S22 · **Scope and artifact check.** Run Verification 7–9 on the branch. Delete intermediates: `$A/s*-e2e.txt`, `/tmp/cc-birds-*`, and any raw page left. Checks: base.
 
+- [ ] S23 · **CSV: last record ending in a comma** (Astra code MF1). Test first: add C10 to the CSV tests, `parseCsv('a,b\nc,')` → `[['a','b'],['c','']]`; watch it fail, then fix `scripts/birdRef/csv.ts` (the end-of-file comma branch must also push the row). Checks: base.
+- [ ] S24 · **Loader: expected row counts per input** (Astra code MF2). Write the failure list first (truncated file at a record boundary, extra rows, each eBird version short), then add a pinned expected count per input file (each eBird version separately) to `scripts/bird-ref.ts`, checked after `readTables` and before `connect()`, failing loud with file, expected and actual. Re-run the dev load to prove the real files pass. Checks: base.
+- [ ] S25 · **Pool SQL `<> 'Marine'`** (Astra code MF3, plan D5). Change `docs/research/birds-candidates.sql` from `IS DISTINCT FROM` to `<>`; re-run it read-only on dev; update the pool totals in `docs/research/birds-candidates.md` (3,911 → the new total, per continent) and confirm all 40 list birds remain eligible. Checks: base.
+- [ ] S26 · **Credits and public numbers** (Astra code MF4, MF5; SC1–SC3). `birds-candidates.md`: add the versioned BirdLife checklist acknowledgement and the Tobias et al. 2022 AVONET citation, worded from `$A/licences.md`; replace the duplicate Pesquet's Parrot in the companion list with Papuan Hornbill, as the dealer output has it. Plan Decisions (S12 line): drop the numeric AVONET mass and keep only the band comparison. `CONTENT_SOURCES.md`: fix the *Pica nuttalli* note (the difference is between BirdLife and eBird, not between the eBird versions) and align the mass-source rule with D5 (exclude `EltonTraits_Other`). Checks: base; Verification 7.
+- [ ] S27 · **Dealer result without BirdLife evidence** (Astra code MF6, H30). Copy the drafts and drop every trait, sign and habitat list whose source or route is BirdLife (live or Wayback), keeping countries/anchors; run `B dealer-check` on the copy (write it to `$A/dealer-check-no-birdlife.txt`; never overwrite `birds-draft.json`). In `birds-candidates.md`, mark the 40/40 result conditional on H30 and name the birds that would lose their continent round, as needing Red List replacement evidence. Add the list to H30's **Why** so the owner sees the cost of option (a). Checks: base.
+
 ## Verification
 
 The final full run, after S22 and any steps the code review adds. From the repo root, with `A`, `DATA` and `G` as in Steps.
@@ -899,11 +905,30 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 
 ## Code review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. `scripts/birdRef/csv.ts:44` drops the entire last record when it ends with a comma and no newline. Reproduced with `parseCsv('a,b\nc,')`, which returns only the header. Preserve the row and add this case to the CSV tests.
+2. `scripts/bird-ref.ts:94` only prints row counts. A pinned CSV truncated at a record boundary passes validation and can replace a complete reference table with partial data. Check the expected counts for each input, including each eBird version, before committing the reload.
+3. `docs/research/birds-candidates.sql:73` admits 14 birds with unknown habitat because `IS DISTINCT FROM 'Marine'` accepts `NULL`. Plan D5 requires `<> 'Marine'`. Applying it gives 3,897 eligible birds. Regenerate the pool statistics. All 40 candidates remain eligible.
+4. `docs/research/birds-candidates.md:7` credits only eBird. Add the versioned BirdLife checklist acknowledgement and the Tobias et al. AVONET citation identified in the mission’s licence review before publishing the derived list.
+5. `plans/2026-12-06-cc-birds-list.md:930` publishes a species-specific AVONET mass that D8 reserves for the private CSV. Keep the band comparison and remove the numeric AVONET value from the public plan.
+6. `docs/research/birds-candidates.md:20` omits a material condition on the 40/40 dealer result. The drafts use BirdLife evidence held pending H30. Removing its habitats, traits and signs while retaining all country anchors leaves four picks and one alternate without a continent round. Mark the result conditional and identify the birds needing replacement evidence.
+
+SHOULD-CONSIDER:
+
+- `docs/CONTENT_SOURCES.md:153` — Both eBird versions use *Pica nuttalli*. The spelling difference is between BirdLife and eBird.
+- `docs/CONTENT_SOURCES.md:155` — Align the future mass-source rule with D5. The SQL excludes `EltonTraits_Other`.
+- `docs/research/birds-candidates.md:197` — Replace the duplicate Pesquet’s Parrot in its companion list with Papuan Hornbill, as recorded in the dealer output.
+- `plans/2026-12-06-cc-birds-list.md:973` — Complete the required Summary and retain the final E2E and balance-comparison artifacts before release.
+- Review covered `agent/cc-birds-list` at `68167a87` against cached `origin/main` at `5ae77d43`. The read-only checkout blocked fetch, so remote freshness is unverified.
 
 ## Release
 
 ## Decisions
 
+- 2026-12-06 · Astra code review: all 6 MUST-FIX accepted (S23–S27). SC1–SC3 are factual or doc fixes, so S26 takes them too; SC4 (Summary and final artifacts) is the final Verification's job anyway.
 - 2026-12-06 · Revision: `ref.avonet_ebird` (the brief's example) isn't loaded: nothing in D5–D13 reads AVONET's eBird-taxonomy traits; the crosswalk and the eBird API give the eBird side.
 - 2026-12-06 · Revision: BirdLife factsheets are read statically only (`curl`, RSC payload or a JSON URL in the static text). The brief allowed rendering with headless Chrome; declined because Chrome here runs `--no-sandbox` as a user with sudo and live credentials (Gemini MF2).
 - 2026-12-06 · Revision: the loader's refusal is proven on dev (test G on `refusal()`, plus `--target phaser_june` and unset `DATABASE_URL` runs), not with the live read-only file, so every database command keeps the dev-copy guard (Astra MF5, Fable SC5).
@@ -969,5 +994,6 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 - 2026-12-06 12:50 UTC · S20: tracer: no list bird's PNG in `iucn-maps/` yet (12:37 UTC; only the foundations' 6), so nothing traced and no swap; H28 still waiting. Size bands: `$A/size-bands.sql` (read-only, 15 min, list and pool fed from the mission CSVs via `tools/csv-json.py`, AVONET mass from `ref`) → `$A/size-bands.txt`, plus deduction counts (`tools/s20-carriers.py` on `dealer-check.txt`). List (picks, AVONET): 1 of 10 sets spans 2 bands (AS2), 3 of 10 with 30 g / 500 g edges; 38/75 continent pairs differ (45/75); Oceania's 6 all small. Pool per continent `1 − Σp²`: Africa 0.399, Asia 0.481, North America 0.351, Oceania 0.468, South America 0.317 (0.61–0.73 with the edges); the 78 per place 0.50–0.75. Selection effect: sets were picked to share a band, and the list skews large (12 of 30 picks medium vs 2–5% of the pool), so the pool figure is the fair one. Verdict: no band change (Decisions), no H31. Base: typecheck, lint exit 0; `npm test` 318/318, 65 s. Disk 1.2 GB free.
 - 2026-12-06 12:46 UTC · S21: `$A/birds-candidates.csv` already complete (40 rows × 38 D8 columns; blanks only `alternate_of` on picks, `taxonomy_differs` where none, `signs`/`candidate_signs` where none). `docs/research/birds-candidates.md` (239 lines): method (pool SQL rules, shortlist, anchors, sets, dealer check, signs), 10 sets × 4 birds (BirdLife/eBird names, Latin, SIS ID → Red List URL, eBird code, RL order · family, band, anchor, Commons link, dealt splits; shares written from account diets, no AVONET/BirdLife cells), eBird.org credit, NA All About Birds note (3 picks, minimum met), size-band finding as aggregates, next steps (H28). Tables from `$A/tools/s21-tables.py`. `AGENTS.md`: one Birds line under Where Things Live (candidates doc, `scripts/bird-ref.ts`, `ref`). Base: typecheck, lint exit 0; `npm test` 318/318. V7: `rg` on `ref.` tables lists nothing outside the loader; no csv/xlsx/zip in the diff; mass/trophic/category grep hits are method prose only. Disk 1.2 GB free.
 - 2026-12-06 12:48 UTC · S22: scope and artifact check. V7: nothing outside the loader reads `ref` (rg empty), no csv/xlsx/zip in the diff, candidates-doc hits are method prose only (criteria line, band edges, split table headers). V8: `$A/final-scope.txt` (23 files, +2808/−3); allowlist filter prints nothing. V9: all named artifacts present (candidates 40 rows, dealer 40 PASS 0 FAIL, source-trials/, e2e-baseline/); `final-*`, `ref-load-final.txt`, `e2e-final/` come from the final Verification. H28, H29, H30 in handoff. Deleted `$A/s17-e2e.txt`; no `/tmp/cc-birds-*`, raw pages or repo `e2e-artifacts/` left. Base: typecheck, lint exit 0; `npm test` 318/318 (66 s). Disk 1.2 GB free.
+- 2026-12-06 12:52 UTC · Astra code review (`astra-review --code origin/main`, exit 0): APPROVE_WITH_CHANGES, 6 MUST-FIX (CSV last-record drop, loader row counts, pool `<> 'Marine'`, BirdLife/AVONET credits, AVONET mass in plan, dealer result conditional on H30), 5 SHOULD-CONSIDER. All accepted → S23–S27.
 
 ## Summary
