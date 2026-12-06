@@ -50,6 +50,7 @@ server-session affinity matters.
 | Live app (container) | critter_app → db:5432 (deploy/app.env) | No |
 | Dev server, e2e, npm run content/iucn | DATABASE_URL → port 6432 | No |
 | `npm run trace` (bird ranges: `legend` uses no database; `trace` and `measure` read only; `load --target phaser_june_dev\|phaser_june` writes `range_traced`, after asserting the database and role, `critter_dev` or `postgres`) | DATABASE_URL → port 6432 | No |
+| Bird reference data (`ref`, dev copy only): `scripts/bird-ref.ts load` rebuilds its four tables, after refusing anything but `phaser_june_dev` as `critter_dev` ([Reference data](#reference-data-ref)) | dev-copy DATABASE_URL → port 6432 | No |
 | Human `psql`, PgBouncer-compatible SQL | `./scripts/db` → port 6432 | No |
 | Codex/other WSL agents | `127.0.0.1:55432` → raw PostgreSQL | Yes |
 | Session-bound SQL, raw imports, recovery | `127.0.0.1:55432` → raw PostgreSQL | Yes |
@@ -250,6 +251,29 @@ The role's login was set 2026-10-18. Its password is in the Oracle VPS's
 (rotate: `\password critter_dev`, then update both). The live app connects as
 `critter_app` straight to the db container, not through PgBouncer (seen
 2026-10-18 from its client address), so a PgBouncer restart doesn't touch it.
+
+#### Reference data (`ref`)
+
+Schema `ref` on the dev copy holds bird reference data for choosing birds and
+drafting profiles (plan `plans/2026-12-06-cc-birds-list.md`): `birdlife_checklist`
+(BirdLife's Data Zone checklist), `avonet_birdlife` and `avonet_crosswalk` (AVONET's
+traits and its BirdLife-to-eBird crosswalk), and `ebird_taxonomy` (eBird's 2021 and
+2026 species lists). Each table's comment names its file and terms. The app, the
+content build and the tests never read it, and it exists only on `phaser_june_dev`.
+The files stay outside git in the Oracle VPS's `/srv/critter-ai/agent-state/data/birds/`
+(their terms forbid redistribution); `scripts/bird-ref.ts` names them.
+
+A refresh (Runbook step 1) wipes it: reload it after step 2. Reload, from the repo
+on the Oracle box, with the copy's settings exported (it refuses without them or
+with another `--target`, and inside its transaction unless it is connected to
+`phaser_june_dev` as `critter_dev`). Each run drops and rebuilds only its four
+tables, in one transaction, and prints one count per table:
+
+```bash
+( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy || exit 1; set +a
+  [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_dev/phaser_june_dev ] || exit 1
+  node scripts/run-typescript.mjs scripts/bird-ref.ts load /srv/critter-ai/agent-state/data/birds --target phaser_june_dev )
+```
 
 ### Runbook
 

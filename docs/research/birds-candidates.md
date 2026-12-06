@@ -1,0 +1,244 @@
+# Bird candidates (2026-12-06)
+
+Mission `cc-birds-list` (plan `plans/2026-12-06-cc-birds-list.md`). The first birds for Critter Connect: 6 resident birds for each continent the game opens (Africa, Asia, North America, South America, Oceania), in two look-alike sets of 3, plus one alternate per set. Later missions profile, trace and add one continent each. Source rules for birds: `docs/CONTENT_SOURCES.md#birds`.
+
+This doc names the birds and gives the reasoning. The full table (`birds-candidates.csv`: masses, diet and lifestyle hints, Red List categories, accounts, countries, tracer risks, sign quotes) stays in the mission folder on the agents' server, `/srv/critter-ai/agent-state/missions/cc-birds-list/`, because BirdLife and AVONET values may not be redistributed (`CONTENT_LICENSE.md`).
+
+Taxonomy codes and names marked eBird come from the [eBird](https://ebird.org) taxonomy API (eBird.org, Cornell Lab of Ornithology), used under its non-commercial terms.
+
+**Data credits.**
+- BirdLife checklist (names, SIS IDs, Red List category, migratory status): BirdLife International (2026) Data downloaded from https://datazone.birdlife.org on 05/12/2026 (the DataZone checklist file of that date). Used privately under BirdLife's data terms; no rows are reproduced here.
+- AVONET (mass, habitat, range and centroid used to build the pool): Tobias, J.A. et al. (2022) AVONET: morphological, ecological and geographical data for all birds. *Ecology Letters* 25(3): 581–597. https://doi.org/10.1111/ele.13898. Used privately to choose birds; no values are reproduced here.
+
+## Method
+
+1. **Pool** (`docs/research/birds-candidates.sql`, read-only, on the dev copy's `ref` schema; `scripts/bird-ref.ts` loads it, `docs/DATABASE_ACCESS.md` says how). A bird is in the pool when:
+   - BirdLife, AVONET and the BirdLife↔eBird crosswalk join one to one (match type exactly `1BL to 1eBird`), the eBird code and scientific name are the same in the 2021 and 2026 taxonomies, and the genus hasn't been split or lumped since AVONET;
+   - it's resident (BirdLife `Not a migrant` and AVONET migration 1), not a seabird, its AVONET habitat known and not marine, not EX, EW, DD or possibly extinct;
+   - its AVONET mass is measured, not inferred, and its range centroid is known.
+
+   Its continent is the game outline (`clue_match_places`) holding the centroid, else the nearest within 2°. 3,897 birds passed: South America 1,450, Africa 804, Asia 632, Oceania 499, North America 473, none 39.
+2. **Shortlist** about 15 per continent, across 4 or more orders, preferring a range of 10,000–3,000,000 km² (the foundations tracer refused a continent-scale map) and a centroid in an anchor country. Each was checked for a free account (Wikipedia with references, ADW, All About Birds via Wayback, the Red List and BirdLife pages), a Commons photo (PD, CC0, CC BY or CC BY-SA; the thumbnail looked at to confirm a live bird of the species), and its Country Occurrence (extant, native, resident). Birds with thin accounts were dropped.
+3. **Anchor:** each bird must live, in its core range, in a country already held by 2 or more of the 78 animals on its continent, so it plays in that continent's rounds. All 40 have one; no linked pairs were needed.
+4. **Sets:** 3 birds sharing a size band or a diet, split by one or two question traits stated in their accounts, or by a sign. Per continent: 3 or more Red List orders among the 6 picks, at most 2 of one family.
+5. **Dealer check:** each bird was drafted as a synthetic profile (only what its accounts state) and dealt by the game's own `pickSuspectSet`, `dealClues` and `witnessNotes`, on its continent and in world play, with the alternate standing in for its pick. All 40 deal a set on their continent, **conditional on handoff H30**: the drafts use BirdLife factsheets (live and Wayback), which BirdLife asks AI agents not to read. With every BirdLife-sourced trait, sign and habitat list removed and the country anchors kept (30 habitat lists, 27 traits, 16 signs), 35 of 40 still deal; 5 lose their continent round and need Red List replacement evidence, chiefly the habitat classification: Great Curassow, Sage Grouse (alternate), Northern Screamer, Salvin's Curassow and Tasmanian Native-hen. The dealer fills a round relatives-first, so a bird is dealt with the other list birds and some of the 78, not only its own set; the splits below are what the dealt decks and notes actually were.
+6. **Signs:** 4 bird signs were added for these sets (`feather_crest`, `bare_face`, `breast_band`, `casque`); `docs/CONTENT_SOURCES.md#birds` lists them, the reused ones and the ones turned down.
+
+**Columns below.** Bird: the BirdLife name, with the eBird name where it differs. SIS ID: the Red List id (the profile's `iucnId`), linked to the latest assessment. Order and family: the Red List's; most come from the 2018 old site, so confirm them at profiling. AVONET and eBird differ on a few: Pesquet's Parrot is Psittaculidae at eBird; the cassowaries, frogmouths and potoos (not picked) have their own orders there. Band: the game's size band from the pool's mass; a profile's `size` comes only from a tier 1–2 account's stated mass. Anchor: the anchor country code(s). Splits: the dealt deck questions (trait, value, the bird's answer) and the signs dealt as witness notes.
+
+North America: 3 of its 6 picks (California Condor, Gambel's Quail, Yellow-billed Magpie) and the Sage Grouse alternate have an All About Birds capture, so the brief's minimum of 3 is met.
+
+## Sets
+
+### Africa
+
+#### AF1
+
+**Shares:** Big savanna birds in the medium band. By their accounts the bustard and the crane eat a mixed diet and the ground-hornbill insects; the dealt diet question splits them. Alternate: the Shoebill, medium band, eats meat.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Kori Bustard | *Ardeotis kori* | [22691928](https://www.iucnredlist.org/species/22691928/246077557) | `korbus1` | Otidiformes · Otididae | medium | ZMB | [Ardeotis kori Etosha.JPG](https://commons.wikimedia.org/wiki/File:Ardeotis_kori_Etosha.JPG) |
+| pick | Grey Crowned Crane (eBird: Gray Crowned-Crane) | *Balearica regulorum* | [22692046](https://www.iucnredlist.org/species/22692046/240198049) | `grccra1` | Gruiformes · Gruidae | medium | ZMB | [Balearica regulorum 1 Luc Viatour.jpg](https://commons.wikimedia.org/wiki/File:Balearica_regulorum_1_Luc_Viatour.jpg) |
+| pick | Southern Ground-hornbill (eBird: Southern Ground-Hornbill) | *Bucorvus leadbeateri* | [22682638](https://www.iucnredlist.org/species/22682638/266675349) | `soghor1` | Bucerotiformes · Bucerotidae | medium | ZMB | [Bucorvus leadbeateri toss.jpg](https://commons.wikimedia.org/wiki/File:Bucorvus_leadbeateri_toss.jpg) |
+| alternate for Kori Bustard | Shoebill | *Balaeniceps rex* | [22697583](https://www.iucnredlist.org/species/22697583/133840708) | `shoebi1` | Pelecaniformes · Balaenicipitidae | medium | UGA | [Balaeniceps rex 1 (zoo Zurich).jpg](https://commons.wikimedia.org/wiki/File:Balaeniceps_rex_1_(zoo_Zurich).jpg) |
+
+Splits (dealer check, continent round):
+
+- **Kori Bustard**: dealt: diet insects no (mixed), young few no (one), region east-africa yes, habitat shrubland yes; witness notes: `feeds_on_ground`, `loud_calls`, `feather_crest`.
+- **Grey Crowned Crane**: dealt: habitat forest yes, shrubland no, young few yes, region north-africa no; witness notes: `throat_patch`, `face_markings`, `territorial`, `feather_crest`, `bare_face`.
+- **Southern Ground-hornbill**: dealt: diet insects yes, young few no (one), region east-africa yes, shrubland yes; witness notes: `loud_calls`, `territorial`, `face_markings`, `throat_patch`, `casque`, `bare_face`.
+- **Shoebill**: dealt: diet insects no (meat), region north-africa yes (SDN), habitat forest no, young few no; witness notes: `territorial`, `feather_crest`.
+
+#### AF2
+
+**Shares:** Insect-eaters in the small band (the roller's diet isn't stated by its accounts yet). Alternate: the Pale Chanting-goshawk, small band, eats meat.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Ground Woodpecker | *Geocolaptes olivaceus* | [22680945](https://www.iucnredlist.org/species/22680945/118945926) | `growoo1` | Piciformes · Picidae | small | ZAF | [Geocolaptes olivaceus -South Africa-8.jpg](https://commons.wikimedia.org/wiki/File:Geocolaptes_olivaceus_-South_Africa-8.jpg) |
+| pick | Southern Yellow-billed Hornbill | *Tockus leucomelas* | [22682384](https://www.iucnredlist.org/species/22682384/263685196) | `sybhor1` | Bucerotiformes · Bucerotidae | small | BWA | [Southern Yellow-Billed Hornbill - Tockus leucomelas..jpg](https://commons.wikimedia.org/wiki/File:Southern_Yellow-Billed_Hornbill_-_Tockus_leucomelas..jpg) |
+| pick | Cuckoo Roller (eBird: Cuckoo-roller) | *Leptosomus discolor* | [22682975](https://www.iucnredlist.org/species/22682975/280901247) | `cuckoo1` | Leptosomiformes · Leptosomidae | small | MDG | [Leptosomusdiscolorcrop.jpg](https://commons.wikimedia.org/wiki/File:Leptosomusdiscolorcrop.jpg) |
+| alternate for Ground Woodpecker | Pale Chanting-goshawk (eBird: Pale Chanting-Goshawk) | *Melierax canorus* | [22695438](https://www.iucnredlist.org/species/22695438/263715652) | `pacgos1` | Accipitriformes · Accipitridae | small | BWA | [Pale Chanting Goshawk .jpg](https://commons.wikimedia.org/wiki/File:Pale_Chanting_Goshawk_.jpg) |
+
+Splits (dealer check, continent round):
+
+- **Ground Woodpecker**: dealt: diet insects yes, region east-africa no (ZAF/SWZ only), habitat shrubland yes, young few yes; witness notes: `loud_calls`.
+- **Southern Yellow-billed Hornbill**: dealt: system freshwater no, habitat forest yes, region central-africa yes, young few yes; witness notes: `feeds_on_ground`, `territorial`, `loud_calls`, `casque`.
+- **Cuckoo Roller**: dealt: system freshwater no, young few yes, region east-africa yes (MDG), habitat shrubland yes; witness notes: `face_markings`.
+- **Pale Chanting-goshawk**: dealt: diet meat yes (only one), habitat shrubland yes, region north-africa no, lifespan long yes; witness notes: `territorial`.
+
+### Asia
+
+#### AS1
+
+**Shares:** Big forest and grassland birds in the medium band; every account gives a mixed diet (plants and animals). Alternate: the Green Peafowl, medium band.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Indian Peafowl | *Pavo cristatus* | [22679435](https://www.iucnredlist.org/species/22679435/154429562) | `compea` | Galliformes · Phasianidae | medium | IND | [Indian peafowl (Pavo cristatus) male.jpg](https://commons.wikimedia.org/wiki/File:Indian_peafowl_(Pavo_cristatus)_male.jpg) |
+| pick | Great Hornbill | *Buceros bicornis* | [22682453](https://www.iucnredlist.org/species/22682453/184603863) | `grehor1` | Bucerotiformes · Bucerotidae | medium | MMR | [Buceros bicornis 5.jpg](https://commons.wikimedia.org/wiki/File:Buceros_bicornis_5.jpg) |
+| pick | Great Indian Bustard | *Ardeotis nigriceps* | [22691932](https://www.iucnredlist.org/species/22691932/134188105) | `indbus1` | Otidiformes · Otididae | medium | IND | [Ardeotis nigriceps -Rajasthan, India-6.jpg](https://commons.wikimedia.org/wiki/File:Ardeotis_nigriceps_-Rajasthan,_India-6.jpg) |
+| alternate for Indian Peafowl | Green Peafowl | *Pavo muticus* | [22679440](https://www.iucnredlist.org/species/22679440/131749282) | `grepea1` | Galliformes · Phasianidae | medium | THA | [Green Peafowl - Baluran NP - East Java MG 7995 (29726908551).jpg](https://commons.wikimedia.org/wiki/File:Green_Peafowl_-_Baluran_NP_-_East_Java_MG_7995_(29726908551).jpg) |
+
+Splits (dealer check, continent round):
+
+- **Indian Peafowl**: dealt (with Big-headed Turtle): covering feathers yes, diet insects no (mixed), habitat forest yes, young few yes; witness notes: `feather_crest`, `bare_face`.
+- **Great Hornbill**: dealt (with Golden Snub-nosed Monkey): covering feathers yes, diet insects no (mixed), habitat forest yes, young few no (one); witness notes: `fruit_eater`, `seed_spreader`, `often_in_trees`.
+- **Great Indian Bustard**: dealt (with Big-headed Turtle): covering feathers yes, diet insects no (mixed), habitat forest no (grassland only), region east-asia no (IND only); witness notes: `breast_band`.
+- **Green Peafowl**: dealt (with Big-headed Turtle): covering feathers yes, habitat forest yes, habitat grassland yes, region east-asia yes; witness notes: `loud_calls`, `feather_crest`.
+
+#### AS2
+
+**Shares:** Insect-eaters of South and South-east Asian forest: trogon and bee-eater in the tiny band, malkoha small (its accounts add plants). Alternate: the Great Slaty Woodpecker, small band, insects.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Red-headed Trogon | *Harpactes erythrocephalus* | [22682854](https://www.iucnredlist.org/species/22682854/263971309) | `rehtro1` | Trogoniformes · Trogonidae | tiny | VNM | [Harpactes erythrocephalus - Khao Yai.jpg](https://commons.wikimedia.org/wiki/File:Harpactes_erythrocephalus_-_Khao_Yai.jpg) |
+| pick | Blue-bearded Bee-eater | *Nyctyornis athertoni* | [22683664](https://www.iucnredlist.org/species/22683664/264032074) | `bbbeat1` | Coraciiformes · Meropidae | tiny | MMR | [Nyctyornis athertoni - Khao Yai.jpg](https://commons.wikimedia.org/wiki/File:Nyctyornis_athertoni_-_Khao_Yai.jpg) |
+| pick | Sirkeer Malkoha | *Taccocua leschenaultii* | [22684104](https://www.iucnredlist.org/species/22684104/282308914) | `sirmal1` | Cuculiformes · Cuculidae | small | IND | [Sirkeer Malkoha by Tisha Mukherjee 01.jpg](https://commons.wikimedia.org/wiki/File:Sirkeer_Malkoha_by_Tisha_Mukherjee_01.jpg) |
+| alternate for Red-headed Trogon | Great Slaty Woodpecker | *Mulleripicus pulverulentus* | [22681585](https://www.iucnredlist.org/species/22681585/241500854) | `grswoo1` | Piciformes · Picidae | small | KHM | [Great Slaty Woodpecker Kaladhungi Nainital Uttarakhand India 07.10.2014.jpg](https://commons.wikimedia.org/wiki/File:Great_Slaty_Woodpecker_Kaladhungi_Nainital_Uttarakhand_India_07.10.2014.jpg) |
+
+Splits (dealer check, continent round):
+
+- **Red-headed Trogon**: dealt (with Wallace's Flying Frog): covering feathers yes, diet insects yes, habitat forest yes, region east-asia yes; witness notes: `breast_band`, `bare_face`.
+- **Blue-bearded Bee-eater**: dealt (with Wallace's Flying Frog): covering feathers yes, diet insects yes, habitat shrubland no, region east-asia yes; no witness note dealt.
+- **Sirkeer Malkoha**: dealt (with Big-headed Turtle): covering feathers yes, diet insects no (mixed), habitat forest yes, region east-asia no (south Asia only); witness notes: `bare_face`, `white_tail_tip`.
+- **Great Slaty Woodpecker**: dealt (all birds): diet insects yes, habitat savanna yes (only one), region east-asia yes, young few yes; witness notes: `often_in_trees`.
+
+### North America
+
+#### NA1
+
+**Shares:** Big birds in the medium band. Turkey and curassow eat a mixed diet; the condor eats meat, which the dealt diet question splits. Alternate: the Sage Grouse, medium by its ADW mass but small by the pool's mass (confirm at profiling).
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | California Condor | *Gymnogyps californianus* | [22697636](https://www.iucnredlist.org/species/22697636/181151405) | `calcon` | Cathartiformes · Cathartidae | medium | USA | [California-Condor3-Szmurlo edit.jpg](https://commons.wikimedia.org/wiki/File:California-Condor3-Szmurlo_edit.jpg) |
+| pick | Ocellated Turkey | *Meleagris ocellata* | [22679529](https://www.iucnredlist.org/species/22679529/178204994) | `ocetur1` | Galliformes · Phasianidae | medium | MEX | [Meleagris ocellata1.jpg](https://commons.wikimedia.org/wiki/File:Meleagris_ocellata1.jpg) |
+| pick | Great Curassow | *Crax rubra* | [22678521](https://www.iucnredlist.org/species/22678521/178001922) | `grecur1` | Galliformes · Cracidae | medium | HND | [Crax rubra (Great Curassow) - male.jpg](https://commons.wikimedia.org/wiki/File:Crax_rubra_(Great_Curassow)_-_male.jpg) |
+| alternate for California Condor | Sage Grouse (eBird: Greater Sage-Grouse) | *Centrocercus urophasianus* | [22679503](https://www.iucnredlist.org/species/22679503/277362011) | `saggro` | Galliformes · Phasianidae | small | USA | [Centrocercus urophasianus Bighorn National Forest.jpg](https://commons.wikimedia.org/wiki/File:Centrocercus_urophasianus_Bighorn_National_Forest.jpg) |
+
+Splits (dealer check, continent round):
+
+- **California Condor**: dealt (with turkey, curassow, magpie, amazon): diet meat yes, diet plants no, habitat savanna yes, region usa-canada yes; witness notes: `territorial`, `bare_face`.
+- **Ocellated Turkey**: dealt (with condor, curassow, quail, magpie): diet meat no, habitat grassland yes, region usa-canada no, young many yes; witness notes: `feeds_on_ground`, `forest_floor`, `face_markings`, `bare_face`.
+- **Great Curassow**: dealt (with condor, turkey, quail, magpie): diet meat no, habitat grassland no, region usa-canada no, young many no; witness notes: `feeds_on_ground`, `forest_floor`, `feather_crest`.
+- **Sage Grouse**: dealt as condor's alternate (with turkey, curassow, quail, magpie): habitat desert no, habitat forest no, region usa-canada yes, young one no; witness notes: `face_markings`.
+
+#### NA2
+
+**Shares:** Small band. Quail and magpie eat a mixed diet, the amazon plants. Alternate: the Keel-billed Toucan, small band, mixed diet.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Gambel's Quail | *Callipepla gambelii* | [22679609](https://www.iucnredlist.org/species/22679609/138721794) | `gamqua` | Galliformes · Odontophoridae | small | USA | [Callipepla gambelii male.jpg](https://commons.wikimedia.org/wiki/File:Callipepla_gambelii_male.jpg) |
+| pick | Yellow-billed Magpie | *Pica nutalli* | [22705874](https://www.iucnredlist.org/species/22705874/179580012) | `yebmag` | Passeriformes · Corvidae | small | USA | [Pica nuttalli 08036.JPG](https://commons.wikimedia.org/wiki/File:Pica_nuttalli_08036.JPG) |
+| pick | Yellow-naped Amazon | *Amazona auropalliata* | [22686342](https://www.iucnredlist.org/species/22686342/118961453) | `yenpar1` | Psittaciformes · Psittacidae | small | HND | [Amazona auropalliata -upper body-8.jpg](https://commons.wikimedia.org/wiki/File:Amazona_auropalliata_-upper_body-8.jpg) |
+| alternate for Yellow-naped Amazon | Keel-billed Toucan | *Ramphastos sulfuratus* | [22682102](https://www.iucnredlist.org/species/22682102/168670038) | `kebtou1` | Piciformes · Ramphastidae | small | HND | [Keel-billed toucan (Ramphastos sulfuratus) - Belize.jpg](https://commons.wikimedia.org/wiki/File:Keel-billed_toucan_(Ramphastos_sulfuratus)_-_Belize.jpg) |
+
+Splits (dealer check, continent round):
+
+- **Gambel's Quail**: dealt (with turkey, curassow, magpie, amazon): diet mixed yes, habitat desert yes, habitat shrubland yes, region central-america yes; witness notes: `feeds_on_ground`, `face_markings`, `feather_crest`.
+- **Yellow-billed Magpie**: dealt (with condor, turkey, curassow, quail): diet meat no, habitat grassland no, region usa-canada yes, young many no; witness notes: `feeds_on_ground`, `bare_face`.
+- **Yellow-naped Amazon**: dealt (with condor, turkey, curassow, quail): diet mixed no (plants), habitat desert no, habitat shrubland yes, region usa-canada no; witness notes: `territorial`, `bare_face`.
+- **Keel-billed Toucan**: dealt as amazon's alternate (with turkey, curassow, quail, magpie): trees yes yes, habitat desert no, young many no, region central-america yes; witness notes: `fruit_eater`, `bare_face`.
+
+### South America
+
+#### SA1
+
+**Shares:** Fruit-eaters in the small band (each holds the `fruit_eater` sign); macaw and cock-of-the-rock have a mixed diet by account, the toucan's is left out. Alternate: the Long-wattled Umbrellabird, small band, fruit-eater.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Hyacinth Macaw | *Anodorhynchus hyacinthinus* | [22685516](https://www.iucnredlist.org/species/22685516/202613596) | `hyamac1` | Psittaciformes · Psittacidae | small | BRA | [Anodorhynchus hyacinthinus -Brazilian Pantanal-8.jpg](https://commons.wikimedia.org/wiki/File:Anodorhynchus_hyacinthinus_-Brazilian_Pantanal-8.jpg) |
+| pick | Andean Cock-of-the-rock | *Rupicola peruvianus* | [22700974](https://www.iucnredlist.org/species/22700974/130267257) | `andcot1` | Passeriformes · Cotingidae | small | PER | [Rupicola peruvianus, Manu, Peru 1.jpg](https://commons.wikimedia.org/wiki/File:Rupicola_peruvianus,_Manu,_Peru_1.jpg) |
+| pick | Grey-breasted Mountain-toucan (eBird: Gray-breasted Mountain-Toucan) | *Andigena hypoglauca* | [22682055](https://www.iucnredlist.org/species/22682055/221678095) | `gybmot1` | Piciformes · Ramphastidae | small | ECU, PER | [Gray-breasted Mountain-Toucan (Andigena hypoglauca).jpg](https://commons.wikimedia.org/wiki/File:Gray-breasted_Mountain-Toucan_(Andigena_hypoglauca).jpg) |
+| alternate for Hyacinth Macaw | Long-wattled Umbrellabird | *Cephalopterus penduliger* | [22700936](https://www.iucnredlist.org/species/22700936/222825005) | `lowumb1` | Passeriformes · Cotingidae | small | ECU | [Long-wattled Umbrellabird - South Ecuador S4E8115 (16213159194).jpg](https://commons.wikimedia.org/wiki/File:Long-wattled_Umbrellabird_-_South_Ecuador_S4E8115_(16213159194).jpg) |
+
+Splits (dealer check, continent round):
+
+- **Hyacinth Macaw**: dealt (with Floreana Giant Tortoise, Andean Cock-of-the-rock, Giant Coot, Salvin's Curassow): covering feathers yes, system freshwater no, habitat grassland yes, habitat wetlands no; witness notes: `fruit_eater`, `seed_spreader`, `feeds_on_ground`.
+- **Andean Cock-of-the-rock**: dealt (with Andean Bear, Hyacinth Macaw, Giant Coot, Salvin's Curassow): covering feathers yes, young few no, habitat savanna no, habitat wetlands yes; witness notes: `fruit_eater`, `seed_spreader`, `feather_crest`.
+- **Grey-breasted Mountain-toucan**: dealt (with Suriname Toad, Hyacinth Macaw, Andean Cock-of-the-rock, Northern Screamer): covering feathers yes, system freshwater no, habitat grassland no, habitat wetlands no; witness notes: `fruit_eater`, `seed_spreader`, `bare_face`.
+- **Long-wattled Umbrellabird**: dealt (with Floreana Giant Tortoise, Andean Bear, Andean Cock-of-the-rock, Giant Coot): covering feathers yes, birth eggs yes, system freshwater no, habitat wetlands no; witness notes: `fruit_eater`, `feather_crest`.
+
+#### SA2
+
+**Shares:** The medium band by the pool's mass (no tier 1-2 mass yet, so the profiles carry no `size`), and plant-leaning diets: the screamer eats plants, the curassow a mixed diet, the coot's is left out. Alternate: the Andean Guan, small band.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Northern Screamer | *Chauna chavaria* | [22679726](https://www.iucnredlist.org/species/22679726/222706866) | `norscr1` | Anseriformes · Anhimidae | medium | COL | [Northern Screamer (Chauna chavaria) (8079739033).jpg](https://commons.wikimedia.org/wiki/File:Northern_Screamer_(Chauna_chavaria)_(8079739033).jpg) |
+| pick | Giant Coot | *Fulica gigantea* | [22692943](https://www.iucnredlist.org/species/22692943/281017403) | `giacoo1` | Gruiformes · Rallidae | medium | BOL, PER | [Fulica gigantea Chile.jpg](https://commons.wikimedia.org/wiki/File:Fulica_gigantea_Chile.jpg) |
+| pick | Salvin's Curassow | *Mitu salvini* | [22678472](https://www.iucnredlist.org/species/22678472/264100361) | `salcur1` | Galliformes · Cracidae | medium | PER | [Mitu salvini 57851272 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Mitu_salvini_57851272_(cropped).jpg) |
+| alternate for Salvin's Curassow | Andean Guan | *Penelope montagnii* | [22678364](https://www.iucnredlist.org/species/22678364/264073050) | `andgua1` | Galliformes · Cracidae | small | ECU, PER | [Penelope montagnii (Pava andina) (24819545215).jpg](https://commons.wikimedia.org/wiki/File:Penelope_montagnii_(Pava_andina)_(24819545215).jpg) |
+
+Splits (dealer check, continent round):
+
+- **Northern Screamer**: dealt (with Dyeing Poison Dart Frog, Hyacinth Macaw, Andean Cock-of-the-rock, Grey-breasted Mountain-toucan): covering feathers yes, system freshwater yes, habitat grassland no, habitat wetlands yes; witness notes: `face_markings`, `territorial`, `feather_crest`, `bare_face`.
+- **Giant Coot**: dealt (with Dyeing Poison Dart Frog, Hyacinth Macaw, Andean Cock-of-the-rock, Salvin's Curassow): covering feathers yes, young few yes, habitat grassland no, habitat wetlands yes; witness notes: `territorial`.
+- **Salvin's Curassow**: dealt (with Floreana Giant Tortoise, Hyacinth Macaw, Andean Cock-of-the-rock, Giant Coot): covering feathers yes, system freshwater no, habitat grassland no, habitat wetlands no; witness notes: `fruit_eater`, `feeds_on_ground`, `feather_crest`.
+- **Andean Guan**: dealt (with Suriname Toad, Hyacinth Macaw, Andean Cock-of-the-rock, Northern Screamer): covering feathers yes, young one yes, habitat grassland no, habitat wetlands no; no witness note dealt.
+
+### Oceania
+
+#### OC1
+
+**Shares:** New Guinea forest birds in the small band, all three fruit-eaters (`fruit_eater`): hornbill and bird-of-paradise mixed diets, the parrot plants. Alternate: the Palm Cockatoo, small band, mixed diet.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Papuan Hornbill (eBird: Blyth's Hornbill) | *Rhyticeros plicatus* | [22682544](https://www.iucnredlist.org/species/22682544/184674368) | `blyhor1` | Bucerotiformes · Bucerotidae | small | PNG | [Rhyticeros plicatus.jpg](https://commons.wikimedia.org/wiki/File:Rhyticeros_plicatus.jpg) |
+| pick | Pesquet's Parrot | *Psittrichas fulgidus* | [22685025](https://www.iucnredlist.org/species/22685025/118772050) | `pespar1` | Psittaciformes · Psittacidae | small | PNG | [Psittrichas fulgidus -Jurong BirdPark-6.jpg](https://commons.wikimedia.org/wiki/File:Psittrichas_fulgidus_-Jurong_BirdPark-6.jpg) |
+| pick | Raggiana Bird-of-paradise (eBird: Raggiana Bird-of-Paradise) | *Paradisaea raggiana* | [22706253](https://www.iucnredlist.org/species/22706253/130413724) | `rbopar1` | Passeriformes · Paradisaeidae | small | PNG | [Raggiana Bird-of-Paradise wild 5.jpg](https://commons.wikimedia.org/wiki/File:Raggiana_Bird-of-Paradise_wild_5.jpg) |
+| alternate for Papuan Hornbill | Palm Cockatoo | *Probosciger aterrimus* | [22684723](https://www.iucnredlist.org/species/22684723/221314898) | `palcoc1` | Psittaciformes · Cacatuidae | small | AUS, PNG | [Probosciger aterrimus, Cape York 1.jpg](https://commons.wikimedia.org/wiki/File:Probosciger_aterrimus,_Cape_York_1.jpg) |
+
+Splits (dealer check, continent round):
+
+- **Papuan Hornbill**: dealt (with Pesquet's Parrot, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet plants no, young few no, habitat savanna no, region melanesia yes; witness notes: `fruit_eater`, `throat_patch`, `bare_face`.
+- **Pesquet's Parrot**: dealt (with Papuan Hornbill, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet plants yes, young few no, habitat savanna no, region melanesia yes; witness notes: `fruit_eater`, `bare_face`.
+- **Raggiana Bird-of-paradise**: dealt (with Pesquet's Parrot, Malleefowl, Tasmanian Native-hen, Superb Lyrebird): diet mixed yes, habitat savanna no, region australia-nz no, young one yes; witness notes: `fruit_eater`, `throat_patch`.
+- **Palm Cockatoo**: dealt (with Pesquet's Parrot, Raggiana Bird-of-paradise, Malleefowl, Superb Lyrebird): diet plants no, habitat savanna yes, young many no, region australia-nz yes; witness notes: `fruit_eater`, `seed_spreader`, `territorial`.
+
+#### OC2
+
+**Shares:** Australian ground birds in the small band: Malleefowl and native-hen mixed diets, the lyrebird insects. Alternate: the Plains-wanderer, tiny band.
+
+| Role | Bird | Latin | SIS ID | eBird | Order · family (Red List) | Band | Anchor | Photo |
+|---|---|---|---|---|---|---|---|---|
+| pick | Malleefowl | *Leipoa ocellata* | [22678646](https://www.iucnredlist.org/species/22678646/212766400) | `mallee1` | Galliformes · Megapodiidae | small | AUS | [Leipoa ocellata -Ongerup, Western Australia, Australia-8.jpg](https://commons.wikimedia.org/wiki/File:Leipoa_ocellata_-Ongerup,_Western_Australia,_Australia-8.jpg) |
+| pick | Tasmanian Native-hen (eBird: Tasmanian Nativehen) | *Tribonyx mortierii* | [22692900](https://www.iucnredlist.org/species/22692900/132063003) | `tanhen1` | Gruiformes · Rallidae | small | AUS | [Tribonyx mortierii 1 - Waterworks Reserve.jpg](https://commons.wikimedia.org/wiki/File:Tribonyx_mortierii_1_-_Waterworks_Reserve.jpg) |
+| pick | Superb Lyrebird | *Menura novaehollandiae* | [22703605](https://www.iucnredlist.org/species/22703605/132071218) | `suplyr1` | Passeriformes · Menuridae | small | AUS | [Superb Lyrebird (12947687595).jpg](https://commons.wikimedia.org/wiki/File:Superb_Lyrebird_(12947687595).jpg) |
+| alternate for Malleefowl | Plains-wanderer | *Pedionomus torquatus* | [22693049](https://www.iucnredlist.org/species/22693049/212570062) | `plawan1` | Charadriiformes · Pedionomidae | tiny | AUS | [Pedionomus torquatus, South Australia 1.jpg](https://commons.wikimedia.org/wiki/File:Pedionomus_torquatus,_South_Australia_1.jpg) |
+
+Splits (dealer check, continent round):
+
+- **Malleefowl**: dealt (with Papuan Hornbill, Pesquet's Parrot, Tasmanian Native-hen, Superb Lyrebird): diet plants no, young few no, habitat savanna yes, region melanesia no; witness notes: `throat_patch`, `territorial`.
+- **Tasmanian Native-hen**: dealt (with Papuan Hornbill, Pesquet's Parrot, Malleefowl, Superb Lyrebird): diet plants no, young few yes, habitat savanna no, region melanesia no; witness notes: `territorial`, `feeds_on_ground`.
+- **Superb Lyrebird**: dealt (with Pesquet's Parrot, Raggiana Bird-of-paradise, Malleefowl, Tasmanian Native-hen): diet mixed no, habitat savanna no, region australia-nz yes, young one yes; witness notes: `feeds_on_ground`, `territorial`.
+- **Plains-wanderer**: dealt (with Pig-nosed Turtle, Papuan Hornbill, Tasmanian Native-hen, Superb Lyrebird): covering feathers yes, system freshwater no, habitat grassland yes, region melanesia no; no witness note dealt.
+
+## Size-band finding
+
+Bands: tiny < 100 g, small ≤ 2 kg, medium ≤ 30 kg, large ≤ 300 kg, huge above (`profiles.ts`). Most birds are tiny or small, so the bands split birds about half as often as they split the 78. "Split" below is 1 − Σp², the chance two random animals differ in band; "with 30 g / 500 g edges" adds those two cuts inside tiny and small, for comparison only.
+
+| Continent | Pool birds | Pool split | Pool split with 30 g / 500 g edges | The 78's split |
+|---|---|---|---|---|
+| Africa | 804 | 0.40 | 0.68 | 0.74 |
+| Asia | 632 | 0.48 | 0.73 | 0.69 |
+| North America | 473 | 0.35 | 0.66 | 0.75 |
+| South America | 1,450 | 0.32 | 0.61 | 0.63 |
+| Oceania | 499 | 0.47 | 0.72 | 0.50 |
+
+- **The list:** 12 of the 30 picks are medium, far more than the pool's 1–4%, because sets were picked to share a band. 1 of the 10 sets spans two bands (3 with the 30 g / 500 g edges); 38 of 75 same-continent pairs differ in band (45 with the edges). Oceania's 6 are all small. The pool figure is the fair one.
+- **What carries the deduction:** in the 40 continent rounds the dealer dealt no size question at all (1 in 40 world rounds). The decks asked habitat 52 times, region 30, diet 26, young 25, covering 16, system 8; 14 signs were dealt as witness notes, led by `bare_face` 14, `territorial` 13, `feather_crest` 11 and `fruit_eater` 11.
+- **Size is often unaskable for birds:** the dealer deals only questions every suspect answers, and only 16 of the 40 have an account-stated `size` (AVONET's mass isn't a `size` source).
+- **Verdict: no band change.** New edges would re-band the 78's 18 tiny and small animals and move the game's balance, for a question the dealer doesn't need for these birds. Revisit after the first bird mission's balance-bot run, if its continent's birds are mostly tiny or small.
+
+## Next
+
+- **Range maps:** the owner downloads each list bird's Red List distribution map (handoff H28, all 40 URLs above) into `/srv/critter-ai/agent-state/data/birds/iucn-maps/`. A map the tracer refuses swaps the bird for its set's alternate.
+- **Without BirdLife (H30 option a):** each bird mission takes habitats and countries from the Red List (assessment page or PDF) instead of BirdLife for the 27 birds whose countries and 30 whose habitats came from it, and re-runs the dealer; the 5 birds above don't deal until their habitats are replaced.
+- **Profiling:** each bird mission confirms the Red List order, family and latest assessment on the bird's page, reads every trait from a tier 1–2 account (several of these rest on Wikipedia for now), and runs the dealer and balance bot with the real profiles.
