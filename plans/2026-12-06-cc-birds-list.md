@@ -586,7 +586,7 @@ Every P1 and P2 step: base checks (the repo is unchanged), and the continent's d
   - AVONET's verdict answers two questions. May `ref` hold it for choosing birds (private, never redistributed)? May a profile cite its mass for `size` (D9)? Record both under **Decisions**. If the first answer is no, add a handoff decision item and do only work that doesn't need AVONET.
   - Checks: the md5 and row counts above; `df -h /`; base.
 
-- [ ] S2 · **Loader readers `csv.ts` and `xlsx.ts`, tests first** (D2; C1–C9, X1–X10).
+- [x] S2 · **Loader readers `csv.ts` and `xlsx.ts`, tests first** (D2; C1–C9, X1–X10).
   - Tests first: `tests/birdRef/csv.test.ts` and `tests/birdRef/xlsx.test.ts`. The xlsx test builds its zips in code (`deflateRawSync` + `crc32`), with no fixture files.
   - Then `scripts/birdRef/csv.ts` (`parseCsv`) and `scripts/birdRef/xlsx.ts` (`readSheet`), using Node built-ins only.
   - Real-file smoke test, not committed: `$A/tools/parse-smoke.ts`, run as `B parse-smoke $DATA > $A/parse-smoke.txt`. It prints the row count, column count and header of:
@@ -922,5 +922,6 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 - 2026-12-06 08:30 UTC · Revision: `architect` resolved all 12 MUST-FIX (eBird ORDER/EXTINCT; AVONET measured mass + data licence, no trait citation; residence per pick; dealer check replaces 6×6 matrix; scoped 4-table reload, exported-env guard, refusal on dev; anchor-country rule; BirdLife curl only; sign reuse checks witness/rules), Fable MISSED, most should-consider; 5 Decisions. Plan-only change.
 - 2026-12-06 08:44 UTC · Steps: `planner` wrote S1–S22 (downloads+licences, loader tests-first, ref load on dev, pool SQL, research tools, per-continent shortlists+sets with dealer check, H28/H29 at S15, names, signs, route trials, source docs, tracer+size-band, candidates doc, scope check), Verification, Failure modes, Risks. Plan-only change.
 - 2026-12-06 08:50 UTC · S1: AVONET workbook (md5 1445afdc… ok) and eBird taxonomy 2021/2026 (10,824 / 11,201 species rows, headers incl. ORDER, TAXON_ORDER, EXTINCT, CATEGORY, FAMILY_SCI_NAME) downloaded with READMEs; `$A/licences.md`: AVONET ok in `ref`, not as `size` source (no data licence found); eBird non-commercial + attribute; BirdLife no redistribution + cite. Base: typecheck, lint exit 0; `npm test` 248/248 (65 s). Disk 1.3 GB free.
+- 2026-12-06 09:20 UTC · S2: tests first (`tests/birdRef/csv.test.ts` C1–C9, `xlsx.test.ts` X1–X10, zips built in code by `tests/birdRef/zip.ts`): 33 new tests failed on the stubs, then passed with `scripts/birdRef/csv.ts` + `xlsx.ts` (Node built-ins; xlsx rows padded to sheet width, styled empty `<c/>` cells read as ''). Smoke `$A/parse-smoke.txt`: AVONET1_BirdLife 11,009×37, crosswalk 11,352 (9 cols, G–I blank headers), BirdLife 11,185, eBird 10,824 / 11,201; 1.5 s, 304 MB peak RSS. Base: typecheck, lint exit 0; `npm test` 281/281 (66 s).
 
 ## Summary
