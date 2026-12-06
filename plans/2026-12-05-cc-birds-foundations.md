@@ -116,7 +116,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -545,6 +545,48 @@ It doesn't gate the release.
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Checked 2026-12-06 against the code at `eb0ba406`, the trial plan (`origin/agent/cc-add-animal-trial`) and two of the PNGs (Klipspringer, Echidna). No database was touched, so database facts are the plan's and the docs'.
+
+MUST-FIX:
+1. **The unknown-colour refusal can't fire as specified** (this plan `:271` against `:277`; test T5 `:338`).
+   - Π is built from every pixel that can't be ≥ 50 % of a known class, kept per bin at count ≥ 20. An unknown fill is exactly such pixels, so its bins enter Π.
+   - Step 4 then looks only at pixels "in no class and not in Π", so the fill counts as explained. T5 (green blob, refuse) can't pass.
+   - The brief's rule "an unknown legend colour means refuse" would rest on the legend check alone. That misses colours the legend doesn't list, such as two see-through classes overlapping.
+   - Fix: Π must not be able to absorb a fill. Decide a bin's admission with step 4's own test, before Π is used: a saturated bin outside the water hue whose pixels form an opened component of 400 px or more is a fill, so refuse. Build Π from what is left.
+   - Also state the bin size. "8³" read as 8 bins a channel gives 32-level bins, ±32 to 64 levels after dilation, which loosens membership as well.
+
+MISSED:
+1. **Finding 4 misreads one thing:** `FIXED_QUESTION_TAGS` has a reader, `scripts/balance-044.ts:308-309` (`--deals`, section 6, "Fixed questions never dealt"). It doesn't affect the Definition of done: the baseline is the default mode, which has no section 6. But `--deals` will now list `covering:feathers`; the plan should say that instead of "no reader".
+2. **D1's fallback isn't fail-loud, as it claims.**
+   - `checkProfile` cites only traits, clues and facts (`profiles.ts:329-331`, calls at `:360`, `:367`, `:371`). It never checks generated clues or the keys of `sources`. `checkCitations` skips a key the registry lacks (`:392-393`).
+   - Without the registry row, the first failure is the `source_key` foreign key (`db/schema.sql:64`) inside the owner's live `content -- build`.
+   - So take D1 and drop the fallback. Under D1, add the profile-only rule to `checkProfile`: `sources.iucn_range_traced` equals `redList.url + '#geographic-range'`. `npm test` then catches a wrong page with no database, and `tracedRangeProblems` only compares with the table.
+3. **The basemap isn't a flat canvas.** Both PNGs I opened show relief shading, a green vegetation tint (Congo Basin, New Guinea) and depth bands in the sea. Step 5's "land is light and low-chroma" and step 2's "median land colour" assume flat colours.
+   - `tests/trace/synthetic.ts` must draw the tint, the shading and the depth bands, or the tests pass on a basemap the real maps don't have.
+   - A simpler edge rule: water against any pixel that isn't water, ink or a class.
+4. **The window before Danby's SQL is wider than finding 10.**
+   - Every doc check moved to `range_polygons` or `range_traced` fails on live too, including the step-2b inputs check that runs as `critter_reader` (`SHAPEFILE_BEST_PRACTICES.md:110-118`).
+   - `db/schema.sql` and `DATABASE_SCHEMA.md` will describe objects live doesn't have yet.
+   - The dev-against-live inputs diff differs for as long as the Cassowary is only on dev.
+   - Fix: say all three in the handoff item, mark the docs "live: pending H<n>", and decide the Cassowary (delete it from dev after the proof, or put its file in the handoff).
+
+SHOULD-CONSIDER:
+1. **`load` should name its target.** It's a write through `scripts/connect.ts:7-9`, which falls back to `.env.local` (live in WSL and in the VPS checkout). Take `--target phaser_june_dev|phaser_june`, as the proposals do, and assert it against `current_database()` inside the transaction.
+2. **Make the migration's comparison robust.**
+   - Compare text first. Call `ST_Equals` only on rows whose text differs, on `ST_MakeValid` of both sides, in a block that names the row. `geojson` is rounded to 0.1° (`db/schema.sql:133`), and `ST_Equals` throws on invalid input (the trial's Gemini review, SHOULD 1).
+   - Dev and live can plan the union differently. The handoff should say that a comparison failure changed nothing, and ask for the output back.
+3. **Bound the search and the test time.** One inset pixel is about 95 km, which is about 300 frame pixels on the Echidna map (0.3 km/px). That window × 51 scales × a reference at 1 px spacing is billions of lookups. Subsample the reference to a few thousand points for the grid. Set a budget for the tracer's tests in `npm test`: it takes 21 s today, and nine full-size maps at "under 30 s" each would add minutes to CI.
+4. **The scale bar's latitude is untested.** All five maps centre within about 10° of the equator, so they can't show whether the bar is true at the map's centre or at the equator. At 60° those differ by 2×, outside the ±25 % window and the acceptance rule. Record the fitted-to-bar ratio and the latitude for every map. Ask for the Ili Pika (43°N) as the landlocked map, because it settles this too.
+5. **`measure` compares raw Natural Earth countries;** the game's come from `RANGES_SQL`'s `country_shapes` (Indonesia split into IDN and IDP, France's overseas parts, Russia). Apply the same split, or say in the accuracy table that the Echidna and Pangolin rows are judged on IDN, not IDP.
+
+Sound:
+- **Game code:** additive, and the 78 can't move. None is class Aves, `feathers`, `flightless` or traced; the bot's default output never reads the new tags; `implies: ['class:aves']` works because `class` is an exclusive prefix (`traits.ts:17,23`).
+- **Credit:** D1 is the right route, and D10's separate page key is needed, because one URL holds one `cite`. `rangeCredit` is null for the 78 through both doors: the database door gives the registry URL (`cluePool.ts:18`), which has no `citations.json` entry.
+- **Storage:** the view keeps `iucn`'s types, so the three readers change one word. The trigger is justified, because `iucn -- import` skips only on `iucn` (`scripts/iucn.ts:137`). Build-then-swap (D5) is better than the brief's wording; `REFRESH … CONCURRENTLY` and the later `DROP` are fine in one transaction; the grants and owners are right.
+- **Tracer:** a pure core with `sharp` only in the CLI keeps CI's `npm test` working. One-way truncated chamfer against Natural Earth, three parameters and refusal on every doubt are realistic in TypeScript. D6 (no table for accuracy traces) is stricter than the brief, and correct.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -566,5 +608,6 @@ It doesn't gate the release.
 
 - 2026-12-05 23:10 UTC · Baseline: typecheck, lint, 186/186 unit, balance bot, E2E 1566/1566 all exit 0; dev copy and live both 78 species / 207 iucn rows.
 - 2026-12-05 23:48 UTC · Architecture: architect wrote findings + target design (credit via `iucn_range_traced` source key; `flightless` sign; tracer in `scripts/trace/` w/ sharp, NE edge fit + ICP, refuse <70% pts within 2 px; `range_traced` + `range_polygons` view + id_no trigger; build-then-swap live SQL `db/proposals/06-traced-ranges.sql`). Proposed decisions D1–D10 await reviews (D1 extends Scope to `db/content/sources.json`). Doc-only; no checks needed.
+- 2026-12-06 00:02 UTC · Fable review: APPROVE_WITH_CHANGES; 1 MUST-FIX (unknown-colour refusal absorbed by basemap palette Π; refuse saturated compact bins first, state bin size), 4 MISSED, 5 SHOULD-CONSIDER. Doc-only; no checks needed.
 
 ## Summary
