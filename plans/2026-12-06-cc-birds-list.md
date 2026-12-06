@@ -94,7 +94,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -103,6 +103,23 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `836b82eb` (branch cut from `origin/main` `5ae77d43`), 2026-12-06 ~07:25 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). Worktree `.env.local` is NOT the dev copy, so every DB command uses the brief's guard (dev-copy env file + `current_database() = phaser_june_dev`). Outputs in `A=/srv/critter-ai/agent-state/missions/cc-birds-list/`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 248/248 pass, 64.7 s wall | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts` | exit 0; africa (27, 21 sets) careful 99% / 91% ★★★, asia (17, 15 sets) careful 99% / 82%; byte-identical to foundations' `balance-after.txt` | `balance-before.txt` (final must match byte for byte) |
+| E2E | guard + `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh` | exit 0, 1566/1566 checks, seed 7 | `baseline-e2e.txt`, artifact `e2e-baseline/` |
+
+State (read-only queries):
+- Dev copy `phaser_june_dev` (as `critter_dev`, database owner, has CREATE, so it can create schema `ref`): 78 species, 207 `iucn`, 0 `range_traced`, `clue_match_ranges` 78, `clue_match_places` 5. No `ref` schema yet. Extensions: plpgsql, pg_stat_statements, postgis.
+- Live `phaser_june` (read-only file, `critter_reader`): 78 species, 207 `iucn`; `range_traced` and `range_polygons` already exist (0 traced rows), so H27's schema change looks applied though the item still says `waiting on you`.
+- Continents the game opens (`clue_match_places`): Africa, Asia, North America, Oceania, South America → 5 × 6 = 30 birds.
+- Bird data folder: BirdLife CSV + readme; `iucn-maps/` holds the foundations' 6 PNGs (none are list birds yet). AVONET is not downloaded yet.
+- Disk: 1.6 GB free of 45 GB (97%). Keep artifacts small; E2E runs need ≥1 GB free.
 
 ## Architecture
 
@@ -126,5 +143,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-06 07:35 UTC · Baseline: typecheck, lint exit 0; `npm test` 248/248 (64.7 s); bot exit 0 (`balance-before.txt`); E2E 1566/1566 (`e2e-baseline/`). Dev copy has no `ref`; 5 continents open.
 
 ## Summary
