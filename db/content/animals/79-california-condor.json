@@ -1,0 +1,193 @@
+{
+  "id": 79,
+  "commonName": "California Condor",
+  "scientificName": "Gymnogyps californianus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Cathartiformes",
+    "family": "Cathartidae",
+    "genus": "Gymnogyps"
+  },
+  "iucnId": 22697636,
+  "redList": {
+    "category": "CR",
+    "year": 2020,
+    "trend": "increasing",
+    "url": "https://www.iucnredlist.org/species/22697636/181151405",
+    "notPresent": [
+      {
+        "code": "CAN",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:temperate",
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:temperate"
+  ],
+  "elevation": [
+    450,
+    2000
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "It weighs 9 to 11 kg.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "meat",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "note": "A pair lays a single egg every other year.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It can live 45 years in the wild.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "morphology",
+      "text": "It is black, with white patches under its wings.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A ruff of black feathers rings its neck.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It is so heavy that it often runs downhill or jumps off a cliff edge to take off.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It has no song: it only growls, grunts and hisses at other birds of its kind.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It finds food with its sharp eyes, often by watching other animals gather at a carcass, not by smell.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests in caves and on ledges in cliffs, or in big trees.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "A pair stays together all year, usually for life, and shares the nesting work almost equally.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "conservation",
+      "text": "Its biggest danger is lead from bullets left in the carcasses it eats.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its head and neck are bare, orange-red skin, with almost no feathers.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Circling on rising warm air, it can soar for more than an hour without flapping.",
+      "tags": [
+        "soars"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats dead animals, mostly big ones like deer, cattle, sheep and goats.",
+      "tags": [
+        "scavenger"
+      ],
+      "source": "adw"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the largest land bird in North America, with wings up to 3 m across.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "In 1987 the last six wild ones were caught to be bred in zoos, so for a few years none lived in the wild.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Thanks to birds bred in zoos and set free, 337 were living in the wild again by the end of 2019.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Early in the morning it spreads its wings toward the sun to warm up.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "After eating, it cleans its head and neck by rubbing them on a rock.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet_prey",
+      "text": "It also eats dead sea lions and whales, and swallows bits of bone and shell to get calcium.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "life_description",
+      "text": "Most aren't old enough to breed until they are 6 to 8 years old.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "threat",
+      "text": "Swallowed bits of trash, like glass and wire, are the main known cause of death for its chicks in the nest.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Since 1993, at least 17 have been hurt or killed by electric shocks from power lines.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22697636/181151405",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22697636/181151405#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Gymnogyps_californianus/",
+    "allaboutbirds": "https://www.allaboutbirds.org/guide/California_Condor/lifehistory"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/California-Condor3-Szmurlo_edit.jpg/500px-California-Condor3-Szmurlo_edit.jpg",
+    "credit": "Chuck Szmurlo",
+    "license": "CC BY 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:California-Condor3-Szmurlo_edit.jpg"
+  }
+}
