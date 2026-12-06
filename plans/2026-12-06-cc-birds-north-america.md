@@ -132,7 +132,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -417,6 +417,31 @@ Data flows one way:
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Release 2.1 (F6, W14): the dev snapshot can be overwritten after the build, and then "restore" restores the birds.**
+   - Evidence: `dev-snapshot.sql` rewrites its four CSVs on every run, and `dev-content-before.txt` is a shell redirect of `dev-content-hash.sql` (the trial's scripts; the repointed copies behave the same). Nothing stops a second run.
+   - How it happens: about 30 minutes of E2E follow `content -- build`. If that session is cut off (usage limit, crash), the next one starts the Release unit again at "snapshot". It saves the 86-species state, and the dry run passes against itself. A later failure then "restores" to the built state, so the brief's failure rule (Goal 3) does nothing, with no error. `~/.claude/CLAUDE.md` step 1 only recovers git state.
+   - Fix: make the snapshot write-once (the wrapper refuses if `$A` already holds the snapshot CSVs or the hash file). Before building, check the snapshot holds the pre-build count (78 species). Write each finished sub-step (merged, deployed, snapshot, dry run, built, refreshed, checked, each E2E) to `## Release` or a state file in `$A` before the next starts, so a resumed session continues from there.
+2. **W5–W12 Verification (F4): the allowed-failure list is wrong.**
+   - Evidence: a rangeless bird gives two warnings, `src/clueGame/validatePool.ts:89` "no tagged Range clue" and `:90` "no Range clue or fact (every profile needs one)". Reproduced on a copy of the repo in `/tmp` with one rangeless Aves profile added: `npm test` 323/325, failing only N5 and `content.test.ts`, the latter with both lines. With a `range` added: 324/325, only N5 (so F2 and F4 are otherwise right).
+   - As written ("exactly the `no tagged Range clue` lines … Any other failure is real"), every profile session trips its own rule. Name both lines; the second appears unless the bird has its own clue or fact in the Range colour.
+
+MISSED:
+1. **F8 misreads the condor's map.**
+   - The frame runs about 270 px (roughly 300 km) south of the border at Tijuana, and it has an `Extant (resident)` patch in Baja California: 402 ochre px at page x 1291–1309, y 2128–2161, roughly 600 km².
+   - So expect MEX in the overlap query but under `ranges`' 5,000 km² line: record it as "traced, dropped by the line", not "listed, not traced".
+   - Its legend is `Extant (resident)` plus a hatched `Possibly Extinct` that runs from Vancouver to Baja, not "Extant & Reintroduced". The Sage Grouse's legend is the same pair, and the quail's second row is `Extant & Introduced (resident)`. All three labels are in `VOCABULARY`.
+2. **F11's Limit 1 has no test.** "A factsheet counts only when it shows the PNG's own assessment", but the design doesn't say how a session tells. As far as I know a BirdLife factsheet prints no Red List assessment id (not checked here: no fetch). Define the test, for example: its last-assessment year and category equal the PNG assessment's citation year and category, and a Wayback copy was captured after that assessment was published. Also say whether a same-assessment factsheet counts as "reading the assessment" for the leave-out rule, or only adds to an assessment already read. Without both, the eight sessions will judge differently, and a wrong call breaks the brief's Assessments rule.
+
+SHOULD-CONSIDER:
+1. F10's exception departs from the brief's "if any of it fails, restore". Record it under Decisions, widen it to every end-of-run coverage check (`scripts/e2e.mjs:2176-2192`: "was found and shot", "checked at least once", "a run sees"), and put any miss with its output in H32, so the owner sees it before building live.
+2. W1: P8 in `tests/trace/primitives.test.ts:304-333` already holds the page-size cases (`PAGE.height + 8`) and needs the new `PAGE` shape; add the new failure modes there. One cheap extra template check would refuse a 3408 page of another cause as "unknown layout" instead of at georef: the inset's border rows at `insetOf(page).y − 4` (measured dark at y 2674–2677 on seven 3360 pages and 2722–2725 on the three 3408 pages).
+3. W0: read the BirdLife copies `cc-birds-list` already holds (`source-trials/birdlife*/`) before any new fetch. datazone's robots.txt still names AI agents (`cc-birds-list/licences.md`), so keep new fetches few, and have W15's doc text say the permission is the owner's (H30).
+4. The brief's content review ("a sample of every bird's traits against their cited pages") has no owner in the units. Name it in the code-review unit, and keep the page text extracts in `$A/birds/` until it's done: the 25-word quotes are the author's own transcription.
+5. Before the merge (W16), run one `E2E_PLACE=continent:north-america` round on today's 13 animals. Plain seed 7 plays Africa, the continent with the most animals (`scripts/e2e.mjs:468-470`), so no run before the merge shows which coverage checks North America misses without birds.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -438,5 +463,6 @@ Data flows one way:
 
 - 2026-12-06 18:00 UTC · Baseline: typecheck/lint 0, test 325/325, E2E 1566/1566 (seed 7), bot 4 places + deals + sets recorded; H29/H30 closed; freed 2.4 GB disk (finished missions' node_modules/test-results).
 - 2026-12-06 18:16 UTC · Architecture: architect wrote findings F1–F15 and target design W0–W16; read-only checks (trace legend on 8 PNGs: condor/turkey/curassow refused, page height 3408 layout gap; N5 bird-glossary test will break on first bird; Amazon assessment unreadable, handoff ask first). No code changed.
+- 2026-12-06 18:32 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (release snapshot write-once; rangeless bird gives 2 validatePool warnings), 2 missed, 5 SHOULD-CONSIDER. Plan only.
 
 ## Summary
