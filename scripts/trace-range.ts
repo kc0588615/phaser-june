@@ -9,7 +9,7 @@
 // The sidecar is <png base>.json beside the PNG (plan Goal 2, Sidecar). Outputs go to --out, never the repo:
 // <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt (exit 1) when the tracer refuses.
 // The pure core is scripts/trace/; this file does the I/O, the reference query and the PostGIS finishing.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import type postgres from 'postgres';
@@ -195,6 +195,9 @@ async function trace(png: string, out: string, center: LonLat | undefined): Prom
   const started = Date.now();
   const base = baseOf(png);
   await mkdir(out, { recursive: true });
+  // A run's outputs replace the last run's: a refused retry must not leave an earlier, loadable .geojson.
+  await Promise.all(['geojson', 'overlay.jpg', 'report.txt', 'refused.txt']
+    .map((ext) => rm(path.join(out, `${base}.${ext}`), { force: true })));
   const sql = connect();
   try {
     const id = parseMapFileName(path.basename(png));

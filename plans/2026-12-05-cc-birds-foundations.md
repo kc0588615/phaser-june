@@ -1022,7 +1022,7 @@ SHOULD-CONSIDER:
   - Verify: the five MAPS trace or refuse exactly as `$A/accuracy.md` says (same reasons, km² within 1), under `G`, outputs to a scratch folder; record each map's `total` and the cap.
   - Checks: base, with the test time logged.
 
-- [ ] S21 · **Code review fix 6: `trace` clears the map's old outputs first,** so a refused retry can't leave a loadable `.geojson` (Astra MUST-FIX 6).
+- [x] S21 · **Code review fix 6: `trace` clears the map's old outputs first,** so a refused retry can't leave a loadable `.geojson` (Astra MUST-FIX 6).
   - Files: `scripts/trace-range.ts` `trace`: before tracing, `rm(..., { force: true })` `${base}.geojson`, `.overlay.jpg`, `.report.txt`, `.refused.txt` in `out`.
   - Verify: under `G`, trace the Cassowary into a scratch folder (`.geojson` written), then again into the same folder with `--center 0,0` so it refuses: the folder then holds `.refused.txt` and no `.geojson`. Save the listings to `$A/s21-refusal-clears.txt`.
   - Checks: base.
@@ -1270,5 +1270,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 05:45 UTC · S18: proposal 06 rollback comment takes `LOCK TABLE range_traced IN ACCESS EXCLUSIVE MODE` before `traced_empty`. Dev (`G`): rollback's BEGIN/SET LOCAL/LOCK/check + ROLLBACK exit 0, `traced_empty` 1, AccessExclusiveLock held at the check (`$A/s18-rollback-lock.txt`). Typecheck, lint 0; `npm test` 247/247 in 64 s. Comment-only SQL change, so no E2E.
 - 2026-12-06 05:32 UTC · S19: `content.ts` `build` runs `assertTracedRangesTrue` when `range_traced` exists (`to_regclass`) or a profile credits a trace; `DATABASE_SCHEMA.md:216` updated. Dev (`G`, `$A/s19-build-check.txt`): build with 0 traced rows exit 0; Cassowary loaded + Blanding's `iucnId` → 22678111 (working tree only): build exit 1 "doesn't credit them", species 78 / id 1 iucn 7709 unchanged; profile restored, Cassowary deleted, `range_traced` 0. Typecheck, lint exit 0; `npm test` exit 0 in 64 s; bot identical.
 - 2026-12-06 06:05 UTC · S20: `coarseSearch` refuses `georef: search too large` when cells > `MAX_CELLS` (2 M), before allocating. Test G7 written first: failed on old code with `RangeError: Array buffer allocation failed` (ulimit 3 GB); passes. Five MAPS re-traced under `G` (scratch, deleted): reports identical to `$A/accuracy` bar timing lines, cells 18,411–422,331 (`$A/s20-search-cap.txt`). Typecheck, lint exit 0; `npm test` 248/248 in 65 s (83 s in a first run while another project's E2E loaded the CPUs). No E2E: tracer-only change.
+- 2026-12-06 06:40 UTC · S21: `trace` removes `<base>.geojson/.overlay.jpg/.report.txt/.refused.txt` in `--out` before tracing. Under `G` (`$A/s21-refusal-clears.txt`): before fix, Cassowary trace then `--center 0,0` refusal left the stale `.geojson`; after, the folder holds only `.refused.txt`. Typecheck, lint exit 0; `npm test` exit 0 in 66 s. No E2E: tracer-only change.
 
 ## Summary
