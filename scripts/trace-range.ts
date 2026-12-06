@@ -3,6 +3,9 @@
 //   npm run trace -- trace <png> --out <dir> [--center lon,lat] trace it (reads Natural Earth, writes nothing);
 //                                                               --center overrides the inset's red box as the first guess
 //   npm run trace -- load <geojson> --target phaser_june_dev|phaser_june   replace that id's range_traced rows (D15)
+//   npm run trace -- measure <geojson> --png <png>               a trace against the id's real iucn polygons (Goal 3;
+//                                                               read-only, D6): <base>.measure.txt and .measure.jpg
+//                                                               beside the GeoJSON
 // The sidecar is <png base>.json beside the PNG (plan Goal 2, Sidecar). Outputs go to --out, never the repo:
 // <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt (exit 1) when the tracer refuses.
 // The pure core is scripts/trace/; this file does the I/O, the reference query and the PostGIS finishing.
@@ -11,15 +14,16 @@ import path from 'node:path';
 import sharp from 'sharp';
 import type postgres from 'postgres';
 import { connect, run } from './connect';
+import { COUNTRY_SHAPES_CTE } from './countryShapes';
 import { firstGuess, referenceWindow, traceMap, TraceRefusal, type LonLat, type Metrics, type TraceResult } from './trace/index';
 import { parseMapFileName, parseSidecar, readSwatches, type MapId, type Sidecar } from './trace/legend';
 import { checkTemplate, cropFrame, FRAME } from './trace/template';
-import { mercatorToPixel, toMercator, type Fit } from './trace/mercator';
+import { mercatorToPixel, pixelToMercator, toMercator, type Fit } from './trace/mercator';
 import { parseTraceFile } from './trace/traceFile';
 import type { Rgb } from './trace/raster';
 
 const USAGE = 'Usage: npm run trace -- legend <png> | trace <png> --out <dir> [--center lon,lat]'
-  + ' | load <geojson> --target phaser_june_dev|phaser_june';
+  + ' | load <geojson> --target phaser_june_dev|phaser_june | measure <geojson> --png <png>';
 
 async function decodePng(file: string): Promise<Rgb> {
   const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -161,17 +165,26 @@ function pathData(fit: Fit, lines: LonLat[][]): string {
   return out.join('');
 }
 
-/** The frame with Natural Earth (1 px yellow: the fit check) and the trace's outline (2 px magenta). */
-async function writeOverlay(file: string, frame: Rgb, fit: Fit, reference: LonLat[][], finished: Finished[]): Promise<void> {
+interface OverlayLayer {
+  lines: LonLat[][];
+  color: string;
+  width: number;
+}
+
+/** The frame with lon/lat lines drawn over it through the fit, first layer at the bottom. */
+async function writeOverlay(file: string, frame: Rgb, fit: Fit, layers: OverlayLayer[]): Promise<void> {
   const size = FRAME.size;
-  const outline = finished.flatMap((f) => f.geometry.coordinates.flat());
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">`
-    + `<path d="${pathData(fit, reference)}" fill="none" stroke="#FFFF00" stroke-width="1"/>`
-    + `<path d="${pathData(fit, outline)}" fill="none" stroke="#FF00FF" stroke-width="2"/></svg>`;
+  const paths = layers.map((l) => `<path d="${pathData(fit, l.lines)}" fill="none" stroke="${l.color}" stroke-width="${l.width}"/>`);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${paths.join('')}</svg>`;
   await sharp(Buffer.from(frame.data), { raw: { width: size, height: size, channels: 3 } })
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
     .jpeg({ quality: 85 })
     .toFile(file);
+}
+
+/** Every ring of a GeoJSON Polygon or MultiPolygon. */
+function ringsOf(g: { type: string; coordinates: unknown }): LonLat[][] {
+  return g.type === 'Polygon' ? g.coordinates as LonLat[][] : (g.coordinates as LonLat[][][]).flat();
 }
 
 function runStats(started: number): { elapsedS: number; maxRssMb: number } {
@@ -198,7 +211,11 @@ async function trace(png: string, out: string, center: LonLat | undefined): Prom
     });
     const { frame, reference, result, finished } = done;
     await writeFile(path.join(out, `${base}.geojson`), `${JSON.stringify(featureCollection(id, png, sidecar, result, finished))}\n`);
-    await writeOverlay(path.join(out, `${base}.overlay.jpg`), frame, result.fit, reference, finished);
+    // Natural Earth in 1 px yellow (the fit check), the trace's outline in 2 px magenta.
+    await writeOverlay(path.join(out, `${base}.overlay.jpg`), frame, result.fit, [
+      { lines: reference, color: '#FFFF00', width: 1 },
+      { lines: finished.flatMap((f) => ringsOf(f.geometry)), color: '#FF00FF', width: 2 },
+    ]);
     const areas: Metrics = {};
     finished.forEach((f, i) => {
       areas[`class${i + 1}`] = f.legend;
@@ -262,6 +279,130 @@ async function load(file: string, target: string): Promise<void> {
   }
 }
 
+// ── measure ────────────────────────────────────────────────────────────────────────────────────────────────
+
+// Goal 3, D6, D16. $1 = the trace's geometries (a JSON array, never a table), $2 = id_no, $3–$6 = the frame's
+// envelope in EPSG:3857, $7 = half a pixel in metres. Truth is the doc's kept rule (presence 1–2, else everything),
+// countries are RANGES_SQL's own shapes and overlap line, without the two-animal HAVING.
+const MEASURE_SQL = `
+WITH ${COUNTRY_SHAPES_CTE}, trace AS (
+  SELECT ST_Union(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(e::text), 4326))) AS g FROM json_array_elements($1::text::json) e
+), r AS (SELECT wkb_geometry AS geom, presence FROM iucn WHERE id_no = $2::bigint),
+truth AS (
+  SELECT ST_Union(ST_MakeValid(geom)) AS g FROM r
+  WHERE presence IN (1, 2) OR NOT EXISTS (SELECT 1 FROM r WHERE presence IN (1, 2))
+), frame AS (SELECT ST_Transform(ST_MakeEnvelope($3, $4, $5, $6, 3857), 4326) AS g),
+sides AS (
+  SELECT t.g AS trace, k.g AS truth, f.g AS frame,
+         ST_Area(t.g::geography) AS trace_m2, ST_Area(k.g::geography) AS truth_m2,
+         ST_Area(ST_Intersection(t.g, k.g)::geography) AS both_m2,
+         ST_Area(ST_Difference(k.g, f.g)::geography) AS truth_off_frame_m2
+  FROM trace t, truth k, frame f WHERE k.g IS NOT NULL
+), countries AS (
+  SELECT c.adm0_a3 AS code, c.name,
+         ST_Area(ST_Intersection(c.geom, s.truth)::geography) / 1e6 AS real_km2,
+         ST_Area(ST_Intersection(c.geom, s.trace)::geography) / 1e6 AS trace_km2,
+         LEAST(0.05 * s.truth_m2, 5e9) / 1e6 AS real_line, LEAST(0.05 * s.trace_m2, 5e9) / 1e6 AS trace_line
+  FROM country_shapes c, sides s
+  WHERE ST_Intersects(c.geom, s.truth) OR ST_Intersects(c.geom, s.trace)
+)
+SELECT s.truth_m2 / 1e6 AS real_km2, s.trace_m2 / 1e6 AS trace_km2, s.both_m2 / 1e6 AS both_km2,
+       s.truth_off_frame_m2 / 1e6 AS real_off_frame_km2,
+       ST_AsGeoJSON(ST_Multi(ST_CollectionExtract(ST_Transform(ST_MakeValid(ST_SimplifyPreserveTopology(
+         ST_Transform(ST_Intersection(s.truth, s.frame), 3857), $7::float8)), 4326), 3)), 6) AS truth_view,
+       (SELECT coalesce(json_agg(c ORDER BY greatest(c.real_km2, c.trace_km2) DESC), '[]'::json) FROM countries c) AS countries
+FROM sides s`;
+
+interface CountryOverlap {
+  code: string;
+  name: string;
+  real_km2: number;
+  trace_km2: number;
+  real_line: number;
+  trace_line: number;
+}
+
+interface MeasureRow {
+  real_km2: number;
+  trace_km2: number;
+  both_km2: number;
+  real_off_frame_km2: number;
+  truth_view: string;
+  countries: CountryOverlap[];
+}
+
+/** The fit a trace file was made with (every feature carries the same one). */
+function fitOf(json: { features: Array<{ properties: { fit?: Partial<Fit>; map_file?: unknown } }> }): { fit: Fit; mapFile: string } {
+  const { fit, map_file: mapFile } = json.features[0].properties;
+  if (!fit || ![fit.s, fit.x0, fit.y0].every(Number.isFinite) || typeof mapFile !== 'string') {
+    throw new Error('trace file: no fit or map_file in its first feature.');
+  }
+  return { fit: { s: fit.s!, x0: fit.x0!, y0: fit.y0! }, mapFile };
+}
+
+const km = (v: number): string => String(Math.round(v));
+
+/**
+ * Plan Goal 3: a trace against its id's real iucn polygons. Reads only (D6: the trace is a query parameter in a
+ * READ ONLY transaction, so it can't reach any table) and writes <base>.measure.txt and <base>.measure.jpg (trace
+ * magenta, truth cyan) beside the GeoJSON. A false or missed country is borderline when its larger overlap is
+ * under twice the line of the side that keeps it; the map passes at IoU ≥ 0.90 with every such country borderline.
+ */
+async function measure(file: string, png: string): Promise<void> {
+  const json = JSON.parse(await readFile(file, 'utf8'));
+  const rows = parseTraceFile(json);
+  const { fit, mapFile } = fitOf(json);
+  if (path.basename(png) !== mapFile) throw new Error(`--png must be the traced map ${mapFile} (got ${path.basename(png)}).`);
+  const page = await decodePng(png);
+  checkTemplate(page);
+  const frame = cropFrame(page);
+  const [X0, Y1] = pixelToMercator(fit, 0, 0);
+  const [X1, Y0] = pixelToMercator(fit, FRAME.size, FRAME.size);
+  const geometries = rows.map((r) => JSON.parse(r.geometry) as { type: string; coordinates: unknown });
+  const sql = connect();
+  const m = await sql.begin('read only', async (tx) => {
+    await tx.unsafe('SET LOCAL statement_timeout = 0');
+    const [row] = await tx.unsafe<MeasureRow[]>(MEASURE_SQL, [JSON.stringify(geometries), rows[0].idNo, X0, Y0, X1, Y1, 0.5 / fit.s]);
+    return row;
+  }).finally(() => sql.end());
+  if (!m) throw new Error(`measure: iucn has no polygons for id_no ${rows[0].idNo}.`);
+  const iou = m.both_km2 / (m.real_km2 + m.trace_km2 - m.both_km2);
+  const lines: string[] = [];
+  const kept = (c: CountryOverlap) => ({ real: c.real_km2 >= c.real_line, trace: c.trace_km2 >= c.trace_line });
+  const wrong: string[] = [];
+  let allBorderline = true;
+  const table = m.countries.filter((c) => Math.max(c.real_km2, c.trace_km2) >= 1).map((c) => {
+    const k = kept(c);
+    const status = k.real && k.trace ? 'both' : k.trace ? 'FALSE' : k.real ? 'MISSED' : '-';
+    let note = '';
+    if (status === 'FALSE' || status === 'MISSED') {
+      const line = status === 'FALSE' ? c.trace_line : c.real_line;
+      const borderline = Math.max(c.real_km2, c.trace_km2) < 2 * line;
+      note = borderline ? ' borderline' : ' NOT borderline';
+      allBorderline &&= borderline;
+      wrong.push(`${status.toLowerCase()} ${c.code}${note}`);
+    }
+    return `${status.padEnd(6)} ${c.code} ${c.name}: real ${km(c.real_km2)} km² (line ${km(c.real_line)}), trace ${km(c.trace_km2)} km² (line ${km(c.trace_line)})${note}`;
+  });
+  const countries = (side: 'real' | 'trace') => m.countries.filter((c) => kept(c)[side]).map((c) => c.code).sort();
+  const pass = iou >= 0.9 && allBorderline;
+  lines.push(
+    `map=${mapFile}`, `id_no=${rows[0].idNo}`, `classes=${rows.map((r) => r.legend).join('; ')}`,
+    `real_km2=${km(m.real_km2)}`, `trace_km2=${km(m.trace_km2)}`, `both_km2=${km(m.both_km2)}`,
+    `real_off_frame_km2=${km(m.real_off_frame_km2)}`,
+    `iou=${iou.toFixed(3)}`, `precision=${(m.both_km2 / m.trace_km2).toFixed(3)}`, `recall=${(m.both_km2 / m.real_km2).toFixed(3)}`,
+    `countries_real=${countries('real').join(',')}`, `countries_trace=${countries('trace').join(',')}`,
+    `wrong=${wrong.join('; ') || 'none'}`, `verdict=${pass ? 'pass' : 'fail'}`, '', 'countries (either side ≥ 1 km²):', ...table,
+  );
+  const base = path.join(path.dirname(file), path.basename(file, '.geojson'));
+  await writeFile(`${base}.measure.txt`, `${lines.join('\n')}\n`);
+  await writeOverlay(`${base}.measure.jpg`, frame, fit, [
+    { lines: ringsOf(JSON.parse(m.truth_view)), color: '#00FFFF', width: 2 },
+    { lines: geometries.flatMap(ringsOf), color: '#FF00FF', width: 2 },
+  ]);
+  console.log(lines.slice(0, 14).join('\n'));
+}
+
 // ── main ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 function option(args: string[], name: string): string | undefined {
@@ -274,6 +415,11 @@ function option(args: string[], name: string): string | undefined {
 
 run(async () => {
   const [mode, input, ...rest] = process.argv.slice(2);
+  if (mode === 'measure') {
+    const png = option(rest, '--png');
+    if (!input?.endsWith('.geojson') || !png) throw new Error(USAGE);
+    return measure(input, png);
+  }
   if (mode === 'load') {
     const target = option(rest, '--target');
     if (!input?.endsWith('.geojson') || !target) throw new Error(USAGE);
