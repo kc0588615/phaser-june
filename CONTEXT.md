@@ -140,6 +140,10 @@ Finds in a row; a lost round ends it.
 The player's record of the animals they've found or named, kept on the device only.
 _Avoid_: collection, log, album
 
+**Traced range**:
+An animal's range traced from the picture of its map on its Red List page, for animals IUCN publishes no range polygons for (birds). Players see it credited as "Range traced from the IUCN Red List map" with the map's own citation, under the Field Journal's range map; otherwise it plays like any range.
+_Avoid_: drawn range, estimated range
+
 **Source**:
 Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. No screen shows a trait's source.
 _Avoid_: citation, reference

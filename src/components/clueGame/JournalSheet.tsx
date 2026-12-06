@@ -2,10 +2,10 @@ import { ExternalLink, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { GLOSSARY } from '@/clueGame/glossary';
 import type { Journal, Records } from '@/clueGame/journal';
-import { keyFacts, playableSpeciesIds, type CluePool } from '@/clueGame/pool';
+import { keyFacts, playableSpeciesIds, rangeCredit, type CluePool } from '@/clueGame/pool';
 import { redListStatus, taxonomyLine } from '@/clueGame/speciesInfo';
 import { LARGE, backdropMotion, drawerSideMotion, useOverlayPresence } from '@/lib/motion';
-import { FactsWithSources } from './FactsWithSources';
+import { CitationText, FactsWithSources } from './FactsWithSources';
 import { GlossaryText } from './GlossaryText';
 import { RangeMap } from './RangeMap';
 import { PhotoCredit, SpeciesPortrait } from './SpeciesPortrait';
@@ -45,6 +45,8 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
           {found.map(species => {
             const entry = journal[species.scientificName];
             const status = redListStatus(species.conservationCode);
+            // Only a traced range has its own credit (the map's citation); the IUCN range maps are in the footer.
+            const credit = pool && rangeCredit(pool, species.id);
             return (
               <li key={species.id} className="rounded-s bg-neutral-2 p-s">
                 <div className="flex items-center gap-xs">
@@ -67,6 +69,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
                   )}
                 </p>
                 <div className="mt-xs"><RangeMap speciesId={species.id} name={species.commonName} /></div>
+                {credit && <p className="m-0 mt-xxs text-xxs text-neutral-7"><CitationText citation={credit} /></p>}
                 {pool && (
                   <FactsWithSources
                     facts={keyFacts(pool, species.id).slice(0, LEARNED_FACTS).map(fact => ({ key: fact.text, text: <GlossaryText text={fact.text} />, source: fact.source }))}

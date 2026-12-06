@@ -16,7 +16,7 @@ How to tell an item's source: every trait, clue and fact in a profile (`db/conte
 | Items sourced `adw` (Animal Diversity Web, CC BY-NC-SA 3.0, which allows a later version: https://creativecommons.org/licenses/by-nc-sa/3.0/) | CC BY-NC-SA 4.0 |
 | Items sourced `wikipedia` | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/, as share-alike requires. Not NC-SA: the two licences don't mix. |
 | Items sourced `amphibiaweb` | The terms of CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) apply. Offered under CC BY-NC-SA 4.0, which keeps those terms. |
-| IUCN-derived: each profile's `taxonomy`, `redList`, `systems`, `habitats`, `elevation` and `range`, and items sourced `iucn` or `iucn_range` | No Creative Commons licence. Offered only under the IUCN Red List Terms of Use (below), which forbid reposting or redistribution. |
+| IUCN-derived: each profile's `taxonomy`, `redList`, `systems`, `habitats`, `elevation` and `range`, and items sourced `iucn`, `iucn_range` or `iucn_range_traced` | No Creative Commons licence. Offered only under the IUCN Red List Terms of Use (below), which forbid reposting or redistribution. |
 | Each profile's `photo` | The licence its `photo.license` records, credited to `photo.credit`, page `photo.page`. |
 
 A `citations.json` entry's `license`, where it has one, records the licence its page states ([`docs/CONTENT_SOURCES.md#citations`](docs/CONTENT_SOURCES.md#citations)).
@@ -34,7 +34,7 @@ The game's realm and country clues and its maps also use these tables in the dat
 - **One Earth bioregions** (realms), CC BY-NC 4.0, https://www.oneearth.org/datasets/. One Earth's page says its file "is under a Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) license, which allows for any non-commercial use as long as you cite One Earth as follows" (as read 2026-11-10). The citation:
   One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org
 - **Natural Earth** (countries, basemaps), public domain, https://www.naturalearthdata.com/about/terms-of-use/: its data "are in the public domain" (as read 2026-11-10).
-- **IUCN range maps** (each animal's range), under the IUCN Red List Terms of Use above.
+- **IUCN range maps** (each animal's range), under the IUCN Red List Terms of Use above. Where IUCN offers no spatial data, the range is traced from the species' Red List distribution map (`iucn_range_traced`) and credited with that map's own citation; the same terms apply.
 
 ## Money
 

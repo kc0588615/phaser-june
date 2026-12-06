@@ -313,7 +313,8 @@ export function tileCells(width: number, height: number, count: number, rng: () 
 
 // ---- Wandering (plan 047) ----
 
-/** How an animal moves (plan 046 exits, plan 047 steps): from its raw clue tags, never implied signs; bats fly, and a swimmer swims only from water. */
+/** How an animal moves (plan 046 exits, plan 047 steps): from its raw clue tags, never implied signs; bats fly, and a swimmer swims only from water.
+ *  Birds fly unless flightless, which walks whatever its other tags (plan 2026-12-05-cc-birds-foundations, D2). */
 export type Travel = 'fly' | 'swim' | 'dig' | 'walk';
 export type Heading = 'up' | 'down' | 'left' | 'right';
 export const HEADING_STEP: Record<Heading, readonly [dx: number, dy: number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -321,6 +322,7 @@ export const HEADING_STEP: Record<Heading, readonly [dx: number, dy: number]> = 
 export function travelOf(animal: Pick<Animal, 'tags' | 'familyTree'>): Travel {
   const tags = animal.tags ?? [];
   if (animal.familyTree.order.latin === 'Chiroptera' || tags.includes('glider')) return 'fly';
+  if (animal.familyTree.class.latin === 'Aves') return tags.includes('flightless') ? 'walk' : 'fly';
   const inWater = tags.includes('system:freshwater') || tags.includes('system:marine');
   if (tags.includes('fully_aquatic') || (tags.includes('swimmer') && inWater)) return 'swim';
   if (tags.includes('burrower')) return 'dig';

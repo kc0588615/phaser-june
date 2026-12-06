@@ -24,8 +24,8 @@ export interface Citation {
   archive: { url: string; date: string } | null;
 }
 
-/** Sources whose licence requires attribution: their citation must be complete (no fallback). */
-export const FULL_CITATION_KEYS: readonly string[] = ['amphibiaweb', 'wikipedia'];
+/** Sources whose citation must be complete (no fallback): licences requiring attribution, and the traced range map's own citation. */
+export const FULL_CITATION_KEYS: readonly string[] = ['amphibiaweb', 'wikipedia', 'iucn_range_traced'];
 
 const FALLBACK = '{name}. Accessed {accessed}.';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

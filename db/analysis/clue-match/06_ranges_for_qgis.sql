@@ -1,4 +1,5 @@
--- A map layer for QGIS: each playable species' range (the one the game uses),
+-- A map layer for QGIS: each playable species' range (the one the game uses, from
+-- range_polygons: IUCN's polygons, or a range traced from a Red List map),
 -- with its realm clues, ready to style by realm or by species.
 --
 -- In QGIS: Database > DB Manager > PostGIS > your connection > SQL Window, paste
@@ -13,7 +14,7 @@ WITH playable AS (
   SELECT s.id AS species_id, i.wkb_geometry AS geom, i.presence
   FROM species s
   JOIN playable p ON p.species_id = s.id
-  JOIN iucn i ON i.id_no = s.iucn_id
+  JOIN range_polygons i ON i.id_no = s.iucn_id
 ), kept AS (
   SELECT r.species_id, ST_MakeValid(r.geom) AS geom
   FROM ranges r

@@ -49,6 +49,7 @@ server-session affinity matters.
 |---|---|---|
 | Live app (container) | critter_app → db:5432 (deploy/app.env) | No |
 | Dev server, e2e, npm run content/iucn | DATABASE_URL → port 6432 | No |
+| `npm run trace` (bird ranges: `legend` uses no database; `trace` and `measure` read only; `load --target phaser_june_dev\|phaser_june` writes `range_traced`, after asserting the database and role, `critter_dev` or `postgres`) | DATABASE_URL → port 6432 | No |
 | Human `psql`, PgBouncer-compatible SQL | `./scripts/db` → port 6432 | No |
 | Codex/other WSL agents | `127.0.0.1:55432` → raw PostgreSQL | Yes |
 | Session-bound SQL, raw imports, recovery | `127.0.0.1:55432` → raw PostgreSQL | Yes |
@@ -217,6 +218,12 @@ PgBouncer's transaction pooling it reaches the next client; use `SET LOCAL` insi
 the query file's transaction. A table added later stays closed to the role until
 someone grants it (`GRANT SELECT ON <schema.table> TO critter_reader;`). Rotating
 its password: that file's header.
+
+`db/proposals/06-traced-ranges.sql` grants it `SELECT` on the new `range_traced`
+and `range_polygons` (and again on the two materialized views it recreates), so
+it reads 13 mapped relations once that proposal runs on live (live: pending H27).
+Until then, a read of either object as `critter_reader` fails on live with
+"relation does not exist" (`docs/DATABASE_SCHEMA.md#traced-ranges-public`).
 
 ### The dev copy
 

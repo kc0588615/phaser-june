@@ -81,7 +81,8 @@ export function FactsWithSources({ facts, citations, className = '' }: {
   );
 }
 
-function CitationText({ citation }: { citation: Citation }) {
+/** One page's full citation with its link (and archive and licence, when it has them). */
+export function CitationText({ citation }: { citation: Citation }) {
   return (
     <>
       {citation.text}{' '}
