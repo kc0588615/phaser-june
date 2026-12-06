@@ -134,7 +134,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -461,6 +461,18 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Serialize Release step 2 against `main`'s post-merge CI `e2e` run on shared `phaser_june_dev`.** Merging the PR in Release step 1 (`plans/2026-12-06-cc-birds-north-america.md:380`) triggers GitHub Actions `push` on `main` (`.github/workflows/ci.yml:3-5`), whose `e2e` job runs `npm run e2e:fresh` against `phaser_june_dev` (`.github/workflows/ci.yml:62-75`). Running Release step 2 (`plans/2026-12-06-cc-birds-north-america.md:381-387`) straight after deploy mutates `phaser_june_dev` (`dev-restore.sql`, `content -- build`, `refresh.sql`) while CI `e2e` is still reading it; because `scripts/content.ts:179-192` commits `species`/clues/facts before `refresh.sql` updates `clue_match_places` and `clue_match_ranges`, concurrent reads across reloads (`scripts/e2e.mjs:466,757,2553`) can hit a mixed 78/86 pool/places state and turn `main` CI red. Wait for `main`'s post-merge `e2e` workflow to complete (and verify no other CI run is using `phaser_june_dev`) before starting Release step 2.
+
+SHOULD-CONSIDER:
+1. **Stage H32's live GeoJSON loads outside the git worktree (`/tmp/`) and delete after loading.** H32 step 3 (`plans/2026-12-06-cc-birds-north-america.md:89,391`, `docs/SHAPEFILE_BEST_PRACTICES.md:108`) copies IUCN-derived `<base>.geojson` into `.`, but `.gitignore:1-66` does not ignore `*.geojson`. `scripts/trace-range.ts:433-436` accepts any `.geojson` path, so staging in `/tmp/` avoids accidental commits of non-redistributable polygons (`CONTENT_LICENSE.md:28`) to the public repo.
+2. **Avoid session-level `SET` through PgBouncer in H32 step 5.** `./scripts/db -c "SET statement_timeout = 0" -c "REFRESH …"` (`plans/2026-12-06-cc-birds-north-america.md:91,391`) executes two separate transactions without `-1` (`scripts/db:65-73`), violating `docs/DATABASE_ACCESS.md:217-218` under PgBouncer transaction pooling (leaks `SET` to the pooled backend and is not guaranteed to apply to `REFRESH`). Use `-1` with `SET LOCAL statement_timeout = 0` (matching `docs/SHAPEFILE_BEST_PRACTICES.md:65` and `refresh.sql`).
+3. **Keep `sources.birdlife` on the human factsheet URL and settle Yellow-billed Magpie's `scientificName` before shipping.** If W0 fetches a BirdLife JSON endpoint (`plans/2026-12-06-cc-birds-north-america.md:322`), key `sources.birdlife` / `citations.json` on the human-readable factsheet page (`src/components/clueGame/FactsWithSources.tsx:89` renders `citation.url` to players). Also resolve `Pica nuttalli` (`plans/2026-12-06-cc-birds-north-america.md:20`) vs `Pica nutalli` (`docs/research/birds-candidates.md:136`, `docs/CONTENT_SOURCES.md:153`) up front, because `species.scientificName` is the permanent `localStorage` Field Journal key (`src/components/clueGame/JournalSheet.tsx:22`).
+4. **Guard `insetOf(page)` on invalid heights and verify `rangeCredit` in the post-merge NA E2E.** Having `insetOf` refuse heights outside `PAGE.heights` prevents silent out-of-bounds pixel reads if `insetBox` or `firstGuess` (`scripts/trace/georef.ts:105-110`) is called without `checkTemplate`. Also explicitly check `rangeCredit` (`src/components/clueGame/JournalSheet.tsx:72`, `src/clueGame/pool.ts:140-144`) in the post-merge NA E2E artifact, since `scripts/e2e.mjs:398-410` only checks `FactsWithSources` and never asserts traced-range map credits.
+5. **Run `npm run site:build` and `npm run build` in W16, and clean up `docs/DATABASE_SCHEMA.md:402` in W15.** CI's `check` job runs both builds (`.github/workflows/ci.yml:36,55`, where `src/site/render.tsx:44-45` validates `CLASS_NAMES`), and `docs/DATABASE_SCHEMA.md:402` has a remaining "dev only until H27" paragraph omitted from F12 (`plans/2026-12-06-cc-birds-north-america.md:235`).
+
 ## Revision notes
 
 ## Steps
@@ -480,5 +492,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 18:16 UTC · Architecture: architect wrote findings F1–F15 and target design W0–W16; read-only checks (trace legend on 8 PNGs: condor/turkey/curassow refused, page height 3408 layout gap; N5 bird-glossary test will break on first bird; Amazon assessment unreadable, handoff ask first). No code changed.
 - 2026-12-06 18:32 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (release snapshot write-once; rangeless bird gives 2 validatePool warnings), 2 missed, 5 SHOULD-CONSIDER. Plan only.
 - 2026-12-06 18:34 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (write-once snapshot + one-transaction restore; NA anchor per bird; BirdLife trait-only citations; pin content revision for builds; failed NA E2E must not proceed), 2 SHOULD-CONSIDER. Plan only.
+- 2026-12-06 18:48 UTC · Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (wait for main post-merge CI e2e before mutating phaser_june_dev in Release step 2), 5 SHOULD-CONSIDER. Plan only.
 
 ## Summary
