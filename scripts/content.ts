@@ -177,8 +177,10 @@ run(async () => {
     console.log(`${profiles.reduce((sum, profile) => sum + checkCitations(profile, sources, citedPages).warnings.length, 0)} citation warnings (see preview).`);
     const rows = contentRowsFromProfiles(profiles);
     await sql.begin(async tx => {
-      // Only when a profile credits a trace, so a build doesn't need range_traced until a traced animal exists.
-      if (profiles.some(profile => profile.sources?.[TRACED_RANGE_KEY])) await assertTracedRangesTrue(tx, profiles);
+      // Whenever range_traced exists, so a traced bird whose profile forgot its credit can't publish as iucn_range;
+      // a credit without the table also runs it and fails loud. Without either, the build doesn't need the table.
+      const [{ hasTraced }] = await tx.unsafe<{ hasTraced: boolean }[]>(`SELECT to_regclass('public.range_traced') IS NOT NULL AS "hasTraced"`);
+      if (hasTraced || profiles.some(profile => profile.sources?.[TRACED_RANGE_KEY])) await assertTracedRangesTrue(tx, profiles);
       await tx.unsafe('DELETE FROM species_facts');
       await tx.unsafe('DELETE FROM species_deduction_clues');
       // Only the table's columns: sources.json also holds citation fields (citeAs, license).

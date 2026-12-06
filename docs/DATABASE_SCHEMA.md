@@ -213,7 +213,7 @@ One row per kept legend class of a traced map. 0 rows on dev: the Cassowary's re
 - **Links:** `id_no` joins `species.iucn_id`, with no foreign key, as `iucn.id_no` does. An id is never in both `range_traced` and `iucn` (the triggers below).
 - **Read by:**
   - `range_polygons`;
-  - `scripts/content.ts:105` (`tracedRangeProblems`' rows: `content -- ranges` always, `build` when a profile credits a trace).
+  - `scripts/content.ts:105` (`tracedRangeProblems`' rows: `content -- ranges` always, `build` whenever the table exists or a profile credits a trace).
 - **Written by:** `scripts/trace-range.ts:265` (DELETE an id's rows) and `:245` (INSERT one row per class), in one transaction that first asserts the database and role (`npm run trace -- load`).
 
 ### `range_polygons`
