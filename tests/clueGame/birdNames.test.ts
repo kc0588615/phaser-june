@@ -6,7 +6,9 @@
 //  N3 profileClues for a synthetic bird doesn't give "It belongs to the <plain> (order X)." and "Its family is X, <plain>."
 //     (for example, a lowercased proper noun).
 //  N4 taxonomyLine doesn't give "Bird · <Plain order> · <Family> family".
-//  N5 A new glossary pattern matches any of the 78's clue or fact text (contentPool).
+//  N5 A new glossary pattern matches any non-bird animal's clue or fact text (contentPool). A bird's own clues name
+//     its class, order and family, so they're out of scope.
+//  N5a N5's text selection misses the case (`Aves` in profiles, `AVES` in rows) and keeps bird text, or drops everything.
 // The lists are the Red List orders and families of the 30 picks and 10 alternates (docs/research/birds-candidates.md),
 // so swapping in an alternate never needs a new name.
 import { test } from 'node:test';
@@ -14,6 +16,7 @@ import assert from 'node:assert/strict';
 import { FAMILY_NAMES, ORDER_NAMES, taxonomyLine } from '@/clueGame/speciesInfo';
 import { GLOSSARY, glossaryParts } from '@/clueGame/glossary';
 import { profileClues, type AnimalProfile } from '@/clueGame/profiles';
+import type { CluePool } from '@/clueGame/pool';
 import { contentPool, profiles } from './contentPool';
 
 const ORDERS = [
@@ -77,9 +80,23 @@ test('N4: taxonomyLine gives "Bird · <Plain order> · <Family> family"', () => 
   }
 });
 
-test('N5: no bird glossary entry marks any of the 78 animals\' clue or fact text', () => {
+/** The clue and fact text of every species whose class isn't AVES. */
+const nonBirdTexts = (pool: Pick<CluePool, 'species' | 'clues' | 'facts'>): string[] => {
+  const birds = new Set(pool.species.filter(species => species.className?.toUpperCase() === 'AVES').map(species => species.id));
+  return [...pool.clues.filter(clue => !birds.has(clue.speciesId)).map(clue => clue.label), ...pool.facts.filter(fact => !birds.has(fact.speciesId)).map(fact => fact.text)];
+};
+
+test('N5a: the N5 text selection drops a bird\'s clues and keeps the rest', () => {
+  const bird = { ...contentPool.species[0], id: 9999, className: 'AVES' };
+  const birdClue = { ...contentPool.clues[0], id: 999901, speciesId: 9999, label: "It's a bird (class Aves)." };
+  const texts = nonBirdTexts({ species: [...contentPool.species, bird], clues: [...contentPool.clues, birdClue], facts: contentPool.facts });
+  assert.ok(!texts.includes(birdClue.label), 'kept the bird clue');
+  assert.ok(texts.length > 1000, `only ${texts.length} texts`);
+});
+
+test('N5: no bird glossary entry marks the non-bird animals\' clue or fact text', () => {
   const birdTerms = new Set(['Aves', ...ORDERS, ...FAMILIES]);
-  const texts = [...contentPool.clues.map(clue => clue.label), ...contentPool.facts.map(fact => fact.text)];
+  const texts = nonBirdTexts(contentPool);
   assert.ok(texts.length > 1000, `only ${texts.length} texts`);
   const marked = texts.flatMap(text => glossaryParts(text).flatMap(part => typeof part !== 'string' && birdTerms.has(part.term.term) ? [`${part.term.term}: ${text}`] : []));
   assert.deepEqual(marked, []);

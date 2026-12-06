@@ -5,7 +5,7 @@
 // become template clues every animal gets, so decoys can share them and the
 // answer shows itself slowly. Pure; scripts/content.ts loads the rows.
 import type { SpeciesClueCategory } from '@/clueGame/categories';
-import { renderCitation, type CitationSource, type CitedPage } from '@/clueGame/citations';
+import { FULL_CITATION_KEYS, renderCitation, type CitationSource, type CitedPage } from '@/clueGame/citations';
 import type { ContentRows } from '@/clueGame/pool';
 import { isoAliasTarget, regionOfCountry } from '@/clueGame/regions';
 import { signProblems } from '@/clueGame/signs';
@@ -389,9 +389,10 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
 /**
  * Citation problems in a profile's clue and fact pages (db/content/citations.json). Errors: a page with no
  * entry, a full-citation source (`FULL_CITATION_KEYS`) missing a field, or bad data. Warnings: any other source
- * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. Traits show only in the field guide
- * during play, so they aren't checked; neither is iucn_range. A traced range's page (`sources[TRACED_RANGE_KEY]`) is.
- * Unknown sources and missing pages are checkProfile's.
+ * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. Traits show no citation (only the field
+ * guide), so a trait on a full-citation source is an error unless a clue, fact or traced range in the profile cites
+ * the same page, whose citation is checked and shown. iucn_range isn't checked. A traced range's page
+ * (`sources[TRACED_RANGE_KEY]`) is. Unknown sources and missing pages are checkProfile's.
  */
 export function checkCitations(profile: AnimalProfile, registry: readonly CitationSource[], pages: Readonly<Record<string, CitedPage>>): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
@@ -414,6 +415,12 @@ export function checkCitations(profile: AnimalProfile, registry: readonly Citati
     } catch (error) {
       errors.push(`${where}: ${(error as Error).message}`);
     }
+  }
+  const shown = new Set(items.map(([, { source, url }]) => pageUrl(profile, source, url)));
+  for (const [name, trait] of Object.entries(profile.traits ?? {})) {
+    if (!trait || !FULL_CITATION_KEYS.includes(trait.source)) continue;
+    const url = pageUrl(profile, trait.source, trait.url);
+    if (url && !shown.has(url)) errors.push(`traits.${name}: no clue or fact cites ${trait.source} page ${url}, so its citation never shows`);
   }
   return { errors, warnings };
 }
