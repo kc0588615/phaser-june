@@ -2,7 +2,7 @@
 mission: cc-birds-list
 project: critter-connect
 branch: agent/cc-birds-list
-status: active
+status: done
 started: 2026-12-06 07:19 UTC
 ---
 
@@ -1008,5 +1008,75 @@ SHOULD-CONSIDER:
 - 2026-12-06 13:01 UTC · S25: pool SQL now `av.habitat <> 'Marine'` (D5; header comment says habitat known); re-run read-only on dev in G: 3,897 rows (was 3,911; the 14 dropped all had blank AVONET habitat: South America 9, Asia 4, Oceania 1), other rows identical, all 40 list birds still in; `$A/birds-pool.csv` replaced. `$A/size-bands.sql` re-run on it: pool counts Asia 632, Oceania 499, South America 1,450, splits unchanged at 2 dp; `$A/size-bands.txt` refreshed (carriers block kept). `birds-candidates.md` totals, method line and size-band table updated. Base: typecheck 0, lint 0, npm test 325/325 in 67.1 s.
 - 2026-12-06 13:05 UTC · S26: candidates doc gets BirdLife (download-dated) and Tobias et al. 2022 AVONET credits, Pesquet's companion list fixed (Papuan Hornbill, per `dealer-check.txt`); plan S12 Decision drops AVONET's numeric mass; CONTENT_SOURCES eBird identity row corrected (40/40 code+name, 1 family move; BirdLife vs eBird magpie spelling), mass-source rule drops `EltonTraits_Other` (D5). V7 checks clean. Base: typecheck, lint exit 0; `npm test` 325/325, 67 s. Disk 1.2 GB free.
 - 2026-12-06 13:20 UTC · S27: `$A/tools/no-birdlife.py` copies the drafts to `$A/birds-draft-no-birdlife.json` without BirdLife evidence (35 birds changed: 30 habitat lists by `habitats_route`, 27 traits, 16 signs; countries kept; `birds-draft.json` untouched, changes in `$A/no-birdlife-changes.txt`). `B dealer-check` on it → `$A/dealer-check-no-birdlife.txt`: 40 draft birds, 5 FAIL, as Astra found: picks Great Curassow, Northern Screamer, Salvin's Curassow, Tasmanian Native-hen and alternate Sage Grouse, each 'no set' on its continent after losing its habitats. `birds-candidates.md` step 5 marks 40/40 conditional on H30 and names the 5; Next gets the option (a) work; H30's Why gets the cost. Base: typecheck, lint exit 0; `npm test` 325 pass in 66.3 s.
+- 2026-12-06 13:40 UTC · Final Verification: typecheck, lint exit 0; `npm test` 325/325; bot `cmp` identical; E2E 1566/1566, rounds same as baseline (`$A/e2e-final/`); `ref` reload 11185/11009/11352/22025, both refusals exit 1 with nothing written; pool SQL `cmp` identical (3,897); V7 empty, V8 allowlist empty (23 files), V9 all artifacts present, dealer 40 PASS 0 FAIL, H28–H30 present. Summary written, `status: done`.
 
 ## Summary
+
+Branch `agent/cc-birds-list` (23 files, +2924/−3 against `origin/main` `5ae77d43`). Everything the Definition of done asks for is done, except what waits on the owner: H28 (maps), H29 (which wins on countries) and H30 (BirdLife). No animal content changed, so no content build is needed.
+
+**What changed.**
+- **`ref` on the dev copy:** `scripts/bird-ref.ts` (with `scripts/birdRef/` CSV and xlsx readers on Node built-ins, tables and a guard) loads `ref.birdlife_checklist` 11,185, `ref.avonet_birdlife` 11,009, `ref.avonet_crosswalk` 11,352 and `ref.ebird_taxonomy` 22,025 (the 2021 and 2026 versions). It refuses anything but `phaser_june_dev` as `critter_dev`, refuses to run without an exported `DATABASE_URL`, and refuses inputs whose row counts differ from the pinned ones. How to reload it after a refresh from a live dump: `docs/DATABASE_ACCESS.md#reference-data-ref`. Nothing in the app, the content build or the tests reads `ref`.
+- **The bird list:** `docs/research/birds-candidates.md` and the pool SQL `birds-candidates.sql` (3,897 eligible residents). The full 40-row table is `$A/birds-candidates.csv`, kept out of the repo because of the licences.
+- **Source rules:** `docs/CONTENT_SOURCES.md#birds`, plus `allaboutbirds` in `sources.json` and its terms in `CONTENT_LICENSE.md`.
+- **The game:** 16 orders and 25 families get plain names (`speciesInfo.ts`) and glossary entries (`glossary.ts`, plus `Aves`). 4 bird signs (`feather_crest`, `bare_face`, `breast_band`, `casque`). The tests were written first (birdRef, birdNames, birdSigns).
+
+**Source table** (trait → key → route → citation; trials on the 40 list birds, with a 5-bird panel run through every route):
+
+| Trait(s) | Key | Route from the VPS | Citation | Trial |
+|---|---|---|---|---|
+| Red List items, order and family, countries, habitats | `iucn` (tier 1) | Wayback: new site (readable 14/40), `/pdf` (10), old site (40/40, 2018–19); Crossref for the latest assessment | assessment's Citation line | Adopted. Traits for 7, countries for 13, habitats for 10; panel 3/5 |
+| diet, activity, social, trees, young, lifespan, size | `adw` (2) | `curl`, ≥ 8 s apart | "To cite this page:" | Adopted. Used for 15; panel 4/5; many bird pages are stubs |
+| same | `allaboutbirds` (2, new) | Wayback of `/guide/<Name>/lifehistory`; USA and Canada only | `sources.json` template | Adopted. 4/8 North American birds have a capture; used for 3; panel 1/5 |
+| same | `wikipedia` (4) | API | none | Adopted. Used for 24; panel 5/5 |
+| countries, habitats | BirdLife | none (held) | — | **Held, H30:** Wayback copies gave 27 country lists, 30 habitat lists and traits for 10, but robots.txt disallows AI agents. The live static page has no species data |
+| — | Birds of the World | none | — | **Rejected:** robots.txt disallows AI agents, pages are `noarchive`, paywall |
+| size | AVONET | `ref` only | — | Not a profile source (no data licence). Used only to rank and filter |
+| photo | Commons | API | `photo.license`, `photo.credit` | 40/40 have a checked photo of a live bird |
+| identity | eBird taxonomy | `ref.ebird_taxonomy` / API | not shown in the game | 40/40 have the same code and species in 2021 and 2026 |
+
+**Sets per continent** (3 picks + 1 alternate each; the dealer check passes 40/40 on its continent, conditional on H30):
+
+| Set | Picks | Alternate | Shared trait, and what splits them |
+|---|---|---|---|
+| AF1 | Kori Bustard, Grey Crowned Crane, Southern Ground-hornbill | Shoebill | medium; diet |
+| AF2 | Ground Woodpecker, Southern Yellow-billed Hornbill, Cuckoo Roller | Pale Chanting-goshawk | small, insect-eaters |
+| AS1 | Indian Peafowl, Great Hornbill, Great Indian Bustard | Green Peafowl | medium, mixed diet |
+| AS2 | Red-headed Trogon, Blue-bearded Bee-eater, Sirkeer Malkoha | Great Slaty Woodpecker | forest insect-eaters; band |
+| NA1 | California Condor, Ocellated Turkey, Great Curassow | Sage Grouse | medium; diet |
+| NA2 | Gambel's Quail, Yellow-billed Magpie, Yellow-naped Amazon | Keel-billed Toucan | small; diet |
+| SA1 | Hyacinth Macaw, Andean Cock-of-the-rock, Grey-breasted Mountain-toucan | Long-wattled Umbrellabird | small, `fruit_eater` |
+| SA2 | Northern Screamer, Giant Coot, Salvin's Curassow | Andean Guan | medium (pool mass), plant-leaning |
+| OC1 | Papuan Hornbill, Pesquet's Parrot, Raggiana Bird-of-paradise | Palm Cockatoo | small, New Guinea fruit-eaters |
+| OC2 | Malleefowl, Tasmanian Native-hen, Superb Lyrebird | Plains-wanderer | small, Australian ground birds |
+
+The deals and witness notes for each bird are in the candidates doc. Without any BirdLife evidence (H30 option a), 35 of the 40 still deal. Five lose their continent round until the Red List gives them habitats: Great Curassow, Sage Grouse (alternate), Northern Screamer, Salvin's Curassow and Tasmanian Native-hen.
+
+**Size-band finding:** don't change the bands.
+- On every continent, the bands split pool birds less often than they split the 78. The chance that two random birds differ in band is 0.32–0.48 per continent, against 0.50–0.75 for the 78. Adding 30 g and 500 g edges would raise the birds' figure to 0.61–0.73.
+- In the 40 continent rounds, the dealer dealt no size question at all (1 in 40 world rounds). The deduction comes from habitat (52), region (30), diet (26), young (25), covering (16) and witness signs, led by `bare_face` 14, `territorial` 13, `feather_crest` 11 and `fruit_eater` 11.
+- Only 16 of the 40 have a `size` stated by an account. The dealer deals only questions every suspect answers, so size is often unaskable for birds anyway.
+- New edges would re-band the 78's 18 tiny and small animals and shift the game's balance. Revisit this after the first bird mission's balance-bot run.
+
+**Handoff items** (`/srv/critter-ai/handoff/critter-connect.md`):
+- **H28:** download the 40 Red List distribution maps (all 30 picks and 10 alternates, by continent) into `/srv/critter-ai/agent-state/data/birds/iucn-maps/`.
+- **H29:** for countries, does the traced map or the Red List page win?
+- **H30:** BirdLife's robots.txt disallows AI agents. Option (a), recommended: no BirdLife at all, and the Red List supplies countries and habitats (the 5 birds above need them).
+
+There is no H31: S20's tracer check had no list-bird PNGs to trace yet.
+
+**Recommended order of the bird missions** (all of them need H28 first, and H30 decides where countries and habitats come from):
+1. **North America:** all 8 have a low tracer risk. It has the deepest accounts (5 of 8 have a full ADW account, 4 an All About Birds capture) and USA/CAN/MEX anchors. Under H30(a) it needs Red List habitats for Great Curassow (and Sage Grouse, the alternate).
+2. **Africa:** no losses under H30(a). AF2 has a low tracer risk, though its ADW accounts are stubs. AF1's three picks have continent-scale ranges, which the tracer may fit poorly at the borders, but the Shoebill (low risk) can stand in.
+3. **Oceania:** every bird is in the small band, and the accounts are thin (only the alternate has a full ADW account). In OC2, both the Tasmanian Native-hen and its alternate have small one-country ranges (tracer risk), and the Native-hen needs Red List habitats under H30(a).
+4. **South America:** thin accounts (Wikipedia with 5–7 references, mostly ADW stubs), and two of SA2's three picks need Red List habitats under H30(a).
+5. **Asia** last: 5 of its 6 picks, and the AS2 alternate, have continent-scale ranges, the tracer's weakest case. Run it after the first missions have tested the tracer on real bird maps.
+
+**Final Verification** (13:40 UTC, from `6d6dc52d`):
+- typecheck and lint exit 0; `npm test` passes 325/325.
+- The balance bot's output is byte-identical to the baseline (`balance-before.txt` = `balance-after.txt`).
+- E2E passes 1566/1566 checks, with the same rounds as the baseline (seed 7). Artifact: `/srv/critter-ai/agent-state/missions/cc-birds-list/e2e-final/` (`report.json` and screenshots) plus `final-e2e.txt`. To reproduce it, run Verification 3.
+- The `ref` reload and its refusals: `ref-load-final.txt`.
+- The pool SQL reproduces byte for byte.
+- The scope and no-data checks pass (`final-scope.txt`).
+
+**Cost** (`mission usage cc-birds-list`, before this session): 35 sessions, 287 minutes, list price about $84 (Opus 5.5 $79.26, Fable 5.2 $4.72). The list price is a relative weight across models, not a bill.
