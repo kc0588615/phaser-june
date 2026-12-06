@@ -30,7 +30,7 @@ export interface TraceResult {
 }
 
 export interface TraceOptions {
-  /** The frame centre's lon/lat, for the first guess (the CLI's `--center`). */
+  /** The frame centre's lon/lat, overriding the inset's red box as the first guess (the CLI's `--center`). */
   center?: LonLat;
 }
 
@@ -44,7 +44,7 @@ export function traceMap(page: Rgb, sidecar: Sidecar, reference: LonLat[][], opt
   const frame = cropFrame(page);
   const c = classify(frame, legend);
   checkUnknownColours(frame, c);
-  const guess = firstGuess(frame, sidecar.scaleBarKm, opts.center);
+  const guess = firstGuess(page, frame, sidecar.scaleBarKm, opts.center);
   const { fit, report } = georeference(frame, c, reference, guess);
   const classes = c.classes
     .filter((k) => k.kept)

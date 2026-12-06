@@ -24,7 +24,7 @@
 // C6. A kept class with no pixels on the map is traced as empty instead of refused.
 //
 // F4 (S4), georeference and traceMap (T1, T6, T8), through traceMap:
-// G1 (T1). From a centre ~40 px off, at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
+// G1 (T1). From the inset's guess (I3), at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
 //     centre) or 0.2 % in scale; the traced rings' net area by more than 1 %, their bbox by more than 1 px, or their
 //     centroid by more than 0.25 px (so a half-pixel shift of the output shows). A half-pixel offset, a flipped y or
 //     equirectangular planted in mercator.ts each make G1 fail (checked by hand at S4; the generator projects with
@@ -36,6 +36,13 @@
 // G5 (T8). A range covering a whole island (its coast is its fill's edge), and a range spilling over the sea (a false
 //     coast), pull the fit beyond G1's tolerances.
 // G6. traceMap doesn't refuse an unknown colour (T5) or a legend mismatch (T7) before placing.
+//
+// F5 (S6), the inset's first guess (no `center`):
+// I1. On a synthetic map (the default, T1's at 30° S, and a zoomed-in one at 45° N, 60° W), the centre read from the
+//     inset's red box lands outside its stated uncertainty (frame px, either axis) of the true frame centre.
+// I2. A page with no red box in its inset is guessed from anyway instead of refused; or `center` doesn't override
+//     the inset (a box drawn elsewhere must not matter when `center` is given).
+// I3 (= G1). T1 fails without `center`: G1 runs from the inset alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkTemplate } from '../../scripts/trace/template';
@@ -45,7 +52,9 @@ import { deltaE, parseHex } from '../../scripts/trace/color';
 import { classify, checkUnknownColours, type Classification } from '../../scripts/trace/classify';
 import { cropFrame } from '../../scripts/trace/template';
 import { components, distanceTransform, dilate, type Mask, type Rgb } from '../../scripts/trace/raster';
-import { traceMap, type TraceResult } from '../../scripts/trace/index';
+import { traceMap, firstGuess, type TraceResult } from '../../scripts/trace/index';
+import { mercatorToPixel } from '../../scripts/trace/mercator';
+import { INSET } from '../../scripts/trace/template';
 import type { Fit } from '../../scripts/trace/mercator';
 import {
   synthMap, blob, merc, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
@@ -414,9 +423,8 @@ function placedT1(): { m: SynthMap; result: TraceResult } {
       classes,
       labels: [{ at: south([143.2, -4.9]), chars: 8 }, { at: south([149, -3]), chars: 10 }],
     });
-    // About 40 px off: 0.3° of longitude ≈ 33 px, 0.2° of latitude at 30° S ≈ 26 px.
-    const center = south([CENTER[0] + 0.3, CENTER[1] + 0.2]);
-    t1 = { m, result: traceMap(m.page, m.sidecar, m.reference, { center }) };
+    // No `center`: the first guess comes from the inset's red box (I3).
+    t1 = { m, result: traceMap(m.page, m.sidecar, m.reference) };
   }
   return t1;
 }
@@ -510,4 +518,37 @@ test('G6 traceMap refuses an unknown colour (T5) and a legend mismatch (T7)', ()
   const m = map();
   const short = { ...m.sidecar, legend: m.sidecar.legend.slice(0, 2) };
   refuses(() => traceMap(m.page, short, m.reference, { center: CENTER }), /^legend: swatch count/, 'T7 swatch count');
+});
+
+/** The inset's guess, from the page alone, and how far (frame px, per axis) it lands from the true frame centre. */
+function insetMiss(m: SynthMap): { dx: number; dy: number; uncertaintyPx: number } {
+  const guess = firstGuess(m.page, cropFrame(m.page), m.sidecar.scaleBarKm, undefined);
+  const [X, Y] = merc(guess.center);
+  const [x, y] = mercatorToPixel(m.fit, X, Y);
+  return { dx: Math.abs(x - 1024), dy: Math.abs(y - 1024), uncertaintyPx: guess.uncertaintyPx };
+}
+
+test('I1 the inset guess lands within its stated uncertainty of the frame centre', () => {
+  // West and north, zoomed in: a 300 m/px frame at 45° N, 60° W.
+  const north = synthMap({ center: [-60, 45], kmPerPx: 0.3, land: [blob([-60, 45], 2, 1.5)], borders: [], classes: defaultClasses().slice(0, 1), labels: [] });
+  const maps: [string, SynthMap][] = [['default', map()], ['T1 30° S', placedT1().m], ['45° N, 60° W, 0.3 km/px', north]];
+  for (const [label, m] of maps) {
+    const miss = insetMiss(m);
+    assert.ok(miss.uncertaintyPx > 0, `${label}: uncertainty stated`);
+    assert.ok(miss.dx <= miss.uncertaintyPx && miss.dy <= miss.uncertaintyPx,
+      `${label}: guess off by ${miss.dx.toFixed(1)}, ${miss.dy.toFixed(1)} px; uncertainty ${miss.uncertaintyPx.toFixed(1)} px`);
+  }
+});
+
+test('I2 no red box in the inset refuses; `center` overrides the inset', () => {
+  const m = map();
+  const page: Rgb = { ...m.page, data: m.page.data.slice() };
+  // Paint the inset's interior plain grey: the box is gone.
+  for (let y = INSET.y; y < INSET.y + INSET.size; y++) {
+    for (let x = INSET.x; x < INSET.x + INSET.size; x++) page.data.set([212, 218, 220], (y * page.width + x) * 3);
+  }
+  const frame = cropFrame(page);
+  refuses(() => firstGuess(page, frame, m.sidecar.scaleBarKm, undefined), /^georef: no inset box/, 'no box');
+  const guess = firstGuess(page, frame, m.sidecar.scaleBarKm, CENTER);
+  assert.deepEqual(guess.center, CENTER, 'center is used as given');
 });

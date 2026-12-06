@@ -10,6 +10,7 @@ import { newMask, distanceTransform, dilate, type Mask, type Rgb } from '../../s
 import type { Fit } from '../../scripts/trace/mercator';
 import { PAGE, FRAME, SWATCH, SCALE_BAR, INSET } from '../../scripts/trace/template';
 import type { Sidecar, LegendRow } from '../../scripts/trace/legend';
+import { INSET_MERCATOR } from '../../scripts/trace/georef';
 
 export type LonLat = [number, number];
 /** A ring in lon/lat; closed implicitly. A shape is a list of rings, filled even-odd. */
@@ -380,16 +381,17 @@ function drawScaleBar(page: Canvas, lengthPx: number): void {
   }
 }
 
-/** Synthetic world-inset constants: Web Mercator, the full 360° across the inset, the equator at its middle. */
-const INSET_PX_PER_RAD = INSET.size / (2 * Math.PI);
-
+/** A lon/lat's page px in the world inset, through the tracer's derived inset constants (georef INSET_MERCATOR). */
 function insetPx(p: LonLat): [number, number] {
   const [X, Y] = merc(p);
-  const cx = INSET.x + INSET.size / 2;
-  const cy = INSET.y + INSET.size / 2;
-  return [cx + (X / 6378137) * INSET_PX_PER_RAD, cy - (Y / 6378137) * INSET_PX_PER_RAD];
+  const { a, b, c } = INSET_MERCATOR;
+  return [INSET.x + a + b * X, INSET.y + c - b * Y];
 }
 
+/**
+ * The inset: grey, in its dark border, with a 3 px red box around the frame's middle half (as on the real maps, where
+ * the box outlines the range and the frame is centred on it), clipped to the interior.
+ */
 function drawInset(page: Canvas, fit: Fit): void {
   const { x, y, size, border } = INSET;
   for (let yy = y - border; yy < y + size + border; yy++) {
@@ -398,11 +400,11 @@ function drawInset(page: Canvas, fit: Fit): void {
       setPx(page, xx, yy, inside ? COLORS.insetFill : COLORS.insetBorder);
     }
   }
-  const [ax, ay] = insetPx(unproject(fit, 0, 0)).map(Math.round);
-  const [bx, by] = insetPx(unproject(fit, F, F)).map(Math.round);
-  for (let yy = ay; yy <= by; yy++) {
-    for (let xx = ax; xx <= bx; xx++) {
-      if (yy - ay < 2 || by - yy < 2 || xx - ax < 2 || bx - xx < 2) setPx(page, xx, yy, COLORS.insetBox);
+  const [ax, ay] = insetPx(unproject(fit, F / 4, F / 4)).map(Math.floor);
+  const [bx, by] = insetPx(unproject(fit, (3 * F) / 4, (3 * F) / 4)).map((v) => Math.ceil(v) - 1);
+  for (let yy = Math.max(ay, y); yy <= Math.min(by, y + size - 1); yy++) {
+    for (let xx = Math.max(ax, x); xx <= Math.min(bx, x + size - 1); xx++) {
+      if (yy - ay < 3 || by - yy < 3 || xx - ax < 3 || bx - xx < 3) setPx(page, xx, yy, COLORS.insetBox);
     }
   }
 }

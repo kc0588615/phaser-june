@@ -10,7 +10,7 @@
 // coast's pixel staircase adds no bias.
 import { newMask, erode, distanceTransform, components, removeSmallComponents, type Mask, type Rgb } from './raster';
 import { toMercator, fromMercator, mercatorToPixel, pixelToMercator, type Fit } from './mercator';
-import { scaleBarLength } from './template';
+import { INSET, insetBox, scaleBarLength } from './template';
 import { TraceRefusal, type Metrics } from './refusal';
 import type { Classification } from './classify';
 
@@ -28,6 +28,15 @@ const SPECK = 12;
 const SKIP_R = 3;
 /** The first guess's centre uncertainty with `--center`, and the search's margin beyond it (px). */
 const CENTER_UNCERTAINTY_PX = 100;
+/**
+ * The world inset is Web Mercator: inset px u = a + b·X, v = c − b·Y (X, Y in Mercator m; u, v from the interior's
+ * top-left corner). The red box outlines the range's extent and the frame is centred on it. Derived (S6) by least
+ * squares from the box centres and the fitted frame centres of the accepted `--center` fits: Dwarf Cassowary,
+ * Klipspringer, Sunda Pangolin (three regions); residuals ≤ 0.15 inset px, ≤ 8 frame px.
+ */
+export const INSET_MERCATOR = { a: 296.731, b: 1.482469e-5, c: 297.008 } as const;
+/** The inset guess's uncertainty, inset px (≈ 67 km): ~7× the largest residual, 2× the box centre's ½ px step. */
+const INSET_UNCERTAINTY = 1;
 const SEARCH_MARGIN_PX = 50;
 /** Coarse search: scale ±25 % in 1 % steps; offsets in 2-coarse-px steps at ¼ resolution; chamfer truncated at 8 px. */
 const SCALE_RANGE = 0.25;
@@ -66,6 +75,8 @@ const LAT_LIMIT = 85;
 // ── The first guess ────────────────────────────────────────────────────────────────────────────────────────
 
 export interface Guess {
+  /** Where the centre came from: the inset's red box, or `--center`. */
+  from: 'inset' | 'center';
   /** The frame centre's lon/lat. */
   center: LonLat;
   /** Scale from the scale bar, at the centre's latitude (px per Mercator metre). */
@@ -75,12 +86,24 @@ export interface Guess {
   barPx: number;
 }
 
-/** Scale from the scale bar (`scaleBarKm` at the guess's latitude); centre from `center`. */
-export function firstGuess(frame: Rgb, scaleBarKm: number, center: LonLat | undefined): Guess {
-  if (!center) throw new TraceRefusal('georef: no first guess (pass --center lon,lat)');
+/**
+ * Scale from the scale bar (`scaleBarKm` at the guess's latitude); centre from `center` when given, else from the
+ * centre of the inset's red box (page) through INSET_MERCATOR. No box refuses.
+ */
+export function firstGuess(page: Rgb, frame: Rgb, scaleBarKm: number, center: LonLat | undefined): Guess {
   const barPx = scaleBarLength(frame);
-  const s = (barPx * Math.cos((center[1] * Math.PI) / 180)) / (scaleBarKm * 1000);
-  return { center, s, uncertaintyPx: CENTER_UNCERTAINTY_PX, barPx };
+  const scaleAt = (lat: number) => (barPx * Math.cos((lat * Math.PI) / 180)) / (scaleBarKm * 1000);
+  if (center) return { from: 'center', center, s: scaleAt(center[1]), uncertaintyPx: CENTER_UNCERTAINTY_PX, barPx };
+  const box = insetBox(page);
+  if (!box) throw new TraceRefusal('georef: no inset box (pass --center lon,lat)');
+  const { a, b, c } = INSET_MERCATOR;
+  // Pixel corners: the box's pixels x0..x1 span [x0, x1 + 1).
+  const u = (box.x0 + box.x1 + 1) / 2 - INSET.x;
+  const v = (box.y0 + box.y1 + 1) / 2 - INSET.y;
+  const guessed = fromMercator((u - a) / b, (c - v) / b);
+  const s = scaleAt(guessed[1]);
+  // Frame px per inset px is s / b.
+  return { from: 'inset', center: guessed, s, uncertaintyPx: (INSET_UNCERTAINTY * s) / b, barPx };
 }
 
 /** Half the reach (Mercator m) from the guessed centre at which a reference point can still land in the frame. */
@@ -624,6 +647,10 @@ export function georeference(frame: Rgb, c: Classification, reference: LonLat[][
   const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
   const coarse = basins[0];
   const report: Metrics = {
+    guess: guess.from,
+    guessLon: round(guess.center[0], 4),
+    guessLat: round(guess.center[1], 4),
+    uncertaintyPx: round(guess.uncertaintyPx, 1),
     referencePoints: all.n,
     imageFeatures: f.count,
     coarseScore: round(coarse?.score ?? TRUNC),

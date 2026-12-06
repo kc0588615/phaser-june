@@ -1,6 +1,7 @@
 // The range tracer's CLI (plan Goal 2): an IUCN Red List distribution-map PNG + its sidecar → range polygons.
 //   npm run trace -- legend <png>                               print the swatch column (no database)
-//   npm run trace -- trace <png> --out <dir> [--center lon,lat] trace it (reads Natural Earth, writes nothing)
+//   npm run trace -- trace <png> --out <dir> [--center lon,lat] trace it (reads Natural Earth, writes nothing);
+//                                                               --center overrides the inset's red box as the first guess
 // The sidecar is <png base>.json beside the PNG (plan Goal 2, Sidecar). Outputs go to --out, never the repo:
 // <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt (exit 1) when the tracer refuses.
 // The pure core is scripts/trace/; this file does the I/O, the reference query and the PostGIS finishing.
@@ -187,7 +188,7 @@ async function trace(png: string, out: string, center: LonLat | undefined): Prom
     const done = await sql.begin('read only', async (tx) => {
       checkTemplate(page);
       const frame = cropFrame(page);
-      const window = referenceWindow(frame, firstGuess(frame, sidecar.scaleBarKm, center));
+      const window = referenceWindow(frame, firstGuess(page, frame, sidecar.scaleBarKm, center));
       const reference = await fetchReference(tx, window);
       const result = traceMap(page, sidecar, reference, { center });
       return { frame, reference, result, finished: await finish(tx, result) };

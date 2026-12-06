@@ -97,3 +97,23 @@ export function scaleBarBox(frame: Rgb): Box {
     y1: SCALE_BAR.tickBottom - FRAME.y + m,
   };
 }
+
+/** The inset's red box (R > 200, G < 100, B < 100; it outlines the range's extent): its bounds in page px, or null. */
+export function insetBox(page: Rgb): Box | null {
+  const { x, y, size } = INSET;
+  let box: Box | null = null;
+  for (let yy = y; yy < y + size; yy++) {
+    for (let xx = x; xx < x + size; xx++) {
+      const i = (yy * page.width + xx) * 3;
+      if (page.data[i] <= 200 || page.data[i + 1] >= 100 || page.data[i + 2] >= 100) continue;
+      if (!box) box = { x0: xx, y0: yy, x1: xx, y1: yy };
+      else {
+        box.x0 = Math.min(box.x0, xx);
+        box.x1 = Math.max(box.x1, xx);
+        box.y0 = Math.min(box.y0, yy);
+        box.y1 = Math.max(box.y1, yy);
+      }
+    }
+  }
+  return box;
+}
