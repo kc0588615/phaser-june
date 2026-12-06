@@ -683,7 +683,7 @@ SHOULD-CONSIDER:
 - Verify: report, overlay and overlap paths in the bird file; base checks; `npm test` if `VOCABULARY` changed.
 
 - [x] S5 · **Traces: California Condor, Ocellated Turkey** (W3). Condor per F8: `Extant (resident)` + hatched `Possibly Extinct`; Baja patch → MEX "traced, under the line".
-- [ ] S6 · **Traces: Great Curassow, Gambel's Quail** (W3). Quail per F8: 500 km bar, mostly sea, Hawaii's `Extant & Introduced` class not kept; may refuse.
+- [x] S6 · **Traces: Great Curassow, Gambel's Quail** (W3). Quail per F8: 500 km bar, mostly sea, Hawaii's `Extant & Introduced` class not kept; may refuse.
 - [ ] S7 · **Traces: Yellow-billed Magpie, Yellow-naped Amazon** (W4). Amazon traced and loaded either way; its country check waits for its assessment (S14).
 - [ ] S8 · **Traces: Sage Grouse, Keel-billed Toucan** (W4). Sage Grouse per F8: inland frame; may refuse.
 
@@ -861,5 +861,6 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 19:34 UTC · S3: W0 records complete for all 8 (`$A/birds/`): BirdLife Wayback `/text`+`/details` copies for quail, magpie, toucan, Amazon PASS F11 test 2; Sage Grouse FAIL (2016 copy vs 2025 assessment), cross-check only. One CDX query + one capture (shell); no BirdLife fetch. Table in `$A/s1-access.md`. typecheck/lint 0; no repo code change.
 - 2026-12-06 20:08 UTC · S4: tests first (N5a, F19a–d seen red, `$A/s4-tests-red.txt`), then N5 scoped to non-AVES, `birdlife` in `FULL_CITATION_KEYS`, F17 trait-page check in `checkCitations`, `sources.json` id 19, `CONTENT_LICENSE.md` row + BirdLife terms. typecheck/lint 0, test 335/335, preview 0 PROBLEM / 0 cite warn. E1 NA seed 7: try 1 1409/1410 (transient ORB image block, `$A/s4-e2e-try1.txt`), re-run 1410/1410 (`$A/s4-e2e.txt`, `$A/e2e-na-before.json`); no coverage miss, no handoff.
 - 2026-12-06 20:12 UTC · S5: condor + turkey traced (sidecars from crops, both 2-line citations), placed (condor inliers 0.781 RMS 0.71 px 1.09 km/px; turkey 0.763, 2.29 px, 0.30 km/px), overlays read, loaded on dev (1 row each). Countries: condor USA 100,519 / MEX 715 (Baja, under line) / CAN 211 (specks → notPresent uncertain); turkey MEX 114,136 / GTM 24,029 / BLZ 2,990 (under line), all listed. Records in `$A/birds/`, `$A/overlap-*.txt`. typecheck/lint 0; no repo code change.
+- 2026-12-06 20:15 UTC · S6: curassow + quail traced, placed (curassow 3408 page, inliers 0.506 RMS 1.09 px 1.59 km/px, ~32 label/relief specks all in listed countries; quail placed despite F8 risk, 0.643, 0.83 px, 2.81 km/px, Hawaii introduced class not kept, 1 speck), overlays read, loaded on dev (1 row each). Countries: curassow 10 (MEX…SLV 11,402 km²), all over line, all listed, none missed; quail USA 396,320 / MEX 140,789, listed. Records in `$A/birds/`, `$A/overlap-*.txt`. typecheck/lint 0; no repo code change.
 
 ## Summary
