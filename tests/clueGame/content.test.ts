@@ -24,7 +24,7 @@ describe('Content', () => {
 // IDP is the range query's own code for Indonesia east of Lydekker's Line (not Natural Earth's).
 // The rounds read it via regions.ts, the globe via the SQL: both copies of the SQL and regions.ts must agree.
 describe('IDP & SQL drift', () => {
-  const sqlFiles = ['scripts/content.ts', 'db/schema.sql'].map(file => ({ file, text: readFileSync(path.join(process.cwd(), file), 'utf8') }));
+  const sqlFiles = ['scripts/content.ts', 'db/schema.sql', 'db/proposals/06-traced-ranges.sql'].map(file => ({ file, text: readFileSync(path.join(process.cwd(), file), 'utf8') }));
   const LYDEKKER = 'ST_X(ST_Centroid(d.geom)) > 133.2 OR (ST_X(ST_Centroid(d.geom)) > 130 AND ST_Y(ST_Centroid(d.geom)) > -3.5)';
   const count = (text: string, needle: string) => text.split(needle).length - 1;
 
@@ -45,10 +45,20 @@ describe('IDP & SQL drift', () => {
   }
 
   test('every range query keeps IUCN presence 1-2 only', () => {
-    const [content, schema] = sqlFiles;
+    const [content, schema, proposal] = sqlFiles;
     for (const { text } of sqlFiles) assert.ok(!text.includes('presence IN (1, 2, 3)'));
     assert.ok(count(content.text, 'presence IN (1, 2)') >= 2, 'RANGES_SQL WHERE + OR NOT EXISTS');
-    assert.ok(count(schema.text, 'presence IN (1, 2)') >= 4, 'clue_match_ranges and clue_match_places WHERE + OR NOT EXISTS');
+    for (const { file, text } of [schema, proposal]) {
+      assert.ok(count(text, 'presence IN (1, 2)') >= 4, `${file}: clue_match_ranges and clue_match_places WHERE + OR NOT EXISTS`);
+    }
+  });
+
+  // Traced ranges (range_traced) reach the views only through range_polygons; a view still joining iucn would drop them.
+  test('both materialized views read range_polygons, not iucn', () => {
+    for (const { file, text } of sqlFiles.slice(1)) {
+      assert.ok(!text.includes('JOIN iucn i'), `${file} still joins iucn`);
+      assert.equal(count(text, 'JOIN range_polygons i ON i.id_no = s.iucn_id'), 2, `${file}: clue_match_ranges and clue_match_places`);
+    }
   });
 });
 

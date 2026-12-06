@@ -9,7 +9,8 @@
 -- so running it by mistake changes nothing.
 --
 -- Also needed, imported from their sources and not defined here:
---   iucn                         IUCN range polygons (docs/SHAPEFILE_BEST_PRACTICES.md)
+--   iucn                         IUCN range polygons (docs/SHAPEFILE_BEST_PRACTICES.md); the trigger
+--                                iucn_one_source below is added to it
 --   oneearth.oneearth_bioregion  OneEarth bioregions: realm, wkb_geometry
 --   natural_earth.countries      Natural Earth countries (scripts/import-natural-earth.mjs)
 -- Kept though nothing reads it (owner, audit Q18), like habitat_colormap below:
@@ -90,9 +91,54 @@ CREATE TABLE habitat_colormap (
 
 -- Range maps ------------------------------------------------------------------
 
--- Each playable species' IUCN range as a small SVG path (lon/lat degrees, y
--- flipped as ST_AsSVG writes it), so the game never runs geometry at request
--- time. The range is the extant range (IUCN presence 1-2), or the historical
+-- Ranges traced from IUCN Red List distribution-map PNGs (npm run trace;
+-- docs/SHAPEFILE_BEST_PRACTICES.md), for species IUCN publishes no polygons for
+-- (birds). One row per kept legend class; the loader replaces all of an id's rows
+-- at once, so they share one map. An id_no is never in both iucn and range_traced
+-- (the trigger below).
+CREATE TABLE range_traced (
+  id_no          bigint   NOT NULL,              -- IUCN taxon id = species.iucn_id, from the PNG name T<id_no>A<assessment_id>
+  presence       smallint NOT NULL CHECK (presence IN (1, 2)),   -- IUCN codes of the traced legend class: kept classes only
+  origin         smallint NOT NULL CHECK (origin IN (1, 2)),     -- native, reintroduced
+  seasonal       smallint NOT NULL CHECK (seasonal = 1),         -- resident
+  legend         text     NOT NULL,              -- the class as the map's legend names it
+  assessment_id  bigint   NOT NULL,
+  redlist_url    text     GENERATED ALWAYS AS ('https://www.iucnredlist.org/species/' || id_no::text || '/' || assessment_id::text) STORED,
+  citation       text     NOT NULL CHECK (citation <> ''),       -- the map's own citation line
+  traced_on      date     NOT NULL,
+  wkb_geometry   geometry(MultiPolygon, 4326) NOT NULL CHECK (ST_IsValid(wkb_geometry) AND NOT ST_IsEmpty(wkb_geometry)),
+  PRIMARY KEY (id_no, presence, origin, seasonal)
+);
+
+-- No id_no in both tables, for every writer (the loader, `npm run iucn -- import`,
+-- hand SQL). The per-id advisory lock makes two writers of one id wait for each
+-- other across the tables, so both can't pass the check and commit
+-- (tests/db/range-traced-race.sh). Audit: SELECT id_no FROM iucn INTERSECT
+-- SELECT id_no FROM range_traced returns no rows.
+CREATE FUNCTION range_id_in_one_table() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(NEW.id_no::bigint);  -- one writer per id, across both tables, until COMMIT
+  IF (TG_TABLE_NAME = 'range_traced' AND EXISTS (SELECT 1 FROM iucn WHERE id_no = NEW.id_no))
+     OR (TG_TABLE_NAME = 'iucn' AND EXISTS (SELECT 1 FROM range_traced WHERE id_no = NEW.id_no)) THEN
+    RAISE EXCEPTION 'id_no % would have range rows in both iucn and range_traced; delete the other first (docs/SHAPEFILE_BEST_PRACTICES.md)', NEW.id_no::bigint;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER range_traced_one_source BEFORE INSERT OR UPDATE OF id_no ON range_traced FOR EACH ROW EXECUTE FUNCTION range_id_in_one_table();
+CREATE TRIGGER iucn_one_source BEFORE INSERT OR UPDATE OF id_no ON iucn FOR EACH ROW EXECUTE FUNCTION range_id_in_one_table();
+REVOKE EXECUTE ON FUNCTION range_id_in_one_table() FROM PUBLIC;  -- triggers still fire; nobody calls it directly
+
+-- Every range polygon, IUCN's and traced, with iucn's column names and types, so
+-- RANGES_SQL (scripts/content.ts) and both materialized views read one relation.
+-- The cast keeps the geometry column typed (SRID 4326 in geometry_columns).
+CREATE VIEW range_polygons AS
+  SELECT id_no, presence, wkb_geometry, false AS traced FROM iucn
+  UNION ALL
+  SELECT id_no::numeric, presence::numeric, wkb_geometry::geometry(Geometry, 4326), true FROM range_traced;
+
+-- Each playable species' range (range_polygons: IUCN's or traced) as a small
+-- SVG path (lon/lat degrees, y flipped as ST_AsSVG writes it), so the game never
+-- runs geometry at request time. The range is the extant range (IUCN presence 1-2), or the historical
 -- range for an extinct species. Specks under 0.05 square degrees are dropped (the
 -- largest part always stays) and bigger ranges are simplified more. geojson is
 -- the same shape for the globe (SVG can't tell holes from parts). lon/lat is a
@@ -107,7 +153,7 @@ WITH playable AS (
   SELECT s.id AS species_id, i.wkb_geometry AS geom, i.presence
   FROM species s
   JOIN playable p ON p.species_id = s.id
-  JOIN iucn i ON i.id_no = s.iucn_id
+  JOIN range_polygons i ON i.id_no = s.iucn_id
 ), kept AS (
   SELECT r.species_id, ST_MakeValid(r.geom) AS geom
   FROM ranges r
@@ -167,7 +213,7 @@ WITH playable AS (
   SELECT s.id AS species_id, i.wkb_geometry AS geom, i.presence
   FROM species s
   JOIN playable p ON p.species_id = s.id
-  JOIN iucn i ON i.id_no = s.iucn_id
+  JOIN range_polygons i ON i.id_no = s.iucn_id
 ), kept AS (
   SELECT r.species_id, ST_Union(ST_MakeValid(r.geom)) AS geom
   FROM ranges r
@@ -240,14 +286,16 @@ CREATE UNIQUE INDEX clue_match_places_key ON clue_match_places (key);
 
 -- Recreating a view drops its grants; give the app role (deploy/db/app-role.sql)
 -- and the agents' read-only role (db/proposals/01) their read back, or
--- /api/places returns 500.
+-- /api/places returns 500. The app reads only the two materialized views, never
+-- range_traced or range_polygons. Owners come from whoever runs this: critter_dev
+-- on the dev copy (deploy/db/dev-role.sql), postgres on live.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'critter_app') THEN
     GRANT SELECT ON clue_match_places, clue_match_ranges TO critter_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'critter_reader') THEN
-    GRANT SELECT ON clue_match_places, clue_match_ranges TO critter_reader;
+    GRANT SELECT ON clue_match_places, clue_match_ranges, range_traced, range_polygons TO critter_reader;
   END IF;
 END $$;
 
