@@ -3,8 +3,11 @@
 %% (diagram-design, profile critter-connect). The map it follows: docs/DATABASE_SCHEMA.md.
 %% Mapped read-only on 2026-11-26 (cc-schema-map, query log [03] columns, [04] keys and indexes, [05] views).
 %% cc-schema-apply (P03) dropped species.created_at, species.updated_at and species_deduction_clues.created_at on 2026-11-28.
+%% cc-birds-foundations (db/proposals/06) added range_traced, range_id_in_one_table() with its triggers and the view
+%% range_polygons, and moved both materialized views onto range_polygons: on phaser_june_dev since 2026-12-06;
+%% live: pending H27.
 %% Conventions:
-%% - Every table and materialized view, every column in physical order, with its SQL type.
+%% - Every table and view (plain or materialized), every column in physical order, with its SQL type.
 %%   Mermaid types can't hold a comma or a space, so: numeric(65,30) and geometry(...) are spelled out in the
 %%   comment, float8 = double precision, varchar = character varying.
 %% - PK primary key, FK foreign key, UK unique (constraint or unique index). A UK on several columns of one table
@@ -80,7 +83,7 @@ habitat_colormap {
 %% IUCN range polygons (npm run iucn -- import; ogr2ogr shapefile types).
 iucn {
     integer ogc_fid PK "serial"
-    numeric id_no "numeric(65,30); joins species.iucn_id, no FK"
+    numeric id_no "numeric(65,30); joins species.iucn_id, no FK; trigger iucn_one_source: never also in range_traced"
     text sci_name
     text tax_comm
     text kingdom
@@ -111,8 +114,33 @@ iucn {
     text dist_comm
 }
 
+%% Ranges traced from IUCN Red List map PNGs (npm run trace -- load). One row per kept legend class. Live: pending H27.
+%% PK is the composite id_no, presence, origin, seasonal. Trigger range_traced_one_source (and iucn_one_source on iucn),
+%% both running range_id_in_one_table(): an id_no is never in both iucn and range_traced.
+range_traced {
+    bigint id_no PK "composite PK; species.iucn_id from the PNG name, no FK"
+    smallint presence PK "CHECK presence in 1, 2"
+    smallint origin PK "CHECK origin in 1, 2"
+    smallint seasonal PK "CHECK seasonal = 1"
+    text legend
+    bigint assessment_id
+    text redlist_url "generated from id_no and assessment_id, stored"
+    text citation "CHECK not empty"
+    date traced_on
+    geometry wkb_geometry "geometry(MultiPolygon,4326), not null; CHECK valid and not empty"
+}
+
+%% View: iucn's polygons UNION ALL range_traced's, with iucn's column names and types. Live: pending H27.
+%% Read by both materialized views, npm run content -- ranges and practice SQL 04 and 06.
+range_polygons {
+    numeric id_no "joins species.iucn_id, no FK"
+    numeric presence
+    geometry wkb_geometry "geometry(Geometry,4326)"
+    boolean traced "true for range_traced rows"
+}
+
 %% Materialized view: one row per playable species. Unique index clue_match_ranges_species_id.
-%% Reads species, species_deduction_clues, iucn.
+%% Reads species, species_deduction_clues, range_polygons (iucn until H27 runs on live).
 clue_match_ranges {
     integer species_id UK "species.id, no FK (view)"
     text svg_path
@@ -123,7 +151,7 @@ clue_match_ranges {
 }
 
 %% Materialized view: one row per continent with 2+ playable animals. Unique index clue_match_places_key.
-%% Reads species, species_deduction_clues, iucn, natural_earth.countries.
+%% Reads species, species_deduction_clues, range_polygons (iucn until H27 runs on live), natural_earth.countries.
 clue_match_places {
     text kind
     text key UK
@@ -191,12 +219,17 @@ species ||--o{ species_facts : "FK species_id, ON DELETE CASCADE"
 content_sources |o--o{ species_deduction_clues : "FK source_key to key"
 content_sources |o--o{ species_facts : "FK source_key to key"
 
-%% ── Relationships: 4 logical joins, no foreign key (dotted) ──
+%% ── Relationships: 7 logical joins, no foreign key (dotted) ──
 
 species |o..o{ iucn : "iucn_id = id_no"
+species |o..o{ range_traced : "iucn_id = id_no"
+iucn |o..|| range_polygons : "view, UNION ALL"
+range_traced |o..|| range_polygons : "view, UNION ALL"
 species ||..o| clue_match_ranges : "view, species_id"
 species }o..o{ clue_match_places : "view, species_ids array"
 eco_sym_colors |o..o{ oneearth_bioregion : "eco_sym"
 
-%% Not drawn as relationships (no key): the spatial joins. content -- ranges intersects iucn with
-%% oneearth_bioregion and countries; clue_match_places intersects iucn with countries.
+%% Not drawn as relationships (no key): the spatial joins. content -- ranges intersects range_polygons with
+%% oneearth_bioregion and countries; clue_match_places intersects range_polygons with countries.
+%% Not a relationship either: iucn and range_traced share no id_no (the triggers), so each range_polygons id_no
+%% comes from one table.

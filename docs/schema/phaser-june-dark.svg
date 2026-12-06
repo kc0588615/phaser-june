@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 960 928" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="phaser-june-dark-title phaser-june-dark-desc" id="phaser-june-dark-root">
+<svg viewBox="0 0 1236 928" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="phaser-june-dark-title phaser-june-dark-desc" id="phaser-june-dark-root">
         <title id="phaser-june-dark-title">phaser_june · entity-relationship diagram</title>
-        <desc id="phaser-june-dark-desc">Critter Connect's live database: eleven tables and materialized views in four schema zones, with species at the centre, joined by four foreign keys and four logical links that have no key.</desc>
+        <desc id="phaser-june-dark-desc">Critter Connect's live database: thirteen tables and views in four schema zones, with species at the centre, joined by four foreign keys and seven logical links that have no key. range_traced and the view range_polygons are on the dev copy; live: pending H27.</desc>
   <defs>
       <style>#phaser-june-dark-root { --color-paper:   #051411;
       --color-ink:     #ecf7f4;
@@ -26,7 +26,7 @@
         <!-- Zones -->
         <rect x="40" y="40" width="536" height="552" rx="8" fill="#142320" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.12"/>
         <text x="56" y="58" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">PUBLIC · CONTENT</text>
-        <rect x="644" y="40" width="276" height="480" rx="8" fill="#142320" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.12"/>
+        <rect x="644" y="40" width="552" height="480" rx="8" fill="#142320" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.12"/>
         <text x="660" y="58" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">PUBLIC · RANGES AND PLACES</text>
         <rect x="644" y="560" width="276" height="160" rx="8" fill="#142320" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.12"/>
         <text x="660" y="578" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">NATURAL_EARTH</text>
@@ -43,10 +43,16 @@
         <line x1="376" y1="448" x2="376" y2="376" stroke="#c7d1cf" stroke-width="1"/>
         <!-- logical iucn.id_no = species.iucn_id -->
         <line x1="552" y1="98" x2="672" y2="98" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
+        <!-- logical range_traced.id_no = species.iucn_id -->
+        <path d="M 552,120 L 612,120 Q 620,120 620,128 L 620,272 Q 620,280 628,280 L 672,280" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
         <!-- logical clue_match_ranges.species_id = species.id (view) -->
-        <path d="M 552,124 L 612,124 Q 620,124 620,132 L 620,268 Q 620,276 628,276 L 672,276" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
+        <path d="M 552,142 L 600,142 Q 608,142 608,150 L 608,384 Q 608,392 616,392 L 924,392 Q 932,392 932,384 L 932,288 Q 932,280 940,280 L 948,280" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
         <!-- logical clue_match_places.species_ids[] contains species.id (view) -->
-        <path d="M 552,150 L 588,150 Q 596,150 596,158 L 596,420 Q 596,428 604,428 L 672,428" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
+        <path d="M 552,164 L 588,164 Q 596,164 596,172 L 596,408 Q 596,416 604,416 L 948,416" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
+        <!-- logical range_polygons: every iucn row (view, UNION ALL) -->
+        <line x1="896" y1="98" x2="948" y2="98" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
+        <!-- logical range_polygons: every range_traced row (view, UNION ALL) -->
+        <path d="M 896,248 L 914,248 Q 922,248 922,240 L 922,158 Q 922,150 930,150 L 948,150" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
         <!-- logical oneearth_bioregion.eco_sym = eco_sym_colors.eco_sym -->
         <line x1="288" y1="708" x2="328" y2="708" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
         <!-- Cardinality and action labels (masks sit inside zones) -->
@@ -54,14 +60,26 @@
         <text x="566" y="89" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
         <rect x="656" y="80" width="12" height="12" rx="2" fill="#142320"/>
         <text x="662" y="89" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
-        <rect x="556" y="106" width="12" height="12" rx="2" fill="#142320"/>
-        <text x="562" y="115" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
-        <rect x="648" y="258" width="20" height="12" rx="2" fill="#142320"/>
-        <text x="658" y="267" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
-        <rect x="556" y="132" width="12" height="12" rx="2" fill="#142320"/>
-        <text x="562" y="141" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">M</text>
-        <rect x="656" y="410" width="12" height="12" rx="2" fill="#142320"/>
-        <text x="662" y="419" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+        <rect x="556" y="102" width="20" height="12" rx="2" fill="#142320"/>
+        <text x="566" y="111" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+        <rect x="656" y="262" width="12" height="12" rx="2" fill="#142320"/>
+        <text x="662" y="271" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+        <rect x="556" y="146" width="12" height="12" rx="2" fill="#142320"/>
+        <text x="562" y="155" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">M</text>
+        <rect x="932" y="398" width="12" height="12" rx="2" fill="#142320"/>
+        <text x="938" y="407" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">N</text>
+        <rect x="556" y="124" width="12" height="12" rx="2" fill="#142320"/>
+        <text x="562" y="133" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
+        <rect x="908" y="262" width="20" height="12" rx="2" fill="#142320"/>
+        <text x="918" y="271" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+        <rect x="900" y="80" width="20" height="12" rx="2" fill="#142320"/>
+        <text x="910" y="89" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+        <rect x="932" y="80" width="12" height="12" rx="2" fill="#142320"/>
+        <text x="938" y="89" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
+        <rect x="900" y="230" width="20" height="12" rx="2" fill="#142320"/>
+        <text x="910" y="239" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0..1</text>
+        <rect x="932" y="132" width="12" height="12" rx="2" fill="#142320"/>
+        <text x="938" y="141" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
         <rect x="410" y="180" width="12" height="12" rx="2" fill="#142320"/>
         <text x="416" y="189" fill="#c7d1cf" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
         <rect x="182" y="222" width="12" height="12" rx="2" fill="#142320"/>
@@ -177,33 +195,64 @@
         <text x="880" y="164" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">geometry 4326 · GiST</text>
         <text x="688" y="180" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 27 more columns</text>
         <!-- clue_match_ranges -->
-        <rect x="672" y="224" width="224" height="104" rx="8" fill="#1f2e2b"/>
+        <rect x="948" y="224" width="224" height="104" rx="8" fill="#1f2e2b"/>
+        <rect x="948" y="224" width="224" height="40" rx="8" fill="#ecf7f4" fill-opacity="0.04"/>
+        <rect x="948" y="256" width="224" height="8" fill="#ecf7f4" fill-opacity="0.04"/>
+        <line x1="948" y1="264" x2="1172" y2="264" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.22"/>
+        <rect x="948" y="224" width="224" height="104" rx="8" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="964" y="240" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">MATERIALIZED VIEW</text>
+        <text x="964" y="256" fill="#ecf7f4" font-size="12" font-weight="700" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">clue_match_ranges</text>
+        <text x="964" y="284" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">~ species_id</text>
+        <text x="1156" y="284" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">integer · UQ</text>
+        <text x="964" y="300" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 5 more columns</text>
+        <text x="964" y="316" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">reads species, clues, range_polygons</text>
+        <!-- clue_match_places -->
+        <rect x="948" y="344" width="224" height="152" rx="8" fill="#1f2e2b"/>
+        <rect x="948" y="344" width="224" height="40" rx="8" fill="#ecf7f4" fill-opacity="0.04"/>
+        <rect x="948" y="376" width="224" height="8" fill="#ecf7f4" fill-opacity="0.04"/>
+        <line x1="948" y1="384" x2="1172" y2="384" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.22"/>
+        <rect x="948" y="344" width="224" height="152" rx="8" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="964" y="360" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">MATERIALIZED VIEW</text>
+        <text x="964" y="376" fill="#ecf7f4" font-size="12" font-weight="700" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">clue_match_places</text>
+        <text x="964" y="404" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">key</text>
+        <text x="1156" y="404" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text · UQ</text>
+        <text x="964" y="420" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">~ species_ids</text>
+        <text x="1156" y="420" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">integer[]</text>
+        <text x="964" y="436" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">outline</text>
+        <text x="1156" y="436" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">geometry · SRID 0</text>
+        <text x="964" y="452" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 9 more columns</text>
+        <text x="964" y="468" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">reads species, clues,</text>
+        <text x="964" y="484" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">range_polygons, countries</text>
+        <!-- range_traced -->
+        <rect x="672" y="224" width="224" height="152" rx="8" fill="#1f2e2b"/>
         <rect x="672" y="224" width="224" height="40" rx="8" fill="#ecf7f4" fill-opacity="0.04"/>
         <rect x="672" y="256" width="224" height="8" fill="#ecf7f4" fill-opacity="0.04"/>
         <line x1="672" y1="264" x2="896" y2="264" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.22"/>
-        <rect x="672" y="224" width="224" height="104" rx="8" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="4,3"/>
-        <text x="688" y="240" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">MATERIALIZED VIEW</text>
-        <text x="688" y="256" fill="#ecf7f4" font-size="12" font-weight="700" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">clue_match_ranges</text>
-        <text x="688" y="284" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">~ species_id</text>
-        <text x="880" y="284" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">integer · UQ</text>
-        <text x="688" y="300" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 5 more columns</text>
-        <text x="688" y="316" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">reads species, clues, iucn</text>
-        <!-- clue_match_places -->
-        <rect x="672" y="360" width="224" height="136" rx="8" fill="#1f2e2b"/>
-        <rect x="672" y="360" width="224" height="40" rx="8" fill="#ecf7f4" fill-opacity="0.04"/>
-        <rect x="672" y="392" width="224" height="8" fill="#ecf7f4" fill-opacity="0.04"/>
-        <line x1="672" y1="400" x2="896" y2="400" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.22"/>
-        <rect x="672" y="360" width="224" height="136" rx="8" fill="none" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="4,3"/>
-        <text x="688" y="376" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">MATERIALIZED VIEW</text>
-        <text x="688" y="392" fill="#ecf7f4" font-size="12" font-weight="700" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">clue_match_places</text>
-        <text x="688" y="420" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">key</text>
-        <text x="880" y="420" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text · UQ</text>
-        <text x="688" y="436" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">~ species_ids</text>
-        <text x="880" y="436" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">integer[]</text>
-        <text x="688" y="452" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">outline</text>
-        <text x="880" y="452" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">geometry · SRID 0</text>
-        <text x="688" y="468" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 9 more columns</text>
-        <text x="688" y="484" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">reads species, clues, iucn, countries</text>
+        <rect x="672" y="224" width="224" height="152" rx="8" fill="none" stroke="#ecf7f4" stroke-width="1"/>
+        <text x="688" y="240" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">TABLE · TRACED · PENDING H27</text>
+        <text x="688" y="256" fill="#ecf7f4" font-size="12" font-weight="700" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">range_traced</text>
+        <text x="688" y="284" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">~ id_no</text>
+        <text x="880" y="284" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">bigint · PK</text>
+        <text x="688" y="300" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">presence</text>
+        <text x="880" y="300" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">smallint · CHECK 1–2</text>
+        <text x="688" y="316" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">wkb_geometry</text>
+        <text x="880" y="316" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">MultiPolygon · CHECK</text>
+        <text x="688" y="332" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">PK id_no, presence, origin, seasonal</text>        <text x="688" y="348" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 7 more columns</text>        <text x="688" y="364" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">trigger: id_no never also in iucn</text>
+        <!-- range_polygons -->
+        <rect x="948" y="72" width="224" height="136" rx="8" fill="#1f2e2b"/>
+        <rect x="948" y="72" width="224" height="40" rx="8" fill="#ecf7f4" fill-opacity="0.04"/>
+        <rect x="948" y="104" width="224" height="8" fill="#ecf7f4" fill-opacity="0.04"/>
+        <line x1="948" y1="112" x2="1172" y2="112" stroke="#ecf7f4" stroke-width="1" stroke-opacity="0.22"/>
+        <rect x="948" y="72" width="224" height="136" rx="8" fill="none" stroke="#ecf7f4" stroke-width="1" stroke-dasharray="1.5,2.5"/>
+        <text x="964" y="88" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">VIEW · PENDING H27</text>
+        <text x="964" y="104" fill="#ecf7f4" font-size="12" font-weight="700" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">range_polygons</text>
+        <text x="964" y="132" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">~ id_no</text>
+        <text x="1156" y="132" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">numeric</text>
+        <text x="964" y="148" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">wkb_geometry</text>
+        <text x="1156" y="148" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">geometry 4326</text>
+        <text x="964" y="164" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">traced</text>
+        <text x="1156" y="164" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">boolean</text>
+        <text x="964" y="180" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">+ 1 more column</text>        <text x="964" y="196" fill="#9dafab" font-size="8" font-family="'Geist Mono', ui-monospace, monospace">UNION ALL of iucn, range_traced</text>
         <!-- countries -->
         <rect x="672" y="592" width="224" height="104" rx="8" fill="#1f2e2b"/>
         <rect x="672" y="592" width="224" height="40" rx="8" fill="#ecf7f4" fill-opacity="0.04"/>
@@ -247,7 +296,7 @@
         <text x="344" y="740" fill="#ecf7f4" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">hex_color</text>
         <text x="536" y="740" fill="#c7d1cf" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">varchar(7) · CHECK</text>
         <!-- Legend -->
-        <line x1="40" y1="856" x2="920" y2="856" stroke="#ecf7f4" stroke-width="0.8" stroke-opacity="0.1"/>
+        <line x1="40" y1="856" x2="1196" y2="856" stroke="#ecf7f4" stroke-width="0.8" stroke-opacity="0.1"/>
         <text x="40" y="872" fill="#c7d1cf" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
         <rect x="40" y="883" width="14" height="10" rx="2" fill="#1f2e2b" stroke="#1fb38a" stroke-width="1"/>
         <rect x="40.5" y="883.5" width="13" height="4" fill="#1fb38a" fill-opacity="0.2"/>
@@ -262,6 +311,8 @@
         <text x="524" y="892" fill="#c7d1cf" font-size="9" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">Foreign key</text>
         <line x1="612" y1="888" x2="636" y2="888" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="5,4"/>
         <text x="644" y="892" fill="#c7d1cf" font-size="9" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">Logical join, no foreign key</text>
+        <rect x="800" y="883" width="14" height="10" rx="2" fill="#1f2e2b" stroke="#c7d1cf" stroke-width="1" stroke-dasharray="1,2"/>
+        <text x="820" y="892" fill="#c7d1cf" font-size="9" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">View</text>
         <text x="40" y="910" fill="#ecf7f4" font-size="9" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace">#</text>
         <text x="52" y="910" fill="#c7d1cf" font-size="9" font-family="'GT Maru', 'Nunito', system-ui, sans-serif">Primary key</text>
         <text x="132" y="910" fill="#ecf7f4" font-size="9" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace">→</text>

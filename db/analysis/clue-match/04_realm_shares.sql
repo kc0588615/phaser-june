@@ -1,6 +1,7 @@
--- Where each species lives, by biogeographic realm: the share of its IUCN range
--- in each OneEarth realm. `npm run content -- ranges` turns shares of 10% or more into Range
--- clues; this query shows the numbers behind them (it takes ~20 s).
+-- Where each species lives, by biogeographic realm: the share of its range
+-- (range_polygons: IUCN's polygons, or a range traced from a Red List map) in each
+-- OneEarth realm. `npm run content -- ranges` turns shares of 10% or more into Range
+-- clues; this query shows the numbers behind them (about 6 min on the dev copy, 2026-12-06).
 --
 -- Practice: PostGIS joins (ST_Intersects), geometry math (ST_Intersection,
 --           ST_Area on geography for square meters), ST_MakeValid, window
@@ -13,7 +14,7 @@ WITH playable AS (
   SELECT s.id AS species_id, i.wkb_geometry AS geom, i.presence
   FROM species s
   JOIN playable p ON p.species_id = s.id
-  JOIN iucn i ON i.id_no = s.iucn_id
+  JOIN range_polygons i ON i.id_no = s.iucn_id
 ), kept AS (
   -- IUCN presence 1-2 = extant; extinct species keep their historical range.
   SELECT r.species_id, ST_MakeValid(r.geom) AS geom
