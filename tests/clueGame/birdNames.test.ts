@@ -24,7 +24,7 @@ const ORDERS = [
 const FAMILIES = [
   'Accipitridae', 'Anhimidae', 'Balaenicipitidae', 'Bucerotidae', 'Cacatuidae', 'Cathartidae', 'Corvidae', 'Cotingidae',
   'Cracidae', 'Cuculidae', 'Gruidae', 'Leptosomidae', 'Megapodiidae', 'Menuridae', 'Meropidae', 'Odontophoridae',
-  'Otididae', 'Paradisaeidae', 'Pedionomidae', 'Phasianidae', 'Picidae', 'Psittacidae', 'Rallidae', 'Trogonidae',
+  'Otididae', 'Paradisaeidae', 'Pedionomidae', 'Phasianidae', 'Picidae', 'Psittacidae', 'Rallidae', 'Ramphastidae', 'Trogonidae',
 ];
 
 const glossaryTerms = new Set(GLOSSARY.map(entry => entry.term));

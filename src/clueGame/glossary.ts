@@ -165,6 +165,7 @@ const ENTRIES: Array<[string, string, string?]> = [
   ['Picidae', 'The woodpeckers, wrynecks and piculets.'],
   ['Psittacidae', 'The parrots, macaws, parakeets and lovebirds.'],
   ['Rallidae', 'The rails, crakes, coots and gallinules.'],
+  ['Ramphastidae', 'The toucans, aracaris and mountain-toucans of tropical America, with huge, colorful bills.'],
   ['Trogonidae', 'The trogons and quetzals.'],
   // Conservation (IUCN Red List)
   ['Critically Endangered', 'At extremely high risk of dying out in the wild.'],

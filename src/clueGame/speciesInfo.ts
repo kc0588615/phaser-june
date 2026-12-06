@@ -48,7 +48,7 @@ export const FAMILY_NAMES: Record<string, string> = {
   ODONTOPHORIDAE: 'the quails of the Americas', OTIDIDAE: 'the bustards', PARADISAEIDAE: 'the birds-of-paradise',
   PEDIONOMIDAE: 'which has only one living species', PHASIANIDAE: 'the pheasants, grouse, turkeys and partridges',
   PICIDAE: 'the woodpeckers', PSITTACIDAE: 'the parrots', RALLIDAE: 'the rails, coots and gallinules',
-  TROGONIDAE: 'the trogons and quetzals',
+  RAMPHASTIDAE: 'the toucans', TROGONIDAE: 'the trogons and quetzals',
 };
 
 export interface RedListStatus {

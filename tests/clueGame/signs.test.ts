@@ -98,7 +98,7 @@ test('A1: the real SIGNS is clean, and its retired tags are the 15 no note may u
     'builds_nests', 'climbing_tail', 'coalitions', 'coastal_dunes', 'giant_frog', 'hair_like_frills', 'internal_fertilization',
     'no_tadpoles', 'rock_basker', 'rock_climber', 'sand_swimmer', 'seasonal_streams', 'stays_underground', 'tree_dweller', 'yellow_scales',
   ]);
-  assert.equal(Object.values(SIGNS).filter(entry => !entry.retired).length, 202);
+  assert.equal(Object.values(SIGNS).filter(entry => !entry.retired).length, 206); // 202 + the bird list's 4 (birdSigns.test.ts)
   assert.deepEqual(
     Object.keys(SIGNS).filter(tag => !SIGNS[tag].retired && SIGNS[tag].witness === null).sort(),
     ['floreana_island', 'pinta_island', 'prairie_dog_towns'],
