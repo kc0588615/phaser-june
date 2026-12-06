@@ -10,6 +10,8 @@ export const FRAME = { x: 80, y: 208, size: 2048 } as const;
 export const SWATCH = { x0: 84, x1: 126, y0: 2447, y1: 2477, pitch: 56 } as const;
 /** The scale bar's left end, in the frame's lower left: its 4 px bar starts at x 202, y 2130; end ticks span y 2115–2150. */
 export const SCALE_BAR = { x: 202, y: 2130, thickness: 4, tickTop: 2115, tickBottom: 2150 } as const;
+/** The scale bar's label ("200 km") above the bar: measured on all five maps, y 2056–2085, x to 340 at most. */
+export const SCALE_TEXT = { top: 2056, bottom: 2085, right: 340 } as const;
 /** The world inset's grey interior, x 1528–2119, y 2678–3269, inside a 4 px dark border. It holds the red box. */
 export const INSET = { x: 1528, y: 2678, size: 592, border: 4 } as const;
 
@@ -57,4 +59,37 @@ export function cropFrame(page: Rgb): Rgb {
     data.set(page.data.subarray(from, from + size * 3), row * size * 3);
   }
   return { width: size, height: size, data };
+}
+
+/** A box in frame pixels, inclusive. */
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Dark enough to be the scale bar's black (3, 3, 4 on every map). */
+const BAR_DARK_MAX = 60;
+
+/**
+ * The scale bar and its label in frame pixels, with a 6 px margin. The bar's length is its dark run from its fixed
+ * left end along its middle row; no run there refuses as an unknown layout.
+ */
+export function scaleBarBox(frame: Rgb): Box {
+  const y = SCALE_BAR.y + 1 - FRAME.y;
+  const dark = (x: number) => {
+    const i = (y * frame.width + x) * 3;
+    return Math.max(frame.data[i], frame.data[i + 1], frame.data[i + 2]) < BAR_DARK_MAX;
+  };
+  let x = SCALE_BAR.x - FRAME.x;
+  if (!dark(x)) throw new TraceRefusal('unknown layout: no scale bar');
+  while (x + 1 < frame.width && dark(x + 1)) x++;
+  const m = 6;
+  return {
+    x0: SCALE_BAR.x - FRAME.x - m,
+    y0: SCALE_TEXT.top - FRAME.y - m,
+    x1: Math.max(x, SCALE_TEXT.right - FRAME.x) + m,
+    y1: SCALE_BAR.tickBottom - FRAME.y + m,
+  };
 }

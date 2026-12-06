@@ -10,7 +10,7 @@
 // P5. Disc morphology is off by one radius; erosion eats a mask at the image edge; closing doesn't bridge a 1 px cut.
 // P6. Components or holes under N px survive, or ones of exactly N px are removed; a background region touching the
 //     image edge is filled as a hole.
-// P7. The multi-source BFS gives an unobserved pixel another source's label than its nearest one.
+// P7. The nearest-label fill gives an unobserved pixel another source's label than its nearest one (Euclidean).
 // P8. The template accepts a page that isn't 2208×3360, or a frame shifted by 2 px or more; or refuses a good page
 //     whose frame holds some pure-white pixels.
 import { test } from 'node:test';
@@ -194,6 +194,38 @@ test('P5 disc dilation and erosion have the exact radius', () => {
   }
 });
 
+test('P5 dilation and erosion match brute force on random masks, at every radius up to 5', () => {
+  const next = rng(7);
+  const w = 23;
+  const h = 17;
+  for (let trial = 0; trial < 6; trial++) {
+    const m = newMask(w, h);
+    for (let i = 0; i < m.data.length; i++) m.data[i] = next() < 0.3 + trial * 0.1 ? 1 : 0;
+    for (let r = 1; r <= 5; r++) {
+      const d = dilate(m, r);
+      const e = erode(m, r);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let any = 0;
+          let all = 1;
+          for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              if (dx * dx + dy * dy > r * r) continue;
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; // outside counts as mask for erosion
+              any |= m.data[ny * w + nx];
+              all &= m.data[ny * w + nx];
+            }
+          }
+          assert.equal(d.data[y * w + x], any, `dilate r=${r} (${x},${y})`);
+          assert.equal(e.data[y * w + x], all, `erode r=${r} (${x},${y})`);
+        }
+      }
+    }
+  }
+});
+
 test('P5 erosion and closing keep a mask that runs to the image edge', () => {
   const m = maskFrom(['####....', '####....', '####....', '####....']);
   assert.deepEqual(erode(m, 2).data, maskFrom(['##......', '##......', '##......', '##......']).data);
@@ -240,10 +272,10 @@ test('P6 holes under N are filled, holes of N kept, edge-touching background nev
   assert.deepEqual(fillSmallHoles(pocket, 100).data, pocket.data);
 });
 
-// ── P7: multi-source BFS ──────────────────────────────────────────────────────
+// ── P7: nearest-label fill ─────────────────────────────────────────────────────
 
 test('P7 nearestLabel gives each unobserved pixel its nearest source', () => {
-  // Cases chosen without ties (4-neighbour steps).
+  // Cases chosen without ties.
   const w = 11;
   const h = 3;
   const labels = new Int32Array(w * h).fill(-1);
@@ -259,6 +291,11 @@ test('P7 nearestLabel gives each unobserved pixel its nearest source', () => {
   assert.equal(out[0 * w + 5], 0);
   assert.ok(out.every(v => v >= 0));
   assert.throws(() => nearestLabel(new Int32Array(4).fill(-1), 2, 2), /no observed pixel/);
+  // Diagonal: (3,3) is 3 from (0,3) but 2.83 from (5,5); 4-neighbour steps (3 vs 4) would pick the wrong one.
+  const diag = new Int32Array(49).fill(-1);
+  diag[3 * 7 + 0] = 1;
+  diag[5 * 7 + 5] = 2;
+  assert.equal(nearestLabel(diag, 7, 7)[3 * 7 + 3], 2);
 });
 
 // ── P8: template ──────────────────────────────────────────────────────────────

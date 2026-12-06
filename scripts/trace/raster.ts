@@ -1,5 +1,5 @@
 // Raster primitives for the tracer: binary masks, the exact Euclidean distance transform, disc morphology,
-// components and holes, and the multi-source BFS. Pure; no I/O.
+// components and holes, and the nearest-label fill. Pure; no I/O.
 //
 // Connectivity is fixed tracer-wide: a mask's pixels join 4-connected, background joins 8-connected. That's the
 // pair the ring tracer (vectorize.ts) draws, so diagonal pixels are separate parts and a pocket open at a corner
@@ -102,10 +102,34 @@ function invert(mask: Mask): Mask {
   return out;
 }
 
+/** Radii up to this use the disc's offsets directly; larger ones the distance transform. Same result either way. */
+const SMALL_R = 3;
+
+function discOffsets(r: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) out.push([dx, dy]);
+  return out;
+}
+
 /** Dilation by the disc dx² + dy² ≤ r². */
 export function dilate(mask: Mask, r: number): Mask {
+  const { width: w, height: h, data } = mask;
+  const out = newMask(w, h);
+  if (r <= SMALL_R) {
+    const offsets = discOffsets(r);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!data[y * w + x]) continue;
+        for (const [dx, dy] of offsets) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h) out.data[ny * w + nx] = 1;
+        }
+      }
+    }
+    return out;
+  }
   const { sq } = distanceTransform(mask);
-  const out = newMask(mask.width, mask.height);
   const r2 = r * r;
   for (let i = 0; i < sq.length; i++) out.data[i] = sq[i] <= r2 ? 1 : 0;
   return out;
@@ -113,10 +137,30 @@ export function dilate(mask: Mask, r: number): Mask {
 
 /** Erosion by the disc dx² + dy² ≤ r². Outside the image counts as mask, so a range running to the edge keeps it. */
 export function erode(mask: Mask, r: number): Mask {
+  const { width: w, height: h, data } = mask;
+  const out = newMask(w, h);
+  if (r <= SMALL_R) {
+    const offsets = discOffsets(r);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!data[y * w + x]) continue;
+        let keep = 1;
+        for (const [dx, dy] of offsets) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && !data[ny * w + nx]) {
+            keep = 0;
+            break;
+          }
+        }
+        out.data[y * w + x] = keep;
+      }
+    }
+    return out;
+  }
   const { sq } = distanceTransform(invert(mask));
-  const out = newMask(mask.width, mask.height);
   const r2 = r * r;
-  for (let i = 0; i < sq.length; i++) out.data[i] = mask.data[i] && sq[i] > r2 ? 1 : 0;
+  for (let i = 0; i < sq.length; i++) out.data[i] = data[i] && sq[i] > r2 ? 1 : 0;
   return out;
 }
 
@@ -196,31 +240,16 @@ export function fillSmallHoles(mask: Mask, minSize: number): Mask {
 }
 
 /**
- * Multi-source BFS (4-neighbour steps): every pixel labelled -1 (unobserved) takes the label of its nearest
- * observed pixel (label ≥ 0). Throws if nothing is observed.
+ * Every pixel labelled -1 (unobserved) takes the label of its nearest observed pixel (label ≥ 0), by exact Euclidean
+ * distance (the distance transform's argmin), so a hidden patch splits along the true bisector, not a 4-step staircase.
+ * Throws if nothing is observed.
  */
 export function nearestLabel(labels: Int32Array, width: number, height: number): Int32Array {
-  const out = Int32Array.from(labels);
-  const queue = new Int32Array(labels.length);
-  let head = 0;
-  let tail = 0;
-  for (let i = 0; i < labels.length; i++) if (labels[i] >= 0) queue[tail++] = i;
-  if (tail === 0 && labels.length > 0) throw new Error('nearestLabel: no observed pixel');
-  while (head < tail) {
-    const p = queue[head++];
-    const x = p % width;
-    const label = out[p];
-    for (let k = 0; k < 4; k++) {
-      let q: number;
-      if (k === 0) q = x > 0 ? p - 1 : -1;
-      else if (k === 1) q = x < width - 1 ? p + 1 : -1;
-      else if (k === 2) q = p - width;
-      else q = p + width < width * height ? p + width : -1;
-      if (q >= 0 && out[q] < 0) {
-        out[q] = label;
-        queue[tail++] = q;
-      }
-    }
-  }
+  const observed = newMask(width, height);
+  for (let i = 0; i < labels.length; i++) observed.data[i] = labels[i] >= 0 ? 1 : 0;
+  if (labels.length > 0 && !observed.data.includes(1)) throw new Error('nearestLabel: no observed pixel');
+  const { nearest } = distanceTransform(observed);
+  const out = new Int32Array(labels.length);
+  for (let i = 0; i < labels.length; i++) out[i] = labels[i] >= 0 ? labels[i] : labels[nearest[i]];
   return out;
 }

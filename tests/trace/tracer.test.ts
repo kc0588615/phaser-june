@@ -12,13 +12,26 @@
 // L8. The file name isn't `distribution-map-T<id>A<assessment>.png`.
 // L9. A vocabulary row's codes or kept flag differ from Goal 2's table.
 // Also: a generated map passes the template check, and a matching sidecar passes with each swatch read right.
+//
+// F3 (S3), the classifier (T2–T5), compared with the generator's truth masks:
+// C1 (T2). A border or label showing through a see-through fill leaves a hole; the area is off by more than 1 %.
+// C2. α is off by more than 0.02.
+// C3 (T3). A label over the range, inside it or across its edge, leaves a hole or moves the edge more than 2 px.
+// C4 (T4). Purple or hatching leaks into the kept class, or mauve borders are read as purple; a valid map refuses,
+//     or a class other than `Extant (resident)` comes out kept.
+// C5 (T5). An unlisted saturated fill is absorbed into the basemap palette and doesn't refuse, or the refusal doesn't
+//     name its colour; or a 2 px saturated line (a road) refuses.
+// C6. A kept class with no pixels on the map is traced as empty instead of refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkTemplate } from '../../scripts/trace/template';
 import { TraceRefusal } from '../../scripts/trace/index';
 import { checkLegend, parseSidecar, parseMapFileName, readSwatches, VOCABULARY, isKept, type Sidecar } from '../../scripts/trace/legend';
 import { deltaE, parseHex } from '../../scripts/trace/color';
-import { synthMap, OCHRE, PURPLE, RED, type SynthMap } from './synthetic';
+import { classify, checkUnknownColours, type Classification } from '../../scripts/trace/classify';
+import { cropFrame } from '../../scripts/trace/template';
+import { components, distanceTransform, dilate, type Mask, type Rgb } from '../../scripts/trace/raster';
+import { synthMap, blob, OCHRE, PURPLE, RED, BORDER, type SynthMap, type LonLat } from './synthetic';
 
 let shared: SynthMap | undefined;
 /** The default map (ochre resident, purple possibly extant, hatched red possibly extinct), generated once. */
@@ -175,4 +188,147 @@ test('L9 the vocabulary is Goal 2’s table, and the kept rule follows it', () =
     assert.deepEqual(VOCABULARY[label], { presence, origin, seasonal }, label);
     assert.equal(isKept(VOCABULARY[label]), kept, label);
   }
+});
+
+// ── F3: the classifier ─────────────────────────────────────────────────────────────────────────────────────
+
+/** A point on the resident ring's outer edge (RESIDENT_SHAPE: centre 143°E 5.8°S, radii 2.2° × 1.6°). */
+const EDGE: LonLat = [143 + 2.2 * Math.cos(-Math.PI / 4), -5.8 + 1.6 * Math.sin(-Math.PI / 4)];
+
+let scene: { m: SynthMap; frame: Rgb; c: Classification } | undefined;
+/**
+ * T2–T4 share one map: a border and a label under the resident fill; labels on top of it, inside and across its
+ * edge; mauve borders through and beside the purple; the hatched red class; and a 2 px saturated road on land.
+ */
+function classified(): { m: SynthMap; frame: Rgb; c: Classification } {
+  if (!scene) {
+    const m = synthMap({
+      borders: [
+        BORDER,
+        [[143.6, -8.2], [143.7, -6], [143.5, -3.6]],
+        [[147.6, -6.8], [147.7, -5], [147.5, -3.4]],
+        [[146.6, -6.6], [146.5, -3.6]],
+      ],
+      labels: [
+        { at: [143.2, -4.9], chars: 8 },
+        { at: [142.2, -6.6], chars: 6, over: true },
+        { at: EDGE, chars: 6, over: true },
+        { at: [149, -3], chars: 10 },
+      ],
+      lines: [{ path: [[143.5, -9], [147, -9.6]], color: [232, 92, 40], width: 2 }],
+    });
+    const frame = cropFrame(m.page);
+    scene = { m, frame, c: classify(frame, checkLegend(m.page, parseSidecar(m.sidecar))) };
+  }
+  return scene;
+}
+
+function count(m: Mask): number {
+  let n = 0;
+  for (const v of m.data) n += v;
+  return n;
+}
+
+function holes(m: Mask): number {
+  const inv: Mask = { ...m, data: m.data.map((v) => 1 - v) };
+  const { labels, sizes } = components(inv, 8);
+  const open = new Set<number>();
+  const { width: w, height: h } = m;
+  for (let x = 0; x < w; x++) open.add(labels[x]).add(labels[(h - 1) * w + x]);
+  for (let y = 0; y < h; y++) open.add(labels[y * w]).add(labels[y * w + w - 1]);
+  return sizes.filter((_, l) => !open.has(l)).length;
+}
+
+/** The largest distance from a pixel where `got` and `truth` differ to the truth's edge. */
+function edgeError(got: Mask, truth: Mask): number {
+  const inside = distanceTransform(truth).sq;
+  const outside = distanceTransform({ ...truth, data: truth.data.map((v) => 1 - v) }).sq;
+  let worst = 0;
+  for (let i = 0; i < truth.data.length; i++) {
+    if (got.data[i] === truth.data[i]) continue;
+    worst = Math.max(worst, Math.sqrt(truth.data[i] ? outside[i] : inside[i]));
+  }
+  return worst;
+}
+
+function overlap(a: Mask, b: Mask): number {
+  let n = 0;
+  for (let i = 0; i < a.data.length; i++) n += a.data[i] & b.data[i];
+  return n;
+}
+
+function byLabel(c: Classification, label: string) {
+  const cls = c.classes.find((k) => k.label === label);
+  assert.ok(cls, `no class ${label}`);
+  return cls;
+}
+
+test('C1 (T2) a see-through fill over relief, tint, a border and a label: no holes, area within 1 %', () => {
+  const { m, c } = classified();
+  const truth = m.truth[0];
+  const got = byLabel(c, 'Extant (resident)').mask;
+  assert.equal(holes(got), holes(truth), 'holes (the truth has its one)');
+  const err = Math.abs(count(got) - count(truth)) / count(truth);
+  assert.ok(err <= 0.01, `area off by ${(err * 100).toFixed(2)} %`);
+});
+
+test('C2 α is recovered within ±0.02', () => {
+  const { c } = classified();
+  for (const [label, alpha] of [['Extant (resident)', 0.72], ['Possibly Extant (resident)', 0.68], ['Possibly Extinct', 0.5]] as const) {
+    const got = byLabel(c, label).alpha;
+    assert.ok(got !== null && Math.abs(got - alpha) <= 0.02, `${label}: α ${got} vs ${alpha}`);
+  }
+});
+
+test('C3 (T3) labels on top of the range, inside it and across its edge: no hole, edge within 2 px', () => {
+  const { m, c } = classified();
+  const truth = m.truth[0];
+  const got = byLabel(c, 'Extant (resident)').mask;
+  assert.equal(holes(got), holes(truth), 'holes');
+  const err = edgeError(got, truth);
+  assert.ok(err <= 2, `edge off by ${err.toFixed(2)} px`);
+});
+
+test('C4 (T4) only Extant (resident) is kept; purple, hatching and mauve borders never leak; no refusal', () => {
+  const { m, frame, c } = classified();
+  assert.deepEqual(c.classes.filter((k) => k.kept).map((k) => k.label), ['Extant (resident)']);
+  const [ochreTruth, purpleTruth, redTruth] = m.truth;
+  const ochre = byLabel(c, 'Extant (resident)').mask;
+  const purple = byLabel(c, 'Possibly Extant (resident)').mask;
+  const red = byLabel(c, 'Possibly Extinct').mask;
+  assert.equal(overlap(ochre, purpleTruth), 0, 'purple in the resident class');
+  assert.equal(overlap(ochre, redTruth), 0, 'hatched red in the resident class');
+  assert.equal(overlap(red, ochreTruth), 0, 'red over the resident range');
+  // Purple stays on its own patch: mauve borders through and beside it aren't read as purple, or as red.
+  const near = dilate(purpleTruth, 2);
+  assert.equal(count(purple) - overlap(purple, near), 0, 'purple outside its patch');
+  const nearAny = dilate({ ...purpleTruth, data: purpleTruth.data.map((v, i) => v | redTruth.data[i]) }, 2);
+  assert.equal(count(red) - overlap(red, nearAny), 0, 'red outside the non-kept patches');
+  // The patch is found as non-kept. Purple over land is red over deep sea (the blend model can't tell them apart),
+  // so the two non-kept classes may trade pixels; only kept classes are output, and georeferencing masks them all.
+  const nonKept = { ...purple, data: purple.data.map((v, i) => v | red.data[i]) };
+  assert.ok(overlap(nonKept, purpleTruth) / count(purpleTruth) >= 0.99, 'the purple patch is non-kept');
+  checkUnknownColours(frame, c);
+});
+
+test('C5 (T5) an unlisted fill refuses and names its colour, while every swatch matches; a 2 px road does not', () => {
+  const green: [number, number, number] = [60, 170, 70];
+  const m = synthMap({ blobs: [{ shape: [blob([150.4, -4.2], 0.6, 0.5)], color: green, alpha: 0.75 }] });
+  const legend = checkLegend(m.page, parseSidecar(m.sidecar));
+  const frame = cropFrame(m.page);
+  const c = classify(frame, legend);
+  const r = refuses(() => checkUnknownColours(frame, c), /^unknown colour/, 'green blob');
+  // The blend over land: 0.75·green + 0.25·land ≈ (104, 188, 109).
+  const expect: [number, number, number] = [104, 188, 109];
+  assert.ok(typeof r.metrics.color === 'string' && deltaE(parseHex(r.metrics.color), expect) < 10, `named ${r.metrics.color}`);
+  assert.ok(Number(r.metrics.pixels) >= 400, 'its size');
+  // The road on the shared map is saturated and unexplained, but 2 px wide: classified() passed C4's check.
+  assert.ok(classified().c.report.unexplainedSaturated as number > 0, 'the road is seen as unexplained');
+});
+
+test('C6 a kept class with no pixels on the map refuses', () => {
+  const { m } = classified();
+  const legend = checkLegend(m.page, parseSidecar(m.sidecar));
+  legend[0] = { ...legend[0], color: [200, 40, 200] };
+  refuses(() => classify(cropFrame(m.page), legend), /^classify: kept class not found/, 'magenta resident');
 });
