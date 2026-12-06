@@ -479,6 +479,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 18:00 UTC · Baseline: typecheck/lint 0, test 325/325, E2E 1566/1566 (seed 7), bot 4 places + deals + sets recorded; H29/H30 closed; freed 2.4 GB disk (finished missions' node_modules/test-results).
 - 2026-12-06 18:16 UTC · Architecture: architect wrote findings F1–F15 and target design W0–W16; read-only checks (trace legend on 8 PNGs: condor/turkey/curassow refused, page height 3408 layout gap; N5 bird-glossary test will break on first bird; Amazon assessment unreadable, handoff ask first). No code changed.
 - 2026-12-06 18:32 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (release snapshot write-once; rangeless bird gives 2 validatePool warnings), 2 missed, 5 SHOULD-CONSIDER. Plan only.
-- 2026-12-06 18:55 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (write-once snapshot + one-transaction restore; NA anchor per bird; BirdLife trait-only citations; pin content revision for builds; failed NA E2E must not proceed), 2 SHOULD-CONSIDER. Plan only.
+- 2026-12-06 18:34 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (write-once snapshot + one-transaction restore; NA anchor per bird; BirdLife trait-only citations; pin content revision for builds; failed NA E2E must not proceed), 2 SHOULD-CONSIDER. Plan only.
 
 ## Summary
