@@ -262,6 +262,9 @@ async function load(file: string, target: string): Promise<void> {
       if (who.db !== target || who.role !== role) {
         throw new Error(`Refused: --target ${target} needs database ${target} as ${role}; connected to ${who.db} as ${who.role}. Nothing was written.`);
       }
+      // The one-table trigger's lock, taken before the DELETE: otherwise two loads of a new id both delete 0 rows
+      // and both insert. Same key, so the trigger's own lock is reentrant; the second load's DELETE then sees the first's rows.
+      await tx.unsafe('SELECT pg_advisory_xact_lock($1::bigint)', [idNo]);
       const deleted = await tx.unsafe('DELETE FROM range_traced WHERE id_no = $1', [idNo]);
       const inserted: { legend: string; km2: number; points: number }[] = [];
       for (const r of rows) {
