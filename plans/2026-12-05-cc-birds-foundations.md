@@ -120,7 +120,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -748,7 +748,395 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+**Conventions (every step).**
+- Start as `~/.claude/CLAUDE.md` "In a mission session" says (`git fetch origin --prune`, `git status`, handoff pick-ups). Do exactly one step, and leave typecheck, lint and `npm test` green.
+- `A` = `/srv/critter-ai/agent-state/missions/cc-birds-foundations`; `MAPS` = `/srv/critter-ai/agent-state/data/birds/iucn-maps`.
+- **`G <cmd>`** = the brief's dev-copy guard. Every database command runs in it, including `content`, `trace` and `e2e:fresh`:
+  ```
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy || exit 1; set +a
+    [ "$(psql "$DATABASE_URL" -tAc 'select current_database()')" = phaser_june_dev ] || exit 1
+    <cmd> )
+  ```
+  - Never `.env.local`. Never `cat` an env file, `set -x`, `env`, or echo a URL.
+  - Long statements use `SET LOCAL statement_timeout = 0`, because `critter_dev` stops at 60 s.
+  - Nothing ever writes to live `phaser_june`.
+- **Tests first:** write the step's tests (the Failure modes IDs it names), run them and see each fail for the stated reason, then write the code. Commit only when green.
+- **Base checks:** `npm run typecheck`, `npm run lint` and `npm test` each exit 0.
+  - Log `npm test`'s wall time. The baseline is 21 s, and the tracer's tests may add at most 60 s in total.
+  - Over budget: share synthetic maps between tests. Never loosen a tolerance.
+- **Bot check** (any change under `src/clueGame/` or `db/content/`): `node scripts/run-typescript.mjs scripts/balance-044.ts > /tmp/balance.txt && cmp $A/balance-before.txt /tmp/balance.txt`.
+- **E2E check** (when game behaviour or dev's views could change):
+  1. Check that `df -h /` shows at least 1 GB free.
+  2. Run `G CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh > $A/sN-e2e.txt 2>&1`. It must exit 0 with `<n>/<n> checks passed`.
+  3. Delete the repo's `e2e-artifacts/<run>/` and any older `$A/s*-e2e.txt`. Only `$A/e2e-baseline/` and `$A/e2e-final/` are kept as folders.
+- **Refresh** = `G ./scripts/db -c "SET statement_timeout = 0" -c "REFRESH MATERIALIZED VIEW CONCURRENTLY clue_match_ranges" -c "REFRESH MATERIALIZED VIEW CONCURRENTLY clue_match_places"`.
+- **Close:** check the item off, add one **Log** line (UTC, what was done, the check results), commit code and plan together, and push.
+
+- [ ] S1 · **Tracer base: declare `sharp`; template, Mercator, raster, ring tracing.** Implements Goal 2 Layout and core modules, finding 7 and D9.
+  - Files: `package.json` (`devDependencies.sharp`), `package-lock.json`, `scripts/trace/{template,mercator,raster,vectorize}.ts`, and `tests/trace/primitives.test.ts`.
+  - Tests first: F1.
+  - Run `npm install --save-dev sharp@0.35.5 --prefer-offline`, which saves `^0.35.5`. Then check:
+    - `git diff package-lock.json` touches only the root's new devDependency and sharp's `devOptional` flag.
+    - `npm ls sharp` and `npm ls sharp --omit=dev` both show 0.35.5.
+    - `npm ls --all > /dev/null` exits 0.
+  - `raster.ts` holds morphology, the exact distance transform, components, holes and the multi-source BFS. `vectorize.ts` holds crack-boundary ring tracing.
+  - No database and no `sharp` import in the core.
+  - Checks: base.
+
+- [ ] S2 · **Synthetic maps and the legend stage.** Implements Goal 2 Sidecar, pipeline step 1 and D13 (T7).
+  - Files: `tests/trace/synthetic.ts`, `scripts/trace/legend.ts`, `scripts/trace/index.ts` (the types `TraceResult` and `TraceRefusal`), and `tests/trace/tracer.test.ts`.
+  - `synthetic.ts`, generated in code at the real template size, has everything in Goal 2's "Failure modes, written first" list:
+    - relief, the vegetation tint and four depth bands, in the measured colours;
+    - mauve borders, and dark labels with white halos;
+    - ochre at α 0.72, purple at α 0.68, and a hatched class;
+    - swatches, a scale bar and the inset box;
+    - the synthetic lon/lat reference (an island with a bay, and two countries sharing a border), drawn through a known fit.
+  - It returns the raster, the sidecar, the reference lines and a truth mask per class. No image file is written or committed.
+  - Tests first: F2, called through the legend stage's exported function (`checkLegend`). Also check that a generated map passes the template check.
+  - `legend.ts` holds:
+    - the sidecar parser;
+    - the file-name parser (`distribution-map-T<id>A<assessment>.png` → `id_no`, `assessment_id`, `redlist_url`);
+    - the swatch reader (body colour and the hatched flag);
+    - the IUCN label vocabulary and the kept rule (the table in Goal 2).
+  - Checks: base, with the test time logged.
+
+- [ ] S3 · **The classifier.** Implements Goal 2 pipeline steps 2–4, D7 and D13 (T2–T5).
+  - Files: `scripts/trace/classify.ts` and `tests/trace/tracer.test.ts`.
+  - Tests first: F3. Each test asserts on the classifier's exported function, comparing its masks with the generator's truth masks:
+    - T2: no holes, and area within 1 %.
+    - T3: no hole, and the edge within 2 px.
+    - T4: only `Extant (resident)` is kept, and nothing leaks into it.
+    - T5: refuses and names the colour, while every swatch matches. A 2 px saturated line doesn't refuse.
+    - α is recovered within ±0.02.
+  - The code: Π₀, α_k, Π (8-level bins, 32 per channel, count ≥ 20, dilated by one bin), membership by the 50 % rule, unobserved pixels by the BFS, cleanup, and the unknown-colour check.
+  - Checks: base, with the test time logged.
+
+- [ ] S4 · **Georeference and `traceMap`.** Implements Goal 2 steps 5–6, D8 and D14 (T1, T6, T8).
+  - Files: `scripts/trace/georef.ts`, `scripts/trace/index.ts` and `tests/trace/tracer.test.ts`.
+  - `index.ts` holds the full `traceMap(raster, sidecar, reference, { center? })`: legend → classify → unknown colours → georeference → vectorise. It returns, per kept class, `{ legend, codes, rings }`, plus the fit and the report.
+  - The first guess in this step:
+    - scale from the scale bar (the lower-left window, `scaleBarKm` at the guess's latitude);
+    - centre from the `center` option (the CLI's `--center`). S6 adds the inset.
+  - Coarse search (≤ 2,000 points, with the support floor), ICP on the 5 best basins, and the acceptance list as stated.
+  - Tests first: F4.
+    - T1 starts from a centre about 40 px off.
+    - T6a, T6b, T6c and T8 as listed.
+    - One T5 case and one T7 case run through `traceMap`.
+  - Prove that T1 catches a half-pixel offset, a flipped y and equirectangular: plant each in `mercator.ts`, see T1 fail, then revert. Never commit a planted defect.
+  - Checks: base. The tracer's tests must fit the 60 s budget.
+
+- [ ] S5 · **Trace CLI: `legend` and `trace`, the five sidecars, and the Cassowary trace.** Implements Goal 2 Layout, steps 7–8 and CLI modes.
+  - Files: `scripts/trace-range.ts` and `package.json` (`"trace": "node scripts/run-typescript.mjs scripts/trace-range.ts"`).
+  - First check the `sharp` calls used (`raw()`, `composite` with SVG input, `jpeg()`) with Context7, or with `node_modules/sharp/lib/index.d.ts` if Context7 isn't available. Log which.
+  - The CLI runs inside `run(async () => …)` (`scripts/connect.ts`) and imports `sharp` statically.
+  - `legend <png>`: no database.
+  - `trace <png> --out <dir> [--center lon,lat]`:
+    1. Decode the PNG and read its sidecar.
+    2. Fetch the Natural Earth boundaries read-only (the envelope in SRID 4326, clamped).
+    3. Run `traceMap`.
+    4. Finish in PostGIS, in `BEGIN TRANSACTION READ ONLY`.
+    5. Write `<base>.geojson`, `<base>.overlay.jpg` and `<base>.report.txt`. The report adds the elapsed time and `process.resourceUsage().maxRSS`. On a refusal, write `<base>.refused.txt` and exit 1.
+  - **Sidecars** for all five PNGs in `MAPS`:
+    - Run `npm run trace -- legend <png>`.
+    - Read the legend rows and the citation by eye: crop with `sharp` into `/tmp`, view the crop, then delete it.
+    - Write `MAPS/<base>.json`.
+    - Check the four mammal citations against `G ./scripts/db -c "SELECT id_no, citation || ' ' || yrcompiled::int FROM iucn WHERE id_no IN (15485, 12763, 21350, 23179) GROUP BY 1, 2"`.
+  - **Cassowary:** `G npm run trace -- trace $MAPS/distribution-map-T22678111A264122517.png --out $A/traces --center <lon,lat>`.
+    - It must exit 0, with a valid `MULTIPOLYGON`, in under 30 s and under 1 GB.
+    - Read the overlay: the yellow Natural Earth lines sit on the coasts and borders, and the magenta outline sits on the fill edge.
+    - Copy its sidecar into `$A/traces/`.
+  - Checks: base, plus the run above.
+
+- [ ] S6 · **Inset first guess, frozen thresholds, landlocked-map handoff.** Implements Goal 2 step 5 (first guess; "frozen before the accuracy run") and Goal 3's landlocked map.
+  - Files: `scripts/trace/{template,georef}.ts`, `tests/trace/synthetic.ts` (it draws the inset box through the constants) and `tests/trace/tracer.test.ts`.
+  - **Inset constants (a, b, c):**
+    - Derive them from `--center`-seeded fits of the five maps. Only the fitted centres are used; the mammal outputs go to `/tmp/inset/` and are deleted unread.
+    - Use only accepted fits: at least 3 maps, from at least 2 regions. Save the constants and their residuals to `$A/inset-constants.txt`.
+    - If that isn't possible, `--center` stays required. Record it under Decisions as a limit.
+  - Tests first: F5.
+  - **Freeze the thresholds:**
+    - Tune them only on the synthetic tests and the Cassowary.
+    - Re-trace the Cassowary without `--center`. It must exit 0, with the fit within 0.5 px of S5's.
+    - Record every threshold value under **Decisions** as "frozen <date>": the acceptance list, ΔE 12, S 0.30, the water-hue band, the α range, the bins, 12 px, 400 px and 100 px.
+  - **Landlocked map:** if `MAPS` has no Ili Pika, Golden Snub-nosed Monkey or Ethiopian Wolf PNG, add a handoff item in `~/AGENTS.md`'s format.
+    - What it asks for: the Ili Pika's map, from `https://www.iucnredlist.org/species/15050/45179204`, "Download distribution map", copied into `MAPS`.
+    - Blocks: "nothing yet (the accuracy table's landlocked row; the scale bar's latitude)".
+    - Log its H number. Don't wait for it.
+  - Checks: base, plus the Cassowary re-trace.
+
+- [ ] S7 · **Feathers and flight.** Implements Goal 1 Feathers and Flight, D2 and D3.
+  - Files:
+    - `src/clueGame/profiles.ts` (`Covering`, `COVERING_TEXT`);
+    - `src/clueGame/questionMatch.ts` (its three maps);
+    - `src/clueGame/clueFaces.ts`;
+    - `src/clueGame/signs.ts` (`flightless`);
+    - `src/clueGame/animalBoard.ts` (`travelOf`);
+    - `tests/clueGame/birds.test.ts` (new) and `tests/clueGame/signs.test.ts` (`:101`, 201 → 202);
+    - `docs/CONTENT_SOURCES.md:64` (D3).
+  - Tests first: F6.
+  - Checks: base, bot (identical) and E2E.
+
+- [ ] S8 · **Traced-range credit.** Implements Goal 1 Range credit, D1, D10 and D12.
+  - Files:
+    - `db/content/sources.json` (row 17, `iucn_range_traced`, verbatim from Goal 1);
+    - `src/clueGame/citations.ts` (`FULL_CITATION_KEYS`);
+    - `src/clueGame/profiles.ts` (`TRACED_RANGE_KEY`, `profileClues`, `checkProfile`, `checkCitations`, `tracedRangeProblems`);
+    - `src/clueGame/pool.ts` (`rangeCredit`);
+    - `src/components/clueGame/JournalSheet.tsx` (the line under `RangeMap`);
+    - `tests/clueGame/rangeCredit.test.ts` (new);
+    - `docs/CONTENT_SOURCES.md` (`:15` the tier row, `:145` the traced-range rule) and `CONTENT_LICENSE.md` (`:19`, `:37`).
+  - Tests first: F7.
+  - Not wired into `scripts/content.ts` yet: it needs `range_traced`, which comes in S10.
+  - Checks: base, bot (identical) and E2E (the journal is unchanged for the 78).
+
+- [ ] S9 · **Storage, written: the before-snapshot on dev first, then the tests and the SQL.** Implements Goal 4, Goal 5's file, D4, D5 and D11.
+  1. **Before-snapshot. No schema change on dev comes before this.**
+     - Run `G npm run content -- ranges > $A/ranges-before.txt`, then `git diff --quiet -- db/content/animals`. If that fails, stop and record it: dev and the profiles already disagree.
+     - Snapshot both views: `G ./scripts/db -c "\copy (SELECT * FROM clue_match_ranges ORDER BY species_id) TO '$A/before-ranges.csv' CSV HEADER"`, and the same for `clue_match_places ORDER BY key` into `$A/before-places.csv`. The geometry comes out as hex EWKB.
+  2. **`$A/views-compare.sql`:**
+     - It loads both CSVs into `ON COMMIT DROP` temp tables.
+     - It checks every row per Goal 4 proof step 3: text-identical, or `ST_Equals` on `ST_MakeValid` with the same `species_ids`/`area_km2` (places: the same `species_ids` and bbox).
+     - It raises naming the first differing row, and NOTICEs the counts.
+     - Run it now as a self-check. It must report 78 ranges and 5 places, all identical. Save the output to `$A/views-compare-before.txt`.
+  3. **DB tests first (F9):** `tests/db/range-traced.sql` (run with `-1`, ends in `ROLLBACK`) and `tests/db/range-traced-race.sh` (two sessions, `lock_timeout = '2s'`, expects SQLSTATE 55P03). Both are as specified in Goal 4.
+     - Run both under `G`. Each must fail with "relation range_traced does not exist". Save the output to `$A/db-tests-before.txt`.
+  4. **`db/proposals/06-traced-ranges.sql`:** Goal 5 steps 1–10, in proposal 02's form.
+     - The header holds the rationale, both run lines, the risk, and the rollback as comments.
+     - The comparison `DO` block covers every player-visible scalar and shape (F10).
+     - **Not run in this step.**
+  5. **`db/schema.sql`:** the same objects, both views with `JOIN range_polygons i`, and the new grant block (Goal 4). The "live: pending" mark waits for S10.
+  6. **Drift test, first:** in `tests/clueGame/content.test.ts`, `sqlFiles` adds the proposal. Assert that `db/schema.sql` and the proposal contain no `JOIN iucn i` and do contain `JOIN range_polygons i` (F8).
+  - Checks: base. No E2E: nothing on dev or in the game changed.
+
+- [ ] S10 · **Storage, run on dev: the timed migration, proof the 78 don't move, and the live-SQL handoff.** Implements Goal 4 proof steps 2–3, Goal 5's dev run and handoff item, and D16.
+  1. **Code, tests first (F8):**
+     - Tests: the drift test's IDP checks read `scripts/countryShapes.ts`, and `scripts/content.ts` has `JOIN range_polygons i` and no `JOIN iucn i`.
+     - Move `country_parts` and `country_shapes` into `scripts/countryShapes.ts`, which `RANGES_SQL` imports (D16).
+     - `RANGES_SQL` reads `range_polygons`.
+     - `ranges` runs `tracedRangeProblems` in its read-only transaction.
+     - `build` runs it inside its transaction, before the deletes, only when some profile credits a trace. It isn't run on dev: no profile credits a trace, and the content build isn't in this mission's scope.
+  2. **Reader probe:**
+     - The probe file `$A/reader-probe.sql` holds `\timing on`, then `SELECT (SELECT count(*) FROM clue_match_places), (SELECT count(*) FROM clue_match_ranges) \watch i=0.2 c=<enough>`.
+     - Start it in the background inside the same `G` subshell, about 20 s before the migration, with its output in `$A/migration-dev-probe.txt`. Stop it after the migration.
+  3. **Migration:** `G bash -c 'time ./scripts/db -v target=phaser_june_dev -f db/proposals/06-traced-ranges.sql' > $A/migration-dev.txt 2>&1`.
+     - It must exit 0, with the comparison NOTICE counts. Append the blocked time (the probe's maximum latency minus its baseline) to the file.
+     - On a failure nothing changed, because it's one transaction. Fix the file, re-run, and keep every attempt in the file.
+  4. **Refresh,** then `G npm run content -- check`. Expect `Pool: 78 playable …` and `0 errors, 0 warnings.`
+  5. **DB tests:** `G ./scripts/db -1 -f tests/db/range-traced.sql` and `G bash tests/db/range-traced-race.sh` must pass. Save the output to `$A/db-tests-after.txt`.
+  6. **After-proof:**
+     - `G npm run content -- ranges`, then `git diff --quiet -- db/content/animals`.
+     - `G ./scripts/db -f $A/views-compare.sql > $A/views-compare-after-migration.txt`: all identical or `ST_Equals`.
+  7. **Handoff item for the live schema change** (Goal 5, "The handoff item", points 1–7), in `~/AGENTS.md`'s format.
+     - It's to be done after the mission's PR merges.
+     - It quotes the dev timings, the reader block and the expected `content -- check` line.
+     - Record its number as H<n> under **Decisions**.
+     - Add "live: pending H<n>" to the headers of `db/schema.sql` and the proposal, plus proposal 02's `-- Applied: phaser_june_dev <UTC> as critter_dev …` line.
+  - Checks: base and E2E (dev's views were recreated).
+
+- [ ] S11 · **Loader and the Cassowary proof on dev.** Implements Goal 6 Loader and Goal 4 proof steps 4–5 (D12, D15).
+  - Files: `scripts/trace-range.ts` (the `load` mode).
+  - **Refusals first (F11):**
+    - `G npm run trace -- load $A/traces/distribution-map-T22678111A264122517.geojson --target phaser_june` must refuse on the database check, with `SELECT count(*) FROM range_traced` still 0.
+    - A doctored `/tmp` copy (presence 3; then a second id) must be refused in TS. Delete the copy afterwards.
+  - **Load:** `G npm run trace -- load <same file> --target phaser_june_dev > $A/cassowary-load.txt`, which reports the legend, km² and points per row.
+  - Then:
+    - **Refresh.**
+    - `G npm run content -- ranges`: no profile rewritten. The staged id is ignored (D12).
+    - `G ./scripts/db -f $A/views-compare.sql > $A/views-compare-cassowary.txt`: identical.
+    - `content -- check`: 78, 0/0.
+    - The audit `SELECT id_no FROM iucn INTERSECT SELECT id_no FROM range_traced` returns 0 rows.
+  - **Delete (D12):**
+    - `G ./scripts/db -c "DELETE FROM range_traced WHERE id_no = 22678111"`, then **Refresh**.
+    - Run the compare again into `$A/views-compare-after-delete.txt`: identical.
+    - `range_traced` has 0 rows. The GeoJSON stays in `$A/traces/`.
+  - Checks: base.
+
+- [ ] S12 · **Accuracy on the mammals.** Implements Goal 3, D6 and D16.
+  - Files: `scripts/trace-range.ts` (the `measure` mode, importing `scripts/countryShapes.ts`).
+  - `measure <geojson>`, per Goal 3:
+    - the trace goes in as a query parameter, in `BEGIN TRANSACTION READ ONLY`;
+    - truth follows the doc's kept rule;
+    - km², IoU, precision and recall, all on geography;
+    - countries on both sides through the game's shapes, at `LEAST(5 %, 5,000 km²)` with no `HAVING`;
+    - false and missed countries, with km² on both sides;
+    - a `<base>.measure.jpg` overlay (trace in magenta, truth in cyan).
+  - Run `G trace` (no `--center`, frozen thresholds) and then `G measure` into `$A/accuracy/` for the Klipspringer (15485), Sunda Pangolin (12763), Southern Tamandua (21350) and Western Long-beaked Echidna (23179). Add the landlocked map if it has arrived. Copy each sidecar alongside.
+    - A refusal is a result: keep its `refused.txt`. Never hand-edit.
+    - Read every overlay. The Klipspringer's presence-3 patch in the Central African Republic and the Echidna's hatched presence-4 patch must stay out.
+  - Write `$A/accuracy.md`, with the table's columns from Goal 3's Artifacts and the verdict by Goal 3's rule.
+  - Check that `range_traced` still has 0 rows afterwards (F12).
+  - A threshold change after S6 is recorded under Decisions with its reason, and every map is re-run.
+  - Checks: base.
+
+- [ ] S13 · **Database docs and the ERD.** Implements Goal 6 Docs and finding 9.
+  - Files:
+    - `docs/DATABASE_SCHEMA.md`: `range_traced`, `range_polygons`, the function and triggers, the views' "Reads" lines, Relationships, Roles and grants (`:301-312`: critter_reader 11 → 13; the "no functions of its own" line), and the dev-copy notes, each marked "live: pending H<n>".
+    - `docs/schema/`: the `.mmd` first, then both `.html` files and both `.svg`s, hand-edited.
+    - `docs/DATABASE_ACCESS.md`: a row for `npm run trace`, and the reader's new relations.
+    - `db/analysis/clue-match/04_realm_shares.sql` and `06_ranges_for_qgis.sql`: read `range_polygons`.
+  - Verify:
+    - `G` run 04 and 06, and `origin/main`'s versions of them (`git show`), each in `BEGIN READ ONLY`. Their outputs must be identical. Save them to `$A/analysis-check.txt`.
+    - `G ./scripts/db -f db/analysis/schema-check.sql` lists the objects the doc now describes.
+    - Each `.svg` parses (`python3 -I -c` with `xml.dom.minidom`), and each HTML file's inline SVG equals its `.svg`.
+  - Checks: base.
+
+- [ ] S14 · **Bird-range how-to and project docs.** Implements Goal 6 Docs.
+  - Files:
+    - `docs/SHAPEFILE_BEST_PRACTICES.md`: the section "Bird ranges, traced from Red List maps" (Goal 6 steps 1–4), plus everything in Goal 6's "Also in that file" list, marked "live: pending H<n>". It also says what S12's verdict means for traced `country:` clues.
+    - `AGENTS.md` (`:57`, `:64`: the trace commands).
+    - `CONTEXT.md` (the term "Traced range").
+  - Verify:
+    - `G` run every SQL snippet the section adds or changes, read-only: the overlap query on one real id, the audit query (0 rows) and the inputs check. Save the output to `$A/doc-queries.txt`.
+    - Every `npm run trace -- …` line matches the CLI's usage text.
+  - Checks: base.
+
+- [ ] S15 · **Final verification.** Run `## Verification` in full and save its artifacts. Fix steps from the Astra code review go above this item. If any are added after S15 has run, uncheck S15 so it runs last again; its artifacts replace the earlier ones.
+
+**Sequencing notes.**
+- **Order:**
+  - The tracer comes first. It's the riskiest part: S5 and S6 show early whether real maps place.
+  - S8's `tracedRangeProblems` feeds S10.
+  - The snapshot (S9) strictly precedes the dev migration (S10).
+  - S11 needs S5 and S10.
+  - S12 needs S6's frozen thresholds and S10's `countryShapes.ts`.
+  - The docs need S10's H number.
+- **If real maps won't place within the frozen thresholds:** keep the refusals, record the limit, and carry on with S7–S14. The Summary's verdict says so.
+- **If the landlocked PNG arrives later:** the session that picks up the reply adds a step before S15 to trace and measure it, then updates `accuracy.md`.
+- **Release:** the release unit adds the PR number and the merge commit to the live-SQL handoff item.
+
 ## Verification
+
+Run these in order from the worktree root, after `git fetch origin --prune` and with a clean `git status`. `A`, `MAPS` and `G` are as in Steps. Every database command runs inside `G`.
+
+1. **E2E first:**
+   - Check that `df -h /` shows at least 1 GB free.
+   - Run `G CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh > $A/final-e2e.txt 2>&1`.
+   - It must exit 0 and end with `<n>/<n> checks passed. Artifact: e2e-artifacts/<run>-seed7/`. The baseline was 1566/1566; any other count gets a reason in the Log.
+   - Then `cp -r e2e-artifacts/<run> $A/e2e-final && rm -rf e2e-artifacts/<run>`.
+   - To reproduce: the same command, since the same seed gives the same run.
+2. **Bot:** `node scripts/run-typescript.mjs scripts/balance-044.ts > $A/balance-after.txt`, then `cmp $A/balance-before.txt $A/balance-after.txt` must exit 0 (byte-identical).
+3. **Static and unit checks:**
+   - `npm run typecheck > $A/final-typecheck.txt 2>&1`, `npm run lint > $A/final-lint.txt 2>&1` and `npm test > $A/final-test.txt 2>&1` each exit 0.
+   - The tests are the baseline's 186 plus the new ones, all passing, in at most 81 s of wall time.
+4. **`content -- check`:** `G npm run content -- check > $A/final-content-check.txt` gives `Pool: 78 playable of 78 species, …` and `0 errors, 0 warnings.`
+5. **`content -- ranges`:** `G npm run content -- ranges > $A/final-ranges.txt`, then `git status --porcelain db/content/animals` prints nothing.
+6. **Views:** `G ./scripts/db -f $A/views-compare.sql > $A/views-compare-final.txt` exits 0, with all 78 range rows and 5 place rows identical or `ST_Equals`. Then delete `$A/before-*.csv`.
+7. **DB tests:** `G ./scripts/db -1 -f tests/db/range-traced.sql` and `G bash tests/db/range-traced-race.sh` each exit 0. Save the output to `$A/final-db-tests.txt`.
+8. **Dev state:** `G ./scripts/db -c "SELECT count(*) FROM range_traced" -c "SELECT id_no FROM iucn INTERSECT SELECT id_no FROM range_traced" -c "SELECT has_table_privilege('critter_app','clue_match_ranges','SELECT'), has_table_privilege('critter_app','clue_match_places','SELECT')"` gives `0`, no rows, and `t | t`.
+9. **Tracer smoke:**
+   - `G npm run trace -- trace $MAPS/distribution-map-T22678111A264122517.png --out /tmp/trace-final` exits 0.
+   - The fit (s, x0, y0) and km² must equal those in `$A/traces/distribution-map-T22678111A264122517.report.txt`.
+   - Then `rm -rf /tmp/trace-final`.
+10. **Scope:** `git diff --stat origin/main` may list only:
+    - `src/clueGame/{profiles,questionMatch,clueFaces,animalBoard,signs,citations,pool}.ts` (D1) and `src/components/clueGame/JournalSheet.tsx`;
+    - `scripts/trace-range.ts`, `scripts/trace/*.ts`, `scripts/countryShapes.ts` (D16) and `scripts/content.ts`;
+    - `db/schema.sql`, `db/proposals/06-traced-ranges.sql`, `db/content/sources.json` (D1), and `db/analysis/clue-match/{04_realm_shares,06_ranges_for_qgis}.sql`;
+    - `package.json` and `package-lock.json` (D9), and `tests/**`;
+    - `docs/SHAPEFILE_BEST_PRACTICES.md`, `docs/DATABASE_SCHEMA.md`, `docs/schema/*`, `docs/DATABASE_ACCESS.md`, `docs/CONTENT_SOURCES.md`, `CONTENT_LICENSE.md`, `AGENTS.md` and `CONTEXT.md`;
+    - this plan.
+
+    Also, `git diff --name-only origin/main | grep -Ei '\.(png|jpe?g|geojson)$'` must print nothing.
+11. **Artifacts in `$A`:**
+    - `baseline-*.txt`, `balance-{before,after}.txt`, `e2e-baseline/`, `e2e-final/` and `final-*.txt`;
+    - `traces/` (the Cassowary's sidecar copy, GeoJSON, overlay and report), `accuracy/` (per map: sidecar copy, GeoJSON, overlay, measure overlay, and report or refusal) and `accuracy.md`;
+    - `inset-constants.txt` and `ranges-before.txt`;
+    - `views-compare.sql` and `views-compare-{before,after-migration,cassowary,after-delete,final}.txt`;
+    - `migration-dev.txt` and `migration-dev-probe.txt`;
+    - `db-tests-{before,after}.txt`, `cassowary-load.txt`, `analysis-check.txt` and `doc-queries.txt`.
+
+    Log `du -sh $A`.
+12. **Cost:** `mission usage`, for the Summary.
+
+## Failure modes
+
+The tests are written before their code, in the step named. These are the ways each part can fail, and each one must make a test fail, or a check refuse.
+
+**Tracer core** (`tests/trace/`; no database; runs in CI's `npm test`):
+- **F1 (S1), primitives:**
+  - Mercator forward∘inverse is off by more than 1e-6 m.
+  - Pixel ↔ 3857 is off by half a pixel (pixel centre vs corner), or y isn't flipped.
+  - Ring tracing on a square, a square with a hole, or two diagonal pixels gives the wrong ring count, the wrong orientation, an area other than the pixel count, or a self-touching ring.
+  - The EDT differs from brute force on small random masks.
+  - Disc morphology is off by one radius.
+  - Components or holes under N px survive, or ones of N px are removed.
+  - The template accepts a page that isn't 2208×3360, or a frame shifted by 2 px or more.
+- **F2 (S2), legend and sidecar (T7):** each of these must refuse with its named reason:
+  - the swatch count differs from the sidecar's;
+  - a colour is beyond ΔE 12;
+  - the hatched flag is wrong, either way;
+  - a label isn't in the vocabulary;
+  - there's no kept class;
+  - a kept class is hatched;
+  - the sidecar is malformed (no citation, an empty legend, a bad hex, `scaleBarKm` ≤ 0);
+  - the file name isn't `distribution-map-T<id>A<assessment>.png`.
+
+  Also, any vocabulary row whose codes or kept flag differ from Goal 2's table is a failure.
+- **F3 (S3), classifier (T2–T5):**
+  - A border or label showing through a see-through fill leaves a hole (T2).
+  - α is off by more than 0.02, or the area by more than 1 % (T2).
+  - A label over the range or across its edge leaves a hole or a notch of more than 2 px (T3).
+  - Purple or hatching leaks into the kept class, or mauve borders are read as purple (T4).
+  - A valid map refuses (T4).
+  - An unlisted saturated fill is absorbed into Π and doesn't refuse (T5).
+  - A refusal doesn't name the colour (T5).
+  - A 2 px saturated line refuses as an unknown colour (added by this plan: roads).
+  - A depth band or the vegetation tint is classed as a fill.
+  - A kept class with a peak under 100 px doesn't refuse.
+- **F4 (S4), georeference and `traceMap` (T1, T6, T8):**
+  - T1: the fit is off by more than 0.5 px or 0.2 % in scale, the ring area by more than 1 %, or the bbox by more than 1 px. T1 must also fail under each planted defect: a half-pixel offset, a flipped y, equirectangular.
+  - Acceptance on a featureless map (T6a), or on another island's coasts (T6b).
+  - Acceptance of a frame that crosses 180° (T6c, added by this plan: D8's refusal is otherwise untested).
+  - A range's own coast lost under its fill, or a fill over the sea pulling the fit (T8).
+  - A low-support shift winning the coarse search (T6b).
+  - A refusal that doesn't give its metrics.
+- **F5 (S6), inset guess:**
+  - On a synthetic map, the inset guess lands outside its stated uncertainty.
+  - T1 fails without `center`.
+
+**Game rules** (`tests/clueGame/`):
+- **F6 (S7):**
+  - `checkProfile` rejects `covering: feathers`.
+  - Its question, short question, label or face is missing.
+  - The bare-skin text changes.
+  - `travelOf`:
+    - a flying bird doesn't fly;
+    - a flightless bird doesn't walk;
+    - a flightless bird tagged `swimmer` and `system:marine` swims;
+    - a bat or a glider stops flying;
+    - a walker changes.
+  - `flightless` is accepted together with `wings`, or on a mammal.
+  - The active sign count isn't 202.
+- **F7 (S8):**
+  - Any of the 78's generated range clues changes its source key from `iucn_range`, or gains a `source_url`.
+  - `rangeCredit` isn't null for an IUCN-mapped animal.
+  - A traced fixture's credit isn't exactly `Range traced from the IUCN Red List map (BirdLife International and Handbook of the Birds of the World 2013). Accessed <date>.`
+  - A traced profile without a `citations.json` entry passes `checkCitations`.
+  - A traced page other than `redList.url#geographic-range` passes `checkProfile`.
+  - `tracedRangeProblems` misses any of its five rules, or flags a staged id.
+- **F8 (S9, S10), drift:**
+  - A reader (`RANGES_SQL`, `db/schema.sql`'s two views, or the proposal) still joins `iucn i`.
+  - The IDP split text is missing from `scripts/countryShapes.ts`, `db/schema.sql` or the proposal.
+
+**Database** (dev only, under `G`; nothing is kept):
+- **F9 (tests written in S9, green in S10):** each of these inserts, when it must raise:
+  - a traced row with an `iucn` id;
+  - an `iucn` row with a traced id;
+  - presence 3;
+  - an invalid geometry.
+
+  Also a failure: a clean row is refused, or two sessions writing one id to the two tables both commit (session B must fail with 55P03 within its 2 s `lock_timeout`).
+- **F10 (S10), the migration:** the file's assertions and the probe must catch each of these:
+  - the wrong target or role runs;
+  - a new object already exists;
+  - any player-visible scalar or shape differs between the old and new views (the `DO` block raises, naming the row);
+  - grants or owners are lost;
+  - `PUBLIC` can execute the function;
+  - the `range_polygons` count isn't `iucn` + `range_traced`;
+  - readers are blocked for 1 s or more.
+- **F11 (S11), the loader:**
+  - A `--target` other than `current_database()`, or the wrong role, writes anything.
+  - A file reaches the database with a non-kept code, mixed ids, `traced` not true, or no citation.
+- **F12 (S12), `measure`:** it writes any table (`range_traced` must still be 0 rows; D6).
 
 ## Code review (Astra)
 
@@ -765,5 +1153,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 00:03 UTC · Astra review: APPROVE_WITH_CHANGES; 5 MUST-FIX (cross-table trigger race on id_no; credit check vs staged Cassowary rehearsal; basemap palette learned from candidate fills; accuracy vs RANGES_SQL country shapes not raw NE; flightless must walk), 2 SHOULD-CONSIDER. Doc-only; no checks needed.
 - 2026-12-06 00:12 UTC · Gemini review: APPROVE_WITH_CHANGES; 4 MUST-FIX (sharp vs esbuild bundling in run-typescript.mjs + package-lock in Scope; 4 px fill-edge exclusion erases coastlines + coarse score needs support floor; hatched class needs hatch flag/pitch; validatePool must check traced-range citations), 5 SHOULD-CONSIDER. Doc-only; no checks needed.
 - 2026-12-06 00:31 UTC · Revision: architect resolved all 10 MUST-FIX (Gemini 1 half-rejected: sharp loads fine via runner, measured; Gemini 3 partly: kept hatched class refuses; Gemini 4 rejected: checkCitations already fails in ranges/build/npm test), Fable MISSED 1-4, all 12 SHOULD; D11-D16 added; Scope + package-lock.json. Doc-only; no checks needed.
+- 2026-12-06 00:43 UTC · Steps: planner wrote S1–S15 (tracer first: S1–S6; feathers/flight S7; credit S8; storage S9–S10 w/ dev snapshot before migration; Cassowary load S11; accuracy S12; docs S13–S14; final verification S15), Verification (12 checks) and Failure modes F1+. Doc-only; no checks needed.
 
 ## Summary
