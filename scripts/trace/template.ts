@@ -72,24 +72,28 @@ export interface Box {
 /** Dark enough to be the scale bar's black (3, 3, 4 on every map). */
 const BAR_DARK_MAX = 60;
 
-/**
- * The scale bar and its label in frame pixels, with a 6 px margin. The bar's length is its dark run from its fixed
- * left end along its middle row; no run there refuses as an unknown layout.
- */
-export function scaleBarBox(frame: Rgb): Box {
+/** The scale bar's length in frame pixels: its dark run from its fixed left end along its middle row. None refuses. */
+export function scaleBarLength(frame: Rgb): number {
   const y = SCALE_BAR.y + 1 - FRAME.y;
   const dark = (x: number) => {
     const i = (y * frame.width + x) * 3;
     return Math.max(frame.data[i], frame.data[i + 1], frame.data[i + 2]) < BAR_DARK_MAX;
   };
-  let x = SCALE_BAR.x - FRAME.x;
-  if (!dark(x)) throw new TraceRefusal('unknown layout: no scale bar');
+  const x0 = SCALE_BAR.x - FRAME.x;
+  if (!dark(x0)) throw new TraceRefusal('unknown layout: no scale bar');
+  let x = x0;
   while (x + 1 < frame.width && dark(x + 1)) x++;
+  return x - x0 + 1;
+}
+
+/** The scale bar and its label in frame pixels, with a 6 px margin. */
+export function scaleBarBox(frame: Rgb): Box {
+  const x0 = SCALE_BAR.x - FRAME.x;
   const m = 6;
   return {
-    x0: SCALE_BAR.x - FRAME.x - m,
+    x0: x0 - m,
     y0: SCALE_TEXT.top - FRAME.y - m,
-    x1: Math.max(x, SCALE_TEXT.right - FRAME.x) + m,
+    x1: Math.max(x0 + scaleBarLength(frame) - 1, SCALE_TEXT.right - FRAME.x) + m,
     y1: SCALE_BAR.tickBottom - FRAME.y + m,
   };
 }

@@ -22,6 +22,20 @@
 // C5 (T5). An unlisted saturated fill is absorbed into the basemap palette and doesn't refuse, or the refusal doesn't
 //     name its colour; or a 2 px saturated line (a road) refuses.
 // C6. A kept class with no pixels on the map is traced as empty instead of refused.
+//
+// F4 (S4), georeference and traceMap (T1, T6, T8), through traceMap:
+// G1 (T1). From a centre ~40 px off, at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
+//     centre) or 0.2 % in scale; the traced rings' net area by more than 1 %, their bbox by more than 1 px, or their
+//     centroid by more than 0.25 px (so a half-pixel shift of the output shows). A half-pixel offset, a flipped y or
+//     equirectangular planted in mercator.ts each make G1 fail (checked by hand at S4; the generator projects with
+//     its own Mercator, so it doesn't share the defect).
+// G2 (T6a). A map of all land, with no coast or border, is placed instead of refused, or the refusal lacks metrics.
+// G3 (T6b). The coasts of a different island are accepted; or the coarse search's winner has under 400 points of
+//     support or spans under 40 % of the frame (a low-support shift winning).
+// G4 (T6c). A frame across 180° is accepted, or refused for any reason but the antimeridian.
+// G5 (T8). A range covering a whole island (its coast is its fill's edge), and a range spilling over the sea (a false
+//     coast), pull the fit beyond G1's tolerances.
+// G6. traceMap doesn't refuse an unknown colour (T5) or a legend mismatch (T7) before placing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkTemplate } from '../../scripts/trace/template';
@@ -31,7 +45,12 @@ import { deltaE, parseHex } from '../../scripts/trace/color';
 import { classify, checkUnknownColours, type Classification } from '../../scripts/trace/classify';
 import { cropFrame } from '../../scripts/trace/template';
 import { components, distanceTransform, dilate, type Mask, type Rgb } from '../../scripts/trace/raster';
-import { synthMap, blob, OCHRE, PURPLE, RED, BORDER, type SynthMap, type LonLat } from './synthetic';
+import { traceMap, type TraceResult } from '../../scripts/trace/index';
+import type { Fit } from '../../scripts/trace/mercator';
+import {
+  synthMap, blob, merc, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
+  type SynthMap, type LonLat, type Ring as LonLatRing,
+} from './synthetic';
 
 let shared: SynthMap | undefined;
 /** The default map (ochre resident, purple possibly extant, hatched red possibly extinct), generated once. */
@@ -311,9 +330,15 @@ test('C4 (T4) only Extant (resident) is kept; purple, hatching and mauve borders
   checkUnknownColours(frame, c);
 });
 
+let green: SynthMap | undefined;
+/** The default map plus an unlisted green fill (T5), generated once. */
+function greenMap(): SynthMap {
+  green ??= synthMap({ blobs: [{ shape: [blob([150.4, -4.2], 0.6, 0.5)], color: [60, 170, 70], alpha: 0.75 }] });
+  return green;
+}
+
 test('C5 (T5) an unlisted fill refuses and names its colour, while every swatch matches; a 2 px road does not', () => {
-  const green: [number, number, number] = [60, 170, 70];
-  const m = synthMap({ blobs: [{ shape: [blob([150.4, -4.2], 0.6, 0.5)], color: green, alpha: 0.75 }] });
+  const m = greenMap();
   const legend = checkLegend(m.page, parseSidecar(m.sidecar));
   const frame = cropFrame(m.page);
   const c = classify(frame, legend);
@@ -331,4 +356,158 @@ test('C6 a kept class with no pixels on the map refuses', () => {
   const legend = checkLegend(m.page, parseSidecar(m.sidecar));
   legend[0] = { ...legend[0], color: [200, 40, 200] };
   refuses(() => classify(cropFrame(m.page), legend), /^classify: kept class not found/, 'magenta resident');
+});
+
+// ── F4: georeference and traceMap ──────────────────────────────────────────────────────────────────────────
+
+const FRAME_MID = 1024;
+
+/** The fit's error against the truth: the frame centre's displacement (px) and the scale's relative error. */
+function fitError(got: Fit, truth: Fit): { px: number; scale: number } {
+  const X = (FRAME_MID - truth.x0) / truth.s;
+  const Y = (truth.y0 - FRAME_MID) / truth.s;
+  return { px: Math.hypot(got.x0 + got.s * X - FRAME_MID, got.y0 - got.s * Y - FRAME_MID), scale: Math.abs(got.s / truth.s - 1) };
+}
+
+function assertPlaced(got: Fit, truth: Fit, label: string): void {
+  const e = fitError(got, truth);
+  assert.ok(e.px <= 0.5, `${label}: fit off by ${e.px.toFixed(3)} px`);
+  assert.ok(e.scale <= 0.002, `${label}: scale off by ${(e.scale * 100).toFixed(3)} %`);
+}
+
+/** A ring's signed area (counter-clockwise positive, y up) and first moments, by the shoelace formula. */
+function moments(ring: [number, number][]): { a: number; mx: number; my: number } {
+  let a = 0;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    const cross = x1 * y2 - x2 * y1;
+    a += cross / 2;
+    mx += ((x1 + x2) * cross) / 6;
+    my += ((y1 + y2) * cross) / 6;
+  }
+  return { a, mx, my };
+}
+
+function sumMoments(rings: [number, number][][], sign: number[]): { a: number; cx: number; cy: number } {
+  const m = rings.map(moments).reduce((t, r, k) => ({ a: t.a + sign[k] * r.a, mx: t.mx + sign[k] * r.mx, my: t.my + sign[k] * r.my }), { a: 0, mx: 0, my: 0 });
+  return { a: m.a, cx: m.mx / m.a, cy: m.my / m.a };
+}
+
+/** T1's scene: the default one moved to 30° S (Mercator and equirectangular differ by 15 % there), shifted 0.3/−0.2 px. */
+const T1_DLAT = -24;
+const south = (p: LonLat): LonLat => [p[0], p[1] + T1_DLAT];
+const southRing = (r: LonLatRing): LonLatRing => r.map(south);
+const T1_RESIDENT = RESIDENT_SHAPE.map(southRing);
+
+let t1: { m: SynthMap; result: TraceResult } | undefined;
+function placedT1(): { m: SynthMap; result: TraceResult } {
+  if (!t1) {
+    const classes = defaultClasses().map((c) => ({ ...c, shape: c.shape.map(southRing) }));
+    const m = synthMap({
+      center: south(CENTER),
+      offset: [0.3, -0.2],
+      land: [southRing(ISLAND)],
+      borders: [BORDER.map(south)],
+      classes,
+      labels: [{ at: south([143.2, -4.9]), chars: 8 }, { at: south([149, -3]), chars: 10 }],
+    });
+    // About 40 px off: 0.3° of longitude ≈ 33 px, 0.2° of latitude at 30° S ≈ 26 px.
+    const center = south([CENTER[0] + 0.3, CENTER[1] + 0.2]);
+    t1 = { m, result: traceMap(m.page, m.sidecar, m.reference, { center }) };
+  }
+  return t1;
+}
+
+test('G1 (T1) known extent and shape: fit within 0.5 px and 0.2 %; area within 1 %, bbox 1 px, centroid 0.25 px', () => {
+  const { m, result } = placedT1();
+  assertPlaced(result.fit, m.fit, 'T1');
+  assert.deepEqual(result.classes.map((c) => [c.legend, c.codes]), [['Extant (resident)', { presence: 1, origin: 1, seasonal: 1 }]]);
+  const rings = result.classes[0].rings;
+  assert.equal(rings.length, 2, 'an outer ring and its hole');
+  // The trace's rings are signed (holes clockwise); the truth's are both counter-clockwise, so the hole is subtracted.
+  const got = sumMoments(rings, [1, 1]);
+  const want = sumMoments(T1_RESIDENT.map((r) => r.map((p) => merc(p))), [1, -1]);
+  const areaErr = Math.abs(got.a / want.a - 1);
+  assert.ok(areaErr <= 0.01, `net area off by ${(areaErr * 100).toFixed(2)} %`);
+  const px = 1 / m.fit.s;
+  const shift = Math.hypot(got.cx - want.cx, got.cy - want.cy) / px;
+  assert.ok(shift <= 0.25, `centroid off by ${shift.toFixed(3)} px`);
+  const box = (pts: [number, number][]) => [
+    Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])),
+    Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1])),
+  ];
+  const gotBox = box(rings.flat());
+  const wantBox = box(T1_RESIDENT[0].map((p) => merc(p)));
+  for (let k = 0; k < 4; k++) {
+    const off = Math.abs(gotBox[k] - wantBox[k]) / px;
+    assert.ok(off <= 1, `bbox side ${k} off by ${off.toFixed(2)} px`);
+  }
+  for (const key of ['inliers', 'inlierFraction', 'rmsPx', 'kmPerPx', 'centerLat', 'barRatio', 'sxsy']) {
+    assert.equal(typeof result.report[key], 'number', `report.${key}`);
+  }
+  assert.ok('uniqueRatio' in result.report, 'report.uniqueRatio');
+});
+
+function georefRefusal(fn: () => unknown, label: string): TraceRefusal {
+  const r = refuses(fn, /^georef: not placed/, label);
+  for (const key of ['inlierFraction', 'inliers', 'inFrame', 'referencePoints', 'imageFeatures', 'coarseSupport']) {
+    assert.equal(typeof r.metrics[key], 'number', `${label}: metrics.${key}`);
+  }
+  assert.ok('rmsPx' in r.metrics && 'uniqueRatio' in r.metrics, `${label}: metrics.rmsPx, uniqueRatio`);
+  assert.ok(typeof r.metrics.failed === 'string' && r.metrics.failed.length > 0, `${label}: names the failed checks`);
+  return r;
+}
+
+test('G2 (T6a) all land, no coast or border: refused with metrics', () => {
+  const m = synthMap({ land: [[[130, -20], [160, -20], [160, 8], [130, 8]]], borders: [] });
+  // The reference is the default island and border, in the frame; the picture has neither.
+  const reference = [[...ISLAND, ISLAND[0]], BORDER];
+  const r = georefRefusal(() => traceMap(m.page, m.sidecar, reference, { center: CENTER }), 'all land');
+  assert.equal(r.metrics.imageFeatures, 0, 'no coast or border seen');
+  assert.ok(Number(r.metrics.inFrame) >= 400, `the reference is in the frame (${r.metrics.inFrame} points)`);
+});
+
+test('G3 (T6b) the coasts of a different island: refused, and the coarse winner had full support', () => {
+  const { m } = placedT1();
+  const other = blob(south(CENTER), 5, 5.5, { bay: Math.PI, wobble: 0.1 });
+  const r = georefRefusal(() => traceMap(m.page, m.sidecar, [[...other, other[0]]], { center: south(CENTER) }), 'other island');
+  assert.ok(Number(r.metrics.coarseSupport) >= 400, `coarse support ${r.metrics.coarseSupport}`);
+  assert.ok(Number(r.metrics.coarseSpanX) >= 0.4 && Number(r.metrics.coarseSpanY) >= 0.4, 'coarse span');
+});
+
+test('G4 (T6c) a frame across 180° is refused for the antimeridian alone', () => {
+  const island = blob([180.5, -17], 6, 4.5, { bay: 1, wobble: 0.04 });
+  const border: LonLat[] = [[179.6, -20], [179.8, -17], [179.6, -14]];
+  const m = synthMap({
+    center: [179, -17],
+    land: [island],
+    borders: [border],
+    classes: [{ label: 'Extant (resident)', color: OCHRE, alpha: 0.72, shape: [blob([181.5, -17.5], 1.2, 0.8)] }],
+    labels: [],
+  });
+  const r = georefRefusal(() => traceMap(m.page, m.sidecar, m.reference, { center: [179, -17] }), 'antimeridian');
+  assert.equal(r.metrics.failed, 'antimeridian');
+});
+
+test('G5 (T8) a range covering a whole island and one spilling over the sea: placed within T1’s tolerances', () => {
+  const small = blob([141, 0.6], 0.8, 0.6, { wobble: 0.05 });
+  const spill = blob([147, -9.6], 1.5, 1.0);
+  const m = synthMap({
+    land: [ISLAND, small],
+    classes: [{ label: 'Extant (resident)', color: OCHRE, alpha: 0.72, shape: [small, spill] }],
+    labels: [{ at: [143.2, -4.9], chars: 8 }],
+  });
+  const result = traceMap(m.page, m.sidecar, m.reference, { center: [CENTER[0] - 0.3, CENTER[1] + 0.3] });
+  assertPlaced(result.fit, m.fit, 'T8');
+});
+
+test('G6 traceMap refuses an unknown colour (T5) and a legend mismatch (T7)', () => {
+  const g = greenMap();
+  refuses(() => traceMap(g.page, g.sidecar, g.reference, { center: CENTER }), /^unknown colour/, 'T5 green blob');
+  const m = map();
+  const short = { ...m.sidecar, legend: m.sidecar.legend.slice(0, 2) };
+  refuses(() => traceMap(m.page, short, m.reference, { center: CENTER }), /^legend: swatch count/, 'T7 swatch count');
 });

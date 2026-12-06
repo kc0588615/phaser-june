@@ -5,8 +5,9 @@
 // vegetation tint, sea in four depth bands, mauve borders, labels under the fill), then the legend classes blended
 // over it at their own opacity (a hatched class gets stripes), then anything on top (roads, labels over the fill).
 // Geometry is in lon/lat and drawn through a known Web Mercator fit, so tests can compare a trace with the truth.
+// The generator projects with its own Mercator, not the tracer's (mercator.ts), so a defect there shows in T1.
 import { newMask, distanceTransform, dilate, type Mask, type Rgb } from '../../scripts/trace/raster';
-import { toMercator, fromMercator, pixelToMercator, mercatorToPixel, type Fit } from '../../scripts/trace/mercator';
+import type { Fit } from '../../scripts/trace/mercator';
 import { PAGE, FRAME, SWATCH, SCALE_BAR, INSET } from '../../scripts/trace/template';
 import type { Sidecar, LegendRow } from '../../scripts/trace/legend';
 
@@ -160,13 +161,30 @@ export const DEFAULT_LABELS: SynthLabel[] = [
   { at: [149, -3], chars: 10 },
 ];
 
+// ── The generator's own Web Mercator (EPSG:3857, R = 6378137), independent of scripts/trace/mercator.ts ─────
+
+const R = 6378137;
+const RAD = Math.PI / 180;
+
+export function merc([lon, lat]: LonLat): [number, number] {
+  return [R * lon * RAD, R * Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2))];
+}
+
+export function unmerc([X, Y]: [number, number]): LonLat {
+  return [X / R / RAD, (2 * Math.atan(Math.exp(Y / R)) - Math.PI / 2) / RAD];
+}
+
 // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const F = FRAME.size;
 
-function project(fit: Fit, [lon, lat]: LonLat): [number, number] {
-  const [X, Y] = toMercator(lon, lat);
-  return mercatorToPixel(fit, X, Y);
+function project(fit: Fit, p: LonLat): [number, number] {
+  const [X, Y] = merc(p);
+  return [fit.x0 + fit.s * X, fit.y0 - fit.s * Y];
+}
+
+function unproject(fit: Fit, x: number, y: number): LonLat {
+  return unmerc([(x - fit.x0) / fit.s, (fit.y0 - y) / fit.s]);
 }
 
 /** Pixel centres inside the rings (even-odd), by scanline. */
@@ -365,8 +383,8 @@ function drawScaleBar(page: Canvas, lengthPx: number): void {
 /** Synthetic world-inset constants: Web Mercator, the full 360° across the inset, the equator at its middle. */
 const INSET_PX_PER_RAD = INSET.size / (2 * Math.PI);
 
-function insetPx(lon: number, lat: number): [number, number] {
-  const [X, Y] = toMercator(lon, lat);
+function insetPx(p: LonLat): [number, number] {
+  const [X, Y] = merc(p);
   const cx = INSET.x + INSET.size / 2;
   const cy = INSET.y + INSET.size / 2;
   return [cx + (X / 6378137) * INSET_PX_PER_RAD, cy - (Y / 6378137) * INSET_PX_PER_RAD];
@@ -380,12 +398,8 @@ function drawInset(page: Canvas, fit: Fit): void {
       setPx(page, xx, yy, inside ? COLORS.insetFill : COLORS.insetBorder);
     }
   }
-  const [X0, Y0] = pixelToMercator(fit, 0, 0);
-  const [X1, Y1] = pixelToMercator(fit, F, F);
-  const [lon0, lat0] = fromMercator(X0, Y0);
-  const [lon1, lat1] = fromMercator(X1, Y1);
-  const [ax, ay] = insetPx(lon0, lat0).map(Math.round);
-  const [bx, by] = insetPx(lon1, lat1).map(Math.round);
+  const [ax, ay] = insetPx(unproject(fit, 0, 0)).map(Math.round);
+  const [bx, by] = insetPx(unproject(fit, F, F)).map(Math.round);
   for (let yy = ay; yy <= by; yy++) {
     for (let xx = ax; xx <= bx; xx++) {
       if (yy - ay < 2 || by - yy < 2 || xx - ax < 2 || bx - xx < 2) setPx(page, xx, yy, COLORS.insetBox);
@@ -400,7 +414,7 @@ export const FILE_NAME = 'distribution-map-T22678111A264122517.png';
 export function synthMap(opts: SynthOptions = {}): SynthMap {
   const center = opts.center ?? CENTER;
   const s = 1 / ((opts.kmPerPx ?? 1) * 1000);
-  const [Xc, Yc] = toMercator(center[0], center[1]);
+  const [Xc, Yc] = merc(center);
   const [ox, oy] = opts.offset ?? [0, 0];
   const fit: Fit = { s, x0: F / 2 - s * Xc + ox, y0: F / 2 + s * Yc + oy };
 
