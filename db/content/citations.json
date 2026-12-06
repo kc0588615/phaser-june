@@ -153,6 +153,10 @@
     "accessed": "2026-09-27",
     "cite": "Jung, H. 2011. \"Bradypus variegatus\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Callipepla_gambelii/": {
+    "accessed": "2026-12-06",
+    "cite": "Thomson, M. 2001. \"Callipepla gambelii\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Canis_simensis/": {
     "accessed": "2026-09-25",
     "cite": "Bunker, A. 2007. \"Canis simensis\" (On-line), Animal Diversity Web."
@@ -1273,6 +1277,11 @@
     "cite": "Cornell Lab of Ornithology. n.d. California Condor Life History. All About Birds.",
     "archive": "https://web.archive.org/web/20261202032939/https://www.allaboutbirds.org/guide/California_Condor/lifehistory"
   },
+  "https://www.allaboutbirds.org/guide/Gambels_Quail/lifehistory": {
+    "accessed": "2026-12-06",
+    "cite": "Cornell Lab of Ornithology. n.d. Gambel's Quail Life History. All About Birds.",
+    "archive": "https://web.archive.org/web/20251215085341/https://www.allaboutbirds.org/guide/Gambels_Quail/lifehistory"
+  },
   "https://www.annzool.net/PDF/anz47-free/anz47-223.pdf": {
     "accessed": "2026-11-23",
     "cite": "Recuero, E., Cruzado-Cortes, J., Parra-Olea, G., & Zamudio, K. R. (2010). Urban Aquatic Habitats and Conservation of Highly Endangered Species: The Case of Ambystoma mexicanum (Caudata, Ambystomatidae). Annales Zoologici Fennici, 47(4), 223–238. https://doi.org/10.5735/086.047.0401"
@@ -1556,6 +1565,15 @@
   "https://www.iucnredlist.org/species/22679529/178204994#geographic-range": {
     "accessed": "2026-12-06",
     "cite": "BirdLife International and Handbook of the Birds of the World (2016) 2000"
+  },
+  "https://www.iucnredlist.org/species/22679609/138721794": {
+    "accessed": "2026-12-06",
+    "cite": "BirdLife International. 2021. Callipepla gambelii. The IUCN Red List of Threatened Species 2021: e.T22679609A138721794. https://dx.doi.org/10.2305/IUCN.UK.2021-3.RLTS.T22679609A138721794.EN.",
+    "archive": "https://web.archive.org/web/20261206191714/https://www.iucnredlist.org/species/22679609/138721794/pdf"
+  },
+  "https://www.iucnredlist.org/species/22679609/138721794#geographic-range": {
+    "accessed": "2026-12-06",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2021"
   },
   "https://www.iucnredlist.org/species/22697636/181151405": {
     "accessed": "2026-12-06",

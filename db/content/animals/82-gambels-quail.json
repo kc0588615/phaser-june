@@ -1,0 +1,229 @@
+{
+  "id": 82,
+  "commonName": "Gambel's Quail",
+  "scientificName": "Callipepla gambelii",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Odontophoridae",
+    "genus": "Callipepla"
+  },
+  "iucnId": 22679609,
+  "redList": {
+    "category": "LC",
+    "year": 2021,
+    "trend": "stable",
+    "url": "https://www.iucnredlist.org/species/22679609/138721794"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "desert",
+    "desert:hot",
+    "shrubland",
+    "shrubland:tropical_dry"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh 160 to 200 g.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "Nine-tenths of its food is plants, and it eats a few insects in spring and early summer.",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "social": {
+      "value": "groups",
+      "note": "A family group is usually a pair and up to 16 young.",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It keeps to the ground when it can and flies up onto branches only to roost.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "many",
+      "note": "A clutch is usually 10 to 12 eggs.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "medium",
+      "note": "Wild males live 7.4 years on average.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in hot deserts with thorny, brushy plants, and likes river valleys lined with mesquite trees.",
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives up to 1,600 m above sea level.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It needs little or no drinking water, but stays near water when there is some.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a round, chunky body and a plume of feathers on its head.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Males have a black face and neck and a black patch on the breast; females don't.",
+      "tags": [
+        "face_markings"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its sides are chestnut and its wings olive, with white and cream markings.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats seeds and leaves all year, and cactus fruit and berries in some seasons.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "A family group feeds together, walking slowly across the ground.",
+      "tags": [
+        "feeds_on_ground"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It runs fast, and flies only to escape danger, to cross something in its way, or to reach its roost.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "When danger is near, it often freezes and trusts its colors to hide it, especially among plants.",
+      "tags": [
+        "camouflage"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It rests in the shade through the hottest part of the day.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Family groups don't defend their home area, and often feed in each other's.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "In winter, several family groups join up to feed together.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "A male courts a female by offering her small bits of food.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a shallow bowl on the ground, usually hidden under a shrub or a rock.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks can run and feed soon after hatching, and both parents look after them.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "Hunters took about 1.2 million of them in 1994 and 1995.",
+      "source": "adw"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "About 5.8 million grown birds live in the wild.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its numbers boom after cool, rainy years and crash after hot, dry ones, because rain decides how many plants it can eat.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "Snakes, birds of prey, foxes, bobcats and coyotes all hunt it.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A family group usually moves less than 2 km in a whole year.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Some females leave their chicks with the father and raise a second family with a new mate.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_flora",
+      "text": "From summer into fall it eats the fruit of cholla, saguaro and prickly pear cactus.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet_prey",
+      "text": "For their first few days, chicks eat only small animals: beetles, worms, caterpillars and grasshoppers.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "life_description",
+      "text": "The female sits on the eggs for 21 to 23 days.",
+      "source": "adw"
+    },
+    {
+      "category": "threat",
+      "text": "Spreading towns and cattle grazing may harm the places it lives.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22679609/138721794",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22679609/138721794#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Callipepla_gambelii/",
+    "allaboutbirds": "https://www.allaboutbirds.org/guide/Gambels_Quail/lifehistory"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Callipepla_gambelii_male.jpg/500px-Callipepla_gambelii_male.jpg",
+    "credit": "Alan D. Wilson",
+    "license": "CC BY-SA 2.5",
+    "page": "https://commons.wikimedia.org/wiki/File:Callipepla_gambelii_male.jpg"
+  }
+}
