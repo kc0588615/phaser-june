@@ -2,7 +2,7 @@
 mission: cc-birds-north-america
 project: critter-connect
 branch: agent/cc-birds-north-america
-status: active
+status: done
 started: 2026-12-06 17:31 UTC
 ---
 
@@ -929,5 +929,52 @@ SHOULD-CONSIDER:
 - 2026-12-06 23:00 UTC · S26: condor fact now "In 1987 the last wild one was caught to join a zoo breeding program…" (assessment: last of six caught 1987, eggs from 1983); bird file row updated. typecheck/lint 0, test 337/337, preview 0 PROBLEM / 0 cite warn (`$A/s26-*.txt`).
 - 2026-12-06 23:10 UTC · S27: curassow Cozumel fact now "about 300 birds in 1996, and fewer since" (assessment: Martínez-Morales 1996 estimate, declined since); bird file row updated. typecheck/lint 0, test 337/337, preview 0 PROBLEM / 0 cite warn (`$A/s27-*.txt`).
 - 2026-12-06 22:46 UTC · S28: `SHAPEFILE_BEST_PRACTICES.md` steps 1 and 4 scp via `critter-vps:` (WSL/Windows alias), not the bare IP; `rg 170.9.239.99 docs` leaves only DEPLOY.md's firewall note (not an scp). `$A/h32-draft.md` already used the alias. Open handoff H28 step 3 switched too (outside git). typecheck/lint 0.
+- 2026-12-06 23:10 UTC · Final Verification on 6d73f98a: typecheck/lint 0, test 337/337, preview 85 profiles 0 PROBLEM / 0 cite warn, E3 seed 7 1566/1566 (= Baseline; `$A/e2e-final/`, `e2e-s23/` deleted), site:build 0, next build 0 (`.next` removed), bot Africa/Asia identical, deals 24/24, sets every older NA/SA animal ≥ 1, dealer check 7/7 PASS, diffstat Scope only (`$A/final-*.txt`, `$A/balance-final.txt`, `$A/deals-final.txt`, `$A/sets-final.txt`, `$A/dealer-check-final.txt`). No Gemini code review (brief doesn't ask). `$A/pr-body.md` filled; Summary written; status done.
 
 ## Summary
+
+**Outcome.** 7 of 8 North American birds profiled, traced and loaded on the dev copy (ids 79–85); the Sage Grouse is left out (map refused). BirdLife added as a tier-1, full-citation source. Tracer fixed for the 3408 px Red List page. Final Verification green on `6d73f98a` (Log). Not yet merged or deployed: the release is the next unit.
+
+**Per bird** (countries = trace minus `notPresent`; records in `$A/birds/`, overlays and reports in `/srv/critter-ai/agent-state/data/birds/traces/`):
+
+| Id | Bird | Traced | Countries | Trace vs page | Traits (source) |
+|---|---|---|---|---|---|
+| 79 | California Condor | yes | USA | CAN 211 km² relief specks → `notPresent` uncertain; MEX (Baja, 715 km²) under the line | covering, size medium, diet meat, birth, young one, lifespan long (ADW); habitats (IUCN). Left out: social (ADW and AAB disagree), activity, trees |
+| 80 | Ocellated Turkey | yes | GTM, MEX | none; BLZ (2,990 km²) under the line | covering, size medium, diet mixed, activity day, social groups, trees no, birth, young many (ADW). Left out: lifespan, elevation |
+| 81 | Great Curassow | yes | BLZ, COL, CRI, ECU, GTM, HND, MEX, NIC, PAN, SLV | none | covering, size medium, diet mixed, birth, young one (IUCN only; thin accounts). Left out: activity, social, trees, lifespan |
+| 82 | Gambel's Quail | yes (Hawaii's introduced class not kept) | MEX, USA | none | covering, size small, diet mixed, activity day, social groups, trees no, birth, young many (ADW). Left out: lifespan (Astra CR3: ADW gives only an average, AAB no record) |
+| 83 | Yellow-billed Magpie | yes | USA | none | 8 traits from All About Birds (size small, lifespan medium from its `/id` and `/overview` pages). Left out: trees |
+| 84 | Yellow-naped Amazon | yes | CRI, GTM, HND, MEX, NIC, SLV | none; BLZ vagrant, not listed | covering, diet plants, birth (IUCN); activity day, social groups (Dupin et al. 2020). Left out: young, size, lifespan, trees |
+| 85 | Keel-billed Toucan | yes | BLZ, COL, CRI, GTM, HND, MEX, NIC, PAN, VEN | DOM 93 km² relief specks → `notPresent` uncertain | 8 traits from ADW (size small, trees yes, young few). Left out: lifespan |
+| — | Sage Grouse | **refused** (`georef: not placed`, aspect) | left out | — | Inland frame: the Pacific coasts fall off it and the straight 49° N border lets the fit slide ~160 px east. Unblock: IUCN polygons, or a tracer that scores reference points off the frame |
+
+No assessment listed a country that the trace missed. `scientificName` follows each assessment, so the magpie is `Pica nutalli` (eBird and most field guides spell it `Pica nuttalli`).
+
+**Older animals.** `ranges` rewrote only the 7 birds; no older animal gained or lost a country (`$A/ranges-diff.patch`). SLV is new, and comes from two birds (curassow and Amazon). The curassow and the toucan join South America through COL, ECU and VEN.
+
+**Look-alike sets as dealt** (`$A/sets-final.txt`, `$A/deals-final.txt`). North America has 12 sets, 3 of them all birds: #10 condor, turkey, curassow, quail, Amazon; #11 turkey, curassow, quail, magpie, Amazon; #12 turkey, quail, magpie, Amazon, toucan. The quail also turns up in one turtle and frog set (#1). South America has 12 sets, 3 with birds: #1 with the toucan; #11 and #12 with the curassow and the toucan. Deals: 24 of 24 decks tell all 5 animals apart. Every older NA and SA animal is still in at least 1 set. Dealer check: 7 of 7 PASS, each bird with a North America set.
+
+**Balance** (bot, careful player, before → final). Africa and Asia: identical. North America 13 → 20 animals, 9 → 12 sets, found 100 → 99 %, ★★★ 87 → 87 %, reader ★★★ 65 → 61 %. South America 15 → 17 animals, 10 → 12 sets, found 99 → 100 %, ★★★ 90 → 92 % (`$A/balance-before.txt`, `$A/balance-final.txt`).
+
+**For the next bird missions.**
+- Tracer on real maps: 7 of 8 placed (inlier share 0.51–0.94, RMS 0.7–2.3 px). Relief and label specks are normal (up to ~80 small parts). Most fall under the country line; the rest go to `notPresent` uncertain by the H29 rule. Red List pages come in two heights: a two-line citation makes the page 3408 px, and S2 fixed the tracer for it. An inland frame with no coast (the Sage Grouse) refuses on aspect: expect the same for interior birds.
+- Routes that paid off: IUCN `/pdf` read through Save Page Now (route 4) gave all 8 assessments. ADW full accounts and All About Birds on Wayback gave most traits.
+- BirdLife: every same-assessment copy only repeated the assessment, so no profile cites it yet. Expect the same unless an account adds behaviour.
+- Wikipedia's trait lines mostly cite books that aren't online, so it was never cited.
+- What took longest: the Fable content review (it hit a usage limit once) and the release-prep tooling.
+- With 7 birds among 20 animals, North America's bird sets are almost all birds. More birds per continent will make that stronger: worth a look at the dealer before Africa and Asia add theirs (game rules were out of Scope).
+- Fixes made: the tracer's 3408 layout (S2); bird-name glossary test scoped to non-birds (S4); full-citation trait-page check (S4, tightened in S24); docs on bird country rules, the `/tmp/` staging of GeoJSON, step 9 order, and the `critter-vps` scp alias.
+
+**BirdLife.** Tier 1, in `FULL_CITATION_KEYS`. Route: the newest status-200 Wayback capture of the old factsheet's `/text` and `/details`, used only when it is the same assessment as `redList.url`. Citation: the factsheet's recommended citation without its "Downloaded from" tail, e.g. "BirdLife International (2023) Species factsheet: *Gymnogyps californianus*.", plus `archive` (`docs/CONTENT_SOURCES.md#birds`). Terms and Danby's permission are in `CONTENT_LICENSE.md`. **Danby:** BirdLife's data terms, clause 7, ask for a copy of published products: you may want to tell BirdLife once the birds are live.
+
+**Owner (Danby) needs to:** load the 7 traces on live and run the production content build. The handoff item (drafted in `$A/h32-draft.md`) is filed in the release unit, after the post-merge dev build passes. Until then live keeps 78 animals.
+
+**Code review.** Astra: APPROVE_WITH_CHANGES. 5 MUST-FIX fixed (S24–S28); 1 rejected, the curassow `size` (Decisions). Its SHOULD-CONSIDER items: (1) re-run the dealer and balance checks after a trait change: done in S25 and the Final Verification; (2) remote freshness: the release rebases on `origin/main`.
+
+**Noticed, out of Scope.**
+- Profiles 6, 10 and 68 read an ADW *average* as `lifespan`, the reading Astra rejected for the quail.
+- `scripts/e2e.mjs:162` logs no URL for `loadingFailed`. S4 hit a transient `ERR_BLOCKED_BY_ORB` image block and couldn't name the URL.
+- `db/proposals/06-traced-ranges.sql:1` and `docs/schema/*` still say "pending H27".
+- Three `WARN … no countries` lines (Darwin Frog, Livingstone's Flying Fox, Hispaniolan Solenodon) predate this mission.
+
+**Cost** (`mission usage`, list price, before this session and the release): 36 sessions, 265 minutes. Opus 5.5 $67.44, Fable 5.2 $17.87, ≈ $85.
