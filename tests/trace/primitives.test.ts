@@ -12,7 +12,13 @@
 //     image edge is filled as a hole.
 // P7. The nearest-label fill gives an unobserved pixel another source's label than its nearest one (Euclidean).
 // P8. The template accepts a page that isn't 2208×3360, or a frame shifted by 2 px or more; or refuses a good page
-//     whose frame holds some pure-white pixels.
+//     whose frame holds some pure-white pixels. Then (plan 2026-12-06-cc-birds-north-america, S2: a two-line map
+//     citation makes the page 3408 tall and moves the inset 48 px down, nothing else):
+//     P8a. A 3408 page as measured (inset 48 px down) refuses `page size`.
+//     P8b. A height PAGE doesn't list (3361, 3456) passes, or insetOf returns a box for it.
+//     P8c. A 3408 page with its inset where a 3360 page has it passes (it must refuse `inset border`).
+//     P8d. 48 rows inserted above the frame pass (it must refuse at the frame's edge).
+//     P8e. The border check refuses a good 3360 page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { R, fromMercator, toMercator, pixelOf, pixelToMercator, mercatorToPixel, type Fit } from '../../scripts/trace/mercator';
@@ -21,7 +27,7 @@ import {
   removeSmallComponents, fillSmallHoles, nearestLabel,
 } from '../../scripts/trace/raster';
 import { traceRings, signedArea, type Ring } from '../../scripts/trace/vectorize';
-import { PAGE, FRAME, checkTemplate, cropFrame } from '../../scripts/trace/template';
+import { PAGE, FRAME, INSET, checkTemplate, cropFrame, insetOf } from '../../scripts/trace/template';
 import { TraceRefusal } from '../../scripts/trace/refusal';
 
 function rng(seed: number): () => number {
@@ -300,9 +306,15 @@ test('P7 nearestLabel gives each unobserved pixel its nearest source', () => {
 
 // ── P8: template ──────────────────────────────────────────────────────────────
 
-function page(opts: { width?: number; height?: number; dx?: number; dy?: number; whiteShare?: number } = {}): Rgb {
+const BASE_HEIGHT = PAGE.heights[0];
+
+/**
+ * A page with the frame (basemap blue, some pure white) and the inset's 4 px dark border. The inset sits where the
+ * measured layout puts it for the page's height (48 px lower on a 3408 page) unless `insetY` places its interior.
+ */
+function page(opts: { width?: number; height?: number; dx?: number; dy?: number; whiteShare?: number; insetY?: number } = {}): Rgb {
   const width = opts.width ?? PAGE.width;
-  const height = opts.height ?? PAGE.height;
+  const height = opts.height ?? BASE_HEIGHT;
   const data = new Uint8Array(width * height * 3).fill(255);
   const x0 = FRAME.x + (opts.dx ?? 0);
   const y0 = FRAME.y + (opts.dy ?? 0);
@@ -315,11 +327,19 @@ function page(opts: { width?: number; height?: number; dx?: number; dy?: number;
       if (!white) { data[i] = 184; data[i + 1] = 230; data[i + 2] = 254; }
     }
   }
+  const iy = opts.insetY ?? INSET.y + height - BASE_HEIGHT;
+  const { x: ix, size, border } = INSET;
+  for (let y = iy - border; y < iy + size + border; y++) {
+    for (let x = ix - border; x < ix + size + border; x++) {
+      if (y >= height || (x >= ix && x < ix + size && y >= iy && y < iy + size)) continue;
+      data.set([80, 80, 80], (y * width + x) * 3);
+    }
+  }
   return { width, height, data };
 }
 
-function refusesLayout(p: Rgb, label: string): void {
-  assert.throws(() => checkTemplate(p), (e: unknown) => e instanceof TraceRefusal && /unknown layout/.test(e.message), label);
+function refusesLayout(p: Rgb, label: string, reason = /unknown layout/): void {
+  assert.throws(() => checkTemplate(p), (e: unknown) => e instanceof TraceRefusal && reason.test(e.message), label);
 }
 
 test('P8 template: accepts the measured layout, refuses another size or a shifted frame', () => {
@@ -330,6 +350,30 @@ test('P8 template: accepts the measured layout, refuses another size or a shifte
   assert.equal(frame.height, FRAME.size);
   assert.deepEqual([...frame.data.slice(0, 3)], [184, 230, 254]);
   refusesLayout(page({ width: PAGE.width - 1 }), 'narrow page');
-  refusesLayout(page({ height: PAGE.height + 8 }), 'tall page');
   for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 3]]) refusesLayout(page({ dx, dy }), `shift ${dx},${dy}`);
+});
+
+test('P8a, P8e template: both measured heights pass, the 3408 one with its inset 48 px down', () => {
+  for (const height of [3360, 3408]) {
+    checkTemplate(page({ height }));
+    checkTemplate(page({ height, whiteShare: 0.3 }));
+  }
+  assert.deepEqual(insetOf({ height: 3360 }), INSET);
+  assert.deepEqual(insetOf({ height: 3408 }), { ...INSET, y: INSET.y + 48 });
+});
+
+test('P8b template: a height PAGE doesn\'t list refuses as a page size, and insetOf has no box for it', () => {
+  for (const height of [3361, 3456, 3352]) {
+    refusesLayout(page({ height }), `height ${height}`, /unknown layout: page size/);
+    assert.throws(() => insetOf({ height }), (e: unknown) => e instanceof TraceRefusal && /unknown layout: page size/.test(e.message), `insetOf ${height}`);
+  }
+});
+
+test('P8c template: an inset where the other height has it refuses as `inset border`', () => {
+  refusesLayout(page({ height: 3408, insetY: INSET.y }), '3408, inset at 3360', /unknown layout: inset border/);
+  refusesLayout(page({ height: 3360, insetY: INSET.y + 48 }), '3360, inset at 3408', /unknown layout: inset border/);
+});
+
+test('P8d template: 48 rows above the frame instead of above the inset refuse at the frame', () => {
+  refusesLayout(page({ height: 3408, dy: 48 }), '48 rows above the frame', /unknown layout: frame/);
 });

@@ -17,6 +17,7 @@ How to tell an item's source: every trait, clue and fact in a profile (`db/conte
 | Items sourced `wikipedia` | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/, as share-alike requires. Not NC-SA: the two licences don't mix. |
 | Items sourced `amphibiaweb` | The terms of CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) apply. Offered under CC BY-NC-SA 4.0, which keeps those terms. |
 | IUCN-derived: each profile's `taxonomy`, `redList`, `systems`, `habitats`, `elevation` and `range`, and items sourced `iucn`, `iucn_range` or `iucn_range_traced` | No Creative Commons licence. Offered only under the IUCN Red List Terms of Use (below), which forbid reposting or redistribution. |
+| Items sourced `birdlife` | No Creative Commons licence. Used by BirdLife International's permission to the owner (email, 2026-12-06), under BirdLife's Data Terms of Use (below). |
 | Each profile's `photo` | The licence its `photo.license` records, credited to `photo.credit`, page `photo.page`. |
 
 A `citations.json` entry's `license`, where it has one, records the licence its page states ([`docs/CONTENT_SOURCES.md#citations`](docs/CONTENT_SOURCES.md#citations)).
@@ -26,6 +27,10 @@ A `citations.json` entry's `license`, where it has one, records the licence its 
 https://www.iucnredlist.org/terms/terms-of-use (version 3.1, June 2024; quoted from the Wayback copy of 2026-11-01, https://web.archive.org/web/20261101143939/https://www.iucnredlist.org/terms/terms-of-use, because the site refuses scripts).
 
 Section 4: "You may not repost, or redistribute to any third party, IUCN Red List Data in whole, or in part, by any means, including (but not limited to) electronic formats such as internet postings, web downloads, through web services including utilization of The IUCN Red List APIs, through interactive web maps that grant users download access …"
+
+### BirdLife International Data Terms of Use
+
+https://datazone.birdlife.org/terms-and-conditions#data-terms-of-use (read 2026-12-06). BirdLife gave the owner permission by email (2026-12-06) to use its data in the game; these terms still apply. Clause 6: "You will provide a full and appropriate acknowledgement and citation (which includes reference to the version of the Data used) in any materials or publications derived in part or in whole from the Data", so every `birdlife` item shows its factsheet's full citation, with its version year. Clause 7: "You are required to send, free of charge, an electronic or paper copy of all products published using the Data to BirdLife International". Clause 9: "Use or reproduction of the Data or Derived Products … for commercial purposes is prohibited". Clause 11: "You will not publish, repost, sub-license, resell, redistribute or communicate to any third party or the public the Data in their original format, either whole or in part, alone or combined with other data".
 
 ## Map data
 

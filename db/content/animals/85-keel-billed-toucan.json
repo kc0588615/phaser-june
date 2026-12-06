@@ -1,0 +1,300 @@
+{
+  "id": 85,
+  "commonName": "Keel-billed Toucan",
+  "scientificName": "Ramphastos sulfuratus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Piciformes",
+    "family": "Ramphastidae",
+    "genus": "Ramphastos"
+  },
+  "iucnId": 22682102,
+  "redList": {
+    "category": "NT",
+    "year": 2021,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682102/168670038",
+    "notPresent": [
+      {
+        "code": "DOM",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:mangrove",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    0,
+    1500
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "small",
+      "note": "It weighs about 400 g.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "Fruit is most of its food, but it also eats some small animals.",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "social": {
+      "value": "groups",
+      "note": "It travels in flocks of 6 to 12.",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "yes",
+      "note": "It spends its time up in the branches and rarely comes down.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays 2 to 4 eggs.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in the treetops of humid forest, mostly in the lowlands, but up to 1,400 m in Central America and 1,500 m in Colombia.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It sometimes feeds in young forest, at forest edges, in open country or on plantations, but it prefers forest that hasn't been disturbed.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is a large toucan, about 52 cm long, and its bill can grow to a third the size of its body.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its huge, banana-shaped bill is light for its size, because it is hollow and strengthened with bone inside.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its bill is green, with a bright orange patch on the side, a red tip on top and a blue tip below.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its body is black, with a bright yellow bib and cheeks.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its rump is white, and the feathers under its tail are bright red.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "The skin right around its eyes is bare, with no feathers.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It has blue legs, and two of its toes point forward and two point back.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Males and females look alike, but the male is a little bigger.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mostly fruit, and its bill can pluck fruit from twigs too thin to hold its weight.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It also eats insects, small lizards, tree frogs, and the eggs and chicks of other birds.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It swallows fruit whole, then spits up the big seeds and passes the small ones, so seeds end up far from the parent plant.",
+      "tags": [
+        "seed_spreader"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It feeds mostly high in the treetops, and flies down only now and then, to feed in shrubs or snatch a lizard from the forest floor.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It travels in flocks of 6 to 12, moving from tree to tree in loose strings.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Several sleep crowded into one tree hole, each folding its tail over its back and tucking its bill under a wing.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Its call is a \"creek, creek\" that sounds like a tree frog's croak.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It flies with quick flaps and then a glide, and can't fly far; it is much nimbler hopping from branch to branch.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests in holes in trees, natural ones or ones dug by woodpeckers, and lays 2 to 4 white eggs.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Both parents sit on the eggs and feed the chicks, which stay in the nest 8 to 9 weeks while their bills grow.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "People hunt it for food and trap it to sell as a pet.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the national bird of Belize.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "About 50,000 to 500,000 grown birds live in the wild, and their number is falling.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "A pair sometimes guards a fruit tree from other fruit-eating birds, and clashes bills with rival toucans.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "The bigger Chestnut-mandibled Toucan sometimes follows it to a tree full of fruit, then chases it away.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "The chicks hatch after 16 to 20 days, and a pair can raise 2 or 3 broods a year.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "It can breed at any time of year.",
+      "source": "adw"
+    },
+    {
+      "category": "threat",
+      "text": "It prefers forest that hasn't been disturbed, so clearing and logging forest harms it.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In about 18 years, 15% of the tree cover in its range was lost, and the loss got faster after 2016.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Its feathers have long been used as decorations.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682102/168670038",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682102/168670038#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Ramphastos_sulfuratus/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Keel-billed_toucan_%28Ramphastos_sulfuratus%29_-_Belize.jpg/500px-Keel-billed_toucan_%28Ramphastos_sulfuratus%29_-_Belize.jpg",
+    "credit": "Thomas Shahan",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Keel-billed_toucan_(Ramphastos_sulfuratus)_-_Belize.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "BLZ",
+        "name": "Belize"
+      },
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "CRI",
+        "name": "Costa Rica"
+      },
+      {
+        "code": "GTM",
+        "name": "Guatemala"
+      },
+      {
+        "code": "HND",
+        "name": "Honduras"
+      },
+      {
+        "code": "MEX",
+        "name": "Mexico"
+      },
+      {
+        "code": "NIC",
+        "name": "Nicaragua"
+      },
+      {
+        "code": "PAN",
+        "name": "Panama"
+      },
+      {
+        "code": "VEN",
+        "name": "Venezuela"
+      }
+    ]
+  }
+}

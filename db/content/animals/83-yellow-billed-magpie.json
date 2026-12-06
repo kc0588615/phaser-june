@@ -1,0 +1,243 @@
+{
+  "id": 83,
+  "commonName": "Yellow-billed Magpie",
+  "scientificName": "Pica nutalli",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Passeriformes",
+    "family": "Corvidae",
+    "genus": "Pica"
+  },
+  "iucnId": 22705874,
+  "redList": {
+    "category": "VU",
+    "year": 2021,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22705874/179580012"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:temperate",
+    "savanna",
+    "grassland",
+    "grassland:temperate"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "allaboutbirds"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh 150 to 170 g.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/id"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats insects and other small animals, plus acorns, seeds, fruit and grain.",
+      "source": "allaboutbirds"
+    },
+    "activity": {
+      "value": "day",
+      "source": "allaboutbirds"
+    },
+    "social": {
+      "value": "groups",
+      "note": "Pairs nest close together, and families gather into large flocks after nesting.",
+      "source": "allaboutbirds"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "allaboutbirds"
+    },
+    "young": {
+      "value": "few",
+      "note": "A clutch is 4 to 7 eggs.",
+      "source": "allaboutbirds"
+    },
+    "lifespan": {
+      "value": "medium",
+      "note": "The oldest one known lived at least 9 years and 11 months.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/overview"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in oak savanna, where big trees stand scattered across wide, open grassland.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is moving into suburbs, and feeds in farm fields and orchards.",
+      "tags": [
+        "town_dweller"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It needs tall trees to nest in, and insects and water all year round.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "morphology",
+      "text": "It is black and white, with shiny blue in its wings and a bright yellow bill.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/id"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a heavy body, a large head and an extremely long tail.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/id"
+    },
+    {
+      "category": "morphology",
+      "text": "In flight, its outer wing feathers flash white.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/id"
+    },
+    {
+      "category": "diet",
+      "text": "It feeds mostly on the ground, walking along until it spots something to eat.",
+      "tags": [
+        "feeds_on_ground"
+      ],
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet",
+      "text": "It eats grasshoppers, beetles, ants and spiders, and also acorns, nuts, berries and grain.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet",
+      "text": "It also eats roadkill, trash, eggs, nestlings and live rodents.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet",
+      "text": "When food is plentiful, it hides the extra and usually comes back for it within a day.",
+      "tags": [
+        "stores_food"
+      ],
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It flips over dried cow dung to eat the insects underneath.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It picks ticks off deer and horses.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "After nesting, families join into large flocks that feed by day and sleep together at night.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "Pairs stay together for years, nibbling each other's bills and preening each other's necks.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a huge pile of sticks, nearly 1 m across, with a roof of sticks over the top.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests high in a big tree, often in a clump of mistletoe, with other pairs close by.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its chicks hatch naked and helpless.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "conservation",
+      "text": "In the few years after West Nile virus arrived in 2003, about half of them died.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "About 400,000 grown birds live in the wild.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "West Nile virus may have hit it harder, across its whole range, than any other bird.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its scientific name honours the naturalist Thomas Nuttall, who collected some of the first specimens.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/overview"
+    },
+    {
+      "category": "behavior",
+      "text": "While pairs are nesting, males often perch out in the open, watching for rivals and predators.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet_prey",
+      "text": "After heavy rain, it eats earthworms that come up to the surface.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet_flora",
+      "text": "From late summer into early winter it eats acorns, nuts, wild berries, grapes, figs, and grains such as wheat and oats.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "life_description",
+      "text": "Its eggs are greenish blue or olive with dark spots and speckles.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "threat",
+      "text": "Its numbers have dropped steeply where rodent poisons were used, and new building takes away its land.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "threat",
+      "text": "Some are still trapped or shot, especially on cattle ranches.",
+      "source": "allaboutbirds"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22705874/179580012",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22705874/179580012#geographic-range",
+    "allaboutbirds": "https://www.allaboutbirds.org/guide/Yellow-billed_Magpie/lifehistory"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Pica_nuttalli_08036.JPG/500px-Pica_nuttalli_08036.JPG",
+    "credit": "Walter Siegmund",
+    "license": "CC BY 2.5",
+    "page": "https://commons.wikimedia.org/wiki/File:Pica_nuttalli_08036.JPG"
+  },
+  "range": {
+    "realms": [
+      "realm:nearctic"
+    ],
+    "countries": [
+      {
+        "code": "USA",
+        "name": "United States of America"
+      }
+    ]
+  }
+}

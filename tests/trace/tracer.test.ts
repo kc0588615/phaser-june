@@ -38,6 +38,9 @@
 // G6. traceMap doesn't refuse an unknown colour (T5) or a legend mismatch (T7) before placing.
 // G7 (S20, Astra MUST-FIX 5). A guess so uncertain that the coarse search would allocate gigabytes (a 200 px bar read
 //     as 2 km: ~6,700 px from the inset) runs out of memory or places, instead of refusing with the search's size.
+// G8 (plan 2026-12-06-cc-birds-north-america, S2). A two-line citation makes a 3408 page: 48 rows between the legend
+//     and the inset. The template refuses it, the swatches read differently, or insetBox/firstGuess keep the 3360
+//     inset (a first guess ~3,200 km off) instead of reading the box 48 px lower to the same guess.
 //
 // F5 (S6), the inset's first guess (no `center`):
 // I1. On a synthetic map (the default, T1's at 30° S, and a zoomed-in one at 45° N, 60° W), the centre read from the
@@ -59,7 +62,7 @@ import { cropFrame } from '../../scripts/trace/template';
 import { components, distanceTransform, dilate, type Mask, type Rgb } from '../../scripts/trace/raster';
 import { traceMap, firstGuess, type TraceResult } from '../../scripts/trace/index';
 import { mercatorToPixel } from '../../scripts/trace/mercator';
-import { INSET } from '../../scripts/trace/template';
+import { INSET, insetBox } from '../../scripts/trace/template';
 import type { Fit } from '../../scripts/trace/mercator';
 import {
   synthMap, blob, merc, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
@@ -572,6 +575,30 @@ test('I2 no red box in the inset refuses; `center` overrides the inset', () => {
   refuses(() => firstGuess(page, frame, m.sidecar.scaleBarKm, undefined), /^georef: no inset box/, 'no box');
   const guess = firstGuess(page, frame, m.sidecar.scaleBarKm, CENTER);
   assert.deepEqual(guess.center, CENTER, 'center is used as given');
+});
+
+/** The page with `n` white rows inserted at row `at`. */
+function insertRows(page: Rgb, at: number, n: number): Rgb {
+  const row = page.width * 3;
+  const data = new Uint8Array(row * (page.height + n)).fill(255);
+  data.set(page.data.subarray(0, at * row), 0);
+  data.set(page.data.subarray(at * row), (at + n) * row);
+  return { width: page.width, height: page.height + n, data };
+}
+
+test('G8 (S2) 48 rows between the legend and the inset: template passes, same swatches and guess, box 48 px lower', () => {
+  const m = map();
+  const tall = insertRows(m.page, INSET.y - INSET.border - 24, 48);
+  assert.equal(tall.height, 3408);
+  checkTemplate(tall);
+  assert.deepEqual(readSwatches(tall), readSwatches(m.page));
+  const box = insetBox(m.page);
+  assert.ok(box, 'the 3360 page has a red box');
+  assert.deepEqual(insetBox(tall), { ...box, y0: box.y0 + 48, y1: box.y1 + 48 });
+  const frame = cropFrame(m.page);
+  assert.deepEqual(cropFrame(tall).data, frame.data, 'same frame');
+  const km = m.sidecar.scaleBarKm;
+  assert.deepEqual(firstGuess(tall, cropFrame(tall), km, undefined), firstGuess(m.page, frame, km, undefined));
 });
 
 test('I4 (S12a) the scale bar is true at the equator: T1’s scene at 45° N places from the inset alone', () => {

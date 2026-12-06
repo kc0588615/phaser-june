@@ -222,9 +222,8 @@ its password: that file's header.
 
 `db/proposals/06-traced-ranges.sql` grants it `SELECT` on the new `range_traced`
 and `range_polygons` (and again on the two materialized views it recreates), so
-it reads 13 mapped relations once that proposal runs on live (live: pending H27).
-Until then, a read of either object as `critter_reader` fails on live with
-"relation does not exist" (`docs/DATABASE_SCHEMA.md#traced-ranges-public`).
+it reads 13 mapped relations on live since that proposal ran there (H27,
+2026-12-06; `docs/DATABASE_SCHEMA.md#traced-ranges-public`).
 
 ### The dev copy
 

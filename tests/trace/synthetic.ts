@@ -436,7 +436,8 @@ export function synthMap(opts: SynthOptions = {}): SynthMap {
   for (const line of opts.lines ?? []) paintMask(frame, strokePath(line.path, fit, line.width), line.color);
   labels.forEach((l, k) => { if (l.over) drawLabel(frame, project(fit, l.at), l.chars, k + 1); });
 
-  const page: Canvas = { width: PAGE.width, height: PAGE.height, data: new Uint8Array(PAGE.width * PAGE.height * 3).fill(255) };
+  const H = PAGE.heights[0];
+  const page: Canvas = { width: PAGE.width, height: H, data: new Uint8Array(PAGE.width * H * 3).fill(255) };
   for (let y = 0; y < F; y++) page.data.set(frame.data.subarray(y * F * 3, (y + 1) * F * 3), ((FRAME.y + y) * PAGE.width + FRAME.x) * 3);
   classes.forEach((cls, k) => drawSwatch(page, k, hexColor(cls.color), cls.hatched ?? false));
   // Esri's bar is EPSG:3857 scale: `scaleBarKm` true at the equator, whatever the frame's latitude (S12a).

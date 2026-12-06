@@ -1,7 +1,7 @@
 // The legend stage (plan Goal 2, Sidecar and pipeline step 1; D13): the sidecar the agent writes by looking at the
 // PNG, the map's file name, the swatch column, and the IUCN label vocabulary with the kept rule. Pure; no I/O.
 import type { Rgb } from './raster';
-import { PAGE, SWATCH } from './template';
+import { SWATCH } from './template';
 import { TraceRefusal } from './refusal';
 import { deltaE, isHex, parseHex, toHex, type Rgb3 } from './color';
 
@@ -157,7 +157,7 @@ function readSwatch(pixels: Rgb3[]): Swatch {
 /** The legend's swatch column, top down, to the first empty row. A partly filled row refuses as an unknown layout. */
 export function readSwatches(page: Rgb): Swatch[] {
   const swatches: Swatch[] = [];
-  for (let row = 0; SWATCH.y1 + row * SWATCH.pitch < PAGE.height; row++) {
+  for (let row = 0; SWATCH.y1 + row * SWATCH.pitch < page.height; row++) {
     const pixels = swatchPixels(page, row);
     const filled = pixels.filter((p) => Math.min(...p) < NEAR_WHITE).length / pixels.length;
     if (filled <= EMPTY_MAX) return swatches;

@@ -134,7 +134,7 @@ Splits (dealer check, continent round):
 |---|---|---|---|---|---|---|---|---|
 | pick | Gambel's Quail | *Callipepla gambelii* | [22679609](https://www.iucnredlist.org/species/22679609/138721794) | `gamqua` | Galliformes · Odontophoridae | small | USA | [Callipepla gambelii male.jpg](https://commons.wikimedia.org/wiki/File:Callipepla_gambelii_male.jpg) |
 | pick | Yellow-billed Magpie | *Pica nutalli* | [22705874](https://www.iucnredlist.org/species/22705874/179580012) | `yebmag` | Passeriformes · Corvidae | small | USA | [Pica nuttalli 08036.JPG](https://commons.wikimedia.org/wiki/File:Pica_nuttalli_08036.JPG) |
-| pick | Yellow-naped Amazon | *Amazona auropalliata* | [22686342](https://www.iucnredlist.org/species/22686342/118961453) | `yenpar1` | Psittaciformes · Psittacidae | small | HND | [Amazona auropalliata -upper body-8.jpg](https://commons.wikimedia.org/wiki/File:Amazona_auropalliata_-upper_body-8.jpg) |
+| pick | Yellow-naped Amazon | *Amazona auropalliata* | [22686342](https://www.iucnredlist.org/species/22686342/180373727) | `yenpar1` | Psittaciformes · Psittacidae | small | HND | [Amazona auropalliata -upper body-8.jpg](https://commons.wikimedia.org/wiki/File:Amazona_auropalliata_-upper_body-8.jpg) |
 | alternate for Yellow-naped Amazon | Keel-billed Toucan | *Ramphastos sulfuratus* | [22682102](https://www.iucnredlist.org/species/22682102/168670038) | `kebtou1` | Piciformes · Ramphastidae | small | HND | [Keel-billed toucan (Ramphastos sulfuratus) - Belize.jpg](https://commons.wikimedia.org/wiki/File:Keel-billed_toucan_(Ramphastos_sulfuratus)_-_Belize.jpg) |
 
 Splits (dealer check, continent round):
@@ -143,6 +143,28 @@ Splits (dealer check, continent round):
 - **Yellow-billed Magpie**: dealt (with condor, turkey, curassow, quail): diet meat no, habitat grassland no, region usa-canada yes, young many no; witness notes: `feeds_on_ground`, `bare_face`.
 - **Yellow-naped Amazon**: dealt (with condor, turkey, curassow, quail): diet mixed no (plants), habitat desert no, habitat shrubland yes, region usa-canada no; witness notes: `territorial`, `bare_face`.
 - **Keel-billed Toucan**: dealt as amazon's alternate (with turkey, curassow, quail, magpie): trees yes yes, habitat desert no, young many no, region central-america yes; witness notes: `fruit_eater`, `bare_face`.
+
+#### Outcome (mission `cc-birds-north-america`, 2026-12-06)
+
+Each set took its alternate as a fourth bird (owner, 2026-12-06). 7 of the 8 are in the game, ids 79–85 in this order; the Yellow-naped Amazon's map and assessment are the newer `A180373727` (2021, CR), linked above.
+
+| Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
+|---|---|---|---|---|
+| 79 | California Condor | yes | USA | CAN (211 km² of relief specks) → `notPresent` uncertain |
+| 80 | Ocellated Turkey | yes | GTM, MEX | none |
+| 81 | Great Curassow | yes | BLZ, COL, CRI, ECU, GTM, HND, MEX, NIC, PAN, SLV | none |
+| 82 | Gambel's Quail | yes (Hawaii's introduced class not kept) | MEX, USA | none |
+| 83 | Yellow-billed Magpie | yes | USA | none |
+| 84 | Yellow-naped Amazon | yes | CRI, GTM, HND, MEX, NIC, SLV | none |
+| 85 | Keel-billed Toucan | yes | BLZ, COL, CRI, GTM, HND, MEX, NIC, PAN, VEN | DOM (93 km² of relief specks) → `notPresent` uncertain |
+| — | Sage Grouse | **refused** (`georef: not placed`, aspect check) | left out | — |
+
+- **Sage Grouse:** its map's frame is inland, so the Pacific coasts fall off it and only the straight 49° N border is left to place it by; the fit slid ~160 px east and the aspect check refused it, as designed. Unblocked by IUCN polygons, or a tracer that scores reference points pushed off the frame.
+- **Decks dealt** (dealer check on the real profiles, continent round; every bird PASS). North America now holds 7 birds among its 20 animals, so each bird's set is mostly birds:
+  - condor, curassow: condor, turkey, curassow, quail, amazon; deck diet meat, diet plants, habitat savanna, region usa-canada; notes `bare_face`, `feather_crest`;
+  - turkey, quail: turkey, curassow, quail, magpie, amazon; deck diet mixed, habitat savanna, habitat shrubland, region central-america; notes `bare_face`, `face_markings`, `feather_crest`, `feeds_on_ground`;
+  - magpie, amazon, toucan: turkey, quail, magpie, amazon, toucan; deck as the turkey's; notes `town_dweller`, `feeds_on_ground`, `bare_face`.
+- **South America** (curassow and toucan reach COL, ECU, VEN): curassow with Giant Armadillo, Brown-throated Sloth, Andean Bear and the toucan (deck young few, covering fur, diet mixed, habitat grassland; note `fruit_eater`); toucan with Dyeing Poison Dart Frog, Suriname Toad, Andean Bear and the curassow (deck covering feathers, habitat grassland, diet insects, young few; notes `throat_patch`, `fruit_eater`, `seed_spreader`, `often_in_trees`). No older animal gained or lost a country, and every older North and South America animal is still in a set.
 
 ### South America
 

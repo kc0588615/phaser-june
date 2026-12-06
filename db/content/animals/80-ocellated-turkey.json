@@ -1,0 +1,241 @@
+{
+  "id": 80,
+  "commonName": "Ocellated Turkey",
+  "scientificName": "Meleagris ocellata",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Phasianidae",
+    "genus": "Meleagris"
+  },
+  "iucnId": 22679529,
+  "redList": {
+    "category": "NT",
+    "year": 2020,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22679529/178204994"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "grassland",
+    "grassland:tropical_dry",
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:tropical_moist"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Males weigh about 4.5 kg and females about 2.7 kg.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "social": {
+      "value": "groups",
+      "note": "Its flocks are biggest in late winter and break up when breeding starts.",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It lives on the ground and flies up onto branches only to roost.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "many",
+      "note": "A hen lays about 12 eggs on average.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in old forest that doesn't flood, but uses clearings and flooded ground when breeding.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives in the lowlands, no higher than about 300 m above sea level.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its body feathers shine an iridescent bronze-green.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its blue-gray tail feathers end in blue-bronze eye spots with bright gold tips.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It flies fast and runs fast, and both help it escape predators.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "At night it roosts in trees, safe from hunters on the ground.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A loud cluck-putt call warns the rest of the flock of danger.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Males make low drumming sounds, then a high-pitched gobble.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats seeds, berries and leaves, plus insects such as moths, beetles and leafcutter ants.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "To court a female, a male fans his tail, drags his wings on the ground and vibrates one wing as he circles her.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "The mother hides her nest, a small hollow in the ground, under thick plants.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks can walk and feed soon after hatching, and the mother fights boldly to defend them.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "It is hunted heavily for food and for trade, even inside reserves.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its head and neck have no feathers: the skin is bright blue, dotted with orange-red bumps.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "A ring of bright red skin circles each eye.",
+      "tags": [
+        "face_markings"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its legs are dark red, and adult males have spurs about 3.8 cm long.",
+      "tags": [
+        "leg_spurs"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It finds its food on the ground, and small groups stay together while feeding.",
+      "tags": [
+        "feeds_on_ground"
+      ],
+      "source": "adw"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Its name comes from the eye spots on its tail: oculus is Latin for eye.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "One naturalist once counted 62 of them roosting in three trees side by side.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "Jaguars, ocelots, cougars, foxes, snakes and birds of prey all hunt it.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "In one study, flocks averaged 11 birds in February and March, then shrank to about 3 in April, as males left to court and females to lay eggs.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It calls less than the Wild Turkey farther north, maybe because so many predators hunt in its forests.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_flora",
+      "text": "It eats grass seed heads and the leaves of plants such as ragweed and wild grapes.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Its eggs hatch after 28 days.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Clearing forest for farms breaks up its home and makes it easier for hunters to reach.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In one study, only about 15 in 100 chicks lived through the breeding season.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22679529/178204994",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22679529/178204994#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Meleagris_ocellata/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Meleagris_ocellata1.jpg/500px-Meleagris_ocellata1.jpg",
+    "credit": "George Harrison, U.S. Fish and Wildlife Service",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Meleagris_ocellata1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "GTM",
+        "name": "Guatemala"
+      },
+      {
+        "code": "MEX",
+        "name": "Mexico"
+      }
+    ]
+  }
+}
