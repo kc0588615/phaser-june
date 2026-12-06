@@ -14,6 +14,7 @@ Content lives in git, in `db/content/`:
 |---|---|---|
 | 1 | `iucn`, `iucn_range`, `iucn_range_traced` | Red List category, year, trend, habitats (IUCN classification), elevation, threats, ecology text. `iucn_range`: realms and countries computed from the range polygons. `iucn_range_traced`: the same, from polygons traced off the Red List page's distribution map (`scripts/trace-range.ts`) where IUCN offers no spatial data. |
 | 2 | `tftsg`, `amphibiaweb`, `asw`, `reptile_db`, `adw`, `mdd`, `literature` | Size, diet, breeding, lifespan, behavior; `literature` is a paper (DOI link). |
+| 2 | `allaboutbirds` | Birds of the USA and Canada: diet, clutch, behavior, from the Cornell Lab's Life History page (Wayback copies; [Birds](#birds)). |
 | 3 | `smithsonian`, `sdzwa`, `government`, `ngo`, `britannica` | Zoo fact sheets, recovery programs, recent counts. |
 | 4 | `wikipedia`, `news` | Only what higher tiers don't cover (recent discoveries, "first in 50 years"). Check the article's own cited source. |
 
@@ -111,6 +112,50 @@ The sign rule:
 
 Look-alike suspects come from `pickSuspectSet` in `src/clueGame/animalBoard.ts`: relatives first (the most shared family-tree ranks), then `likeness` in `src/clueGame/questionMatch.ts` (+1 for each trait category two animals share, -1 for each they differ on; no weight for rare traits).
 
+## Birds
+
+Rules for bird profiles (plan `plans/2026-12-06-cc-birds-list.md`, D9; route trials 2026-12-06 on the 40 birds of `docs/research/birds-candidates.md`). Everything above applies; this adds what is different for birds.
+
+**Identity.** A bird's `iucnId` is its BirdLife SIS ID (BirdLife is the Red List Authority for birds). Its family tree is the Red List's order and family (`speciesInfo.ts` and `glossary.ts` name them). The eBird species code comes from the eBird taxonomy (`ref.ebird_taxonomy`, [Research access](#research-access)) and is never cited in the game; wherever eBird codes or names are shown, credit eBird.org with a link (eBird API terms, section 3). Pick only birds that join BirdLife to eBird one to one.
+
+**What each trait means for a bird:**
+
+| Trait | For a bird |
+|---|---|
+| size | The typical adult mass a tier-2 account states, against the bands in [Tags](#tags). Within ±10% of a band edge (90–110 g, 1.8–2.2 kg, 27–33 kg, 270–330 kg) a second tier-2 source must agree on the band; otherwise leave `size` out. AVONET: below. |
+| young | The clutch: the usual clutch the source names, else the midpoint of its range (a midpoint of exactly 2.5 is left out). 1–2 `one`, 3–10 `few`, more `many`, as for the other animals ("1 to 7" → few). |
+| birth, covering | Always `eggs` and `feathers`. Both cite the account used for `young`. |
+| lifespan | The longest known, banding and zoo records included. |
+| diet | The `diet` rule above, first match in its order. A fruit-, seed- or nectar-eater that any source says also takes insects is `mixed`. AVONET's trophic niche is never a source (its 60%/70% cut-offs aren't this rule). |
+| activity, social | Unchanged. Where tier-2 accounts conflict (solitary vs flocks), leave the trait out. |
+| trees | The `trees` rule above: `yes` only when the bird spends most of its active life up in trees and rarely comes down. Nesting, roosting or perching in trees isn't enough, and AVONET's "Insessorial" lifestyle isn't evidence. |
+| habitats, countries | The IUCN habitat classification and the Red List Country Occurrence (extant, native, resident), as for every animal. A bird with no readable IUCN habitat classification isn't used: no game habitats means no habitat question is dealt in any set it joins. |
+
+**Signs for birds** (`SIGNS` in `src/clueGame/signs.ts`; never reword an existing sign for birds, because its witness sentence is already other animals' note):
+
+- Reusable as written (`meaning`, `witness`, `implies` and `denies` all hold for birds): `flightless`, `webbed_feet`, `soars`, `loud_calls`, `whistle_calls`, `screecher`, `fruit_eater`, `nectar_drinker`, `fish_eater`, `seed_spreader`, `often_in_trees`, `feeds_on_ground`, `forest_floor`, `face_markings`, `spectacles`, `throat_patch`, `red_eyes`, `yellow_legs`, `territorial`, `uses_tools`; also, checked per bird, `leg_spurs`, `white_tail_tip`, `fast_runner`, `stores_food`.
+- Not for birds as written: `long_legs` (its witness says "at least the hind pair"), `roosts_in_trees` (implies `trees:yes`, against the `trees` rule), `strong_bite` ("chew"), `purple_gray` ("its skin"), `wings` ("broad limbs" is false for swifts and hummingbirds; `flightless` carries that split), `mane` (implies `covering:fur`), `neck_hump` (a hump, not a crest), `long_tail` (measured against head-and-body length, which bird sources rarely give).
+- Bird signs: `feather_crest`, `bare_face`, `breast_band` (each implies `covering:feathers`) and `casque` (implies nothing: turtles and the platypus have beaks too). Not added, for now: a throat sac (a frog's vocal sac reads the same), `hooked_bill` (every parrot and bird of prey would need it), lek displays, dust bathing, males and females that look different (too few dealt holders).
+- A witness sentence must not give a holder away by its name: `feeds_on_ground`'s "ground" names the Southern Ground-hornbill, so that bird doesn't take it (`witnessNameProblems`).
+
+**Routes and trial results.** A route became a rule only if it filled at least one trait for at least 3 list birds (a regional route: 3 of the list birds it covers). "Used" counts list birds whose drafted traits cite the route; "panel" counts the 5 birds tried on every route (Kori Bustard, Indian Peafowl, California Condor, Hyacinth Macaw, Superb Lyrebird) where the route states at least one trait on its own.
+
+| Trait(s) | Key (tier) | Route from the Oracle VPS | `cite` | Trial (40 birds) |
+|---|---|---|---|---|
+| Red List items, order and family, Country Occurrence, habitats, ecology text | `iucn` (1) | Wayback only ([Research access](#research-access)): new site (readable for 14, shells only for 26), its `/pdf` (10), the old site (40; 2018–19 assessments, used for order and family, "confirm at profiling"); Crossref for the latest assessment | the assessment's Citation line (for birds, "BirdLife International. <year>. …") | Adopted. Used 7 (traits), 13 (countries), 10 (habitats); panel 3/5. Most new-site captures are empty shells. |
+| diet, activity, social, trees, young, lifespan, size | `adw` (2) | `curl`, pages at least 8 s apart | "To cite this page:" | Adopted. Used 15; panel 4/5. Many bird pages are stubs (a 200 with only a cookie banner). |
+| the same | `allaboutbirds` (2) | Wayback CDX of `allaboutbirds.org/guide/<Name>/lifehistory`; USA and Canada birds only | below | Adopted. 4 of the 8 North America list birds have a capture; used on 3 (Sage Grouse, Gambel's Quail, Yellow-billed Magpie), and the condor's also states young, diet and social. Panel 1/5 (the only panel bird it covers). |
+| the same | `wikipedia` (4) | the API | none needed | Adopted. Used 24; panel 5/5. Check each fact against the article's own cited source. |
+| countries, habitats, ecology text | `birdlife` (not a key) | none for now | — | **Held** (owner decision pending): the old factsheets' Wayback copies gave 27 of the 40 country lists, 30 habitat lists and traits for 10, but datazone.birdlife.org's robots.txt disallows AI agents by name. Agents don't fetch it, live or archived. The live factsheet's static page holds no species data anyway (its tables load by script, and remote pages are never rendered here). |
+| the same | `bow` (not a key) | none | — | **Rejected:** Birds of the World's robots.txt disallows AI agents by name, its pages are marked `noarchive`, and accounts past the free introduction are paywalled. |
+| size | AVONET (via `literature`) | `ref.avonet_birdlife` | — | **Not a profile source** (below). Ranks and filters birds only. |
+| photo | Commons | the API | `photo.license`, `photo.credit` | 40/40 birds have a checked live-bird file. |
+| identity | eBird taxonomy | `ref.ebird_taxonomy` | not cited in the game | 39/40 the same code, name and species in the 2021 and 2026 taxonomies; one spelling difference (Yellow-billed Magpie, `Pica nutalli` vs `nuttalli`). |
+
+**AVONET and `size`.** AVONET (Tobias et al. 2022, https://doi.org/10.1111/ele.13898) is in `ref` for choosing birds. Its paper is CC BY 4.0, but its data (figshare 16586228) state no licence on any version, and its masses are compiled from other works with their own terms. So a profile's `size` comes from a tier-2 account's stated mass, never from AVONET. If AVONET's data terms are later found to allow it: only rows whose `mass_source` is a measurement (`Dunning`, `EltonTraits_Other`, `Updated_literature`, `Updated_live.sample`), cited as `literature` with the paper's DOI; `CONTENT_LICENSE.md` names its data terms and citation beside Map data; and the first bird mission that ships an AVONET `size` adds AVONET to the game's data credits (the Field Journal's credit line, `JournalSheet.tsx`, and the website's Terms page) in the same PR.
+
+**Attribution.** A new key whose licence requires attribution (a CC licence) joins `FULL_CITATION_KEYS` (`src/clueGame/citations.ts`) before any profile cites it, so a page with no full citation fails the build. `allaboutbirds` has no CC licence (Cornell's terms forbid copying its text, not stating its facts), so it doesn't need to. BirdLife's data terms (clause 7) ask for a copy of products published using its data: the owner decides when bird profiles ship.
+
 ## Workflow
 
 Adding or changing an animal, step by step and who runs each: [`docs/SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal`](SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal).
@@ -129,12 +174,17 @@ Copy is for grades 6 to 12: short sentences, no gore, no medical words. Science 
   Read a capture raw with `curl --compressed https://web.archive.org/web/<timestamp>id_/<original url>` (`id_` captures arrive gzip-encoded). Latest-assessment check, from published DOIs (Wayback misses an assessment nobody captured): `curl 'https://api.crossref.org/works?query.bibliographic=<Genus>+<species>&filter=prefix:10.2305&rows=100&select=DOI,issued,title'`, keep the DOIs with `.t<taxon>a` (drops subspecies, other taxa and Edentata notes); the highest assessment id is the latest (`issued` is the assessment date; the DOI's `<year>-<n>` is the publication, which `year` takes). Second check: CDX `url=iucnredlist.org/species/<taxon>/&matchType=prefix&filter=original:.*/species/<taxon>/.*` (without the filter `15485/` also matches taxa 154858 and 154859). If neither settles it, the PR says "currency unverified". `archive` is the viewer URL (without `id_`). Drop "Downloaded on …" and "Accessed on …" from a `cite`.
 - **IUCN**: `iucnredlist.org` blocks bots. The `parallel-search` MCP (a tool the owner has used in his own sessions; the repo's `.mcp.json` doesn't set it up) `web_fetch` can read `https://staging-www.iucnredlist.org/details/<taxon>/0` (latest assessment: category, year, trend, habitat classes, elevation, citation with assessment id) and `https://staging-www.iucnredlist.org/species/<taxon>/<assessment>/pdf` (full text + Appendix habitat table). Batch ~7 URLs per call. Excerpts can silently drop table rows (the savanna elephant's wetland and desert rows only came back on a second fetch): when a habitat class on the details page has no kinds in the table, refetch with objective "every row of the Appendix Habitats table" and `search_queries`.
 - **parallel-search `web_search`** (same tool, owner's sessions only, not in `.mcp.json`) **hits a free-tier rate limit** after a burst (~15 calls); `web_fetch` kept working. Fall back to direct fetches.
-- **ADW**: plain `curl`/urllib works: `https://animaldiversity.org/accounts/<Genus_species>/`, sections split on `<h2 id="...">` (`physical_description, reproduction, lifespan_longevity, behavior, food_habits, habitat, communication, predation`). Some accounts use old spellings (`Zaglossus_bruijni`). Keep ~7,000 chars per section; the first scraper truncated to 1,600 and lost the key numbers.
+- **ADW**: plain `curl`/urllib works, pages at least 8 s apart (its robots.txt asks `Crawl-delay: 8`): `https://animaldiversity.org/accounts/<Genus_species>/`, sections split on `<h2 id="...">` (`physical_description, reproduction, lifespan_longevity, behavior, food_habits, habitat, communication, predation`). Some accounts use old spellings (`Zaglossus_bruijni`). Keep ~7,000 chars per section; the first scraper truncated to 1,600 and lost the key numbers.
 - **Wikipedia**: the API with a User-Agent works: `api.php?action=query&prop=extracts&explaintext=1&redirects=1&titles=<title>`. Retry on rate limits.
 - **AmphibiaWeb**: the site times out from the VPS and challenges scripts, and we have no access yet (the owner asked, 2026-11). Until it answers, read species pages from Wayback snapshots ([below](#amphibiaweb-via-wayback)); never scrape the live site, `amphib_dump.xml` or its web services.
 - **Wikimedia Commons** API (`action=query&prop=imageinfo&iiprop=url|extmetadata`) gives license, author, description. `generator=search&gsrnamespace=6` searches files.
 - **Red List details**: `year` is the year *published*, not assessed (the elephant was assessed 2020, published 2022). Errata and amended versions carry a new assessment id; use the id in the citation line. A Green Status assessment on the same page can show its own trend; the Red List trend is under Population.
 - **Habitat tables miss things the text says**: the giant otter's table has no rivers, the Andean bear's no cloud forest. Add the kind the text supports (see Rules); note it for owner review in the plan.
+- **Birds** (robots.txt checked for every route, 2026-12-06; read it again before adding one):
+  - **All About Birds**: the live site answers 403; read the newest status-200 Wayback capture of `https://www.allaboutbirds.org/guide/<Common_Name>/lifehistory` (CDX `url=allaboutbirds.org/guide/<Common_Name>/lifehistory&filter=statuscode:200`, raw with `id_`). USA and Canada birds only. Its robots.txt has no AI-agent rule.
+  - **eBird taxonomy**: `https://api.ebird.org/v2/ref/taxonomy/ebird?fmt=csv&cat=species&version=<year>` (no key). Non-commercial use, credit eBird.org. The species pages sit behind a bot wall: don't get around it.
+  - **`ref`** (the BirdLife checklist, AVONET and the eBird taxonomy on the dev copy, loaded by `scripts/bird-ref.ts`; [`DATABASE_ACCESS.md`](DATABASE_ACCESS.md#reference-data-ref)): for choosing birds only, never a profile's source. Its files aren't redistributable: no rows in git.
+  - **BirdLife DataZone**: held until the owner decides whether agents may read it (its robots.txt disallows AI agents): no fetches, live or Wayback. **Birds of the World**: never (robots.txt disallows AI agents; paywall).
 - **Photos**: `npm run content -- photos` can pick a book illustration (the hirola's was an 1894 drawing) or a museum mount (both long-beaked echidnas). Look at every photo; search Commons (`generator=search&gsrnamespace=6&gsrsearch=<Genus species>`) for a live one, often an iNaturalist upload named `<Genus_species>_<number>.jpg`, and set `photo` by hand with the 500px thumb URL. Keep a mount only when Commons has nothing better, and say so.
 
 ## Citations
@@ -164,6 +214,7 @@ Per source (the guidance each `cite` follows, and its licence):
 | `adw` | `{cite} Accessed {accessed}.` | the account's "To cite this page:" block, up to "Animal Diversity Web." (`curl` works) | CC BY-NC-SA 3.0, https://animaldiversity.org/about/use_conditions/ → https://creativecommons.org/licenses/by-nc-sa/3.0/ |
 | `wikipedia` | `"{title}." Wikipedia, The Free Encyclopedia. Accessed {accessed}.` | no `cite` needed (https://en.wikipedia.org/wiki/Wikipedia:Citing_Wikipedia, https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content) | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ |
 | `literature` | `{cite}` | `curl -LH 'Accept: text/x-bibliography; style=apa' https://doi.org/<doi>` (https://citation.doi.org/docs.html) | page `license` only |
+| `allaboutbirds` | `{cite} Accessed {accessed}.` | the page shows no citation, so the `ngo` form: `Cornell Lab of Ornithology. n.d. <page title>. All About Birds.` ("Greater Sage-Grouse Life History"); `archive` is the Wayback viewer URL (terms: https://www.birds.cornell.edu/home/terms-of-use/) | none |
 | `tftsg`, `sdzwa` | `{cite} Accessed {accessed}.` | the account's "Citation", the fact sheet's "How to cite" | none |
 | `news`, `ngo`, `government` | `{cite} Accessed {accessed}.` | the page's own suggested citation if it has one, else `<Author>. <Year>. <Title>. <Publisher>.` when bylined, else `<Publisher>. <Year>. <Title>.` ("n.d." without a date) | page `license` only |
 | `smithsonian` and unused keys | `{name}. Accessed {accessed}.` | none | none |
