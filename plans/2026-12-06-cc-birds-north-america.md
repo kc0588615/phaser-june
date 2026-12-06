@@ -130,7 +130,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -139,6 +139,25 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `f71860ca` (= `origin/main` `0777938d` + mission start), 2026-12-06 ~17:35 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). Worktree `.env.local` is NOT the dev copy, so every DB command runs through the guard `$A/dev.sh` (copied from the trial: loads `critter-connect.env.local.dev-copy`, asserts `critter_dev/phaser_june_dev`); live reads through `$A/live-ro.sh` (`critter_reader/phaser_june`). `A=/srv/critter-ai/agent-state/missions/cc-birds-north-america/`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 325/325 pass, 67 s | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america` | exit 0, 6 m 18 s; careful found / ★★★: africa (27, 21 sets) 99% / 91%, asia (17, 15 sets) 99% / 82%, north-america (13, 9 sets) 100% / 87%, south-america (15, 10 sets) 99% / 90% | `balance-before.txt` (final africa and asia rows must match it) |
+| Deals | `balance-044.ts --deals --places north-america,south-america` | 19 sets (NA 9, SA 10), 19/19 decks tell all 5 apart, fingerprint `6287be60` | `deals-before.txt` |
+| Sets check | `$A/tools/sets.sh sets north-america south-america` (trial's `sets.ts`, repointed here) | NA 13 animals, 13 seed animals with a set, 9 sets; SA 15, 15, 10 sets | `sets-before.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh` | exit 0, 1566/1566 checks, seed 7, 13 m 55 s | `baseline-e2e.txt`, artifact `e2e-baseline/` |
+
+State (read-only queries):
+- Dev copy `phaser_june_dev`: 78 species, 207 `iucn`, 0 `range_traced`, 207 `range_polygons`, `clue_match_ranges` 78, `clue_match_places` 5.
+- Live `phaser_june` (read-only): 78 species, 207 `iucn`, 0 `range_traced`, 207 `range_polygons` (H27 applied).
+- `iucn-maps/` holds all 8 NA PNGs (no sidecars yet) plus the foundations' 6 test maps (with sidecars). No assessment PDFs.
+- Handoff: H29 and H30 (`done`, from cc-birds-list) picked up and closed; their answers are this brief's country rule and Goal 4. H28 stays open (other continents).
+- Disk was 365 MB free (100%). Freed ~2.4 GB per the ops runbook's "Free disk" row: deleted `node_modules` in `moves-and-signs-design/mockups/app` and the raw `test-results/` folders of the finished critwire missions (`critwire-web-modernize`, `critwire-learn-full-results`), keeping every HTML report. Now 2.5 GB free (95%); keep artifacts small.
 
 ## Architecture
 
@@ -162,5 +181,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-06 18:00 UTC · Baseline: typecheck/lint 0, test 325/325, E2E 1566/1566 (seed 7), bot 4 places + deals + sets recorded; H29/H30 closed; freed 2.4 GB disk (finished missions' node_modules/test-results).
 
 ## Summary
