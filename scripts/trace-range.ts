@@ -377,7 +377,9 @@ async function measure(file: string, png: string): Promise<void> {
   const kept = (c: CountryOverlap) => ({ real: c.real_km2 >= c.real_line, trace: c.trace_km2 >= c.trace_line });
   const wrong: string[] = [];
   let allBorderline = true;
-  const table = m.countries.filter((c) => Math.max(c.real_km2, c.trace_km2) >= 1).map((c) => {
+  // The verdict reads every country; the ≥ 1 km² cutoff only trims the printed table (a small range's line is under 1 km²).
+  const table: string[] = [];
+  for (const c of m.countries) {
     const k = kept(c);
     const status = k.real && k.trace ? 'both' : k.trace ? 'FALSE' : k.real ? 'MISSED' : '-';
     let note = '';
@@ -388,8 +390,10 @@ async function measure(file: string, png: string): Promise<void> {
       allBorderline &&= borderline;
       wrong.push(`${status.toLowerCase()} ${c.code}${note}`);
     }
-    return `${status.padEnd(6)} ${c.code} ${c.name}: real ${km(c.real_km2)} km² (line ${km(c.real_line)}), trace ${km(c.trace_km2)} km² (line ${km(c.trace_line)})${note}`;
-  });
+    if (Math.max(c.real_km2, c.trace_km2) >= 1) {
+      table.push(`${status.padEnd(6)} ${c.code} ${c.name}: real ${km(c.real_km2)} km² (line ${km(c.real_line)}), trace ${km(c.trace_km2)} km² (line ${km(c.trace_line)})${note}`);
+    }
+  }
   const countries = (side: 'real' | 'trace') => m.countries.filter((c) => kept(c)[side]).map((c) => c.code).sort();
   const pass = iou >= 0.9 && allBorderline;
   lines.push(
