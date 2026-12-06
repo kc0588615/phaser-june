@@ -2,7 +2,7 @@
 mission: cc-birds-foundations
 project: critter-connect
 branch: agent/cc-birds-foundations
-status: active
+status: done
 started: 2026-12-05 22:58 UTC
 ---
 
@@ -1276,5 +1276,49 @@ SHOULD-CONSIDER:
 - 2026-12-06 06:13 UTC · S22: `measure` computes `wrong`/verdict over every country; ≥ 1 km² filter kept for the printed table only. Re-measured Klipspringer, Pangolin, Echidna under `G`: `.measure.txt` byte-identical to before (verdicts pass, IoU 0.985/0.982/0.978, wrong DJI borderline/none/none; `$A/s22-measure-all.txt`); `range_traced` 0. Typecheck, lint exit 0; `npm test` exit 0 in 67 s. No E2E: tracer-only change.
 - 2026-12-06 06:16 UTC · S23: F7a/F7b scoped to shapefile-mapped profiles (no traced credit); exact-78 count replaced by a non-vacuous guard (Decisions S23). Scratch (profile 5 switched to traced in `contentPool.ts`, reverted): before fix F7a/F7b fail, after all F7 pass (`$A/s23-scratch-before.txt`, `s23-scratch-after.txt`). Typecheck, lint exit 0; `npm test` 248/248 in 66 s. No E2E: test-only change.
 - 2026-12-06 06:38 UTC · S15 (re-run after S16–S23): E2E 1566/1566 (`$A/e2e-final/` replaced, `final-e2e.txt`); bot `cmp` = baseline; typecheck, lint exit 0; `npm test` 248/248 in 66 s; `content -- check` 78 playable, 0/0; `content -- ranges` rewrote no profile; DB tests both exit 0 (`final-db-tests.txt`); dev `range_traced` 0, no shared id_no, grants t|t (`final-dev-state.txt`); Cassowary smoke same fit, 395,021 km² (`final-trace-smoke.txt`); views: first run's result stands (Decisions S15 re-run); scope 53 files, all listed except `FactsWithSources.tsx` (Decisions S8), no png/jpg/geojson; artifacts complete, `du -sh $A` 34M; cost 32 sessions, 368 min, list $78.41 (opus $72.68, fable $5.73).
+- 2026-12-06 06:39 UTC · Summary written (pieces for birds, accuracy table + `country:` verdict, H27, views-redraw exception, Astra SHOULD, notes for cc-birds-list, cost); `status: done`. Plan-only; no checks needed.
 
 ## Summary
+
+Branch `agent/cc-birds-foundations`, 53 files vs `origin/main` (all in Scope, plus `FactsWithSources.tsx`, Decisions S8). Final Verification (S15 re-run, after the code-review fixes S16–S23): E2E 1566/1566 (`$A/e2e-final/`, `final-e2e.txt`; `$A` = `/srv/critter-ai/agent-state/missions/cc-birds-foundations`), balance bot identical to baseline, typecheck + lint exit 0, `npm test` 248/248, `content -- check` on dev 78 playable 0/0, DB tests exit 0. Reviews: architecture Fable / Astra / Gemini all APPROVE_WITH_CHANGES (all MUST-FIX resolved in Revision); code review Astra REJECT, 8 MUST-FIX fixed as S16–S23, #9 (empty Summary) answered by this section.
+
+**What each piece does for birds now**
+- **Feathers:** `covering: 'feathers'` with text, question / short question / label ("Is it covered in feathers?" / "Feathers"), face 🪶, and the content vocabulary.
+- **Flight:** `travelOf` flies class Aves off the board; a new active sign `flightless` (implies `class:aves`, denies `wings`) walks it. Bats and `glider` still fly first; `wings` is unchanged. The 78 don't move (bot identical).
+- **Range credit:** a traced bird sets `sources.iucn_range_traced = <redList.url>#geographic-range` and a `citations.json` entry with the map's own citation (e.g. BirdLife International). Its range clues then cite source 17 "IUCN Red List map (traced)", and the journal shows "Range traced from the IUCN Red List map (<cite>)" under the range map. `content -- ranges` always, and `build` whenever `range_traced` exists, refuse if a trace and its profile disagree. No new field for the 78.
+- **Tracer:** `npm run trace -- legend | trace | measure | load` (`scripts/trace-range.ts`, core `scripts/trace/`). Reads the legend, classifies fills (see-through, labels on top, hatched), places the map by fitting coasts and borders to Natural Earth (first guess from the inset box and the scale bar, read at the equator), and refuses rather than guesses. Output: GeoJSON, overlay JPG, report; `load` writes one assessment to `range_traced` behind a `--target` database check. Dwarf Cassowary: 395,021 km², 6 parts, ~6 s.
+- **Storage:** `range_traced` (one assessment per `id_no`), view `range_polygons` (`iucn` ∪ `range_traced`) feeding `content -- ranges` and both materialized views, and a trigger keeping each `id_no` in one table (advisory lock, read committed only). Applied on dev; live waits on **H27**.
+
+**What a bird profile still can't express**
+- A swimming flightless bird: a penguin walks (owner's call, D2).
+- Migrants: a map with no resident class is refused.
+- Bird signs, order and family names, the bird list: `cc-birds-list`.
+- Ranges the tracer can't place (below): such a bird needs another range route or is left out.
+
+**Accuracy on the mammals** (`$A/accuracy.md`, overlays in `$A/accuracy/`; thresholds frozen at S6, no `--center`)
+
+| Map | km/px | IoU | precision | recall | countries real / trace | false | missed |
+|---|---|---|---|---|---|---|---|
+| Klipspringer (Africa) | 3.40 | 0.985 | 0.994 | 0.991 | 21 / 20 | none | DJI, borderline (4,975 vs 5,000 km² line) |
+| Sunda Pangolin (SE Asia) | 1.90 | 0.982 | 0.989 | 0.993 | 9 / 9 | none | none |
+| W. Long-beaked Echidna (New Guinea) | 0.31 | 0.978 | 0.990 | 0.988 | 1 / 1 | none | none |
+| Southern Tamandua (S America) | 2.77 | refused: inlier fraction 0.399 < 0.45 (fit likely right; NE vs Esri coasts differ > 2 px at continent scale) | | | | | |
+| Ili Pika (Tian Shan, landlocked) | 0.16 | refused: no coast or border in the frame (stated inland limit) | | | | | |
+
+Presence-3 (Klipspringer, CAR) and hatched presence-4 (Echidna) patches stay out. Known faults: islets under the 12 px floor (Pangolin, 8 km²), false specks on bold labels (Klipspringer, 5 specks, 1,022 km², under every country line).
+
+**Verdict on `country:` clues:** good enough on every map the tracer places (IoU 0.978–0.985; the only wrong country is a borderline miss). It placed 3 of 5 (4 of 6 with the Cassowary), so expect some birds to be refused. Bird missions check each traced country against the Red List page's Country Occurrence and read the overlay for specks.
+
+**Handoff for the owner**
+- **H27 (live schema change):** run `db/proposals/06-traced-ranges.sql` on live after a fresh dump (~2 min, readers blocked ~0.3 s once; dev run in `$A/migration-dev.txt`). Not needed for this release (the app reads only the two materialized views). Needed before `content -- ranges` on live and before any traced bird is loaded there.
+- **Views redraw their own shapes** (pre-existing on `origin/main`, Decisions S10): two refreshes of the same SQL differ in a few ranges' and all 5 place outlines' simplified shapes (≤ ~0.24°), every scalar equal, because `ST_Collect` gets parts in no set order. So the brief's "identical geometry or `ST_Equals`" couldn't hold; the migration proves equality on inputs and scalars instead (dev: 71 identical, 3 `ST_Equals`, 4 redrawn). Making it deterministic (`ST_Collect(part ORDER BY …)`) redraws the 78 once: owner's call, not done.
+- Astra SHOULD-CONSIDER, not done: validate GeoJSON after its 6-decimal rounding. 6 decimals ≈ 0.1 m, far below the tracer's ~1 km simplify, so no ring can collapse from it.
+- No production content build needed.
+
+**For `cc-birds-list` and the bird missions**
+- How-to: `docs/SHAPEFILE_BEST_PRACTICES.md`, "Bird ranges, traced from Red List maps": owner downloads the PNG into `/srv/critter-ai/agent-state/data/birds/iucn-maps/`, then `legend` → sidecar → `trace` → read the overlay → `load --target phaser_june_dev` → profile (traced credit) → owner loads the same file on live before the build. Traces live in `/srv/critter-ai/agent-state/data/birds/traces/`; never commit PNGs, overlays or GeoJSON.
+- Live needs H27 first.
+- Owner decisions to ask for: map vs page countries on a traced range; swimming flightless birds; migrants (refused today).
+- Placing fails on inland frames and some continent-scale maps (South America). Antimeridian maps are refused by design.
+
+**Cost** (`mission usage`): 33 sessions, 389 minutes; list-price weight Opus 5.5 $73.53 + Fable 5.2 $5.73.
