@@ -131,7 +131,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -161,6 +161,260 @@ State (read-only queries):
 
 ## Architecture
 
+Read on `f6726fb8` (`origin/main` `0777938d` + mission start), 2026-12-06 ~18:15 UTC. Besides the code and docs, checked by: `npm run trace -- legend` on all 8 PNGs (no database, writes nothing); pixel measurements of the PNGs with `sharp` (read-only, in `/tmp`); one read-only query on the dev copy through `$A/dev.sh`; Crossref and Wayback CDX for the Amazon. Nothing else was written.
+
+### Findings (ranked by impact)
+
+**F1 · Critical · Three NA1 picks' maps are refused before tracing starts.** `trace -- legend` on the California Condor (`T22697636A181151405`), Ocellated Turkey (`T22679529A178204994`) and Great Curassow (`T22678521A178001922`) prints `unknown layout: page size (width=2208 height=3408)`. `checkTemplate` accepts only `PAGE = { width: 2208, height: 3360 }` (`scripts/trace/template.ts:6`, refusal at `:34`). The other five pass and print their ids and swatches. The cause, measured: on the three 3408 pages the map's citation wraps to two lines ("BirdLife International and Handbook of the Birds of the World (2016)" / "2000" or "2006"). That pushes the category bar and the world inset 48 px down, and nothing else moves:
+- the frame passes the edge test at `FRAME`'s own coordinates (inside white ≤ 0.002, outside 1.000);
+- swatch rows 1 and 2 read at y 2462 and 2518, as on the 3360 maps;
+- the scale bar is dark at (202, 2131);
+- the inset's top border is at y 2722, against 2674 on the 3360 maps.
+
+This is a layout gap these maps expose, not an accuracy threshold (Decision rules, Tracer problems). Left alone, NA1 loses all three picks. `INSET` is read by `insetBox` (`template.ts:102-103`) and by `firstGuess` (`scripts/trace/georef.ts:109-110`), which turns the red box into the first guess. With the 3360 origin, a 3408 page's guess would land about 48 inset px, roughly 3,200 Mercator km, off. `readSwatches` also bounds its loop by the constant `PAGE.height` (`scripts/trace/legend.ts:160`). Fix: W1.
+
+**F2 · High · The first bird profile turns `npm test` red in N5.** `tests/clueGame/birdNames.test.ts:80-86` asserts that no bird glossary term marks any clue or fact in `contentPool`, which means every profile. A bird's own generated clues contain those terms. Checked with the repo's `glossaryParts`: it marks `Aves` in "It's a bird (class Aves).", `Galliformes` in the order clue, and `Phasianidae` in the family clue. The test's stated intent is the non-bird text ("the 78's clue or fact text", `:9`). Fix (W2): scope N5 to species whose class isn't `AVES`.
+
+**F3 · High · No documented route reads the Amazon's assessment yet, so check at the start, not at its turn.**
+- Crossref (prefix 10.2305) lists only `t22686342a39047907` (2012), `a93107875` (2016) and `a118961453` (2017). There's no DOI for the PNG's `A180373727`, so route 5 can't give its `cite`.
+- Wayback has no `/pdf` capture of it. It has 16 status-200 captures of the new-site page (2021-12 to 2025-08). The newest, `20250803215439`, is a shell with no assessment text; the others are unread.
+- The old site's `details/22686342/0` captures date from 2016–2018, before this assessment.
+
+The Decision rules ask Danby for the `/pdf` when it can't be read. He's asleep, so the ask has to go out in the first step unit (W0), together with the access check for the other seven, not when the Amazon's profile comes up (sixth).
+
+**F4 · High · `npm test` is red by design between the first profile and `ranges`.** A profile has no `range` until `ranges` runs (Goal 3 says once, before the PR; `docs/SHAPEFILE_BEST_PRACTICES.md:55` expects this). Until then:
+- `validatePool` warns `<bird>: no tagged Range clue` (`src/clueGame/validatePool.ts:89`), which fails `tests/clueGame/content.test.ts:14-20`;
+- a rangeless bird still joins world play (`poolFor(…, null)` takes everyone, `src/clueGame/questionMatch.ts:164-166`), so the every-set check in `tests/clueGame/animalBoard.test.ts:48` can fail on its sets.
+
+The verification must make exactly those failures expected and recognisable, so that a real failure in a profile session can't hide among them (W5–W12).
+
+**F5 · Medium · The dealer check can't run on real profiles as written.** `/srv/critter-ai/agent-state/missions/cc-birds-list/tools/dealer-check.ts` has five problems:
+- It imports by absolute paths into the `cc-birds-list` worktree (lines 8–14), which has `main`'s old code without this mission's changes.
+- It reads synthetic drafts from `birds-draft.json`.
+- It throws `draft id … is already taken` once the birds are real profiles in `db/content/animals/`.
+- It stands each alternate in for its pick; the brief now wants four birds per set, side by side.
+- It pads the registry with placeholder `birdlife`, `allaboutbirds` and `bow` rows.
+
+Rewrite: W14 (Mission tools).
+
+**F6 · Medium · The trial's snapshot and restore scripts write into the trial's folder.** `cc-add-animal-trial/dev-snapshot.sql`, `dev-restore.sql` and `dev-content-hash.sql` hard-code `/srv/critter-ai/agent-state/missions/cc-add-animal-trial/` for their CSVs, `content-hash.expr.sql` and `dev-content-before.txt`, and `\ir refresh.sql` resolves beside the script. Run in place, they'd overwrite the trial's evidence and restore from it. Copy all five scripts into `$A/tools/` and repoint every path (W14).
+
+**F7 · Medium · `ranges` should change no older animal's countries, so the brief's COL/ECU/VEN example doesn't apply.**
+- A country reaches an animal only when 2 or more animals' kept ranges meet `LEAST(5 % of the range, 5,000 km²)` there (`scripts/content.ts:71-73`). So an older animal can gain a country only if no profile holds that country today.
+- Today's holders, out of the 78: COL 11, ECU 11, VEN 8, PAN 6, MEX 5, USA 5, HND, NIC and CRI 5 each, CAN 4, GTM and BLZ 3 each. The curassow and the toucan can't add COL, ECU or VEN to anyone.
+- The only country on these birds' Country Occurrence lists (candidates CSV) that no profile holds is El Salvador (SLV). The only older range there is the giant anteater's 38 km², against a 5,000 km² line (read-only dev query).
+
+Expected result: the `ranges` diff touches only the new profiles. If it changes an older profile, the likely cause is a stray trace pixel in a country nobody holds; investigate before committing. SLV itself appears only if 2 or more birds meet the line there (the Amazon, maybe the curassow). A bird alone in a country loses it under the same rule, and the country check records that as "dropped (two-animal rule)", not "missed by the trace".
+
+**F8 · Medium · Two maps are riskier than "low".** The list graded tracer risk before any PNG existed (its Summary: "S20's tracer check had no list-bird PNGs"). From the frames:
+- **Gambel's Quail:** a 500 km bar, like the Klipspringer (placed, 3.40 km/px) and the Tamandua (refused, 2.77 km/px). Most of its frame is open Pacific, with Hawaii (its purple `Extant & Introduced` class) in a corner.
+- **Sage Grouse:** an inland frame. Its only references are the straight 49° N border and a sliver of Salish Sea coast. The Ili Pika refused for an inland frame.
+
+Either may refuse, and the rule then leaves the bird out; the quail is a pick. Separately, the condor's frame stops near San Diego with no Baja California patch, so expect MEX to show as "listed, not traced".
+
+**F9 · Medium · The H29 rule needs three definitions so all 8 birds get the same treatment.**
+- (a) "The trace gives" a country: any overlap in the overlap query (`docs/SHAPEFILE_BEST_PRACTICES.md:167-175`), as the doc's `notPresent` rule already reads it. Not only `range.countries`, which also drops countries by the two-animal rule and the 5 % / 5,000 km² line.
+- (b) "The assessment lists" a country: its Country Occurrence row is extant or probably extant, native or reintroduced, and resident (the map's kept classes). Any other row (vagrant, introduced, passage) counts as not listed. Extinct, possibly-extinct and presence-uncertain rows keep their own status in `notPresent`, as today.
+- (c) `docs/CONTENT_SOURCES.md:26`'s "a country the map counts but the list doesn't name stays" applies to IUCN polygons only. On a traced range, such a country goes into `notPresent` as `uncertain`, and the PR lists it as "trace vs page" with its km².
+
+**F10 · Medium · The post-merge North America E2E round vs "if any of it fails, restore".** The doc says the "a run sees …" coverage checks are tuned to CI's seed 7, so another place or seed can fail one with no bug (`docs/SHAPEFILE_BEST_PRACTICES.md:67`). Restoring dev for such a failure would leave dev behind `main`. No pre-merge E2E plays a bird either: the rehearsal conditions fail because this branch changes `src/clueGame/citations.ts`. So this round is the birds' first E2E. Settled in Release (below).
+
+**F11 · Low · BirdLife's tier, citation and limits (Goal 4).**
+- **Tier 1.** BirdLife International is the IUCN Red List Authority for birds. Every bird assessment is BirdLife's own ("BirdLife International. <year>. …"), and its factsheet republishes that assessment's text and classification tables. That is tier 1's use list (`docs/CONTENT_SOURCES.md:15`).
+- **Limit 1, same assessment only.** A factsheet counts only when it shows the PNG's own assessment. Any other version, older or newer, is a cross-check only: the Decision rule says "older", and a newer one is just as far from `redList.url`.
+- **Limit 2, `iucn` first.** Where the assessment page or PDF and the factsheet state the same fact, cite `iucn` (`sources.json` id 1: "First choice for every fact it covers").
+- **No `size`.** It never comes from BirdLife; the brief allows only a tier-2 account's mass.
+- **Citation.** `citeAs` is `{cite} Accessed {accessed}.`. `cite` is the factsheet's own recommended citation without its "Downloaded from … on …" tail, since the template's link and date replace it (as with IUCN's "Downloaded on"). That keeps the "(2026)" version that clause 6 asks for. `archive` when read from Wayback. No `license`: there's no CC licence, and its terms go in `CONTENT_LICENSE.md`.
+- **Full-citation key.** Clause 6 makes it one, like the CC sources. The wording "a CC licence" at `docs/CONTENT_SOURCES.md:157` widens to "or terms that require citation".
+
+**F12 · Low · Docs to change (text only).**
+- **Step 9's header,** "after step 8" (`docs/SHAPEFILE_BEST_PRACTICES.md:65`), becomes "straight after step 6's deploy, before or after the owner's steps 7–8". Keep the step numbers, because the brief, H27 and the plans cite them. Say why: dev already holds every range the build needs (2b's copies, step 3's loads), and its `content -- check` line becomes the one step 8 must match. Dev may run ahead of live until the owner builds.
+- **"Bird-specific notes"** (`:115-117`): the open owner question becomes H29 = a, with F9's definitions. Add the second page layout (F1).
+- **"live: pending H27"** (H27 ran on live 2026-12-06):
+  - `docs/SHAPEFILE_BEST_PRACTICES.md:21, 37, 38, 74, 80, 155, 167, 177, 184`;
+  - `docs/DATABASE_SCHEMA.md:9, 17, 26–28, 172, 188, 193, 268, 270, 329–331, 347, 365, 367, 374, 463, 473`;
+  - `docs/DATABASE_ACCESS.md:225`;
+  - `db/schema.sql:24`.
+
+  `range_traced`'s row counts become dev's loads, and live's 0 until the owner loads. The ERD files (`docs/schema/*`) also say "pending H27" but are outside Scope: leave them, make `DATABASE_SCHEMA.md:463, 473` say those labels predate H27's live run, and list the ERD in the Summary.
+- **`docs/CONTENT_SOURCES.md`:** the BirdLife row (`:149`) and Research access entry (`:187`) get the route used; `:26` per F9(c); `:157` per F11. The Birds sign list (`:136`) gains any sign reused under W5–W12's rule.
+- **`docs/research/birds-candidates.md:137`:** the Amazon's link becomes `…/22686342/180373727`. North America's outcome (traced or refused, the decks dealt) goes in its section.
+
+**F13 · Low · `taxonomy.class` must be exactly `"Aves"`.** The website counts classes through `CLASS_NAMES` (`src/site/render.tsx:26`) and throws on any other spelling (`:44-45`), which would fail CI's `site:build`. The 78 use title-case Latin ("Mammalia").
+
+**F14 · Low · Building `main` after the merge.** `content -- build` runs "on `main` …, never a branch" (steps 7 and 9). After `gh pr merge --merge`, `origin/main`'s tree equals the branch's unless `main` moved. Check `git diff --quiet origin/main HEAD -- db src scripts` and build in place if it's clean; otherwise build from a detached worktree, as the trial did (`git worktree add --detach /tmp/cc-main origin/main`, `node_modules` symlinked). Record the commit built.
+
+**F15 · Low · The live inputs check after Danby's loads.** The doc's check (`docs/SHAPEFILE_BEST_PRACTICES.md:155-165`) diffs every `range_traced` row. A bird left out after its trace was loaded on dev (most likely the Amazon) keeps those staged rows on dev: they're invisible without a `species` row, and live won't have them. So the "After your reply (agents)" check compares the shipped ids only and lists dev's extra ids as expected.
+
+**Checked and fine, no change needed:**
+- **The pipeline handles a traced bird end to end:**
+  - `checkProfile` holds `sources.iucn_range_traced` to `<redList.url>#geographic-range` (`src/clueGame/profiles.ts:345-346`);
+  - `checkCitations` requires that page's entry with a `cite` (`:403`; `iucn_range_traced` is in `FULL_CITATION_KEYS`, `src/clueGame/citations.ts:28`);
+  - range clues switch to the traced key (`profiles.ts:278`);
+  - `ranges` and `build` refuse a credit that `range_traced` doesn't back (`scripts/content.ts:104-108, 161, 182-183`);
+  - `trace` creates its `--out` folder (`scripts/trace-range.ts:197`).
+- **Names and glossary:** all 8 birds' Red List orders and families have plain names and glossary entries (`src/clueGame/speciesInfo.ts:17-20, 44-51`; `glossary.ts:132-168`; listed in `birdNames.test.ts` N1–N2).
+- **Signs:** every sign the drafts give these 8 is active, and `birdSigns.test.ts:44-51` (S2) already passes them on synthetic copies of these birds. No new sign is expected.
+- **The bot's Africa and Asia rows:** suspects come from `poolFor(animals, place)`, and `makeBook` works per animal (`questionMatch.ts:157-167`). The birds' Country Occurrence puts them in North and South America only.
+- **Site counts:** computed from the profiles (`render.tsx:41-50`). No "78" is hard-coded in `src/site/`, `AGENTS.md`, `CONTEXT.md` or `README.md`, so there's no count to edit.
+
+### Target design
+
+**Boundaries.**
+- Code: two small test-first fixes (the tracer layout, N5's scope) and one registry change (`birdlife`).
+- Everything else:
+  - content: profiles, `citations.json`, `sources.json`;
+  - data on the dev copy: trace loads, `ranges`, the post-merge build;
+  - docs;
+  - mission-only tools in `$A/tools/`, never committed.
+
+Data flows one way:
+1. PNG + sidecar → `trace` (GeoJSON, overlay and report in `/srv/critter-ai/agent-state/data/birds/traces/`).
+2. `load` on dev → overlap query + the assessment's Country Occurrence → country check.
+3. Profile (`redList`, `notPresent`, the traced credit) → `ranges` writes `range`.
+4. Dealer check and bot → PR → merge and deploy → dev build from `main`.
+5. Handoff → Danby loads the same GeoJSON on live and builds.
+
+**Code, tests first.**
+- **Tracer layout** (`scripts/trace/template.ts`, `georef.ts`, `legend.ts`; tests in `tests/trace/tracer.test.ts`, page helper in `tests/trace/synthetic.ts`):
+  - `PAGE` takes the two measured heights, `[3360, 3408]`.
+  - A pure query, `insetOf(page)`, returns `INSET` moved down by `page.height − 3360`; `insetBox` and `firstGuess` use it.
+  - `readSwatches` bounds its loop by `page.height`.
+  - Any other height still refuses. No threshold and no `FRAME`, `SWATCH` or `SCALE_*` constant changes.
+
+  Failure modes, written first as a test:
+  - A synthetic page with 48 white rows inserted between the legend and the inset passes `checkTemplate`, reads the same swatches, and gives the same first guess as the 3360 page.
+  - The same 48 rows inserted above the frame still refuse (frame edge).
+  - Heights 3361 and 3456 still refuse (page size).
+- **N5** (`tests/clueGame/birdNames.test.ts`): reads only the clue and fact text of species whose class isn't `AVES`. Its header says "the non-bird animals".
+- **`birdlife`** (`src/clueGame/citations.ts`, `tests/clueGame/citations.test.ts`): a new test F19, failure modes first.
+  - (a) A `birdlife` page with an entry but no `cite` is a `checkCitations` error, `no full birdlife citation for <url> (missing cite)`. The test uses the real registry (`sources` from `contentPool`), so it fails until both the `sources.json` row and the key exist.
+  - (b) With a `cite`, `renderCitation` gives `<cite> Accessed <d Mon yyyy>.` with a null licence.
+
+  Then `FULL_CITATION_KEYS` becomes `['amphibiaweb', 'wikipedia', 'iucn_range_traced', 'birdlife']`.
+- **Anything else** (a sign, a glossary word, a new `VOCABULARY` label added as a row of `tracer.test.ts` L9 first): only when a bird needs it, test first, within Scope.
+
+**Content.**
+- **`sources.json` id 19:** `{ "key": "birdlife", "tier": 1, "name": "BirdLife International Data Zone", "url": "https://datazone.birdlife.org", "notes": <F11's two limits, one sentence each>, "citeAs": "{cite} Accessed {accessed}." }`.
+- **Profiles** `79-<slug>.json` onward, ids in the order finished:
+  - `taxonomy`: the Red List's, with `class: "Aves"`;
+  - `iucnId` and `redList.url`: from the PNG name; `sources.iucn` = `redList.url`;
+  - `sources.iucn_range_traced` = `<redList.url>#geographic-range`, with the `citations.json` entry `{ "accessed": "2026-12-06", "cite": <the sidecar's citation, verbatim> }` (2026-12-06 is the download date);
+  - `redList.notPresent`: by F9;
+  - traits: by `docs/CONTENT_SOURCES.md#birds`;
+  - photo: the candidates CSV's checked Commons file, set by hand (500 px thumb) and looked at.
+
+  Every cited page's `citations.json` entry goes in the same commit as the profile.
+- **`CONTENT_LICENSE.md`:** a `birdlife` row: no CC licence; BirdLife's data terms (https://datazone.birdlife.org/terms-and-conditions#data-terms-of-use), clauses 6, 7, 9 and 11 quoted as in `cc-birds-list/licences.md`; the permission is Danby's email from BirdLife, 2026-12-06 (H30). No handoff for the email's text: H30 asks for one only "if the wording or a date is needed", and the date is known.
+
+**Mission tools** (`$A/tools/`, never committed).
+- **`ts.sh <tool.ts> [args]`:** `sets.sh`'s esbuild bundling (the worktree's `tsconfig`, `@/` imports), generalised so `sets.ts` and the dealer check share one runner.
+- **`dealer-check.ts`:** the list's tool with `@/` imports.
+  - Birds: profiles whose `taxonomy.class` is `Aves`. Pool: every profile. No drafts, no alternates, no placeholder registry rows.
+  - Output per bird, for each of its continents and for world play: the set, the deck and the witness notes.
+  - PASS: a set on every continent the bird has.
+- **Snapshot scripts:** `dev-snapshot.sql`, `dev-restore.sql`, `dev-content-hash.sql`, `content-hash.expr.sql` and `refresh.sql`, the trial's, with every path repointed to `$A` (F6).
+
+**Units of work.** One per session. Each leaves typecheck and lint green and puts its artifacts in `$A`. Every DB command goes through `$A/dev.sh` or `$A/live-ro.sh`.
+
+- **W0 · Assessment access (research, no repo change).** For each bird, in the brief's order:
+  - The PNG's assessment through `docs/CONTENT_SOURCES.md#research-access` routes 2–5: new-site captures whose text has both "Geographic Range" and the citation `e.T<id>A<assessment>`, then `/pdf`, then the Crossref `cite`.
+  - Then BirdLife: the live factsheet's JSON if its static page names the endpoint, else Wayback copies of the old `/text` and `/details` pages, requests at least 5 s apart. Record which route works. A factsheet counts only if it shows the PNG's assessment (F11).
+  - Record per bird in `$A/birds/<sis>-<slug>.md`: each route's result, the citation line, category, year, trend, elevation, the habitat table and the full Country Occurrence table.
+  - For every bird whose PNG assessment no route reads (expected: the Amazon), one handoff item, H31, asking Danby to save `https://www.iucnredlist.org/species/<id>/<assessment>/pdf` into `iucn-maps/`, with `Blocks:` naming that bird's profile.
+- **W1 · Tracer layout fix (code).**
+  1. Before the fix, trace the 6 foundations maps that have sidecars into `/tmp/trace-before` (dev guard; no load).
+  2. Tests first (above), then the fix.
+  3. Trace the same 6 into `/tmp/trace-after`. Every report line except timing and memory, and every GeoJSON geometry, must be identical, and the two refusals unchanged (`$A/tracer-regression.txt`).
+  4. `legend` on all 8 NA PNGs: no page-size refusal. `npm test` green.
+- **W2 · N5 and the BirdLife registry (code + content).** N5's scope; F19 first, then the `sources.json` row and the key; the `CONTENT_LICENSE.md` row. `npm test` green. This lands before any profile cites `birdlife` (`docs/CONTENT_SOURCES.md:157`).
+- **W3–W4 · Traces (dev data, no repo change).** In the brief's order, about four maps a session. For each map:
+  1. `legend`.
+  2. Write the sidecar: crop and read the labels, the scale bar and the citation (a wrapped citation's two lines joined with one space).
+  3. `trace --out /srv/critter-ai/agent-state/data/birds/traces`.
+  4. Read the overlay (Read tool) for fit and specks.
+  5. `load --target phaser_june_dev`.
+  6. Run the overlap query.
+  7. Do the country check against W0's table, by F9: per country its code, km², whether it passes the 5 % / 5,000 km² line, its Country Occurrence row, and the action (keep, `notPresent uncertain`, its own status, or recorded as missed).
+
+  The Amazon is traced and loaded either way; its check waits for its assessment.
+  - A refusal: keep `<base>.refused.txt`, record it, and leave the bird out. Use `--center` only when the refusal is `georef: no inset box`.
+  - A tracer bug (not a threshold): stop, fix it test first in its own unit, re-run every map traced so far (same results), then go on.
+  - Record the report and overlay paths and the check in `$A/birds/<sis>-<slug>.md`.
+- **W5–W12 · One bird per session (content).**
+  - **Order:** condor, turkey, curassow, quail, magpie, Amazon, Sage Grouse, toucan, skipping any refused or left-out bird. The Amazon waits on H31 until the last other profile is done; if the PDF still isn't there, it's left out.
+  - **Sources, in order:**
+    1. the assessment (W0);
+    2. BirdLife (same assessment only);
+    3. ADW (`curl`, at least 8 s apart);
+    4. All About Birds via Wayback (condor, quail, magpie, Sage Grouse);
+    5. tier 3 where it fills a gap (`government`, e.g. USFWS for the condor and Sage Grouse; `sdzwa`);
+    6. Wikipedia last, checked against its cited source.
+
+    The list's drafts and `source-trials/` extracts are leads only.
+  - **Record:** every trait, clue and fact in the bird's file, with its value, source key, page (and archive) and a quote of at most 25 words, so a reviewer can check a sample without fetching anything.
+  - **Signs:** an active sign that isn't on the "Not for birds as written" list (`docs/CONTENT_SOURCES.md:137`) may be used only when its meaning, witness, `implies` and `denies` all hold for the bird (e.g. `scavenger` for the condor). Record it for the doc's list.
+  - **Verification:**
+    - `content -- preview "<name>"` prints no `PROBLEM` and no `cite warn`; typecheck and lint pass.
+    - `npm test` may fail only in `content.test.ts` "every profile is complete…", with exactly the `<bird>: no tagged Range clue` lines for the birds profiled so far, plus any `animalBoard.test.ts` every-set failure whose set holds one of them. Any other failure is real.
+  - **Cleanup:** raw pages are deleted once their text is extracted (`python3 -I`).
+- **W13 · `ranges`, once (content + dev read).**
+  1. Off-peak: `$A/dev.sh npm run content -- ranges` → `$A/ranges-run.txt`.
+  2. The commit's diff → `$A/ranges-diff.patch`. Expected: only the new profiles change (F7).
+  3. For every country code the diff adds to any profile, do step 4's Country Occurrence reading (F9). Any `notPresent` edits go in the same commit.
+  4. `npm test` must now be green, and `preview` clean for every bird.
+
+  A bird left out after this: remove its profile and run `ranges` again (Decision rules).
+- **W14 · Deals, balance, sets, seed (analysis).** Outputs:
+  - the dealer check → `$A/dealer-check.txt`;
+  - the bot with `--places africa,asia,north-america,south-america` → `$A/balance-after.txt`, whose Africa and Asia rows must equal `balance-before.txt`;
+  - `--deals --places north-america,south-america` → `$A/deals-after.txt`;
+  - `sets north-america south-america` → `$A/sets-after.txt`: every older NA and SA animal is still in a set;
+  - `seeds north-america <bird id>` and `replay` → the NA E2E seed whose four rounds have the most birds as mysteries (`$A/seeds-na.txt`).
+
+  Also copy and repoint the snapshot scripts now (F6), so the release session only runs them.
+- **W15 · Docs.** F11's and F12's edits. `AGENTS.md`'s Birds line says the first birds are in the game.
+- **W16 · Final Verification:** the Definition of done's list. The E2E runs against the dev copy, which has no bird species yet, so it proves the branch's code against `main`'s content. Artifact: `$A/e2e-final/`.
+- **Code review(s) and their fixes.**
+- **Release (one session).**
+  1. critter-connect's release rules: rebase, Verification, PR, CI `check`, merge, `deploy critter-connect`, live smoke (including `version.txt` = the merge commit).
+  2. The post-merge dev build (F14):
+     1. snapshot: `dev-snapshot.sql`, then `dev-content-hash.sql` → `dev-content-before.txt`;
+     2. restore dry run: `dev-restore.sql` must print "restore verified";
+     3. `content -- build`;
+     4. `./scripts/db -1 -f $A/tools/refresh.sql`;
+     5. `content -- check`: expect `Pool: 86 playable of 86 species, …` if no bird was left out, and 0 errors, 0 warnings;
+     6. `e2e:fresh` (seed 7), then the NA round: `E2E_PLACE=continent:north-america E2E_SEED=<W14's seed>`.
+  3. What counts as failure (settles F10):
+     - Any failure in the build, a refresh, the check or the seed-7 run, or an invariant failure or crash in the NA round: restore, add a handoff item with the output, and write no H32.
+     - A failed "a run sees …" coverage check in the NA round alone is read and recorded, not restored, because the doc defines such a miss on another place or seed as no bug.
+  4. **H32:** the brief's eight steps, the exact `content -- check` line, and the shipped birds' GeoJSON bases. Under "After your reply (agents)": the inputs check on the shipped ids (F15).
+
+  Artifacts: `$A/postmerge-*.txt` and `$A/e2e-postmerge/`.
+
+**Disk** (2.5 GB free).
+- Each map leaves about 250 KB of overlay and 100 KB of GeoJSON.
+- Keep text extracts only. Raw HTML and PDFs are deleted once extracted, except a PDF the owner saves into `iucn-maps/`.
+- The snapshot CSVs are a few MB.
+- E2E folders: `e2e-baseline/` (15 MB), the latest intermediate, and `e2e-final/` / `e2e-postmerge/`. Delete the worktree's `e2e-artifacts/<run>/` after copying it.
+- `/tmp/trace-before` and `/tmp/trace-after` are deleted after W1.
+
+**Sessions.** W0–W16 come to about 18–20 units. With the remaining stages (6), the code review (1–2) and the release (1), that's about 30 of the 60. W3–W4 and W5–W12 keep the brief's bird order, so if the limit bites, the alternates go first.
+
+### Rejected alternatives
+- **Leave the three 3408 maps refused:** drops all of NA1's picks over a layout gap, not an accuracy limit.
+- **Crop or re-save those PNGs to 3360:** that hand-edits the input, which the refusal rule forbids.
+- **Find the inset by scanning for its border:** that's guessing the layout. Two measured layouts are simpler and keep "never guesses where the map is".
+- **Run `ranges` after each profile to keep `npm test` green:** the brief says once. Each run is about 2 minutes of PostGIS on the Postgres that serves live, and the older-animal diff is meant to be read once.
+- **Keep profiles outside the repo until `ranges`:** loses the per-session commit and push, and `preview` reads only `db/content/animals/`.
+- **BirdLife as tier 3 (`ngo`):** it's the Red List Authority. Tier 3 would rank ADW's account above the assessment's own text.
+- **Cite habitats or countries to `birdlife`:** they're template clues that cite `iucn`, which is the same assessment.
+- **`size` from a factsheet's mass:** the brief allows only a tier-2 account's.
+- **A pre-merge rehearsal build:** its conditions fail because `src/clueGame/citations.ts` changes. Skip it, and the PR says why.
+- **Run the trial's snapshot scripts in place:** they'd overwrite the trial's evidence (F6).
+- **One handoff item per missing PDF:** a single item listing every unreadable assessment is enough.
+- **Delete a left-out bird's dev trace rows:** no tool does it, the rows are invisible without a `species` row, and the next mission can reuse them.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -183,5 +437,6 @@ State (read-only queries):
 ## Log
 
 - 2026-12-06 18:00 UTC · Baseline: typecheck/lint 0, test 325/325, E2E 1566/1566 (seed 7), bot 4 places + deals + sets recorded; H29/H30 closed; freed 2.4 GB disk (finished missions' node_modules/test-results).
+- 2026-12-06 18:16 UTC · Architecture: architect wrote findings F1–F15 and target design W0–W16; read-only checks (trace legend on 8 PNGs: condor/turkey/curassow refused, page height 3408 layout gap; N5 bird-glossary test will break on first bird; Amazon assessment unreadable, handoff ask first). No code changed.
 
 ## Summary
