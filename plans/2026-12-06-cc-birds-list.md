@@ -598,7 +598,7 @@ Every P1 and P2 step: base checks (the repo is unchanged), and the continent's d
     It also prints wall time and peak RSS.
   - Checks: base. The new tests failed first, then passed.
 
-- [ ] S3 · **Loader tables and guard, tests first** (D2's `tables.ts` and `guard.ts`; D4; F1–F9, G1–G7).
+- [x] S3 · **Loader tables and guard, tests first** (D2's `tables.ts` and `guard.ts`; D4; F1–F9, G1–G7).
   - First, extend `parse-smoke.ts` to print the distinct values of each checked column in the real files: RL category, `Seabird`/`PE`/`PEW`, `Migratory status`, eBird `CATEGORY` and `EXTINCT`, the match types, `Mass.Source`, `Migration`. The tests' accepted sets come from that output.
   - Tests first: `tests/birdRef/tables.test.ts` and `tests/birdRef/guard.test.ts`.
   - Then `scripts/birdRef/tables.ts`, and `scripts/birdRef/guard.ts` with two pure functions: `refusal({ db, role })`, and D2 step 1's pre-connect check (`DATABASE_URL` exported, `--target phaser_june_dev`).
@@ -911,6 +911,7 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 - 2026-12-06 · S1: AVONET may sit in `ref` for choosing birds (private, never redistributed): the authors posted it publicly with an Open Data badge, the paper is CC BY 4.0, and no terms restrict private research use.
 - 2026-12-06 · S1: AVONET's mass may NOT source a profile's `size` for now: figshare's `license` is null on all 7 versions, the workbook has no terms sheet, the paper's data statement names no licence, and the masses are compiled from works with their own terms (Dunning, HBW/BoW). `size` comes from a tier-2 account's stated mass (D9's fallback); AVONET mass still ranks and filters birds and drives S20's finding. No handoff: nothing is blocked.
 - 2026-12-06 · S1: eBird API terms allow non-commercial use and require attributing eBird.org wherever its data appear, so the candidates doc (S21) and any profile taxonomy note credit eBird.org with a link. BirdLife clause 7 (send published products) is noted for S19's docs.
+- 2026-12-06 · S3: kept as the files have them, no extra checks: the crosswalk's match type (only non-empty; D5 filters on exactly `1BL to 1eBird`, so the 62 `1BL to 1eBird*` rows drop out), AVONET `Inference` (text, `YES`/`NO`), BirdLife `Migratory status` `Unknown` (23 rows, excluded by D5). Integer columns (SIS ID, `Migration`, `Habitat.Density`) must be plain digits, so `1e3` is refused. `common_name` and `family_en` may be null, though none are in today's files.
 
 ## Log
 
@@ -923,5 +924,6 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 - 2026-12-06 08:44 UTC · Steps: `planner` wrote S1–S22 (downloads+licences, loader tests-first, ref load on dev, pool SQL, research tools, per-continent shortlists+sets with dealer check, H28/H29 at S15, names, signs, route trials, source docs, tracer+size-band, candidates doc, scope check), Verification, Failure modes, Risks. Plan-only change.
 - 2026-12-06 08:50 UTC · S1: AVONET workbook (md5 1445afdc… ok) and eBird taxonomy 2021/2026 (10,824 / 11,201 species rows, headers incl. ORDER, TAXON_ORDER, EXTINCT, CATEGORY, FAMILY_SCI_NAME) downloaded with READMEs; `$A/licences.md`: AVONET ok in `ref`, not as `size` source (no data licence found); eBird non-commercial + attribute; BirdLife no redistribution + cite. Base: typecheck, lint exit 0; `npm test` 248/248 (65 s). Disk 1.3 GB free.
 - 2026-12-06 09:20 UTC · S2: tests first (`tests/birdRef/csv.test.ts` C1–C9, `xlsx.test.ts` X1–X10, zips built in code by `tests/birdRef/zip.ts`): 33 new tests failed on the stubs, then passed with `scripts/birdRef/csv.ts` + `xlsx.ts` (Node built-ins; xlsx rows padded to sheet width, styled empty `<c/>` cells read as ''). Smoke `$A/parse-smoke.txt`: AVONET1_BirdLife 11,009×37, crosswalk 11,352 (9 cols, G–I blank headers), BirdLife 11,185, eBird 10,824 / 11,201; 1.5 s, 304 MB peak RSS. Base: typecheck, lint exit 0; `npm test` 281/281 (66 s).
+- 2026-12-06 09:50 UTC · S3: distinct values of the checked columns read first (`$A/distinct-smoke.txt`: 8 RL categories, True/False booleans, 7 match types incl. `1BL to 1eBird*` ×62, `Migration` NA ×23, eBird CATEGORY species only, EXTINCT `true`/blank). Tests first (`tests/birdRef/tables.test.ts` F1–F9, `guard.test.ts` G1–G7): 27 new tests failed on stubs, then passed with `scripts/birdRef/tables.ts` (header lookup, typed cell readers, duplicate/null key checks) and `guard.ts` (`refusal`, `preConnectRefusal`). Smoke appended to `$A/parse-smoke.txt`: 11,185 / 11,009 / 11,352 / 10,824 + 11,201 rows, no duplicate keys, 1.6 s. Base: typecheck, lint exit 0; `npm test` 308/308 (65 s).
 
 ## Summary
