@@ -36,6 +36,8 @@
 // G5 (T8). A range covering a whole island (its coast is its fill's edge), and a range spilling over the sea (a false
 //     coast), pull the fit beyond G1's tolerances.
 // G6. traceMap doesn't refuse an unknown colour (T5) or a legend mismatch (T7) before placing.
+// G7 (S20, Astra MUST-FIX 5). A guess so uncertain that the coarse search would allocate gigabytes (a 200 px bar read
+//     as 2 km: ~6,700 px from the inset) runs out of memory or places, instead of refusing with the search's size.
 //
 // F5 (S6), the inset's first guess (no `center`):
 // I1. On a synthetic map (the default, T1's at 30° S, and a zoomed-in one at 45° N, 60° W), the centre read from the
@@ -528,6 +530,15 @@ test('G6 traceMap refuses an unknown colour (T5) and a legend mismatch (T7)', ()
   const m = map();
   const short = { ...m.sidecar, legend: m.sidecar.legend.slice(0, 2) };
   refuses(() => traceMap(m.page, short, m.reference, { center: CENTER }), /^legend: swatch count/, 'T7 swatch count');
+});
+
+test('G7 (S20) a guess too uncertain to search refuses before the search allocates', () => {
+  const m = map();
+  // The default map's bar is 200 px for 200 km; read as 2 km, the inset guess is ~6,700 px uncertain (~150 M cells).
+  const tiny = { ...m.sidecar, scaleBarKm: 2 };
+  const r = refuses(() => traceMap(m.page, tiny, m.reference), /^georef: search too large/, 'huge uncertainty');
+  assert.ok(Number(r.metrics.uncertaintyPx) > 6000, `uncertaintyPx ${r.metrics.uncertaintyPx}`);
+  assert.ok(Number(r.metrics.cells) > Number(r.metrics.maxCells), `cells ${r.metrics.cells} over ${r.metrics.maxCells}`);
 });
 
 /** The inset's guess, from the page alone, and how far (frame px, per axis) it lands from the true frame centre. */

@@ -46,6 +46,12 @@ const POOL = 4;
 const OFFSET_STEP = 2 * POOL;
 const TRUNC = 8;
 const COARSE_POINTS = 2000;
+/**
+ * The coarse search's cell cap (scales × offsets², ~12 bytes each plus the ranking): ~5× the largest real map's
+ * 422,331 (Ili Pika, 303 px uncertain). An inset guess past it (frames under ~0.09 km/px) refuses; `--center` fixes
+ * the uncertainty at 100 px.
+ */
+const MAX_CELLS = 2_000_000;
 /** Support floor, for the coarse search and acceptance: unmasked in-frame points, and their span of the frame. */
 const SUPPORT_MIN = 400;
 const SPAN_MIN = 0.4;
@@ -435,6 +441,14 @@ function coarseSearch(frame: Rgb, guess: Guess, all: Points, f: Features, fd: Fi
   for (let k = -steps; k <= steps; k++) scales.push(guess.s * (1 + k * SCALE_STEP));
   const no = offsets.length;
   const total = scales.length * no * no;
+  // Refuse before allocating: a tiny-range map's inset guess can ask for gigabytes.
+  if (total > MAX_CELLS) {
+    throw new TraceRefusal('georef: search too large (pass --center lon,lat)', {
+      uncertaintyPx: Number(guess.uncertaintyPx.toFixed(1)),
+      cells: total,
+      maxCells: MAX_CELLS,
+    });
+  }
   const score = new Float64Array(total).fill(Infinity);
   const count = new Int32Array(total);
 
