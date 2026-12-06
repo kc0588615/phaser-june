@@ -1037,7 +1037,7 @@ SHOULD-CONSIDER:
   - Verify: `npm test` passes; a scratch run with one profile switched to `traced()` in memory still passes F7a/F7b (not committed).
   - Checks: base.
 
-- [ ] S15 · **Final verification.** Run `## Verification` in full and save its artifacts. Fix steps from the Astra code review go above this item. If any are added after S15 has run, uncheck S15 so it runs last again; its artifacts replace the earlier ones.
+- [x] S15 · **Final verification.** Run `## Verification` in full and save its artifacts. Fix steps from the Astra code review go above this item. If any are added after S15 has run, uncheck S15 so it runs last again; its artifacts replace the earlier ones.
 
 **Sequencing notes.**
 - **Order:**
@@ -1239,6 +1239,7 @@ SHOULD-CONSIDER:
 - **S19 (2026-12-06):** `build` asks `to_regclass('public.range_traced')` inside its transaction; table present or a credit → `assertTracedRangesTrue`. Live has no table until H27, so live builds still skip it; a credit there still fails loud (no table). D12's last sentence superseded.
 - **S20 (2026-12-06):** Coarse-search cap `MAX_CELLS` = 2,000,000 cells (51 scales × offsets²; ~24 MB of score/count arrays), ~5× the largest real map's 422,331 (Ili Pika, 303.5 px uncertain; Echidna 242,811; Pangolin 26,979; Tamandua 22,491; Klipspringer 18,411). Inset guesses past it (frames finer than ~0.09 km/px) refuse; `--center` (100 px uncertain) still traces them. Reason text is `georef: search too large (pass --center lon,lat)` (not the bare `search` the step named), matching the other `georef:` reasons; metrics `uncertaintyPx`, `cells`, `maxCells`.
 - **S23 (2026-12-06):** F7a/F7b run over `shapefile` (profiles without `sources[TRACED_RANGE_KEY]`); `traced()` and F7f's `plain` start from it too. The step's "keep asserting 78" became a non-vacuous guard instead (set non-empty, and every kept animal has range clues, by `species_id`): an exact 78 failed the step's own scratch (one of the 78 switched to traced leaves 77) and would fail CI at the next shapefile animal.
+- **S15 re-run (2026-12-06):** Verification 6 (views) not re-run: the first S15 (c72f3759) passed it and then deleted `before-*.csv` as the step says, so no snapshot is left. S16–S23 change no view definition or input (`git diff c72f3759` touches only the one-source trigger's isolation check in `db/schema.sql`/proposal 06), and `range_traced` is 0 rows, so the first run's `views-compare-final.txt` (78/5 equal) still holds.
 
 ## Log
 
@@ -1274,5 +1275,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 06:10 UTC · S21: `trace` removes `<base>.geojson/.overlay.jpg/.report.txt/.refused.txt` in `--out` before tracing. Under `G` (`$A/s21-refusal-clears.txt`): before fix, Cassowary trace then `--center 0,0` refusal left the stale `.geojson`; after, the folder holds only `.refused.txt`. Typecheck, lint exit 0; `npm test` exit 0 in 66 s. No E2E: tracer-only change.
 - 2026-12-06 06:13 UTC · S22: `measure` computes `wrong`/verdict over every country; ≥ 1 km² filter kept for the printed table only. Re-measured Klipspringer, Pangolin, Echidna under `G`: `.measure.txt` byte-identical to before (verdicts pass, IoU 0.985/0.982/0.978, wrong DJI borderline/none/none; `$A/s22-measure-all.txt`); `range_traced` 0. Typecheck, lint exit 0; `npm test` exit 0 in 67 s. No E2E: tracer-only change.
 - 2026-12-06 06:16 UTC · S23: F7a/F7b scoped to shapefile-mapped profiles (no traced credit); exact-78 count replaced by a non-vacuous guard (Decisions S23). Scratch (profile 5 switched to traced in `contentPool.ts`, reverted): before fix F7a/F7b fail, after all F7 pass (`$A/s23-scratch-before.txt`, `s23-scratch-after.txt`). Typecheck, lint exit 0; `npm test` 248/248 in 66 s. No E2E: test-only change.
+- 2026-12-06 06:38 UTC · S15 (re-run after S16–S23): E2E 1566/1566 (`$A/e2e-final/` replaced, `final-e2e.txt`); bot `cmp` = baseline; typecheck, lint exit 0; `npm test` 248/248 in 66 s; `content -- check` 78 playable, 0/0; `content -- ranges` rewrote no profile; DB tests both exit 0 (`final-db-tests.txt`); dev `range_traced` 0, no shared id_no, grants t|t (`final-dev-state.txt`); Cassowary smoke same fit, 395,021 km² (`final-trace-smoke.txt`); views: first run's result stands (Decisions S15 re-run); scope 53 files, all listed except `FactsWithSources.tsx` (Decisions S8), no png/jpg/geojson; artifacts complete, `du -sh $A` 34M; cost 32 sessions, 368 min, list $78.41 (opus $72.68, fable $5.73).
 
 ## Summary
