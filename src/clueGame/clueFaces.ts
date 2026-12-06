@@ -3,7 +3,7 @@
 // Avoids animal emoji, which would read as a suspect.
 const FACES: Record<string, string> = {
   'size:tiny': 'XS', 'size:small': 'S', 'size:medium': 'M', 'size:large': 'L', 'size:huge': 'XL',
-  'covering:fur': '🧶', 'covering:spines': '📍', 'covering:scales': '💠', 'covering:armor': '🛡️', 'covering:shell': '🐚', 'covering:skin': '✋',
+  'covering:fur': '🧶', 'covering:spines': '📍', 'covering:scales': '💠', 'covering:armor': '🛡️', 'covering:shell': '🐚', 'covering:skin': '✋', 'covering:feathers': '🪶',
   'diet:plants': '🥬', 'diet:meat': '🍖', 'diet:insects': '🐜', 'diet:mixed': '🍽️',
   'activity:day': '☀️', 'activity:night': '🌙', 'activity:twilight': '🌅', 'activity:any': '🌓',
   'social:alone': '👤', 'social:pairs': '👥', 'social:groups': '👪', 'trees:yes': '🌲',

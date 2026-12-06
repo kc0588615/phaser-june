@@ -61,7 +61,7 @@ Trait values (templates in `profiles.ts`):
 | diet | plants, meat, insects (mostly insects and other small invertebrates), mixed (first match in the order below) |
 | activity | day, night, twilight, any |
 | social | alone, pairs, groups |
-| covering | fur, spines, scales, armor, shell, skin (mostly bare) |
+| covering | fur, spines, scales, armor, shell, skin (mostly bare), feathers |
 | trees | yes, no (only `yes` is ever asked: "Does it live in trees?"; `no` records the answer) |
 
 `diet` is the first of these that fits: 1. **plants** when sources name no animal food (for a plant-eater, any animal food a source names counts); 2. **insects** when sources say it eats mostly small animals without backbones (insects, worms, snails, crayfish and other invertebrates); 3. **meat** when sources name no plant food (grass or other plant bits a meat-eater swallows in small amounts don't count; plant food it seeks out, like fruit or nectar, does); 4. otherwise **mixed**. Leave `diet` unrecorded when sources list both invertebrates and vertebrates without proportions, so `insects` vs `meat` can't be settled.

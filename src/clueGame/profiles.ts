@@ -20,7 +20,7 @@ export type Birth = 'eggs' | 'live';
 export type Young = 'one' | 'few' | 'many';
 export type Social = 'alone' | 'pairs' | 'groups';
 export type YesNo = 'yes' | 'no';
-export type Covering = 'fur' | 'spines' | 'scales' | 'armor' | 'shell' | 'skin';
+export type Covering = 'fur' | 'spines' | 'scales' | 'armor' | 'shell' | 'skin' | 'feathers';
 export type System = 'terrestrial' | 'freshwater' | 'marine';
 export type RedListCode = 'LC' | 'NT' | 'VU' | 'EN' | 'CR' | 'EW' | 'EX' | 'DD';
 export type NotPresentStatus = 'uncertain' | 'possibly-extinct' | 'extinct';
@@ -154,6 +154,7 @@ const COVERING_TEXT: Record<Covering, string> = {
   armor: 'Its body is protected by bands of bony armor.',
   shell: 'It has a shell.',
   skin: 'Its skin is bare, with no scales, fur or feathers.',
+  feathers: 'Its body is covered in feathers.',
 };
 
 const SIZE_TEXT: Record<Size, string> = {

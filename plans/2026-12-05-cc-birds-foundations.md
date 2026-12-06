@@ -864,7 +864,7 @@ SHOULD-CONSIDER:
     - Log its H number. Don't wait for it.
   - Checks: base, plus the Cassowary re-trace.
 
-- [ ] S7 · **Feathers and flight.** Implements Goal 1 Feathers and Flight, D2 and D3.
+- [x] S7 · **Feathers and flight.** Implements Goal 1 Feathers and Flight, D2 and D3.
   - Files:
     - `src/clueGame/profiles.ts` (`Covering`, `COVERING_TEXT`);
     - `src/clueGame/questionMatch.ts` (its three maps);
@@ -1159,6 +1159,7 @@ The tests are written before their code, in the step named. These are the ways e
   - **Classifier:** fill-like S ≥ 0.30 outside the water-hue band 185–215°; palette bins 8 levels (32 per channel), kept at ≥ 20 px, dilated 1 bin; α in 0.30–0.95 on a 0.005 grid, edge window 0.1, plateau 99 %, voters ≥ 0.30 fill; membership step ≤ 0.01 and ≤ 3 levels; unblend slack 1.5 levels; kept-class peak ≥ 100 px; area rule opening r 2; on-top ink L* < 35 and chroma < 15, dilated 4 px; frame margin 3 px; hidden-patch closing r 24; cleanup closing r 2, components and holes < 12 px removed; unknown colours: opening r 2, parts ≥ 400 px refuse.
   - **Template:** outside each frame edge ≥ 99 % pure white, the edge itself ≤ 50 %; scale bar dark = max channel < 60.
 - **S6, landlocked map:** `MAPS` has none of the three; handoff **H26** asks for the Ili Pika's map. Nothing waits on it.
+- **S7 (2026-12-06):** No deviations from Goal 1. F6 lives in `tests/clueGame/birds.test.ts`; its covering check filters to `traits.covering` problems, because a real profile switched to feathers keeps signs that imply its old covering (expected; a bird profile won't hold them). `travelOf` order: Chiroptera/`glider` first, then class Aves (`flightless` walks, else fly), then the old swim/dig/walk chain; `flightless` on a mammal changes nothing in `travelOf` (and `signProblems` rejects it via `implies: class:aves`).
 
 ## Log
 
@@ -1175,5 +1176,6 @@ The tests are written before their code, in the step named. These are the ways e
 - 2026-12-06 01:50 UTC · S4: `scripts/trace/georef.ts` (first guess from the bar + `--center`, reference window, sub-pixel crack/border features, coarse search with support floor, point-to-plane ICP on 5 basins, acceptance list incl. antimeridian), `traceMap` in `index.ts`, `scaleBarLength` in `template.ts`; F4 tests G1–G6 written first (failed on the missing `traceMap`); generator now projects independently. Planted half-pixel ×3, flipped y, equirectangular each fail T1 (reverted). T1 fit 0.017 px / 0.005 %, T8 0.025 px. Typecheck, lint exit 0; `npm test` 224/224 in 57.7 s wall (baseline 21 s; tracer +36.7 s of 60). Real Cassowary smoke: right fit, refused on inlier fraction 0.57 (see Decisions S4).
 - 2026-12-06 01:57 UTC · S5: `scripts/trace-range.ts` (`legend`, `trace`: decode, sidecar, NE reference + traceMap + PostGIS finish in one READ ONLY tx, geojson/overlay/report or refused.txt) + `npm run trace`; five sidecars in MAPS (Tamandua map 2024 vs iucn 2014, see Decisions); inlier fraction 0.70 → 0.45 on Cassowary evidence (Decisions S5). Cassowary `--center 142,-5.5`: exit 0, valid MULTIPOLYGON 6 parts 395,024 km², 6.6 s, 376 MB; overlay checked (coasts, border, fill edge, labels inside). Typecheck, lint exit 0; `npm test` 224/224 in 57.9 s wall (tracer +36.9 s of 60).
 - 2026-12-06 02:06 UTC · S6: inset first guess (`template.ts` `insetBox`; `georef.ts` `INSET_MERCATOR` a 296.731, b 1.482469e-5, c 297.008 from 3 accepted fits, residuals ≤ 0.15 inset px; uncertainty 1 inset px; `--center` overrides), synthetic box through the constants; F5 tests I1, I2 and T1 without `center` written first (failed on the missing guess). Cassowary without `--center`: exit 0, same fit (0.0004 px), same km²; `$A/traces` replaced, `$A/inset-constants.txt` written. Thresholds frozen (Decisions S6). Landlocked map: H26. Typecheck, lint exit 0; `npm test` 226/226 in 58.6 s wall (tracer +37.6 s of 60).
+- 2026-12-06 02:40 UTC · S7: `covering:feathers` (type, text, 3 question maps, face 🪶, CONTENT_SOURCES vocab), sign `flightless` (implies class:aves, denies wings; active signs 202), `travelOf` class Aves flies unless flightless (walks). F6 tests in `tests/clueGame/birds.test.ts` written first (failed on missing text/sign/travel; bare-skin guard passed). Typecheck, lint exit 0; `npm test` 231/231 in 58.4 s wall; bot identical to baseline; E2E 1566/1566 (`$A/s7-e2e.txt`).
 
 ## Summary

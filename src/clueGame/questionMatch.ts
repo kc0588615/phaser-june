@@ -57,6 +57,7 @@ const QUESTION_TEXT: Record<string, string> = {
   'size:large': 'Is it large (over 30 kg, up to 300 kg)?', 'size:huge': 'Is it huge (over 300 kg)?',
   'covering:fur': 'Is it covered in fur?', 'covering:spines': 'Is it covered in spines?', 'covering:scales': 'Is it covered in overlapping scales?',
   'covering:armor': 'Does it have bands of bony armor?', 'covering:shell': 'Does it have a shell?', 'covering:skin': 'Does it have bare skin (no fur or scales)?',
+  'covering:feathers': 'Is it covered in feathers?',
   'diet:plants': 'Is it a plant-eater (only plants)?', 'diet:meat': 'Is it a meat-eater (only other animals, and not mostly bugs or other small animals without backbones)?',
   'diet:insects': 'Does it mostly eat bugs and other small animals without backbones, like worms, snails or crayfish?',
   'diet:mixed': 'Does it eat both plants and animals (and not mostly bugs or other small animals without backbones)?',
@@ -83,6 +84,7 @@ const SHORT_TEXT: Record<string, string> = {
   'size:large': 'Large (over 30, up to 300 kg)?', 'size:huge': 'Huge (over 300 kg)?',
   'covering:fur': 'Covered in fur?', 'covering:spines': 'Covered in spines?', 'covering:scales': 'Covered in scales?',
   'covering:armor': 'Bands of bony armor?', 'covering:shell': 'Has a shell?', 'covering:skin': 'Bare skin?',
+  'covering:feathers': 'Covered in feathers?',
   'diet:plants': 'Eats only plants?', 'diet:meat': 'Only other animals (not mostly bugs or small invertebrates)?',
   'diet:insects': 'Mostly bugs and small invertebrates?', 'diet:mixed': 'Plants and animals (not mostly bugs or small invertebrates)?',
   'activity:day': 'Mainly out by day?', 'activity:night': 'Mainly out at night?', 'activity:twilight': 'Mainly out at dawn and dusk?', 'activity:any': 'Out day and night?',
@@ -120,6 +122,7 @@ export function shortQuestionText(tag: string): string {
 const COLUMN_LABEL: Record<string, string> = {
   'size:tiny': '<100 g', 'size:small': '0.1–2 kg', 'size:medium': '>2–30 kg', 'size:large': '>30–300 kg', 'size:huge': '>300 kg',
   'covering:fur': 'Fur', 'covering:spines': 'Spines', 'covering:scales': 'Scales', 'covering:armor': 'Bony armor', 'covering:shell': 'Shell', 'covering:skin': 'Bare skin',
+  'covering:feathers': 'Feathers',
   'diet:plants': 'Only plants', 'diet:meat': 'Only meat', 'diet:insects': 'Mostly bugs', 'diet:mixed': 'Plants & animals',
   'activity:day': 'Mainly day', 'activity:night': 'Mainly night', 'activity:twilight': 'Mainly dawn/dusk', 'activity:any': 'Day & night',
   'social:alone': 'Alone', 'social:pairs': 'Pairs', 'social:groups': 'Groups', 'trees:yes': 'Lives in trees',

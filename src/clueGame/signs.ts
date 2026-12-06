@@ -108,6 +108,7 @@ export const SIGNS: SignTable = {
   forest_floor: at('habits', 'Lives and feeds on the ground of a forest, rarely if ever climbing up into the trees.', 'It lives and feeds on the ground in woodland, rarely if ever climbing up into the trees.', { implies: ['trees:no', 'habitat:forest'], denies: ['often_in_trees', 'seldom_on_ground'] }),
   forest_streams: at('habitat', 'Lives in or by streams that run through forest.', 'It lives in or beside streams that flow through woodland.', { implies: [...FRESH_WATER, 'habitat:forest'] }),
   four_toes: at('body', 'Has only four toes on each foot, front and back.', 'Its front and back feet each have only four digits.'),
+  flightless: at('habits', "Can't fly: its wings are too small or weak to lift it (a flightless bird).", 'Its wings are too small or weak to lift it off the ground.', { implies: ['class:aves'], denies: ['wings'] }),
   fruit_eater: at('habits', 'Fruit is a main or favorite part of its food.', 'Its main or favorite foods include fruit.', { denies: NOT_PLANTS }),
   fully_aquatic: at('habits', 'Spends its whole life in water and rarely or never comes out onto land.', 'It spends its whole life in water and rarely or never comes out onto land.', { implies: ['habitat:wetlands'], denies: ['trees:yes', 'eggs_on_land'] }),
   furry_feet: at('body', 'The soles of its feet are covered in fur.', 'Its soles are covered in hair instead of bare pads.', { implies: ['covering:fur'] }),
