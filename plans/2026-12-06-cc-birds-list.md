@@ -97,7 +97,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -416,6 +416,22 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. **D2–D3 — Correct the eBird import contract.** Read the Latin order from `ORDER`. `TAXON_ORDER` is a sort number. Parse `EXTINCT` as lowercase `true` or blank. The proposed parser would reject the pinned input.
+2. **D3/D5/D9 — Preserve mass provenance.** AVONET includes genus averages, model estimates, and masses inherited after taxonomic splits. Keep the provenance fields and require a species-level measurement or independent source before assigning a size band. Verify the workbook’s licence separately from the paper’s before recording CC BY 4.0 for the data.
+3. **D6 — Require evidence of residence for every final pick.** A centroid near a simplified outline can assign an island bird to the wrong continent. Confirm residency from a locality-specific source, apply the game’s territory splits, and replace unresolved picks.
+4. **D7/D12 — Validate proposed sets with the existing dealer.** Pairwise differences can all be documented while no playable deck exists. The dealer needs questions every suspect can answer and distinct clue faces. Run `pickSuspectSet` for each proposed bird using the documented traits. Count a sign as a witness clue only when `witnessNotes` can deal it.
+5. **D2/D4 — Confine reloads to the four owned tables.** `DROP SCHEMA ref CASCADE` can delete dependent objects outside `ref`. Replace only the loader’s tables in one transaction and let unexpected dependencies abort it. Require an exported dev-copy connection before connecting. Exercise guard refusal on dev to honor the brief’s database rule.
+
+SHOULD-CONSIDER:
+
+1. D5’s genus check catches additions but misses a lump that removes a former species while retaining the survivor’s name. Check taxonomic history for the final picks.
+2. D7 prefers same-band sets, which biases D13’s estimate of how often size helps. Report that selection effect alongside the pool comparison.
+3. Review basis was `agent/cc-birds-list` at `cdb7d395`. Remote freshness is unverified because the read-only checkout blocked fetch.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -436,5 +452,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 07:35 UTC · Baseline: typecheck, lint exit 0; `npm test` 248/248 (64.7 s); bot exit 0 (`balance-before.txt`); E2E 1566/1566 (`e2e-baseline/`). Dev copy has no `ref`; 5 continents open.
 - 2026-12-06 08:10 UTC · Architecture: `architect` wrote findings (no clean BirdLife↔eBird join; crosswalk xlsx-only; size 74.5% tiny; no bird names in game) and target design D1–D14 (xlsx/CSV readers on Node built-ins, `scripts/bird-ref.ts` drop+rebuild `ref` with in-transaction db/role guard, centroid-in-outline continents, names before signs). Plan-only change; no DB writes.
 - 2026-12-06 08:25 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (AVONET mass source filter; eBird ORDER/EXTINCT mapping), 4 missed, 5 should-consider; reviewer checked xlsx/CSV facts in a temp dir. Plan-only change.
+- 2026-12-06 08:55 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (eBird ORDER/EXTINCT; AVONET mass provenance + workbook licence; per-pick residence evidence; validate sets with `pickSuspectSet`; reload only the 4 owned tables, no `DROP SCHEMA CASCADE`), 3 should-consider. Plan-only change.
 
 ## Summary
