@@ -2,6 +2,7 @@
 //   npm run trace -- legend <png>                               print the swatch column (no database)
 //   npm run trace -- trace <png> --out <dir> [--center lon,lat] trace it (reads Natural Earth, writes nothing);
 //                                                               --center overrides the inset's red box as the first guess
+//   npm run trace -- load <geojson> --target phaser_june_dev|phaser_june   replace that id's range_traced rows (D15)
 // The sidecar is <png base>.json beside the PNG (plan Goal 2, Sidecar). Outputs go to --out, never the repo:
 // <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt (exit 1) when the tracer refuses.
 // The pure core is scripts/trace/; this file does the I/O, the reference query and the PostGIS finishing.
@@ -14,9 +15,11 @@ import { firstGuess, referenceWindow, traceMap, TraceRefusal, type LonLat, type 
 import { parseMapFileName, parseSidecar, readSwatches, type MapId, type Sidecar } from './trace/legend';
 import { checkTemplate, cropFrame, FRAME } from './trace/template';
 import { mercatorToPixel, toMercator, type Fit } from './trace/mercator';
+import { parseTraceFile } from './trace/traceFile';
 import type { Rgb } from './trace/raster';
 
-const USAGE = 'Usage: npm run trace -- legend <png> | trace <png> --out <dir> [--center lon,lat]';
+const USAGE = 'Usage: npm run trace -- legend <png> | trace <png> --out <dir> [--center lon,lat]'
+  + ' | load <geojson> --target phaser_june_dev|phaser_june';
 
 async function decodePng(file: string): Promise<Rgb> {
   const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -216,6 +219,49 @@ async function trace(png: string, out: string, center: LonLat | undefined): Prom
   }
 }
 
+// ── load ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The role that owns range_traced on each target (proposal 06's role guard). */
+const LOAD_ROLES: Readonly<Record<string, string>> = { phaser_june_dev: 'critter_dev', phaser_june: 'postgres' };
+
+const INSERT_SQL = `
+  INSERT INTO range_traced (id_no, presence, origin, seasonal, legend, assessment_id, citation, traced_on, wkb_geometry)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON($9::text), 4326)))
+  RETURNING legend, round(ST_Area(wkb_geometry::geography) / 1e6)::float8 AS km2, ST_NPoints(wkb_geometry) AS points`;
+
+/**
+ * Plan Goal 6, Loader (D15): checks the file in TS, then in one transaction asserts the database and role, replaces
+ * the id's rows and reports each. The table's CHECKs and the one-table trigger are the final guard.
+ */
+async function load(file: string, target: string): Promise<void> {
+  const role = LOAD_ROLES[target];
+  if (!role) throw new Error(`--target must be phaser_june_dev or phaser_june (got ${target}).`);
+  const rows = parseTraceFile(JSON.parse(await readFile(file, 'utf8')));
+  const { idNo } = rows[0];
+  const sql = connect();
+  try {
+    const report = await sql.begin(async (tx) => {
+      const [who] = await tx.unsafe<{ db: string; role: string }[]>('SELECT current_database() AS db, current_user AS role');
+      if (who.db !== target || who.role !== role) {
+        throw new Error(`Refused: --target ${target} needs database ${target} as ${role}; connected to ${who.db} as ${who.role}. Nothing was written.`);
+      }
+      const deleted = await tx.unsafe('DELETE FROM range_traced WHERE id_no = $1', [idNo]);
+      const inserted: { legend: string; km2: number; points: number }[] = [];
+      for (const r of rows) {
+        const [row] = await tx.unsafe<typeof inserted>(INSERT_SQL, [
+          r.idNo, r.presence, r.origin, r.seasonal, r.legend, r.assessmentId, r.citation, r.tracedOn, r.geometry,
+        ]);
+        inserted.push(row);
+      }
+      return { db: who.db, role: who.role, deleted: deleted.count, inserted };
+    });
+    console.log(`loaded id_no=${idNo} into ${report.db} as ${report.role}: replaced ${report.deleted} row(s) with ${report.inserted.length}`);
+    for (const r of report.inserted) console.log(`  ${r.legend}: ${r.km2} km², ${r.points} points`);
+  } finally {
+    await sql.end();
+  }
+}
+
 // ── main ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 function option(args: string[], name: string): string | undefined {
@@ -227,13 +273,18 @@ function option(args: string[], name: string): string | undefined {
 }
 
 run(async () => {
-  const [mode, png, ...rest] = process.argv.slice(2);
-  if (!png || !png.endsWith('.png')) throw new Error(USAGE);
-  if (mode === 'legend') return legend(png);
+  const [mode, input, ...rest] = process.argv.slice(2);
+  if (mode === 'load') {
+    const target = option(rest, '--target');
+    if (!input?.endsWith('.geojson') || !target) throw new Error(USAGE);
+    return load(input, target);
+  }
+  if (!input || !input.endsWith('.png')) throw new Error(USAGE);
+  if (mode === 'legend') return legend(input);
   if (mode === 'trace') {
     const out = option(rest, '--out');
     if (!out) throw new Error(USAGE);
-    return trace(png, out, parseCenter(option(rest, '--center')));
+    return trace(input, out, parseCenter(option(rest, '--center')));
   }
   throw new Error(USAGE);
 });
