@@ -574,7 +574,7 @@ Declined: Astra 3 (freshness note): informational, no design change.
 
 Every P1 and P2 step: base checks (the repo is unchanged), and the continent's dealer `PASS` lines in the Log.
 
-- [ ] S1 · **Downloads and licence checks** (D1; D9's `licences.md`; the Sourcing decision rule).
+- [x] S1 · **Downloads and licence checks** (D1; D9's `licences.md`; the Sourcing decision rule).
   - `mkdir $DATA/avonet $DATA/ebird` (both new).
   - `curl -fsSL -o $DATA/avonet/avonet-supplementary-1.xlsx https://ndownloader.figshare.com/files/34480856`. `md5sum` must give `1445afdcfb6df784010c2ca034544bc8`; otherwise delete the file and record it under **Decisions**.
   - For `v` in 2021 and 2026: `curl -fsS -o $DATA/ebird/ebird-taxonomy-$v.csv "https://api.ebird.org/v2/ref/taxonomy/ebird?fmt=csv&cat=species&version=$v"`. The headers include `ORDER`, `TAXON_ORDER`, `EXTINCT`, `CATEGORY` and `FAMILY_SCI_NAME`. The data rows are 10,824 and 11,201 (count them with `python3 -I` and the `csv` module).
@@ -908,6 +908,9 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 - 2026-12-06 · Revision: the loader's refusal is proven on dev (test G on `refusal()`, plus `--target phaser_june` and unset `DATABASE_URL` runs), not with the live read-only file, so every database command keeps the dev-copy guard (Astra MF5, Fable SC5).
 - 2026-12-06 · Revision: AVONET may source `size` only for measured masses and only if its data terms (not just the paper's CC BY 4.0) allow it; its in-game credit comes with the first bird mission that ships one (Gemini MF3, Astra MF2).
 - 2026-12-06 · Revision: existing signs whose witness or rules don't fit birds are neither reused nor reworded (rewording changes the 78's notes, Out) (Gemini MF4).
+- 2026-12-06 · S1: AVONET may sit in `ref` for choosing birds (private, never redistributed): the authors posted it publicly with an Open Data badge, the paper is CC BY 4.0, and no terms restrict private research use.
+- 2026-12-06 · S1: AVONET's mass may NOT source a profile's `size` for now: figshare's `license` is null on all 7 versions, the workbook has no terms sheet, the paper's data statement names no licence, and the masses are compiled from works with their own terms (Dunning, HBW/BoW). `size` comes from a tier-2 account's stated mass (D9's fallback); AVONET mass still ranks and filters birds and drives S20's finding. No handoff: nothing is blocked.
+- 2026-12-06 · S1: eBird API terms allow non-commercial use and require attributing eBird.org wherever its data appear, so the candidates doc (S21) and any profile taxonomy note credit eBird.org with a link. BirdLife clause 7 (send published products) is noted for S19's docs.
 
 ## Log
 
@@ -918,5 +921,6 @@ Written before the code. Each test file's header lists its IDs, as `tests/trace/
 - 2026-12-06 08:18 UTC · Gemini review: APPROVE_WITH_CHANGES, 4 MUST-FIX (shared-country coverage so picks enter continent rounds; no no-sandbox Chromium on BirdLife pages; AVONET attribution vs trait-citation pipeline; sign reuse must check witness/implies, not meaning only), 5 should-consider. Plan-only change.
 - 2026-12-06 08:30 UTC · Revision: `architect` resolved all 12 MUST-FIX (eBird ORDER/EXTINCT; AVONET measured mass + data licence, no trait citation; residence per pick; dealer check replaces 6×6 matrix; scoped 4-table reload, exported-env guard, refusal on dev; anchor-country rule; BirdLife curl only; sign reuse checks witness/rules), Fable MISSED, most should-consider; 5 Decisions. Plan-only change.
 - 2026-12-06 08:44 UTC · Steps: `planner` wrote S1–S22 (downloads+licences, loader tests-first, ref load on dev, pool SQL, research tools, per-continent shortlists+sets with dealer check, H28/H29 at S15, names, signs, route trials, source docs, tracer+size-band, candidates doc, scope check), Verification, Failure modes, Risks. Plan-only change.
+- 2026-12-06 08:50 UTC · S1: AVONET workbook (md5 1445afdc… ok) and eBird taxonomy 2021/2026 (10,824 / 11,201 species rows, headers incl. ORDER, TAXON_ORDER, EXTINCT, CATEGORY, FAMILY_SCI_NAME) downloaded with READMEs; `$A/licences.md`: AVONET ok in `ref`, not as `size` source (no data licence found); eBird non-commercial + attribute; BirdLife no redistribution + cite. Base: typecheck, lint exit 0; `npm test` 248/248 (65 s). Disk 1.3 GB free.
 
 ## Summary
