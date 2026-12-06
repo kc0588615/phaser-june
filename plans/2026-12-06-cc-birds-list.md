@@ -100,7 +100,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -523,7 +523,378 @@ Declined: Astra 3 (freshness note): informational, no design change.
 
 ## Steps
 
+**Conventions (every step).**
+- Start as `~/.claude/CLAUDE.md` "In a mission session" says (`git fetch origin --prune`, `git status`, handoff pick-ups). One step per session, run from the repo root `/srv/critter-ai/worktrees/cc-birds-list`. `A=/srv/critter-ai/agent-state/missions/cc-birds-list`, `DATA=/srv/critter-ai/agent-state/data/birds`.
+- **`G <cmd>`** = the dev-copy guard (D4). Every database command runs in it (`./scripts/db`, the loader, `trace`, `e2e:fresh`). Redirections go after the closing `)`:
+  ```
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy || exit 1; set +a
+    [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_dev/phaser_june_dev ] || exit 1
+    <cmd> )
+  ```
+  - Never `.env.local`. No step reads live, so the read-only file isn't used. Never `cat` an env file, `set -x`, `env`, or echo a URL.
+  - Long reads: `BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout = '15min'`, never 0: the dev copy shares the live game's Postgres.
+- **`B <tool> [args]`** = run a research tool from `$A/tools/`, which stays out of the repo (D7 step 5): `node_modules/.bin/esbuild $A/tools/<tool>.ts --bundle --platform=node --log-level=warning --outfile=/tmp/cc-birds-<tool>.cjs && node /tmp/cc-birds-<tool>.cjs [args]`, from the repo root (`readProfiles` reads `db/content` from the cwd). Tools import repo modules by absolute path and never connect to a database.
+- **Fetched data is untrusted** (D1, D9):
+  - Each download goes in its own new folder: `mkdir` without `-p`, so an existing folder fails. Our scripts stay in `$A/tools/`, apart from fetched pages.
+  - Parse with `python3 -I`, or with node from `$A/tools/`. Never run or render anything fetched: no headless Chrome, no `scripts/cdp.mjs` on remote pages.
+  - Keep text extracts only. Delete raw HTML, PDFs and thumbnails once read.
+  - Requests carry a generic User-Agent (no project or owner name), about 1 s apart for Wayback, Crossref and Wikipedia; back off on 429.
+- **Disk** (1.3 GB free at 07:45 UTC): `df -h /` at the start of each step; at least 1 GB free before any E2E run. Delete `/tmp/cc-birds-*` at the end.
+- **Tests first** (Failure modes below): write the step's tests with their failure-mode header, run `npm test` and see each new test fail for the stated reason, then write the code.
+- **Base checks:** `npm run typecheck`, `npm run lint` and `npm test` exit 0. Log `npm test`'s count and wall time (baseline: 248 in 64.7 s).
+- **Bot check** (any change under `src/clueGame/` or `db/content/`): `node scripts/run-typescript.mjs scripts/balance-044.ts > /tmp/cc-birds-balance.txt 2>&1 && cmp $A/balance-before.txt /tmp/cc-birds-balance.txt` prints nothing and exits 0.
+- **E2E check:** `G CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh > $A/sN-e2e.txt 2>&1` exits 0 with `1566/1566 checks passed`. Then delete the repo's `e2e-artifacts/<run>/` and any older `$A/s*-e2e.txt`. Only `$A/e2e-baseline/` and `$A/e2e-final/` are kept as folders.
+- **No data in git:** nothing from the BirdLife, AVONET or eBird files beyond bird names, SIS IDs, eBird codes and order and family names. No `.csv`, `.xlsx` or `.zip` in the repo.
+- **Close:** check the item off, add one **Log** line (UTC, what was done, the check results), commit code and plan together, push.
+
+**P1 · Shortlist one continent** (D6, D7 steps 1, 2 and 6, D10):
+1. From `$A/birds-pool.csv`, take about 12 of the continent's birds: at least 4 orders, preferring a `centroid_country` among the continent's anchors (`$A/anchors.txt`), `range_km2` 10,000–3,000,000, and |centroid lon| ≤ 170.
+2. Run `node $A/tools/fetch-routes.mjs <sis>…` (S6) on them.
+3. One row per bird in `$A/shortlist.csv`:
+   - the accounts found (Wikipedia with references, ADW, an All About Birds capture, BirdLife static text);
+   - Commons candidates with an allowed licence;
+   - the Red List URL;
+   - the Red List order and family beside AVONET's and eBird 2026's, with differences flagged. If the Red List's can't be read, AVONET's, marked "check at profiling";
+   - the Country Occurrence list (extant, native, resident) and its route, mapped to game codes (`regions.ts`; Indonesia east of Lydekker's Line is `IDP`);
+   - an anchor in the core range, or a candidate linked pair;
+   - a tracer-risk note.
+4. Drop a bird with no free account for its question traits, a trait only a paywall states, no readable country list, no anchor or linked pair, or no licensed Commons candidate. Keep at least 8 survivors (6 picks + 2 alternates). If fewer, widen step 1 and repeat.
+
+**P2 · Sets for one continent** (D6, D7 steps 2–5, D9 Table 1, D12 reuse):
+1. From P1's survivors, draft 2 sets of 3 plus 1 alternate per set (D7 step 3). A set shares a size band (AVONET mass, D13's bands) or a diet hint, and its birds differ on 1–2 question traits their accounts state, or on a sign. At least one set shares both. At least 3 Red List orders among the 6, at most 2 birds of one family.
+2. For each of the 8, fill the traits by D9 Table 1 from its account extracts, each with its source key and quote location; leave out what no account states.
+   - `size`: AVONET's measured mass only if `$A/licences.md` allows it, else an account's mass. Within ±10% of a band edge, a second tier-2 source must agree.
+   - Fill `traits_filled` and `quote_location` on the bird's rows in `$A/source-trials.csv`.
+3. Signs: existing signs only where meaning, witness, implies and denies all hold (finding 8's reusable list). A candidate new sign, with its quote and holders, goes in the CSV's split column for S17.
+4. View the chosen Commons file's 500 px thumbnail: download it into a new `/tmp/cc-birds-thumbs-*` folder, look at it, delete it. It must show a live bird of that species; otherwise take the next candidate, or swap the bird.
+5. Add each bird to `$A/birds-draft.json`, from `$A/tools/draft-template.json`: D10's taxonomy, its anchors as `range.countries`, and `alternateOf` on alternates. Then `B dealer-check > $A/dealer-check.txt`.
+   - Pass: every pick and alternate deals a set on its continent.
+   - A failed pick is swapped for its alternate, and a failed alternate for another survivor; then run it again.
+6. Write the 8 rows to `$A/birds-candidates.csv` (D8's columns). The split cites only dealt questions and dealt witness notes.
+
+Every P1 and P2 step: base checks (the repo is unchanged), and the continent's dealer `PASS` lines in the Log.
+
+- [ ] S1 · **Downloads and licence checks** (D1; D9's `licences.md`; the Sourcing decision rule).
+  - `mkdir $DATA/avonet $DATA/ebird` (both new).
+  - `curl -fsSL -o $DATA/avonet/avonet-supplementary-1.xlsx https://ndownloader.figshare.com/files/34480856`. `md5sum` must give `1445afdcfb6df784010c2ca034544bc8`; otherwise delete the file and record it under **Decisions**.
+  - For `v` in 2021 and 2026: `curl -fsS -o $DATA/ebird/ebird-taxonomy-$v.csv "https://api.ebird.org/v2/ref/taxonomy/ebird?fmt=csv&cat=species&version=$v"`. The headers include `ORDER`, `TAXON_ORDER`, `EXTINCT`, `CATEGORY` and `FAMILY_SCI_NAME`. The data rows are 10,824 and 11,201 (count them with `python3 -I` and the `csv` module).
+  - A `README.txt` in each folder: URL, UTC date, md5, size, licence link.
+  - `$A/licences.md`, per source (terms URL, quote, date, verdict):
+    - AVONET's workbook, apart from its paper: the figshare item page and the API's `license`, any terms sheet inside the workbook, and the paper's data-availability statement (through Crossref, Europe PMC or Wayback; no paywalled route);
+    - the paper (10.1111/ele.13898, CC BY 4.0);
+    - the eBird API terms, and BirdLife's terms (the readme's link).
+  - AVONET's verdict answers two questions. May `ref` hold it for choosing birds (private, never redistributed)? May a profile cite its mass for `size` (D9)? Record both under **Decisions**. If the first answer is no, add a handoff decision item and do only work that doesn't need AVONET.
+  - Checks: the md5 and row counts above; `df -h /`; base.
+
+- [ ] S2 · **Loader readers `csv.ts` and `xlsx.ts`, tests first** (D2; C1–C9, X1–X10).
+  - Tests first: `tests/birdRef/csv.test.ts` and `tests/birdRef/xlsx.test.ts`. The xlsx test builds its zips in code (`deflateRawSync` + `crc32`), with no fixture files.
+  - Then `scripts/birdRef/csv.ts` (`parseCsv`) and `scripts/birdRef/xlsx.ts` (`readSheet`), using Node built-ins only.
+  - Real-file smoke test, not committed: `$A/tools/parse-smoke.ts`, run as `B parse-smoke $DATA > $A/parse-smoke.txt`. It prints the row count, column count and header of:
+    - sheet `AVONET1_BirdLife`: 11,009 data rows, 37 columns;
+    - sheet `BirdLife-eBird crosswalk`: 11,352 rows;
+    - the BirdLife CSV: 11,185 rows;
+    - both eBird files.
+
+    It also prints wall time and peak RSS.
+  - Checks: base. The new tests failed first, then passed.
+
+- [ ] S3 · **Loader tables and guard, tests first** (D2's `tables.ts` and `guard.ts`; D4; F1–F9, G1–G7).
+  - First, extend `parse-smoke.ts` to print the distinct values of each checked column in the real files: RL category, `Seabird`/`PE`/`PEW`, `Migratory status`, eBird `CATEGORY` and `EXTINCT`, the match types, `Mass.Source`, `Migration`. The tests' accepted sets come from that output.
+  - Tests first: `tests/birdRef/tables.test.ts` and `tests/birdRef/guard.test.ts`.
+  - Then `scripts/birdRef/tables.ts`, and `scripts/birdRef/guard.ts` with two pure functions: `refusal({ db, role })`, and D2 step 1's pre-connect check (`DATABASE_URL` exported, `--target phaser_june_dev`).
+  - Smoke: all four files go through `tables.ts` without a throw, giving 11,185 / 11,009 / 11,352 / 10,824 + 11,201 rows; appended to `$A/parse-smoke.txt`.
+  - Checks: base.
+
+- [ ] S4 · **Load `ref` on dev; refusal runs; `DATABASE_ACCESS.md`** (D2 `load`, D3, D4, D15).
+  - `scripts/bird-ref.ts`, I/O only, with a usage comment at the top as in `trace-range.ts`:
+    - the pre-connect check comes first, before anything calls `connect()`;
+    - it parses all four files;
+    - then D2 step 3's single transaction, with D3's columns and keys and a `COMMENT` per table;
+    - it prints the database, the role and one count per table.
+
+    No npm script, no dependency.
+  - Runs, each appended to `$A/ref-load.txt` and followed by `echo "exit=$?"`:
+    1. `G node scripts/run-typescript.mjs scripts/bird-ref.ts load $DATA --target phaser_june` is refused, with no database or count line.
+    2. `G env -u DATABASE_URL node scripts/run-typescript.mjs scripts/bird-ref.ts load $DATA --target phaser_june_dev` is refused before connecting. Run it only after run 1 was refused, and after re-reading that the pre-connect check comes before `connect()`. Otherwise `connect()` would load `.env.local`, which is live.
+    3. and 4. `G node scripts/run-typescript.mjs scripts/bird-ref.ts load $DATA --target phaser_june_dev`, twice. Each prints `phaser_june_dev`, `critter_dev`, `birdlife_checklist 11185`, `avonet_birdlife 11009`, `avonet_crosswalk 11352`, `ebird_taxonomy 22025`, the same both times.
+    5. `G ./scripts/db -c "select c.relname, obj_description(c.oid) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'ref' and c.relkind = 'r' order by 1"` lists exactly the four tables, each with its comment.
+  - `docs/DATABASE_ACCESS.md` (D15): a "Reference data (`ref`)" subsection under "The dev copy", with the guarded reload command exactly as run and "a refresh (Runbook step 1) wipes it: reload after step 2"; and a row in "Choose the route".
+  - Checks: base, and the runs above.
+
+- [ ] S5 · **Pool SQL** (D5; D6's pool).
+  - `docs/research/birds-candidates.sql`: a read-only transaction with `SET LOCAL statement_timeout = '15min'`; D5's rules; D6's continent (the outline, else the nearest within 2°) and `centroid_country`; a deterministic `ORDER BY`. Columns are what P1 and D13 need: SIS ID, names, AVONET's and eBird 2026's order and family, eBird code, mass, mass source, band, trophic niche, primary lifestyle, habitat, range km², centroid, continent, centroid country, RL category.
+  - Run `G ./scripts/db -q --csv -f docs/research/birds-candidates.sql > $A/birds-pool.csv` (`-q` keeps BEGIN, SET and COMMIT out of the CSV).
+  - Checks:
+    - one row per SIS ID;
+    - the per-continent counts, orders and families in the Log (expected below the rough ~1,900 / 1,000 / 1,000 / 640 / 500);
+    - an ad-hoc read-only query shows 3 pool birds passing every rule, and 5 excluded birds each failing one rule: a migrant, a seabird, a many-to-1 lump, an unmeasured mass, a genus changed since 2019;
+    - base.
+
+- [ ] S6 · **Research tools** (D7 steps 2, 5 and 6; D9's trial artifacts). All in `$A/tools/`, none in the repo.
+  - `fetch-routes.mjs <sis>…` reads names from `$A/birds-pool.csv` and runs D9 Table 2's routes except Birds of the World:
+    - the Wikipedia API extract and reference count;
+    - ADW;
+    - the Wayback CDX for All About Birds' `lifehistory` page;
+    - the BirdLife factsheet's static RSC text, plus any JSON URL found in it, by `curl` only;
+    - Crossref's latest assessment, giving the Red List URL;
+    - the IUCN Wayback CDX, new and old site, for Country Occurrence and taxonomy;
+    - a Commons search with the allowed licences.
+
+    It writes `$A/source-trials/<route>/<sis>.txt` (text only) and one row per route and bird in `$A/source-trials.csv` (route, sis_id, bird, url, archive_url, status, utc, traits_filled, quote_location, notes). It prints a one-line summary per bird.
+  - `dealer-check.ts` (D7 step 5):
+    - It reads `readProfiles` and `$A/birds-draft.json` into `animalsFromProfiles`. The registry is `sources.json` plus placeholder entries for keys not adopted yet (`birdlife`, `allaboutbirds`, `bow`). Then `makeBook` and `poolFor`.
+    - It prints the anchors per continent.
+    - For each draft bird, on its continent and in world play, it runs `pickSuspectSet`, `dealClues` and `witnessNotes`, and prints the set's names, the deck's questions, the notes, and `PASS` or `FAIL`.
+    - The pool is the 78 plus the picks. Each alternate is checked with its `alternateOf` pick taken out.
+  - `draft-template.json`: the smallest bird `AnimalProfile` that `animalsFromProfiles` accepts without warnings.
+  - Smoke:
+    - With `[]` in `$A/birds-draft.json`, `B dealer-check > $A/anchors.txt` lists 80 codes: North America 9, Asia 14, Africa 43, South America 11, Oceania 3 (finding 2).
+    - `fetch-routes.mjs` on 2 pool birds writes a row for every route, and `find $A/source-trials -name '*.htm*'` finds nothing.
+  - Checks: base (the repo is unchanged).
+
+- [ ] S7 · **Shortlist Africa and Asia** (P1). Asia has no anchor in the Philippines, Japan or Taiwan, so an endemic there needs a linked pair.
+- [ ] S8 · **Shortlist North America and South America** (P1).
+  - North America: at least 5 USA or Canada residents with an All About Birds capture (D7 step 1). It has no Caribbean anchor.
+  - South America: prefer ranges far below continent scale, because the foundations tracer refused a continent-scale map.
+- [ ] S9 · **Shortlist Oceania** (P1). The only anchors are `AUS`, `PNG` and `IDP`, so no New Zealand, New Caledonia or Pacific-island birds. Widen to about 16 if accounts are thin.
+- [ ] S10 · **Sets: Africa** (P2).
+- [ ] S11 · **Sets: Asia** (P2).
+- [ ] S12 · **Sets: North America** (P2). At least 3 of the 6 have an All About Birds capture, or the CSV says why not (D7 step 1).
+- [ ] S13 · **Sets: South America** (P2).
+- [ ] S14 · **Sets: Oceania** (P2). Each bird's anchor is `AUS`, `PNG` or `IDP`, or its linked pair is recorded.
+
+- [ ] S15 · **List check and handoff** (D6, D7 steps 4–6, D10, D14).
+  - `B dealer-check > $A/dealer-check.txt` over all continents, with the 78 and the 30 picks in the pool: every pick and alternate gets `PASS` on its continent.
+  - Per continent: at least 3 Red List orders and at most 2 birds per family; linked pairs re-checked. Every row of `$A/birds-candidates.csv` has the brief's fields (Goal 3) and D8's extras.
+  - Handoff items under `## Open` in `/srv/critter-ai/handoff/critter-connect.md`, numbered after the file's highest H. That's H27 now, so H28 and H29, but re-read the file first. Use the formats below; titles hold no values.
+  - Checks: base; the H28 block holds 40 distinct `iucnredlist.org/species/` URLs.
+
+  ```
+  ### H28 · Download the bird list's Red List range maps
+  Status: waiting on you
+  From: cc-birds-list · <YYYY-MM-DD>
+  Blocks: the first bird mission's tracing (cc-birds-list doesn't wait for it)
+
+  **Why:** each bird's range will be traced from its Red List distribution map, and iucnredlist.org blocks the VPS. The list has 30 birds (6 per continent) plus 10 alternates, which replace a bird whose map the tracer refuses.
+
+  **Steps:**
+  1. Open each URL below in your browser.
+  2. On the map, click "Download distribution map". Keep the file's name (`distribution-map-T<SIS>A<assessment>.png`).
+  3. Copy them all to the VPS: `scp distribution-map-T*.png critter-ai@170.9.239.99:/srv/critter-ai/agent-state/data/birds/iucn-maps/`
+  4. Set `Status: done`.
+
+  <Continent>
+  - <BirdLife common name> (<Latin name>): https://www.iucnredlist.org/species/<SIS>/<assessment>
+  - alt: <BirdLife common name> (<Latin name>): https://www.iucnredlist.org/species/<SIS>/<assessment>
+  (all 5 continents)
+
+  **Your reply:**
+  - `done`, or the URLs that failed:
+  ```
+  ```
+  ### H29 · Traced bird ranges: map or Red List page, which wins on countries?
+  Status: waiting on you
+  From: cc-birds-list · <YYYY-MM-DD>
+  Blocks: the bird missions' country clues (not cc-birds-list)
+
+  **Why:** a traced map and the Red List page's Country Occurrence list can disagree on a bird's countries (`docs/SHAPEFILE_BEST_PRACTICES.md`, "Bird-specific notes"). Mammals use the map minus `redList.notPresent`.
+
+  **Steps:**
+  1. Pick one: (a) the map minus `notPresent`, as for mammals; (b) the page's list only; (c) only the countries both name.
+
+  **Your reply:**
+  - a, b or c:
+  ```
+
+- [ ] S16 · **Bird names and glossary, tests first** (D11; N1–N5).
+  - Tests first: `tests/clueGame/birdNames.test.ts`, with literal arrays of every Red List order and family among the 30 picks **and the 10 alternates**, so a swap never needs a new name.
+  - Then `src/clueGame/speciesInfo.ts` (`ORDER_NAMES`, `FAMILY_NAMES`) and `src/clueGame/glossary.ts` (`Aves`, and each order and family).
+  - Checks: base; bot check.
+
+- [ ] S17 · **Bird signs, tests first; dealer check again** (D12; sign tests S1–S5 and A1).
+  - Candidates: the new signs named in the CSV's split column (S10–S14), only where a dealt set has 2 or more holders but not all, each with its quotes.
+  - Tests first: `tests/clueGame/birdSigns.test.ts`, and A1's count in `tests/clueGame/signs.test.ts` (202 + n). S2 covers every sign the list gives a bird, new or reused, picks and alternates alike.
+  - Then `src/clueGame/signs.ts`. Add the signs to `$A/birds-draft.json` and run `B dealer-check > $A/dealer-check.txt` again (re-bundled, so it sees the new signs). A new sign that no witness note deals is taken out again (code, tests, A1), and the CSV's splits are updated.
+  - If no set needs a new sign, A1 stays at 202, S2 still runs on the reused signs, and **Decisions** records it.
+  - Checks: base; bot check; E2E check (`$A/s17-e2e.txt`, covering S16 and S17).
+
+- [ ] S18 · **Route trials** (D9's Trial; Goal 1: each route on at least 3 list birds).
+  - A panel of 5 list birds, one per continent and at least 4 orders, goes through every route in D9 Table 2: the S6 routes, plus the IUCN `/pdf` capture and Birds of the World's free introduction (`curl` or Wayback). All About Birds goes through at least 3 North America list birds. eBird identity comes from `ref.ebird_taxonomy` (one guarded read-only query).
+  - Every panel row in `$A/source-trials.csv` is complete: URL, archive URL, status or capture, UTC, `traits_filled` (`trait=value`), quote location, notes. Extracts go under `$A/source-trials/<route>/<sis>.txt`.
+  - `$A/source-trials-tally.txt`: per route, the list birds with at least one trait filled. A route with 3 or more is adopted; otherwise it's rejected, with the reason.
+  - Append each adopted new key's terms to `$A/licences.md`: URL, quote, date, verdict, and whether it requires attribution.
+  - Checks: base (the repo is unchanged).
+
+- [ ] S19 · **`CONTENT_SOURCES.md` birds section, `sources.json`, `CONTENT_LICENSE.md`** (D9; Goal 1).
+  - `docs/CONTENT_SOURCES.md`:
+    - a `## Birds` section: Table 1; finding 8's two sign lists, with the reasons; Table 2 with each route's trial result from the tally; the AVONET `size` rule per `licences.md`; the rule for the first AVONET size's in-game credit; the `FULL_CITATION_KEYS` note;
+    - a "Source tiers" row per adopted key;
+    - "Research access" additions: BirdLife static, All About Birds via Wayback, the eBird taxonomy API, and `ref` for choosing birds only.
+  - `db/content/sources.json`: adopted keys only, ids 18 onward, `citeAs` from the existing placeholders.
+  - `CONTENT_LICENSE.md`: a `birdlife` row if it's adopted (BirdLife terms, no CC licence, like IUCN's row); AVONET's data terms and citation beside "Map data" if it's adopted for `size`.
+  - Checks: base (the content tests read `sources.json`); bot check.
+
+- [ ] S20 · **Tracer check and size-band finding** (D7 step 7, D13, D14's H30).
+  - Tracer: H28 may be answered by now. For each list bird's PNG in `$DATA/iucn-maps/`, write its sidecar per `docs/SHAPEFILE_BEST_PRACTICES.md`, then run `G npm run trace -- trace <png> --out $A/traces`. Never `trace -- load`.
+    - A refused map swaps the bird for its alternate (S16 and S17 already cover it). Run the dealer check again and update the CSV and H28's list.
+    - No PNG yet: say so in the Log, with the UTC time.
+  - Size bands: write `$A/size-bands.sql` (read-only, `'15min'`, aggregates only) and run `G ./scripts/db -q -f $A/size-bands.sql > $A/size-bands.txt`. It holds:
+    - D13's figures for the list;
+    - the pool's figures per continent (band counts, 1 − Σp²);
+    - the 78's figures per place;
+    - the 30 g / 500 g comparison.
+
+    Add the counts of the traits and signs that carry the deduction, from `dealer-check.txt`.
+  - Put the verdict and the selection-effect note in the Log, for the Summary. If the verdict recommends a band change, add H30, a decision item with the evidence, in the handoff format.
+  - Checks: base.
+
+- [ ] S21 · **Candidates doc, final CSV, `AGENTS.md`** (D8, D15).
+  - `$A/birds-candidates.csv`: all 40 rows, with every D8 column.
+  - `docs/research/birds-candidates.md` per D8:
+    - the method and criteria, pointing to the SQL;
+    - per continent and set: names, ids, URLs, codes, order and family, band, anchor, Commons file, and the split in words;
+    - the size-band finding, as aggregates;
+    - the North America All About Birds note, if fewer than 3 of its birds have one.
+
+    No mass, trophic, lifestyle, category or other BirdLife or AVONET cell values.
+  - `AGENTS.md`: one line under Where Things Live → Content, naming the loader and the candidates doc. `CONTEXT.md` stays unchanged.
+  - Checks: base; Verification 7.
+
+- [ ] S22 · **Scope and artifact check.** Run Verification 7–9 on the branch. Delete intermediates: `$A/s*-e2e.txt`, `/tmp/cc-birds-*`, and any raw page left. Checks: base.
+
 ## Verification
+
+The final full run, after S22 and any steps the code review adds. From the repo root, with `A`, `DATA` and `G` as in Steps.
+
+0. `git fetch origin --prune`. `git status --short` is empty, and `df -h /` shows at least 1 GB free.
+1. Static checks and unit tests:
+   ```
+   npm run typecheck > $A/final-typecheck.txt 2>&1; echo "exit=$?"
+   npm run lint      > $A/final-lint.txt 2>&1;      echo "exit=$?"
+   npm test          > $A/final-test.txt 2>&1;      echo "exit=$?"
+   ```
+   Each exits 0. `npm test` passes the 248 plus the new birdRef, birdNames and birdSigns tests, with 0 failed.
+2. The balance bot, byte-identical:
+   ```
+   node scripts/run-typescript.mjs scripts/balance-044.ts > $A/balance-after.txt 2>&1 && cmp $A/balance-before.txt $A/balance-after.txt && echo identical
+   ```
+3. E2E against the dev copy, which leaves the artifact:
+   ```
+   G CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh > $A/final-e2e.txt 2>&1; echo "exit=$?"
+   diff <(grep -E '^  round|checks passed' $A/baseline-e2e.txt | sed 's/ Artifact:.*//') \
+        <(grep -E '^  round|checks passed' $A/final-e2e.txt | sed 's/ Artifact:.*//')
+   run=$(sed -n 's|.*Artifact: e2e-artifacts/\([^/]*\)/.*|\1|p' $A/final-e2e.txt); mv "e2e-artifacts/$run" $A/e2e-final
+   ```
+   It must exit 0 with `1566/1566 checks passed` and the same four rounds as the baseline (seed 7: the same seed gives the same run), so the `diff` prints nothing. The artifact is `$A/e2e-final/` (`report.json` and screenshots) plus `$A/final-e2e.txt`. To reproduce it, run the same command.
+4. The `ref` reload, with row counts:
+   ```
+   G node scripts/run-typescript.mjs scripts/bird-ref.ts load $DATA --target phaser_june_dev > $A/ref-load-final.txt 2>&1; echo "exit=$?" >> $A/ref-load-final.txt
+   ```
+   It shows `phaser_june_dev`, `critter_dev` and 11185 / 11009 / 11352 / 22025, as in `$A/ref-load.txt`.
+5. The loader's refusals. Each exits non-zero with `Refused: … Nothing was written.` and no database or count line:
+   ```
+   G node scripts/run-typescript.mjs scripts/bird-ref.ts load $DATA --target phaser_june >> $A/ref-load-final.txt 2>&1; echo "exit=$?" >> $A/ref-load-final.txt
+   G env -u DATABASE_URL node scripts/run-typescript.mjs scripts/bird-ref.ts load $DATA --target phaser_june_dev >> $A/ref-load-final.txt 2>&1; echo "exit=$?" >> $A/ref-load-final.txt
+   ```
+6. The pool SQL still reproduces: `G ./scripts/db -q --csv -f docs/research/birds-candidates.sql > /tmp/cc-birds-pool.csv && cmp /tmp/cc-birds-pool.csv $A/birds-pool.csv`. Then delete the copy.
+7. Nothing reads `ref`, and no data is committed:
+   - `rg -ln '\bref\.(birdlife|avonet|ebird)' src scripts tests db` lists only files in `scripts/bird-ref.ts`, `scripts/birdRef/` or `tests/birdRef/`.
+   - `git diff --name-only origin/main...HEAD | grep -E '\.(csv|xlsx|zip)$'` prints nothing.
+   - In `rg -n 'Dunning|Invertivore|Frugivore|Granivore|Nectarivore|Omnivore|Vertivore|Insessorial|\b(LC|NT|VU|EN|CR|DD)\b|[0-9] ?k?g\b' docs/research/birds-candidates.md`, every hit is method prose, never one bird's value.
+8. Scope:
+   ```
+   git diff --stat origin/main...HEAD > $A/final-scope.txt
+   git diff --name-only origin/main...HEAD | grep -vxE 'AGENTS\.md|CONTENT_LICENSE\.md|db/content/sources\.json|docs/(CONTENT_SOURCES|DATABASE_ACCESS)\.md|docs/research/birds-candidates\.(md|sql)|src/clueGame/(signs|glossary|speciesInfo)\.ts|scripts/bird-ref\.ts|scripts/birdRef/[A-Za-z]+\.ts|tests/.+|plans/2026-12-06-cc-birds-list\.md'
+   ```
+   The second command prints nothing.
+9. Artifacts in `$A`:
+   - `birds-candidates.csv` (40 rows), `birds-pool.csv`;
+   - `source-trials.csv`, `source-trials/`, `source-trials-tally.txt`, `licences.md`;
+   - `ref-load.txt`, `ref-load-final.txt`;
+   - `dealer-check.txt`: every listed bird `PASS` on its continent;
+   - `size-bands.txt`, `balance-before.txt`, `balance-after.txt`, `final-*.txt`, `e2e-baseline/`, `e2e-final/`.
+
+   `grep -n '^### H2[89] ' /srv/critter-ai/handoff/critter-connect.md` shows H28 and H29.
+
+**The Summary** is written by the final session, not a step. It holds:
+- the source table (trait → key → route → citation form) with each route's trial result (S19, `source-trials-tally.txt`);
+- the sets per continent (the candidates doc);
+- the size-band finding and its verdict (S20);
+- the handoff items: H28 with the PNG list, H29, and H30 if there is one;
+- the recommended order of the bird missions, weighing each continent's tracer risks, anchors and accounts (from the CSV);
+- the E2E artifact's path;
+- `mission usage cc-birds-list`.
+
+## Failure modes
+
+Written before the code. Each test file's header lists its IDs, as `tests/trace/load.test.ts` does.
+
+**C · `parseCsv`** (`tests/birdRef/csv.test.ts`). Each throw names the row and column.
+- C1 A leading BOM stays on the first header, so the header lookup fails.
+- C2 A comma inside quotes splits the field.
+- C3 A doubled quote (`""`) inside quotes isn't turned into one quote.
+- C4 A newline inside quotes ends the row.
+- C5 CRLF leaves `\r` on the last field, or LF-only files split wrongly.
+- C6 Empty fields are dropped: `a,,b`, or a trailing `a,` that loses its last empty field.
+- C7 A final newline adds an empty row, or a file without one loses its last row.
+- C8 An unterminated quote at the end of the file is accepted.
+- C9 A stray quote (`ab"c`, or `"a"b`) is accepted.
+
+**X · `readSheet`** (`tests/birdRef/xlsx.test.ts`; zips built in the test)
+- X1 The sheet is chosen by position or by file name, not by its name through `xl/workbook.xml` and its `.rels`. Test: two sheets whose order and `sheetN.xml` numbers disagree with their names, one name holding a space and an en dash.
+- X2 A missing sheet name, or a relationship whose target is missing, gives empty rows instead of throwing.
+- X3 Shared strings go wrong: a rich string (`<r><t>` runs) loses a run, `xml:space="preserve"` loses spaces, an index is off by one, or an out-of-range index is accepted.
+- X4 Entities (`&amp; &lt; &gt; &quot; &apos;`, `&#38;`, `&#x2013;`) aren't decoded, or are decoded twice (`&amp;lt;` becomes `<`).
+- X5 A number cell (no `t`, or `t="n"`) comes back wrong: an exponent, a negative, an integer.
+- X6 Sparse cells shift columns instead of becoming `''`, or columns past Z (AA–AK) are misplaced.
+- X7 A `str`, `inlineStr`, `b` or `e` cell is accepted instead of throwing with its cell reference.
+- X8 The zip is accepted, instead of throwing with the entry's name, when it has no end-of-central-directory record, zip64 markers (`0xFFFF`/`0xFFFFFFFF` fields or a zip64 locator), the encrypted flag, method 0 or any method other than 8, or a CRC mismatch.
+- X9 An entry the sheet doesn't need is inflated. Test: a corrupt unneeded entry doesn't make `readSheet` throw.
+- X10 A row is placed by list order instead of its `r`: a gap must give an empty row, never shift later rows up.
+
+**F · `tables.ts`** (`tests/birdRef/tables.test.ts`). Each throw names the file, row and column.
+- F1 A missing required header isn't named. Columns are read by position, not header. Extra columns, and cells under no header (the crosswalk's G–I), aren't ignored.
+- F2 `'NA'` or `''` doesn't become null.
+- F3 A non-number in a numeric column (mass, lengths, centroid, range) is accepted or becomes NaN; `migration` outside 1–3 is accepted; a SIS ID that isn't an integer is accepted.
+- F4 A BirdLife boolean (`Seabird`, `PE`, `PEW`) other than `True`/`False` is accepted, or a blank `Migratory status` isn't null.
+- F5 An RL category outside the file's set (S3's distinct values) is accepted.
+- F6 A duplicate or null key is accepted: SIS ID, BirdLife scientific name, AVONET species, the crosswalk pair (nulls equal), eBird (version, code), eBird (version, scientific name).
+- F7 Crosswalk: a row with both names null is accepted; a row with one `NA` name (the newly described species) doesn't keep that side null; a match type is trimmed, re-cased or mapped (`1BL to many ebird` must stay verbatim).
+- F8 eBird: `taxon_order` is read from `TAXON_ORDER` instead of `ORDER`. `EXTINCT` must give `true` → true and blank → false, and anything else (`True`, `false`, `1`) must throw. A `CATEGORY` other than `species` must throw. Each row must carry its version.
+- F9 An error message lacks the file, row or column.
+
+**G · `guard.ts`** (`tests/birdRef/guard.test.ts`)
+- G1 `refusal` refuses the right pair (`phaser_june_dev`, `critter_dev`).
+- G2–G4 It passes a wrong database (`phaser_june`), a wrong role (`postgres`, `critter_reader`), or both. Each refusal must start `Refused:`, name what it saw, and end `Nothing was written.`
+- G5 The pre-connect check passes when `DATABASE_URL` isn't in the env it's given. That's the case where `connect()` would load `.env.local`, which is live.
+- G6 It passes a `--target` that isn't exactly `phaser_june_dev`: missing, `phaser_june`, a trailing space, upper case.
+- G7 A message includes the URL or its password. Test with a URL that holds a password.
+
+**N · names** (`tests/clueGame/birdNames.test.ts`; D11)
+- N1 An order or family on the list has no plain name, so clues fall back to the Latin; or a family's name doesn't start with "the " or "which ".
+- N2 `GLOSSARY` lacks `Aves` or a list order or family, or a definition doesn't end in ".".
+- N3 `profileClues` for a synthetic bird doesn't give "It belongs to the <plain> (order X)." and "Its family is X, <plain>." (for example, a lowercased proper noun).
+- N4 `taxonomyLine` doesn't give "Bird · <Plain order> · <Family> family".
+- N5 A new glossary pattern matches any of the 78's clue or fact text (`contentPool`).
+- The 78's own output staying unchanged is the bot check's job.
+
+**S · signs** (`tests/clueGame/birdSigns.test.ts`, plus A1 in `signs.test.ts`; D12). These IDs are D12's test names, not step numbers.
+- S1 A1's active count isn't 202 + n, or `signTableProblems` flags a new entry: a missing field; a witness equal to the label or untrimmed; a `null` witness without a comment.
+- S2 A sign the list gives a bird, new or reused, gets a `signProblems` or `witnessNameProblems` complaint on a synthetic profile of that bird (its name, Latin name, order, family, Aves, feathers, eggs, anchor countries). For example, a witness that says "bird", uses a D11 noun, or names a place.
+- S3 A feather sign on a fur-covered mammal isn't flagged.
+- S4 A new `implies` edge doesn't close through `heldSigns`.
+- S5 (only if a bill sign is added) It implies a covering or a class, so it's flagged on a turtle or the platypus.
+
+## Risks
+
+- **Oceania** has only 3 anchors (`AUS`, `PNG`, `IDP`) and thin New Guinea accounts, so P1 may find fewer than 8 survivors. Widen the shortlist first. If it's still short, drop alternates before picks and record it under **Decisions**. Never relax D6.
+- **Country lists:** IUCN Wayback captures of bird pages may be sparse, and BirdLife's static text may lack the country table and taxonomy ("not reachable" on that route). D6 and D10's fallbacks then apply (a quoted account; AVONET's taxonomy marked "check at profiling"), and more birds get swapped.
+- **AVONET's data terms** may be unclear. `size` then comes from accounts only, and birds near a band edge lose it more often. Choosing birds is unaffected.
+- **S4 run 2:** a wrong pre-connect check would let `connect()` load `.env.local` (live, as `postgres`). Guards: G5 and G6 are written first, run 1 goes first, and `refusal()` is the transaction's first statement, so nothing would be written.
+- **Real files may hold values the tests didn't foresee.** S3 reads the distinct values first. A duplicate crosswalk pair stops the load: inspect it, record it under **Decisions**, and never dedupe silently.
+- **Handoff numbers:** another mission may take H28 first, so S15 re-reads the file.
+- **Disk:** 1.3 GB free, and an E2E run needs 1 GB. Keep text extracts only and delete intermediates.
+- **Session size:** P1 and P2 are the heaviest steps. A session that runs long splits its continent into new checklist items (the mission rule).
 
 ## Code review (Astra)
 
@@ -546,5 +917,6 @@ Declined: Astra 3 (freshness note): informational, no design change.
 - 2026-12-06 08:55 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (eBird ORDER/EXTINCT; AVONET mass provenance + workbook licence; per-pick residence evidence; validate sets with `pickSuspectSet`; reload only the 4 owned tables, no `DROP SCHEMA CASCADE`), 3 should-consider. Plan-only change.
 - 2026-12-06 08:18 UTC · Gemini review: APPROVE_WITH_CHANGES, 4 MUST-FIX (shared-country coverage so picks enter continent rounds; no no-sandbox Chromium on BirdLife pages; AVONET attribution vs trait-citation pipeline; sign reuse must check witness/implies, not meaning only), 5 should-consider. Plan-only change.
 - 2026-12-06 08:30 UTC · Revision: `architect` resolved all 12 MUST-FIX (eBird ORDER/EXTINCT; AVONET measured mass + data licence, no trait citation; residence per pick; dealer check replaces 6×6 matrix; scoped 4-table reload, exported-env guard, refusal on dev; anchor-country rule; BirdLife curl only; sign reuse checks witness/rules), Fable MISSED, most should-consider; 5 Decisions. Plan-only change.
+- 2026-12-06 08:44 UTC · Steps: `planner` wrote S1–S22 (downloads+licences, loader tests-first, ref load on dev, pool SQL, research tools, per-continent shortlists+sets with dealer check, H28/H29 at S15, names, signs, route trials, source docs, tracer+size-band, candidates doc, scope check), Verification, Failure modes, Risks. Plan-only change.
 
 ## Summary
