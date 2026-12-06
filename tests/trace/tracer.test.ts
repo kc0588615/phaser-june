@@ -43,6 +43,9 @@
 // I2. A page with no red box in its inset is guessed from anyway instead of refused; or `center` doesn't override
 //     the inset (a box drawn elsewhere must not matter when `center` is given).
 // I3 (= G1). T1 fails without `center`: G1 runs from the inset alone.
+// I4 (S12a). The bar is read at the centre's latitude instead of the equator's (Esri draws it at EPSG:3857 scale):
+//     T1's scene at 45° N, its bar drawn the Esri way, gets a scale guess 1/cos 45° = 41 % off, outside the ±25 %
+//     search, and refuses; or it places with barRatio more than 1 % from 1.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkTemplate } from '../../scripts/trace/template';
@@ -405,24 +408,31 @@ function sumMoments(rings: [number, number][][], sign: number[]): { a: number; c
   return { a: m.a, cx: m.mx / m.a, cy: m.my / m.a };
 }
 
-/** T1's scene: the default one moved to 30° S (Mercator and equirectangular differ by 15 % there), shifted 0.3/−0.2 px. */
+const moved = (dlat: number) => (p: LonLat): LonLat => [p[0], p[1] + dlat];
+
+/** The default scene moved `dlat` degrees north (+) or south (−), shifted 0.3/−0.2 px. */
+function movedMap(dlat: number): SynthMap {
+  const move = moved(dlat);
+  const moveRing = (r: LonLatRing): LonLatRing => r.map(move);
+  return synthMap({
+    center: move(CENTER),
+    offset: [0.3, -0.2],
+    land: [moveRing(ISLAND)],
+    borders: [BORDER.map(move)],
+    classes: defaultClasses().map((c) => ({ ...c, shape: c.shape.map(moveRing) })),
+    labels: [{ at: move([143.2, -4.9]), chars: 8 }, { at: move([149, -3]), chars: 10 }],
+  });
+}
+
+/** T1's scene: the default one moved to 30° S (Mercator and equirectangular differ by 15 % there). */
 const T1_DLAT = -24;
-const south = (p: LonLat): LonLat => [p[0], p[1] + T1_DLAT];
-const southRing = (r: LonLatRing): LonLatRing => r.map(south);
-const T1_RESIDENT = RESIDENT_SHAPE.map(southRing);
+const south = moved(T1_DLAT);
+const T1_RESIDENT = RESIDENT_SHAPE.map((r) => r.map(south));
 
 let t1: { m: SynthMap; result: TraceResult } | undefined;
 function placedT1(): { m: SynthMap; result: TraceResult } {
   if (!t1) {
-    const classes = defaultClasses().map((c) => ({ ...c, shape: c.shape.map(southRing) }));
-    const m = synthMap({
-      center: south(CENTER),
-      offset: [0.3, -0.2],
-      land: [southRing(ISLAND)],
-      borders: [BORDER.map(south)],
-      classes,
-      labels: [{ at: south([143.2, -4.9]), chars: 8 }, { at: south([149, -3]), chars: 10 }],
-    });
+    const m = movedMap(T1_DLAT);
     // No `center`: the first guess comes from the inset's red box (I3).
     t1 = { m, result: traceMap(m.page, m.sidecar, m.reference) };
   }
@@ -551,4 +561,12 @@ test('I2 no red box in the inset refuses; `center` overrides the inset', () => {
   refuses(() => firstGuess(page, frame, m.sidecar.scaleBarKm, undefined), /^georef: no inset box/, 'no box');
   const guess = firstGuess(page, frame, m.sidecar.scaleBarKm, CENTER);
   assert.deepEqual(guess.center, CENTER, 'center is used as given');
+});
+
+test('I4 (S12a) the scale bar is true at the equator: T1’s scene at 45° N places from the inset alone', () => {
+  const m = movedMap(51);
+  const result = traceMap(m.page, m.sidecar, m.reference);
+  assertPlaced(result.fit, m.fit, '45° N');
+  const ratio = Number(result.report.barRatio);
+  assert.ok(Math.abs(ratio - 1) <= 0.01, `barRatio ${ratio}`);
 });

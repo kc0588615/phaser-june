@@ -79,7 +79,7 @@ export interface Guess {
   from: 'inset' | 'center';
   /** The frame centre's lon/lat. */
   center: LonLat;
-  /** Scale from the scale bar, at the centre's latitude (px per Mercator metre). */
+  /** Scale from the scale bar (px per Mercator metre). */
   s: number;
   /** How far (px) the true centre may be from the guess. */
   uncertaintyPx: number;
@@ -87,13 +87,15 @@ export interface Guess {
 }
 
 /**
- * Scale from the scale bar (`scaleBarKm` at the guess's latitude); centre from `center` when given, else from the
- * centre of the inset's red box (page) through INSET_MERCATOR. No box refuses.
+ * Scale from the scale bar, which Esri draws at EPSG:3857 scale: `scaleBarKm` is true at the equator, whatever the
+ * frame's latitude (S12a; the Ili Pika at 43.7° N gives 0.982× this, and 1.36× the bar read at its own latitude).
+ * Centre from `center` when given, else from the centre of the inset's red box (page) through INSET_MERCATOR. No box
+ * refuses.
  */
 export function firstGuess(page: Rgb, frame: Rgb, scaleBarKm: number, center: LonLat | undefined): Guess {
   const barPx = scaleBarLength(frame);
-  const scaleAt = (lat: number) => (barPx * Math.cos((lat * Math.PI) / 180)) / (scaleBarKm * 1000);
-  if (center) return { from: 'center', center, s: scaleAt(center[1]), uncertaintyPx: CENTER_UNCERTAINTY_PX, barPx };
+  const s = barPx / (scaleBarKm * 1000);
+  if (center) return { from: 'center', center, s, uncertaintyPx: CENTER_UNCERTAINTY_PX, barPx };
   const box = insetBox(page);
   if (!box) throw new TraceRefusal('georef: no inset box (pass --center lon,lat)');
   const { a, b, c } = INSET_MERCATOR;
@@ -101,7 +103,6 @@ export function firstGuess(page: Rgb, frame: Rgb, scaleBarKm: number, center: Lo
   const u = (box.x0 + box.x1 + 1) / 2 - INSET.x;
   const v = (box.y0 + box.y1 + 1) / 2 - INSET.y;
   const guessed = fromMercator((u - a) / b, (c - v) / b);
-  const s = scaleAt(guessed[1]);
   // Frame px per inset px is s / b.
   return { from: 'inset', center: guessed, s, uncertaintyPx: (INSET_UNCERTAINTY * s) / b, barPx };
 }
