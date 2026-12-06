@@ -1,6 +1,6 @@
 // RFC 4180 CSV reader for the bird reference files (plan 2026-12-06-cc-birds-list, D2).
 // Strips a leading BOM; quoted fields may hold commas, doubled quotes and newlines; rows end at CRLF or LF; empty
-// fields are kept; a final newline adds no row. Throws, naming the row and column, on an unterminated or stray quote.
+// fields are kept, even a trailing one at end of file; a final newline adds no row. Throws, naming the row and column, on an unterminated or stray quote.
 export function parseCsv(text: string, name = 'csv'): string[][] {
   const rows: string[][] = [];
   const src = text.startsWith('﻿') ? text.slice(1) : text;
@@ -41,7 +41,7 @@ export function parseCsv(text: string, name = 'csv'): string[][] {
     row.push(field);
     if (src[i] === ',') {
       i++;
-      if (i === src.length) row.push(''); // "a," at end of file: the last field is empty
+      if (i === src.length) rows.push([...row, '']); // "a," at end of file: the last field is empty, the row ends
     } else {
       i += src[i] === '\n' ? 1 : src.startsWith('\r\n', i) ? 2 : 0;
       rows.push(row);

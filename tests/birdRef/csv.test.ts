@@ -10,6 +10,7 @@
 // C7. A final newline adds an empty row, or a file without one loses its last row.
 // C8. An unterminated quote at the end of the file is accepted.
 // C9. A stray quote (ab"c, or "a"b) is accepted.
+// C10. A last record ending in a comma, with no final newline, is dropped (Astra code review MF1).
 // Each throw names the row and column.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,6 +56,11 @@ test('C8 an unterminated quote throws, naming row and column', () => {
 test('C9 a stray quote throws, naming row and column', () => {
   assert.throws(() => parseCsv('h1,h2\nx,ab"c\n'), /row 2, column 2.*stray quote/);
   assert.throws(() => parseCsv('"a"b,c\n'), /row 1, column 1.*stray quote/);
+});
+
+test('C10 a last record ending in a comma without a final newline is kept', () => {
+  assert.deepEqual(parseCsv('a,b\nc,'), [['a', 'b'], ['c', '']]);
+  assert.deepEqual(parseCsv('a,'), [['a', '']]);
 });
 
 test('errors carry the file name when given', () => {
