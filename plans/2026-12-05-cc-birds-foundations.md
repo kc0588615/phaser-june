@@ -997,7 +997,47 @@ SHOULD-CONSIDER:
     - Every `npm run trace -- …` line matches the CLI's usage text.
   - Checks: base.
 
-- [x] S15 · **Final verification.** Run `## Verification` in full and save its artifacts. Fix steps from the Astra code review go above this item. If any are added after S15 has run, uncheck S15 so it runs last again; its artifacts replace the earlier ones.
+- [ ] S16 · **Code review fix 1: the one-source trigger refuses snapshot isolation.** Under `REPEATABLE READ`/`SERIALIZABLE`, a writer that waited on the advisory lock still reads its old snapshot, so both tables can commit one `id_no` (Astra MUST-FIX 1).
+  - Files: `range_id_in_one_table()` in `db/proposals/06-traced-ranges.sql` and `db/schema.sql` (same text): after the lock, `RAISE EXCEPTION` unless `current_setting('transaction_isolation') = 'read committed'`, naming the reason. `tests/db/range-traced.sql` or `range-traced-race.sh`: a writer in `REPEATABLE READ` is refused (written first; fails on the current function). Apply the new function on dev with `CREATE OR REPLACE FUNCTION` under `G` (owner `critter_dev`, `REVOKE … FROM PUBLIC` kept). `docs/DATABASE_SCHEMA.md` and `SHAPEFILE_BEST_PRACTICES.md`: one line each where the trigger is described.
+  - Verify: both DB tests exit 0 on dev; the proposal's function text equals `db/schema.sql`'s (`diff` of the two blocks); `has_function_privilege('public', …)` still false on dev.
+  - Checks: base.
+
+- [ ] S17 · **Code review fix 2: the loader locks the id before its DELETE.** Two loads of a new id both delete 0 rows before the trigger's lock, then both insert (Astra MUST-FIX 2).
+  - Files: `scripts/trace-range.ts` `load`: `SELECT pg_advisory_xact_lock($1::bigint)` with `idNo` right after the db/role check, before `DELETE` (the trigger's key, so reentrant). Comment why.
+  - Verify: under `G`, two `npm run trace -- load <cassowary geojson> --target phaser_june_dev` at once (background `&`, `wait`): both exit 0, then `range_traced` holds exactly the file's rows for that id (count and `legend`s); then delete the Cassowary rows again (D12) and check `range_traced` is 0 rows. Save to `$A/s17-load-race.txt`.
+  - Checks: base.
+
+- [ ] S18 · **Code review fix 3: the rollback locks `range_traced` before its empty check** (Astra MUST-FIX 3).
+  - Files: `db/proposals/06-traced-ranges.sql` rollback comment: `LOCK TABLE range_traced IN ACCESS EXCLUSIVE MODE;` before `traced_empty`.
+  - Verify: run the rollback's first four lines (to the check) on dev under `G` in a transaction ending `ROLLBACK`; it exits 0. Save to `$A/s18-rollback-lock.txt`.
+  - Checks: base.
+
+- [ ] S19 · **Code review fix 4: `content -- build` checks traced ranges whenever `range_traced` exists,** not only when a profile credits one, so a bird that forgot its credit can't publish as `iucn_range` (Astra MUST-FIX 4).
+  - Files: `scripts/content.ts:181`: run `assertTracedRangesTrue` when `to_regclass('public.range_traced')` is not null or a profile credits a trace (a credit with no table still fails loud). Update the comment.
+  - Verify: under `G`, `npm run content -- build` on dev exits 0 (nothing traced loaded). Then load the Cassowary on dev, set one profile's `iucnId` to 22678111 in the working tree only, and run `build`: it refuses with "doesn't credit them" and writes nothing (`species` count unchanged); `git checkout` the profile, delete the Cassowary rows, `range_traced` 0 rows. Save to `$A/s19-build-check.txt`.
+  - Checks: base, bot check.
+
+- [ ] S20 · **Code review fix 5: the coarse search refuses before it allocates too much.** A tiny-range map (e.g. 100 px = 1 km bar, inset guess) makes `uncertaintyPx` thousands of px and the score arrays ~1.8 GB (Astra MUST-FIX 5).
+  - Files: `scripts/trace/georef.ts` `coarseSearch`: if `total` exceeds a named cap (set it well above the five real maps' totals, logged in Decisions), `throw new TraceRefusal('search', …)` with the total in its metrics. Test first in `tests/trace/tracer.test.ts`: a guess with a huge `uncertaintyPx` refuses with reason `search` (fails on current code by allocation or by placing).
+  - Verify: the five MAPS trace or refuse exactly as `$A/accuracy.md` says (same reasons, km² within 1), under `G`, outputs to a scratch folder; record each map's `total` and the cap.
+  - Checks: base, with the test time logged.
+
+- [ ] S21 · **Code review fix 6: `trace` clears the map's old outputs first,** so a refused retry can't leave a loadable `.geojson` (Astra MUST-FIX 6).
+  - Files: `scripts/trace-range.ts` `trace`: before tracing, `rm(..., { force: true })` `${base}.geojson`, `.overlay.jpg`, `.report.txt`, `.refused.txt` in `out`.
+  - Verify: under `G`, trace the Cassowary into a scratch folder (`.geojson` written), then again into the same folder with `--center 0,0` so it refuses: the folder then holds `.refused.txt` and no `.geojson`. Save the listings to `$A/s21-refusal-clears.txt`.
+  - Checks: base.
+
+- [ ] S22 · **Code review fix 7: `measure`'s verdict reads every country,** not only those ≥ 1 km² (the cutoff is for the printed table only) (Astra MUST-FIX 7).
+  - Files: `scripts/trace-range.ts` `measure`: compute `wrong` and `allBorderline` over all `m.countries`; keep the ≥ 1 km² filter for `table` lines.
+  - Verify: re-run `measure` on the three passing accuracy traces (`$A/accuracy/`) under `G`: verdicts, IoU and `wrong` unchanged from `$A/accuracy.md` (or the table updated with the reason).
+  - Checks: base.
+
+- [ ] S23 · **Code review fix 8: the 78's credit tests skip traced profiles,** so the first credited bird doesn't fail CI (Astra MUST-FIX 8).
+  - Files: `tests/clueGame/rangeCredit.test.ts` F7a/F7b: filter `profiles` to those without `sources[TRACED_RANGE_KEY]` (and keep asserting there are 78 of them today).
+  - Verify: `npm test` passes; a scratch run with one profile switched to `traced()` in memory still passes F7a/F7b (not committed).
+  - Checks: base.
+
+- [ ] S15 · **Final verification.** Run `## Verification` in full and save its artifacts. Fix steps from the Astra code review go above this item. If any are added after S15 has run, uncheck S15 so it runs last again; its artifacts replace the earlier ones.
 
 **Sequencing notes.**
 - **Order:**
@@ -1147,6 +1187,25 @@ The tests are written before their code, in the step named. These are the ways e
 
 ## Code review (Astra)
 
+VERDICT: REJECT
+
+MUST-FIX:
+
+1. `db/proposals/06-traced-ranges.sql:86` — Under `REPEATABLE READ`, a waiting writer retains its earlier snapshot after acquiring the advisory lock. Both tables can commit the same `id_no`. The race test rolls both writers back and misses this case.
+2. `scripts/trace-range.ts:265` — Concurrent loads for a new ID can both delete zero rows before either takes the insert trigger’s lock. If their legend classes differ, both assessments commit as one range. Lock the ID before `DELETE`.
+3. `db/proposals/06-traced-ranges.sql:360` — The rollback checks that `range_traced` is empty before locking it. A loader can commit a trace between that check and `DROP TABLE`, losing the trace.
+4. `scripts/content.ts:181` — If the first traced bird omits its credit marker, `build` skips the database check and publishes its range as `iucn_range`. Once the traced table exists, validate every build against it.
+5. `scripts/trace/georef.ts:437` — A 100-pixel, 1-km scale bar allocates roughly 1.8 GB for two search arrays before checking reference support. A small-range map can exhaust memory instead of producing a refusal.
+6. `scripts/trace-range.ts:232` — A refused retry leaves the previous loadable GeoJSON at the documented output path. Publish results per run so a rejected map cannot be mistaken for an accepted trace.
+7. `scripts/trace-range.ts:374` — The 1 km² display cutoff also filters the accuracy verdict. For a 5 km² range, a missed 0.6 km² overlap exceeds twice the country threshold, yet `wrong` can report `none`.
+8. `tests/clueGame/rangeCredit.test.ts:34` — The tests require every profile on disk to have shapefile attribution and null journal credit. The first correctly credited traced bird will fail CI. Scope the legacy assertions to shapefile-backed profiles.
+9. `plans/2026-12-05-cc-birds-foundations.md:1206` — The required Summary is empty. Include the accuracy table, country-clue verdict, handoff and the geometry exception. The final comparison found eight species ranges and all five place outlines failed `ST_Equals`, despite Goal 4 requiring equality.
+
+SHOULD-CONSIDER:
+
+- `scripts/trace-range.ts:90` — Validate the serialized GeoJSON. Six-decimal rounding happens after `ST_IsValid` and can collapse narrow rings.
+- Review scope was local `origin/main` (`38c67a63`) through `agent/cc-birds-foundations` (`c72f3759`). Remote freshness was unverified.
+
 
 ## Release
 
@@ -1176,6 +1235,7 @@ The tests are written before their code, in the step named. These are the ways e
 - **S12a (2026-12-06):** `firstGuess` takes s = barPx / (scaleBarKm · 1000) (EPSG:3857, true at the equator), for `--center` and inset guesses alike; `barRatio` is against it with no other change (no threshold moved). The synthetic generator draws its bar the same way. New test I4 (T1's scene moved to 45° N, inset guess): on the old code it refused on `bar` alone (barRatio 1.41; ICP had still found the right scale, so the plan's "outside the ±25 % search" showed as the bar check), now places. Re-run: Cassowary fit moved 0.05 px, 395,021 km² (was 395,024); Klipspringer/Pangolin/Echidna metrics within a few km², same countries and verdicts; Tamandua still refused (inlier fraction 0.399). **Ili Pika stays refused, as the inland limit:** the guess is now right (s 0.0045, barRatio 1), but its frame (82.4–86.4° E, 42.1–45.0° N) holds 0 km of Natural Earth boundary, so no basin has 400 points. Recorded in `accuracy.md`; no `--center` or reference change can place a frame with nothing to fit.
 - **S13 (2026-12-06):** ERD layout: zone 2 gains a third column (canvas 960 → 1236 wide); `range_polygons` sits beside `iucn`, the two materialized views move under it, `range_traced` takes their old slot under `iucn`. Links: the `.mmd` adds 3 (species..range_traced, iucn..range_polygons, range_traced..range_polygons, each `|o..||` / `|o..o{`), so 11 in all (4 FK, 7 logical); species..range_polygons isn't drawn (it follows from the two), nor is the iucn/range_traced disjointness (a trigger, noted in boxes and comments). Plain views get a dotted border and a legend entry. The four renders were edited by one script (`$A/erd_edit.py`, clones each file's own elements so dark keeps its colours). The HTML-equals-SVG check normalises what `export_svg.py` adds or rewrites (root id, `<defs><style>`, `rgba()` → hex + opacity); with that rule HEAD's files were already equal, so the rule is the export's, not a fudge. Practice SQL 04: same 109 rows as `origin/main`'s, but not byte-identical: a pct tie (Aardvark 0.8/0.8) has no ORDER BY tiebreak, so it's compared sorted; 06 byte-identical. 04 takes ~340 s on dev (its comment said ~20 s; fixed). Doc facts for the new objects come from dev's schema check (`$A/schema-check-dev-s13.txt`); dev now has 4 `critter_reader` grant lines (proposal 06's), recorded under Dev copy.
 - **S14 (2026-12-06):** Two small deviations from Goal 6's steps. (1) The overlap query moved from step 2 to step 3, after the dev load: it now reads `range_polygons`, so it sees a trace only once loaded. (2) The traces' home is fixed as `/srv/critter-ai/agent-state/data/birds/traces/` (beside `iucn-maps/`), so the live-load handoff always names one folder; the owner copies files with `critter-ai@170.9.239.99`, as in H26. The inputs check gains a `range_traced` line (`md5(t::text)`), run again after the owner's live load: dev and live load one file, so their rows are byte-equal. The after-step-8 queries read `range_polygons` (leftover ranges show `traced` instead of `sci_name`, which the view lacks). New docs only mention `iucn`'s direct readers that remain: `iucn -- import`, the trigger, `measure`, step 2b. Overlap on 15485 gives the same 26 rows as `origin/main`'s `iucn` version (dev `range_traced` empty).
+- **Astra code review (2026-12-06):** REJECT, 9 MUST-FIX. Accepted 1–8 as S16–S23 (each checked in the code: RR snapshot is real for plpgsql under `REPEATABLE READ`; the loader's DELETE precedes the trigger's lock; the rollback checks before locking; `build` skips the traced check without a credit; inset guess makes `uncertaintyPx` = s/b, so a 1 km bar gives ~6,700 px reach and ~145 M cells; refusal leaves the old `.geojson`; the 1 km² filter also feeds `wrong`; F7a/F7b assert over every profile on disk). **Rejected 9** (Summary empty): the Summary is the last unit, after the review and its fixes, by the mission rules; it will carry the accuracy table, the `country:` verdict, H27 and the views' redraw exception (Decisions S10: 8 ranges + 5 outlines not `ST_Equals`, pre-existing on `origin/main`, every scalar equal). SHOULD-CONSIDER (GeoJSON 6-decimal rounding after `ST_IsValid`) goes to the Summary for the owner: 6 decimals ≈ 0.1 m, far below the half-pixel simplify (≥ ~1 km), so no step. Review scope: `origin/main` 38c67a63 (fresh: `git fetch` this session showed the same) to c72f3759.
 
 ## Log
 
@@ -1202,5 +1262,6 @@ The tests are written before their code, in the step named. These are the ways e
 - 2026-12-06 04:50 UTC · S13: `DATABASE_SCHEMA.md` (proposal 06 objects: `range_traced`, `range_polygons`, the one-source trigger; views' Reads, Relationships, functions, Roles and grants 11 → 13, Dev copy, Diagrams; each live: pending H27), `DATABASE_ACCESS.md` (trace route row, reader's new relations), ERD `.mmd` + 2 HTML + 2 SVG hand-edited, practice SQL 04/06 on `range_polygons`. Checks (`$A/analysis-check.txt`): 04 same 109 rows as origin/main's (sorted; tie order only), 06 byte-identical 78 rows, all in READ ONLY on dev; schema check lists every new object; both SVGs parse, HTML inline SVG = SVG (export rules), Mermaid 12.2.0 parses 13 entities / 129 columns / 11 relationships. Typecheck, lint exit 0; `npm test` 247/247 in 65 s wall.
 - 2026-12-06 04:51 UTC · S14: `SHAPEFILE_BEST_PRACTICES.md` section "Bird ranges, traced from Red List maps" (owner download + scp, legend, sidecar, trace, overlay, dev load, profile, owner's live load before build; S12 verdict for `country:` clues; migrants refused; map-vs-page countries for cc-birds-list), trigger in import/`iucn` notes, traced→IUCN replacement, checks on `range_polygons`, inputs check + `range_traced`, audit query, each live: pending H27; `AGENTS.md` trace commands; `CONTEXT.md` "Traced range". Doc SQL run read-only on dev (`$A/doc-queries.txt`): overlap 15485 26 rows (= origin/main's), audit 0, inputs 207 iucn + 0 traced, after-step-8 0/0; usage lines match CLI. Typecheck, lint exit 0; `npm test` 247/247 in 62 s wall.
 - 2026-12-06 05:20 UTC · S15: Verification 1–12 all pass. E2E 1566/1566 (`$A/e2e-final/`, `final-e2e.txt`); bot `cmp` = baseline; typecheck, lint exit 0; `npm test` 247/247 in 64 s; `content -- check` 78 playable, 0/0; `content -- ranges` rewrote no profile; views 78/5 equal (68 identical, 2 ST_Equals, 8 + 5 redrawn, as Decisions S10), `before-*.csv` deleted; DB tests both exit 0; dev `range_traced` 0, no shared id_no, grants t|t; Cassowary smoke same fit and 395,021 km²; scope: 53 files, all listed except `FactsWithSources.tsx` (`CitationText` export, Decisions S8), no png/jpg/geojson; artifacts complete, `du -sh $A` 34M; cost 22 sessions, 321 min, list $70.47 (opus $64.74, fable $5.73).
+- 2026-12-06 05:17 UTC · Astra code review: REJECT, 9 MUST-FIX; 1–8 accepted as fix steps S16–S23 (S15 unchecked, moved last), 9 rejected (Summary is the last unit); see Decisions. Plan-only; no checks needed.
 
 ## Summary
