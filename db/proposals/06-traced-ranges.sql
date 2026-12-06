@@ -1,3 +1,4 @@
+-- Applied: phaser_june_dev 2026-12-06T03:38:36Z as critter_dev (no dump: dev copy; 1m59.8s, readers blocked ~0.31 s; post-checks passed). phaser_june: live: pending H27.
 -- Proposal 06 (cc-birds-foundations, Goals 4-5; plans/2026-12-05-cc-birds-foundations.md; docs/DATABASE_SCHEMA.md).
 --
 -- Storage for ranges traced from IUCN Red List distribution-map PNGs (npm run trace), for species IUCN publishes no
@@ -8,9 +9,10 @@
 --   - range_polygons, a plain view, iucn UNION ALL range_traced with iucn's column names and types, which RANGES_SQL
 --     (scripts/content.ts) and both materialized views read instead of iucn.
 -- clue_match_ranges and clue_match_places are rebuilt to read range_polygons: built beside the old ones as *_next,
--- compared with them inside this transaction (every scalar a player sees, and every shape), then swapped in under the
--- old names and indexes, and the grant block re-run. No profile credits a trace yet, so the views come out identical:
--- if any row differs, the DO block stops the run, naming the row, and nothing changes.
+-- compared with them inside this transaction, then swapped in under the old names and indexes, and the grant block
+-- re-run. The comparison proves the views' inputs unchanged (the same definitions apart from range_polygons, which
+-- holds exactly iucn's rows) and every scalar a player sees equal; if not, the DO block stops the run, naming the row,
+-- and nothing changes. Shapes may come out redrawn, as any refresh can redraw them (see the DO block).
 --
 -- Every run names its target; a missing or different name, or the wrong role, stops before any change (scripts/db
 -- defaults to live). The dev copy first, as critter_dev, its owner. Load its settings so that a failed load stops,
@@ -220,24 +222,48 @@ JOIN place_species ps USING (key)
 JOIN largest l USING (key);
 CREATE UNIQUE INDEX clue_match_places_next_key ON clue_match_places_next (key);
 
--- Compare old and new. Every scalar a player sees must be equal. Shapes are compared as text first; only a row whose
--- text differs goes to ST_Equals, on ST_MakeValid of both sides (geojson is rounded to 0.1 degrees, and ST_Equals
--- throws on invalid input). svg_path has no parser, so it must be text-identical wherever geojson is; a row whose
--- geojson is only ST_Equals is listed in the NOTICE. Any other difference stops the run, naming the row.
+-- Compare old and new. Neither view redraws its shapes reproducibly: their parts reach ST_Collect in no set order, and
+-- ST_SimplifyPreserveTopology's result depends on that order, so two builds of the same SQL can differ in geojson,
+-- svg_path and outline (measured on dev 2026-12-06: 7 of 78 ranges, up to 0.23 degrees apart, and all 5 outlines).
+-- So the proof is in the inputs, which this change is all about:
+--   1. each new view's definition is the old one's with its one `JOIN iucn i` read as `JOIN range_polygons i`;
+--   2. range_polygons holds exactly iucn's rows (id_no, presence, geometry; range_traced is empty);
+--   3. every scalar a player sees is equal, row for row (these don't depend on part order).
+-- Shapes are then counted as identical text, ST_Equals (on ST_MakeValid of both sides; geojson is rounded to 0.1
+-- degrees, and ST_Equals throws on invalid input; svg_path has no parser, so it isn't compared there) or redrawn,
+-- with the largest Hausdorff distance, in the NOTICEs. Any other difference stops the run, naming the row.
 DO $$
 DECLARE
   r record;
   identical integer := 0;
-  equal_ids integer[] := '{}';
-  equal_keys text[] := '{}';
+  redrawn_ids integer[] := '{}';
+  redrawn_keys text[] := '{}';
+  equal integer := 0;
+  far float8 := 0;
 BEGIN
+  IF (SELECT count(*) FROM regexp_matches(pg_get_viewdef('clue_match_ranges'), 'JOIN iucn i ', 'g')) <> 1
+     OR replace(pg_get_viewdef('clue_match_ranges'), 'JOIN iucn i ', 'JOIN range_polygons i ') <> pg_get_viewdef('clue_match_ranges_next') THEN
+    RAISE EXCEPTION 'Stopped, nothing changed: clue_match_ranges_next is not clue_match_ranges reading range_polygons';
+  END IF;
+  IF (SELECT count(*) FROM regexp_matches(pg_get_viewdef('clue_match_places'), 'JOIN iucn i ', 'g')) <> 1
+     OR replace(pg_get_viewdef('clue_match_places'), 'JOIN iucn i ', 'JOIN range_polygons i ') <> pg_get_viewdef('clue_match_places_next') THEN
+    RAISE EXCEPTION 'Stopped, nothing changed: clue_match_places_next is not clue_match_places reading range_polygons';
+  END IF;
+  IF EXISTS (SELECT id_no, presence, ST_AsEWKB(wkb_geometry) FROM range_polygons
+             EXCEPT ALL SELECT id_no, presence, ST_AsEWKB(wkb_geometry) FROM iucn)
+     OR EXISTS (SELECT id_no, presence, ST_AsEWKB(wkb_geometry) FROM iucn
+                EXCEPT ALL SELECT id_no, presence, ST_AsEWKB(wkb_geometry) FROM range_polygons) THEN
+    RAISE EXCEPTION 'Stopped, nothing changed: range_polygons does not hold exactly iucn''s rows';
+  END IF;
+  RAISE NOTICE 'inputs: both definitions match apart from range_polygons, which holds exactly iucn''s rows';
+
   FOR r IN
     SELECT coalesce(o.species_id, n.species_id) AS id,
            o.species_id IS NULL OR n.species_id IS NULL AS one_side,
            (o.lon, o.lat, o.area_km2) IS NOT DISTINCT FROM (n.lon, n.lat, n.area_km2) AS same_scalars,
            o.geojson IS NOT DISTINCT FROM n.geojson AS same_geojson,
            o.svg_path IS NOT DISTINCT FROM n.svg_path AS same_svg,
-           o.geojson AS old_geojson, n.geojson AS new_geojson
+           ST_MakeValid(ST_GeomFromGeoJSON(o.geojson)) AS old_shape, ST_MakeValid(ST_GeomFromGeoJSON(n.geojson)) AS new_shape
     FROM clue_match_ranges o FULL JOIN clue_match_ranges_next n ON n.species_id = o.species_id
     ORDER BY 1
   LOOP
@@ -245,27 +271,28 @@ BEGIN
       RAISE EXCEPTION 'Stopped, nothing changed: clue_match_ranges species_id % is in only one of the old and new views', r.id;
     ELSIF NOT r.same_scalars THEN
       RAISE EXCEPTION 'Stopped, nothing changed: clue_match_ranges species_id % has a different lon, lat or area_km2', r.id;
-    ELSIF r.same_geojson THEN
-      IF NOT r.same_svg THEN
-        RAISE EXCEPTION 'Stopped, nothing changed: clue_match_ranges species_id % has the same geojson but a different svg_path', r.id;
-      END IF;
+    ELSIF r.same_geojson AND r.same_svg THEN
       identical := identical + 1;
-    ELSIF ST_Equals(ST_MakeValid(ST_GeomFromGeoJSON(r.old_geojson)), ST_MakeValid(ST_GeomFromGeoJSON(r.new_geojson))) THEN
-      equal_ids := equal_ids || r.id;
+    ELSIF ST_Equals(r.old_shape, r.new_shape) THEN
+      equal := equal + 1;
     ELSE
-      RAISE EXCEPTION 'Stopped, nothing changed: clue_match_ranges species_id % has a different shape (geojson not ST_Equals)', r.id;
+      redrawn_ids := redrawn_ids || r.id;
+      far := greatest(far, ST_HausdorffDistance(r.old_shape, r.new_shape));
     END IF;
   END LOOP;
-  RAISE NOTICE 'clue_match_ranges: % rows identical, % ST_Equals only (svg_path not compared): %', identical, cardinality(equal_ids), equal_ids;
+  RAISE NOTICE 'clue_match_ranges: % rows identical, % ST_Equals (svg_path not compared), % redrawn (scalars equal; at most % degrees apart): %',
+    identical, equal, cardinality(redrawn_ids), round(far::numeric, 3), redrawn_ids;
 
   identical := 0;
+  equal := 0;
+  far := 0;
   FOR r IN
     SELECT coalesce(o.key, n.key) AS id,
            o.key IS NULL OR n.key IS NULL AS one_side,
            (o.kind, o.name, o.grp, o.species_ids, o.west, o.south, o.east, o.north, o.lon, o.lat)
              IS NOT DISTINCT FROM (n.kind, n.name, n.grp, n.species_ids, n.west, n.south, n.east, n.north, n.lon, n.lat) AS same_scalars,
            o.outline::text IS NOT DISTINCT FROM n.outline::text AS same_outline,
-           o.outline AS old_outline, n.outline AS new_outline
+           ST_MakeValid(o.outline) AS old_shape, ST_MakeValid(n.outline) AS new_shape
     FROM clue_match_places o FULL JOIN clue_match_places_next n ON n.key = o.key
     ORDER BY 1
   LOOP
@@ -275,13 +302,15 @@ BEGIN
       RAISE EXCEPTION 'Stopped, nothing changed: clue_match_places key % has a different kind, name, grp, species_ids, bbox or centre', r.id;
     ELSIF r.same_outline THEN
       identical := identical + 1;
-    ELSIF ST_Equals(ST_MakeValid(r.old_outline), ST_MakeValid(r.new_outline)) THEN
-      equal_keys := equal_keys || r.id;
+    ELSIF ST_Equals(r.old_shape, r.new_shape) THEN
+      equal := equal + 1;
     ELSE
-      RAISE EXCEPTION 'Stopped, nothing changed: clue_match_places key % has a different outline (not ST_Equals)', r.id;
+      redrawn_keys := redrawn_keys || r.id;
+      far := greatest(far, ST_HausdorffDistance(r.old_shape, r.new_shape));
     END IF;
   END LOOP;
-  RAISE NOTICE 'clue_match_places: % rows identical, % ST_Equals only: %', identical, cardinality(equal_keys), equal_keys;
+  RAISE NOTICE 'clue_match_places: % rows identical, % ST_Equals, % redrawn (scalars equal; at most % degrees apart): %',
+    identical, equal, cardinality(redrawn_keys), round(far::numeric, 3), redrawn_keys;
 END $$;
 
 -- Swap: readers wait from here to COMMIT.

@@ -19,6 +19,9 @@
 -- (installed for monitoring, but shared_preload_libraries doesn't load it, so it
 -- collects nothing); init/01-extensions.sql installs both. plpgsql is built in.
 -- pgcrypto and uuid-ossp were dropped on 2026-11-28 (db/proposals/04).
+-- range_traced, range_id_in_one_table() with its triggers, range_polygons, and both
+-- materialized views reading range_polygons: on phaser_june_dev since 2026-12-06
+-- (db/proposals/06); live: pending H27 (the owner runs that proposal on phaser_june).
 BEGIN;
 SET LOCAL search_path = public;
 

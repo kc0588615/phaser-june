@@ -13,11 +13,12 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { buildCluePool } from '../src/lib/cluePool';
 import { validatePool } from '../src/clueGame/validatePool';
-import { checkCitations, checkProfile, contentRowsFromProfiles, type AnimalProfile } from '../src/clueGame/profiles';
+import { checkCitations, checkProfile, contentRowsFromProfiles, TRACED_RANGE_KEY, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
 import { witnessNameProblems } from '../src/clueGame/questionMatchContent';
 import { citedPages, contentSources as sources } from '../src/lib/contentCitations';
 import { ANIMALS_DIR, readProfiles } from '../src/lib/contentProfiles';
 import { connect, run } from './connect';
+import { COUNTRY_SHAPES_CTE } from './countryShapes';
 import { findPhoto } from './photos';
 
 async function writeProfile(file: string, profile: AnimalProfile): Promise<void> {
@@ -38,21 +39,16 @@ async function load(tx: postgres.TransactionSql, table: string, rows: ReadonlyAr
 }
 
 // Each profile's realms (at least 10% of its range; the nearest realm for a range
-// too small to touch one) and countries, from the IUCN range maps (iucn), the One
-// Earth bioregions and the Natural Earth countries. The animals are the profiles
-// themselves, passed as one JSON parameter of [{ id, iucn_id }], so a new animal
-// gets its realms and countries before any build.
-// The country rules repeat the places view's in db/schema.sql: change both together.
-// Ranges are IUCN presence 1-2 (extant, probably extant). The view splits Russia at
-// 60°E for its continents; here the halves rejoin, so the split changes nothing (kept
-// so the two copies read alike). Indonesia is split along Lydekker's Line (> 133.2°E,
-// or > 130°E north of 3.5°S): its parts east of it are the project's own code IDP
-// (Indonesian New Guinea, Oceania), a country of their own here as on the globe.
+// too small to touch one) and countries, from the range polygons (range_polygons:
+// IUCN's maps and the traced ones), the One Earth bioregions and the game's country
+// shapes (countryShapes.ts). The animals are the profiles themselves, passed as one
+// JSON parameter of [{ id, iucn_id }], so a new animal gets its realms and countries
+// before any build. Ranges are IUCN presence 1-2 (extant, probably extant).
 const RANGES_SQL = `
 WITH ranges AS (
   SELECT p.id AS species_id, i.wkb_geometry AS geom, i.presence
   FROM json_to_recordset($1::json) AS p(id integer, iucn_id bigint)
-  JOIN iucn i ON i.id_no = p.iucn_id
+  JOIN range_polygons i ON i.id_no = p.iucn_id
 ), kept AS (
   SELECT r.species_id, ST_Union(ST_MakeValid(r.geom)) AS geom
   FROM ranges r
@@ -68,41 +64,7 @@ WITH ranges AS (
 ), nearest AS (
   SELECT k.species_id, (SELECT b.realm FROM oneearth.oneearth_bioregion b ORDER BY b.wkb_geometry <-> k.geom LIMIT 1) AS realm, 1.0 AS share
   FROM kept k WHERE NOT EXISTS (SELECT 1 FROM shares s WHERE s.species_id = k.species_id)
-), country_parts AS (
-  SELECT c.adm0_a3, c.name, c.continent AS home, d.geom,
-         CASE
-           WHEN c.adm0_a3 = 'FRA' AND ST_X(ST_Centroid(d.geom)) < -30 THEN 'South America'
-           WHEN c.adm0_a3 = 'FRA' AND ST_X(ST_Centroid(d.geom)) > 40 THEN 'Africa'
-           ELSE c.continent
-         END AS continent
-  FROM natural_earth.countries c
-  CROSS JOIN LATERAL ST_Dump(ST_MakeValid(c.geom)) d
-  WHERE c.continent NOT IN ('Seven seas (open ocean)', 'Antarctica') AND c.adm0_a3 NOT IN ('RUS', 'IDN')
-  UNION ALL
-  SELECT c.adm0_a3, c.name, 'Asia', ST_Intersection(ST_MakeValid(c.geom), ST_MakeEnvelope(60, -90, 180, 90, 4326)), 'Asia'
-  FROM natural_earth.countries c WHERE c.adm0_a3 = 'RUS'
-  UNION ALL
-  SELECT c.adm0_a3, c.name, 'Asia', ST_Intersection(ST_MakeValid(c.geom), ST_MakeEnvelope(-180, -90, 60, 90, 4326)), 'Europe'
-  FROM natural_earth.countries c WHERE c.adm0_a3 = 'RUS'
-  UNION ALL
-  -- Indonesia west of Lydekker's Line (Sumatra through Maluku/Wallacea: Seram, Halmahera, Gorong/Watubela, Kai, Tanimbar) stays Asia.
-  SELECT c.adm0_a3, c.name, c.continent, d.geom, c.continent
-  FROM natural_earth.countries c CROSS JOIN LATERAL ST_Dump(ST_MakeValid(c.geom)) d
-  WHERE c.adm0_a3 = 'IDN'
-    AND NOT (ST_X(ST_Centroid(d.geom)) > 133.2 OR (ST_X(ST_Centroid(d.geom)) > 130 AND ST_Y(ST_Centroid(d.geom)) > -3.5))
-  UNION ALL
-  -- Its parts east of Lydekker's Line (mainland Papua, Raja Ampat, Cenderawasih Bay, Adi/Karas, Aru) are Oceania,
-  -- under the project code IDP (regions.ts: melanesia). Same name literal as regions.ts.
-  SELECT 'IDP', 'Indonesian New Guinea', 'Oceania', d.geom, 'Oceania'
-  FROM natural_earth.countries c CROSS JOIN LATERAL ST_Dump(ST_MakeValid(c.geom)) d
-  WHERE c.adm0_a3 = 'IDN'
-    AND (ST_X(ST_Centroid(d.geom)) > 133.2 OR (ST_X(ST_Centroid(d.geom)) > 130 AND ST_Y(ST_Centroid(d.geom)) > -3.5))
-), country_shapes AS MATERIALIZED (
-  SELECT adm0_a3, name, ST_Union(geom) AS geom
-  FROM country_parts
-  WHERE continent = home OR adm0_a3 = 'RUS'
-  GROUP BY adm0_a3, name, home
-), country_animals AS MATERIALIZED (
+), ${COUNTRY_SHAPES_CTE}, country_animals AS MATERIALIZED (
   SELECT c.adm0_a3, c.name, array_agg(k.species_id) AS species_ids
   FROM country_shapes c
   JOIN kept k ON ST_Intersects(c.geom, k.geom)
@@ -136,6 +98,13 @@ function assertProfilesReady(profiles: readonly AnimalProfile[]): void {
     }
   }
   if (problems.length) throw new Error(`Fix the profiles first: ${problems.join('; ')}`);
+}
+
+/** Refuses unless every traced-range credit in the profiles is true to range_traced (tracedRangeProblems). */
+async function assertTracedRangesTrue(tx: postgres.TransactionSql, profiles: readonly AnimalProfile[]): Promise<void> {
+  const traced = await tx.unsafe<TracedRangeRow[]>('SELECT id_no::integer AS "idNo", redlist_url AS "redlistUrl", citation FROM range_traced');
+  const problems = tracedRangeProblems(profiles, traced, citedPages);
+  if (problems.length) throw new Error(`Traced ranges and profiles disagree: ${problems.join('; ')}`);
 }
 
 run(async () => {
@@ -189,6 +158,7 @@ run(async () => {
       // Read only and bounded: critter_dev stops statements at 60 s, and its Postgres serves the live game.
       const rows = await sql.begin('read only', async tx => {
         await tx.unsafe("SET LOCAL statement_timeout = '15min'");
+        await assertTracedRangesTrue(tx, entries.map(({ profile }) => profile));
         return tx.unsafe<RangeRow[]>(RANGES_SQL, [tx.json(animals)]);
       });
       const bySpecies = new Map(rows.map(row => [row.species_id, row]));
@@ -207,6 +177,8 @@ run(async () => {
     console.log(`${profiles.reduce((sum, profile) => sum + checkCitations(profile, sources, citedPages).warnings.length, 0)} citation warnings (see preview).`);
     const rows = contentRowsFromProfiles(profiles);
     await sql.begin(async tx => {
+      // Only when a profile credits a trace, so a build doesn't need range_traced until a traced animal exists.
+      if (profiles.some(profile => profile.sources?.[TRACED_RANGE_KEY])) await assertTracedRangesTrue(tx, profiles);
       await tx.unsafe('DELETE FROM species_facts');
       await tx.unsafe('DELETE FROM species_deduction_clues');
       // Only the table's columns: sources.json also holds citation fields (citeAs, license).
