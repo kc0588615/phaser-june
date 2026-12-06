@@ -1,0 +1,211 @@
+{
+  "id": 84,
+  "commonName": "Yellow-naped Amazon",
+  "scientificName": "Amazona auropalliata",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Psittaciformes",
+    "family": "Psittacidae",
+    "genus": "Amazona"
+  },
+  "iucnId": 22686342,
+  "redList": {
+    "category": "CR",
+    "year": 2021,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22686342/180373727"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:mangrove",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_swamp",
+    "savanna",
+    "shrubland",
+    "shrubland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    600
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "plants",
+      "note": "It has been found to eat 48 kinds of plants.",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "day",
+      "source": "literature",
+      "url": "https://doi.org/10.3390/d12100377"
+    },
+    "social": {
+      "value": "groups",
+      "note": "By day it moves in flocks that split up and join again, and at night many sleep at one roost.",
+      "source": "literature",
+      "url": "https://doi.org/10.3390/d12100377"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in dry forest and woodland, scrub, savanna, mangroves and swamp forest.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It also uses farms and cattle ranches, and young forest growing back on farmland.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In recent years some have settled in cities and city parks, probably from escaped pet birds.",
+      "tags": [
+        "town_dweller"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is a sturdy, mostly green parrot, about 36 cm long, with a bright yellow patch on the back of its neck.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Four of its wing feathers are bright red, making a red patch on each wing.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its bill and the bare skin around its eyes are pale to dark gray.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Males and females look alike, in size and in color.",
+      "source": "literature",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3232001/"
+    },
+    {
+      "category": "diet",
+      "text": "Few people have studied what it eats, but it has been seen feeding on 48 kinds of plants.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "A pair keeps its nesting territory all year, and goes up to intruding pairs and growls at them.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "literature",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3232001/"
+    },
+    {
+      "category": "behavior",
+      "text": "Mates call together in duets, and neighboring pairs answer with duets of their own.",
+      "source": "literature",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3232001/"
+    },
+    {
+      "category": "behavior",
+      "text": "It is noisy, with many kinds of squawks, screams and whistles.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Many use the same roost sites for decades, and one roost can hold several hundred birds.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests in holes in trees, in some places in pasture with only a few trees.",
+      "source": "literature",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3232001/"
+    },
+    {
+      "category": "conservation",
+      "text": "It is one of the most wanted parrots in Central America's pet trade, prized for its voice.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Poachers take its eggs and chicks from the nest; in Costa Rica, most nests that failed had been robbed.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Only about 1,000 to 2,500 grown birds are left in the wild.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "In southern Guatemala, 30,000 to 50,000 lived in the 1980s and 1990s; fewer than 500 were found in 2019.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "On Ometepe Island in Nicaragua and Guanaja Island in Honduras, hard work stopped the poaching, and the birds are coming back.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Its skill at copying sounds, and its bright colors, make it a popular pet.",
+      "source": "literature",
+      "url": "https://doi.org/10.3390/d12100377"
+    },
+    {
+      "category": "behavior",
+      "text": "It is quiet for most of the day while it feeds.",
+      "source": "literature",
+      "url": "https://doi.org/10.3390/d12100377"
+    },
+    {
+      "category": "life_description",
+      "text": "In one long study of nests, only 11% of the young lived to leave the nest; poaching was the biggest cause of death.",
+      "source": "literature",
+      "url": "https://doi.org/10.3390/d12100377"
+    },
+    {
+      "category": "threat",
+      "text": "Its forests are being cleared for farms, ranches, sugar cane and rice.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In Mexico, less than 30% of the forest it first lived in is left.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In some places, Africanized honey bees move into its nest holes.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22686342/180373727",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22686342/180373727#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Amazona_auropalliata_-upper_body-8.jpg/500px-Amazona_auropalliata_-upper_body-8.jpg",
+    "credit": "Just chaos",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Amazona_auropalliata_-upper_body-8.jpg"
+  }
+}
