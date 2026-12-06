@@ -47,10 +47,15 @@ const DISTINCT_SCALE = 0.02;
 const ICP_TAUS = [8, 4];
 const ICP_ITERATIONS = 20;
 const ICP_CONVERGED_PX = 0.005;
-/** Acceptance (all required). τ_acc = max(2 px, 2 km): Natural Earth 10m and Esri's coast differ by km. */
+/**
+ * Acceptance (all required). τ_acc = max(2 px, 2 km): Natural Earth 10m and Esri's coast differ by km. The inlier
+ * fraction rejects a wrong basin (ICP settles small offsets): on the Cassowary map the right fit scores 0.572, while
+ * the same fit moved 8 px scores ≤ 0.30, 15 px ≤ 0.18 and 1 % in scale 0.33. The rest is map data, not misfit:
+ * Natural Earth's coast up estuaries Esri draws as land, small islands, Esri's generalised coast.
+ */
 const TAU_ACC_PX = 2;
 const TAU_ACC_KM = 2;
-const INLIER_FRACTION_MIN = 0.7;
+const INLIER_FRACTION_MIN = 0.45;
 const RMS_PX = 1.2;
 const RMS_KM = 1;
 const UNIQUE_MIN = 1.25;

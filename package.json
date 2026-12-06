@@ -40,6 +40,7 @@
         "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
         "content": "node scripts/run-typescript.mjs scripts/content.ts",
         "iucn": "node scripts/run-typescript.mjs scripts/iucn.ts",
+        "trace": "node scripts/run-typescript.mjs scripts/trace-range.ts",
         "e2e": "node scripts/e2e.mjs",
         "e2e:fresh": "node scripts/e2e-fresh.mjs",
         "e2e:site": "node scripts/e2e-site.mjs",
