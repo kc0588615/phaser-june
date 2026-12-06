@@ -232,6 +232,7 @@ A plain view: every row of `iucn` and of `range_traced`, with `iucn`'s column na
 `range_id_in_one_table()`, a plpgsql trigger function (`SET search_path = pg_catalog, public`), runs on both tables: `range_traced_one_source` on `range_traced` and `iucn_one_source` on `iucn`, each `BEFORE INSERT OR UPDATE OF id_no … FOR EACH ROW`.
 
 - It takes `pg_advisory_xact_lock(id_no)`, so two writers of one id wait for each other across the tables, then raises if the other table has the id: "id_no … would have range rows in both iucn and range_traced; delete the other first". It holds for every writer: the loader, `npm run iucn -- import` and hand SQL.
+- It refuses a writer in `REPEATABLE READ` or `SERIALIZABLE` ("… needs READ COMMITTED"): after waiting on the lock, such a writer still reads its older snapshot, so it could miss the other table's commit. Every writer here (postgres.js, psql) uses the default `READ COMMITTED`.
 - Its ACL is owner-only (`REVOKE EXECUTE … FROM PUBLIC`): nobody calls it directly, and the triggers still fire for everyone.
 - Tests: `tests/db/range-traced.sql` and `tests/db/range-traced-race.sh` (dev only).
 - Audit: `SELECT id_no FROM iucn INTERSECT SELECT id_no FROM range_traced` returns no rows.

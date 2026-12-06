@@ -34,7 +34,7 @@ ogr2ogr -append -f PostgreSQL "PG:..." FILE.shp -nln iucn -nlt PROMOTE_TO_MULTI 
 - Many rows per species (disjoint areas, presence and origin codes). Join on `species.iucn_id = iucn.id_no`, never on `ogc_fid`.
 - `presence`: 1 extant, 2 probably extant, 3 possibly extant, 4 possibly extinct, 5 extinct, 6 uncertain. The views and `content -- ranges` use 1 and 2 and fall back to all polygons for any animal with no polygon of presence 1 or 2, so a hellbender's possibly-extinct rows or a tapir's extinct ones stay off its map.
 - Some polygons are invalid (self-intersections). The views wrap them in `ST_MakeValid`; leave the raw rows as imported. Imported areas match the shapefile's `shape_area`.
-- The trigger `iucn_one_source` (live: pending H27) refuses an insert, or an `id_no` change, for an id that has `range_traced` rows. It's a guard on the source table, not an app column: the columns stay IUCN's. `docs/DATABASE_SCHEMA.md#the-one-source-trigger`.
+- The trigger `iucn_one_source` (live: pending H27) refuses an insert, or an `id_no` change, for an id that has `range_traced` rows. It also refuses any write to either table outside `READ COMMITTED` (the default), because a snapshot can miss the other table's commit. It's a guard on the source table, not an app column: the columns stay IUCN's. `docs/DATABASE_SCHEMA.md#the-one-source-trigger`.
 - The game's readers (`content -- ranges`, both views) and the checks below read `range_polygons`: `iucn` plus `range_traced`, with `iucn`'s column names and a `traced` flag (live: pending H27). `iucn` itself is read only by `iucn -- import`, the one-source trigger, `trace -- measure` (its truth) and step 2b's copy.
 
 ## `id_no` and names

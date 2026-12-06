@@ -79,11 +79,16 @@ CREATE TABLE range_traced (
 -- No id_no in both tables, for every writer (the loader, `npm run iucn -- import`,
 -- hand SQL). The per-id advisory lock makes two writers of one id wait for each
 -- other across the tables, so both can't pass the check and commit
--- (tests/db/range-traced-race.sh). Audit: SELECT id_no FROM iucn INTERSECT
+-- (tests/db/range-traced-race.sh). That holds only under READ COMMITTED, where the
+-- waiter's check sees the other's commit; a REPEATABLE READ or SERIALIZABLE writer
+-- keeps its older snapshot, so it is refused. Audit: SELECT id_no FROM iucn INTERSECT
 -- SELECT id_no FROM range_traced returns no rows.
 CREATE FUNCTION range_id_in_one_table() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   PERFORM pg_advisory_xact_lock(NEW.id_no::bigint);  -- one writer per id, across both tables, until COMMIT
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'id_no %: writing iucn or range_traced needs READ COMMITTED, not %; under a snapshot the one-source check can miss the other table''s commit', NEW.id_no::bigint, current_setting('transaction_isolation');
+  END IF;
   IF (TG_TABLE_NAME = 'range_traced' AND EXISTS (SELECT 1 FROM iucn WHERE id_no = NEW.id_no))
      OR (TG_TABLE_NAME = 'iucn' AND EXISTS (SELECT 1 FROM range_traced WHERE id_no = NEW.id_no)) THEN
     RAISE EXCEPTION 'id_no % would have range rows in both iucn and range_traced; delete the other first (docs/SHAPEFILE_BEST_PRACTICES.md)', NEW.id_no::bigint;
