@@ -50,7 +50,7 @@
     },
     "trees": {
       "value": "no",
-      "note": "It keeps to the ground when it can and flies up onto branches only to roost.",
+      "note": "It keeps to the ground when it can, and flies up onto branches to roost.",
       "source": "adw"
     },
     "birth": {
