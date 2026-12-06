@@ -1,6 +1,6 @@
 // Traced-range credit (plan 2026-12-05-cc-birds-foundations, Goal 1 Range credit, D1, D10, D12). Written down first,
 // the ways it could break (F7):
-//  F7a one of the 78's generated range clues changes its source key from `iucn_range`, or gains a `source_url`.
+//  F7a one of the 78 (shapefile-mapped; credited traced birds are F7c's) generated range clues changes its source key from `iucn_range`, or gains a `source_url`.
 //  F7b rangeCredit isn't null for an IUCN-mapped animal.
 //  F7c a traced fixture's credit isn't exactly "Range traced from the IUCN Red List map (<map citation>). Accessed <date>.",
 //      or its range clues aren't sourced iucn_range_traced at the traced page.
@@ -20,9 +20,12 @@ const REDLIST = 'https://www.iucnredlist.org/species/22678111/264122517';
 const PAGE = `${REDLIST}#geographic-range`;
 const MAP_CITE = 'BirdLife International and Handbook of the Birds of the World 2013';
 
+/** The shapefile-mapped profiles (no traced credit): F7a/F7b's legacy rules hold for these, not for credited traced birds. */
+const shapefile = profiles.filter(profile => !profile.sources?.[TRACED_RANGE_KEY]);
+
 /** A real profile turned into a traced one: its own Red List page, its range credited to the traced map. */
 const traced = (): AnimalProfile => {
-  const profile = structuredClone(profiles[0]);
+  const profile = structuredClone(shapefile[0]);
   profile.iucnId = 22678111;
   profile.redList.url = REDLIST;
   profile.sources = { ...profile.sources, [TRACED_RANGE_KEY]: PAGE };
@@ -31,20 +34,22 @@ const traced = (): AnimalProfile => {
 const pages = { ...citedPages, [PAGE]: { accessed: '2026-12-05', cite: MAP_CITE } };
 
 test('F7a: the 78 keep iucn_range with no source_url on every generated range clue', () => {
-  const rows = contentRowsFromProfiles(profiles).clues.filter(row => isRangeClue(row.compare_tags));
-  assert.ok(rows.length > 78, 'every animal has range clues');
+  // Not vacuous: all 78 today, and every one of them has range clues.
+  assert.ok(shapefile.length > 0, 'no shapefile-mapped animals left: the filter is wrong');
+  const rows = contentRowsFromProfiles(shapefile).clues.filter(row => isRangeClue(row.compare_tags));
+  assert.equal(new Set(rows.map(row => row.species_id)).size, shapefile.length, 'every animal has range clues');
   assert.deepEqual(rows.filter(row => row.source_key !== 'iucn_range' || row.source_url !== null).map(row => row.id), []);
 });
 
 test('F7b: rangeCredit is null for every IUCN-mapped animal, from profiles and from database-style rows', () => {
-  assert.deepEqual(profiles.filter(profile => rangeCredit(contentPool, profile.id) !== null).map(profile => profile.commonName), []);
+  assert.deepEqual(shapefile.filter(profile => rangeCredit(contentPool, profile.id) !== null).map(profile => profile.commonName), []);
   // The database door fills source_url with the registry URL (cluePool.ts coalesce), which has no citations.json entry.
   const registryUrl = sources.find(source => source.key === 'iucn_range')!.url;
-  const rows = contentRowsFromProfiles(profiles);
+  const rows = contentRowsFromProfiles(shapefile);
   const dbRows = { ...rows, clues: rows.clues.map(row => ({ ...row, source_url: row.source_url ?? sources.find(source => source.key === row.source_key)?.url ?? null })) };
   assert.ok(dbRows.clues.some(row => row.source_url === registryUrl));
   const dbPool = poolFromRows(dbRows, { registry: sources, pages: citedPages });
-  assert.deepEqual(profiles.filter(profile => rangeCredit(dbPool, profile.id) !== null).map(profile => profile.commonName), []);
+  assert.deepEqual(shapefile.filter(profile => rangeCredit(dbPool, profile.id) !== null).map(profile => profile.commonName), []);
 });
 
 test('F7c: a traced profile credits the traced map, with the map\'s citation', () => {
@@ -78,7 +83,7 @@ test('F7e: checkProfile wants the traced page to be redList.url#geographic-range
 
 test('F7f: tracedRangeProblems, one case per rule, and a staged id is ignored', () => {
   const profile = traced();
-  const plain = profiles[1];
+  const plain = shapefile[1];
   const row = { idNo: profile.iucnId, redlistUrl: REDLIST, citation: MAP_CITE };
   const check = (list: AnimalProfile[], table: typeof row[], pagesIn = pages) => tracedRangeProblems(list, table, pagesIn);
 
