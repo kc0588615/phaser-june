@@ -1,0 +1,173 @@
+{
+  "id": 81,
+  "commonName": "Great Curassow",
+  "scientificName": "Crax rubra",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Cracidae",
+    "genus": "Crax"
+  },
+  "iucnId": 22678521,
+  "redList": {
+    "category": "VU",
+    "year": 2020,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22678521/178001922"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:mangrove",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Males weigh 3.6 to 4.8 kg and females 3.1 to 4.3 kg.",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats mostly fruit, and now and then small animals.",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "note": "A clutch is normally two eggs.",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in undisturbed, humid evergreen forest and in mangroves, and in some places in forest with a dry season.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives mostly in the lowlands, but has been seen as high as 1,900 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "Where no one hunts it, it also uses forest that has grown back after clearing.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Both males and females have a crest of feathers on the head that curls forward; the female's is barred black and white.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The male is black with a blue-green shine and a snowy white belly.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The male has a bright yellow knob on top of his bill, brightest in the breeding season.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Females look nothing like males, and come in three color forms: barred, dark or red.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mostly fruit.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "Now and then it searches leaves and leaf litter for small animals.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It is seen alone, in pairs or in small groups.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is small and usually sits less than 5 m above the ground.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "People hunt it for food and for sport, and catch it for the illegal pet trade.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It soon disappears from a forest once logging roads open it up to people.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the largest of all the curassows: males grow 87 to 92 cm long.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "A smaller race of its own lives only on Cozumel Island, off Mexico, where about 300 birds remain.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Dark and barred females aren't known in the South American part of its range, and red females don't occur in Mexico.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Between 2000 and 2004, 94 birds bred in captivity were released into forest on Costa Rica's Nicoya Peninsula.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Hunting it is banned in Ecuador, Nicaragua and El Salvador, allowed for food in six other countries, and allowed for any reason in Belize.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Its numbers are thought to have fallen by 30 to 49 in 100 over the last 25 years, through hunting and the loss of its forest.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Big fires, like those in Oaxaca, Mexico, in 1998, may harm the forest it needs.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22678521/178001922",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22678521/178001922#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Crax_rubra_%28Great_Curassow%29_-_male.jpg/500px-Crax_rubra_%28Great_Curassow%29_-_male.jpg",
+    "credit": "Arthur Chapman",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Crax_rubra_(Great_Curassow)_-_male.jpg"
+  }
+}
