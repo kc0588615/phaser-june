@@ -1,9 +1,12 @@
 // The IUCN Red List distribution-map PNG's fixed layout, measured on five maps (plan finding 8).
 // Anything else is refused as "unknown layout": the tracer never guesses where the map is on the page.
+// A citation that wraps to two lines makes the page 48 px taller and moves only the world inset down by as much
+// (plan 2026-12-06-cc-birds-north-america, F1: three of its eight maps); everything above the citation stays put.
 import type { Rgb } from './raster';
 import { TraceRefusal } from './refusal';
 
-export const PAGE = { width: 2208, height: 3360 } as const;
+/** The page's width and its measured heights: the first with a one-line citation, the second with two. */
+export const PAGE = { width: 2208, heights: [3360, 3408] } as const;
 /** The map frame: x 80–2127, y 208–2255. */
 export const FRAME = { x: 80, y: 208, size: 2048 } as const;
 /** Legend swatches: x 84–126; the first row is y 2447–2477, each further row 56 px lower. */
@@ -12,13 +15,17 @@ export const SWATCH = { x0: 84, x1: 126, y0: 2447, y1: 2477, pitch: 56 } as cons
 export const SCALE_BAR = { x: 202, y: 2130, thickness: 4, tickTop: 2115, tickBottom: 2150 } as const;
 /** The scale bar's label ("200 km") above the bar: measured on all five maps, y 2056–2085, x to 340 at most. */
 export const SCALE_TEXT = { top: 2056, bottom: 2085, right: 340 } as const;
-/** The world inset's grey interior, x 1528–2119, y 2678–3269, inside a 4 px dark border. It holds the red box. */
+/** On a 3360 page, the world inset's grey interior, x 1528–2119, y 2678–3269, inside a 4 px dark border. It holds the red box. */
 export const INSET = { x: 1528, y: 2678, size: 592, border: 4 } as const;
 
 // The page outside the frame is pure white; the frame's own edge rows and columns are mostly not (the basemap).
 // A shifted frame puts white on an inside edge or basemap on an outside one.
 const OUTSIDE_WHITE_MIN = 0.99;
 const INSIDE_WHITE_MAX = 0.5;
+/** The inset's border is (80, 80, 80) on every measured map and its interior about 220: dark is any channel's max under this. */
+const INSET_BORDER_DARK_MAX = 120;
+/** The share of the inset's top border rows that must be dark (measured 1.00 on all 14 maps, 0.00 48 rows off). */
+const INSET_BORDER_DARK_MIN = 0.5;
 
 function whiteShare(page: Rgb, x: number, y: number, dx: number, dy: number, n: number): number {
   let white = 0;
@@ -29,8 +36,25 @@ function whiteShare(page: Rgb, x: number, y: number, dx: number, dy: number, n: 
   return white / n;
 }
 
+const knownHeight = (height: number) => (PAGE.heights as readonly number[]).includes(height);
+
+/** The world inset on a page of this height: INSET moved down with the page. A height PAGE doesn't list refuses. */
+export function insetOf(page: { height: number }): { x: number; y: number; size: number; border: number } {
+  if (!knownHeight(page.height)) throw new TraceRefusal('unknown layout: page size', { height: page.height });
+  return { ...INSET, y: INSET.y + page.height - PAGE.heights[0] };
+}
+
+function darkShare(page: Rgb, x: number, y: number, n: number): number {
+  let dark = 0;
+  for (let k = 0; k < n; k++) {
+    const i = (y * page.width + x + k) * 3;
+    if (Math.max(page.data[i], page.data[i + 1], page.data[i + 2]) < INSET_BORDER_DARK_MAX) dark++;
+  }
+  return dark / n;
+}
+
 export function checkTemplate(page: Rgb): void {
-  if (page.width !== PAGE.width || page.height !== PAGE.height || page.data.length !== page.width * page.height * 3) {
+  if (page.width !== PAGE.width || !knownHeight(page.height) || page.data.length !== page.width * page.height * 3) {
     throw new TraceRefusal('unknown layout: page size', { width: page.width, height: page.height });
   }
   const { x, y, size } = FRAME;
@@ -48,6 +72,12 @@ export function checkTemplate(page: Rgb): void {
         outsideWhite: e.outside.toFixed(3),
       });
     }
+  }
+  // The inset's top border rows, where this height puts them: a page tall for another reason refuses here.
+  const inset = insetOf(page);
+  for (let y = inset.y - inset.border; y < inset.y; y++) {
+    const dark = darkShare(page, inset.x, y, inset.size);
+    if (dark < INSET_BORDER_DARK_MIN) throw new TraceRefusal('unknown layout: inset border', { y, dark: dark.toFixed(3) });
   }
 }
 
@@ -100,7 +130,7 @@ export function scaleBarBox(frame: Rgb): Box {
 
 /** The inset's red box (R > 200, G < 100, B < 100; it outlines the range's extent): its bounds in page px, or null. */
 export function insetBox(page: Rgb): Box | null {
-  const { x, y, size } = INSET;
+  const { x, y, size } = insetOf(page);
   let box: Box | null = null;
   for (let yy = y; yy < y + size; yy++) {
     for (let xx = x; xx < x + size; xx++) {

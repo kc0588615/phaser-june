@@ -656,7 +656,7 @@ SHOULD-CONSIDER:
   - Raw pages deleted once extracted (`python3 -I`); text extracts stay in `$A/birds/` (S21 needs them).
   - Verify: 8 bird files with their access result, 3 complete; H31 written if any route failed; `git status` clean; base checks.
 
-- [ ] S2 · **Tracer layout fix** (W1, F1; code, tests first: P8a–P8e, G8).
+- [x] S2 · **Tracer layout fix** (W1, F1; code, tests first: P8a–P8e, G8).
   - Files: `scripts/trace/{template,georef,legend}.ts`; `tests/trace/{primitives.test,tracer.test,synthetic}.ts`.
   1. Before any change: `$A/dev.sh npm run trace -- trace $MAPS/<png> --out /tmp/trace-before` for the 6 foundations maps with sidecars (no load).
   2. Tests, seen failing; then W1's design. No threshold, `FRAME`, `SWATCH` or `SCALE_*` change.
@@ -842,6 +842,7 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 · Revision: all 8 MUST-FIX + 2 MISSED resolved (see Revision notes). H32 step 5 uses `-1` + `SET LOCAL` instead of brief's literal "H27's form": `docs/DATABASE_ACCESS.md` forbids session `SET` through PgBouncer (Gemini SC2). Failed NA E2E now restores dev, no go-on exception (Astra 5 over first draft's F10). Rejected e2e `rangeCredit` assertion: `scripts/e2e.mjs` out of scope; build already refuses bad credits.
 - 2026-12-06 · Steps: early NA E2E moved to S4 (no bird dependency; max time for owner answer). Bird left out after profile commit → profile removed, later ids renumbered contiguous from 79 (no id in any DB yet), `ranges` re-run. Africa/Asia bot change or older animal losing last set: record + handoff, carry on (no leave-out rule fits; game rules out of scope). `ranges` runs outside 03:00–04:00 UTC (nightly backup). Danby's live-steps item number set when written (S4 may take H32).
 - 2026-12-06 · S1: every PNG assessment read via route 4 (Save Page Now on `/pdf`, read raw `id_`); citation ids match all 8. No H31: Amazon's `A180373727` (2021-3, CR) read, so S14's gate holds; its DOI exists but Crossref 404s it. Next handoff number stays H31. Magpie `scientificName` = `Pica nutalli` (assessment lists `nuttalli` as orth. error). BirdLife: live factsheet unusable statically; Wayback `/text`+`/details` is the route; condor/turkey/curassow copies pass F11 test 2.
+- 2026-12-06 · S2: inset-border check tests a dark share (max channel < 120 on ≥ 50 % of each of the 4 rows), not W1's white share: synthetic inset fill (212–220 grey) isn't white, so a white test couldn't catch P8c; real pages measured (80,80,80) border 1.00 dark on all 14, 0.00 at the wrong height. `PAGE` = `{ width, heights: [3360, 3408] }` (no single `height`); `insetOf` refuses an unlisted height as `unknown layout: page size`. P8a–d split into separate tests so each failure shows alone.
 
 ## Log
 
@@ -853,5 +854,6 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 19:02 UTC · Revision: architect resolved 8 MUST-FIX + 2 MISSED (write-once snapshot + `-1` restore + release-state file; both validatePool lines; NA anchor + NA deal per bird F16; trait-only full-citation check F17; build pinned to deployed commit; failed NA E2E restores; wait for main CI before dev writes; condor legend; factsheet assessment test), adopted 12/13 SHOULD-CONSIDER. Plan only.
 - 2026-12-06 19:13 UTC · Steps: planner wrote S1–S23 (research ×2, tracer fix, citations/BirdLife + early NA E2E, traces ×4 pairs, 8 profiles, ranges, dealer/bot/sets, docs ×2, content review, release prep, pre-PR checks), Verification, Failure modes. Plan only.
 - 2026-12-06 19:25 UTC · S1: assessment access for all 8 (route 4 SPN `/pdf`, all readable; route 1 403, route 2 shells); W0 records in `$A/birds/` (8 assessments extracted, condor/turkey/curassow complete incl. BirdLife F11 PASS); summary `$A/s1-access.md`; no handoff needed. typecheck/lint 0; no repo code change.
+- 2026-12-06 19:35 UTC · S2: tracer accepts 3408 pages (inset 48 px down via `insetOf`; inset-border check; swatch loop by page height). Tests first: P8a–d + G8 seen red (`$A/s2-tests-red.txt`), then green. 6 foundations maps re-traced: GeoJSON + overlays byte-identical, both refusals unchanged (`$A/tracer-regression.txt`). `legend` on 8 NA PNGs: all pass, ids + swatches (`$A/legend-na.txt`). typecheck/lint 0, test 330/330.
 
 ## Summary

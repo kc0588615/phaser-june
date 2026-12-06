@@ -10,7 +10,7 @@
 // coast's pixel staircase adds no bias.
 import { newMask, erode, distanceTransform, components, removeSmallComponents, type Mask, type Rgb } from './raster';
 import { toMercator, fromMercator, mercatorToPixel, pixelToMercator, type Fit } from './mercator';
-import { INSET, insetBox, scaleBarLength } from './template';
+import { insetBox, insetOf, scaleBarLength } from './template';
 import { TraceRefusal, type Metrics } from './refusal';
 import type { Classification } from './classify';
 
@@ -106,8 +106,9 @@ export function firstGuess(page: Rgb, frame: Rgb, scaleBarKm: number, center: Lo
   if (!box) throw new TraceRefusal('georef: no inset box (pass --center lon,lat)');
   const { a, b, c } = INSET_MERCATOR;
   // Pixel corners: the box's pixels x0..x1 span [x0, x1 + 1).
-  const u = (box.x0 + box.x1 + 1) / 2 - INSET.x;
-  const v = (box.y0 + box.y1 + 1) / 2 - INSET.y;
+  const inset = insetOf(page);
+  const u = (box.x0 + box.x1 + 1) / 2 - inset.x;
+  const v = (box.y0 + box.y1 + 1) / 2 - inset.y;
   const guessed = fromMercator((u - a) / b, (c - v) / b);
   // Frame px per inset px is s / b.
   return { from: 'inset', center: guessed, s, uncertaintyPx: (INSET_UNCERTAINTY * s) / b, barPx };
