@@ -16,3 +16,15 @@ export function preConnectRefusal(env: Record<string, string | undefined>, targe
   if (target !== TARGET_DB) return refused(`--target is ${target === undefined ? 'missing' : JSON.stringify(target)}; it must be ${TARGET_DB}`);
   return null;
 }
+
+// After parsing, before connect(): each input file's row count against its pinned count, so a file cut short at a
+// record boundary can't replace a complete table. Names every mismatch; null when all match.
+export function countRefusal(expected: Record<string, number>, actual: Record<string, number>): string | null {
+  const files = [...new Set([...Object.keys(expected), ...Object.keys(actual)])];
+  const problems = files.flatMap((file) => {
+    if (!(file in expected)) return [`${file} has no pinned row count`];
+    if (!(file in actual)) return [`${file} was not read`];
+    return actual[file] === expected[file] ? [] : [`${file} has ${actual[file]} rows, expected ${expected[file]}`];
+  });
+  return problems.length ? refused(`${problems.join('; ')}; a new download means updating its pinned count`) : null;
+}
