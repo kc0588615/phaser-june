@@ -5,6 +5,8 @@
 //  F19c A full-citation trait page that no clue or fact cites passes, so its citation never shows; or a non-full
 //       trait (adw) is flagged.
 //  F19d The page match is loose: a clue or fact on another page of the same source, or in another profile, clears it.
+//  CR1a An iucn_range clue on a full-citation trait's URL clears it, though iucn_range renders no citation.
+//  CR1b A same-source clue on the trait's page clears it though its entry fails to render (no citation shows).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatDay, renderCitation, type CitationSource } from '@/clueGame/citations';
@@ -157,6 +159,21 @@ test('F19d: only a clue or fact in the same profile, on the exact page, clears a
   const overridden: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife', url: other } };
   assert.deepEqual(checkCitations(withBirdlife({ traits: overridden, facts: [{ category: 'key_fact', text: 'B.', source: 'birdlife' }] }), sources, pages).errors,
     [`traits.diet: no clue or fact cites birdlife page ${other}, so its citation never shows`]);
+});
+
+test('CR1a: an iucn_range clue on the same URL does not clear a full-citation trait', () => {
+  const traits: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife' } };
+  const p = withBirdlife({ traits, clues: [{ category: 'geography', text: 'A.', source: 'iucn_range', url: BL_URL }] });
+  assert.deepEqual(checkCitations(p, sources, {}).errors, [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation never shows`]);
+});
+
+test('CR1b: a same-source clue whose citation fails to render does not clear the trait', () => {
+  const traits: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife' } };
+  const p = withBirdlife({ traits, clues: [{ category: 'behavior', text: 'A.', source: 'birdlife' }] });
+  assert.deepEqual(checkCitations(p, sources, { [BL_URL]: day }).errors, [
+    `clues[0]: no full birdlife citation for ${BL_URL} (missing cite)`,
+    `traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation never shows`,
+  ]);
 });
 
 // Pool join and validatePool (F16-F18): every fact and hand-written clue is cited in the pool.

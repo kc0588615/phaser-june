@@ -755,7 +755,7 @@ SHOULD-CONSIDER:
   - `git diff --stat origin/main > $A/s23-diffstat.txt`: every path in Brief Scope; else revert it or record why.
   - Verify: all exit 0; `git status` clean after the E2E.
 
-- [ ] S24 · **Astra CR1: trait citation counts only a rendered same-source page** (code, tests first; Failure mode CR1a–b).
+- [x] S24 · **Astra CR1: trait citation counts only a rendered same-source page** (code, tests first; Failure mode CR1a–b).
   - `checkCitations` (`src/clueGame/profiles.ts`): `shown` holds `source|url` of items that rendered a citation (no error), not every item's URL; `iucn_range` items never count. A trait is shown only by an item with its own source and exact page.
   - Tests in `tests/clueGame/citations.test.ts` first, seen failing: CR1a a `birdlife` trait plus an `iucn_range` clue on the same URL, no `citations.json` entry → trait error; CR1b a `birdlife` trait plus a `birdlife` clue on its page whose entry lacks `cite` → trait error beside the clue's. Existing F19c/F19d and the traced-range case (S4 Decision) stay green.
   - Verify: base checks; `npm test` green; `content -- preview` 0 `PROBLEM` / 0 `cite warn`.
@@ -924,5 +924,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 22:20 UTC · S22: `$A/tools/` gets the trial's 5 SQL files repointed (snapshot → `snapshot.tmp/`, restore reads `snapshot/`) + `snapshot.sh <merge>` (write-once, pre-build count check, `mv` + `chmod -R a-w`) and `restore.sh` (`-1` only); read through, not run (`test ! -e $A/snapshot`). `$A/h32-draft.md` (brief's 8 steps + Release 4's 3 changes, 7 GeoJSON bases, inputs check on shipped ids) and `$A/pr-body.md` (per-bird table, trace vs page CAN 211 / DOM 93 km², no older animal changed, rehearsal skip). `rg cc-add-animal-trial $A/tools` empty, `bash -n` both ok; typecheck/lint 0 (`$A/s22-*.txt`); no repo code change.
 - 2026-12-06 22:32 UTC · S23: pre-PR checks on 765df8ed + plan: typecheck/lint 0, test 335/335, preview 85 profiles 0 PROBLEM / 0 cite warn, E2 seed 7 1566/1566 (`$A/e2e-s23/`; `e2e-baseline/` cut to report.json), site:build 0, next build 0 (`.next` removed), diffstat Scope only (`$A/s23-diffstat.txt`), rehearsal skipped (Decisions). Branch contains origin/main. `$A/s23-*.txt`.
 - 2026-12-06 · Code review (Astra): `astra-review --code origin/main` exit 0, APPROVE_WITH_CHANGES, 6 MUST-FIX (5 accepted → S24–S28, 1 rejected: Decisions), 2 SHOULD-CONSIDER. No code changed.
+- 2026-12-06 23:05 UTC · S24: tests first (CR1a–b seen red, `$A/s24-tests-red.txt`), then `checkCitations`' `shown` = `source|url` of items whose citation renders; trait matched on its own source + page (iucn_range never counts). typecheck/lint 0, test 337/337 (`$A/s24-test.txt`), preview 0 PROBLEM / 0 cite warn (`$A/s24-preview.txt`).
 
 ## Summary
