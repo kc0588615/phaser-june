@@ -755,6 +755,15 @@ SHOULD-CONSIDER:
   - `git diff --stat origin/main > $A/s23-diffstat.txt`: every path in Brief Scope; else revert it or record why.
   - Verify: all exit 0; `git status` clean after the E2E.
 
+- [ ] S24 · **Astra CR1: trait citation counts only a rendered same-source page** (code, tests first; Failure mode CR1a–b).
+  - `checkCitations` (`src/clueGame/profiles.ts`): `shown` holds `source|url` of items that rendered a citation (no error), not every item's URL; `iucn_range` items never count. A trait is shown only by an item with its own source and exact page.
+  - Tests in `tests/clueGame/citations.test.ts` first, seen failing: CR1a a `birdlife` trait plus an `iucn_range` clue on the same URL, no `citations.json` entry → trait error; CR1b a `birdlife` trait plus a `birdlife` clue on its page whose entry lacks `cite` → trait error beside the clue's. Existing F19c/F19d and the traced-range case (S4 Decision) stay green.
+  - Verify: base checks; `npm test` green; `content -- preview` 0 `PROBLEM` / 0 `cite warn`.
+- [ ] S25 · **Astra CR3: quail `lifespan` from a longevity record.** Read AAB's Gambel's Quail `/overview` (Wayback, as S13 did for the magpie) for its oldest-record line. Found → cite it by trait `url` (band from it), `citations.json` entry. None → leave `lifespan` out (Decision rules: leave a trait out rather than guess). Either way: re-run S18's dealer check and `$A/tools/sets.sh` (`$A/s25-*.txt`), every shipped bird PASS, every older NA/SA animal in ≥ 1 set. Verify: base checks; `npm test` green; preview clean.
+- [ ] S26 · **Astra CR4: condor 1987 fact.** `79-california-condor.json` facts: the assessment says the last of the six wild birds was caught in 1987 (eggs taken from 1983), so the species was extinct in the wild until releases. Reword to that. Verify: base checks; preview clean.
+- [ ] S27 · **Astra CR5: curassow Cozumel estimate dated.** `81-great-curassow.json` fact: "about 300 birds" is Martínez-Morales 1996's estimate, declining since (assessment). Date it ("about 300 in 1996, and fewer since"). Verify: base checks; preview clean.
+- [ ] S28 · **Astra CR6: owner `scp` uses `critter-vps:`.** `docs/SHAPEFILE_BEST_PRACTICES.md` step 4 (and any other owner-side `scp critter-ai@170.9.239.99:`): `scp critter-vps:/srv/critter-ai/agent-state/data/birds/traces/<base>.geojson /tmp/` (WSL alias; bare IP fails, Brief). `rg -n '170\.9\.239\.99' docs` reviewed. Check `$A/h32-draft.md` uses the alias too. Verify: base checks.
+
 **Risks.** Quail or Sage Grouse refused (F8): the quail is a pick, so NA2 may ship 3 birds. Curassow and Amazon have thin accounts (S11, S14). The Amazon hangs on H31. A North America coverage miss (E1) blocks the release until the owner answers. Sessions: 23 steps + inserted fix steps + code review + final + release ≈ 35 of 60.
 
 ## Verification
@@ -832,7 +841,27 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - F19d The page match is loose → only a clue or fact in the same profile, on the exact page URL, clears it; one in another profile doesn't.
 - (check) The new check errors on one of the 78 → `npm test` and `$A/s4-preview.txt` clean (F17: none expected).
 
+**Astra code review** (S24 code):
+- CR1a A `birdlife` trait and an `iucn_range` clue on the same URL with no `citations.json` entry pass → trait error `no clue or fact cites birdlife page <url>`.
+- CR1b A `birdlife` trait and a `birdlife` clue on its page whose entry fails to render pass via the clue → trait error too.
+
 ## Code review (Astra)
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. `src/clueGame/profiles.ts:419` counts every clue URL as a displayed citation. I reproduced a BirdLife trait and an `iucn_range` clue sharing a URL with no citation entry. Validation returned zero errors and warnings. Match the source and URL of a successfully rendered full citation, and add this regression case.
+2. `db/content/animals/81-great-curassow.json:36` assigns `size` from the tier-1 IUCN assessment. The plan explicitly requires a tier-2 account stating adult mass. Cite a qualifying account directly or omit the trait.
+3. `db/content/animals/82-gambels-quail.json:66` assigns the 5–20-year lifespan band from a 7.4-year average for wild males. The bird rule uses the longest known lifespan. Cite a longevity record or omit the trait.
+4. `db/content/animals/79-california-condor.json:142` says all six remaining wild condors were captured in 1987. The cited assessment dates only the **last** capture to 1987. Correct the player-facing fact.
+5. `db/content/animals/81-great-curassow.json:134` presents 300 Cozumel curassows as a current estimate. The assessment attributes that figure to 1996 and reports subsequent decline. Date the estimate.
+6. `docs/SHAPEFILE_BEST_PRACTICES.md:108` gives the owner a WSL `scp` command using a bare IP. The plan records that this fails from WSL. Use the configured `critter-vps:` alias.
+
+SHOULD-CONSIDER:
+
+1. Re-run the dealer and balance checks after any trait change.
+2. Confirm remote freshness before opening the PR. Review used `agent/cc-birds-north-america` at `07170c9a` against local `origin/main` at `0777938d`. The read-only checkout blocked fetch, and the remote lookup failed DNS resolution.
 
 
 ## Release
@@ -861,6 +890,7 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 · S21: Fable content review (`$A/content-review.md`): condor, magpie, Amazon clean; 4 wording fixes taken (turkey `young.note` → "about 12 eggs on average", true of both ADW and the assessment; curassow crest clue: only the male's curls forward; quail `trees.note` drops "only" (ADW: sometimes nests in a tree); toucan threat fact "needs" → "prefers" undisturbed forest). No value, band, tag or citation key changed, so no dealer/sets re-run. Notes kept as is: Amazon `activity: day` read from "throughout the day … communal roosts"; quail `young: many` from ADW's usual clutch (S12). Its first run hit the usage limit at the magpie; resumed with its context intact.
 - 2026-12-06 · S22: `dev-snapshot.sql` runs `REPEATABLE READ READ ONLY` (the trial's plain `READ ONLY` is read committed, so its 4 CSVs and the hash could see different states) and writes the hash with `\o` in that same transaction, not a shell redirect. `snapshot.sh` also refuses a `<merge>` without a second parent (passing `D` by mistake would count the wrong `^1`). CI guard stays in the release, not in `restore.sh`, so a restore never waits on `gh`. Read-only hash on dev now: species 78 (`$A/s22-dev-hash-now.txt`), so 2.2's check holds today.
 - 2026-12-06 · S23: rehearsal build skipped (Goal 3): `git diff --name-only origin/main -- src ':!src/site'` lists `citations.ts` and `profiles.ts`, not only `glossary.ts`/`speciesInfo.ts`, so the doc's conditions don't hold. Diffstat: every path in Scope (plan file is the mission's own; `db/schema.sql` comments only; `src/site` unchanged, counts come from profiles).
+- 2026-12-06 · Code review (Astra): MUST-FIX 1, 3–6 accepted → S24–S28. **MUST-FIX 2 rejected** (curassow `size` from `iucn`): S11 decided it on purpose; the assessment quotes del Hoyo & Kirwan 2020's measured masses (3.1–4.8 kg, far from the 2.2 kg edge), a tier-1 source ranks above tier 2 ("take each fact from the highest tier"), and the brief's rule exists to bar AVONET. SHOULD-CONSIDER 1 (re-run dealer/balance after a trait change) is in S25 and the Final Verification; 2 (freshness) is the release's rebase on `origin/main`.
 
 ## Log
 
@@ -893,5 +923,6 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 22:09 UTC · S21: content review (Fable) of all 7 birds, ≥ 2 traits each plus clues/facts/tags/citations, 0 `birdlife` items: 4 wording mismatches fixed (turkey, curassow, quail, toucan), none in a value. typecheck/lint 0, test 335/335, preview 0 PROBLEM / 0 cite warn (`$A/s21-*.txt`).
 - 2026-12-06 22:20 UTC · S22: `$A/tools/` gets the trial's 5 SQL files repointed (snapshot → `snapshot.tmp/`, restore reads `snapshot/`) + `snapshot.sh <merge>` (write-once, pre-build count check, `mv` + `chmod -R a-w`) and `restore.sh` (`-1` only); read through, not run (`test ! -e $A/snapshot`). `$A/h32-draft.md` (brief's 8 steps + Release 4's 3 changes, 7 GeoJSON bases, inputs check on shipped ids) and `$A/pr-body.md` (per-bird table, trace vs page CAN 211 / DOM 93 km², no older animal changed, rehearsal skip). `rg cc-add-animal-trial $A/tools` empty, `bash -n` both ok; typecheck/lint 0 (`$A/s22-*.txt`); no repo code change.
 - 2026-12-06 22:32 UTC · S23: pre-PR checks on 765df8ed + plan: typecheck/lint 0, test 335/335, preview 85 profiles 0 PROBLEM / 0 cite warn, E2 seed 7 1566/1566 (`$A/e2e-s23/`; `e2e-baseline/` cut to report.json), site:build 0, next build 0 (`.next` removed), diffstat Scope only (`$A/s23-diffstat.txt`), rehearsal skipped (Decisions). Branch contains origin/main. `$A/s23-*.txt`.
+- 2026-12-06 · Code review (Astra): `astra-review --code origin/main` exit 0, APPROVE_WITH_CHANGES, 6 MUST-FIX (5 accepted → S24–S28, 1 rejected: Decisions), 2 SHOULD-CONSIDER. No code changed.
 
 ## Summary
