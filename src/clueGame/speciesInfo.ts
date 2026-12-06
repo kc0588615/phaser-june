@@ -12,6 +12,12 @@ export const ORDER_NAMES: Record<string, string> = {
   CINGULATA: 'Armadillos', DIPROTODONTIA: 'Kangaroos, koalas and wombats', DASYUROMORPHIA: 'Meat-eating marsupials',
   PERAMELEMORPHIA: 'Bandicoots and bilbies', AFROSORICIDA: 'Tenrecs and golden moles', MACROSCELIDEA: 'Sengis',
   LAGOMORPHA: 'Rabbits, hares and pikas', RODENTIA: 'Rodents', EULIPOTYPHLA: 'Shrews, moles and relatives',
+  // Birds, as the Red List (BirdLife) groups them; lowercased in clues, so no proper nouns.
+  ACCIPITRIFORMES: 'Hawks, eagles and relatives', ANSERIFORMES: 'Ducks, geese, swans and screamers', BUCEROTIFORMES: 'Hornbills and hoopoes',
+  CATHARTIFORMES: 'Condors and vultures', CHARADRIIFORMES: 'Shorebirds, gulls and relatives', CORACIIFORMES: 'Kingfishers, bee-eaters and rollers',
+  CUCULIFORMES: 'Cuckoos, coucals and roadrunners', GALLIFORMES: 'Chickens, pheasants and relatives', GRUIFORMES: 'Cranes, rails and relatives',
+  LEPTOSOMIFORMES: 'Cuckoo rollers', OTIDIFORMES: 'Bustards', PASSERIFORMES: 'Perching birds', PELECANIFORMES: 'Pelicans, herons, ibises and relatives',
+  PICIFORMES: 'Woodpeckers, toucans and relatives', PSITTACIFORMES: 'Parrots and cockatoos', TROGONIFORMES: 'Trogons and quetzals',
 };
 
 /** Friendly names for families, as they finish "Its family is Felidae, ...". */
@@ -33,6 +39,16 @@ export const FAMILY_NAMES: Record<string, string> = {
   SCIURIDAE: 'the squirrels, chipmunks and marmots', MYRMECOPHAGIDAE: 'the anteaters', ORYCTEROPODIDAE: 'which has only one living species',
   TAPIRIDAE: 'the tapirs', URSIDAE: 'the bears', INDRIIDAE: 'the indris, sifakas and woolly lemurs',
   CRYPTOBRANCHIDAE: 'the giant salamanders and hellbenders', AMBYSTOMATIDAE: 'the mole salamanders',
+  // Birds
+  ACCIPITRIDAE: 'the hawks, eagles, kites and relatives', ANHIMIDAE: 'the screamers', BALAENICIPITIDAE: 'which has only one living species',
+  BUCEROTIDAE: 'the hornbills', CACATUIDAE: 'the cockatoos', CATHARTIDAE: 'the condors and vultures of the Americas',
+  CORVIDAE: 'the crows, jays and magpies', COTINGIDAE: 'the cotingas', CRACIDAE: 'the curassows, guans and chachalacas',
+  CUCULIDAE: 'the cuckoos', GRUIDAE: 'the cranes', LEPTOSOMIDAE: 'which has only one living species',
+  MEGAPODIIDAE: 'the megapodes (mound-builders)', MENURIDAE: 'the lyrebirds', MEROPIDAE: 'the bee-eaters',
+  ODONTOPHORIDAE: 'the quails of the Americas', OTIDIDAE: 'the bustards', PARADISAEIDAE: 'the birds-of-paradise',
+  PEDIONOMIDAE: 'which has only one living species', PHASIANIDAE: 'the pheasants, grouse, turkeys and partridges',
+  PICIDAE: 'the woodpeckers', PSITTACIDAE: 'the parrots', RALLIDAE: 'the rails, coots and gallinules',
+  TROGONIDAE: 'the trogons and quetzals',
 };
 
 export interface RedListStatus {
