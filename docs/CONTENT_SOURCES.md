@@ -12,7 +12,7 @@ Content lives in git, in `db/content/`:
 
 | Tier | Keys | Use for |
 |---|---|---|
-| 1 | `iucn`, `iucn_range` | Red List category, year, trend, habitats (IUCN classification), elevation, threats, ecology text. `iucn_range`: realms and countries computed from the range polygons. |
+| 1 | `iucn`, `iucn_range`, `iucn_range_traced` | Red List category, year, trend, habitats (IUCN classification), elevation, threats, ecology text. `iucn_range`: realms and countries computed from the range polygons. `iucn_range_traced`: the same, from polygons traced off the Red List page's distribution map (`scripts/trace-range.ts`) where IUCN offers no spatial data. |
 | 2 | `tftsg`, `amphibiaweb`, `asw`, `reptile_db`, `adw`, `mdd`, `literature` | Size, diet, breeding, lifespan, behavior; `literature` is a paper (DOI link). |
 | 3 | `smithsonian`, `sdzwa`, `government`, `ngo`, `britannica` | Zoo fact sheets, recovery programs, recent counts. |
 | 4 | `wikipedia`, `news` | Only what higher tiers don't cover (recent discoveries, "first in 50 years"). Check the article's own cited source. |
@@ -142,7 +142,7 @@ Copy is for grades 6 to 12: short sentences, no gore, no medical words. Science 
 After a round, each fact line on the round-end card and the Field Journal page ends in a source number; a closed **Sources (n)** list below gives each page one full citation (`FactsWithSources`). The citation is built from two files:
 
 - `sources.json`: each source's `citeAs` template and, when one licence covers all its pages, its default `license`. Placeholders: `{name}` (registry name), `{cite}` (the page's line), `{title}` (the Wikipedia article title from the URL), `{accessed}` (shown `8 Nov 2026`). An unknown placeholder is an error.
-- `citations.json`: `{ "<page url>": { accessed, cite?, archive?, license? } }`, keyed by the exact URL the build writes to `source_url` (`pageUrl` in `profiles.ts`: the item's `url`, else the profile's page for its key). One entry per page that a clue or fact cites; traits and `iucn_range` show no citation and need none.
+- `citations.json`: `{ "<page url>": { accessed, cite?, archive?, license? } }`, keyed by the exact URL the build writes to `source_url` (`pageUrl` in `profiles.ts`: the item's `url`, else the profile's page for its key). One entry per page that a clue or fact cites; traits and `iucn_range` show no citation and need none. A traced range is the exception: its profile sets `sources.iucn_range_traced` to `<redList.url>#geographic-range` (`checkProfile` holds it to that), its range clues cite that page, and its entry is `{ accessed: <map download date>, cite: <the map's own citation, verbatim from its sidecar> }` (for birds, BirdLife International). It renders as "Range traced from the IUCN Red List map (<cite>). Accessed <date>." under the Field Journal's range map; `cite` is required (`FULL_CITATION_KEYS`), and `tracedRangeProblems` checks it against `range_traced`'s citation.
 
 Fields (`CitedPage` in `src/clueGame/citations.ts`):
 

@@ -243,6 +243,12 @@ const listNames = (names: string[]) => (names.length <= 1 ? names.join('') : `${
 
 type ClueDraft = { category: SpeciesClueCategory; text: string; tags: string[]; source: string; url?: string };
 
+/** Source key of a range traced from the Red List map (scripts/trace-range.ts). A profile credits its trace by setting
+ * `sources[TRACED_RANGE_KEY]` to its Red List page + `#geographic-range`; its range clues then cite that page. */
+export const TRACED_RANGE_KEY = 'iucn_range_traced';
+/** The page a traced range credits: the assessment page's range section, a citations.json key of its own. */
+const tracedRangePage = (profile: Pick<AnimalProfile, 'redList'>) => `${profile.redList.url}#geographic-range`;
+
 /** The template clues every animal gets, then its own, in broad-to-narrow order within each category. */
 export function profileClues(profile: AnimalProfile): ClueDraft[] {
   const { taxonomy: tax, traits } = profile;
@@ -269,12 +275,13 @@ export function profileClues(profile: AnimalProfile): ClueDraft[] {
   }
 
   // Range, from the range maps: realms one by one, then every country at once.
-  for (const realm of profile.range?.realms ?? []) add('geography', REALM_TEXT[realm] ?? `It lives in the ${realm.slice(6)} realm.`, [realm], 'iucn_range');
+  const rangeSource = profile.sources?.[TRACED_RANGE_KEY] ? TRACED_RANGE_KEY : 'iucn_range';
+  for (const realm of profile.range?.realms ?? []) add('geography', REALM_TEXT[realm] ?? `It lives in the ${realm.slice(6)} realm.`, [realm], rangeSource);
   const countries = presentCountries(profile);
   if (countries.length > 0) {
     const names = countries.map(country => country.name);
     const shown = names.length > 6 ? `${names.slice(0, 5).join(', ')} and ${names.length - 5} more countries` : listNames(names);
-    add('geography', `It lives in ${shown}.`, countries.map(country => `country:${country.code.toLowerCase()}`), 'iucn_range');
+    add('geography', `It lives in ${shown}.`, countries.map(country => `country:${country.code.toLowerCase()}`), rangeSource);
   }
 
   const trait = <T extends string>(category: SpeciesClueCategory, name: string, value: Sourced<T> | undefined, text: Record<T, string>) => {
@@ -335,6 +342,8 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
   for (const rank of ['class', 'order', 'family', 'genus'] as const) if (!profile.taxonomy?.[rank]) problems.push(`taxonomy.${rank} is missing`);
   if (!RED_LIST_TEXT[profile.redList?.category] || !profile.redList?.year || !profile.redList?.url) problems.push('redList needs category, year and url');
   if (profile.redList?.trend && !TREND_TEXT[profile.redList.trend]) problems.push(`unknown trend "${profile.redList.trend}"`);
+  const tracedPage = profile.sources?.[TRACED_RANGE_KEY];
+  if (tracedPage !== undefined && profile.redList?.url && tracedPage !== tracedRangePage(profile)) problems.push(`sources.${TRACED_RANGE_KEY} must be ${tracedRangePage(profile)} (the Red List page's range section)`);
   // Codes needn't be in range.countries: the range maps keep a country only while 2+ animals share it (HAVING count(*) >= 2).
   const seen = new Set<string>();
   for (const [i, { code, status }] of (profile.redList?.notPresent ?? []).entries()) {
@@ -381,13 +390,18 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
  * Citation problems in a profile's clue and fact pages (db/content/citations.json). Errors: a page with no
  * entry, a full-citation source (`FULL_CITATION_KEYS`) missing a field, or bad data. Warnings: any other source
  * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. Traits show only in the field guide
- * during play, so they aren't checked; neither is iucn_range. Unknown sources and missing pages are checkProfile's.
+ * during play, so they aren't checked; neither is iucn_range. A traced range's page (`sources[TRACED_RANGE_KEY]`) is.
+ * Unknown sources and missing pages are checkProfile's.
  */
 export function checkCitations(profile: AnimalProfile, registry: readonly CitationSource[], pages: Readonly<Record<string, CitedPage>>): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const byKey = new Map(registry.map(source => [source.key, source]));
-  const items = [...(profile.clues ?? []).map((clue, i) => [`clues[${i}]`, clue] as const), ...(profile.facts ?? []).map((fact, i) => [`facts[${i}]`, fact] as const)];
+  const items: Array<readonly [string, { source: string; url?: string }]> = [
+    ...(profile.clues ?? []).map((clue, i) => [`clues[${i}]`, clue] as const),
+    ...(profile.facts ?? []).map((fact, i) => [`facts[${i}]`, fact] as const),
+    ...(profile.sources?.[TRACED_RANGE_KEY] ? [[`sources.${TRACED_RANGE_KEY}`, { source: TRACED_RANGE_KEY }] as const] : []),
+  ];
   for (const [where, { source: key, url: override }] of items) {
     const source = byKey.get(key);
     const url = pageUrl(profile, key, override);
@@ -402,6 +416,34 @@ export function checkCitations(profile: AnimalProfile, registry: readonly Citati
     }
   }
   return { errors, warnings };
+}
+
+/** One id's credit in range_traced: its Red List page and the map's citation, verbatim from the sidecar. */
+export interface TracedRangeRow { idNo: number; redlistUrl: string; citation: string }
+
+/**
+ * Where profiles and range_traced disagree on a traced range's credit; empty when every credit is true.
+ * Only ids with a profile are checked: a traced id with none is staged (traced, profile not written yet).
+ */
+export function tracedRangeProblems(profiles: readonly AnimalProfile[], traced: readonly TracedRangeRow[], pages: Readonly<Record<string, CitedPage>>): string[] {
+  const problems: string[] = [];
+  const byId = new Map<number, TracedRangeRow[]>();
+  for (const row of traced) byId.set(row.idNo, [...(byId.get(row.idNo) ?? []), row]);
+  for (const profile of profiles) {
+    const rows = byId.get(profile.iucnId) ?? [];
+    const page = profile.sources?.[TRACED_RANGE_KEY];
+    const where = `${profile.commonName} (id_no ${profile.iucnId})`;
+    if (!page) {
+      if (rows.length) problems.push(`${where}: has range_traced rows but its profile doesn't credit them (set sources.${TRACED_RANGE_KEY})`);
+      continue;
+    }
+    if (!rows.length) { problems.push(`${where}: credits a traced range but has no range_traced rows`); continue; }
+    if (new Set(rows.map(row => JSON.stringify([row.redlistUrl, row.citation]))).size > 1) { problems.push(`${where}: range_traced has more than one (redlist_url, citation) pair`); continue; }
+    const [{ redlistUrl, citation }] = rows;
+    if (redlistUrl !== profile.redList.url) problems.push(`${where}: range_traced redlist_url ${redlistUrl} isn't redList.url ${profile.redList.url}`);
+    if (pages[page]?.cite !== citation) problems.push(`${where}: citations.json cite for ${page} isn't range_traced's citation ${JSON.stringify(citation)}`);
+  }
+  return problems;
 }
 
 /** Database rows for every profile, with stable ids (species id x 100 + position). */
