@@ -133,7 +133,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -444,6 +444,21 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. Make the pre-build dev snapshot write-once and run every restore in one transaction. A restarted release can overwrite the 78-species snapshot with the new state. The restore script deletes all four tables’ contents before reloading them, so an interrupted restore without `-1` can also leave dev partially empty.
+2. Require each shipped bird to retain a documented North American anchor after `ranges` and `notPresent`, and to deal a North America round. W14 checks only the continents the finished profile retains. A curassow or toucan that loses North America could pass on South America alone.
+3. Cover BirdLife pages used only for traits. `checkCitations` skips traits, so adding `birdlife` to `FULL_CITATION_KEYS` still permits a trait-only source to ship without full acknowledgement. Require each such page to have a validated citation visible in the game.
+4. Tie the dev build and owner handoff to the deployed content revision. F14 and the later WSL `git pull` can select different revisions of `main`. Verify that the profiles, citations, and source registry match the deployed revision before either database build.
+5. Honor Goal 3’s rollback rule. Release step 3 permits a failed North America E2E to proceed to handoff. Select a seed that plays a shipped bird and passes the required checks, or restore dev and report the failure.
+
+SHOULD-CONSIDER:
+
+1. Compare refreshed globe membership with game-pool membership for each shipped bird. The globe derives continents from polygon area, while the dealer derives them from retained countries.
+2. Require the exact assessment ID when accepting a BirdLife factsheet as evidence. An amendment can retain the same year and category.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -464,5 +479,6 @@ SHOULD-CONSIDER:
 - 2026-12-06 18:00 UTC · Baseline: typecheck/lint 0, test 325/325, E2E 1566/1566 (seed 7), bot 4 places + deals + sets recorded; H29/H30 closed; freed 2.4 GB disk (finished missions' node_modules/test-results).
 - 2026-12-06 18:16 UTC · Architecture: architect wrote findings F1–F15 and target design W0–W16; read-only checks (trace legend on 8 PNGs: condor/turkey/curassow refused, page height 3408 layout gap; N5 bird-glossary test will break on first bird; Amazon assessment unreadable, handoff ask first). No code changed.
 - 2026-12-06 18:32 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (release snapshot write-once; rangeless bird gives 2 validatePool warnings), 2 missed, 5 SHOULD-CONSIDER. Plan only.
+- 2026-12-06 18:55 UTC · Astra review: APPROVE_WITH_CHANGES, 5 MUST-FIX (write-once snapshot + one-transaction restore; NA anchor per bird; BirdLife trait-only citations; pin content revision for builds; failed NA E2E must not proceed), 2 SHOULD-CONSIDER. Plan only.
 
 ## Summary
