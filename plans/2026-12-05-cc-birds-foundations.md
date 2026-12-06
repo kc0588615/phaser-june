@@ -772,7 +772,7 @@ SHOULD-CONSIDER:
 - **Refresh** = `G ./scripts/db -c "SET statement_timeout = 0" -c "REFRESH MATERIALIZED VIEW CONCURRENTLY clue_match_ranges" -c "REFRESH MATERIALIZED VIEW CONCURRENTLY clue_match_places"`.
 - **Close:** check the item off, add one **Log** line (UTC, what was done, the check results), commit code and plan together, and push.
 
-- [ ] S1 · **Tracer base: declare `sharp`; template, Mercator, raster, ring tracing.** Implements Goal 2 Layout and core modules, finding 7 and D9.
+- [x] S1 · **Tracer base: declare `sharp`; template, Mercator, raster, ring tracing.** Implements Goal 2 Layout and core modules, finding 7 and D9.
   - Files: `package.json` (`devDependencies.sharp`), `package-lock.json`, `scripts/trace/{template,mercator,raster,vectorize}.ts`, and `tests/trace/primitives.test.ts`.
   - Tests first: F1.
   - Run `npm install --save-dev sharp@0.35.5 --prefer-offline`, which saves `^0.35.5`. Then check:
@@ -1145,6 +1145,8 @@ The tests are written before their code, in the step named. These are the ways e
 
 ## Decisions
 
+- **S1 (2026-12-06):** `TraceRefusal` lives in its own `scripts/trace/refusal.ts` (not `index.ts`), so `template.ts` and later stages can throw it without importing `index.ts`; S2's `index.ts` re-exports it. Mask connectivity is fixed tracer-wide: mask 4-connected, background 8-connected (diagonal pixels are separate parts; a pocket open at a corner isn't a hole); ring tracing turns toward its own pixel at saddles and splits any ring that meets itself, so every ring is simple. Erosion treats outside the image as mask, so closing doesn't eat a range at the frame edge. The template check: the column/row just outside each frame edge ≥ 99 % pure white, the frame's own edge ≤ 50 % pure white (all five PNGs pass). The `package-lock.json` diff also flips `@img/colour` (sharp's own dependency) from `optional` to `devOptional`; nothing else.
+
 ## Log
 
 - 2026-12-05 23:10 UTC · Baseline: typecheck, lint, 186/186 unit, balance bot, E2E 1566/1566 all exit 0; dev copy and live both 78 species / 207 iucn rows.
@@ -1154,5 +1156,6 @@ The tests are written before their code, in the step named. These are the ways e
 - 2026-12-06 00:12 UTC · Gemini review: APPROVE_WITH_CHANGES; 4 MUST-FIX (sharp vs esbuild bundling in run-typescript.mjs + package-lock in Scope; 4 px fill-edge exclusion erases coastlines + coarse score needs support floor; hatched class needs hatch flag/pitch; validatePool must check traced-range citations), 5 SHOULD-CONSIDER. Doc-only; no checks needed.
 - 2026-12-06 00:31 UTC · Revision: architect resolved all 10 MUST-FIX (Gemini 1 half-rejected: sharp loads fine via runner, measured; Gemini 3 partly: kept hatched class refuses; Gemini 4 rejected: checkCitations already fails in ranges/build/npm test), Fable MISSED 1-4, all 12 SHOULD; D11-D16 added; Scope + package-lock.json. Doc-only; no checks needed.
 - 2026-12-06 00:43 UTC · Steps: planner wrote S1–S15 (tracer first: S1–S6; feathers/flight S7; credit S8; storage S9–S10 w/ dev snapshot before migration; Cassowary load S11; accuracy S12; docs S13–S14; final verification S15), Verification (12 checks) and Failure modes F1+. Doc-only; no checks needed.
+- 2026-12-06 01:05 UTC · S1: declared `sharp@^0.35.5` (devDependency; lock diff = root entry + `devOptional` on sharp and `@img/colour`; `npm ls sharp` and `--omit=dev` show 0.35.5; `npm ls --all` exit 0). Added `scripts/trace/{refusal,mercator,template,raster,vectorize}.ts` and `tests/trace/primitives.test.ts` (F1, 15 tests, written first, failed on missing modules). Typecheck, lint exit 0; `npm test` 201/201 in 22.3 s wall (baseline 21 s; +~1 s). Real PNGs: all 5 pass the template; full-frame EDT 0.3 s, close r=2 0.6 s, rings ≤ 0.2 s, RSS ≤ 261 MB.
 
 ## Summary
