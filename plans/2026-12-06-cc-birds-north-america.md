@@ -649,7 +649,7 @@ SHOULD-CONSIDER:
 
 **Research and code**
 
-- [ ] S1 · **Assessment access for all 8; full records for condor, turkey, curassow** (W0 part 1; F3, F11). No repo change.
+- [x] S1 · **Assessment access for all 8; full records for condor, turkey, curassow** (W0 part 1; F3, F11). No repo change.
   - Access check for all 8, Amazon (`A180373727`) first: one route (W0, routes 2–5) that yields the PNG's own assessment.
   - Any bird with no route: handoff item H31 at once, listing each `https://www.iucnredlist.org/species/<id>/<assessment>/pdf` to save into `$MAPS`, `Blocks:` those birds' profiles. One item for all.
   - Full W0 record for condor, turkey, curassow in their bird files: every W0 field, plus BirdLife copies (`$L/source-trials/birdlife*/` first; new fetches few, ≥ 5 s apart) with each copy's F11 test result.
@@ -841,6 +841,7 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 
 - 2026-12-06 · Revision: all 8 MUST-FIX + 2 MISSED resolved (see Revision notes). H32 step 5 uses `-1` + `SET LOCAL` instead of brief's literal "H27's form": `docs/DATABASE_ACCESS.md` forbids session `SET` through PgBouncer (Gemini SC2). Failed NA E2E now restores dev, no go-on exception (Astra 5 over first draft's F10). Rejected e2e `rangeCredit` assertion: `scripts/e2e.mjs` out of scope; build already refuses bad credits.
 - 2026-12-06 · Steps: early NA E2E moved to S4 (no bird dependency; max time for owner answer). Bird left out after profile commit → profile removed, later ids renumbered contiguous from 79 (no id in any DB yet), `ranges` re-run. Africa/Asia bot change or older animal losing last set: record + handoff, carry on (no leave-out rule fits; game rules out of scope). `ranges` runs outside 03:00–04:00 UTC (nightly backup). Danby's live-steps item number set when written (S4 may take H32).
+- 2026-12-06 · S1: every PNG assessment read via route 4 (Save Page Now on `/pdf`, read raw `id_`); citation ids match all 8. No H31: Amazon's `A180373727` (2021-3, CR) read, so S14's gate holds; its DOI exists but Crossref 404s it. Next handoff number stays H31. Magpie `scientificName` = `Pica nutalli` (assessment lists `nuttalli` as orth. error). BirdLife: live factsheet unusable statically; Wayback `/text`+`/details` is the route; condor/turkey/curassow copies pass F11 test 2.
 
 ## Log
 
@@ -851,5 +852,6 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 18:48 UTC · Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (wait for main post-merge CI e2e before mutating phaser_june_dev in Release step 2), 5 SHOULD-CONSIDER. Plan only.
 - 2026-12-06 19:02 UTC · Revision: architect resolved 8 MUST-FIX + 2 MISSED (write-once snapshot + `-1` restore + release-state file; both validatePool lines; NA anchor + NA deal per bird F16; trait-only full-citation check F17; build pinned to deployed commit; failed NA E2E restores; wait for main CI before dev writes; condor legend; factsheet assessment test), adopted 12/13 SHOULD-CONSIDER. Plan only.
 - 2026-12-06 19:13 UTC · Steps: planner wrote S1–S23 (research ×2, tracer fix, citations/BirdLife + early NA E2E, traces ×4 pairs, 8 profiles, ranges, dealer/bot/sets, docs ×2, content review, release prep, pre-PR checks), Verification, Failure modes. Plan only.
+- 2026-12-06 19:25 UTC · S1: assessment access for all 8 (route 4 SPN `/pdf`, all readable; route 1 403, route 2 shells); W0 records in `$A/birds/` (8 assessments extracted, condor/turkey/curassow complete incl. BirdLife F11 PASS); summary `$A/s1-access.md`; no handoff needed. typecheck/lint 0; no repo code change.
 
 ## Summary
