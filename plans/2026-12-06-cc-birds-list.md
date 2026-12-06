@@ -933,6 +933,14 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- Base `origin/main` still `5ae77d43` (branch cut point), so no rebase; code identical to the final Verification's `6d6dc52d` (only this plan changed since). Re-ran static checks: typecheck 0, lint 0, `npm test` 325/325 (`$A/release-*.txt`).
+- PR #94 (https://github.com/kc0588615/phaser-june/pull/94). CI run 47655515241: `check` pass (4m24s), `e2e` pass (11m53s).
+- Merge commit `0777938d` (`gh pr merge 94 --merge`).
+- `deploy critter-connect`: exit 0, last line `deploy critter-connect: live at https://critterconnect.org`. Log: `/srv/critter-ai/agent-state/missions/cc-birds-list/release-deploy.log` (its check drew the /explore board).
+- Smoke: `version.txt` = `0777938d7f6ff678257a951a8c354866bf335658`; play.critterconnect.org/, /explore and critterconnect.org/ return 200; new glossary/order text ("Hornbills", absent before this branch) is in live chunk `0rt9y3up7hp36.js`.
+- No content build needed (no animal content changed).
+Result: done
+
 ## Decisions
 
 - 2026-12-06 · Astra code review: all 6 MUST-FIX accepted (S23–S27). SC1–SC3 are factual or doc fixes, so S26 takes them too; SC4 (Summary and final artifacts) is the final Verification's job anyway.
@@ -1009,6 +1017,7 @@ SHOULD-CONSIDER:
 - 2026-12-06 13:05 UTC · S26: candidates doc gets BirdLife (download-dated) and Tobias et al. 2022 AVONET credits, Pesquet's companion list fixed (Papuan Hornbill, per `dealer-check.txt`); plan S12 Decision drops AVONET's numeric mass; CONTENT_SOURCES eBird identity row corrected (40/40 code+name, 1 family move; BirdLife vs eBird magpie spelling), mass-source rule drops `EltonTraits_Other` (D5). V7 checks clean. Base: typecheck, lint exit 0; `npm test` 325/325, 67 s. Disk 1.2 GB free.
 - 2026-12-06 13:20 UTC · S27: `$A/tools/no-birdlife.py` copies the drafts to `$A/birds-draft-no-birdlife.json` without BirdLife evidence (35 birds changed: 30 habitat lists by `habitats_route`, 27 traits, 16 signs; countries kept; `birds-draft.json` untouched, changes in `$A/no-birdlife-changes.txt`). `B dealer-check` on it → `$A/dealer-check-no-birdlife.txt`: 40 draft birds, 5 FAIL, as Astra found: picks Great Curassow, Northern Screamer, Salvin's Curassow, Tasmanian Native-hen and alternate Sage Grouse, each 'no set' on its continent after losing its habitats. `birds-candidates.md` step 5 marks 40/40 conditional on H30 and names the 5; Next gets the option (a) work; H30's Why gets the cost. Base: typecheck, lint exit 0; `npm test` 325 pass in 66.3 s.
 - 2026-12-06 13:40 UTC · Final Verification: typecheck, lint exit 0; `npm test` 325/325; bot `cmp` identical; E2E 1566/1566, rounds same as baseline (`$A/e2e-final/`); `ref` reload 11185/11009/11352/22025, both refusals exit 1 with nothing written; pool SQL `cmp` identical (3,897); V7 empty, V8 allowlist empty (23 files), V9 all artifacts present, dealer 40 PASS 0 FAIL, H28–H30 present. Summary written, `status: done`.
+- 2026-12-06 14:34 UTC · Release: no rebase (base unchanged); typecheck/lint 0, test 325/325; PR #94 CI check+e2e pass; merged `0777938d`; deployed, version.txt matches, smoke 200s + new text live.
 
 ## Summary
 
@@ -1080,3 +1089,5 @@ There is no H31: S20's tracer check had no list-bird PNGs to trace yet.
 - The scope and no-data checks pass (`final-scope.txt`).
 
 **Cost** (`mission usage cc-birds-list`, before this session): 35 sessions, 287 minutes, list price about $84 (Opus 5.5 $79.26, Fable 5.2 $4.72). The list price is a relative weight across models, not a bill.
+
+**Release:** PR #94 merged (`0777938d`) and deployed; live `version.txt` matches, smoke passes. No content build needed.
