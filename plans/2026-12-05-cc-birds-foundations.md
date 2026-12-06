@@ -117,7 +117,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -589,6 +589,21 @@ Sound:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. The cross-table triggers race. A concurrent import and trace load can each see no committed row for the same `id_no`, then both commit. Serialize writes for each ID across both tables and verify the invariant with two concurrent sessions. (D4)
+2. The credit check rejects the planned Cassowary rehearsal. `content -- ranges` would reject its staged trace because the mission deliberately creates no profile. Validate provenance for IDs with profiles, allow staged IDs, and run the same check before `content -- build` publishes traced credits. (Goals 1 and 4)
+3. The classifier can learn an unknown fill as basemap colour, then accept it as explained. Establish the basemap palette independently of candidate fills and verify that an unlisted patch causes refusal even when every legend swatch matches. (Goal 2, T5)
+4. The accuracy verdict uses different country boundaries from the game. A trace can move coverage between western Indonesia and Indonesian New Guinea while raw Natural Earth still reports `IDN` on both sides. Measure against the same country shapes and overlap threshold as `RANGES_SQL` before endorsing `country:` clues. (Goal 3)
+5. The brief says flightless birds walk, but the proposed fallback lets them swim or dig. Resolve `Aves` travel explicitly so a `flightless` bird walks regardless of its other movement tags. (Goal 1)
+
+SHOULD-CONSIDER:
+
+1. Require `trace load` to name its target and verify the database and role inside the write transaction. The existing connection helper defaults to live.
+2. Compare every player-visible scalar during the view swap, including marker coordinates and place bounds. Equal polygons alone do not guarantee identical map placement.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -609,5 +624,6 @@ Sound:
 - 2026-12-05 23:10 UTC · Baseline: typecheck, lint, 186/186 unit, balance bot, E2E 1566/1566 all exit 0; dev copy and live both 78 species / 207 iucn rows.
 - 2026-12-05 23:48 UTC · Architecture: architect wrote findings + target design (credit via `iucn_range_traced` source key; `flightless` sign; tracer in `scripts/trace/` w/ sharp, NE edge fit + ICP, refuse <70% pts within 2 px; `range_traced` + `range_polygons` view + id_no trigger; build-then-swap live SQL `db/proposals/06-traced-ranges.sql`). Proposed decisions D1–D10 await reviews (D1 extends Scope to `db/content/sources.json`). Doc-only; no checks needed.
 - 2026-12-06 00:02 UTC · Fable review: APPROVE_WITH_CHANGES; 1 MUST-FIX (unknown-colour refusal absorbed by basemap palette Π; refuse saturated compact bins first, state bin size), 4 MISSED, 5 SHOULD-CONSIDER. Doc-only; no checks needed.
+- 2026-12-06 00:03 UTC · Astra review: APPROVE_WITH_CHANGES; 5 MUST-FIX (cross-table trigger race on id_no; credit check vs staged Cassowary rehearsal; basemap palette learned from candidate fills; accuracy vs RANGES_SQL country shapes not raw NE; flightless must walk), 2 SHOULD-CONSIDER. Doc-only; no checks needed.
 
 ## Summary
