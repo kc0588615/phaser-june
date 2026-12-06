@@ -783,7 +783,7 @@ SHOULD-CONSIDER:
   - No database and no `sharp` import in the core.
   - Checks: base.
 
-- [ ] S2 · **Synthetic maps and the legend stage.** Implements Goal 2 Sidecar, pipeline step 1 and D13 (T7).
+- [x] S2 · **Synthetic maps and the legend stage.** Implements Goal 2 Sidecar, pipeline step 1 and D13 (T7).
   - Files: `tests/trace/synthetic.ts`, `scripts/trace/legend.ts`, `scripts/trace/index.ts` (the types `TraceResult` and `TraceRefusal`), and `tests/trace/tracer.test.ts`.
   - `synthetic.ts`, generated in code at the real template size, has everything in Goal 2's "Failure modes, written first" list:
     - relief, the vegetation tint and four depth bands, in the measured colours;
@@ -1146,6 +1146,7 @@ The tests are written before their code, in the step named. These are the ways e
 ## Decisions
 
 - **S1 (2026-12-06):** `TraceRefusal` lives in its own `scripts/trace/refusal.ts` (not `index.ts`), so `template.ts` and later stages can throw it without importing `index.ts`; S2's `index.ts` re-exports it. Mask connectivity is fixed tracer-wide: mask 4-connected, background 8-connected (diagonal pixels are separate parts; a pocket open at a corner isn't a hole); ring tracing turns toward its own pixel at saddles and splits any ring that meets itself, so every ring is simple. Erosion treats outside the image as mask, so closing doesn't eat a range at the frame edge. The template check: the column/row just outside each frame edge ≥ 99 % pure white, the frame's own edge ≤ 50 % pure white (all five PNGs pass). The `package-lock.json` diff also flips `@img/colour` (sharp's own dependency) from `optional` to `devOptional`; nothing else.
+- **S2 (2026-12-06):** Colour maths (hex, sRGB→Lab D65, ΔE CIE76) in its own `scripts/trace/color.ts`, so S3's classifier (L*, chroma) reuses it. `template.ts` gains two measured layout constants for the synthetic maps and S4/S6: `SCALE_BAR` (bar at page x 202, y 2130–2133; ticks y 2115–2150) and `INSET` (grey interior x 1528–2119, y 2678–3269, 4 px border). Swatch reading: interior 3 px inside the edge; body = modal colour averaged within ΔE 6; hatched when ≥ 8 % of the interior is > ΔE 15 from the body (real PNGs: solid 0.000, Echidna 0.208); a row ≥ 90 % non-white is a swatch, ≤ 1 % ends the column, between refuses `unknown layout: swatch row`. The sidecar refuses unknown keys (a typo like `hatch` can't silently drop a flag). Sidecar-only rules (unknown label, no kept class, kept hatched) run before the swatches are read. The synthetic inset uses its own constants (360° across, equator mid-inset); S6 replaces them with the derived ones.
 
 ## Log
 
@@ -1157,5 +1158,6 @@ The tests are written before their code, in the step named. These are the ways e
 - 2026-12-06 00:31 UTC · Revision: architect resolved all 10 MUST-FIX (Gemini 1 half-rejected: sharp loads fine via runner, measured; Gemini 3 partly: kept hatched class refuses; Gemini 4 rejected: checkCitations already fails in ranges/build/npm test), Fable MISSED 1-4, all 12 SHOULD; D11-D16 added; Scope + package-lock.json. Doc-only; no checks needed.
 - 2026-12-06 00:43 UTC · Steps: planner wrote S1–S15 (tracer first: S1–S6; feathers/flight S7; credit S8; storage S9–S10 w/ dev snapshot before migration; Cassowary load S11; accuracy S12; docs S13–S14; final verification S15), Verification (12 checks) and Failure modes F1+. Doc-only; no checks needed.
 - 2026-12-06 00:50 UTC · S1: declared `sharp@^0.35.5` (devDependency; lock diff = root entry + `devOptional` on sharp and `@img/colour`; `npm ls sharp` and `--omit=dev` show 0.35.5; `npm ls --all` exit 0). Added `scripts/trace/{refusal,mercator,template,raster,vectorize}.ts` and `tests/trace/primitives.test.ts` (F1, 15 tests, written first, failed on missing modules). Typecheck, lint exit 0; `npm test` 201/201 in 22.3 s wall (baseline 21 s; +~1 s). Real PNGs: all 5 pass the template; full-frame EDT 0.3 s, close r=2 0.6 s, rings ≤ 0.2 s, RSS ≤ 261 MB.
+- 2026-12-06 00:59 UTC · S2: `tests/trace/synthetic.ts` (full 2208×3360 page in code: relief, tint, 4 depth bands, mauve border, under/over labels w/ halos, ochre α.72, purple α.68, hatched red, swatches, scale bar, inset box; returns page, sidecar, fit, NE-style reference lines, truth masks; ~1.2 s/map) + `scripts/trace/{legend,color,index}.ts`; F2 tests L0–L9 in `tests/trace/tracer.test.ts` written first (failed on missing modules). Real PNGs: all 5 swatch columns read as the plan measured (#D48D00, #8A4566, #A61919 hatched). Typecheck, lint exit 0; `npm test` 211/211 in 23.6 s wall (baseline 21 s; tracer +2.6 s so far).
 
 ## Summary

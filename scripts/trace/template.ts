@@ -8,6 +8,10 @@ export const PAGE = { width: 2208, height: 3360 } as const;
 export const FRAME = { x: 80, y: 208, size: 2048 } as const;
 /** Legend swatches: x 84–126; the first row is y 2447–2477, each further row 56 px lower. */
 export const SWATCH = { x0: 84, x1: 126, y0: 2447, y1: 2477, pitch: 56 } as const;
+/** The scale bar's left end, in the frame's lower left: its 4 px bar starts at x 202, y 2130; end ticks span y 2115–2150. */
+export const SCALE_BAR = { x: 202, y: 2130, thickness: 4, tickTop: 2115, tickBottom: 2150 } as const;
+/** The world inset's grey interior, x 1528–2119, y 2678–3269, inside a 4 px dark border. It holds the red box. */
+export const INSET = { x: 1528, y: 2678, size: 592, border: 4 } as const;
 
 // The page outside the frame is pure white; the frame's own edge rows and columns are mostly not (the basemap).
 // A shifted frame puts white on an inside edge or basemap on an outside one.
