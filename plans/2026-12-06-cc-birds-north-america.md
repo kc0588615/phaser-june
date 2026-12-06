@@ -664,7 +664,7 @@ SHOULD-CONSIDER:
   4. `npm run trace -- legend` on all 8 NA PNGs → `$A/legend-na.txt`: no `page size` refusal; ids and swatches for all 8.
   - Verify: base checks; `npm test` green.
 
-- [ ] S3 · **Full records: quail, magpie, Sage Grouse, toucan; Amazon's BirdLife copies** (W0 part 2). As S1.
+- [x] S3 · **Full records: quail, magpie, Sage Grouse, toucan; Amazon's BirdLife copies** (W0 part 2). As S1.
   - Magpie: `scientificName` as the assessment spells it (expected `Pica nutalli`; Target design, Profiles).
   - Amazon: BirdLife copies are cross-check only until its assessment is read (F11). H31's PDF already in `$MAPS`: read it, complete its record.
   - Verify: 7 complete records, Amazon's complete or pending H31; `git status` clean; base checks.
@@ -843,6 +843,7 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 · Steps: early NA E2E moved to S4 (no bird dependency; max time for owner answer). Bird left out after profile commit → profile removed, later ids renumbered contiguous from 79 (no id in any DB yet), `ranges` re-run. Africa/Asia bot change or older animal losing last set: record + handoff, carry on (no leave-out rule fits; game rules out of scope). `ranges` runs outside 03:00–04:00 UTC (nightly backup). Danby's live-steps item number set when written (S4 may take H32).
 - 2026-12-06 · S1: every PNG assessment read via route 4 (Save Page Now on `/pdf`, read raw `id_`); citation ids match all 8. No H31: Amazon's `A180373727` (2021-3, CR) read, so S14's gate holds; its DOI exists but Crossref 404s it. Next handoff number stays H31. Magpie `scientificName` = `Pica nutalli` (assessment lists `nuttalli` as orth. error). BirdLife: live factsheet unusable statically; Wayback `/text`+`/details` is the route; condor/turkey/curassow copies pass F11 test 2.
 - 2026-12-06 · S2: inset-border check tests a dark share (max channel < 120 on ≥ 50 % of each of the 4 rows), not W1's white share: synthetic inset fill (212–220 grey) isn't white, so a white test couldn't catch P8c; real pages measured (80,80,80) border 1.00 dark on all 14, 0.00 at the wrong height. `PAGE` = `{ width, heights: [3360, 3408] }` (no single `height`); `insetOf` refuses an unlisted height as `unknown layout: page size`. P8a–d split into separate tests so each failure shows alone.
+- 2026-12-06 · S3: Sage Grouse's BirdLife copies fail F11 (latest history 2016 NT, captured 2024; assessment 2025-2 VU): cross-check only, no `birdlife` citation for it. Post-2025 Wayback capture of the new factsheet layout is a JS shell, so no static copy can pass; no further fetch. Other 4 (quail, magpie, toucan, Amazon) PASS test 2.
 
 ## Log
 
@@ -855,5 +856,6 @@ Written before the code (owner's rule); each becomes a test the step writes and 
 - 2026-12-06 19:13 UTC · Steps: planner wrote S1–S23 (research ×2, tracer fix, citations/BirdLife + early NA E2E, traces ×4 pairs, 8 profiles, ranges, dealer/bot/sets, docs ×2, content review, release prep, pre-PR checks), Verification, Failure modes. Plan only.
 - 2026-12-06 19:25 UTC · S1: assessment access for all 8 (route 4 SPN `/pdf`, all readable; route 1 403, route 2 shells); W0 records in `$A/birds/` (8 assessments extracted, condor/turkey/curassow complete incl. BirdLife F11 PASS); summary `$A/s1-access.md`; no handoff needed. typecheck/lint 0; no repo code change.
 - 2026-12-06 19:35 UTC · S2: tracer accepts 3408 pages (inset 48 px down via `insetOf`; inset-border check; swatch loop by page height). Tests first: P8a–d + G8 seen red (`$A/s2-tests-red.txt`), then green. 6 foundations maps re-traced: GeoJSON + overlays byte-identical, both refusals unchanged (`$A/tracer-regression.txt`). `legend` on 8 NA PNGs: all pass, ids + swatches (`$A/legend-na.txt`). typecheck/lint 0, test 330/330.
+- 2026-12-06 19:52 UTC · S3: W0 records complete for all 8 (`$A/birds/`): BirdLife Wayback `/text`+`/details` copies for quail, magpie, toucan, Amazon PASS F11 test 2; Sage Grouse FAIL (2016 copy vs 2025 assessment), cross-check only. One CDX query + one capture (shell); no BirdLife fetch. Table in `$A/s1-access.md`. typecheck/lint 0; no repo code change.
 
 ## Summary
