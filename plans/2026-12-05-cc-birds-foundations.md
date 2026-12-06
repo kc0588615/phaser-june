@@ -1209,6 +1209,16 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **Rebase:** no-op; branch already on `origin/main` `38c67a63` (= live before release). Since the S15 re-run only the plan changed.
+- **Verification re-run on the release head** (`$A` = `/srv/critter-ai/agent-state/missions/cc-birds-foundations`): typecheck, lint exit 0; `npm test` 248/248 in 66 s; bot `cmp` = baseline; `content -- check` on dev 78 playable, 0/0; E2E 1566/1566 (`release-e2e.txt`, `release-e2e-report.json`; artifact folder deleted for disk, `e2e-final/` stays the named one). DB tests, tracer smoke, views not re-run: nothing they read changed since S15.
+- **PR:** #93 https://github.com/kc0588615/phaser-june/pull/93. CI run 47620600986: `check` pass (4m17s), `e2e` pass (11m49s).
+- **Merge commit:** `5ae77d43` (`gh pr merge 93 --merge`).
+- **Deploy:** `deploy critter-connect` exit 0, last line `deploy critter-connect: live at https://critterconnect.org`; check 39 OK, 0 FAIL. Log `$A/release-deploy.txt`.
+- **Smoke** (`$A/release-smoke.txt`): `version.txt` = `5ae77d43…`; `/`, `/explore/`, `/api/places/`, `/api/clue-game/pool/` all 200; pool 78 species, 3751 clues, 506 facts (= dev `content -- check`); places 5, 78 animals.
+- H27 updated with PR #93 and the merge commit.
+
+Result: done
+
 ## Decisions
 
 - **S1 (2026-12-06):** `TraceRefusal` lives in its own `scripts/trace/refusal.ts` (not `index.ts`), so `template.ts` and later stages can throw it without importing `index.ts`; S2's `index.ts` re-exports it. Mask connectivity is fixed tracer-wide: mask 4-connected, background 8-connected (diagonal pixels are separate parts; a pocket open at a corner isn't a hole); ring tracing turns toward its own pixel at saddles and splits any ring that meets itself, so every ring is simple. Erosion treats outside the image as mask, so closing doesn't eat a range at the frame edge. The template check: the column/row just outside each frame edge ≥ 99 % pure white, the frame's own edge ≤ 50 % pure white (all five PNGs pass). The `package-lock.json` diff also flips `@img/colour` (sharp's own dependency) from `optional` to `devOptional`; nothing else.
@@ -1277,6 +1287,7 @@ SHOULD-CONSIDER:
 - 2026-12-06 06:16 UTC · S23: F7a/F7b scoped to shapefile-mapped profiles (no traced credit); exact-78 count replaced by a non-vacuous guard (Decisions S23). Scratch (profile 5 switched to traced in `contentPool.ts`, reverted): before fix F7a/F7b fail, after all F7 pass (`$A/s23-scratch-before.txt`, `s23-scratch-after.txt`). Typecheck, lint exit 0; `npm test` 248/248 in 66 s. No E2E: test-only change.
 - 2026-12-06 06:38 UTC · S15 (re-run after S16–S23): E2E 1566/1566 (`$A/e2e-final/` replaced, `final-e2e.txt`); bot `cmp` = baseline; typecheck, lint exit 0; `npm test` 248/248 in 66 s; `content -- check` 78 playable, 0/0; `content -- ranges` rewrote no profile; DB tests both exit 0 (`final-db-tests.txt`); dev `range_traced` 0, no shared id_no, grants t|t (`final-dev-state.txt`); Cassowary smoke same fit, 395,021 km² (`final-trace-smoke.txt`); views: first run's result stands (Decisions S15 re-run); scope 53 files, all listed except `FactsWithSources.tsx` (Decisions S8), no png/jpg/geojson; artifacts complete, `du -sh $A` 34M; cost 32 sessions, 368 min, list $78.41 (opus $72.68, fable $5.73).
 - 2026-12-06 06:39 UTC · Summary written (pieces for birds, accuracy table + `country:` verdict, H27, views-redraw exception, Astra SHOULD, notes for cc-birds-list, cost); `status: done`. Plan-only; no checks needed.
+- 2026-12-06 07:14 UTC · Release: rebase no-op; release-head checks pass (E2E 1566/1566, 248/248, bot identical, content 78 0/0); PR #93 CI check+e2e pass; merged `5ae77d43`; `deploy critter-connect` exit 0; smoke 200s, version.txt = merge, pool 78/3751.
 
 ## Summary
 
@@ -1322,3 +1333,4 @@ Presence-3 (Klipspringer, CAR) and hatched presence-4 (Echidna) patches stay out
 - Placing fails on inland frames and some continent-scale maps (South America). Antimeridian maps are refused by design.
 
 **Cost** (`mission usage`): 33 sessions, 389 minutes; list-price weight Opus 5.5 $73.53 + Fable 5.2 $5.73.
+- **Released (2026-12-06):** PR #93 merged as `5ae77d43` and deployed; live smoke passes (`## Release`).
