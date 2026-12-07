@@ -189,5 +189,16 @@
     "credit": "frank wouters",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Leptosomusdiscolorcrop.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "MDG",
+        "name": "Madagascar"
+      }
+    ]
   }
 }

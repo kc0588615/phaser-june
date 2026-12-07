@@ -188,5 +188,44 @@
     "credit": "Nick Scott-Smith",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Southern_Yellow-Billed_Hornbill_-_Tockus_leucomelas..jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "AGO",
+        "name": "Angola"
+      },
+      {
+        "code": "BWA",
+        "name": "Botswana"
+      },
+      {
+        "code": "SWZ",
+        "name": "eSwatini"
+      },
+      {
+        "code": "MOZ",
+        "name": "Mozambique"
+      },
+      {
+        "code": "NAM",
+        "name": "Namibia"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      },
+      {
+        "code": "ZMB",
+        "name": "Zambia"
+      },
+      {
+        "code": "ZWE",
+        "name": "Zimbabwe"
+      }
+    ]
   }
 }

@@ -183,5 +183,20 @@
     "credit": "Alan Manson",
     "license": "CC BY-SA 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Geocolaptes_olivaceus_-South_Africa-8.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "LSO",
+        "name": "Lesotho"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      }
+    ]
   }
 }
