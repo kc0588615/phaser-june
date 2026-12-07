@@ -100,7 +100,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -364,6 +364,27 @@ Continent-scale GeoJSON is larger, about 1 MB at most each.
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **F6 replaces a brief rule, and the Kori Bustard's map shows it will be used.** The brief leaves a bird out when "it loses its anchor country", and NA enforced the documented code (its F16: "A bird without its anchor is left out"). The Kori's PNG draws Zambia under `Possibly Extant (resident)` (#8A4566, not kept); the resident fill reaches Zambia's border as a sliver at most, so ZMB will fall under the 5,000 km² line. F6 says "could". Keeping the bird is right (BWA, NAM, ZAF, KEN and TZA are each held by 7–11 profiles), but as a stated deviation, not a reading:
+   - Record it under Decisions at Revision, with the map evidence.
+   - Make the test checkable and drop "core range". A substitute is a present country (after `ranges` and `notPresent`) whose Country Occurrence row is extant, native and resident, and that 2 or more older Africa profiles hold as a present country. The bird must also pass `dealer-check africa`.
+   - Tell Danby early. At T1, once ZMB's overlap is known, add a handoff item (`Blocks: nothing yet`): the Kori ships with the substitute unless he says to leave it out. Name the substitute in the PR body, the Summary and the live-steps item, and correct the Anchor column in `birds-candidates.md` in the docs unit.
+
+MISSED:
+1. **W0 doesn't record the assessment's order and family.** `birds-candidates.md:27` and `:266` say to confirm them at profiling. The glossary test N5 is scoped to non-birds, so a bird family missing from `FAMILY_NAMES` and the glossary passes every check, and its clue reads "Its family is X." with no plain name. Add both to the W0 record; a difference is an inserted names unit, tests first. None is expected: the dev copy's `ref.birdlife_checklist` puts the ground-hornbill under "Hornbills".
+2. **The `size` rule is written twice.** `docs/CONTENT_SOURCES.md:155` (AVONET paragraph) also says "a tier-2 account's stated mass". F11 rewords only `:125`. Reword both, and `:125`'s "a second tier-2 source", or the doc contradicts itself.
+3. **A bird left out after its trace is loaded** (anchor, `notPresent`, too few traits) leaves `range_traced` rows on dev that live never gets; the Baseline says dev = live. Say what happens: keep and record them (the Summary, the live-steps item's expected counts), or remove them under the guard in one recorded transaction.
+4. **No rule for a failed check that has no leave-out rule:** an older African animal losing its last set, a deck that doesn't tell 5 apart, or a changed Asia, North America or South America bot row. NA decided "record, handoff, carry on". State it, so the planner can write Failure modes.
+
+SHOULD-CONSIDER:
+1. **F1's trigger:** decide by sign counts, not `B`/`m`. Round 1 needs a sheet that pages in the forced box and at 320 px; rounds 2–4 need one that pages at 390 px. NA's birds (2–5 signs) never paged, but a frog deck holding one bird is `B` and still pages. Take the paging count from the baseline report's paging sheet. In the handoff item, give Danby options (a new CI seed that `seeds.ts` finds, or H31 (a) for seed 7) and say that CI plays the same deal. Its `Blocks:` should say the release still tries the build and restores.
+2. **The Shoebill's non-breeding swatch** (#E8BD61) is a lighter tint of the resident one (#D48D00): the first same-hue pair on a real map. The classifier settles two claims by the smaller residual (`scripts/trace/classify.ts`, step 3). If the outline takes in the Central African Republic patch, that is "overlay visibly wrong" (a tracer-bug unit, or a leave-out), not `notPresent` CAF alone: the polygon is drawn on the range map.
+3. **Docs before the content review go stale.** Put W13 after W14, or have W14 and the Final Verification refresh the doc's numbers (decks dealt, all-bird sets). Review and Astra fixes changed traits in NA (S25).
+4. **W14:** the brief says "against their cited pages". Re-read at least one trait per bird from its `archive` copy, not only the mission's own extracts.
+5. **Clean-ups:** F5 names W14 for the doc sentence (docs are W13). Mission tools names W16 for the release tools (W15). "F11's test 2" in F8 and W0a means NA's F11, not this plan's. The Log says F1–F10. Put F2's false-"no" deck list in the PR body and the live-steps item too, so Danby sees it before he builds live.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -385,5 +406,6 @@ Continent-scale GeoJSON is larger, about 1 MB at most each.
 
 - 2026-12-07 05:10 UTC · Baseline: typecheck, lint, 337/337 unit, balance (4 continents), deals 60/60 (`95181f8a`), sets, e2e seed 7 1566/1566 all green; dev = live counts (85 species, 7 traced). Artifacts in `$A`.
 - 2026-12-07 05:23 UTC · Architecture: architect wrote F1–F10 + target design (~20 units). Key risks: seed 7 replays Africa with birds (F1, predicted offline in analysis unit), ground-word witness bans (F2), all-bird sets expected (F3), only LSO→Aardvark changes in older animals (F4), Mayotte/FRA territory rule (F5), anchor reading (F6). No repo code change expected. Doc-only; no checks needed.
+- 2026-12-07 05:40 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (F6 anchor substitute for Kori Bustard must be a recorded deviation with a checkable test + non-blocking handoff), 4 missed, 5 should-consider. Doc-only; no checks needed.
 
 ## Summary
