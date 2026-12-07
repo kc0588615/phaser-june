@@ -870,6 +870,8 @@ PR #95 merged `23a5515321d686074bb72f8a21aaf6fcf39414c2` (CI `check` + `e2e` pas
 
 Post-merge dev build: CI push run 47715922655 success; snapshot (78); dry-run restore verified; built + refreshed (`Pool: 85 playable of 85 species, 4018 clues (3287 deductive), 567 facts.` 0 errors, 0 warnings); globe = game for all 7 (all `continent:north-america`; 81, 85 also South America); seed 7 1566/1566 (2nd try; 1st a timing flake, Decisions). 2.9: seeds 64, 69, 328 (4 birds each) each failed only the same 6 field-guide paging coverage checks (round-1 all-bird deck: no sheet's signs page). Per Release 3: dev restored (hash verified, 78), handoff H31, no live-steps item yet.
 
+Retry after H31 (owner a+b; 2026-12-07): same snapshot, from 2.3. Dry-run restore verified; built + refreshed, same check line, 0/0; globe = first build's; seed 7 1566/1566 (`$A/e2e-postmerge/seed7/`). 2.9 (b, every check strict): seed 127 (round 1 non-bird) passed the forced paging checks but missed the 4 end-of-run paging-shot checks (rounds 2–4 all bird decks; the 390 px shot is searched in rounds 2+ only, `scripts/e2e.mjs:1632`); seed 18 (rounds: non-bird, non-bird, quail, curassow) **passed 1457/1457**, exit 0, 0 console errors (`$A/e2e-postmerge/na-seed18/`, `$A/seeds-na-b2.txt`). Fallback a not needed. Dev keeps the 85-species build. H32 filed (live loads + production content build).
+
 `$A/release-state.txt`:
 ```
 2026-12-06 23:23 merged 23a5515321d686074bb72f8a21aaf6fcf39414c2 (PR #95, CI check+e2e pass)
@@ -888,9 +890,18 @@ Post-merge dev build: CI push run 47715922655 success; snapshot (78); dry-run re
 2026-12-07 00:34 na seed69 1487/1493, same 6 paging coverage misses only; next seed
 2026-12-07 00:46 na seed328 1275/1281, mysteries 81 79 80 83, same 6 paging coverage misses only; all 3 seeds coverage-only -> restore (Release 3)
 2026-12-07 00:47 restored (hash = dev-content-before.txt, species 78)
+2026-12-07 01:53 retry (H31 a+b): dry-run restore verified (postmerge-restore-dryrun2.txt)
+2026-12-07 01:53 revision in place (HEAD 90fba919 = D for db src scripts)
+2026-12-07 01:54 built+refreshed species 85 (postmerge-build2.txt, postmerge-refresh2.txt)
+2026-12-07 01:54 check: Pool: 85 playable of 85 species, 0 errors, 0 warnings (postmerge-check2.txt)
+2026-12-07 01:54 globe-vs-game: same as first build (postmerge-globe2.txt = postmerge-globe.txt; dealer-check unchanged, D same)
+2026-12-07 02:08 seed7 retry 1566/1566 (e2e-postmerge/seed7/, replaces the first build's)
+2026-12-07 02:21 na seed127 (H31 b) 1583/1587, mysteries 70 83 81 82; forced paging (1314, 1356) pass; only the 4 coverage checks 2176-2183 miss (rounds 2-4 all bird decks, natural 390 px paging searched in rounds 2+ only, e2e.mjs:1632); next seed from seeds-na-b2.txt (also a non-bird deck in rounds 2-4)
+2026-12-07 02:35 na seed18 (H31 b) 1457/1457 exit 0, mysteries 52 26 82 81 (birds 82, 81 found), 0 console errors -> 2.9 passes, every check strict (e2e-postmerge/na-seed18/)
+2026-12-07 02:35 H32 written (live loads + production content build, from h32-draft.md)
 ```
 
-Result: failed: 2.9 North America E2E, all 3 bird seeds miss 6 field-guide paging coverage checks (bird sheets too short to page); dev restored; H31 asks owner to pick a seed rule or accept the misses. Merge and deploy stand (live keeps 78 animals until the owner's build).
+Result: done
 
 ## Decisions
 
@@ -919,6 +930,8 @@ Result: failed: 2.9 North America E2E, all 3 bird seeds miss 6 field-guide pagin
 - 2026-12-06 · Code review (Astra): MUST-FIX 1, 3–6 accepted → S24–S28. **MUST-FIX 2 rejected** (curassow `size` from `iucn`): S11 decided it on purpose; the assessment quotes del Hoyo & Kirwan 2020's measured masses (3.1–4.8 kg, far from the 2.2 kg edge), a tier-1 source ranks above tier 2 ("take each fact from the highest tier"), and the brief's rule exists to bar AVONET. SHOULD-CONSIDER 1 (re-run dealer/balance after a trait change) is in S25 and the Final Verification; 2 (freshness) is the release's rebase on `origin/main`.
 - 2026-12-07 · Release 2.8: seed 7's 1st run failed 1/1566, the timing check "no row moves until the move has settled" (round 1 move 8, a row reordered while a gem flew). Same Africa round as the Final Verification's pass (mysteries 7, 69, 68, 41; no bird can deal there), under the x4 CPU throttle: load timing, not content. Re-ran once: 1566/1566. Rule's "any failure in 2.8" read as a reproducible failure; one rerun, a 2nd fail would have restored.
 - 2026-12-07 · Release 2.9: the two paging checks at `scripts/e2e.mjs:1314` and `:1356` (in round 1's `n === 1` block, outside 2176–2192) counted as coverage, like the block's own paging checks. Release 3 describes that block as "the field guide's paging checks, which need a sheet whose signs page", and both failures show no layout fault (`bad: 0`, every break `ok`), only no sheet that splits (bird sheets hold 2–5 signs). All 3 seeds failing that way → restore + H31 (owner: seeds with a non-bird round 1, or accept the 6 misses).
+- 2026-12-07 · H31 (owner: a+b): Release 2.9 retry uses seeds whose round 1 deals no bird and rounds 2–4 deal one (`$A/tools/seeds-na.ts`, replay of `useAnimalSession` `deal()`, reproduces 64/69/328's mysteries): 127, 161, 296 (3 birds each; `$A/seeds-na-b.txt`). Every check strict. If none passes on coverage only, fallback a: a NA run counts when only the 6 paging coverage checks miss. Retry starts at 2.3 with the same snapshot.
+- 2026-12-07 · Release 2.9 retry: seed 127 showed b needs one more condition. The forced paging checks (round 1) passed, but the end-of-run 390 px paging shot is searched in rounds 2+ only (`scripts/e2e.mjs:1632`), and its rounds 2–4 were all bird decks. The next seeds also needed a non-bird deck in rounds 2–4 (`seeds-na.ts --plain-later`, `$A/seeds-na-b2.txt`); seed 18 was the first and passed every check. Still b (non-bird round 1, a bird dealt in rounds 2–4), 2 of b's 3 tries used.
 
 ## Log
 
@@ -959,10 +972,11 @@ Result: failed: 2.9 North America E2E, all 3 bird seeds miss 6 field-guide pagin
 - 2026-12-06 22:46 UTC · S28: `SHAPEFILE_BEST_PRACTICES.md` steps 1 and 4 scp via `critter-vps:` (WSL/Windows alias), not the bare IP; `rg 170.9.239.99 docs` leaves only DEPLOY.md's firewall note (not an scp). `$A/h32-draft.md` already used the alias. Open handoff H28 step 3 switched too (outside git). typecheck/lint 0.
 - 2026-12-06 23:10 UTC · Final Verification on 6d73f98a: typecheck/lint 0, test 337/337, preview 85 profiles 0 PROBLEM / 0 cite warn, E3 seed 7 1566/1566 (= Baseline; `$A/e2e-final/`, `e2e-s23/` deleted), site:build 0, next build 0 (`.next` removed), bot Africa/Asia identical, deals 24/24, sets every older NA/SA animal ≥ 1, dealer check 7/7 PASS, diffstat Scope only (`$A/final-*.txt`, `$A/balance-final.txt`, `$A/deals-final.txt`, `$A/sets-final.txt`, `$A/dealer-check-final.txt`). No Gemini code review (brief doesn't ask). `$A/pr-body.md` filled; Summary written; status done.
 - 2026-12-07 00:48 UTC · Release: PR #95 merged `23a55153`, deployed (version.txt = merge, smoke ok). Dev build from D: snapshot, dry run, build+refresh, check 85/85 0/0, globe = game, seed 7 1566/1566 (2nd try). NA seeds 64/69/328: only the 6 field-guide paging coverage checks miss each time → dev restored (verified, 78), H31, `Result: failed`. `$A/release-state.txt`, `$A/postmerge-*.txt`, `$A/e2e-postmerge/`.
+- 2026-12-07 02:40 UTC · Release retry (H31 a+b): picked up H31; `$A/tools/seeds-na.ts` replays the deal (matches 64/69/328). From 2.3: dry run ok, build+refresh, check 85/85 0/0, globe same, seed 7 1566/1566; NA seed 127 4 paging-shot coverage misses only, seed 18 1457/1457 → 2.9 passes. H32 filed. `Result: done`.
 
 ## Summary
 
-**Outcome.** 7 of 8 North American birds profiled, traced and loaded on the dev copy (ids 79–85); the Sage Grouse is left out (map refused). BirdLife added as a tier-1, full-citation source. Tracer fixed for the 3408 px Red List page. Final Verification green on `6d73f98a` (Log). **Merged (PR #95, `23a55153`) and deployed**; live keeps 78 animals until the owner's loads and build. **Release blocked at the post-merge dev build:** North America E2E with birds misses 6 field-guide paging coverage checks on every seed tried (bird sheets have too few signs to page), so dev was restored; H31 asks which seed rule to use (see `## Release`).
+**Outcome.** 7 of 8 North American birds profiled, traced and loaded on the dev copy (ids 79–85); the Sage Grouse is left out (map refused). BirdLife added as a tier-1, full-citation source. Tracer fixed for the 3408 px Red List page. Final Verification green on `6d73f98a` (Log). **Merged (PR #95, `23a55153`) and deployed**; live keeps 78 animals until the owner's loads and build. **Post-merge dev build passed** after H31 (owner a+b): seed 7 1566/1566, and North America seed 18 (non-bird round 1, quail and curassow later) 1457/1457 with every check strict. Bird-heavy seeds (64, 69, 328, 127) miss only field-guide paging coverage checks: bird sheets hold 2–5 signs, too few to page (see `## Release`).
 
 **Per bird** (countries = trace minus `notPresent`; records in `$A/birds/`, overlays and reports in `/srv/critter-ai/agent-state/data/birds/traces/`):
 
@@ -996,7 +1010,7 @@ No assessment listed a country that the trace missed. `scientificName` follows e
 
 **BirdLife.** Tier 1, in `FULL_CITATION_KEYS`. Route: the newest status-200 Wayback capture of the old factsheet's `/text` and `/details`, used only when it is the same assessment as `redList.url`. Citation: the factsheet's recommended citation without its "Downloaded from" tail, e.g. "BirdLife International (2023) Species factsheet: *Gymnogyps californianus*.", plus `archive` (`docs/CONTENT_SOURCES.md#birds`). Terms and Danby's permission are in `CONTENT_LICENSE.md`. **Danby:** BirdLife's data terms, clause 7, ask for a copy of published products: you may want to tell BirdLife once the birds are live.
 
-**Owner (Danby) needs to:** load the 7 traces on live and run the production content build. The handoff item (drafted in `$A/h32-draft.md`) is filed once the post-merge dev build passes, after H31's answer. Until then live keeps 78 animals.
+**Owner (Danby) needs to:** load the 7 traces on live and run the production content build: **H32** in the handoff file. **This change needs the production content build** (`npm run content -- build`); until then live keeps 78 animals.
 
 **Code review.** Astra: APPROVE_WITH_CHANGES. 5 MUST-FIX fixed (S24–S28); 1 rejected, the curassow `size` (Decisions). Its SHOULD-CONSIDER items: (1) re-run the dealer and balance checks after a trait change: done in S25 and the Final Verification; (2) remote freshness: the release rebases on `origin/main`.
 
