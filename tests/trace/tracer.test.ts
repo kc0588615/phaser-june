@@ -22,6 +22,15 @@
 // C5 (T5). An unlisted saturated fill is absorbed into the basemap palette and doesn't refuse, or the refusal doesn't
 //     name its colour; or a 2 px saturated line (a road) refuses.
 // C6. A kept class with no pixels on the map is traced as empty instead of refused.
+// C7 (plan 2026-12-07-cc-birds-africa, S6b; the Shoebill). A pale non-kept fill of the kept class's hue is won by the
+//     kept class, whose 50 % window unblends it at partial cover with a smaller residual than the true class at its α.
+// C8 (S6b). The fix for C7 moves the kept class's anti-aliased edge (the same colour as the pale fill's interior)
+//     into the pale class: the kept area off by more than 1 %, its edge by more than 2 px, or a hole.
+//     S23 (Astra code review M2): the scene draws both classes anti-aliased (α × area cover), so the edge ring exists;
+//     the kept class must hold ≥ 95 % of its truth's partial-cover pixels and the pale class none (E1–E4).
+// C9 (S24, Astra code review M1). A detached pale strip narrower than the AREA_R opening has no interior, so the
+//     residual rule hands it to the kept class: any of its truth pixels kept, or under 99 % of them pale (N1–N3).
+//     A known limit: the fix tried moved real maps (N4), so C9 is a todo (it runs, and fails, without failing the run).
 //
 // F4 (S4), georeference and traceMap (T1, T6, T8), through traceMap:
 // G1 (T1). From the inset's guess (I3), at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
@@ -65,7 +74,7 @@ import { mercatorToPixel } from '../../scripts/trace/mercator';
 import { INSET, insetBox } from '../../scripts/trace/template';
 import type { Fit } from '../../scripts/trace/mercator';
 import {
-  synthMap, blob, merc, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
+  synthMap, blob, merc, coverShape, fillShape, fitFor, pixelRect, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
   type SynthMap, type LonLat, type Ring as LonLatRing,
 } from './synthetic';
 
@@ -373,6 +382,82 @@ test('C6 a kept class with no pixels on the map refuses', () => {
   const legend = checkLegend(m.page, parseSidecar(m.sidecar));
   legend[0] = { ...legend[0], color: [200, 40, 200] };
   refuses(() => classify(cropFrame(m.page), legend), /^classify: kept class not found/, 'magenta resident');
+});
+
+/** The Shoebill's pair (S6b): `Extant (non-breeding)`, a paler tint of the resident ochre, on its own patch. */
+const PALE_OCHRE = '#E8BD61';
+let paleScene: { m: SynthMap; c: Classification } | undefined;
+function paleClassified(): { m: SynthMap; c: Classification } {
+  if (!paleScene) {
+    const m = synthMap({
+      classes: [
+        { label: 'Extant (resident)', color: OCHRE, alpha: 0.71, shape: RESIDENT_SHAPE, antialias: true },
+        { label: 'Extant (non-breeding)', color: PALE_OCHRE, alpha: 0.665, shape: [blob([148, -5], 1.2, 0.9)], antialias: true },
+      ],
+    });
+    paleScene = { m, c: classify(cropFrame(m.page), checkLegend(m.page, parseSidecar(m.sidecar))) };
+  }
+  return paleScene;
+}
+
+test('C7 (S6b) a pale non-kept fill of the kept hue stays non-kept', () => {
+  const { m, c } = paleClassified();
+  const [, paleTruth] = m.truth;
+  const kept = byLabel(c, 'Extant (resident)').mask;
+  const pale = byLabel(c, 'Extant (non-breeding)').mask;
+  assert.equal(overlap(kept, paleTruth), 0, 'the pale patch in the kept class');
+  assert.ok(overlap(pale, paleTruth) / count(paleTruth) >= 0.99, 'the pale patch is non-kept');
+});
+
+test('C8 (S6b) the kept class keeps its edge beside a pale fill of its hue: area within 1 %, edge 2 px, no hole', () => {
+  const { m, c } = paleClassified();
+  const [truth] = m.truth;
+  const got = byLabel(c, 'Extant (resident)').mask;
+  assert.equal(holes(got), holes(truth), 'holes (the truth has its one)');
+  const err = Math.abs(count(got) - count(truth)) / count(truth);
+  assert.ok(err <= 0.01, `area off by ${(err * 100).toFixed(2)} %`);
+  const edge = edgeError(got, truth);
+  assert.ok(edge <= 2, `edge off by ${edge.toFixed(2)} px`);
+  // The ring: truth pixels (centre inside) drawn at partial cover, ochre at a < α over land, like the pale interior.
+  const cover = coverShape(RESIDENT_SHAPE, m.fit);
+  const ring = { ...truth, data: truth.data.map((v, i) => (v && cover[i] < 1 - 1e-9 ? 1 : 0)) };
+  const covers = [...cover].filter((v, i) => ring.data[i]);
+  // E4: about 1 px per px of the ~1,700 px perimeter (outer ring and hole), covers on both sides of 0.8.
+  assert.ok(covers.length >= 850, `the scene draws a ring (${covers.length} px)`);
+  assert.ok(covers.some((v) => v < 0.8) && covers.some((v) => v > 0.8), 'ring covers span 0.8');
+  const pale = byLabel(c, 'Extant (non-breeding)').mask;
+  assert.equal(overlap(pale, ring), 0, 'the kept ring in the pale class');
+  const kept = overlap(got, ring) / count(ring);
+  assert.ok(kept >= 0.95, `the kept class holds ${(kept * 100).toFixed(1)} % of its ring`);
+});
+
+/**
+ * S24 (Astra M1): a detached pale strip on land, 200 × 4 px on pixel boundaries (full cover), too narrow for an
+ * interior. The kept class's 50 % window explains it only with a very light basemap tone in the palette, as on the
+ * real Shoebill page (≈ 245,246,241 beside its land); the generator's land and tint have none, so a sand patch adds one.
+ */
+const PALE_STRIP: LonLatRing = pixelRect(fitFor(), 1250, 1320, 1450, 1324);
+const SAND = { shape: [blob([144, -9], 0.8, 0.4)], color: [250, 251, 236] as [number, number, number], alpha: 1 };
+
+// A known limit (plan Decisions, S24): fails today (297 of 800 px kept). The fix tried (claims outside an interior
+// only within reach of a full-α member) turned it green but moved pixels on 5 of 6 real maps tried, dropping real kept
+// islands, so it was reverted. Kept as a todo: it runs and reports, and a future fix must turn it green.
+test('C9 (S24) a detached pale strip narrower than an interior stays non-kept', { todo: 'known limit, Astra M1 (S24)' }, () => {
+  const m = synthMap({
+    classes: [
+      { label: 'Extant (resident)', color: OCHRE, alpha: 0.71, shape: RESIDENT_SHAPE, antialias: true },
+      { label: 'Extant (non-breeding)', color: PALE_OCHRE, alpha: 0.665, shape: [blob([148, -5], 1.2, 0.9), PALE_STRIP], antialias: true },
+    ],
+    blobs: [SAND],
+  });
+  const c = classify(cropFrame(m.page), checkLegend(m.page, parseSidecar(m.sidecar)));
+  const strip = fillShape([PALE_STRIP], m.fit);
+  assert.equal(count(strip), 800, 'the scene draws a 200 × 4 strip');
+  const kept = byLabel(c, 'Extant (resident)').mask;
+  const pale = byLabel(c, 'Extant (non-breeding)').mask;
+  assert.equal(overlap(kept, strip), 0, 'the strip in the kept class');
+  const held = overlap(pale, strip) / count(strip);
+  assert.ok(held >= 0.99, `the pale class holds ${(held * 100).toFixed(1)} % of the strip`);
 });
 
 // ── F4: georeference and traceMap ──────────────────────────────────────────────────────────────────────────

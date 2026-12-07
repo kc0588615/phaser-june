@@ -4,7 +4,7 @@
 // least 50 % that fill (some a ∈ [α/2, α] unblends it into the palette). Then the unknown-colour check. Pure; no I/O.
 //
 // The blend maths runs per distinct colour, not per pixel; the area rule (AREA_R), the hidden-patch fill and the
-// cleanup are the spatial parts.
+// cleanup and the interior rule (two claims, S6b) are the spatial parts.
 import { newMask, dilate, close, open, components, removeSmallComponents, fillSmallHoles, nearestLabel, type Mask, type Rgb } from './raster';
 import { rgbToLab, toHex, type Rgb3 } from './color';
 import { scaleBarBox, type Box } from './template';
@@ -112,6 +112,13 @@ function colourTable(frame: Rgb): ColourTable {
 
 function colourAt(t: ColourTable, c: number): Rgb3 {
   return [t.rgb[c * 3], t.rgb[c * 3 + 1], t.rgb[c * 3 + 2]];
+}
+
+/** 1 for each colour where `f` holds. */
+function perColourFlags(t: ColourTable, f: (c: number) => boolean): Uint8Array {
+  const flags = new Uint8Array(t.n);
+  for (let c = 0; c < t.n; c++) flags[c] = f(c) ? 1 : 0;
+  return flags;
 }
 
 function fillLike([r, g, b]: Rgb3): boolean {
@@ -401,6 +408,27 @@ function inAreas(t: ColourTable, flagged: Uint8Array, fill: Uint8Array, w: numbe
   return { mask, perColour };
 }
 
+/**
+ * Each class's interior: member pixels that unblend into the palette at the class's own α (full cover), in an area
+ * (AREA_R opening). The 50 % window lets a darker fill explain a paler fill of its hue as partial cover (the Shoebill's
+ * resident ochre at a ≈ 0.43 over its `Extant (non-breeding)` patch, S6b), but a fill's inside is at its full α; only
+ * its anti-aliased edge is partial. That edge is a 1–2 px ring the opening drops, so it keeps the residual rule.
+ */
+function interiors(
+  t: ColourTable, legend: LegendClass[], fits: { alpha: number | null }[], res: Float32Array[], member: Mask[],
+  pal: Palette, w: number, h: number,
+): Mask[] {
+  const out: Rgb3 = [0, 0, 0];
+  return legend.map((cls, k) => {
+    const a = fits[k].alpha;
+    const m = newMask(w, h);
+    if (a === null) return m;
+    const full = perColourFlags(t, (c) => res[k][c] < Infinity && bestUnblend(colourAt(t, c), cls.color, a, a, pal, out) < Infinity);
+    for (let i = 0; i < m.data.length; i++) m.data[i] = member[k].data[i] & full[t.ofPixel[i]];
+    return inBox(m, AREA_R + 2, (x) => open(x, AREA_R));
+  });
+}
+
 // ── The classifier ─────────────────────────────────────────────────────────────────────────────────────────
 
 /** Pipeline steps 2–3 on the map frame. Refuses a kept class that isn't on the map. */
@@ -416,16 +444,11 @@ export function classify(frame: Rgb, legend: LegendClass[]): Classification {
 
   const { width: w, height: h } = frame;
   const out: Rgb3 = [0, 0, 0];
-  const perColour = (f: (c: number) => boolean) => {
-    const flags = new Uint8Array(t.n);
-    for (let c = 0; c < t.n; c++) flags[c] = f(c) ? 1 : 0;
-    return flags;
-  };
 
   // Step 2: Π₀ from every colour that isn't fill-like, then each class's α against it.
   const pal0 = Palette.learn(t, Uint32Array.from(t.count, (n, c) => (fill[c] ? 0 : n)));
   const fits = legend.map((cls) => {
-    const votes = inAreas(t, perColour((c) => aMax(colourAt(t, c), cls.color) >= ALPHA_VOTE_MIN), fill, w, h).perColour;
+    const votes = inAreas(t, perColourFlags(t, (c) => aMax(colourAt(t, c), cls.color) >= ALPHA_VOTE_MIN), fill, w, h).perColour;
     const { alpha, peak } = estimateAlpha(t, cls.color, pal0, votes);
     if (peak >= PEAK_MIN) return { alpha, peak };
     if (cls.kept) throw new TraceRefusal('classify: kept class not found', { label: cls.label, peak, alpha });
@@ -442,7 +465,7 @@ export function classify(frame: Rgb, legend: LegendClass[]): Classification {
   // Π: pixels that aren't fill-like and aren't, in an area, ≥ 50 % of a class over a Π₀ colour.
   const notBasemap = newMask(w, h);
   for (const r0 of residuals(pal0)) {
-    const { mask } = inAreas(t, perColour((c) => r0[c] < Infinity), fill, w, h);
+    const { mask } = inAreas(t, perColourFlags(t, (c) => r0[c] < Infinity), fill, w, h);
     for (let i = 0; i < mask.data.length; i++) notBasemap.data[i] |= mask.data[i];
   }
   const basemapWeight = new Uint32Array(t.n);
@@ -452,16 +475,21 @@ export function classify(frame: Rgb, legend: LegendClass[]): Classification {
   }
   const pal = Palette.learn(t, basemapWeight);
 
-  // Step 3: membership by the 50 % rule (unsaturated pixels in areas only); two claims go to the smaller residual.
+  // Step 3: membership by the 50 % rule (unsaturated pixels in areas only). Two claims: a class whose fill's interior
+  // the pixel is wins; then the smaller residual.
   const NONE = legend.length;
   const res = residuals(pal);
-  const member = res.map((r) => inAreas(t, perColour((c) => r[c] < Infinity), fill, w, h).mask);
+  const member = res.map((r) => inAreas(t, perColourFlags(t, (c) => r[c] < Infinity), fill, w, h).mask);
+  const interior = interiors(t, legend, fits, res, member, pal, w, h);
   const pixelClass = new Int32Array(w * h).fill(NONE);
   const unexplainedPx = newMask(w, h);
   for (let i = 0; i < pixelClass.length; i++) {
     const c = t.ofPixel[i];
+    let inAnInterior = false;
+    for (let k = 0; k < legend.length; k++) if (interior[k].data[i]) inAnInterior = true;
     let best = Infinity;
     for (let k = 0; k < legend.length; k++) {
+      if (inAnInterior && !interior[k].data[i]) continue;
       if (member[k].data[i] && res[k][c] < best) {
         best = res[k][c];
         pixelClass[i] = k;

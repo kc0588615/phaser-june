@@ -68,6 +68,31 @@ Splits (dealer check, continent round):
 - **Cuckoo Roller**: dealt: system freshwater no, young few yes, region east-africa yes (MDG), habitat shrubland yes; witness notes: `face_markings`.
 - **Pale Chanting-goshawk**: dealt: diet meat yes (only one), habitat shrubland yes, region north-africa no, lifespan long yes; witness notes: `territorial`.
 
+#### Outcome (mission `cc-birds-africa`, 2026-12-07)
+
+Each set took its alternate as a fourth bird (owner, 2026-12-06). 7 of the 8 are in the game, ids 86–92 in this order; every anchor holds. The Ground Woodpecker's PNG and profile are on its 2017 assessment, linked above: a 2026 assessment (`A288369197`, 2026-2, NT) superseded it on 2026-12-04, and its map is awaited (H33). Items the 2017 text lacks cite the 2026 page.
+
+| Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
+|---|---|---|---|---|
+| 86 | Grey Crowned Crane | yes | AGO, BDI, BWA, COD, KEN, MOZ, MWI, NAM, RWA, TZA, UGA, ZAF, ZMB, ZWE | ETH 5,810 km² (border patches), GAB 537, MDG 135, CMR 76 (label specks), SWZ 25 (vagrant row) → `notPresent` uncertain |
+| 87 | Southern Ground-hornbill | yes | AGO, BDI, BWA, COD, KEN, MOZ, MWI, NAM, RWA, SWZ, TZA, ZAF, ZMB, ZWE | none |
+| 88 | Ground Woodpecker | yes (2017 map) | LSO, ZAF | none (SWZ traced, 3,580 km², under the line) |
+| 89 | Southern Yellow-billed Hornbill | yes | AGO, BWA, MOZ, NAM, SWZ, ZAF, ZMB, ZWE | none |
+| 90 | Cuckoo Roller | yes | MDG | none (COM traced, 1,421 km², under the line; Mayotte's FRA covered by its row) |
+| 91 | Shoebill | yes (after a tracer fix) | COD, RWA, SDS, TZA, UGA, ZMB | KEN 104,087 km², ETH 68,271 (vagrant row), BDI 9,690 → `notPresent` uncertain; CAF (drawn non-breeding) and SDN listed, not traced |
+| 92 | Pale Chanting-goshawk | yes | AGO, BWA, NAM, ZAF, ZWE | none |
+| — | Kori Bustard | **refused** (`georef: not placed`, inlierFraction 0.177) | left out | — |
+
+- **Kori Bustard:** its page draws borders paler than the tracer reads as border, so only coasts placed it, too few. Its ZMB anchor would likely have failed too (only `Possibly Extant` reaches Zambia). Unblocked by a per-map border-tint calibration and an approved substitute anchor.
+- **Shoebill:** the tracer first painted its non-breeding patch resident; fixed in `scripts/trace/classify.ts` (`docs/SHAPEFILE_BEST_PRACTICES.md`, Bird-specific notes), every earlier map re-traced identically.
+- **Older animals:** only the Aardvark gained a country, LSO, which its `notPresent` already marks uncertain, so its clues don't change. Every older African animal is still in a set (2 or more).
+- **Decks dealt** (dealer check on the real profiles, Africa round; every bird PASS). Africa holds 7 birds among its 34 animals; **4 of its 24 sets are all birds** (North America: 3 of 12). Birds per set: 15 sets none, 3 one, 2 two, 4 five. Birds mix with frogs (2 sets), tortoises (3) and mammals (1, a tortoise-seeded set with the Addax); no mammal-seeded set takes a bird.
+  - crane: crane, ground-hornbill, yellow-billed hornbill, roller, Shoebill; deck size medium, system fresh water, system land, region central-africa; notes `shallow_wetlands`, `feather_crest`, `bare_face`, `face_markings`, `throat_patch`, `territorial`, `often_in_trees`;
+  - ground-hornbill, woodpecker, goshawk: ground-hornbill, woodpecker, yellow-billed hornbill, roller, goshawk; deck system fresh water, habitat desert, habitat forest, region central-africa; notes `territorial`, `loud_calls`, `often_in_trees`;
+  - yellow-billed hornbill, roller: crane, ground-hornbill, yellow-billed hornbill, roller, goshawk; deck size medium, system fresh water, habitat desert, region central-africa; notes `territorial`, `often_in_trees`, `loud_calls`;
+  - Shoebill: crane, ground-hornbill, yellow-billed hornbill, Shoebill, goshawk; deck size medium, region southern-africa, habitat forest, young few; notes `shallow_wetlands`, `feather_crest`.
+- **False "no"s** (`docs/CONTENT_SOURCES.md#birds`, signs): 8 on Africa, 0 on Anywhere, all on older mysteries. In the four frogs' set with the woodpecker, the Madagascar Tomato Frog's and Desert Rain Frog's `burrower` note shows the woodpecker, which digs its nest tunnels, as not fitting; in two tortoise sets with the ground-hornbill, the tortoises' `feeds_on_ground` note does the same to it. The owner's call (H34).
+
 ### Asia
 
 #### AS1

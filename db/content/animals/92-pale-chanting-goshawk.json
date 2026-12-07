@@ -1,0 +1,268 @@
+{
+  "id": 92,
+  "commonName": "Pale Chanting-goshawk",
+  "scientificName": "Melierax canorus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Accipitriformes",
+    "family": "Accipitridae",
+    "genus": "Melierax"
+  },
+  "iucnId": 22695438,
+  "redList": {
+    "category": "LC",
+    "year": 2024,
+    "trend": "stable",
+    "url": "https://www.iucnredlist.org/species/22695438/263715652"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:tropical_dry",
+    "grassland",
+    "grassland:tropical_dry",
+    "desert",
+    "desert:hot"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "small",
+      "note": "Males average 647 g and females 808 g.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "Wild birds have lived up to 30 years, though 7 is average.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "meat",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "social": {
+      "value": "alone",
+      "note": "Some stay in small family groups while breeding.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "note": "It lays 1 or 2 eggs.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in dry country with little rain, from the Namib Desert to dry woodland, shrubland and grassland.",
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "It is often seen perched on trees and on power-line poles beside roads.",
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "It is found up to about 2,000 m above sea level.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Adults are light gray above, with a white rump and a darker gray crown.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its chest, belly and thighs are finely barred with dark gray and white.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its legs are orange-red, and its eyes are reddish-brown.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Females are bigger than males.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Young birds are brown above, with brown and white barred tails, and their pale legs turn red as they grow up.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It stands very upright when perched.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A family defends its territory by swooping and diving at intruders, sometimes striking them.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Its loud, piping call, kleeu-kleeu-kleeu-klu-klu-klu, speeds up and trembles toward the end.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It roosts in trees and spends long spells on high perches.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "At the start of the breeding season, the male calls from the top of a tall tree, often for hours.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mice, rats and hares, small birds, lizards, snakes and insects.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It catches rodents by diving onto them from a high perch.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It often eats carrion, and it scavenges along roads.",
+      "tags": [
+        "scavenger"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It sometimes follows other hunters, waiting for them to flush prey out of the bushes.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest of thin sticks is built in a tree, usually a thorny acacia or a euphorbia.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its eggs are pale bluish or greenish white, with no markings.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Some females breed with two males at once, and both males help sit on the eggs.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "It is sometimes shot by landowners or hit by cars along roads.",
+      "source": "adw"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Families sometimes hunt together to catch bigger rodents, but the bird that makes the catch flies off with it alone.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "To drive off intruders it may lock feet with them in mid-air and whirl down in a 'cartwheel flight'.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A territory is usually about 5 square kilometers, but can be anywhere from 1 to 100.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Pairs come back to the same nesting area every year, but build a new nest, often from the old one's sticks.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_prey",
+      "text": "Pairs settle where Karoo bush rats are plentiful.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Its eggs hatch after about 35 days, and the chicks fly from the nest at 5 to 7 weeks old.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Young birds stay near their parents for 9 to 18 months, and may help at the next year's nest.",
+      "source": "adw"
+    },
+    {
+      "category": "threat",
+      "text": "Mongooses, genets, wild cats, boomslangs and ravens raid its nest, mostly when no adult is guarding it.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22695438/263715652",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22695438/263715652#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Melierax_canorus/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Pale_Chanting_Goshawk_.jpg/500px-Pale_Chanting_Goshawk_.jpg",
+    "credit": "Alastair Rae",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Pale_Chanting_Goshawk_.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "AGO",
+        "name": "Angola"
+      },
+      {
+        "code": "BWA",
+        "name": "Botswana"
+      },
+      {
+        "code": "NAM",
+        "name": "Namibia"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      },
+      {
+        "code": "ZWE",
+        "name": "Zimbabwe"
+      }
+    ]
+  }
+}

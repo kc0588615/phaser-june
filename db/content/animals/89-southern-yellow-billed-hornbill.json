@@ -1,0 +1,231 @@
+{
+  "id": 89,
+  "commonName": "Southern Yellow-billed Hornbill",
+  "scientificName": "Tockus leucomelas",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Bucerotiformes",
+    "family": "Bucerotidae",
+    "genus": "Tockus"
+  },
+  "iucnId": 22682384,
+  "redList": {
+    "category": "LC",
+    "year": 2024,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682384/263685196"
+  },
+  "systems": [
+    "terrestrial",
+    "freshwater"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "savanna",
+    "savanna:dry",
+    "grassland",
+    "grassland:tropical_dry",
+    "wetlands",
+    "wetlands:permanent_rivers"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf"
+    },
+    "size": {
+      "value": "small",
+      "note": "A nesting female weighs about 180 to 240 g.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/74566/VanDeVen_High_2020.pdf?sequence=1"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It has lived up to 23 years in captivity.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    },
+    "activity": {
+      "value": "day",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf"
+    },
+    "young": {
+      "value": "few",
+      "note": "A clutch has 3 or 4 eggs.",
+      "source": "literature",
+      "url": "https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "In the Kalahari it lives among sand dunes and dry riverbeds with scattered trees.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1"
+    },
+    {
+      "category": "habitat",
+      "text": "A large part of the area it lives in lies within the Kalahari Desert.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    },
+    {
+      "category": "behavior",
+      "text": "A male guards his patch by calling from an open perch and chasing off other males.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1"
+    },
+    {
+      "category": "behavior",
+      "text": "It hops about, looking all around for something to catch.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1"
+    },
+    {
+      "category": "behavior",
+      "text": "On hot days it pants with its beak open, and while panting it catches almost no food.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/74566/VanDeVen_High_2020.pdf?sequence=1"
+    },
+    {
+      "category": "behavior",
+      "text": "It catches food fastest when it hunts on the ground, but in great heat it waits up in the shade instead.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1"
+    },
+    {
+      "category": "diet",
+      "text": "It is not a fussy hunter: it snatches prey from the air, picks it off plants and digs for it.",
+      "source": "literature",
+      "url": "https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "Before nesting, the male courts the female by bringing her lots of food.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/74566/VanDeVen_High_2020.pdf?sequence=1"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female seals herself inside a tree hole to nest, leaving only a thin slit for food to pass through.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    },
+    {
+      "category": "reproduction",
+      "text": "Sealed in, the female sheds all her flight feathers at once, so the male must feed her and the chicks.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/74566/VanDeVen_High_2020.pdf?sequence=1"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female stays sealed in for about 53 days, until her new feathers have grown.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    },
+    {
+      "category": "reproduction",
+      "text": "When the mother breaks out, the oldest chick seals the hole up again.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.72147"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its chicks hatch days apart, and when one dies it is nearly always the youngest.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.72147"
+    },
+    {
+      "category": "conservation",
+      "text": "In one desert study area, the share of nests that raised a chick fell from 58 % to 17 % in about ten years of warming.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "In one study, no nest raised a chick when the daily highs averaged more than about 36 °C.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    },
+    {
+      "category": "threat",
+      "text": "Scientists warn that one desert group of these birds could die out by 2040 as the climate warms.",
+      "source": "literature",
+      "url": "https://doi.org/10.3389/fevo.2022.842264"
+    },
+    {
+      "category": "key_fact",
+      "text": "On the hottest days, a male feeding his family can lose about 5 % of his weight in one day and night.",
+      "source": "literature",
+      "url": "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1"
+    },
+    {
+      "category": "behavior",
+      "text": "A mother was once filmed killing one of her chicks and feeding it to the others.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.72147"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682384/263685196",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682384/263685196#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Southern_Yellow-Billed_Hornbill_-_Tockus_leucomelas..jpg/500px-Southern_Yellow-Billed_Hornbill_-_Tockus_leucomelas..jpg",
+    "credit": "Nick Scott-Smith",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Southern_Yellow-Billed_Hornbill_-_Tockus_leucomelas..jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "AGO",
+        "name": "Angola"
+      },
+      {
+        "code": "BWA",
+        "name": "Botswana"
+      },
+      {
+        "code": "SWZ",
+        "name": "eSwatini"
+      },
+      {
+        "code": "MOZ",
+        "name": "Mozambique"
+      },
+      {
+        "code": "NAM",
+        "name": "Namibia"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      },
+      {
+        "code": "ZMB",
+        "name": "Zambia"
+      },
+      {
+        "code": "ZWE",
+        "name": "Zimbabwe"
+      }
+    ]
+  }
+}

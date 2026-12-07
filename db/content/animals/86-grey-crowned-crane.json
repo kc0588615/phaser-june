@@ -1,0 +1,337 @@
+{
+  "id": 86,
+  "commonName": "Grey Crowned Crane",
+  "scientificName": "Balearica regulorum",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Gruiformes",
+    "family": "Gruidae",
+    "genus": "Balearica"
+  },
+  "iucnId": 22692046,
+  "redList": {
+    "category": "EN",
+    "year": 2024,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22692046/240198049",
+    "notPresent": [
+      {
+        "code": "ETH",
+        "status": "uncertain"
+      },
+      {
+        "code": "GAB",
+        "status": "uncertain"
+      },
+      {
+        "code": "MDG",
+        "status": "uncertain"
+      },
+      {
+        "code": "CMR",
+        "status": "uncertain"
+      },
+      {
+        "code": "SWZ",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial",
+    "freshwater"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_swamp",
+    "savanna",
+    "savanna:dry",
+    "savanna:moist",
+    "grassland",
+    "grassland:temperate",
+    "grassland:tropical_seasonally_wet",
+    "wetlands",
+    "wetlands:permanent_rivers",
+    "wetlands:seasonal_rivers",
+    "wetlands:bogs_marshes",
+    "wetlands:permanent_lakes",
+    "wetlands:seasonal_lakes",
+    "wetlands:permanent_marshes",
+    "wetlands:seasonal_marshes"
+  ],
+  "elevation": [
+    0,
+    3000
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Adults weigh 3 to 4 kg.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It can live 22 years in the wild and 25 in captivity.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "few",
+      "note": "A clutch has 2 to 4 eggs.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives at marshes, pans and dams with tall plants, and feeds in short grassland next to them.",
+      "tags": [
+        "shallow_wetlands"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It also lives in croplands, pastures and fallow fields.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A large tuft of yellow feathers, each tipped with black, sticks up from the top of its head.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Each cheek has a patch of bare white skin with a reddish tint, edged with black feathers.",
+      "tags": [
+        "bare_face",
+        "face_markings"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "A red pouch of skin under its chin stands out against its pearly gray neck, and it can puff the pouch up.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its wings are mostly white, and its tail is black.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "A long hind toe lets it grip branches and perch in trees.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A pair defends its nesting territory, which covers about 1 to 4 square kilometers.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It often gathers in flocks and roosts together with others at night.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It roosts mostly in tall trees near wetlands, leaving at dawn and coming back at nightfall.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "government",
+      "url": "https://www.unep-aewa.org/sites/default/files/document/gcc_iwg_inf_1_issap.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "Partners preen each other's feathers, which may help keep the pair together.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Its usual call is a low, sad-sounding \"oouuw\".",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats seeds, grass tips, grain and nuts, plus insects, frogs, lizards and crabs.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It follows cattle and eats the insects they scare up.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "In courtship, the two partners call, bob their heads and bow, then spread their wings and jump in a dance.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a round platform of pulled-up grasses and sedges, hidden in tall plants in marsh water up to about a meter deep.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks can swim about 12 hours after hatching.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "Birds and eggs are taken from the wild illegally, to keep as pets or to sell.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the national bird of Uganda.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "It is one of only two kinds of crane that can roost in trees.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Pairs seem to mate for life, and they often dance even outside the breeding season.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_flora",
+      "text": "It likes to eat maize straight from the cob, knocking the kernels out instead of picking up spilled ones.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_prey",
+      "text": "Some stamp on the ground to scare insects out of hiding.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "It lays 2 to 4 eggs, more than most cranes, and they hatch after 28 to 30 days.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Chicks first fly 56 to 100 days after hatching, then join a flock of other young birds.",
+      "source": "adw"
+    },
+    {
+      "category": "threat",
+      "text": "There were over 100,000 in 1985, but only about 30,000 to 36,000 in 2024.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Power lines kill many by electric shock and collisions, and some are poisoned to stop them damaging crops.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22692046/240198049",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22692046/240198049#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Balearica_regulorum/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Balearica_regulorum_1_Luc_Viatour.jpg/500px-Balearica_regulorum_1_Luc_Viatour.jpg",
+    "credit": "Luc Viatour",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Balearica_regulorum_1_Luc_Viatour.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "AGO",
+        "name": "Angola"
+      },
+      {
+        "code": "BWA",
+        "name": "Botswana"
+      },
+      {
+        "code": "BDI",
+        "name": "Burundi"
+      },
+      {
+        "code": "COD",
+        "name": "Dem. Rep. Congo"
+      },
+      {
+        "code": "ETH",
+        "name": "Ethiopia"
+      },
+      {
+        "code": "KEN",
+        "name": "Kenya"
+      },
+      {
+        "code": "MWI",
+        "name": "Malawi"
+      },
+      {
+        "code": "MOZ",
+        "name": "Mozambique"
+      },
+      {
+        "code": "NAM",
+        "name": "Namibia"
+      },
+      {
+        "code": "RWA",
+        "name": "Rwanda"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      },
+      {
+        "code": "TZA",
+        "name": "Tanzania"
+      },
+      {
+        "code": "UGA",
+        "name": "Uganda"
+      },
+      {
+        "code": "ZMB",
+        "name": "Zambia"
+      },
+      {
+        "code": "ZWE",
+        "name": "Zimbabwe"
+      }
+    ]
+  }
+}

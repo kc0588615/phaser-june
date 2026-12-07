@@ -1,0 +1,204 @@
+{
+  "id": 90,
+  "commonName": "Cuckoo Roller",
+  "scientificName": "Leptosomus discolor",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Leptosomiformes",
+    "family": "Leptosomidae",
+    "genus": "Leptosomus"
+  },
+  "iucnId": 22682975,
+  "redList": {
+    "category": "LC",
+    "year": 2025,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682975/280901247"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane",
+    "shrubland",
+    "shrubland:tropical_dry",
+    "grassland",
+    "grassland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    2180
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    "size": {
+      "value": "small",
+      "note": "An adult male weighs about 190 to 220 g.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in thick forest and scrub, and out into wooded plains with scattered trees.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "habitat",
+      "text": "In drier country it is found only where the woods are thickest.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "behavior",
+      "text": "It is usually seen high up in the tops of the taller trees.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "behavior",
+      "text": "From a high perch it gives a loud, wild whistle, again and again.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "behavior",
+      "text": "As it calls, it leans forward and its throat swells out.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "behavior",
+      "text": "It often circles over the forest calling, with slow wingbeats and a bouncing flight.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "behavior",
+      "text": "Imitating its cry is an easy way to make one come closer.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "diet",
+      "text": "It takes most of its food from the branches at the tops of trees and bushes.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "diet",
+      "text": "It beats a caught caterpillar against a dead branch until it stops moving.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "diet",
+      "text": "Its stomach is often lined with hairs from the hairy caterpillars it eats.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "diet",
+      "text": "In one study of 23 stomachs, 12 held locusts and 5 held chameleons up to 14 cm long.",
+      "source": "literature",
+      "url": "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499"
+    },
+    {
+      "category": "morphology",
+      "text": "Males and females look different: males are greyer, with glossy feathers and whiter undersides.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "morphology",
+      "text": "An adult male has a black stripe through each eye and a black band across its head between the eyes.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "morphology",
+      "text": "Even its chicks perch with two toes pointing forward and two pointing back.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "morphology",
+      "text": "These birds have a nasty smell, and their droppings are a dark liquid.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "reproduction",
+      "text": "It raises its young inside a hole.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks in the nest put on a strange threatening display.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "When it was first named, scientists thought it was a kind of cuckoo.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "key_fact",
+      "text": "Though it is common, nothing was known about how it nests until the late 1960s.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    },
+    {
+      "category": "behavior",
+      "text": "Two young birds kept by scientists each put on 28 g in a single week.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-112210"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682975/280901247",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682975/280901247#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Leptosomusdiscolorcrop.jpg/500px-Leptosomusdiscolorcrop.jpg",
+    "credit": "frank wouters",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Leptosomusdiscolorcrop.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "MDG",
+        "name": "Madagascar"
+      }
+    ]
+  }
+}

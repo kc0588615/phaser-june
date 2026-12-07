@@ -137,6 +137,14 @@
     "accessed": "2026-09-25",
     "cite": "Egeler, J. 2000. \"Astrochelys radiata\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Balaeniceps_rex/": {
+    "accessed": "2026-12-07",
+    "cite": "Steffen, A. 2007. \"Balaeniceps rex\" (On-line), Animal Diversity Web."
+  },
+  "https://animaldiversity.org/accounts/Balearica_regulorum/": {
+    "accessed": "2026-12-07",
+    "cite": "Thairu, M. 2011. \"Balearica regulorum\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Beatragus_hunteri/": {
     "accessed": "2026-09-29",
     "cite": "Olney, H. 2002. \"Beatragus hunteri\" (On-line), Animal Diversity Web."
@@ -152,6 +160,10 @@
   "https://animaldiversity.org/accounts/Bradypus_variegatus/": {
     "accessed": "2026-09-27",
     "cite": "Jung, H. 2011. \"Bradypus variegatus\" (On-line), Animal Diversity Web."
+  },
+  "https://animaldiversity.org/accounts/Bucorvus_leadbeateri/": {
+    "accessed": "2026-12-07",
+    "cite": "Gentilcore, V. and A. Sorenson 2014. \"Bucorvus leadbeateri\" (On-line), Animal Diversity Web."
   },
   "https://animaldiversity.org/accounts/Callipepla_gambelii/": {
     "accessed": "2026-12-06",
@@ -264,6 +276,10 @@
   "https://animaldiversity.org/accounts/Meleagris_ocellata/": {
     "accessed": "2026-12-06",
     "cite": "McFalls, R. 2008. \"Meleagris ocellata\" (On-line), Animal Diversity Web."
+  },
+  "https://animaldiversity.org/accounts/Melierax_canorus/": {
+    "accessed": "2026-12-07",
+    "cite": "Stedman, L. 2014. \"Melierax canorus\" (On-line), Animal Diversity Web."
   },
   "https://animaldiversity.org/accounts/Mustela_nigripes/": {
     "accessed": "2026-09-25",
@@ -469,6 +485,15 @@
     "accessed": "2026-11-23",
     "cite": "San Diego Zoo Wildlife Alliance. n.d. Tiger. San Diego Zoo Animals & Plants."
   },
+  "https://archive.org/details/biostor-112210": {
+    "accessed": "2026-12-07",
+    "cite": "Herremans, M., & Louette, M. (1992). Sexual dimorphism in the juvenile plumage of the Courol Leptosomus discolor and considerations on its affinities. Bulletin of the British Ornithologists' Club, 112(3), 182–185.",
+    "license": "CC BY-NC 3.0"
+  },
+  "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499": {
+    "accessed": "2026-12-07",
+    "cite": "Rand, A. L. (1936). The distribution and habits of Madagascar birds: summary of the field notes of the Mission Zoologique Franco-Anglo-Américaine à Madagascar. Bulletin of the American Museum of Natural History, 72(5), 143–499. http://hdl.handle.net/2246/1225"
+  },
   "https://awsassets.panda.org/downloads/saolaproceedingenglish.pdf": {
     "accessed": "2026-11-23",
     "cite": "Hardcastle, J., Cox, S., Nguyen Thi Dao and Grieser Johns, A. (eds). 2004. Rediscovering the Saola: Proceedings of the \"Rediscovering the saola - a status review and conservation planning workshop\", Pu Mat National Park, Vietnam, 27-28 February 2004. WWF Indochina Programme, SFNC Project and Pu Mat National Park."
@@ -540,6 +565,11 @@
     "cite": "Turvey, S. T., Marr, M. M., Barnes, I., Brace, S., Tapley, B., Murphy, R. W., Zhao, E., & Cunningham, A. A. (2019). Historical museum collections clarify the evolutionary history of cryptic species radiation in the world’s largest amphibians. Ecology and Evolution, 9(18), 10070–10084. https://doi.org/10.1002/ece3.5257",
     "license": "CC BY 4.0"
   },
+  "https://doi.org/10.1002/ece3.72147": {
+    "accessed": "2026-12-07",
+    "cite": "Smith, M. A., Anderson, H. L., Karubian, J., & Stanback, M. (2025). Nestling Growth and Brood Reduction in the Southern Yellow-Billed Hornbill (Tockus leucomelas). Ecology and Evolution, 15(12), e72147. https://doi.org/10.1002/ece3.72147",
+    "license": "CC BY 4.0"
+  },
   "https://doi.org/10.1002/ecy.4470": {
     "accessed": "2026-09-25",
     "cite": "Lai, S., Léandri‐Breton, D.-J., Lesaffre, A., Samune, A., Marino, J., & Sillero‐Zubiri, C. (2024). Canids as pollinators? Nectar foraging by Ethiopian wolves may contribute to the pollination of Kniphofia foliosa. Ecology, 105(12). https://doi.org/10.1002/ecy.4470",
@@ -576,6 +606,11 @@
     "accessed": "2026-09-27",
     "cite": "Wilson, A. M., Lowe, J. C., Roskilly, K., Hudson, P. E., Golabek, K. A., & McNutt, J. W. (2013). Locomotion dynamics of hunting in wild cheetahs. Nature, 498(7453), 185–189. https://doi.org/10.1038/nature12295"
   },
+  "https://doi.org/10.1038/s41598-021-95093-5": {
+    "accessed": "2026-12-07",
+    "cite": "Acácio, M., Mullers, R. H. E., Franco, A. M. A., Willems, F. J., & Amar, A. (2021). Changes in surface water drive the movements of Shoebills. Scientific Reports, 11, 15796. https://doi.org/10.1038/s41598-021-95093-5",
+    "license": "CC BY 4.0"
+  },
   "https://doi.org/10.1071/wr21015": {
     "accessed": "2026-11-23",
     "cite": "Palmer, B. J., Beca, G., Erickson, T. E., Hobbs, R. J., & Valentine, L. E. (2021). New evidence of seed dispersal identified in Australian mammals. Wildlife Research, 48(7), 635–642. https://doi.org/10.1071/wr21015"
@@ -599,6 +634,11 @@
   "https://doi.org/10.1186/s12983-015-0132-y": {
     "accessed": "2026-11-23",
     "cite": "Valenzuela-Sánchez, A., Cunningham, A. A., & Soto-Azat, C. (2015). Geographic body size variation in ectotherms: effects of seasonality on an anuran from the southern temperate forest. Frontiers in Zoology, 12(1). https://doi.org/10.1186/s12983-015-0132-y",
+    "license": "CC BY 4.0"
+  },
+  "https://doi.org/10.3389/fevo.2022.842264": {
+    "accessed": "2026-12-07",
+    "cite": "Pattinson, N. B., van de Ven, T. M. F. N., Finnie, M. J., Nupen, L. J., McKechnie, A. E., & Cunningham, S. J. (2022). Collapse of Breeding Success in Desert-Dwelling Hornbills Evident Within a Single Decade. Frontiers in Ecology and Evolution, 10, 842264. https://doi.org/10.3389/fevo.2022.842264",
     "license": "CC BY 4.0"
   },
   "https://doi.org/10.3389/fphys.2020.00637": {
@@ -970,6 +1010,11 @@
     "accessed": "2026-11-23",
     "cite": "Van Denburgh, J. (1914). The gigantic land tortoises of the Galapagos Archipelago. Proceedings of the California Academy of Sciences, Fourth Series, 2(1), 203–374."
   },
+  "https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf": {
+    "accessed": "2026-12-07",
+    "cite": "Stander, M. C., van de Ven, T. M. F. N., & Engelbrecht, D. (2021). Observations of nesting strategies of three African hornbill species. Hornbill Natural History & Conservation, 2(1), 14–23.",
+    "archive": "https://web.archive.org/web/20261207073520/https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf"
+  },
   "https://journals.plos.org/plosone/article/file?id=10.1371%2Fjournal.pone.0251974&type=printable": {
     "accessed": "2026-11-23",
     "cite": "Bettoni, S., Stoeger, A., Rodriguez, C., & Fitch, W. T. (2021). Airborne vocal communication in adult neotropical otters (Lontra longicaudis). Plos One, 16(5), e0251974. https://doi.org/10.1371/journal.pone.0251974",
@@ -1220,6 +1265,16 @@
   "https://repository.si.edu/server/api/core/bitstreams/e7b5fe60-8503-4134-a7e8-6e9fb2f735a6/content": {
     "accessed": "2026-11-23",
     "archive": "https://web.archive.org/web/20260420225129/https://repository.si.edu/server/api/core/bitstreams/e7b5fe60-8503-4134-a7e8-6e9fb2f735a6/content"
+  },
+  "https://repository.up.ac.za/bitstream/handle/2263/71297/VanDeVen_Costs_2019.pdf?sequence=1": {
+    "accessed": "2026-12-07",
+    "cite": "van de Ven, T. M. F. N., McKechnie, A. E., & Cunningham, S. J. (2019). The costs of keeping cool: behavioural trade-offs between foraging and thermoregulation are associated with significant mass losses in an arid-zone bird. Oecologia, 191(1), 205–215. https://doi.org/10.1007/s00442-019-04486-x",
+    "archive": "https://web.archive.org/web/20261207073544/https://repository.up.ac.za/server/api/core/bitstreams/eaa481ad-a0fa-45db-96bf-dd85c69a2c6f/content"
+  },
+  "https://repository.up.ac.za/bitstream/handle/2263/74566/VanDeVen_High_2020.pdf?sequence=1": {
+    "accessed": "2026-12-07",
+    "cite": "van de Ven, T. M. F. N., McKechnie, A. E., Er, S., & Cunningham, S. J. (2020). High temperatures are associated with substantial reductions in breeding success and offspring quality in an arid-zone bird. Oecologia, 193(1), 225–235. https://doi.org/10.1007/s00442-020-04644-6",
+    "archive": "https://web.archive.org/web/20261207073601/https://repository.up.ac.za/server/api/core/bitstreams/8ae3c480-9981-4aa1-8da5-1952c5ba5d84/content"
   },
   "https://savepangolins.org/what-is-a-pangolin/": {
     "accessed": "2026-11-23",
@@ -1604,6 +1659,20 @@
     "accessed": "2026-12-06",
     "cite": "BirdLife International and Handbook of the Birds of the World 2021"
   },
+  "https://www.iucnredlist.org/species/22680945/118945926": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2017. Geocolaptes olivaceus. The IUCN Red List of Threatened Species 2017: e.T22680945A118945926. https://dx.doi.org/10.2305/IUCN.UK.2017-3.RLTS.T22680945A118945926.EN.",
+    "archive": "https://web.archive.org/web/20261207061512/https://www.iucnredlist.org/species/22680945/118945926/pdf"
+  },
+  "https://www.iucnredlist.org/species/22680945/118945926#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World (2016) 2006"
+  },
+  "https://www.iucnredlist.org/species/22680945/288369197": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2026. Geocolaptes olivaceus. The IUCN Red List of Threatened Species 2026: e.T22680945A288369197. https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T22680945A288369197.",
+    "archive": "https://web.archive.org/web/20261207062315/https://www.iucnredlist.org/species/22680945/288369197/pdf"
+  },
   "https://www.iucnredlist.org/species/22682102/168670038": {
     "accessed": "2026-12-06",
     "cite": "BirdLife International. 2021. Ramphastos sulfuratus. The IUCN Red List of Threatened Species 2021: e.T22682102A168670038. https://dx.doi.org/10.2305/IUCN.UK.2021-3.RLTS.T22682102A168670038.EN.",
@@ -1613,6 +1682,33 @@
     "accessed": "2026-12-06",
     "cite": "BirdLife International and Handbook of the Birds of the World 2021"
   },
+  "https://www.iucnredlist.org/species/22682384/263685196": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2024. Tockus leucomelas. The IUCN Red List of Threatened Species 2024: e.T22682384A263685196. https://dx.doi.org/10.2305/IUCN.UK.2024-2.RLTS.T22682384A263685196.EN.",
+    "archive": "https://web.archive.org/web/20261207061538/https://www.iucnredlist.org/species/22682384/263685196/pdf"
+  },
+  "https://www.iucnredlist.org/species/22682384/263685196#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2007"
+  },
+  "https://www.iucnredlist.org/species/22682638/266675349": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2025. Bucorvus leadbeateri. The IUCN Red List of Threatened Species 2025: e.T22682638A266675349. https://dx.doi.org/10.2305/IUCN.UK.2025-2.RLTS.T22682638A266675349.EN.",
+    "archive": "https://web.archive.org/web/20261207061446/https://www.iucnredlist.org/species/22682638/266675349/pdf"
+  },
+  "https://www.iucnredlist.org/species/22682638/266675349#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2013"
+  },
+  "https://www.iucnredlist.org/species/22682975/280901247": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2025. Leptosomus discolor. The IUCN Red List of Threatened Species 2025: e.T22682975A280901247. https://dx.doi.org/10.2305/IUCN.UK.2025-2.RLTS.T22682975A280901247.EN.",
+    "archive": "https://web.archive.org/web/20261207061633/https://www.iucnredlist.org/species/22682975/280901247/pdf"
+  },
+  "https://www.iucnredlist.org/species/22682975/280901247#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2014"
+  },
   "https://www.iucnredlist.org/species/22686342/180373727": {
     "accessed": "2026-12-06",
     "cite": "BirdLife International. 2021. Amazona auropalliata. The IUCN Red List of Threatened Species 2021: e.T22686342A180373727. https://dx.doi.org/10.2305/IUCN.UK.2021-3.RLTS.T22686342A180373727.EN.",
@@ -1621,6 +1717,33 @@
   "https://www.iucnredlist.org/species/22686342/180373727#geographic-range": {
     "accessed": "2026-12-06",
     "cite": "BirdLife International and Handbook of the Birds of the World 2021"
+  },
+  "https://www.iucnredlist.org/species/22692046/240198049": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2024. Balearica regulorum. The IUCN Red List of Threatened Species 2024: e.T22692046A240198049. https://dx.doi.org/10.2305/IUCN.UK.2024-2.RLTS.T22692046A240198049.EN.",
+    "archive": "https://web.archive.org/web/20261207061420/https://www.iucnredlist.org/species/22692046/240198049/pdf"
+  },
+  "https://www.iucnredlist.org/species/22692046/240198049#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2013"
+  },
+  "https://www.iucnredlist.org/species/22695438/263715652": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2024. Melierax canorus. The IUCN Red List of Threatened Species 2024: e.T22695438A263715652. https://dx.doi.org/10.2305/IUCN.UK.2024-2.RLTS.T22695438A263715652.EN.",
+    "archive": "https://web.archive.org/web/20261207061727/https://www.iucnredlist.org/species/22695438/263715652/pdf"
+  },
+  "https://www.iucnredlist.org/species/22695438/263715652#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2014"
+  },
+  "https://www.iucnredlist.org/species/22697583/133840708": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2018. Balaeniceps rex. The IUCN Red List of Threatened Species 2018: e.T22697583A133840708. https://dx.doi.org/10.2305/IUCN.UK.2018-2.RLTS.T22697583A133840708.EN.",
+    "archive": "https://web.archive.org/web/20261207061701/https://www.iucnredlist.org/species/22697583/133840708/pdf"
+  },
+  "https://www.iucnredlist.org/species/22697583/133840708#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World (2016) 2014"
   },
   "https://www.iucnredlist.org/species/22697636/181151405": {
     "accessed": "2026-12-06",
@@ -1919,6 +2042,11 @@
   "https://www.turtleconservancy.org/outreach/death-of-a-mythical-giant": {
     "accessed": "2026-09-25",
     "cite": "Sargent, A. 2019. Death of a Mythical Giant. Turtle Conservancy."
+  },
+  "https://www.unep-aewa.org/sites/default/files/document/gcc_iwg_inf_1_issap.pdf": {
+    "accessed": "2026-12-07",
+    "cite": "Morrison, K. (compiler) 2015. International Single Species Action Plan for the Conservation of the Grey Crowned-crane (Balearica regulorum). AEWA Technical Series No. 59. Bonn, Germany.",
+    "archive": "https://web.archive.org/web/20260917082302/https://www.unep-aewa.org/sites/default/files/document/gcc_iwg_inf_1_issap.pdf"
   },
   "https://www.vigilife.org/wp-content/uploads/mena-et-al-2021-ecolappl.pdf": {
     "accessed": "2026-11-23",
