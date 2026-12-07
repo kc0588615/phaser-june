@@ -420,6 +420,6 @@ Reviewed `agent/cc-birds-africa` at `168f53fc`. Remote freshness was unverified 
 - 2026-12-07 05:10 UTC · Baseline: typecheck, lint, 337/337 unit, balance (4 continents), deals 60/60 (`95181f8a`), sets, e2e seed 7 1566/1566 all green; dev = live counts (85 species, 7 traced). Artifacts in `$A`.
 - 2026-12-07 05:23 UTC · Architecture: architect wrote F1–F10 + target design (~20 units). Key risks: seed 7 replays Africa with birds (F1, predicted offline in analysis unit), ground-word witness bans (F2), all-bird sets expected (F3), only LSO→Aardvark changes in older animals (F4), Mayotte/FRA territory rule (F5), anchor reading (F6). No repo code change expected. Doc-only; no checks needed.
 - 2026-12-07 05:40 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (F6 anchor substitute for Kori Bustard must be a recorded deviation with a checkable test + non-blocking handoff), 4 missed, 5 should-consider. Doc-only; no checks needed.
-- 2026-12-07 06:05 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (F6 named anchor must hold or bird omitted; F2 false exclusions a release gate; release must stop on any seed failure, broaden mystery search), 2 should-consider. Doc-only; no checks needed.
+- 2026-12-07 05:37 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (F6 named anchor must hold or bird omitted; F2 false exclusions a release gate; release must stop on any seed failure, broaden mystery search), 2 should-consider. Doc-only; no checks needed.
 
 ## Summary
