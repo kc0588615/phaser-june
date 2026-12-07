@@ -22,6 +22,10 @@
 // C5 (T5). An unlisted saturated fill is absorbed into the basemap palette and doesn't refuse, or the refusal doesn't
 //     name its colour; or a 2 px saturated line (a road) refuses.
 // C6. A kept class with no pixels on the map is traced as empty instead of refused.
+// C7 (plan 2026-12-07-cc-birds-africa, S6b; the Shoebill). A pale non-kept fill of the kept class's hue is won by the
+//     kept class, whose 50 % window unblends it at partial cover with a smaller residual than the true class at its α.
+// C8 (S6b). The fix for C7 moves the kept class's anti-aliased edge (the same colour as the pale fill's interior)
+//     into the pale class: the kept area off by more than 1 %, its edge by more than 2 px, or a hole.
 //
 // F4 (S4), georeference and traceMap (T1, T6, T8), through traceMap:
 // G1 (T1). From the inset's guess (I3), at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
@@ -373,6 +377,42 @@ test('C6 a kept class with no pixels on the map refuses', () => {
   const legend = checkLegend(m.page, parseSidecar(m.sidecar));
   legend[0] = { ...legend[0], color: [200, 40, 200] };
   refuses(() => classify(cropFrame(m.page), legend), /^classify: kept class not found/, 'magenta resident');
+});
+
+/** The Shoebill's pair (S6b): `Extant (non-breeding)`, a paler tint of the resident ochre, on its own patch. */
+const PALE_OCHRE = '#E8BD61';
+let paleScene: { m: SynthMap; c: Classification } | undefined;
+function paleClassified(): { m: SynthMap; c: Classification } {
+  if (!paleScene) {
+    const m = synthMap({
+      classes: [
+        { label: 'Extant (resident)', color: OCHRE, alpha: 0.71, shape: RESIDENT_SHAPE },
+        { label: 'Extant (non-breeding)', color: PALE_OCHRE, alpha: 0.665, shape: [blob([148, -5], 1.2, 0.9)] },
+      ],
+    });
+    paleScene = { m, c: classify(cropFrame(m.page), checkLegend(m.page, parseSidecar(m.sidecar))) };
+  }
+  return paleScene;
+}
+
+test('C7 (S6b) a pale non-kept fill of the kept hue stays non-kept', () => {
+  const { m, c } = paleClassified();
+  const [, paleTruth] = m.truth;
+  const kept = byLabel(c, 'Extant (resident)').mask;
+  const pale = byLabel(c, 'Extant (non-breeding)').mask;
+  assert.equal(overlap(kept, paleTruth), 0, 'the pale patch in the kept class');
+  assert.ok(overlap(pale, paleTruth) / count(paleTruth) >= 0.99, 'the pale patch is non-kept');
+});
+
+test('C8 (S6b) the kept class keeps its edge beside a pale fill of its hue: area within 1 %, edge 2 px, no hole', () => {
+  const { m, c } = paleClassified();
+  const [truth] = m.truth;
+  const got = byLabel(c, 'Extant (resident)').mask;
+  assert.equal(holes(got), holes(truth), 'holes (the truth has its one)');
+  const err = Math.abs(count(got) - count(truth)) / count(truth);
+  assert.ok(err <= 0.01, `area off by ${(err * 100).toFixed(2)} %`);
+  const edge = edgeError(got, truth);
+  assert.ok(edge <= 2, `edge off by ${edge.toFixed(2)} px`);
 });
 
 // ── F4: georeference and traceMap ──────────────────────────────────────────────────────────────────────────
