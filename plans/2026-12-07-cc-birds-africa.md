@@ -2,7 +2,7 @@
 mission: cc-birds-africa
 project: critter-connect
 branch: agent/cc-birds-africa
-status: active
+status: done
 started: 2026-12-07 04:44 UTC
 ---
 
@@ -928,5 +928,47 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - 2026-12-07 11:01 UTC · S25: Astra M3. Crane carries `often_in_trees` on a new roosting clue citing the AEWA Grey Crowned-crane action plan (`government`, archive 2026-09-17). Re-runs = S19 bar the crane (dealer 7/7 PASS, gate same 8, sets PASS, deals same, seed 7 yes, bot Africa same). preview clean, test 339 + 1 todo, typecheck, lint 0 (`$A/s25-*.txt`).
 - 2026-12-07 11:05 UTC · S26: Astra M4. Woodpecker's `sources.iucn` → 2026 page (A288369197); generated `iucn` clues (systems incl.) + unpinned own items cite 2026, all checked against the 2026 text; buildings clue pinned to 2017. preview clean, test 339 + 1 todo, typecheck, lint 0 (`$A/s26-*.txt`).
 - 2026-12-07 11:10 UTC · S27: Astra M5. Goshawk conservation clue drops "not protected by law" (Northern Cape Sch. 1 lists it); keeps ADW's shot / road-kill wording; bird file updated, PR body clean. preview clean, test 339 + 1 todo, typecheck, lint 0 (`$A/s27-*.txt`). Next: final Verification (P=final).
+- 2026-12-07 11:35 UTC · Final Verification (P=final, `127e2715`; `$A/final-*.txt`): typecheck, lint 0; test 339 + 1 todo (C9), 0 fail; preview no PROBLEM / cite warn; E2 e2e seed 7 1566/1566 = Baseline, mysteries `7 69 68 41` (`$A/e2e-final/`, named artifact; `e2e-s22/` deleted); site:build 0, e2e:site 444/444; next build 0; bot AS/NA/SA = baseline, Africa = S22 (±0.1); deals 63/63; sets check PASS; dealer check 7/7 PASS + anchors, F2 gate the same 8 (H34); seed 7 prediction `7 90 55 29`, C144/C320/C390 met; diffstat 17 files, Scope. Only change vs S22: crane deck gains `often_in_trees` (S25) → `birds-candidates.md` crane notes line updated, typecheck + lint re-run 0. PR body filled (Final Verification, Code review). Summary written, status done.
 
 ## Summary
+
+Seven African birds, ids 86–92, each on a range traced from its Red List map; the Kori Bustard left out (map refused). One tracer fix (`scripts/trace/classify.ts`). **Release blocked on H34** (8 false "no" notes, Astra code review M6): the release unit will end `MISSION_BLOCKED` until Danby answers. H33 (the woodpecker's 2026 map) doesn't block.
+
+**Final Verification** (`127e2715`, Log 11:35): typecheck, lint 0; `npm test` 339 pass + 1 todo (C9, known tracer limit); preview 92 profiles, no `PROBLEM` / `cite warn`; E2E seed 7 **1566/1566** (Baseline 1566; dev has no bird row before the merge, so it proves the code on `main`'s content), artifact `/srv/critter-ai/agent-state/missions/cc-birds-africa/e2e-final/` (report.json + screenshots), reproduce `CHROME_PATH=~/.local/bin/chrome-nosandbox …/cc-birds-africa/dev.sh npm run e2e:fresh` at this commit; `e2e:site` 444/444; `site:build`, `next build` 0; diffstat 17 files, all in Scope.
+
+**Per bird** (countries = range minus `notPresent`, by H29 = a; table and sources also in `$A/pr-body.md` and `docs/research/birds-candidates.md#africa`):
+- 86 Grey Crowned Crane: traced; AGO BDI BWA COD KEN MOZ MWI NAM RWA TZA UGA ZAF ZMB ZWE; trace vs page: ETH, GAB, MDG, CMR, SWZ specks/border patches → `notPresent` uncertain. Traits covering, size medium, lifespan long, activity day, birth, young few (ADW), diet mixed (IUCN); tree roost from the AEWA action plan (`government`).
+- 87 Southern Ground-hornbill: traced; AGO BDI BWA COD KEN MOZ MWI NAM RWA SWZ TZA ZAF ZMB ZWE (LSO, UGA under the line). Covering, size medium, diet insects, social groups, birth, young one (IUCN); lifespan, activity, trees no (ADW). `casque` left out (Wikipedia only).
+- 88 Ground Woodpecker: traced on the 2017 map (A118945926; superseded 2026-12-04 by A288369197, H33); LSO ZAF (SWZ under the line). Covering, diet insects, activity, trees no, birth (IUCN); no size. Text items cite the 2026 page (Astra M4).
+- 89 Southern Yellow-billed Hornbill: traced; AGO BWA MOZ NAM SWZ ZAF ZMB ZWE (MWI under the line). Covering, size small, lifespan long, activity, birth, young few, all from five open papers (`literature`; ADW stub, no ecology text in the assessment).
+- 90 Cuckoo Roller: traced; MDG (COM under the line; Mayotte is FRA, covered by its row). Covering, size small, birth only (Rand 1936, Herremans & Louette 1992 on archive.org).
+- 91 Shoebill: traced after the tracer fix; COD RWA SDS TZA UGA ZMB; trace vs page: KEN 104,087 km², ETH 68,271, BDI 9,690 → `notPresent` uncertain; CAF and SDN listed, not traced. Covering, activity, trees no, birth, young one (ADW); lifespan, diet meat, social alone (IUCN); size medium (Acácio et al. 2021).
+- 92 Pale Chanting-goshawk: traced; AGO BWA NAM ZAF ZWE. Every trait from ADW's full account (covering, size small, lifespan, diet meat, activity, social alone, birth, young one).
+- Left out: **Kori Bustard**, map refused (`georef: not placed`, inlierFraction 0.177 < 0.45): its page's borders are paler than the tracer's border tint; not hand-edited.
+
+**Older animals:** only the Aardvark (57) gains LSO (`ranges`; the woodpecker is the first other animal over the line there); its `notPresent` already marks LSO uncertain, so its clues don't change. Every older AF/AS/NA/SA animal is still in ≥ 1 set (`sets-check-final.txt` PASS).
+
+**Sets and balance** (`$A/balance-before.txt` → `balance-final.txt`, `deals-final.txt`, `sets-final.txt`):
+- Asia, North America, South America rows = baseline (no bird reaches them).
+- Africa 27 → 34 animals, 21 → 24 sets: careful found 99 → 99 %, ★★★ 91 → 83 %; expert ★★★ 94 → 88 %; reader ★★★ 67 → 60 %. Birds share size, covering and birth, so their decks lean on habitat, region and signs.
+- `--deals`: 63/63 decks tell all 5 apart (Africa 24, Asia 15, NA 12, SA 12).
+- **All-bird sets: 4 of Africa's 24** (North America 3 of 12). Birds per set: 15 none, 3 one, 2 two, 4 five. Birds mix with frogs (2 sets), tortoises (3) and mammals (1, a tortoise-seeded set with the Addax); **no mammal-seeded set takes a bird**. So a larger pool doesn't mix birds with mammals: birds still cluster. Evidence for Danby's call on a dealer look before Asia.
+- Sets as dealt (dealer check, Africa round): crane: crane, ground-hornbill, yellow-billed hornbill, roller, Shoebill; ground-hornbill / woodpecker / goshawk: ground-hornbill, woodpecker, yellow-billed hornbill, roller, goshawk; yellow-billed hornbill / roller: crane, ground-hornbill, yellow-billed hornbill, roller, goshawk; Shoebill: crane, ground-hornbill, yellow-billed hornbill, Shoebill, goshawk. Decks and notes in `birds-candidates.md`.
+- Seed 7 after the merge is predicted to play Africa, mysteries `7 90 55 29` (the roller in round 2), paging thresholds met.
+
+**False "no" gate (H34):** 8 entries, all Africa, all older mysteries: the woodpecker on `burrower` (Tomato Frog, Desert Rain Frog; 2) and the ground-hornbill on `feeds_on_ground` (three tortoises in two sets; 6). The signs are barred for birds named "ground", so no profile change fixes them; ≤ ~6 % of Africa rounds.
+
+**Code review (Astra):** REJECT; M2–M5 fixed (S23, S25–S27); M1 kept as a known tracer limit (S24: the fix moved 5 earlier maps; test C9 todo); M6 = H34. SHOULD-CONSIDER for Danby: the Shoebill's `size` could cite the published adult mass 4.0–6.7 kg (Mullers & Amar 2015) instead of Acácio's mostly juvenile sample; the band (medium) is the same either way.
+
+**Other problems seen, not fixed (out of scope):** the ADW-average lifespans on profiles 6, 10 and 68 (brief) stay as they are.
+
+**For the next bird missions:**
+- Check the latest assessment at DataCite (prefix 10.83278); Crossref misses 2026 assessments. A newer assessment than the saved PNG means asking for the new map early (H33).
+- Pale-border pages (the Kori's) refuse on inlierFraction: a per-map border-tint calibration would unblock them; don't loosen the constant (it moves every earlier map).
+- Maps whose non-kept class shares the kept hue: S6b's fix holds wide patches; strips ≤ 4 px wide can still go to the kept class (C9), so read those overlays by eye.
+- Birds named "ground" can't carry the "ground" signs, which yields false "no"s against older ground animals: a sign-wording mission ("ground"-free witnesses) would remove the class of problem.
+- Small African birds have ADW stubs and assessments without ecology text: open papers on archive.org and university repositories gave the traits; BirdLife copies only repeat the assessment.
+
+**Owner:** after the deploy, the live trace loads and the production content build are a handoff item the release writes (H32's form, from `$A/h-draft.md`); until then live keeps 85 animals and nothing breaks.
+
+**Cost** (`mission usage cc-birds-africa`, through S27): 38 sessions, 266 minutes; list price Opus 5.5 $76.94, Fable 5.2 $25.84, Haiku 5.5 $0.19 (≈ $103), plus Astra and Gemini reviews.
