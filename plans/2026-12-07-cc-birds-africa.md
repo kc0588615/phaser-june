@@ -537,7 +537,7 @@ For Decisions:
 
 **Assessments** (W0; research, no repo change)
 
-- [ ] S1 · **W0a · Assessment access for all 8; full records for Kori, crane, ground-hornbill, Shoebill** (F6, F8; Fable missed 1).
+- [x] S1 · **W0a · Assessment access for all 8; full records for Kori, crane, ground-hornbill, Shoebill** (F6, F8; Fable missed 1).
   - Access check for all 8, in the table's order: route 4 (Save Page Now on `https://www.iucnredlist.org/species/<sis>/<assessment>/pdf`, then the raw `id_` capture), as NA S1. Fields from the text extract by `python3 -I $A/tools/w0-extract.py <extract>`.
   - Any bird no route reads: one PDF item at once, listing each `/pdf` URL to save into `$MAPS`, `Blocks:` those birds' profiles.
   - Full W0 record for the four in their bird files (`$N/birds/*.md` form): citation, category, criteria, year, trend, elevation, habitat table, full Country Occurrence table (anchor's row first), scientific name, order and family, publication date, Crossref list (`$L/source-trials/crossref/<sis>.txt`), and each cached BirdLife copy (`$L/source-trials/birdlife-wayback/`) with its result on NA's F11 test 2 (same assessment).
@@ -797,6 +797,7 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - A failed DoD check with no leave-out rule: fix in a new bird's profile, else handoff `Blocks: the release`, carry on.
 - A left-out bird's dev `range_traced` rows are deleted; expected counts come from the shipped birds.
 - Docs follow the content review (W13 review, W14 docs).
+- S1 (2026-12-07): Ground Woodpecker's ZAF anchor row reads `Native, Extant (breeding)` (every row of its 2017 assessment), but the same assessment's map legend says EXTANT (RESIDENT), all 6 habitat rows say Season Resident, and Movement patterns says Not a Migrant: counted as resident for F6's test; no F6 item.
 
 ## Log
 
@@ -807,5 +808,6 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - 2026-12-07 05:46 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (no seed-7 waiver on dev, since CI runs seed 7 strict on phaser_june_dev; H31(a) fallback seed needs a round-1 suspect that pages at 144×64 or e2e.mjs crashes), 5 should-consider. Doc-only; no checks needed.
 - 2026-12-07 05:59 UTC · Revision: architect resolved all 6 MUST-FIX (anchor: omit unless Danby approves substitute; seed 7 strict, no dev waiver; F2 false-"no" release gate over all barred signs; release stops/restores on non-coverage failure; C144 crash filter on fallback seeds) + Fable missed items; Astra M3 partly rejected (coverage misses move to next seed). Decisions recorded. Doc-only; no checks needed.
 - 2026-12-07 06:12 UTC · Steps: planner wrote S1–S22 (W0a/W0b records, T1–T4 traces, S7–S8 mission tools proved on 85 profiles, P1–P8 profiles, W11 ranges, W12 analysis + F2 gate, W13 review, W14 docs, W15 release prep, W16 full Verification), Verification (incl. full Release 0–4 procedure) and Failure modes (mission tools). Doc-only; no checks needed.
+- 2026-12-07 06:30 UTC · S1: all 8 assessments read by route 4 (new captures 20261207061347–061727; gzipped `id_`, new `tools/html-to-text.py`); every citation id = PNG's. No PDF item, no F6 item (all anchor rows native extant; woodpecker "breeding" counted resident, Decisions). All 7 orders/families already in `speciesInfo.ts` + `glossary.ts`: no names step. Full W0 records for Kori, crane, ground-hornbill, Shoebill in `$A/birds/`; BirdLife F11 test 2: Shoebill PASS, other 3 FAIL (copies predate 2024–25 assessments). `$A/s1-access.md`. typecheck, lint exit 0.
 
 ## Summary
