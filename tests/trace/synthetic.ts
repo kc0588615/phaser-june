@@ -44,6 +44,8 @@ export interface SynthClass {
   /** Opacity of the fill on the map. */
   alpha: number;
   hatched?: boolean;
+  /** Draw the edge at partial cover (α × the pixel's area inside), as the page renderer does; the truth stays by centre. */
+  antialias?: boolean;
   shape: Ring[];
 }
 
@@ -188,9 +190,8 @@ function unproject(fit: Fit, x: number, y: number): LonLat {
   return unmerc([(x - fit.x0) / fit.s, (fit.y0 - y) / fit.s]);
 }
 
-/** Pixel centres inside the rings (even-odd), by scanline. */
-export function fillShape(shape: Ring[], fit: Fit, size = F): Mask {
-  const mask = newMask(size, size);
+/** The rings' edges in frame pixels, horizontal ones dropped. */
+function shapeEdges(shape: Ring[], fit: Fit): number[][] {
   const edges: number[][] = [];
   for (const ring of shape) {
     const pts = ring.map((p) => project(fit, p));
@@ -200,14 +201,25 @@ export function fillShape(shape: Ring[], fit: Fit, size = F): Mask {
       if (a[1] !== b[1]) edges.push([a[0], a[1], b[0], b[1]]);
     }
   }
+  return edges;
+}
+
+/** Where the scanline at `yc` crosses the edges, sorted: even-odd spans between pairs. */
+function crossings(edges: number[][], yc: number, xs: number[]): number[] {
+  xs.length = 0;
+  for (const [x1, y1, x2, y2] of edges) {
+    if (yc >= Math.min(y1, y2) && yc < Math.max(y1, y2)) xs.push(x1 + ((yc - y1) * (x2 - x1)) / (y2 - y1));
+  }
+  return xs.sort((p, q) => p - q);
+}
+
+/** Pixel centres inside the rings (even-odd), by scanline. */
+export function fillShape(shape: Ring[], fit: Fit, size = F): Mask {
+  const mask = newMask(size, size);
+  const edges = shapeEdges(shape, fit);
   const xs: number[] = [];
   for (let j = 0; j < size; j++) {
-    const yc = j + 0.5;
-    xs.length = 0;
-    for (const [x1, y1, x2, y2] of edges) {
-      if (yc >= Math.min(y1, y2) && yc < Math.max(y1, y2)) xs.push(x1 + ((yc - y1) * (x2 - x1)) / (y2 - y1));
-    }
-    xs.sort((p, q) => p - q);
+    crossings(edges, j + 0.5, xs);
     for (let k = 0; k + 1 < xs.length; k += 2) {
       const from = Math.max(0, Math.ceil(xs[k] - 0.5));
       const to = Math.min(size - 1, Math.ceil(xs[k + 1] - 0.5) - 1);
@@ -215,6 +227,27 @@ export function fillShape(shape: Ring[], fit: Fit, size = F): Mask {
     }
   }
   return mask;
+}
+
+/**
+ * Each pixel's area inside the rings (0–1), as an anti-aliasing renderer covers it: exact across x, `sub` scanlines
+ * per pixel row (S23: the page's partial-cover edge ring, which `fillShape`'s hard edge never draws).
+ */
+export function coverShape(shape: Ring[], fit: Fit, size = F, sub = 4): Float64Array {
+  const cover = new Float64Array(size * size);
+  const edges = shapeEdges(shape, fit);
+  const xs: number[] = [];
+  for (let j = 0; j < size; j++) {
+    for (let s = 0; s < sub; s++) {
+      crossings(edges, j + (s + 0.5) / sub, xs);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const a = Math.max(0, xs[k]);
+        const b = Math.min(size, xs[k + 1]);
+        for (let i = Math.floor(a); i < b; i++) cover[j * size + i] += (Math.min(b, i + 1) - Math.max(a, i)) / sub;
+      }
+    }
+  }
+  return cover;
 }
 
 /** Pixel centres within width/2 of the path. */
@@ -342,8 +375,14 @@ function drawBasemap(c: Canvas, land: Mask): void {
   }
 }
 
-function drawClass(c: Canvas, cls: SynthClass, truth: Mask): void {
+function drawClass(c: Canvas, cls: SynthClass, truth: Mask, fit: Fit): void {
   const body = hexColor(cls.color);
+  if (cls.antialias) {
+    if (cls.hatched) throw new Error(`${cls.label}: an anti-aliased class can't be hatched`);
+    const cover = coverShape(cls.shape, fit);
+    for (let i = 0; i < cover.length; i++) if (cover[i] > 0) blendPx(c, i % F, Math.floor(i / F), body, cls.alpha * Math.min(1, cover[i]));
+    return;
+  }
   for (let y = 0; y < F; y++) {
     for (let x = 0; x < F; x++) {
       if (!truth.data[y * F + x]) continue;
@@ -431,7 +470,7 @@ export function synthMap(opts: SynthOptions = {}): SynthMap {
   for (const path of borders) paintMask(frame, strokePath(path, fit, 2), COLORS.border);
   labels.forEach((l, k) => { if (!l.over) drawLabel(frame, project(fit, l.at), l.chars, k + 1); });
   const truth = classes.map((cls) => fillShape(cls.shape, fit));
-  classes.forEach((cls, k) => drawClass(frame, cls, truth[k]));
+  classes.forEach((cls, k) => drawClass(frame, cls, truth[k], fit));
   for (const b of opts.blobs ?? []) paintMask(frame, fillShape(b.shape, fit), b.color, b.alpha);
   for (const line of opts.lines ?? []) paintMask(frame, strokePath(line.path, fit, line.width), line.color);
   labels.forEach((l, k) => { if (l.over) drawLabel(frame, project(fit, l.at), l.chars, k + 1); });

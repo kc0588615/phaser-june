@@ -26,6 +26,8 @@
 //     kept class, whose 50 % window unblends it at partial cover with a smaller residual than the true class at its α.
 // C8 (S6b). The fix for C7 moves the kept class's anti-aliased edge (the same colour as the pale fill's interior)
 //     into the pale class: the kept area off by more than 1 %, its edge by more than 2 px, or a hole.
+//     S23 (Astra code review M2): the scene draws both classes anti-aliased (α × area cover), so the edge ring exists;
+//     the kept class must hold ≥ 95 % of its truth's partial-cover pixels and the pale class none (E1–E4).
 //
 // F4 (S4), georeference and traceMap (T1, T6, T8), through traceMap:
 // G1 (T1). From the inset's guess (I3), at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
@@ -69,7 +71,7 @@ import { mercatorToPixel } from '../../scripts/trace/mercator';
 import { INSET, insetBox } from '../../scripts/trace/template';
 import type { Fit } from '../../scripts/trace/mercator';
 import {
-  synthMap, blob, merc, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
+  synthMap, blob, merc, coverShape, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
   type SynthMap, type LonLat, type Ring as LonLatRing,
 } from './synthetic';
 
@@ -386,8 +388,8 @@ function paleClassified(): { m: SynthMap; c: Classification } {
   if (!paleScene) {
     const m = synthMap({
       classes: [
-        { label: 'Extant (resident)', color: OCHRE, alpha: 0.71, shape: RESIDENT_SHAPE },
-        { label: 'Extant (non-breeding)', color: PALE_OCHRE, alpha: 0.665, shape: [blob([148, -5], 1.2, 0.9)] },
+        { label: 'Extant (resident)', color: OCHRE, alpha: 0.71, shape: RESIDENT_SHAPE, antialias: true },
+        { label: 'Extant (non-breeding)', color: PALE_OCHRE, alpha: 0.665, shape: [blob([148, -5], 1.2, 0.9)], antialias: true },
       ],
     });
     paleScene = { m, c: classify(cropFrame(m.page), checkLegend(m.page, parseSidecar(m.sidecar))) };
@@ -413,6 +415,17 @@ test('C8 (S6b) the kept class keeps its edge beside a pale fill of its hue: area
   assert.ok(err <= 0.01, `area off by ${(err * 100).toFixed(2)} %`);
   const edge = edgeError(got, truth);
   assert.ok(edge <= 2, `edge off by ${edge.toFixed(2)} px`);
+  // The ring: truth pixels (centre inside) drawn at partial cover, ochre at a < α over land, like the pale interior.
+  const cover = coverShape(RESIDENT_SHAPE, m.fit);
+  const ring = { ...truth, data: truth.data.map((v, i) => (v && cover[i] < 1 - 1e-9 ? 1 : 0)) };
+  const covers = [...cover].filter((v, i) => ring.data[i]);
+  // E4: about 1 px per px of the ~1,700 px perimeter (outer ring and hole), covers on both sides of 0.8.
+  assert.ok(covers.length >= 850, `the scene draws a ring (${covers.length} px)`);
+  assert.ok(covers.some((v) => v < 0.8) && covers.some((v) => v > 0.8), 'ring covers span 0.8');
+  const pale = byLabel(c, 'Extant (non-breeding)').mask;
+  assert.equal(overlap(pale, ring), 0, 'the kept ring in the pale class');
+  const kept = overlap(got, ring) / count(ring);
+  assert.ok(kept >= 0.95, `the kept class holds ${(kept * 100).toFixed(1)} % of its ring`);
 });
 
 // ── F4: georeference and traceMap ──────────────────────────────────────────────────────────────────────────
