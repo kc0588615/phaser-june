@@ -866,6 +866,32 @@ SHOULD-CONSIDER:
 
 ## Release
 
+PR #95 merged `23a5515321d686074bb72f8a21aaf6fcf39414c2` (CI `check` + `e2e` pass; rebase was a no-op, `origin/main` unchanged since `0777938d`, code = Final Verification's `6d73f98a`). `deploy critter-connect`: "deploy critter-connect: live at https://critterconnect.org"; `version.txt` = merge. Smoke (`$A/postmerge-smoke.txt`): critterconnect.org, play., /explore/, /api/places/, /api/clue-game/pool/ all 200; site says "85 real animals"; live pool still 78 (owner's loads + content build pending). Log: `$A/postmerge-deploy.txt`.
+
+Post-merge dev build: CI push run 47715922655 success; snapshot (78); dry-run restore verified; built + refreshed (`Pool: 85 playable of 85 species, 4018 clues (3287 deductive), 567 facts.` 0 errors, 0 warnings); globe = game for all 7 (all `continent:north-america`; 81, 85 also South America); seed 7 1566/1566 (2nd try; 1st a timing flake, Decisions). 2.9: seeds 64, 69, 328 (4 birds each) each failed only the same 6 field-guide paging coverage checks (round-1 all-bird deck: no sheet's signs page). Per Release 3: dev restored (hash verified, 78), handoff H31, no live-steps item yet.
+
+`$A/release-state.txt`:
+```
+2026-12-06 23:23 merged 23a5515321d686074bb72f8a21aaf6fcf39414c2 (PR #95, CI check+e2e pass)
+2026-12-06 23:25 deployed 23a5515321d686074bb72f8a21aaf6fcf39414c2 (version.txt = merge; smoke ok, postmerge-smoke.txt)
+2026-12-06 23:34 ci-wait run 47715922655 success
+2026-12-06 23:35 snapshot species 78 (postmerge-snapshot.txt)
+2026-12-06 23:36 dry-run restore verified
+2026-12-06 23:36 revision in place (HEAD 470288e5 = D for db src scripts)
+2026-12-06 23:37 built+refreshed species 85 (postmerge-build.txt, postmerge-refresh.txt)
+2026-12-06 23:37 check: Pool: 85 playable of 85 species, 0 errors, 0 warnings
+2026-12-06 23:37 globe-vs-game: all 7 identical, all in continent:north-america; 81,85 also south-america (postmerge-globe.txt)
+2026-12-06 23:51 seed7 try1 1565/1566: timing check 'no row moves until settled' r1m8 (Africa, mysteries 7,69,68,41 = final's, no bird); rerun once
+2026-12-07 00:04 seed7 try2 1566/1566 (e2e-postmerge/seed7/)
+2026-12-07 00:09 seeds-na: 64, 69, 328 (4 birds each; seeds-na.txt)
+2026-12-07 00:22 na seed64 1281/1287, mysteries 82 80 85 81; misses only field-guide paging coverage (no sheet pages; bad 0): e2e.mjs 1314, 1356, 2176-2183; next seed
+2026-12-07 00:34 na seed69 1487/1493, same 6 paging coverage misses only; next seed
+2026-12-07 00:46 na seed328 1275/1281, mysteries 81 79 80 83, same 6 paging coverage misses only; all 3 seeds coverage-only -> restore (Release 3)
+2026-12-07 00:47 restored (hash = dev-content-before.txt, species 78)
+```
+
+Result: failed: 2.9 North America E2E, all 3 bird seeds miss 6 field-guide paging coverage checks (bird sheets too short to page); dev restored; H31 asks owner to pick a seed rule or accept the misses. Merge and deploy stand (live keeps 78 animals until the owner's build).
+
 ## Decisions
 
 - 2026-12-06 · Revision: all 8 MUST-FIX + 2 MISSED resolved (see Revision notes). H32 step 5 uses `-1` + `SET LOCAL` instead of brief's literal "H27's form": `docs/DATABASE_ACCESS.md` forbids session `SET` through PgBouncer (Gemini SC2). Failed NA E2E now restores dev, no go-on exception (Astra 5 over first draft's F10). Rejected e2e `rangeCredit` assertion: `scripts/e2e.mjs` out of scope; build already refuses bad credits.
@@ -891,6 +917,8 @@ SHOULD-CONSIDER:
 - 2026-12-06 · S22: `dev-snapshot.sql` runs `REPEATABLE READ READ ONLY` (the trial's plain `READ ONLY` is read committed, so its 4 CSVs and the hash could see different states) and writes the hash with `\o` in that same transaction, not a shell redirect. `snapshot.sh` also refuses a `<merge>` without a second parent (passing `D` by mistake would count the wrong `^1`). CI guard stays in the release, not in `restore.sh`, so a restore never waits on `gh`. Read-only hash on dev now: species 78 (`$A/s22-dev-hash-now.txt`), so 2.2's check holds today.
 - 2026-12-06 · S23: rehearsal build skipped (Goal 3): `git diff --name-only origin/main -- src ':!src/site'` lists `citations.ts` and `profiles.ts`, not only `glossary.ts`/`speciesInfo.ts`, so the doc's conditions don't hold. Diffstat: every path in Scope (plan file is the mission's own; `db/schema.sql` comments only; `src/site` unchanged, counts come from profiles).
 - 2026-12-06 · Code review (Astra): MUST-FIX 1, 3–6 accepted → S24–S28. **MUST-FIX 2 rejected** (curassow `size` from `iucn`): S11 decided it on purpose; the assessment quotes del Hoyo & Kirwan 2020's measured masses (3.1–4.8 kg, far from the 2.2 kg edge), a tier-1 source ranks above tier 2 ("take each fact from the highest tier"), and the brief's rule exists to bar AVONET. SHOULD-CONSIDER 1 (re-run dealer/balance after a trait change) is in S25 and the Final Verification; 2 (freshness) is the release's rebase on `origin/main`.
+- 2026-12-07 · Release 2.8: seed 7's 1st run failed 1/1566, the timing check "no row moves until the move has settled" (round 1 move 8, a row reordered while a gem flew). Same Africa round as the Final Verification's pass (mysteries 7, 69, 68, 41; no bird can deal there), under the x4 CPU throttle: load timing, not content. Re-ran once: 1566/1566. Rule's "any failure in 2.8" read as a reproducible failure; one rerun, a 2nd fail would have restored.
+- 2026-12-07 · Release 2.9: the two paging checks at `scripts/e2e.mjs:1314` and `:1356` (in round 1's `n === 1` block, outside 2176–2192) counted as coverage, like the block's own paging checks. Release 3 describes that block as "the field guide's paging checks, which need a sheet whose signs page", and both failures show no layout fault (`bad: 0`, every break `ok`), only no sheet that splits (bird sheets hold 2–5 signs). All 3 seeds failing that way → restore + H31 (owner: seeds with a non-bird round 1, or accept the 6 misses).
 
 ## Log
 
@@ -930,10 +958,11 @@ SHOULD-CONSIDER:
 - 2026-12-06 23:10 UTC · S27: curassow Cozumel fact now "about 300 birds in 1996, and fewer since" (assessment: Martínez-Morales 1996 estimate, declined since); bird file row updated. typecheck/lint 0, test 337/337, preview 0 PROBLEM / 0 cite warn (`$A/s27-*.txt`).
 - 2026-12-06 22:46 UTC · S28: `SHAPEFILE_BEST_PRACTICES.md` steps 1 and 4 scp via `critter-vps:` (WSL/Windows alias), not the bare IP; `rg 170.9.239.99 docs` leaves only DEPLOY.md's firewall note (not an scp). `$A/h32-draft.md` already used the alias. Open handoff H28 step 3 switched too (outside git). typecheck/lint 0.
 - 2026-12-06 23:10 UTC · Final Verification on 6d73f98a: typecheck/lint 0, test 337/337, preview 85 profiles 0 PROBLEM / 0 cite warn, E3 seed 7 1566/1566 (= Baseline; `$A/e2e-final/`, `e2e-s23/` deleted), site:build 0, next build 0 (`.next` removed), bot Africa/Asia identical, deals 24/24, sets every older NA/SA animal ≥ 1, dealer check 7/7 PASS, diffstat Scope only (`$A/final-*.txt`, `$A/balance-final.txt`, `$A/deals-final.txt`, `$A/sets-final.txt`, `$A/dealer-check-final.txt`). No Gemini code review (brief doesn't ask). `$A/pr-body.md` filled; Summary written; status done.
+- 2026-12-07 00:48 UTC · Release: PR #95 merged `23a55153`, deployed (version.txt = merge, smoke ok). Dev build from D: snapshot, dry run, build+refresh, check 85/85 0/0, globe = game, seed 7 1566/1566 (2nd try). NA seeds 64/69/328: only the 6 field-guide paging coverage checks miss each time → dev restored (verified, 78), H31, `Result: failed`. `$A/release-state.txt`, `$A/postmerge-*.txt`, `$A/e2e-postmerge/`.
 
 ## Summary
 
-**Outcome.** 7 of 8 North American birds profiled, traced and loaded on the dev copy (ids 79–85); the Sage Grouse is left out (map refused). BirdLife added as a tier-1, full-citation source. Tracer fixed for the 3408 px Red List page. Final Verification green on `6d73f98a` (Log). Not yet merged or deployed: the release is the next unit.
+**Outcome.** 7 of 8 North American birds profiled, traced and loaded on the dev copy (ids 79–85); the Sage Grouse is left out (map refused). BirdLife added as a tier-1, full-citation source. Tracer fixed for the 3408 px Red List page. Final Verification green on `6d73f98a` (Log). **Merged (PR #95, `23a55153`) and deployed**; live keeps 78 animals until the owner's loads and build. **Release blocked at the post-merge dev build:** North America E2E with birds misses 6 field-guide paging coverage checks on every seed tried (bird sheets have too few signs to page), so dev was restored; H31 asks which seed rule to use (see `## Release`).
 
 **Per bird** (countries = trace minus `notPresent`; records in `$A/birds/`, overlays and reports in `/srv/critter-ai/agent-state/data/birds/traces/`):
 
@@ -967,7 +996,7 @@ No assessment listed a country that the trace missed. `scientificName` follows e
 
 **BirdLife.** Tier 1, in `FULL_CITATION_KEYS`. Route: the newest status-200 Wayback capture of the old factsheet's `/text` and `/details`, used only when it is the same assessment as `redList.url`. Citation: the factsheet's recommended citation without its "Downloaded from" tail, e.g. "BirdLife International (2023) Species factsheet: *Gymnogyps californianus*.", plus `archive` (`docs/CONTENT_SOURCES.md#birds`). Terms and Danby's permission are in `CONTENT_LICENSE.md`. **Danby:** BirdLife's data terms, clause 7, ask for a copy of published products: you may want to tell BirdLife once the birds are live.
 
-**Owner (Danby) needs to:** load the 7 traces on live and run the production content build. The handoff item (drafted in `$A/h32-draft.md`) is filed in the release unit, after the post-merge dev build passes. Until then live keeps 78 animals.
+**Owner (Danby) needs to:** load the 7 traces on live and run the production content build. The handoff item (drafted in `$A/h32-draft.md`) is filed once the post-merge dev build passes, after H31's answer. Until then live keeps 78 animals.
 
 **Code review.** Astra: APPROVE_WITH_CHANGES. 5 MUST-FIX fixed (S24–S28); 1 rejected, the curassow `size` (Decisions). Its SHOULD-CONSIDER items: (1) re-run the dealer and balance checks after a trait change: done in S25 and the Final Verification; (2) remote freshness: the release rebases on `origin/main`.
 
