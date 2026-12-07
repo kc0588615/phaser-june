@@ -512,7 +512,7 @@ For Decisions:
   | Kori Bustard | kori-bustard | 22691928 | 246077557 | ZMB |
   | Grey Crowned Crane | grey-crowned-crane | 22692046 | 240198049 | ZMB |
   | Southern Ground-hornbill | southern-ground-hornbill | 22682638 | 266675349 | ZMB |
-  | Ground Woodpecker | ground-woodpecker | 22680945 | 118945926 | ZAF |
+  | Ground Woodpecker | ground-woodpecker | 22680945 | 118945926 (PNG); latest 288369197, see S11b | ZAF |
   | Southern Yellow-billed Hornbill | southern-yellow-billed-hornbill | 22682384 | 263685196 | BWA |
   | Cuckoo Roller | cuckoo-roller | 22682975 | 280901247 | MDG |
   | Shoebill | shoebill | 22697583 | 133840708 | UGA |
@@ -546,7 +546,7 @@ For Decisions:
   - Raw pages deleted once extracted (`python3 -I`); text extracts stay in `$A/birds/` (S19 needs them).
   - Verify: 8 bird files with their access result, 4 complete; the PDF item filed if any route failed; nothing in the repo changed but the plan; base checks.
 
-- [ ] S2 · **W0b · Full records: woodpecker, yellow-billed hornbill, roller, goshawk** (F8, F9). As S1. A PDF Danby saved into `$MAPS` since S1: read it and complete that record.
+- [x] S2 · **W0b · Full records: woodpecker, yellow-billed hornbill, roller, goshawk** (F8, F9). As S1. A PDF Danby saved into `$MAPS` since S1: read it and complete that record.
   - Verify: 8 records complete, or pending the PDF item; base checks.
 
 **Traces** (T1–T4; dev data, no repo change unless a `VOCABULARY` label). Per map, recorded in the bird file:
@@ -561,7 +561,7 @@ For Decisions:
 - Verify: legend, report, overlay, load and overlap paths in the bird file; base checks; `npm test` if `VOCABULARY` changed.
 
 - [ ] S3 · **T1 · Kori Bustard, Grey Crowned Crane.** Kori per F7: keep `Extant (resident)` only; `Possibly Extant (resident)` (#8A4566) and hatched `Possibly Extinct` not kept; 500 km bar. ZMB measured: under the line → F6's item now (one item: if S1 filed it, add the map evidence there).
-- [ ] S4 · **T2 · Southern Ground-hornbill, Ground Woodpecker.** Woodpecker: 3408 px page (NA's S2 layout), 100 km bar; LSO expected over the line (F4: the Aardvark gains LSO at S17).
+- [ ] S4 · **T2 · Southern Ground-hornbill.** (The woodpecker's trace moved to S11b, S2.)
 - [ ] S5 · **T3 · Southern Yellow-billed Hornbill, Cuckoo Roller.** Roller: MDG kept; COM "traced, under the line" (F4); FRA's overlap on Mayotte is covered by Mayotte's row, no `notPresent` (F5).
 - [ ] S6 · **T4 · Shoebill, Pale Chanting-goshawk.** Shoebill per F7: 3408 px page; inland frame (may refuse); `Extant (non-breeding)` (#E8BD61, the CAR patch) not kept. An outline that takes in the CAR patch is "overlay visibly wrong" (tracer-bug step or leave-out), never `notPresent` CAF alone; CAF edge specks from a correct outline → rule (b), `notPresent` `uncertain`.
 
@@ -600,7 +600,8 @@ For Decisions:
 - [ ] S9 · **P1 · Kori Bustard** (id 86 unless moved). ADW full. Gate: ZMB present per S3, or F6 approval; expected to move (F6).
 - [ ] S10 · **P2 · Grey Crowned Crane.** ADW full; wetlands.
 - [ ] S11 · **P3 · Southern Ground-hornbill.** ADW full. The 14 "ground" signs are barred (F2): those its sources say it holds (e.g. `feeds_on_ground`) go in its held-not-carried list.
-- [ ] S12 · **P4 · Ground Woodpecker.** ADW stub (F9): the assessment and open tier-2 papers. The 14 "ground" signs barred: `burrower`, `feeds_on_ground`, `never_climbs` if sourced go in its list.
+- [ ] S11b · **T2b · Ground Woodpecker** (moved from S4 at S2: its 2017 PNG is superseded by A288369197, 2026-2; H33 asks Danby for the 2026 page PNG). `distribution-map-T22680945A288369197.png` in `$MAPS` → trace it, `<base>` and the profile's `redList` on A288369197 (record in `$A/birds/22680945-ground-woodpecker.md`, "Latest assessment"). Absent → trace the 2017 PNG; profile on A118945926 (the brief's PNG rule; `tracedRangeProblems` needs one assessment for both), flagged "superseded by 2026-2, map awaited (H33)" in the PR and Summary; H33 stays open. Either way: 3408 px page (NA's S2 layout), 100 km bar; LSO expected over the line (F4: the Aardvark gains LSO at S17). Trace steps as T1–T4.
+- [ ] S12 · **P4 · Ground Woodpecker.** Assessment per S11b. ADW stub (F9): the assessment and open tier-2 papers. The 14 "ground" signs barred: `burrower`, `feeds_on_ground`, `never_climbs` if sourced go in its list.
 - [ ] S13 · **P5 · Southern Yellow-billed Hornbill.** ADW stub (F9). `yellow_head`, `yellow_legs` barred (F2).
 - [ ] S14 · **P6 · Cuckoo Roller.** ADW stub (F9). MDG only; COM under the line, FRA covered by Mayotte's row (S5).
 - [ ] S15 · **P7 · Shoebill.** ADW full. CAF per S6.
@@ -644,6 +645,7 @@ For Decisions:
   - Verify: base checks; `npm test` green; preview clean for every bird.
 
 - [ ] S20 · **W14 · Docs** (F2, F5, F7, F11; Fable missed 2). Line numbers at `84aa6b1b`.
+  - (S2) `CONTENT_SOURCES.md` Research access, latest-assessment check: IUCN's DOIs from 2026-2 use prefix 10.83278 at DataCite, which the Crossref query (10.2305) can't see; add `curl -g 'https://api.datacite.org/dois?prefix=10.83278&query=id:*t<taxon>a*'` beside it, and the page's "not the latest assessment" warning as a check.
   - `docs/CONTENT_SOURCES.md`:
     - the Birds `size` row (`:125`): the highest-tier source that states a mass; near a band edge a second source of tier 1 or 2; `:155` (AVONET) points to that row;
     - `:139`: the woodpecker beside the ground-hornbill, the probe's barred list (F2), one line on the false-"no" gate;
@@ -797,7 +799,8 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - A failed DoD check with no leave-out rule: fix in a new bird's profile, else handoff `Blocks: the release`, carry on.
 - A left-out bird's dev `range_traced` rows are deleted; expected counts come from the shipped birds.
 - Docs follow the content review (W13 review, W14 docs).
-- S1 (2026-12-07): Ground Woodpecker's ZAF anchor row reads `Native, Extant (breeding)` (every row of its 2017 assessment), but the same assessment's map legend says EXTANT (RESIDENT), all 6 habitat rows say Season Resident, and Movement patterns says Not a Migrant: counted as resident for F6's test; no F6 item.
+- S1 (2026-12-07): Ground Woodpecker's ZAF anchor row reads `Native, Extant (breeding)` (every row of its 2017 assessment), but the same assessment's map legend says EXTANT (RESIDENT), all 6 habitat rows say Season Resident, and Movement patterns says Not a Migrant: counted as resident for F6's test; no F6 item. (S2: moot if the 2026 assessment is used; its rows say resident.)
+- S2 (2026-12-07): the Ground Woodpecker's PNG assessment (A118945926, 2017) is superseded by A288369197 (2026-2, published 2026-12-04; NT A2bc, same 3 countries, smaller map). Crossref missed it (new DOI prefix 10.83278 at DataCite). `CONTENT_SOURCES.md` says the latest assessment; the brief says the PNG's; `tracedRangeProblems` needs one for both trace and profile. So: H33 asks Danby for the 2026 page PNG (not blocking); the woodpecker's trace moves to S11b, just before its profile; 2026 PNG there → both on 2026, else both on 2017 (the brief's rule), flagged superseded. Not a leave-out (none of the brief's reasons). DataCite shows no newer assessment for the other 7 or the 7 NA birds.
 
 ## Log
 
@@ -809,5 +812,6 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - 2026-12-07 05:59 UTC · Revision: architect resolved all 6 MUST-FIX (anchor: omit unless Danby approves substitute; seed 7 strict, no dev waiver; F2 false-"no" release gate over all barred signs; release stops/restores on non-coverage failure; C144 crash filter on fallback seeds) + Fable missed items; Astra M3 partly rejected (coverage misses move to next seed). Decisions recorded. Doc-only; no checks needed.
 - 2026-12-07 06:12 UTC · Steps: planner wrote S1–S22 (W0a/W0b records, T1–T4 traces, S7–S8 mission tools proved on 85 profiles, P1–P8 profiles, W11 ranges, W12 analysis + F2 gate, W13 review, W14 docs, W15 release prep, W16 full Verification), Verification (incl. full Release 0–4 procedure) and Failure modes (mission tools). Doc-only; no checks needed.
 - 2026-12-07 06:30 UTC · S1: all 8 assessments read by route 4 (new captures 20261207061347–061727; gzipped `id_`, new `tools/html-to-text.py`); every citation id = PNG's. No PDF item, no F6 item (all anchor rows native extant; woodpecker "breeding" counted resident, Decisions). All 7 orders/families already in `speciesInfo.ts` + `glossary.ts`: no names step. Full W0 records for Kori, crane, ground-hornbill, Shoebill in `$A/birds/`; BirdLife F11 test 2: Shoebill PASS, other 3 FAIL (copies predate 2024–25 assessments). `$A/s1-access.md`. typecheck, lint exit 0.
+- 2026-12-07 06:27 UTC · S2: full W0 records for woodpecker, yellow-billed hornbill, roller, goshawk in `$A/birds/`. Woodpecker's 2017 PNG assessment is superseded by A288369197 (2026-2, DOI prefix 10.83278 at DataCite, invisible to Crossref; read by route 4, capture 20261207062315; smaller map, same 3 countries): H33 asks for the 2026 map, trace moved to S11b, fallback both-on-2017 (Decisions); S20 gains a DataCite docs note. DataCite: no newer assessment for the other 7 or NA's 7. BirdLife NA-F11 test 2: hornbill `/details` PASS (2024-11), woodpecker/roller/goshawk FAIL. typecheck, lint exit 0 (`$A/s2-*.txt`).
 
 ## Summary
