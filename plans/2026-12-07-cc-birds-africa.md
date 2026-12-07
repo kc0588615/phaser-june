@@ -102,7 +102,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -402,6 +402,28 @@ Reviewed `agent/cc-birds-africa` at `168f53fc`. Remote freshness was unverified 
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **F1 / Release 2.8 allows a release-only seed-7 waiver, violating the brief and risking permanent CI breakage on `phaser_june_dev`.**
+   - Evidence: [plans/2026-12-07-cc-birds-africa.md:27](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L27) ("Seed 7 always runs strictly"), [plans/2026-12-07-cc-birds-africa.md:146-150](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L146-L150), [plans/2026-12-07-cc-birds-africa.md:320](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L320); [.github/workflows/ci.yml:62-75](file:///srv/critter-ai/worktrees/cc-birds-africa/.github/workflows/ci.yml#L62-L75); [scripts/e2e.mjs:21-22](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L21-L22).
+   - Problem: `.github/workflows/ci.yml` runs `npm run e2e:fresh` strictly on `phaser_june_dev` with default `SEED=7` / `RESUME_SEED=7` on every push to `main` and every PR. Leaving a 93-species dev build in place under a release-only waiver (H31(a)-style) leaves CI permanently red. Also, reshuffling Africa seed 7 can fail strict checks beyond paging ([scripts/e2e.mjs:2183-2194](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L2183-L2194), [scripts/e2e.mjs:2282](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L2282)).
+   - Fix: Remove any option to waive seed 7 on dev. If seed 7 fails with the African birds, keep `phaser_june_dev` restored at 85 species (`restore.sh`) and stop `MISSION_BLOCKED` until CI's default seed is changed in `scripts/e2e.mjs` / `.github/workflows/ci.yml` (out of Scope here) or Scope is explicitly expanded before Release 2.5.
+
+2. **Release 2.9's H31(a) fallback crashes `scripts/e2e.mjs` if no round-1 suspect overflows the `144×64` forced box.**
+   - Evidence: [plans/2026-12-07-cc-birds-africa.md:325](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L325); [src/components/animalBoard/AnimalSheets.tsx:397-407](file:///srv/critter-ai/worktrees/cc-birds-africa/src/components/animalBoard/AnimalSheets.tsx#L397-L407); [scripts/e2e.mjs:1317-1350](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L1317-L1350), [scripts/e2e.mjs:2820](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L2820).
+   - Problem: `AnimalSheets.tsx` omits `button[aria-label="Pause the signs"]` when `pages.length === 1`. In round 1, `scripts/e2e.mjs:1337` unconditionally executes `tap(button())` on the round-1 suspect with the most signs in `FORCED = [144, 64]`. On an all-bird round-1 deck with thin AF2 profiles (F9), if every suspect fits on one page at `144×64`, `button()` is `null`, throwing an uncaught `TypeError` that aborts the run at `:2820` before round 1 plays a move—making "every other check passing" impossible under H31(a).
+   - Fix: Require any H31(a) fallback seed to include a round-1 suspect that pages in `144×64` (so `e2e.mjs` completes), and list the exact check names covered by H31(a) ([scripts/e2e.mjs:1311](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L1311), [:1314](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L1314), [:1356](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L1356), [:2176-2182](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L2176-L2182)).
+
+SHOULD-CONSIDER:
+1. **Check the AmphibiaWeb seed probe offline in W12.** [scripts/e2e.mjs:2552-2573](file:///srv/critter-ai/worktrees/cc-birds-africa/scripts/e2e.mjs#L2552-L2573) probes seeds `1..40` on the continent with the most AmphibiaWeb-sourced facts (Africa, 4 frogs: ids 7, 11, 13, 14) for a round-1 frog mystery; adding 8 Africa birds reshuffles seeds `1..40`. Verify a hit in `seeds.ts`.
+2. **Check all barred signs—not only `"ground"`—in `dealer-check.ts`.** [plans/2026-12-07-cc-birds-africa.md:290](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L290) limits the check to `"ground"` notes, omitting hornbill (`yellow_head`, `yellow_legs`) and goshawk (`spectacles`) from F2 ([plans/2026-12-07-cc-birds-africa.md:155-156](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L155-L156)).
+3. **Scope `seeds.ts` by `firstId` and sort `sets.ts` by `profile.id`.** [tools/seeds-na.ts:14](file:///srv/critter-ai/agent-state/missions/cc-birds-africa/tools/seeds-na.ts#L14) matches all `Aves` (breaks on continents that already have birds), and [tools/sets.ts:19](file:///srv/critter-ai/agent-state/missions/cc-birds-africa/tools/sets.ts#L19) sorts by filename string rather than numeric `id` ([src/clueGame/pool.ts:94](file:///srv/critter-ai/worktrees/cc-birds-africa/src/clueGame/pool.ts#L94)), which drifts once ids hit 100.
+4. **Drop orphaned `citations.json` entries on a post-commit leave-out.** [plans/2026-12-07-cc-birds-africa.md:298](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L298) deletes the profile and renumbers ids, but omits removing `citations.json` entries cited only by the omitted bird (safe pre-merge per [docs/CONTENT_SOURCES.md:246](file:///srv/critter-ai/worktrees/cc-birds-africa/docs/CONTENT_SOURCES.md#L246)).
+5. **Run `npm run e2e:site` in W16.** [.github/workflows/ci.yml:42-47](file:///srv/critter-ai/worktrees/cc-birds-africa/.github/workflows/ci.yml#L42-L47) runs it in `check`, whereas W16 ([plans/2026-12-07-cc-birds-africa.md:312](file:///srv/critter-ai/worktrees/cc-birds-africa/plans/2026-12-07-cc-birds-africa.md#L312)) runs only `site:build`.
+
+Reviewed `agent/cc-birds-africa` at `eee9f487` (remote freshness unverified: network disallowed).
+
 ## Revision notes
 
 ## Steps
@@ -421,5 +443,6 @@ Reviewed `agent/cc-birds-africa` at `168f53fc`. Remote freshness was unverified 
 - 2026-12-07 05:23 UTC · Architecture: architect wrote F1–F10 + target design (~20 units). Key risks: seed 7 replays Africa with birds (F1, predicted offline in analysis unit), ground-word witness bans (F2), all-bird sets expected (F3), only LSO→Aardvark changes in older animals (F4), Mayotte/FRA territory rule (F5), anchor reading (F6). No repo code change expected. Doc-only; no checks needed.
 - 2026-12-07 05:40 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (F6 anchor substitute for Kori Bustard must be a recorded deviation with a checkable test + non-blocking handoff), 4 missed, 5 should-consider. Doc-only; no checks needed.
 - 2026-12-07 05:37 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (F6 named anchor must hold or bird omitted; F2 false exclusions a release gate; release must stop on any seed failure, broaden mystery search), 2 should-consider. Doc-only; no checks needed.
+- 2026-12-07 05:46 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (no seed-7 waiver on dev, since CI runs seed 7 strict on phaser_june_dev; H31(a) fallback seed needs a round-1 suspect that pages at 144×64 or e2e.mjs crashes), 5 should-consider. Doc-only; no checks needed.
 
 ## Summary
