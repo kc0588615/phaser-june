@@ -1,0 +1,187 @@
+{
+  "id": 88,
+  "commonName": "Ground Woodpecker",
+  "scientificName": "Geocolaptes olivaceus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Piciformes",
+    "family": "Picidae",
+    "genus": "Geocolaptes"
+  },
+  "iucnId": 22680945,
+  "redList": {
+    "category": "NT",
+    "year": 2017,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22680945/118945926"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "shrubland",
+    "shrubland:tropical_moist",
+    "shrubland:tropical_high_altitude",
+    "grassland",
+    "grassland:tropical_dry",
+    "grassland:tropical_high_altitude",
+    "wetlands",
+    "wetlands:bogs_marshes",
+    "rocky"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "insects",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    "activity": {
+      "value": "day",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It keeps low among boulders, with no branches to climb.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives on rocky slopes, mostly where grass and shrubs grow.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It also turns up at road cuttings and old, empty buildings.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is found up to about 2,100 m high, and in the south-west right down to sea level.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "habitat",
+      "text": "Most stay put all year, but in the high mountains of KwaZulu-Natal it is seen mainly in summer.",
+      "tags": [
+        "high_mountains"
+      ],
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "morphology",
+      "text": "It probes into ant nests with its long, sticky tongue.",
+      "tags": [
+        "long_tongue"
+      ],
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "behavior",
+      "text": "It does most of its feeding in the morning, with a smaller burst in the late afternoon.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "behavior",
+      "text": "Outside the breeding season, a family keeps to an area of 21 to 70 hectares.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "behavior",
+      "text": "It spends the night in old nest holes dug the season before.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "diet",
+      "text": "It eats almost nothing but ants, along with their eggs and pupae.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "diet",
+      "text": "It digs down into ant nests under the soil to reach them.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "reproduction",
+      "text": "The male and female dig their nest hole together in a steep bank of earth.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "reproduction",
+      "text": "It breeds from July to December, most often in August and September.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "reproduction",
+      "text": "It breeds in faithful pairs, and some pairs seem to get help from other birds.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "conservation",
+      "text": "Turning open land into tree plantations may be a threat to it.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Rising heat and changing rain may shrink the high mountain land it needs.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Bird atlas counts suggest it fell by about a quarter in 14 years, and no one yet knows why.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "key_fact",
+      "text": "No one has counted how many there are, but it is common in most of the places it lives.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "New building, such as wind farms, could disturb the slopes it lives on.",
+      "source": "iucn",
+      "url": "https://www.iucnredlist.org/species/22680945/288369197"
+    },
+    {
+      "category": "key_fact",
+      "text": "It was listed as Least Concern until 2017, when atlas records showed it was declining.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22680945/118945926",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22680945/118945926#geographic-range"
+  },
+  "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Geocolaptes_olivaceus_-South_Africa-8.jpg",
+    "credit": "Alan Manson",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Geocolaptes_olivaceus_-South_Africa-8.jpg"
+  }
+}
