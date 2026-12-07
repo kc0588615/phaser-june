@@ -1,0 +1,252 @@
+{
+  "id": 87,
+  "commonName": "Southern Ground-hornbill",
+  "scientificName": "Bucorvus leadbeateri",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Bucerotiformes",
+    "family": "Bucerotidae",
+    "genus": "Bucorvus"
+  },
+  "iucnId": 22682638,
+  "redList": {
+    "category": "VU",
+    "year": 2025,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682638/266675349"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:tropical_dry",
+    "shrubland:tropical_high_altitude",
+    "grassland",
+    "grassland:temperate",
+    "grassland:tropical_dry",
+    "grassland:tropical_high_altitude"
+  ],
+  "elevation": [
+    0,
+    3000
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Males weigh 3.5 to 6.2 kg, females 2.2 to 4.6 kg.",
+      "source": "iucn"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It has been reported to live about 70 years in captivity.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "insects",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "social": {
+      "value": "groups",
+      "note": "It lives in groups of 2 to 9, rarely 12.",
+      "source": "iucn"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It walks about on foot and seldom goes up into the branches.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "note": "A clutch is 1 to 3 eggs, usually 2.",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in woodland and savanna, and in grassland beside patches of forest up to 3,000 m high.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It does well where cattle graze, because they keep the grass short the way it likes.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is often found near baobabs and other big trees along rivers.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its feathers are all black, except for white flight feathers at the ends of its wings.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A male's face is bright red bare skin, bold against its black feathers.",
+      "tags": [
+        "bare_face",
+        "face_markings"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its throat skin is red and can puff up, and a female's has a blue patch in the red.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Long eyelashes shade its eyes and keep dirt out of them.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Its group defends a home area of 50 to 100 square kilometers all year round.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "A group calls together in a chorus that other birds can hear up to 2 km away.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It makes deep booming sounds by filling its air sacs and letting the air out.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It attacks its own reflection in windows and can break the glass.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "When it is hotter than about 26 °C, it keeps out of the heat.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "In the wet season it also eats many snails, frogs and toads.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "Now and then it catches bigger prey, such as snakes, lizards, rats, hares, squirrels or tortoises.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It sometimes stores the prey it catches, lines it up, and eats it later one by one.",
+      "tags": [
+        "stores_food"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests in big holes in trees, cliffs or earth banks.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "Only the top pair in a group breeds; the others help guard the territory and bring food to the nest.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "The second chick hatches days after the first and often starves.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "The big hollow trees it nests in are cut down for firewood, farming and canoes.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the largest and heaviest kind of hornbill.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Some young birds depend on their parents for as long as nine years.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Young birds play by chasing each other and fake-fighting with their bills.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_prey",
+      "text": "Now and then it eats carrion, taking scraps and the insects on them.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Chicks first fly about 86 days after hatching.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "One study in South Africa found that a group raised only one young bird every nine years on average.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Its main threat is lead: it eats scraps of animals shot by hunters and swallows bits of the bullets.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In some places people see it as a sign of death and kill it, or catch it for rituals and medicine.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Whole groups can die after eating carcasses that were poisoned to kill other animals.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682638/266675349",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682638/266675349#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Bucorvus_leadbeateri/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Bucorvus_leadbeateri_toss.jpg/500px-Bucorvus_leadbeateri_toss.jpg",
+    "credit": "JerryFriedman",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Bucorvus_leadbeateri_toss.jpg"
+  }
+}
