@@ -856,6 +856,8 @@ SHOULD-CONSIDER:
 
 Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome here, then `Result: done`.
 
+- 2026-12-07 11:37 UTC: not started. H34 (gate F2, Astra M6) still `waiting on you`; no rebase, merge or deploy. The next session after Danby's answer runs the procedure (IF-B notes in `$A/h-draft.md` if the answer is b; option c means no release).
+
 ## Decisions
 
 - Revision (2026-12-07): anchor: a bird keeps only its named anchor (`birds-candidates.md` Anchor column), present after `ranges` and `notPresent`; if lost, the bird is left out unless Danby approves a substitute (F6's test) by W11. Brief's Decision rules win; Fable M1 vs Astra M1 resolved for Astra.
@@ -929,6 +931,7 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - 2026-12-07 11:05 UTC · S26: Astra M4. Woodpecker's `sources.iucn` → 2026 page (A288369197); generated `iucn` clues (systems incl.) + unpinned own items cite 2026, all checked against the 2026 text; buildings clue pinned to 2017. preview clean, test 339 + 1 todo, typecheck, lint 0 (`$A/s26-*.txt`).
 - 2026-12-07 11:10 UTC · S27: Astra M5. Goshawk conservation clue drops "not protected by law" (Northern Cape Sch. 1 lists it); keeps ADW's shot / road-kill wording; bird file updated, PR body clean. preview clean, test 339 + 1 todo, typecheck, lint 0 (`$A/s27-*.txt`). Next: final Verification (P=final).
 - 2026-12-07 11:35 UTC · Final Verification (P=final, `127e2715`; `$A/final-*.txt`): typecheck, lint 0; test 339 + 1 todo (C9), 0 fail; preview no PROBLEM / cite warn; E2 e2e seed 7 1566/1566 = Baseline, mysteries `7 69 68 41` (`$A/e2e-final/`, named artifact; `e2e-s22/` deleted); site:build 0, e2e:site 444/444; next build 0; bot AS/NA/SA = baseline, Africa = S22 (±0.1); deals 63/63; sets check PASS; dealer check 7/7 PASS + anchors, F2 gate the same 8 (H34); seed 7 prediction `7 90 55 29`, C144/C320/C390 met; diffstat 17 files, Scope. Only change vs S22: crane deck gains `often_in_trees` (S25) → `birds-candidates.md` crane notes line updated, typecheck + lint re-run 0. PR body filled (Final Verification, Code review). Summary written, status done.
+- 2026-12-07 11:37 UTC · Release: blocked on H34 (no answer yet); nothing merged or deployed. Plan only, no checks needed.
 
 ## Summary
 
