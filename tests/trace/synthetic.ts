@@ -452,12 +452,22 @@ function drawInset(page: Canvas, fit: Fit): void {
 
 export const FILE_NAME = 'distribution-map-T22678111A264122517.png';
 
-export function synthMap(opts: SynthOptions = {}): SynthMap {
-  const center = opts.center ?? CENTER;
+/** The frame's fit for these options (centre, scale, offset), as `synthMap` draws it. */
+export function fitFor(opts: Pick<SynthOptions, 'center' | 'kmPerPx' | 'offset'> = {}): Fit {
   const s = 1 / ((opts.kmPerPx ?? 1) * 1000);
-  const [Xc, Yc] = merc(center);
+  const [Xc, Yc] = merc(opts.center ?? CENTER);
   const [ox, oy] = opts.offset ?? [0, 0];
-  const fit: Fit = { s, x0: F / 2 - s * Xc + ox, y0: F / 2 + s * Yc + oy };
+  return { s, x0: F / 2 - s * Xc + ox, y0: F / 2 + s * Yc + oy };
+}
+
+/** A frame-pixel rectangle (edges on pixel boundaries, so no partial cover) as a lon/lat ring under `fit`. */
+export function pixelRect(fit: Fit, x0: number, y0: number, x1: number, y1: number): Ring {
+  return [unproject(fit, x0, y0), unproject(fit, x1, y0), unproject(fit, x1, y1), unproject(fit, x0, y1)];
+}
+
+export function synthMap(opts: SynthOptions = {}): SynthMap {
+  const fit = fitFor(opts);
+  const { s } = fit;
 
   const landShape = opts.land ?? [ISLAND];
   const borders = opts.borders ?? [BORDER];

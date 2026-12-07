@@ -28,6 +28,9 @@
 //     into the pale class: the kept area off by more than 1 %, its edge by more than 2 px, or a hole.
 //     S23 (Astra code review M2): the scene draws both classes anti-aliased (α × area cover), so the edge ring exists;
 //     the kept class must hold ≥ 95 % of its truth's partial-cover pixels and the pale class none (E1–E4).
+// C9 (S24, Astra code review M1). A detached pale strip narrower than the AREA_R opening has no interior, so the
+//     residual rule hands it to the kept class: any of its truth pixels kept, or under 99 % of them pale (N1–N3).
+//     A known limit: the fix tried moved real maps (N4), so C9 is a todo (it runs, and fails, without failing the run).
 //
 // F4 (S4), georeference and traceMap (T1, T6, T8), through traceMap:
 // G1 (T1). From the inset's guess (I3), at 30° S with a sub-pixel shift: the fit is off by more than 0.5 px (at the frame
@@ -71,7 +74,7 @@ import { mercatorToPixel } from '../../scripts/trace/mercator';
 import { INSET, insetBox } from '../../scripts/trace/template';
 import type { Fit } from '../../scripts/trace/mercator';
 import {
-  synthMap, blob, merc, coverShape, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
+  synthMap, blob, merc, coverShape, fillShape, fitFor, pixelRect, OCHRE, PURPLE, RED, BORDER, CENTER, ISLAND, RESIDENT_SHAPE, defaultClasses,
   type SynthMap, type LonLat, type Ring as LonLatRing,
 } from './synthetic';
 
@@ -426,6 +429,35 @@ test('C8 (S6b) the kept class keeps its edge beside a pale fill of its hue: area
   assert.equal(overlap(pale, ring), 0, 'the kept ring in the pale class');
   const kept = overlap(got, ring) / count(ring);
   assert.ok(kept >= 0.95, `the kept class holds ${(kept * 100).toFixed(1)} % of its ring`);
+});
+
+/**
+ * S24 (Astra M1): a detached pale strip on land, 200 × 4 px on pixel boundaries (full cover), too narrow for an
+ * interior. The kept class's 50 % window explains it only with a very light basemap tone in the palette, as on the
+ * real Shoebill page (≈ 245,246,241 beside its land); the generator's land and tint have none, so a sand patch adds one.
+ */
+const PALE_STRIP: LonLatRing = pixelRect(fitFor(), 1250, 1320, 1450, 1324);
+const SAND = { shape: [blob([144, -9], 0.8, 0.4)], color: [250, 251, 236] as [number, number, number], alpha: 1 };
+
+// A known limit (plan Decisions, S24): fails today (297 of 800 px kept). The fix tried (claims outside an interior
+// only within reach of a full-α member) turned it green but moved pixels on 5 of 6 real maps tried, dropping real kept
+// islands, so it was reverted. Kept as a todo: it runs and reports, and a future fix must turn it green.
+test('C9 (S24) a detached pale strip narrower than an interior stays non-kept', { todo: 'known limit, Astra M1 (S24)' }, () => {
+  const m = synthMap({
+    classes: [
+      { label: 'Extant (resident)', color: OCHRE, alpha: 0.71, shape: RESIDENT_SHAPE, antialias: true },
+      { label: 'Extant (non-breeding)', color: PALE_OCHRE, alpha: 0.665, shape: [blob([148, -5], 1.2, 0.9), PALE_STRIP], antialias: true },
+    ],
+    blobs: [SAND],
+  });
+  const c = classify(cropFrame(m.page), checkLegend(m.page, parseSidecar(m.sidecar)));
+  const strip = fillShape([PALE_STRIP], m.fit);
+  assert.equal(count(strip), 800, 'the scene draws a 200 × 4 strip');
+  const kept = byLabel(c, 'Extant (resident)').mask;
+  const pale = byLabel(c, 'Extant (non-breeding)').mask;
+  assert.equal(overlap(kept, strip), 0, 'the strip in the kept class');
+  const held = overlap(pale, strip) / count(strip);
+  assert.ok(held >= 0.99, `the pale class holds ${(held * 100).toFixed(1)} % of the strip`);
 });
 
 // ── F4: georeference and traceMap ──────────────────────────────────────────────────────────────────────────
