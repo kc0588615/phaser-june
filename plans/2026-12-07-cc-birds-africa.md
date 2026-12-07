@@ -101,7 +101,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -387,6 +387,19 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. F6 allows an Africa deal to override loss of the bird’s named anchor. The brief requires both. Check the named country after `ranges` and `notPresent`. If it is absent, omit the bird unless the owner explicitly approves a substitute.
+2. F2 records decks where a witness note excludes a bird known to fit it, then allows them to ship. Make that check a release gate across every reachable suspect set and mystery. Resolve confirmed false exclusions through sourced profile changes, or hold the affected content for an owner decision.
+3. Release 2.9 can accept a passing seed after an earlier seed exposed a gameplay failure. Stop and restore on any failure outside H31’s paging exception. Also search for a shipped-bird mystery without the non-bird-deck filter if the preferred search finds no candidate. Seed 7 stays strict.
+
+SHOULD-CONSIDER:
+1. Derive the live load list and expected counts from the final shipped birds. Record any dev-only trace left behind when a bird is omitted.
+2. Check at least one trait per bird directly against its cited page. Reviewing only the mission’s extracts cannot catch an extraction error.
+
+Reviewed `agent/cc-birds-africa` at `168f53fc`. Remote freshness was unverified because the read-only checkout blocked `git fetch`.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -407,5 +420,6 @@ SHOULD-CONSIDER:
 - 2026-12-07 05:10 UTC · Baseline: typecheck, lint, 337/337 unit, balance (4 continents), deals 60/60 (`95181f8a`), sets, e2e seed 7 1566/1566 all green; dev = live counts (85 species, 7 traced). Artifacts in `$A`.
 - 2026-12-07 05:23 UTC · Architecture: architect wrote F1–F10 + target design (~20 units). Key risks: seed 7 replays Africa with birds (F1, predicted offline in analysis unit), ground-word witness bans (F2), all-bird sets expected (F3), only LSO→Aardvark changes in older animals (F4), Mayotte/FRA territory rule (F5), anchor reading (F6). No repo code change expected. Doc-only; no checks needed.
 - 2026-12-07 05:40 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (F6 anchor substitute for Kori Bustard must be a recorded deviation with a checkable test + non-blocking handoff), 4 missed, 5 should-consider. Doc-only; no checks needed.
+- 2026-12-07 06:05 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (F6 named anchor must hold or bird omitted; F2 false exclusions a release gate; release must stop on any seed failure, broaden mystery search), 2 should-consider. Doc-only; no checks needed.
 
 ## Summary
