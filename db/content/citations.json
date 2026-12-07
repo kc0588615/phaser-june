@@ -137,6 +137,10 @@
     "accessed": "2026-09-25",
     "cite": "Egeler, J. 2000. \"Astrochelys radiata\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Balearica_regulorum/": {
+    "accessed": "2026-12-07",
+    "cite": "Thairu, M. 2011. \"Balearica regulorum\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Beatragus_hunteri/": {
     "accessed": "2026-09-29",
     "cite": "Olney, H. 2002. \"Beatragus hunteri\" (On-line), Animal Diversity Web."
@@ -1621,6 +1625,15 @@
   "https://www.iucnredlist.org/species/22686342/180373727#geographic-range": {
     "accessed": "2026-12-06",
     "cite": "BirdLife International and Handbook of the Birds of the World 2021"
+  },
+  "https://www.iucnredlist.org/species/22692046/240198049": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2024. Balearica regulorum. The IUCN Red List of Threatened Species 2024: e.T22692046A240198049. https://dx.doi.org/10.2305/IUCN.UK.2024-2.RLTS.T22692046A240198049.EN.",
+    "archive": "https://web.archive.org/web/20261207061420/https://www.iucnredlist.org/species/22692046/240198049/pdf"
+  },
+  "https://www.iucnredlist.org/species/22692046/240198049#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2013"
   },
   "https://www.iucnredlist.org/species/22697636/181151405": {
     "accessed": "2026-12-06",
