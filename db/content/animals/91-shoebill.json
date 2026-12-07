@@ -1,0 +1,275 @@
+{
+  "id": 91,
+  "commonName": "Shoebill",
+  "scientificName": "Balaeniceps rex",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Pelecaniformes",
+    "family": "Balaenicipitidae",
+    "genus": "Balaeniceps"
+  },
+  "iucnId": 22697583,
+  "redList": {
+    "category": "VU",
+    "year": 2018,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22697583/133840708",
+    "notPresent": [
+      {
+        "code": "KEN",
+        "status": "uncertain"
+      },
+      {
+        "code": "ETH",
+        "status": "uncertain"
+      },
+      {
+        "code": "BDI",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "freshwater"
+  ],
+  "habitats": [
+    "wetlands",
+    "wetlands:permanent_rivers",
+    "wetlands:bogs_marshes",
+    "wetlands:permanent_marshes",
+    "wetlands:seasonal_marshes"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Birds fitted with trackers, mostly young about to fly, weighed 4.9 to 6.3 kg.",
+      "source": "literature",
+      "url": "https://doi.org/10.1038/s41598-021-95093-5"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It can live about 50 years, though probably less in the wild.",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "meat",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "social": {
+      "value": "alone",
+      "note": "Even the two partners of a pair often feed at opposite ends of their territory.",
+      "source": "iucn"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It lives down low, not up in branches.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "note": "It lays 1 to 3 eggs, normally 2.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in large swamps and seasonally flooded marshes full of papyrus, reeds and tall grasses.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It hunts in shallow marsh water, along open channels that large animals have pushed through the plants.",
+      "tags": [
+        "shallow_wetlands"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It prefers water low in oxygen, where fish must come up to the surface to breathe.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its enormous bill looks like a wooden shoe and ends in a sharp, curved hook.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "A small tuft of feathers on the back of its head can be raised as a crest.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its feathers are slate blue-gray, with a darker gray head.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its eyes are large and yellowish or grayish white.",
+      "tags": [
+        "large_eyes"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It stands 110 to 140 cm tall, on long blackish legs.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its toes are extremely long and fully split, with no webbing between them.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "In the breeding season a pair defends a territory of about 3 square kilometers around its nest.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It often soars on rising warm air above its territory.",
+      "tags": [
+        "soars"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It is usually silent, but clatters its bill when greeting its partner at the nest.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It is calm around people and just stares back at them, even close to its nest.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It mainly eats fish, such as lungfish, catfish, bichirs and tilapia.",
+      "tags": [
+        "fish_eater"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It also catches frogs, water snakes and young crocodiles, and sometimes rodents and young waterbirds.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It stands still or wades slowly, then lunges forward and collapses onto its prey.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a heap of grass up to 3 m wide, on a mound of floating plants or a small island.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "To keep its eggs cool, a parent pours a billful of water over the nest.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Usually only one chick survives, even when two or three eggs are laid.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Its swamps are being turned into farms and pasture, and cattle trample its nests.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "People take its eggs and chicks to eat, or to sell to zoos and collectors.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "To watch for prey, it points its head and bill straight down against its chest, so both eyes can look forward together.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "It usually bites the head off its catch, and swings its head from side to side to throw out the plants it grabbed with it.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Birds tracked by GPS in Zambia's Bangweulu Wetlands stayed there all year, moving less than 3 km on most days.",
+      "source": "literature",
+      "url": "https://doi.org/10.1038/s41598-021-95093-5"
+    },
+    {
+      "category": "behavior",
+      "text": "To cool down, it flutters its throat, a bit like a dog panting.",
+      "source": "adw"
+    },
+    {
+      "category": "diet_prey",
+      "text": "In Uganda it eats mostly lungfish and catfish, but in Zambia catfish and water snakes.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Its eggs hatch after about 30 days, and the parents feed the chicks food they bring back up.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Chicks grow slowly: they can't fly until they are about 105 to 112 days old.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "It starts breeding at 3 to 4 years old and keeps one partner.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Only about 5,000 to 8,000 may be left, and at least half of them live in South Sudan.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In Zambia's Bangweulu Wetlands, people took 10 of 25 chicks in 2011 to 2013, and fires killed 4 more.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22697583/133840708",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22697583/133840708#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Balaeniceps_rex/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Balaeniceps_rex_1_%28zoo_Zurich%29.jpg/500px-Balaeniceps_rex_1_%28zoo_Zurich%29.jpg",
+    "credit": "Guérin Nicolas",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Balaeniceps_rex_1_(zoo_Zurich).jpg"
+  }
+}
