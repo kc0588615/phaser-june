@@ -477,6 +477,14 @@
     "accessed": "2026-11-23",
     "cite": "San Diego Zoo Wildlife Alliance. n.d. Tiger. San Diego Zoo Animals & Plants."
   },
+  "https://archive.org/details/biostor-112210": {
+    "accessed": "2026-12-07",
+    "cite": "Herremans, M., & Louette, M. (1992). Sexual dimorphism in the juvenile plumage of the Courol Leptosomus discolor and considerations on its affinities. Bulletin of the British Ornithologists' Club, 112(3), 182–185."
+  },
+  "https://archive.org/details/bulletin-american-museum-natural-history-72-143-499": {
+    "accessed": "2026-12-07",
+    "cite": "Rand, A. L. (1936). The distribution and habits of Madagascar birds: summary of the field notes of the Mission Zoologique Franco-Anglo-Américaine à Madagascar. Bulletin of the American Museum of Natural History, 72(5), 143–499. http://hdl.handle.net/2246/1225"
+  },
   "https://awsassets.panda.org/downloads/saolaproceedingenglish.pdf": {
     "accessed": "2026-11-23",
     "cite": "Hardcastle, J., Cox, S., Nguyen Thi Dao and Grieser Johns, A. (eds). 2004. Rediscovering the Saola: Proceedings of the \"Rediscovering the saola - a status review and conservation planning workshop\", Pu Mat National Park, Vietnam, 27-28 February 2004. WWF Indochina Programme, SFNC Project and Pu Mat National Park."
@@ -1677,6 +1685,15 @@
   "https://www.iucnredlist.org/species/22682638/266675349#geographic-range": {
     "accessed": "2026-12-07",
     "cite": "BirdLife International and Handbook of the Birds of the World 2013"
+  },
+  "https://www.iucnredlist.org/species/22682975/280901247": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International. 2025. Leptosomus discolor. The IUCN Red List of Threatened Species 2025: e.T22682975A280901247. https://dx.doi.org/10.2305/IUCN.UK.2025-2.RLTS.T22682975A280901247.EN.",
+    "archive": "https://web.archive.org/web/20261207061633/https://www.iucnredlist.org/species/22682975/280901247/pdf"
+  },
+  "https://www.iucnredlist.org/species/22682975/280901247#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2014"
   },
   "https://www.iucnredlist.org/species/22686342/180373727": {
     "accessed": "2026-12-06",
