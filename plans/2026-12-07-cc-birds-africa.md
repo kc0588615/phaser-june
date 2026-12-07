@@ -98,7 +98,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -107,6 +107,24 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `4a1ee867` (= `origin/main` `23a55153` + mission start), 2026-12-07 ~04:50 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). Every DB command runs through the guard `$A/dev.sh` (`critter_dev/phaser_june_dev`); live reads through `$A/live-ro.sh` (`critter_reader/phaser_june`); both copied from `cc-birds-north-america` and checked. `A=/srv/critter-ai/agent-state/missions/cc-birds-africa/`. NA's tools copied to `$A/tools/`, paths repointed to this mission (`dealer-check.ts` still says `north-america`; repoint when it runs).
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 337/337 pass, 68 s | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america` | exit 0, 6 m 16 s; careful found / ★★★: africa (27, 21 sets) 99% / 91%, asia (17, 15 sets) 99% / 82%, north-america (20, 12 sets) 99% / 87%, south-america (17, 12 sets) 100% / 92% | `balance-before.txt` (final asia, NA, SA rows must match it) |
+| Deals | `balance-044.ts --deals --places africa,asia,north-america,south-america` | 60 sets (AF 21, AS 15, NA 12, SA 12), 60/60 decks tell all 5 apart, fingerprint `95181f8a` | `deals-before.txt` |
+| Sets check | `$A/tools/sets.sh sets africa asia north-america south-america` | every animal is a seed with a set: AF 27/27, 21 sets; AS 17/17, 15; NA 20/20, 12; SA 17/17, 12 | `sets-before.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh` | exit 0, 1566/1566 checks, seed 7, 13 m 55 s (Hairy Frog, Dama Gazelle escaped, Hirola, African Forest Elephant) | `baseline-e2e-full.txt`, artifact `e2e-baseline/` |
+
+State (read-only queries):
+- Dev `phaser_june_dev` and live `phaser_june` agree: 85 species, 207 `iucn`, 7 `range_traced` (the NA birds), 214 `range_polygons`, `clue_match_ranges` 85, `clue_match_places` 5.
+- `iucn-maps/` holds all 8 Africa PNGs, each named with the assessment in `birds-candidates.md`. No assessment PDFs yet.
+- Handoff: nothing `done` to pick up; H28 stays open (Asia, South America, Oceania maps).
+- Disk 4.4 GB free (91%).
 
 ## Architecture
 
@@ -130,5 +148,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-07 05:10 UTC · Baseline: typecheck, lint, 337/337 unit, balance (4 continents), deals 60/60 (`95181f8a`), sets, e2e seed 7 1566/1566 all green; dev = live counts (85 species, 7 traced). Artifacts in `$A`.
 
 ## Summary
