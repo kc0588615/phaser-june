@@ -178,7 +178,10 @@
     {
       "category": "reproduction",
       "text": "Only the top pair in a group breeds; the others help guard the territory and bring food to the nest.",
-      "source": "iucn"
+      "source": "iucn",
+      "tags": [
+        "shares_food"
+      ]
     },
     {
       "category": "reproduction",
