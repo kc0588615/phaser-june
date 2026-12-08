@@ -1075,6 +1075,38 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **Merge:** PR #98 (https://github.com/kc0588615/phaser-june/pull/98), CI `check` pass, `e2e` pass; merged `04284109302df33fc50b4874d4ed0cd9432bcf3e`. No rebase needed (`origin/main` `3fc1b3c3` already in the branch). `final-verify.sh rel`: all exits 0, = final (`$A/rel-status.txt`; E2E seed 7 1358/1358).
+- **Deploy:** `deploy: live at https://critterconnect.org` (last line, `$A/postmerge-deploy.txt`); `version.txt` = `04284109`.
+- **Smoke** (`$A/postmerge-smoke.txt`): critterconnect.org, play., `/explore/`, `/api/places/`, `/api/clue-game/pool/` all 200; site "108 real animals", "30 birds"; live pool 92 species (= L, until H41).
+- **Post-merge dev build** (in place: db/src/scripts at HEAD = D): merge-push CI run 48151072248 success; dev back to pre-T0 (2017 woodpecker load, refresh, hash = `t0-hash-before`, 22680945 = `pre-t0-traced`); snapshot ok (species 100, 7 lines); restore dry run verified; 30 loads each `replaced 1` (woodpecker 589,031 km², 2026); build + refresh exit 0; `content -- check`: `Pool: 108 playable of 108 species, 4978 clues (3799 deductive), 698 facts.` `0 errors, 0 warnings.`
+- **Globe vs game:** `clue_match_places` keys = `globe-expect.txt` for 101–108 and 88 (`$A/postmerge-globe.txt`; SA place 26 animals); dealer check on D = `dealer-check-final.txt`; globe = game for all 9.
+- **Seed 7 (E3):** replay and prediction `7 90 55 29`; strict E2E exit 0, 1358/1358 (`$A/e2e-postmerge/seed7/`).
+- **South America (E4):** seed 93 (tier b, first tried) counted: strict exit 0, 1580/1580; mysteries Andean Bear, Giant Coot (escaped), Andean Cock-of-the-rock, Hyacinth Macaw (`$A/e2e-postmerge/sa-seed93/`). No skip, no fault met. Oceania seed 199 replay unchanged (`96 95 98 94`).
+- **Handoff:** H41 (live: 30 trace loads + production content build); H40 superseded and closed in the same edit.
+- `release-state.txt`:
+
+```
+2026-12-08 19:36 0 preconditions: astra code review filled, S25-S27 checked; dealer-check-final recorded; L=92 (live species 92, ranges 92, traced 14); H40 waiting, no reply -> superseded at 4; origin/main 3fc1b3c3 = merge-base
+2026-12-08 20:01 1 rel-verify: all exits 0 (rel-status.txt), test 339/0/1 todo, E2E seed 7 1358/1358, bot/deals/sets/dealer/seeds/bands = final; no rebase needed (origin/main 3fc1b3c3 ancestor)
+2026-12-08 20:02 1 pr: #98 opened; CI run 48148953992
+2026-12-08 20:12 1 merged 04284109302df33fc50b4874d4ed0cd9432bcf3e (CI check pass, e2e pass)
+2026-12-08T20:14:05Z 1 deployed 04284109302df33fc50b4874d4ed0cd9432bcf3e (deploy: live at https://critterconnect.org); smoke 5x200, site 108 real animals/30 birds, live pool 92 (= L)
+2026-12-08 20:23 2.1 CI push run 48151072248 completed success (check, e2e)
+2026-12-08 20:24 2.2 pre-T0: wp17 loaded (replaced 1, 769486 km²), refresh ok, hash 1-6 = t0-hash-before, 22680945 = pre-t0-traced (postmerge-pre-t0-check.txt)
+2026-12-08 20:24 2.2 snapshot ok (species 100, 7 lines, range_traced 30 c9e7ac58)
+2026-12-08 20:25 2.3 restore verified (dry run, postmerge-restore-dryrun.txt)
+2026-12-08 20:25 2.4 build in place: git diff 04284109302df33fc50b4874d4ed0cd9432bcf3e HEAD -- db src scripts empty; built commit = HEAD 87176743 (tree of db/src/scripts = D); CC_WT unset
+2026-12-08 20:26 2.5 loads: 30 files, each replaced 1 (22680945 589031 km², 2026) -> postmerge-loads.txt
+2026-12-08 20:27 2.5 build+refresh rc 0 (species 108, clues 4978, facts 698)
+2026-12-08 20:27 2.6 check: Pool: 108 playable of 108 species, 4978 clues (3799 deductive), 698 facts. 0 errors, 0 warnings.
+2026-12-08 20:27 2.7 globe = globe-expect (9 ids; SA place 26 animals); dealer-check on D = dealer-check-final; globe vs game equal for all 9
+2026-12-08 20:39 2.8 seed 7: replay+prediction 7 90 55 29 (= final); e2e strict exit 0, 1358/1358 (e2e-postmerge/seed7/)
+2026-12-08 20:51 2.9 SA seed 93 (tier b #1): exit 0, 1580/1580 strict; mysteries Andean Bear, Giant Coot (escaped), Andean Cock-of-the-rock, Hyacinth Macaw; counted (e2e-postmerge/sa-seed93/); seeds tried: 93
+2026-12-08 20:52 4 H41 written (live-steps: 30 loads, build, check line 108, SA seed 93, OC seed 199 re-checked 96 95 98 94); H40 superseded -> Closed, same edit
+```
+
+Result: done
+
 ## Decisions
 
 - **S1 · `accessed` for every SA `sources.iucn_range_traced` citation: 2026-12-07** (the brief: Danby saved the PNGs that day; the files' mtime, 2026-12-08 03:31–03:32 UTC, is the copy onto the VPS).
@@ -1186,6 +1218,7 @@ SHOULD-CONSIDER:
 - 2026-12-08 18:56 UTC: S26. Macaw 101 `loud_calls` carried: London Zoo (ZSL, `ngo`) via Wayback 20261027173156, "They can be heard up to a kilometre away" → new behavior clue + citation; CONTENT_SOURCES `loud_calls` line updated (macaw now carries it). Preview clean; dealer 8 PASS, gate ≥ 101 0, listed 8, universal 14 (= S25); new AUDIT pairs (85, turkey, amazon on 101's mystery) = S21 audit (c). typecheck, lint, test exit 0.
 - 2026-12-08 19:09 UTC: S27. Re-ran S21's checks (`s27-*`): dealer 8 PASS, gate ≥ 101 0, listed 8 (Anywhere 1.5 %), universal 14 (SA 5.4 %), AUDIT 113 → 119 notes, still 32 pairs (new notes = macaw `loud_calls` on 101's mystery, S21 audit (c)); bot only SA/world ±1 pt (SA careful 99 / ★★★ 82 %, expert 88 %, reader 57 %); Asia/NA/OC/Africa = S24; deals = S24 but timing; sets PASS both, = S24; seed 7 and SA tiers = S24 (chips 101 2 → 3, 103 4 → 3); bands = S24. Docs: birds-candidates SA Outcome notes (umbrellabird set + `loud_calls`, mountain-toucan − `seed_spreader`); CONTENT_SOURCES counts unchanged. typecheck, lint, test (339/0/1 todo) exit 0.
 - 2026-12-08 19:45 UTC: Final unit. `final-verify.sh final` on `7d9fa241`: all exits 0 (`final-status.txt`), git status clean before/after; test 339/0/1 todo; preview 0 PROBLEM/cite warn; E2E seed 7 1358/1358, Baseline mysteries (`e2e-final/`, named artifact); site 444/444; build ok. Bot, deals, sets (PASS both), dealer (8 PASS, gate 0, listed 8, universal 14), seed 7, SA tiers, bands = S27; AS/NA/OC = before, AF = T0 after. No doc number changed. `pr-body.md` filled; Summary written; `e2e-s24/` deleted. status: done.
+- 2026-12-08 20:55 UTC: Release. P=rel all pass; PR #98 CI check+e2e pass; merged `04284109`, deployed, smoke pass (108 animals/30 birds on site, live pool 92); dev built from D: Pool 108/108, 0/0; globe = expect; seed 7 1358/1358; SA seed 93 counted 1580/1580 (coot, cock-of-the-rock, macaw mysteries); H41 filed, H40 superseded. Result: done.
 
 ## Summary
 
@@ -1230,3 +1263,5 @@ SHOULD-CONSIDER:
 **For the next bird missions:** park lettering east of the Andes reads as faint fill (expect specks; the country rule handles them); BirdLife's same-assessment test failed for 4 of 8 here, and many South American birds have assessments with no prose, so open papers (SORA, BHL, BioStor) carried most traits; a bird with no tier 1–2 mass gets no `size`, so all-bird decks lean on habitat, system, diet and young; check each new range's country against older single holders (Darwin's Frog gained CHL here).
 
 **Cost** (`mission usage cc-birds-south-america`, before this session): 36 sessions, 312 minutes; list price Opus $82.43, Fable $20.48, Haiku $0.33 (≈ $103).
+
+**Release:** PR #98 merged (`04284109`) after CI `check` and `e2e` passed, deployed (`version.txt` = `04284109`), smoke pass (site 108 animals, 30 birds; live pool 92 until H41). Dev built from D: `Pool: 108 playable of 108 species`, 0 errors, 0 warnings; seed 7 1358/1358; South America seed 93 counted (Giant Coot, Andean Cock-of-the-rock, Hyacinth Macaw as mysteries; 1580/1580). **Owner: H41** (30 live trace loads + production content build; supersedes H40).
