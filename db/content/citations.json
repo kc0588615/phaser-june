@@ -577,7 +577,7 @@
   },
   "https://doi.org/10.1002/zoo.21846": {
     "accessed": "2026-12-08",
-    "cite": "Groot, K., Brereton, J. E., King, C. E., & Rose, P. (2024). A preliminary global investigation into potential impacts on successful captive breeding for two species of Rhyticeros hornbill. Zoo Biology, 43(5), 405–415. Portico. https://doi.org/10.1002/zoo.21846",
+    "cite": "Groot, K., Brereton, J. E., King, C. E., & Rose, P. (2024). A preliminary global investigation into potential impacts on successful captive breeding for two species of Rhyticeros hornbill. Zoo Biology, 43(5), 405–415. https://doi.org/10.1002/zoo.21846",
     "archive": "https://web.archive.org/web/20250612145647/https://onlinelibrary.wiley.com/doi/full/10.1002/zoo.21846",
     "license": "CC BY 4.0"
   },
@@ -628,7 +628,7 @@
   },
   "https://doi.org/10.1093/auk/118.4.1080": {
     "accessed": "2026-12-08",
-    "cite": "Pryor, G. S., Levey, D. J., Dierenfeld, E. S., & Bosque, C. (2001). Protein Requirements of a Specialized Frugivore, Pesquet’s Parrot (Psittrichas fulgidus). The Auk, 118(4), 1080–1088. https://doi.org/10.1093/auk/118.4.1080",
+    "cite": "Pryor, G. S., Levey, D. J., & Dierenfeld, E. S. (2001). Protein Requirements of a Specialized Frugivore, Pesquet’s Parrot (Psittrichas fulgidus). The Auk, 118(4), 1080–1088. https://doi.org/10.1093/auk/118.4.1080",
     "archive": "https://web.archive.org/web/20261128102033/https://digitalcommons.usf.edu/cgi/viewcontent.cgi?article=23778&context=auk"
   },
   "https://doi.org/10.1098/rspb.2017.0347": {
@@ -2187,7 +2187,7 @@
   },
   "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen": {
     "accessed": "2026-12-08",
-    "cite": "Department of Natural Resources and Environment Tasmania. (2022). Tasmanian Native Hen. Fauna of Tasmania: Birds.",
+    "cite": "Department of Natural Resources and Environment Tasmania. 2022. Tasmanian Native Hen.",
     "archive": "https://web.archive.org/web/20260809070003/https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
   },
   "https://www.iucnredlist.org/species/22703605/132071218": {
@@ -2201,7 +2201,7 @@
   },
   "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds": {
     "accessed": "2026-12-08",
-    "cite": "NSW Department of Climate Change, Energy, the Environment and Water. (2023). Lyrebirds. Native animal facts, Environment and Heritage.",
+    "cite": "NSW Department of Planning and Environment. 2023. Lyrebirds.",
     "archive": "https://web.archive.org/web/20240805114613/https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
   },
   "https://doi.org/10.1002/ece3.8956": {
@@ -2251,7 +2251,7 @@
   },
   "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf": {
     "accessed": "2026-12-08",
-    "cite": "Commonwealth of Australia. (2016). National Recovery Plan for the Plains-wanderer (Pedionomus torquatus).",
+    "cite": "National Recovery Plan for the Plains-wanderer (Pedionomus torquatus), Commonwealth of Australia 2016.",
     "license": "CC BY 4.0",
     "archive": "https://web.archive.org/web/20250319111716/https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
   }

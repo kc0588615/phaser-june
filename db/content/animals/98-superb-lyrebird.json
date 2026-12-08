@@ -90,6 +90,9 @@
     {
       "category": "morphology",
       "text": "It is dark brown above and lighter brown below, with red-brown marks on the male's throat.",
+      "tags": [
+        "throat_patch"
+      ],
       "source": "government",
       "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
     },
@@ -113,7 +116,7 @@
     },
     {
       "category": "behavior",
-      "text": "It can copy almost any sound it hears, even chainsaws, car horns, alarms and trains.",
+      "text": "It can copy almost any sound it hears, even chainsaws, horns, alarms and trains.",
       "source": "government",
       "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
     },

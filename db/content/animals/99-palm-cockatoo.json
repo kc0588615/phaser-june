@@ -25,6 +25,10 @@
     "savanna",
     "savanna:moist"
   ],
+  "elevation": [
+    0,
+    750
+  ],
   "traits": {
     "covering": {
       "value": "feathers",
@@ -99,7 +103,8 @@
       "category": "morphology",
       "text": "The bare red skin on its cheeks changes color with its mood: pinkish when it is very stressed, yellowish when it is very excited.",
       "tags": [
-        "bare_face"
+        "bare_face",
+        "face_markings"
       ],
       "source": "adw"
     },
@@ -213,7 +218,7 @@
     },
     {
       "category": "life_description",
-      "text": "In Australia it lives only at the tip of Cape York Peninsula, where about 2,200 adults remain.",
+      "text": "In Australia it lives only on the northern part of Cape York Peninsula, where about 2,200 adults remain.",
       "source": "iucn"
     },
     {
