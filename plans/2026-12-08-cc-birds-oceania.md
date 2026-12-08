@@ -579,7 +579,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 
 **Assessments** (W0a, W0b; research only, no repo change)
 
-- [ ] S1 · **W0a · Access for all 8; full records for OC1 (hornbill, parrot, Raggiana, cockatoo)** (F2, F7, F8).
+- [x] S1 · **W0a · Access for all 8; full records for OC1 (hornbill, parrot, Raggiana, cockatoo)** (F2, F7, F8).
   - **Save the architecture's probes** before `/tmp` is cleaned: `/tmp/oc-arch-probe/` → `$A/tools/probe/` and `/tmp/oc-arch-view/` → `$A/arch-view/`, if they're still there. Record either way, because S8's DU4 needs the probe.
   - **Access check for all 8**, in the table's order:
     - Route 4, as AF S1: Save Page Now on `https://www.iucnredlist.org/species/<sis>/<assessment>/pdf`, then the raw `id_` capture. Extract the fields with `python3 -I $A/tools/w0-extract.py <extract>`.
@@ -1103,6 +1103,10 @@ Written before the code (owner's rule).
 
 ## Decisions
 
+- S1 (2026-12-08): `accessed` for every `sources.iucn_range_traced` citation is **2026-12-07**, the brief's date. The PNGs' mtime (2026-12-08 03:31–03:32 UTC) is one batch copy of every continent's maps (older NA/AF maps share it), and 03:31 UTC is still 2026-12-07 in US time zones.
+- S1: anchor rows in the 2018–2020 format `Native, Extant (breeding)` (hornbill PNG, Raggiana PNG, native-hen AUS, lyrebird AUS) count as resident: each map legend says EXTANT (RESIDENT), every habitat row's Season is Resident, Movement patterns Not a Migrant (AF's Ground Woodpecker rule).
+- S1: Pesquet's Parrot has a newer assessment, A288113599 (2026-2, read). AF's rule: its trace and `redList` stay on the PNG's 2017 assessment; items only the 2026 text gives cite it by `url`. H39 (non-blocking) asks Danby for the 2026 map; if it is in `$MAPS` by S4, trace it instead and move `redList` to 2026.
+
 ## Log
 
 - 2026-12-08 05:00 UTC · Baseline: tools copied and repointed; typecheck, lint 0; test 339 + 1 todo; balance (5 places), deals `44e7ad93`, sets; E2E seed 7 1358/1358. Found Oceania has 7 animals (< 12), so it plays as Anywhere until ≥ 5 birds ship.
@@ -1112,5 +1116,6 @@ Written before the code (owner's rule).
 - 2026-12-08 05:31 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (2.9.2 counts H37 round-end notes gap + waives whole icon check: move to skip, narrow waiver; dealer-check blind to older birds' held-not-carried in Anywhere: accept any Aves iucnId, seed with Africa's), 4 SHOULD-CONSIDER. Plan only; no checks needed.
 - 2026-12-08 07:55 UTC · Revision (architect): all 5 MUST-FIX taken (universal signs +stands_on_hind_legs/walks_upright/wings, 36 on main; narrow 320 px skip; Anywhere set+deck for PASS when n<5; H37 notes gap → skip, icon waiver narrowed; held file accepts any Aves iucnId, seeded w/ Africa's); Fable MISSED folded in; 7 of 8 SHOULD-CONSIDER adopted. Plan only; no checks needed.
 - 2026-12-08 05:55 UTC · Steps (planner): S1–S23 + Verification (E0–E4) + Failure modes; traces moved before dealer-check/E0 (n decides pool). Saved /tmp arch probes → $A/tools/probe, $A/arch-view (S1's save done early). Plan only; no checks needed.
+- 2026-12-08 06:15 UTC · S1: all 8 assessments read by route 4 (captures 20261208055623–055832; 2 SPN retries after 429); every citation id = PNG's; all anchor rows native extant (4 "breeding" rows counted resident). Crossref: every PNG assessment newest; DataCite: Pesquet's Parrot has 2026 A288113599 (read; H39 filed, non-blocking). All 8 orders/families in speciesInfo + glossary: no names step. Full W0 records for OC1 in `$A/birds/` (BirdLife F11 test 2 PASS ×4); OC2 have W0 fields, BirdLife + government pages left for S2. Probes already saved. `$A/s1-access.md`. typecheck, lint exit 0.
 
 ## Summary
