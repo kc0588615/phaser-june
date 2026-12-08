@@ -109,7 +109,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -394,6 +394,43 @@ Nothing in the repo besides this section, nor on dev, written.
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Read on `07b6b98b`, 2026-12-08 (`origin/main` = `04284109`). F1–F12 are real, and F1's leave-out is right. Both fixes are to the P units' dealer preview (F2's fix, the P1–P7 row).
+
+MUST-FIX:
+
+1. **A preview FAIL must not leave a bird out (P1–P7 row: "else the bird is left out (the woodpecker, then GP, go first)").**
+   - It contradicts F2 ("Still `PREVIEW`; W12's real-range run is the verdict") and drops SA's rule ("Fix a FAIL now with a sourced trait if one exists; otherwise S20 judges it").
+   - Effect: a P-unit preview runs on simulated countries and before the later birds exist. Bird seeds take birds first (`animalBoard.ts:216-218`), so a bird's set at P2 isn't its set at W12, and a FAIL can vanish or appear in between. A bird dropped on it is left out for a reason the brief doesn't list (its reason is a failed check that its profile can't fix).
+   - Fix: in P units, fix a preview FAIL with a sourced trait when one exists; otherwise note it in the bird file and go on. Leave-outs for dealing are decided only in W12 (real ranges, every profile in). There, "last finished first" orders the new birds in the failing set or deck, not "the woodpecker first" whatever failed. The same holds if an older Asia animal loses its only set.
+
+2. **Every preview needs `--anchor` for every rangeless new bird, not only the one being written (P1–P7 row: `--anchor <sis>=<trace codes>`).**
+   - `$A/tools/dealer-check.ts:153-161`: each Aves id ≥ 109 with no `range` is simulated from `anchorArgs.get(sis) ?? listed.get(sis)`. No new profile has `range` until W11. So in P3's preview the hornbill and the bustard fall back to their one listed anchor (MMR, IND): F2's wrong-region decks, for every bird finished earlier.
+   - Fix: keep one cumulative file (`$A/birds/anchors.args`: one `--anchor <sis>=<codes>` per traced bird, written in T1–T4, less planned `notPresent` codes, updated when a `notPresent` is decided) and pass all of it in every preview. The flag repeats (`:57-60`). Never pass it in W12 or `final-verify.sh`: there it replaces the named anchor in the anchor check (`:204-207`).
+
+MISSED:
+
+- **T1 can't record the peafowl's refusal as F1 writes it.** `trace` reads the sidecar (`scripts/trace-range.ts:204`) before `checkTemplate` (`:208`). With no sidecar it stops on ENOENT, which isn't a `TraceRefusal` (`:233`), so no `.refused.txt` is written. `legend` refuses too, so it prints no swatches to copy. Fix: write a well-formed sidecar first (two rows read off a crop, `Extant (resident)` and `Extant & Introduced (resident)`; the citation line; `scaleBarKm` 2000), then run `trace` under the dev guard. `checkTemplate` refuses before any colour is compared, so this records the refusal and edits nothing to pass.
+- Otherwise none.
+
+SHOULD-CONSIDER:
+
+1. F7's "none of the barred signs is held" is said before any source is read. Wallace's Flying Frog (5) carries `bright_green` and the Sumatran Orangutan (40) `red_orange`, both in Asia. Decide in the Green Peafowl's and the trogon's P units from their plumage quotes; a held one joins `held-not-carried.json`. Exposure is small: each sign has one Asia carrier, so its note (2+ fits) is dealt on Anywhere only.
+2. Open risks name the hatching (bustard, GP) and the trogon's strip, but not a plain `georef` refusal for the trogon and the woodpecker at ≈ 2.5 km/px, between the coarsest placed map (crane, 2.35) and the two refused (Kori 2.75, Tamandua 2.8). Add it: a refusal stands, n drops to 6 or 5, and AS2 says which three or two it deals.
+3. Steps should carry three brief items the design doesn't name: the Summary's list of all 40 list birds (Notes, "The whole list"); the ADW-average lifespans on 6, 10 and 68 if still there (Scope, Out); and the unreadable-assessment rule (a non-blocking item asking Danby for the `/pdf`, the bird left out if it isn't there when the profiles are finished).
+4. W14's world-page note can give the measurement: the peafowl's page is 2208 × 3360, but its frame is x 89–2116 (2,028 px; columns 80–88 and 2117–2127 are pure white), the whole world at about 19.8 km/px.
+5. Two stale comments in the copied tools, to fix with F10's repoints: `dev-snapshot.sql:2` (the woodpecker's 2017 rows, "reloaded in Release 2.2") and `final-verify.sh:10` (SA's `SKIP=102,103`).
+
+Verified:
+- F1: `legend` re-run (same refusal); `template.ts:62-73`, `legend.ts:40,45-47`, `georef.ts:659-661`; the PNG viewed.
+- F5: `legend` on the other seven (heights and swatches as the table says; the trogon's second row `#E8BD61`); the bustard's, Green Peafowl's and trogon's pages viewed.
+- F2, F3, F8, F10: `regions.ts:20-24`, `animalBoard.ts:99,103-104,214-226`, `dealer-check.ts`, `seeds.ts`, every `final-verify.sh` line F10 names, `snapshot.sh`, `restore.sh`, `dev-snapshot.sql`, `dev-restore.sql`, `live-files.sh`, `profiles.ts:436-455` (a traced id with no profile is staged, not a problem).
+- F4: one read-only dev query over all 108 ranges and every Asian country. Exactly one older holder over its line: PAK (59, 148,016 km²), IRN (58), SAU and YEM (20). Under the line: PHL (12, 762 km²), SGP (12, 24), HKG (4). So 59's PAK is the only expected change.
+- F7, F9: the name probe re-run (203 signs; Green Peafowl `algae_fur`, `bright_green`; trogon `red_orange`; the rest none); every listed sign is in `signs.ts`, and `casque` and `breast_band` have no carrier; anchors' holder counts (MMR 6, IND 5, THA 6, VNM 4, KHM 2); `photo: null` on 19 and 47 only; initials by `EvidenceGrid.tsx:60` (BBBE, YGST, GSNM; GP and IP twice); `e2e.mjs:466-469,839,1121,1146`.
+- F11: H41 is `waiting on you` with no reply; its 30 files and load lines match.
+- Not checked: the F12 routes (W0b probes them), the 320 px measurements in other missions' kept reports, and the bot, deals and sets numbers in the Baseline (taken from its files).
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -415,5 +452,7 @@ Nothing in the repo besides this section, nor on dev, written.
 
 - 2026-12-08 21:20 UTC · Baseline: SA tools copied/repointed to `$A`; typecheck, lint, unit (339+1 todo), bot (5 places + world), deals, sets, bands, E2E seed 7 (1358/1358) all exit 0 and = SA final; dev = main (108), live 92 (H41 waiting).
 - 2026-12-08 22:35 UTC · Architecture: `architect` wrote 12 findings + 20 work units (SA design reused; Asia deltas). Indian Peafowl map is a world map, `trace legend` refuses it (`unknown layout: frame left edge`, re-run by lead, PNG looked at): planned 7 birds, ids 109–115. Plan-only change, no checks needed.
+
+- 2026-12-08 22:55 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (no preview leave-outs, W12 decides; cumulative `--anchor` file in every preview) + 1 missed (peafowl sidecar before `trace` refusal); go to Revision. Plan-only, no checks needed.
 
 ## Summary
