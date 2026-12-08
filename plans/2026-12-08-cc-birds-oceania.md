@@ -687,7 +687,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 
 **E0**
 
-- [ ] S9 · **E0 · The 320 px initials on Oceania's older decks** (F4; Fable M2, SC2; Gemini SC2).
+- [x] S9 · **E0 · The 320 px initials on Oceania's older decks** (F4; Fable M2, SC2; Gemini SC2).
   - If n < 5 by S7: check this off as `not needed: Oceania < 12 (F1)`.
   - **Seeds:** `$A/tools/ts.sh $A/tools/seeds.ts world 93 2000 --want-round1 31 > $A/e0-seeds-31.txt` and `… --want-round1 27,67 > $A/e0-seeds-27-67.txt`. Take the first seed of each.
   - **Two runs on today's dev**, which has no new birds yet and plays Anywhere: `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:oceania E2E_ROUNDS=1 E2E_SEED=<s> $A/dev.sh npm run e2e:fresh > $A/e0-e2e-<s>.txt 2>&1`.
@@ -1119,6 +1119,7 @@ Written before the code (owner's rule).
 - S7: **n = 8**: all 8 birds traced and placed on readable assessments, none left out, so Oceania becomes a pool (F1, n ≥ 5); the n < 5 path doesn't apply. Cockatoo plays AUS, PNG, IDP (Aru, Raja Ampat in IDP); its 38 km² Seram speck (IDN) is under the line and unlisted: dropped by the line. Plains-wanderer AUS only; inlierFraction 0.472 checked on the overlay (the hatched block hides the inland borders; coasts fit, rms 0.99 px), kept.
 - S8: **U = `toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`** (final). `SIGNS` has 206 active of 221 (15 retired), the 206 read at revision; `signs.ts` unchanged since (`git diff d8d13f82 HEAD` empty), so no sign to add. `--universal` drops a sign for a bird when a `denies` rule clashes in either direction (as `signs.ts` reads denies).
 - S8: dealer-check counts universal (and listed) entries per (note, bird suspect); the architecture's probe counts per note. Same 32 notes on `main` (DU4); the per-bird count is 48 (two-bird sets count twice). Shares are per (start, mystery) pair, so unaffected. S19 and the PR quote entries with the per-bird count and the share.
+- S9: **SKIP = `27,31,95`** (E0, `$A/e0.md`). On b92fed88, Anywhere fallback at 320 px: NHNW (31, seed 18) and WLBE (27, seed 3) `fits: false`; ELBE (67) fits; rows 42 px ×6 and board 320×300 on both, so no row or board failure is pre-existing. RBOP (Raggiana, id 95; its id if it moves) listed by answer c. Release 2.9.3 skips a seed only on these names with rows and board passing.
 
 ## Log
 
@@ -1137,5 +1138,6 @@ Written before the code (owner's rule).
 - 2026-12-08 06:23 UTC · S6: H33 done recorded (Africa's; retrace in South America brief). Native-hen traced 35,826 km²/24 parts (kmPerPx 0.19, inliers 0.995, rms 2.6 px): AUS only, Possibly Extant + Maria Is. introduced left out; `one_island` does not hold. Lyrebird 323,438 km²/5 parts (kmPerPx 1.02, inliers 0.52): AUS only. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:25 UTC · S7: Palm Cockatoo traced 711,603 km²/26 parts (kmPerPx 1.25, inliers 0.60): IDP 340,977, PNG 315,634, AUS 49,232 (both anchors pass), IDN 38 Seram speck under line. Plains-wanderer 53,808 km²/2 parts (kmPerPx 1.06, inliers 0.47, no refusal; low fraction checked: hatched block hides inland borders, coasts fit): AUS only, Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. n = 8 placed (≥ 5: Oceania a pool). Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:32 UTC · S8: `dealer-check.ts` (gate over every bird continent + Anywhere, `--min-place`, `--universal`, held file any Aves sis, shares, Anywhere PASS rule); held file seeded with AF's 3 entries; `sets.ts bands`. DU1–DU7, SB1–SB2 PASS (`$A/s8-tools-checks.txt`; AF listed share 5.9%, universal on main 48 per bird = 32 notes = probe). U unchanged (206 active, signs.ts untouched). Anywhere before: 92 animals, 65 sets (14 all-bird), 65/65 decks, fingerprint `1049ed92`; bot careful 99% / ★★★ 84%; Oceania bands split 0.500. typecheck, lint exit 0.
+- 2026-12-08 06:55 UTC · S9: E0 on pre-birds dev, `E2E_ROUNDS=1` Anywhere fallback: seed 18 (31) NHNW fails 320 px, seed 3 (27,67) WLBE fails, ELBE fits; rows/board pass. SKIP = 27,31,95. SW1 PASS both seeds. Reports only kept (`$A/e0-*-report.json`, `$A/e0.md`). typecheck, lint exit 0.
 
 ## Summary
