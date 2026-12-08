@@ -216,14 +216,14 @@
     },
     {
       "category": "life_description",
-      "text": "It lives on the slopes of the Andes, mostly between 500 and 2,400 m up.",
+      "text": "It lives between 500 and 2,400 m above sea level.",
       "source": "iucn"
     }
   ],
   "sources": {
     "iucn": "https://www.iucnredlist.org/species/22700974/130267257",
     "iucn_range_traced": "https://www.iucnredlist.org/species/22700974/130267257#geographic-range",
-    "ngo": "https://abcbirds.org/bird/andean-cock-of-the-rock/"
+    "ngo": "https://abcbirds.org/birds/andean-cock-of-the-rock/"
   },
   "photo": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Rupicola_peruvianus%2C_Manu%2C_Peru_1.jpg/500px-Rupicola_peruvianus%2C_Manu%2C_Peru_1.jpg",

@@ -41,7 +41,7 @@
     },
     "trees": {
       "value": "no",
-      "note": "It lives on the water and feeds at the shore.",
+      "note": "It stays down low, not up in branches.",
       "source": "government",
       "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
     },
@@ -153,7 +153,7 @@
     },
     {
       "category": "behavior",
-      "text": "When it is chased, it flaps its wings and churns the water with its feet, but it doesn't take off.",
+      "text": "Two birds being chased were seen flapping their wings and churning the water with their feet, without trying to fly.",
       "source": "literature",
       "url": "https://doi.org/10.2307/1366228"
     },

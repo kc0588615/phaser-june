@@ -71,7 +71,7 @@
     },
     {
       "category": "habitat",
-      "text": "It likes forest edges, so it copes with some damage to its habitat, and hundreds have been seen on partly cleared land.",
+      "text": "It prefers forest edges, so it copes with some habitat damage: flocks of hundreds have been seen where the land is fairly degraded.",
       "source": "iucn"
     },
     {
@@ -93,8 +93,7 @@
       "category": "morphology",
       "text": "A ring of bare yellow skin circles each eye, and a bare yellow strip edges the base of its lower bill.",
       "tags": [
-        "bare_face",
-        "face_markings"
+        "bare_face"
       ],
       "source": "iucn"
     },

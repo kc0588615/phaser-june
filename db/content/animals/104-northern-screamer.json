@@ -78,7 +78,7 @@
     {
       "category": "morphology",
       "text": "It is 76 to 91 cm long: a huge, heavy-bodied bird shaped a bit like a goose.",
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "morphology",
@@ -86,31 +86,30 @@
       "tags": [
         "feather_crest"
       ],
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "morphology",
       "text": "A broad white band runs across its throat and the sides of its face, and its neck is black.",
       "tags": [
-        "throat_patch",
-        "face_markings"
+        "throat_patch"
       ],
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "morphology",
       "text": "The rest of it is dull: grey underneath, and dark glossy green on its back and wings.",
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "morphology",
       "text": "It has sharp spurs at the bend of each wing.",
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "morphology",
       "text": "Its legs are very large and reddish-pink, and its toes are not webbed.",
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "morphology",
@@ -124,7 +123,7 @@
       "tags": [
         "loud_calls"
       ],
-      "source": "birdlife"
+      "source": "iucn"
     },
     {
       "category": "behavior",
@@ -216,8 +215,7 @@
   ],
   "sources": {
     "iucn": "https://www.iucnredlist.org/species/22679726/222706866",
-    "iucn_range_traced": "https://www.iucnredlist.org/species/22679726/222706866#geographic-range",
-    "birdlife": "https://datazone.birdlife.org/species/factsheet/northern-screamer-chauna-chavaria"
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22679726/222706866#geographic-range"
   },
   "photo": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Northern_Screamer_%28Chauna_chavaria%29_%288079739033%29.jpg/500px-Northern_Screamer_%28Chauna_chavaria%29_%288079739033%29.jpg",
