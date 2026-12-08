@@ -223,5 +223,16 @@
     "credit": "JJ Harrison",
     "license": "CC BY-SA 3.0",
     "page": "https://commons.wikimedia.org/wiki/File:Tribonyx_mortierii_1_-_Waterworks_Reserve.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
   }
 }

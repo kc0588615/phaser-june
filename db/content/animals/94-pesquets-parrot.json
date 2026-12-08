@@ -210,5 +210,20 @@
     "credit": "boazyw",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Psittrichas_fulgidus_-Jurong_BirdPark-6.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "IDP",
+        "name": "Indonesian New Guinea"
+      },
+      {
+        "code": "PNG",
+        "name": "Papua New Guinea"
+      }
+    ]
   }
 }

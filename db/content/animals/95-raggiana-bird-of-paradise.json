@@ -176,5 +176,16 @@
     "credit": "markaharper1",
     "license": "CC BY-SA 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Raggiana_Bird-of-Paradise_wild_5.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "PNG",
+        "name": "Papua New Guinea"
+      }
+    ]
   }
 }

@@ -237,5 +237,16 @@
     "credit": "Ron Knight",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Pedionomus_torquatus,_South_Australia_1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
   }
 }

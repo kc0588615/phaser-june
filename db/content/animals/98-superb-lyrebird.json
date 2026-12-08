@@ -247,5 +247,16 @@
     "credit": "John Tann",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Superb_Lyrebird_(12947687595).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
   }
 }

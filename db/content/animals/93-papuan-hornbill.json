@@ -190,5 +190,24 @@
     "credit": "Tiia Monto",
     "license": "CC BY-SA 3.0",
     "page": "https://commons.wikimedia.org/wiki/File:Rhyticeros_plicatus.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "IDN",
+        "name": "Indonesia"
+      },
+      {
+        "code": "IDP",
+        "name": "Indonesian New Guinea"
+      },
+      {
+        "code": "PNG",
+        "name": "Papua New Guinea"
+      }
+    ]
   }
 }

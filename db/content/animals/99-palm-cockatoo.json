@@ -232,5 +232,24 @@
     "credit": "Jim Bendon",
     "license": "CC BY-SA 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Probosciger_aterrimus,_Cape_York_1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      },
+      {
+        "code": "IDP",
+        "name": "Indonesian New Guinea"
+      },
+      {
+        "code": "PNG",
+        "name": "Papua New Guinea"
+      }
+    ]
   }
 }

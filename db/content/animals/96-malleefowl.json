@@ -205,5 +205,16 @@
     "credit": "butupa",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Leipoa_ocellata_-Ongerup,_Western_Australia,_Australia-8.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
   }
 }
