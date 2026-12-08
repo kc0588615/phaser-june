@@ -609,7 +609,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 
 **Mission tools 1/2** (F2, F4, F10; in `$A/tools/`, never committed). Failure modes OV and SW (`## Failure modes`) are recorded checks. They must pass before any of these tools' output is trusted.
 
-- [ ] S3 · **W0c 1/2 · `ts.sh`, paging thresholds, `seeds.ts`, the game-shape overlap; live read.**
+- [x] S3 · **W0c 1/2 · `ts.sh`, paging thresholds, `seeds.ts`, the game-shape overlap; live read.**
   - **`ts.sh:7`:** change `/tmp/ccbaf-` to `/tmp/ccboc-`.
   - **`$A/paging-thresholds.txt`:** copy `$AF/paging-thresholds.txt`. Confirm it with `python3 -I $A/tools/paging-thresholds.py <AF's 10 reports> $A/e2e-baseline/report.json > $A/s3-thresholds.txt`: expect C144 5, C320 10, C390 10. If a value differs, take the new one and record why.
   - **`seeds.ts`**, three additions:
@@ -1108,6 +1108,8 @@ Written before the code (owner's rule).
 - S1: Pesquet's Parrot has a newer assessment, A288113599 (2026-2, read). AF's rule: its trace and `redList` stay on the PNG's 2017 assessment; items only the 2026 text gives cite it by `url`. H39 (non-blocking) asks Danby for the 2026 map; if it is in `$MAPS` by S4, trace it instead and move `redList` to 2026.
 - S2: Malleefowl's current National Recovery Plan (DCCEEW 2024) can't be read (its one Wayback capture serves the error page; live `dcceew.gov.au` times out). S13 may use the 2007 plan (Benshemesh; non-current) as a tier-3 `government` lead only where the assessment doesn't contradict it. No source read so far gives the Malleefowl, native-hen or lyrebird a mass: S13–S15 find one in a tier source or leave `size` out (never AVONET).
 - S2: the native-hen's "BirdLife habitats" need (brief Notes) is moot: its 2018 assessment has the same 10 habitat rows as BirdLife's table.
+- S3: **C320 = 7** (was AF's 10). The Oceania baseline (seed 7) dealt the ground-hornbill (87, 7 chips) in round 1, and it pages at 320 px [3, 4]; AF never saw a sheet under 10 page there. C144 5 and C390 10 unchanged. `$A/paging-thresholds.txt` holds the new run.
+- S3: `seeds.ts` also takes `--thresholds <file>`, so SW2 replays AF's run under AF's thresholds; with Oceania's (C320 7) Africa's tiers come out the same anyway.
 
 ## Log
 
@@ -1120,5 +1122,6 @@ Written before the code (owner's rule).
 - 2026-12-08 05:55 UTC · Steps (planner): S1–S23 + Verification (E0–E4) + Failure modes; traces moved before dealer-check/E0 (n decides pool). Saved /tmp arch probes → $A/tools/probe, $A/arch-view (S1's save done early). Plan only; no checks needed.
 - 2026-12-08 06:02 UTC · S1: all 8 assessments read by route 4 (captures 20261208055623–055832; 2 SPN retries after 429); every citation id = PNG's; all anchor rows native extant (4 "breeding" rows counted resident). Crossref: every PNG assessment newest; DataCite: Pesquet's Parrot has 2026 A288113599 (read; H39 filed, non-blocking). All 8 orders/families in speciesInfo + glossary: no names step. Full W0 records for OC1 in `$A/birds/` (BirdLife F11 test 2 PASS ×4); OC2 have W0 fields, BirdLife + government pages left for S2. Probes already saved. `$A/s1-access.md`. typecheck, lint exit 0.
 - 2026-12-08 06:10 UTC · S2: OC2 records complete. BirdLife F11 test 2 PASS ×4 (Malleefowl, Plains-wanderer add Identification; none gives a mass). `government` leads via Wayback (SPRAT 403 live): Malleefowl SPRAT + 2007 recovery plan (2024 plan unreadable); Plains-wanderer SPRAT, Conservation Advice 2015 (mass 40–95 g), recovery plan 2016; native-hen NRE Tasmania (flightless, swims); lyrebird NSW lyrebirds page. Extracts in `$A/birds/`. typecheck, lint exit 0.
+- 2026-12-08 06:14 UTC · S3: `ts.sh` → `/tmp/ccboc-`; thresholds C144 5, C320 7 (was 10: 87 pages at 320), C390 10; `seeds.ts` + `world`, `--skip-round1`, `--want-round1`, `--thresholds`; `overlap-sql.ts` → `overlap-game.sql` (imports COUNTRY_SHAPES_CTE, read only, 7 s for 18 ids). OV1–OV3, SW2–SW5 PASS (`$A/s3-tools-checks.txt`). Live read only: 92 species, 14 traced, 92 ranges, as expected. typecheck, lint exit 0.
 
 ## Summary
