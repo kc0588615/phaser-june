@@ -601,7 +601,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
     - `git status` shows only the plan;
     - base checks.
 
-- [ ] S2 · **W0b · Full records for OC2 (Malleefowl, native-hen, lyrebird, Plains-wanderer)** (F7, F8).
+- [x] S2 · **W0b · Full records for OC2 (Malleefowl, native-hen, lyrebird, Plains-wanderer)** (F7, F8).
   - Same as S1's full record.
   - Also each bird's Australian `government` pages (national recovery plan, Conservation Advice, state pages), each with a Wayback copy, as tier-3 leads.
   - If Danby saved a PDF into `$MAPS` since S1, read it and complete that record.
@@ -1106,6 +1106,8 @@ Written before the code (owner's rule).
 - S1 (2026-12-08): `accessed` for every `sources.iucn_range_traced` citation is **2026-12-07**, the brief's date. The PNGs' mtime (2026-12-08 03:31–03:32 UTC) is one batch copy of every continent's maps (older NA/AF maps share it), and 03:31 UTC is still 2026-12-07 in US time zones.
 - S1: anchor rows in the 2018–2020 format `Native, Extant (breeding)` (hornbill PNG, Raggiana PNG, native-hen AUS, lyrebird AUS) count as resident: each map legend says EXTANT (RESIDENT), every habitat row's Season is Resident, Movement patterns Not a Migrant (AF's Ground Woodpecker rule).
 - S1: Pesquet's Parrot has a newer assessment, A288113599 (2026-2, read). AF's rule: its trace and `redList` stay on the PNG's 2017 assessment; items only the 2026 text gives cite it by `url`. H39 (non-blocking) asks Danby for the 2026 map; if it is in `$MAPS` by S4, trace it instead and move `redList` to 2026.
+- S2: Malleefowl's current National Recovery Plan (DCCEEW 2024) can't be read (its one Wayback capture serves the error page; live `dcceew.gov.au` times out). S13 may use the 2007 plan (Benshemesh; non-current) as a tier-3 `government` lead only where the assessment doesn't contradict it. No source read so far gives the Malleefowl, native-hen or lyrebird a mass: S13–S15 find one in a tier source or leave `size` out (never AVONET).
+- S2: the native-hen's "BirdLife habitats" need (brief Notes) is moot: its 2018 assessment has the same 10 habitat rows as BirdLife's table.
 
 ## Log
 
@@ -1117,5 +1119,6 @@ Written before the code (owner's rule).
 - 2026-12-08 07:55 UTC · Revision (architect): all 5 MUST-FIX taken (universal signs +stands_on_hind_legs/walks_upright/wings, 36 on main; narrow 320 px skip; Anywhere set+deck for PASS when n<5; H37 notes gap → skip, icon waiver narrowed; held file accepts any Aves iucnId, seeded w/ Africa's); Fable MISSED folded in; 7 of 8 SHOULD-CONSIDER adopted. Plan only; no checks needed.
 - 2026-12-08 05:55 UTC · Steps (planner): S1–S23 + Verification (E0–E4) + Failure modes; traces moved before dealer-check/E0 (n decides pool). Saved /tmp arch probes → $A/tools/probe, $A/arch-view (S1's save done early). Plan only; no checks needed.
 - 2026-12-08 06:02 UTC · S1: all 8 assessments read by route 4 (captures 20261208055623–055832; 2 SPN retries after 429); every citation id = PNG's; all anchor rows native extant (4 "breeding" rows counted resident). Crossref: every PNG assessment newest; DataCite: Pesquet's Parrot has 2026 A288113599 (read; H39 filed, non-blocking). All 8 orders/families in speciesInfo + glossary: no names step. Full W0 records for OC1 in `$A/birds/` (BirdLife F11 test 2 PASS ×4); OC2 have W0 fields, BirdLife + government pages left for S2. Probes already saved. `$A/s1-access.md`. typecheck, lint exit 0.
+- 2026-12-08 06:10 UTC · S2: OC2 records complete. BirdLife F11 test 2 PASS ×4 (Malleefowl, Plains-wanderer add Identification; none gives a mass). `government` leads via Wayback (SPRAT 403 live): Malleefowl SPRAT + 2007 recovery plan (2024 plan unreadable); Plains-wanderer SPRAT, Conservation Advice 2015 (mass 40–95 g), recovery plan 2016; native-hen NRE Tasmania (flightless, swims); lyrebird NSW lyrebirds page. Extracts in `$A/birds/`. typecheck, lint exit 0.
 
 ## Summary
