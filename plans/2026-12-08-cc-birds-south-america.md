@@ -685,7 +685,7 @@ Declined:
   - Its id joins `SKIP` (ACOTR, F5).
   - `notPresent` (S7): BRA and CRI `uncertain` (park-lettering specks, "trace vs page").
   - Its assessment is from 2018: S1's latest-assessment result applies.
-- [ ] S13 · **P3 · Grey-breasted Mountain-toucan** (id 103). ADW has a full account.
+- [x] S13 · **P3 · Grey-breasted Mountain-toucan** (id 103). ADW has a full account.
   - The name check bars `above_tree_line`, `cold_streams`, `high_mountains` and `mountain_meadows`. `high_mountains` is held, not carried, with its elevation quote (F3).
   - Its id joins `SKIP` (GBMT).
   - Source what parts it from 85.
@@ -1084,6 +1084,10 @@ Written before the code (owner's rule).
 - **S11 · Macaw's `feeds_on_ground` held, not carried:** its own note, dealt on its own mystery, showed the Malleefowl and the Ground Woodpecker (held, not carried) as not fitting; dropped by the rule (Oceania's native-hen and lyrebird precedent). Its 2 listed false "no"s on mysteries 80 and 82 (Anywhere, 0.4 % of rounds) ship (H34 = a). `egg_guarding` held too. `seed_spreader` not held (it cracks the nuts; Palm Cockatoo precedent).
 - **S12 · Andean Cock-of-the-rock = id 102, on open papers and NGO pages** (assessment 2018 has no ecology prose; ADW stub; no All About Birds capture). Sources: `iucn`; `literature` Luy & Bigio 1994 and Rodríguez-Ferraro & Azpiroz 2005 (Ornitol. Neotrop., no DOI: SORA PDF + Wayback); `ngo` American Bird Conservancy and World Land Trust pages (Save Page Now copies). Traits: diet mixed (mainly fruit, young fed small vertebrates), young one (usually two eggs); `size` out (no tier 1–2 mass; San Diego Zoo's 200–220 g is tier 3 and covers both *Rupicola* species), activity, social (lek vs solitary foraging; Raggiana precedent), trees, lifespan out. Carried `fruit_eater`, `seed_spreader`, `feather_crest`; holds none of the six "rock"-barred signs; `egg_guarding` held. `notPresent` BRA, CRI `uncertain` (S7).
 - **S12 · `SKIP` = 102 so far** (`final-verify.sh:10` `102,__S13__`; S13 adds GBMT's id).
+- **S13 · Grey-breasted Mountain-toucan = id 103** (iucn 2023 + ADW full account, Naymick 2008 + Remsen et al. 1993, The Condor, DOI 10.2307/1369399). Traits: size small (ADW 244–370 g), trees yes ("arboreal, spending most time in tree canopies"); activity, social (alone/pairs/≤ 6), young (no nest or egg record), lifespan (toucans as a group only) out. Carried `bare_face`, `often_in_trees`, `fruit_eater`, `seed_spreader`. Elevation [2000, 3650]; habitats 1.9 only. `notPresent` BRA, BOL, VEN `uncertain` (S8).
+- **S13 · Toucan's `diet` left out:** Remsen's 14 stomachs held fruit only, but ADW adds "animals may be fed to the young". `plants` needs no animal food named; `mixed` would rest on a "may". Not settled, so out (leave out rather than guess). Effect: no recorded trait parts it from 85 (both small, trees yes); in the preview they meet only in the world set, parted by `region:central-america`. No FAIL.
+- **S13 · Toucan's `seed_spreader` carried** on ADW's "disperses seeds" (fruit dropped from its bill): the meaning's "mostly by … droppings" is the usual way, not a condition. `high_mountains` held, not carried (F3, name-barred "mountain"); no `egg_guarding` (no nest record).
+- **S13 · `SKIP` = 102,103** (`final-verify.sh:10` filled; `seeds.ts` no longer refuses).
 
 ## Log
 
@@ -1106,5 +1110,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:35 UTC: S10. Umbrellabird traced (34,541 km², 4 parts, right; ECU/COL listed, no notPresent, no PER speck) and guan (368,211 km², 4 parts, right; PER/ECU/COL/BOL/VEN listed; CRI 39 km² border-line speck → notPresent uncertain at P8, NA rows unaffected); sidecars written, both loaded on dev with no refresh, overlaps saved. n = 8. typecheck, lint exit 0.
 - 2026-12-08 14:41 UTC: S11. Hyacinth Macaw profile 101 (iucn 2025, ADW full; 22 clues, 5 facts; size small, mixed, day, long, one; social, trees out) + 3 citations; photo looked at; `feeds_on_ground` dropped from its own note after the dealer preview (false "no" on its own mystery) → held list with `egg_guarding`. Preview clean; dealer PREVIEW, no FAIL, listed false "no" on own mystery 0. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw Range clue).
 - 2026-12-08 14:51 UTC: S12. Andean Cock-of-the-rock profile 102 (iucn 2018 + 2 Ornitol. Neotrop. papers + ABC/WLT pages; 23 clues, 5 facts; diet mixed, young one; size, activity, social, trees, lifespan out) + 6 citations; photo looked at; notPresent BRA, CRI uncertain; no rock-barred sign held; egg_guarding held. Preview clean; dealer PREVIEW, no FAIL, listed false "no" 2 (unchanged, none on mystery ≥ 101). SKIP 102. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw, cock-of-the-rock Range lines).
+- 2026-12-08 14:57 UTC: S13. Grey-breasted Mountain-toucan profile 103 (iucn 2023 + ADW full + Remsen 1993 stomach table; 26 clues, 5 facts; size small, trees yes; diet out (fruit-only data vs ADW's hedged "animals may be fed to the young"), activity, social, young, lifespan out) + 4 citations; photo looked at; notPresent BRA, BOL, VEN uncertain; high_mountains held. Preview clean; dealer PREVIEW, no FAIL, listed false "no" 2 unchanged (none on ≥ 101), universal 6 (toothless, SA 2.0 %). SKIP 102,103. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (101–103 Range lines).
 
 ## Summary
