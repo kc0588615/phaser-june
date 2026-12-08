@@ -506,6 +506,6 @@ SHOULD-CONSIDER:
 - 2026-12-08 22:55 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (no preview leave-outs, W12 decides; cumulative `--anchor` file in every preview) + 1 missed (peafowl sidecar before `trace` refusal); go to Revision. Plan-only, no checks needed.
 - 2026-12-08 23:05 UTC · Astra review: Skipped (exit 3, usage limit; brief doesn't ask to wait). Plan-only, no checks needed.
 - 2026-12-08 23:00 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (`--anchor` on unknown sis throws in P previews: append per P unit; Release 2.4 must not copy live `.env.local` to /tmp) + 5 SHOULD-CONSIDER; go to Revision. Plan-only, no checks needed.
-- 2026-12-09 00:00 UTC · Revision: `architect` resolved all 4 MUST-FIX/MISSED (preview FAIL never a leave-out, W12 decides; cumulative `anchors.args` appended per P unit, no tool change; peafowl sidecar before `trace`; Release 2.4 never copies `.env.local`) + all 10 SHOULD-CONSIDER folded in; claims re-checked in `dealer-check.ts:151-158`, `connect.ts:8`. Plan-only, no checks needed.
+- 2026-12-08 23:06 UTC · Revision: `architect` resolved all 4 MUST-FIX/MISSED (preview FAIL never a leave-out, W12 decides; cumulative `anchors.args` appended per P unit, no tool change; peafowl sidecar before `trace`; Release 2.4 never copies `.env.local`) + all 10 SHOULD-CONSIDER folded in; claims re-checked in `dealer-check.ts:151-158`, `connect.ts:8`. Plan-only, no checks needed.
 
 ## Summary
