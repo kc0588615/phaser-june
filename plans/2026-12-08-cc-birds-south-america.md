@@ -542,7 +542,7 @@ Declined:
   - `accessed` for every SA `iucn_range_traced` citation is 2026-12-07 (the brief). Record it under Decisions.
   - Delete raw pages once extracted.
   - **Verify:** 4 bird files, each with its record and both check results; any item filed; `git status` shows only the plan; base checks.
-- [ ] S2 · **W0b · SA2 assessments (screamer, coot, Salvin's, guan), plus the woodpecker's 2026 record** (F8, F9).
+- [x] S2 · **W0b · SA2 assessments (screamer, coot, Salvin's, guan), plus the woodpecker's 2026 record** (F8, F9).
   - The four as in S1.
   - Also quote each nest's description where the assessment gives one: floating, standing in water, or on land (F9).
   - **Woodpecker:** read its 2026 record from the archived `/pdf` already in `citations.json`, into `$A/birds/22680945-ground-woodpecker-2026.md`. List every field that differs from profile 88: category, year, trend, habitats, elevation, Country Occurrence, and any text a clue contradicts (the Great Karoo gap).
@@ -1052,6 +1052,11 @@ Written before the code (owner's rule).
 - **S1 · `origin/main` = `3fc1b3c3`** at S1's fetch: no finding to re-check.
 - **S1 · Cock-of-the-rock: the 2018 assessment is the latest, not superseded** (Crossref newest A130267257, DataCite 0, no warning on the page). The "newer assessment" branch (AF's rule, newer-map item) doesn't apply; no item filed. Its assessment has no Range Description or Habitat and Ecology prose: habitats from the Appendix table only (F8: thin sources; P2 reads its BirdLife `/details`).
 - **S1 · F8 corrected: the umbrellabird's BirdLife copy fails the same-assessment test** (`/details` 2023-09-29 shows 2016 VU A2cd+3cd+4cd; `/text` 2023-12-07 predates the 2023-1 publication; CDX has no later old-layout capture). Cross-check only. Its assessment's own ecology text carries leks, one egg and forest use. SA1 results: macaw FAIL (as F8), cock-of-the-rock PASS, toucan PASS, umbrellabird FAIL.
+- **S2 · Salvin's Curassow and Andean Guan: "Native, Extant (breeding)" rows counted as resident** for the anchor test (map legend EXTANT (RESIDENT), habitat rows Season Resident, Not a Migrant; Africa's S1 precedent for the 2017 woodpecker).
+- **S2 · Andean Guan: Argentina is `Extant & Origin Uncertain (breeding)`**: an ARG overlap at S10 gets its own status (`notPresent` `uncertain`), never a plain keep.
+- **S2 · Nests (F9):** Northern Screamer's assessment says "The nest is a large mass of marsh vegetation built up from the water" → P4 adds its `eggs_on_land` except entry with that quote. Giant Coot's assessment has no prose (nor its BirdLife copy, FAIL): P5 needs another tier 1–2 source for its entry, or no entry. Salvin's, guan: no nest text, no entry needed.
+- **S2 · SA2 BirdLife same-assessment:** screamer PASS, Salvin's PASS, coot FAIL, guan FAIL (= F8). All four PNG assessments are the latest (Crossref + DataCite 0). No PDF item, no newer-map item.
+- **S2 · Profile 88 vs 2026:** no clue or fact contradicted (the uncited items hold under 2026; "old, empty buildings" stays on its 2017 citation). S6 changes `redList` year/url (+ `notPresent` by its step 5), the range credit and its citation, and adds `"elevation": [0, 2100]` (2026 gives both limits).
 
 ## Log
 
@@ -1063,5 +1068,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:45 UTC: Revision (architect): all 9 MUST-FIX taken, none rejected. 88 keeps 2017 citations; H40 pickup vs `pre-t0-traced.txt`; T0 no dev refresh, release 2.2 reloads 2017 before snapshot (rollback consistent); 2.7 globe keys from view's continent rule; dealer-check `--sim-range`/`--audit 79–85`/`--except` (coot; game already right); SA zero Range splits, 81 lacks 4 traits. 11 SHOULD-CONSIDER taken. Plan-only.
 - 2026-12-08 13:36 UTC: Steps (planner): 24 steps S1–S24 in the architecture's unit order (W0a, W0b, W0c split in two (S3, S4), E0, T0, T1–T4, P1–P8, W11–W16), plus Verification (E0–E4, the Final Verification block, the Release procedure, Disk) and Failure modes (GK, TL, FV, DC, SR, AU, EX, SW1, RT, FL, T0a/b, AB). Plan-only.
 - 2026-12-08 13:43 UTC: S1. SA1 assessments all readable (macaw from an existing Nov `/pdf` capture; cock-of-the-rock, toucan, umbrellabird by Save Page Now); each PNG's assessment is the latest (Crossref + DataCite); BirdLife same-assessment: cock-of-the-rock, toucan PASS; macaw, umbrellabird FAIL (F8 had the umbrellabird as passing). No item filed. 4 bird files in `$A/birds/`; probes saved. typecheck, lint exit 0.
+- 2026-12-08 13:50 UTC: S2. SA2 assessments read by Save Page Now (captures 20261208134501–134620), all latest (Crossref + DataCite 0); BirdLife: screamer, Salvin's PASS; coot, guan FAIL. Screamer nest stands in water (except entry at P4); coot nest unsourced. Woodpecker 2026 record from the citations.json archive + diff list vs 88 (only redList, range credit, elevation; no clue contradicted). 5 bird files. typecheck, lint exit 0.
 
 ## Summary
