@@ -747,7 +747,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
   - base checks; `npm test` shows Expected red only.
 - **Cleanup:** delete raw pages; keep text extracts.
 
-- [ ] S10 · **P1 · Papuan Hornbill** (id 93). ADW is a stub.
+- [x] S10 · **P1 · Papuan Hornbill** (id 93). ADW is a stub.
   - It plays Asia (IDN) and Oceania, so PASS needs its Asia set and deck.
   - It is Asia's only bird, so its sets there mix classes (F3).
   - `casque` only from a tier-1 or tier-2 source (AF left it out when only Wikipedia had it).
@@ -1120,6 +1120,7 @@ Written before the code (owner's rule).
 - S8: **U = `toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`** (final). `SIGNS` has 206 active of 221 (15 retired), the 206 read at revision; `signs.ts` unchanged since (`git diff d8d13f82 HEAD` empty), so no sign to add. `--universal` drops a sign for a bird when a `denies` rule clashes in either direction (as `signs.ts` reads denies).
 - S8: dealer-check counts universal (and listed) entries per (note, bird suspect); the architecture's probe counts per note. Same 32 notes on `main` (DU4); the per-bird count is 48 (two-bird sets count twice). Shares are per (start, mystery) pair, so unaffected. S19 and the PR quote entries with the per-bird count and the share.
 - S9: **SKIP = `27,31,95`** (E0, `$A/e0.md`). On b92fed88, Anywhere fallback at 320 px: NHNW (31, seed 18) and WLBE (27, seed 3) `fits: false`; ELBE (67) fits; rows 42 px ×6 and board 320×300 on both, so no row or board failure is pre-existing. RBOP (Raggiana, id 95; its id if it moves) listed by answer c. Release 2.9.3 skips a seed only on these names with rows and board passing.
+- S10: Papuan Hornbill sources: assessment, Groot et al. 2024 Zoo Biology (CC BY, `literature`: size from its mean masses 1,720/1,667 g → small, clear of the 1.8–2.2 kg edge), and the IUCN SSC Hornbill Specialist Group species page as tier-3 `ngo` (social pairs, `fruit_eater`, `bare_face`, `throat_patch`). `young`, `lifespan`, `activity`, `trees` left out (no citable source). `casque` held, not carried (tier 3 only, S10 rule) and `egg_guarding` held (F3): both in `held-not-carried.json`.
 
 ## Log
 
@@ -1139,5 +1140,7 @@ Written before the code (owner's rule).
 - 2026-12-08 06:25 UTC · S7: Palm Cockatoo traced 711,603 km²/26 parts (kmPerPx 1.25, inliers 0.60): IDP 340,977, PNG 315,634, AUS 49,232 (both anchors pass), IDN 38 Seram speck under line. Plains-wanderer 53,808 km²/2 parts (kmPerPx 1.06, inliers 0.47, no refusal; low fraction checked: hatched block hides inland borders, coasts fit): AUS only, Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. n = 8 placed (≥ 5: Oceania a pool). Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:32 UTC · S8: `dealer-check.ts` (gate over every bird continent + Anywhere, `--min-place`, `--universal`, held file any Aves sis, shares, Anywhere PASS rule); held file seeded with AF's 3 entries; `sets.ts bands`. DU1–DU7, SB1–SB2 PASS (`$A/s8-tools-checks.txt`; AF listed share 5.9%, universal on main 48 per bird = 32 notes = probe). U unchanged (206 active, signs.ts untouched). Anywhere before: 92 animals, 65 sets (14 all-bird), 65/65 decks, fingerprint `1049ed92`; bot careful 99% / ★★★ 84%; Oceania bands split 0.500. typecheck, lint exit 0.
 - 2026-12-08 06:55 UTC · S9: E0 on pre-birds dev, `E2E_ROUNDS=1` Anywhere fallback: seed 18 (31) NHNW fails 320 px, seed 3 (27,67) WLBE fails, ELBE fits; rows/board pass. SKIP = 27,31,95. SW1 PASS both seeds. Reports only kept (`$A/e0-*-report.json`, `$A/e0.md`). typecheck, lint exit 0.
+
+- 2026-12-08 07:04 UTC · S10: profile 93 Papuan Hornbill (5 traits: feathers, eggs, small, mixed, pairs; 16 clues, 6 facts; signs bare_face, throat_patch, fruit_eater; held egg_guarding, casque); 4 citations; photo looked at. Preview no PROBLEM/cite warn; dealer preview Anywhere PASS (oceania FAIL only: no range until S18). typecheck, lint 0; test Expected red only (content.test.ts: hornbill's 2 Range lines).
 
 ## Summary

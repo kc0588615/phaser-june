@@ -575,6 +575,12 @@
     "cite": "Lai, S., Léandri‐Breton, D.-J., Lesaffre, A., Samune, A., Marino, J., & Sillero‐Zubiri, C. (2024). Canids as pollinators? Nectar foraging by Ethiopian wolves may contribute to the pollination of Kniphofia foliosa. Ecology, 105(12). https://doi.org/10.1002/ecy.4470",
     "license": "CC BY 4.0"
   },
+  "https://doi.org/10.1002/zoo.21846": {
+    "accessed": "2026-12-08",
+    "cite": "Groot, K., Brereton, J. E., King, C. E., & Rose, P. (2024). A preliminary global investigation into potential impacts on successful captive breeding for two species of Rhyticeros hornbill. Zoo Biology, 43(5), 405–415. Portico. https://doi.org/10.1002/zoo.21846",
+    "archive": "https://web.archive.org/web/20250612145647/https://onlinelibrary.wiley.com/doi/full/10.1002/zoo.21846",
+    "license": "CC BY 4.0"
+  },
   "https://doi.org/10.1007/s10531-023-02728-2": {
     "accessed": "2026-09-25",
     "cite": "Mynhardt, S., Matthew, E., le Roux, J. P., Little, I., Bloomer, P., & Theron, C. (2023). Environmental DNA from soil reveals the presence of a “lost” Afrotherian species. Biodiversity and Conservation, 33(1), 31–50. https://doi.org/10.1007/s10531-023-02728-2",
@@ -1009,6 +1015,11 @@
   "https://iucn-tftsg.org/wp-content/uploads/file/Articles/Van_Denburgh_1914.pdf": {
     "accessed": "2026-11-23",
     "cite": "Van Denburgh, J. (1914). The gigantic land tortoises of the Galapagos Archipelago. Proceedings of the California Academy of Sciences, Fourth Series, 2(1), 203–374."
+  },
+  "https://iucnhornbills.org/papuan-hornbill/": {
+    "accessed": "2026-12-08",
+    "cite": "IUCN SSC Hornbill Specialist Group. n.d. Papuan Hornbill.",
+    "archive": "https://web.archive.org/web/20261208070000/https://iucnhornbills.org/papuan-hornbill/"
   },
   "https://iucnhornbills.org/wp-content/uploads/2021/07/Stander.pdf": {
     "accessed": "2026-12-07",
@@ -1690,6 +1701,15 @@
   "https://www.iucnredlist.org/species/22682384/263685196#geographic-range": {
     "accessed": "2026-12-07",
     "cite": "BirdLife International and Handbook of the Birds of the World 2007"
+  },
+  "https://www.iucnredlist.org/species/22682544/184674368": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2020. Rhyticeros plicatus. The IUCN Red List of Threatened Species 2020: e.T22682544A184674368. https://dx.doi.org/10.2305/IUCN.UK.2020-3.RLTS.T22682544A184674368.EN.",
+    "archive": "https://web.archive.org/web/20261208055623/https://www.iucnredlist.org/species/22682544/184674368/pdf"
+  },
+  "https://www.iucnredlist.org/species/22682544/184674368#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World (2016) 2009"
   },
   "https://www.iucnredlist.org/species/22682638/266675349": {
     "accessed": "2026-12-07",

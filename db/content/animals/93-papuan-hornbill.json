@@ -1,0 +1,194 @@
+{
+  "id": 93,
+  "commonName": "Papuan Hornbill",
+  "scientificName": "Rhyticeros plicatus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Bucerotiformes",
+    "family": "Bucerotidae",
+    "genus": "Rhyticeros"
+  },
+  "iucnId": 22682544,
+  "redList": {
+    "category": "LC",
+    "year": 2020,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682544/184674368"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_swamp",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    0,
+    1500
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh about 1.7 kg on average.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/zoo.21846"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "iucn"
+    },
+    "social": {
+      "value": "pairs",
+      "note": "It is usually seen in pairs.",
+      "source": "ngo"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in rainforest from the coast up into the hills, to 1,500 m high and rarely 1,800 m.",
+      "source": "ngo"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives in old and regrowing forest, in woodland along rivers, and in swamp forest.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 65 to 85 cm long, with black feathers and a white tail.",
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "A male's head and neck are rusty red, but a female is all black.",
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "The bare skin around its eyes is blue.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a pouch of bare, bluish skin on its throat.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "behavior",
+      "text": "When perched it gives harsh grunts, and in flight it honks over and over.",
+      "source": "ngo"
+    },
+    {
+      "category": "behavior",
+      "text": "It flies high over the forest between fruiting trees, and crosses the sea to reach nearby islands.",
+      "source": "ngo"
+    },
+    {
+      "category": "behavior",
+      "text": "Hundreds have been seen gathering to sleep together in one place.",
+      "source": "ngo"
+    },
+    {
+      "category": "diet",
+      "text": "Most of its food is fruit: figs and many other kinds.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "diet",
+      "text": "Besides figs, it eats the fruits of palms, canarium trees and wild nutmeg.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It has been seen eating crabs on the beach, and honeycomb from bees' nests.",
+      "source": "ngo"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female seals herself inside a hole in a big old tree to lay and raise her chicks, and the male brings all the food.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/zoo.21846"
+    },
+    {
+      "category": "reproduction",
+      "text": "In the east of its range it nests from January to May, and in the west from August to October.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Some are caught and sold abroad as pets or for display.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is thought to be getting rarer because its forest is being cut down and people hunt it for food.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the only kind of hornbill in Australasia.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Young birds look like adult males, but their bills are smaller and have no casque on top.",
+      "source": "ngo"
+    },
+    {
+      "category": "life_description",
+      "text": "In a zoo, one nesting lasted 125 days.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "In zoos, pairs that call to each other and sit close together seem more likely to raise chicks.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/zoo.21846"
+    },
+    {
+      "category": "key_fact",
+      "text": "In a survey of zoos, only a quarter of its pairs raised young in five years.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/zoo.21846"
+    },
+    {
+      "category": "threat",
+      "text": "About 50 live in European zoos as a backup population.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682544/184674368",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682544/184674368#geographic-range",
+    "ngo": "https://iucnhornbills.org/papuan-hornbill/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Rhyticeros_plicatus.jpg/500px-Rhyticeros_plicatus.jpg",
+    "credit": "Tiia Monto",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Rhyticeros_plicatus.jpg"
+  }
+}
