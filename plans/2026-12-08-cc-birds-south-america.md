@@ -568,7 +568,7 @@ Declined:
 
 **E0**
 
-- [ ] S5 · **E0 · South America rehearsal on pre-birds dev** (F5, F6).
+- [x] S5 · **E0 · South America rehearsal on pre-birds dev** (F5, F6).
   - **Pick the seed:** `$A/tools/ts.sh $A/tools/seeds.ts south-america 101 2000 --want-round1 9 > $A/e0-seeds-9.txt`. Pass each candidate back positionally (`… seeds.ts south-america 101 2000 <s>`) until one meets C144. Save that seed's 4 rounds to `$A/e0-seed.txt`.
   - **One full run:** `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:south-america E2E_SEED=<s> $A/dev.sh npm run e2e:fresh > $A/e0-e2e-<s>.txt 2>&1`.
     - A non-zero exit is data, not a stop.
@@ -1064,6 +1064,7 @@ Written before the code (owner's rule).
 - **S4 · SR2 read against the real-range run** (DC0): the literal no-flag run in the SR tree differs on other birds' Oceania sets only because 97 leaves the Oceania pool without a range (a pool effect, not the flag). Against DC0 every other bird's lines are equal.
 - **S4 · An except entry also drops any universal sign implying it** (holding the implier would imply the excepted sign); listed in the "universal denied" line as `excepted (<sign>; <source>: "<quote>")`. Entries are checked by `readHeld` plus "sign in `--universal`".
 - **S4 · `--audit` ids must be Aves profiles** (any id, not only < firstId). AUDIT lines come after FALSE-NO and UNIVERSAL-NO in the same else-chain, so never repeat them; the pair summary prints per (suspect, sign) its notes, places and how many are on a bird's own mystery. Today's profiles (`oceania 93`): 184 AUDIT notes, 38 pairs, all Anywhere (input for W13's read, not a verdict).
+- **S5 · E0 seed 7; `SKIP`'s E0 part is none.** `--want-round1 9` gave 451 seeds; seed 7 (first) meets C144 (14 ≥ 5). SA seed 7 on pre-birds dev: exit 0, 1546/1546; DPDF fits at 320 px (rows 42 ×6, board 320×300). So South America's "before" is all pass, and `SKIP` = ACOTR's and GBMT's ids only (S12, S13); `final-verify.sh:10` holds `__S12_S13__`, which `seeds.ts` refuses until filled. SW1 4/4. Thresholds unchanged over 20 reports. The place header's `animals: 18` (pool 17) is the same +1 the Baseline's Africa report shows (35 vs 34): not new (`$A/e0.md`).
 
 ## Log
 
@@ -1078,5 +1079,6 @@ Written before the code (owner's rule).
 - 2026-12-08 13:50 UTC: S2. SA2 assessments read by Save Page Now (captures 20261208134501–134620), all latest (Crossref + DataCite 0); BirdLife: screamer, Salvin's PASS; coot, guan FAIL. Screamer nest stands in water (except entry at P4); coot nest unsourced. Woodpecker 2026 record from the citations.json archive + diff list vs 88 (only redList, range credit, elevation; no clue contradicted). 5 bird files. typecheck, lint exit 0.
 - 2026-12-08 13:55 UTC: S3. Tools repointed (`ts.sh`, `final-verify.sh` by F10, `SKIP=__E0__`); thresholds confirmed (5/7/10, 19 reports); held file = OC's, except `{}`; `traced-lines.sql`; `overlap-game.sql` globe keys. GK1 (25 keys = view), GK2 (OC 8 equal), GK3 (read only, 15 s), TL1, FV1 pass (`s3-tools-checks.txt`). Live 92/14/92. typecheck, lint exit 0.
 - 2026-12-08 13:58 UTC: S4. `dealer-check.ts` gains `--sim-range` (anchor as in-memory range, PREVIEW), `--audit` (non-fitting audited suspects, outside gate) and `--except` (default `universal-except.json`). DC0, SR1–SR3, AU1–AU3, EX1–EX3 pass (`s4-tools-checks.txt`, outputs `s4-checks/`); SR worktree removed; tool tsc-clean. typecheck, lint exit 0.
+- 2026-12-08 14:12 UTC: S5. E0: SA seed 7 (round 1 deals DPDF, C144 met) on pre-birds dev, exit 0, 1546/1546; DPDF fits at 320 px → `SKIP` E0 part none; SW1 4/4; thresholds 5/7/10 unchanged (20 reports). `e0.md`, `e0-7-report.json`. typecheck, lint exit 0.
 
 ## Summary
