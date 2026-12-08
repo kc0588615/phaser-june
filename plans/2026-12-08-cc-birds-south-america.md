@@ -689,7 +689,7 @@ Declined:
   - The name check bars `above_tree_line`, `cold_streams`, `high_mountains` and `mountain_meadows`. `high_mountains` is held, not carried, with its elevation quote (F3).
   - Its id joins `SKIP` (GBMT).
   - Source what parts it from 85.
-- [ ] S14 · **P4 · Northern Screamer** (id 104). ADW is a stub.
+- [x] S14 · **P4 · Northern Screamer** (id 104). ADW is a stub.
   - It gets a `universal-except.json` `eggs_on_land` entry only with a quote that its nest floats or stands in water. If no source says so, no entry; record that in its bird file (F9).
 - [ ] S15 · **P5 · Giant Coot** (id 105).
   - `flightless` is withheld (adults are only "nearly" flightless). `swimmer` is held, with its quote (an open owner decision).
@@ -1088,6 +1088,8 @@ Written before the code (owner's rule).
 - **S13 · Toucan's `diet` left out:** Remsen's 14 stomachs held fruit only, but ADW adds "animals may be fed to the young". `plants` needs no animal food named; `mixed` would rest on a "may". Not settled, so out (leave out rather than guess). Effect: no recorded trait parts it from 85 (both small, trees yes); in the preview they meet only in the world set, parted by `region:central-america`. No FAIL.
 - **S13 · Toucan's `seed_spreader` carried** on ADW's "disperses seeds" (fruit dropped from its bill): the meaning's "mostly by … droppings" is the usual way, not a condition. `high_mountains` held, not carried (F3, name-barred "mountain"); no `egg_guarding` (no nest record).
 - **S13 · `SKIP` = 102,103** (`final-verify.sh:10` filled; `seeds.ts` no longer refuses).
+- **S14 · Northern Screamer = id 104** (iucn 2023 + BirdLife factsheet (PASS; **first profile citing `birdlife`**: its Identification section, absent from the assessment) + Renjifo et al. 2016 *Libro rojo de aves de Colombia* II as `literature` (no DOI; MinAmbiente PDF, Wayback same digest)). Traits: diet plants ("exclusively vegetarian"), young few (2–7); `size` out (no readable tier 1–3 mass), activity, social (alone/pairs/≤ 12, populations to 50), trees, lifespan out. Carried `shallow_wetlands`, `feather_crest`, `throat_patch`, `face_markings`, `loud_calls` ("one of the loudest birds in the world"). Not `grazer` (aquatic plants, also Cecropia), not `leg_spurs` (wing spurs). Nothing held; `egg_guarding` unsourced. `notPresent` PAN `uncertain` (S8).
+- **S14 · F9 except entry filed:** `universal-except.json` `22679726` `eggs_on_land` on the assessment's "nest … built up from the water"; the dealer check shows it excepted. Universal false "no"s 4 in SA (screamer in the frog/armadillo/tamandua set, 2.9 % of rounds; H34 = a, S20 judges).
 
 ## Log
 
@@ -1111,5 +1113,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:41 UTC: S11. Hyacinth Macaw profile 101 (iucn 2025, ADW full; 22 clues, 5 facts; size small, mixed, day, long, one; social, trees out) + 3 citations; photo looked at; `feeds_on_ground` dropped from its own note after the dealer preview (false "no" on its own mystery) → held list with `egg_guarding`. Preview clean; dealer PREVIEW, no FAIL, listed false "no" on own mystery 0. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw Range clue).
 - 2026-12-08 14:51 UTC: S12. Andean Cock-of-the-rock profile 102 (iucn 2018 + 2 Ornitol. Neotrop. papers + ABC/WLT pages; 23 clues, 5 facts; diet mixed, young one; size, activity, social, trees, lifespan out) + 6 citations; photo looked at; notPresent BRA, CRI uncertain; no rock-barred sign held; egg_guarding held. Preview clean; dealer PREVIEW, no FAIL, listed false "no" 2 (unchanged, none on mystery ≥ 101). SKIP 102. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw, cock-of-the-rock Range lines).
 - 2026-12-08 14:57 UTC: S13. Grey-breasted Mountain-toucan profile 103 (iucn 2023 + ADW full + Remsen 1993 stomach table; 26 clues, 5 facts; size small, trees yes; diet out (fruit-only data vs ADW's hedged "animals may be fed to the young"), activity, social, young, lifespan out) + 4 citations; photo looked at; notPresent BRA, BOL, VEN uncertain; high_mountains held. Preview clean; dealer PREVIEW, no FAIL, listed false "no" 2 unchanged (none on ≥ 101), universal 6 (toothless, SA 2.0 %). SKIP 102,103. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (101–103 Range lines).
+- 2026-12-08 15:05 UTC: S14. Northern Screamer profile 104 (iucn 2023 + BirdLife Identification + Libro Rojo Colombia 2016; 22 clues, 5 facts; diet plants, young few; size, activity, social, trees, lifespan out) + 4 citations; photo looked at; notPresent PAN uncertain; eggs_on_land except entry (floating nest). Preview clean; dealer PREVIEW, no FAIL, listed false "no" 2 unchanged (none on ≥ 101), universal 4 (SA 2.9 %). typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (101–104 Range lines).
 
 ## Summary

@@ -1,0 +1,228 @@
+{
+  "id": 104,
+  "commonName": "Northern Screamer",
+  "scientificName": "Chauna chavaria",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Anseriformes",
+    "family": "Anhimidae",
+    "genus": "Chauna"
+  },
+  "iucnId": 22679726,
+  "redList": {
+    "category": "LC",
+    "year": 2023,
+    "trend": "stable",
+    "url": "https://www.iucnredlist.org/species/22679726/222706866",
+    "notPresent": [
+      {
+        "code": "PAN",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "freshwater"
+  ],
+  "habitats": [
+    "wetlands",
+    "wetlands:permanent_rivers",
+    "wetlands:bogs_marshes",
+    "wetlands:permanent_lakes",
+    "wetlands:permanent_marshes"
+  ],
+  "elevation": [
+    0,
+    1200
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "plants",
+      "note": "It grazes on the green parts of soft water plants.",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays 2 to 7 eggs at a time.",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in lowland marshes, swamps, lagoons, on the banks of slow rivers and on plains that flood, often with forest all around.",
+      "tags": [
+        "shallow_wetlands"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is also found in flooded pastures, rice fields, mangroves, fruit farms and small patches of woods along rivers.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "habitat",
+      "text": "It seems to be spreading to new places, as dry scrub is turned into wet, open pasture with scattered trees.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 76 to 91 cm long: a huge, heavy-bodied bird shaped a bit like a goose.",
+      "source": "birdlife"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a grey crown with a shaggy crest.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "birdlife"
+    },
+    {
+      "category": "morphology",
+      "text": "A broad white band runs across its throat and the sides of its face, and its neck is black.",
+      "tags": [
+        "throat_patch",
+        "face_markings"
+      ],
+      "source": "birdlife"
+    },
+    {
+      "category": "morphology",
+      "text": "The rest of it is dull: grey underneath, and dark glossy green on its back and wings.",
+      "source": "birdlife"
+    },
+    {
+      "category": "morphology",
+      "text": "It has sharp spurs at the bend of each wing.",
+      "source": "birdlife"
+    },
+    {
+      "category": "morphology",
+      "text": "Its legs are very large and reddish-pink, and its toes are not webbed.",
+      "source": "birdlife"
+    },
+    {
+      "category": "morphology",
+      "text": "Local people say young birds have their full adult feathers by about 8 months old.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "It is one of the loudest birds in the world, with a powerful, bugling call.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "birdlife"
+    },
+    {
+      "category": "behavior",
+      "text": "It has been seen alone, in pairs, and in groups of up to 12 birds.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "Small groups perch high in trees, as much as 25 m up, calling again and again.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It has been seen eating water primroses, water lettuce and other water plants, and parts of Cecropia trees.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It often digs for food, but no one knows what it digs up.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a big heap of marsh plants built up out of the water.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays 2 to 7 eggs, mostly in October and November, but it can breed at any time of year.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Least Concern; before 2023 it was listed as Near Threatened.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "About 60,000 to 130,000 grown birds may live in the wild, far more than the fewer than 7,000 once thought.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Its worst threat is the draining and polluting of wetlands for cattle, farms and towns.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "In some places people collect its eggs, hunt it for food or catch it to keep as a pet.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Colombia and Venezuela both list it as Vulnerable.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Some people in Colombia keep these birds to watch over their homes, farms or shops.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "key_fact",
+      "text": "More of them are seen in the dry season, when the water is low.",
+      "source": "literature",
+      "url": "https://www.minambiente.gov.co/wp-content/uploads/2021/10/Libro-Rojo-de-Aves-de-Colombia-Volumen-II.pdf"
+    },
+    {
+      "category": "key_fact",
+      "text": "In the 1970s, a pipeline and a road built across wetlands in Colombia blocked the tides, and large areas of mangroves died.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives only in northern Colombia and around Lake Maracaibo in north-west Venezuela.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives in the lowlands, from sea level up to 1,200 m.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22679726/222706866",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22679726/222706866#geographic-range",
+    "birdlife": "https://datazone.birdlife.org/species/factsheet/northern-screamer-chauna-chavaria"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Northern_Screamer_%28Chauna_chavaria%29_%288079739033%29.jpg/500px-Northern_Screamer_%28Chauna_chavaria%29_%288079739033%29.jpg",
+    "credit": "Ron Knight",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Northern_Screamer_(Chauna_chavaria)_(8079739033).jpg"
+  }
+}
