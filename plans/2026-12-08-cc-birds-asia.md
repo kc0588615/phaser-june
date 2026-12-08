@@ -108,7 +108,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -144,6 +144,254 @@ State (read-only queries):
 
 ## Architecture
 
+Read on `311a18f5`, 2026-12-08 ~21:30–22:40 UTC (`git fetch`: `origin/main` = `04284109`, this branch's base). **Base design: `cc-birds-south-america`** (SA: Architecture F1–F11, units W0a–W16, Revision notes, Steps conventions, Final Verification block, Release procedure 0–4, all on `main`; Release record and Decisions S1–S27 from `origin/agent/cc-birds-south-america`). Everything SA proved holds unless said here; only what differs for Asia is argued. Checked by:
+- `npm run trace -- legend` on the 8 PNGs, `file` sizes, page and frame thumbnails and crops (`/tmp/as-arch-view/`);
+- the offline name probe (OC's `tools/probe/probe.ts` with the 8 Asia birds and their likely countries, `/tmp/as-arch-probe/`), `witnessNameProblems` over the 203 signs with a witness;
+- holders per Asian country code over all 108 profiles; carriers of every candidate bird sign; `photo: null` profiles;
+- the 320 px initials in every kept e2e report under `/srv/critter-ai/agent-state/missions/`;
+- two read-only dev queries (dev guard): older profiles' overlaps with single-holder Asian codes (PAK, IRN, PHL, SGP, HKG, AFG, TLS);
+- `cc-birds-list`'s CSV rows for the 8 (route notes; its AVONET values are not reproduced here), `$A/tools/` and `$A/birds/`, H41's text, `speciesInfo.ts`/`glossary.ts` names, `template.ts`, `legend.ts`, `georef.ts:640-699`, `content.ts:46-80`, `animalBoard.ts:90-125,205-233`, `questionMatch.ts:125-145`, `regions.ts`, `e2e.mjs:460-470,828-839,1121-1146`.
+
+Nothing in the repo besides this section, nor on dev, written.
+
+### Findings (ranked by impact)
+
+**F1 · High · The Indian Peafowl's PNG is a world map: it refuses, and the refusal stands. AS1 ships three birds.**
+- `legend` refuses: `unknown layout: frame left edge (insideWhite=1.000 outsideWhite=1.000)` (`scripts/trace/template.ts:62-73`: column x 80 is white inside the frame). The page draws the whole world (scale bar 2,000 km, about 20 km/px): India's native fill plus purple `Extant & Introduced (resident)` patches in Australia, Florida and Hawaii (origin 3, never kept: `legend.ts:40,45-47`). The inset's red box spans the globe.
+- Not a bug the brief lets us fix: the template refuses unknown layouts by design (`template.ts:1-2`). A measured world layout would still meet georef's `antimeridian` and `pole` guards (`georef.ts:660-661`, `LAT_LIMIT` 85), and at ~20 km/px it is ~7× coarser than anything the accuracy run or five bird missions placed (≤ 2.75 km/px; the Tamandua refused at 2.8). Thresholds are frozen; a crop to India is a hand edit.
+- Fix: T1 runs `trace` once, which writes `<base>.refused.txt`; the bird file records the refusal; the bird is left out (brief: "its map is refused"). Expected `n` = 7, ids 109–115 in the finishing order (hornbill, bustard, trogon, bee-eater, malkoha, then Green Peafowl, woodpecker). AS1 = hornbill, bustard, Green Peafowl, so the brief's "four birds per set" holds for AS2 only: say so in the dealer record and Summary. The brief's "introduced rows" note becomes moot.
+- What would unblock it: real range polygons (BirdLife's spatial data, on request under its data terms: Danby's call), or a world-page tracer mode with its own accuracy run (a later tracer mission). Summary and `birds-candidates.md` only; no handoff item (brief: items are for Danby's own steps).
+
+**F2 · High · Asia asks Range questions; SA's anchor-only `--sim-range` would preview the wrong decks.**
+- Asia has 5 regions (`regions.ts:20-24`); `questionGroups` keeps a place's own regions (`animalBoard.ts:99`), so Asia decks deal Range (`sets-before.txt`: `region:east-asia` or `southeast-asia` in 11 of 16 decks). That's unlike SA, which has one region and no Range question.
+- `--sim-range` gives a rangeless bird its anchor as its countries (SA S4). An Asia anchor yields one region, but these birds span one to three: from the maps, bustard and malkoha are `south-asia` only; trogon, bee-eater, hornbill and woodpecker are `south-asia`, `southeast-asia` and probably `east-asia`; Green Peafowl is `southeast-asia` and `east-asia`. An anchor-only preview deals decks the real ranges won't.
+- Fix, no tool change: `--anchor <sis>=<CODE>,<CODE>…` already takes a list (SA S4, check SR3). P units pass the trace's above-line codes from `overlap-game-<sis>.txt` (T units run first), less planned `notPresent` codes, recorded in the bird file. Those give the regions `ranges` will give. Still `PREVIEW`; W12's real-range run is the verdict.
+
+**F3 · High · Bird seeds fill all-bird sets, and thin records cap them. Signs can't rescue a deck.**
+- `pickSuspectSet` sorts by family-tree closeness first (`animalBoard.ts:216-218`; class counts), so a bird seed takes every bird it can tell apart before any other animal. Asia goes from 1 bird to 8 (7 + 93), from 0 all-bird sets of 16 to several.
+- A question needs every suspect's record (`animalBoard.ts:103`), and a deck needs 4 splits. Signs never enter a deck (`questionMatch.ts:18-24`), so a bird with no set or deck gets a sourced trait or is left out (last finished first).
+- 93 Papuan Hornbill records only feathers, eggs, small, mixed and pairs (OC S10). Every set holding it (all Great Hornbill sets: Bucerotidae, closeness 3) asks only size, diet, social, habitat, system and region. GH and 93 part on region (93 is `southeast-asia` only, through IDN) and on size if GH's is sourced.
+- AS2 look-alike risk: trogon and bee-eater share regions, diet (insects) and forest, may share a size, and both have ADW stubs.
+- Sourcing priority for P units: first the records every Asia suspect is asked on (diet, young, top-level habitats, system, size by S11), then social, activity, trees and lifespan. For the trogon and bee-eater, the records where they differ. The F2 preview in each P unit shows a failing set before W11.
+
+**F4 · Medium-High · `ranges` will give PAK to the Indian Pangolin (59); no other older animal is expected to change.**
+- PAK has one holder today: 59 overlaps it by 148,016 km², over its 5,000 km² line (read-only query). It drops out by the two-animal rule (`content.ts:71-73`).
+- The malkoha's fill covers Pakistani Punjab, so PAK gets a second holder: 59 and the malkoha gain it, and so does the bustard if its Thar fill passes the line.
+- 59 stays `south-asia`, so only its country clue changes. W11 reads 59's Country Occurrence for Pakistan (`notPresent` if unlisted; `SHAPEFILE_BEST_PRACTICES.md` step 4).
+- Other single-holder codes: IRN (cheetah; no bird reaches Iran); older PHL, SGP, HKG overlaps all under their lines. So the woodpecker's Palawan PHL is "traced, single holder" (dropped). SGP stays under the 5,000 km² line for every range this size.
+- Expected diff: the new profiles + 59. Anything else gets read against its assessment.
+
+**F5 · Medium · Tracer risk by map.** All are 2208 wide, known layouts: 3408 (hornbill, bustard, Green Peafowl), 3360 (the rest). Legend classes are all known. km/px is read approximately from the thumbnails' scale bars.
+
+| Map | km/px | Risk | Why |
+|---|---|---|---|
+| Indian Peafowl | ~20 | refuses | F1 |
+| Great Hornbill | ≈2.2 | low | Western Ghats strip, Himalayan foothills, mainland SE Asia, Sumatra (IDN); coasts throughout |
+| Great Indian Bustard | ≈1.3 | medium-low | Hatched `Possibly Extinct` (#A61919, not kept) covers much of the frame and hides inland borders: the macaw and Plains-wanderer case (a low inlier fraction is read on the overlay, never refused by hand). Correction to the brief: the resident fill is several large blocks (Thar, Kutch, the Deccan), not small patches; Gujarat and Konkan coasts in frame. A PAK edge is possible (country rule; a `possibly extinct` row keeps its own status) |
+| Green Peafowl | ≈2.1 | medium-low | Hatched block over Thailand, Laos and the Malay Peninsula. Resident fill: Myanmar–Yunnan, which runs into western and northern Thailand (crop viewed, so THA, the anchor, should pass); Cambodia–southern Vietnam; Java (IDN), not Sumatra. NE India or Bangladesh edge specks take their rows' status |
+| Red-headed Trogon | ≈2.5 | medium | Second class `Extant (non-breeding)` #E8BD61: the Shoebill's pale tint. It's a strip ~20–50 px wide on the Chittagong–Arakan edge and near Guwahati, wider than the ≤ 4 px C9 limit, so `classify.ts`'s inside rule should keep it non-breeding: read the overlay. BGD by the country rule (non-breeding = not listed) |
+| Blue-bearded Bee-eater | ≈2.2 | low | Peninsular and NE India, mainland SE Asia, Hainan (CHN) |
+| Sirkeer Malkoha | ≈1.8 | low | India, Pakistan, Nepal, SE Sri Lanka; BGD edge |
+| Great Slaty Woodpecker | ≈2.5 | low-medium | Continent scale (the crane placed at 2.35). Borneo has pale interior holes: read them as real gaps, not lettering. Palawan (PHL), Java; a possible SGP speck |
+
+- Every fill lies west of Lydekker's Line: Java, Sumatra and Kalimantan are `IDN` (Asia), backed by an "Indonesia" row or a western subnational row (`CONTENT_SOURCES.md:27`). No IDP, and nothing reaches Africa, Europe or Oceania. So the AF, NA, SA and OC bot rows must equal the Baseline; each bird's `overlap-game` continents confirm it.
+- Park and place lettering may read as specks, as in SA (S7, S8). The country rule handles them: `notPresent` `uncertain` for an unlisted country.
+
+**F6 · Medium · `size`: band edges and sexed masses.**
+- Tier 1–2 only, never AVONET. ADW has full accounts for the hornbill and the Indian Peafowl (out) only; stubs for the other six (list CSV).
+- The trogon and bee-eater may sit near the 100 g tiny/small edge: in the 90–110 g zone a second tier 1–2 source must agree, or `size` is left out.
+- The Green Peafowl's sexes differ in band (female small, male medium). If the source gives only sexed masses on both sides of the 2 kg edge, there is no "typical adult mass": leave `size` out and record it under Decisions (the brief's "leave a trait out rather than guess"). The Kori and Southern Ground-hornbill precedents had both sexes in one band.
+- Effect: Asia decks deal size only in mammal sets today (`sets-before.txt`). Report bands with `sets.sh bands asia 109`.
+
+**F7 · Medium · Signs: none to add. Every likely one exists.**
+- Name probe: Green Peafowl barred from `algae_fur` and `bright_green`, trogon from `red_orange`, the others none. None of the barred signs is held, so names cause no false "no" (unlike Africa's "ground" or SA's "mountain"). "beard" and "Indian" bar nothing.
+- Exists and fits (each carried only on a tier 1–2 quote):
+  - `casque` (hornbill): no profile carries it, and 93 holds it but doesn't carry it (OC S10). A witness note needs 2 carriers, so GH's casque shows on its field guide but is never dealt as a note.
+  - `breast_band`: no carrier yet. The bustard's male black band and the trogon's white band would make it dealable in all-bird sets.
+  - Others: `feather_crest` (GP), `bare_face` (GP's facial skin, the trogon's eye skin), `throat_patch` (the bee-eater's blue "beard"), `white_tail_tip` (hornbill, malkoha), `fruit_eater` and `seed_spreader` (hornbill), `often_in_trees`, `loud_calls` (needs a "carries far" quote), `tap_forager` (only with a "listens for hollow spots" quote).
+- Not available: `long_tail` isn't for birds (`CONTENT_SOURCES.md` Birds). The peacock train has no sign and gets none: the brief allows a sign only to split a set, and signs never split sets (F3).
+- `feeds_on_ground` (bustard, GP and malkoha likely hold it): GP's Anywhere set takes Galliformes first (80 Phasianidae; 82, 96, the cracids), and 96 Malleefowl holds it without carrying it. GP's own note then shows 96 not fitting, and GP drops the sign: the macaw and Salvin's precedent. Any Asia bird whose own note shows another holder not fitting drops it the same way.
+- `egg_guarding` (e.g. the hornbill's sealed female) is held, never carried.
+- No floating nests (cavities, bank burrows, ground scrapes, a bush nest): no `universal-except` entry unless a quote says otherwise.
+
+**F8 · Medium · Audit every older bird the new birds' sets deal.**
+- Older birds' held lists were written for their own missions' signs, before anyone carried `breast_band` or `casque`.
+- Relatives dealt with the new birds: 93 in Asia; on Anywhere, Bucerotidae with GH, Picidae (88) and Piciformes (85, 103) with the woodpecker, and Galliformes (80–82, 96, 106, 108) with GP.
+- Fix: `--audit` every older Aves id (79–108). The tool bounds it to dealt notes in sets holding a new bird (SA S4). W13 reads each pair against that bird's file. A sourced hold joins `held-not-carried.json`, and on a new bird's own note the gate drops the sign.
+
+**F9 · Medium · Asia can be rehearsed now; three round-1 hazards are known.**
+- Asia is already a pool (18 ≥ 12), and no kept report is an Asia round.
+- Initials (`EvidenceGrid.tsx:60`, the check at `e2e.mjs:839`):
+  - older unmeasured 4-letter names: **YGST** (18) and **GSNM** (34; its M and N are wide, like DWGM and NHNW, which fail);
+  - new: **BBBE** (bee-eater); every other new name has ≤ 3 letters.
+- **47 Ili Pika has `photo: null`**: the field guide's `flip.peeks` check (`e2e.mjs:1121,1146`) is a pre-existing test-script gap beside it (SA Gemini SC3).
+- Display ambiguities for the Summary: Green Peafowl and Giant Panda (60) are both "GP"; Ili Pika and Indian Pangolin are already both "IP".
+- Fix, E0:
+  - One `E2E_PLACE=continent:asia` run on pre-birds dev, keeping `report.json` and the log only. Its seed is the first from `seeds.ts asia 109 2000 --want-round1 34` whose round 1 lacks 18 and 47 and meets C144, passed back positionally for all 4 rounds (SW1).
+  - It gives Asia's "before" for every check: a failure there is pre-existing by the brief's definition. It also measures GSNM and the Asia Range headers (`South­east Asia`, `South Asia`, `East Asia`) at every viewport, and re-confirms the thresholds.
+  - `SKIP` (round 1 only) = 18 (unmeasured), 47 (test-script gap), the bee-eater's id (unmeasured), plus 34 if E0 fails it. Each is reported "not measured" or "pre-existing", never as met.
+
+**F10 · Low-Medium · Tools: repoint only, no new flags.** (The Baseline repointed paths; `dealer-check.ts`, `seeds.ts`, `sets.ts`, `live-files.sh`, `snapshot.sh` and `restore.sh` are generic.)
+- `final-verify.sh` (no other line changes):
+  - `:10` `SKIP` (F9);
+  - `:34` `/tmp/ccbsa-` → `/tmp/ccbas-`;
+  - `:48` → `dealer-check.ts asia 109 --universal $U --audit 79,…,108`;
+  - `:50` `africa 101` → `africa 109`;
+  - `:51` → `seeds-as`, `seeds.ts asia 109 2000 --skip-round1 $SKIP`;
+  - `:52` → `bands asia 109`;
+  - keep `:11` `OC=oceania` (it only completes `:45`'s five-place list) and `:49` `replay africa 7`.
+- `ts.sh:9`: `/tmp/ccbsa-` → `/tmp/ccbas-`.
+- `region-cols.ts` is used only if E0 finds a clipped Range header.
+- `U` is unchanged (`signs.ts` is unchanged since SA's sweep).
+- No retrace this mission, so SA's T0 machinery is gone: Release 2.2 reloads no old trace. The snapshot, restore and hash keep `range_traced` (proven in SA's release). Dev's staged Asia rows have no species rows, so they're invisible and harmless in the snapshot.
+
+**F11 · Low · Handoff.**
+- H41 (SA's live steps, 30 files) is `waiting on you`, with only the template's prompt under its reply. The new item (H42, unless more are filed first) supersedes it at Release 4, after re-reading it in the same edit.
+- **If H41 is `done` mid-mission:** pick it up. Its inputs check compares its 30 ids live vs dev; these should be equal, since this mission retraces nothing. Staged Asia ids are expected dev-only, and nothing is loaded on dev to match. `L` becomes 108.
+- The new item's load lines:
+  - H41 superseded: NA and Africa's 14 print `replaced 1` (live's woodpecker 2017 → 2026); OC and SA's 16, and the Asia `n`, print `replaced 0`.
+  - H41 picked up: all 30 print `replaced 1`; the Asia `n` print `replaced 0`.
+- Live afterwards: `species` 108 + n, `clue_match_ranges` 108 + n, `range_traced` 30 + n ids. Carry H41's notes: the SA seed-93 and OC seed-199 play steps, the "Australia & NZ" header, and that the woodpecker's 2017 range-credit entry can be removed.
+
+**F12 · Low · Sources.**
+- ADW: full for GH only (among the shipped birds). All About Birds: none.
+- Assessments by route 4 (Save Page Now on `/pdf`), then the Crossref and DataCite newest-assessment check (AF's rule if a newer one exists). BirdLife copies only by the same-assessment test.
+- Open Asian routes to try in W0, **not checked reachable here** (cited as `literature` with DOI or archive link, like SA's SORA, BHL and BioStor papers):
+  - *Forktail* (Oriental Bird Club PDFs), *Indian BIRDS*, *Journal of the Bombay Natural History Society* (BHL scans), *Raffles Bulletin of Zoology*;
+  - Baker's *Fauna of British India: Birds* on BHL or archive.org (plumage, nest, clutch; cited as SA cited Ogilvie-Grant 1893);
+  - the Hornbill Specialist Group page (`ngo`, as for 93);
+  - India's MoEFCC or Wildlife Institute of India bustard documents (`government`).
+- Never Birds of the World or eBird pages. Wikipedia only through its online cited source.
+
+**Checked and fine:**
+- `main` is healthy (Baseline: all pass, = SA final).
+- Every order and family (Galliformes/Phasianidae, Bucerotiformes/Bucerotidae, Otidiformes/Otididae, Trogoniformes/Trogonidae, Coraciiformes/Meropidae, Cuculiformes/Cuculidae, Piciformes/Picidae) is in `speciesInfo.ts` and `glossary.ts`: no names step.
+- Anchors: MMR (6 older holders), IND (5), THA (6), VNM (4), KHM (2). Every anchor already has ≥ 2 holders.
+- Seed 7 still plays Africa: the globe's Africa place lists 35, Asia ~27 after (`e2e.mjs:466-469`). Its replay and prediction should stay `7 90 55 29`, since Africa's pool is unchanged.
+
+### Target design
+
+**Boundaries and data flow:** as SA, minus T0.
+- Content: profiles 109+, profile 59's `range` (+ `notPresent` if needed), `citations.json`.
+- Dev data: trace loads, one `ranges` run, the post-merge loads and build.
+- Docs.
+- Mission tools in `$A/tools/`, never committed.
+- No repo code change is planned. A tracer or pipeline fix comes only by the brief's rule (tests first; every earlier map re-run), as an inserted unit. No sign (F7).
+- Flow: PNG → trace → dev load → `overlap-game` (countries, continents, globe keys) + Country Occurrence → profile (dealer preview with the trace's codes, F2) → `ranges` → dealer check with audit, gate, bot, sets, globe expectation → PR → deployed `D` → dev: snapshot, generated loads, build → handoff.
+
+**Carried from SA unchanged:**
+- the country rule (H29: any overlap; unlisted → `notPresent` `uncertain`);
+- the anchor rule (the named anchor present after `ranges` and `notPresent`, else leave the bird out);
+- the source order;
+- `size` by S11, never AVONET;
+- `U` and `egg_guarding` never carried;
+- held-not-carried and except files, and the gate (H34 = a: a new mystery's own false "no" drops the sign; every other entry ships, listed with shares per place);
+- leave-out mechanics (renumber from 109, delete the bird's dev rows in one guarded transaction, re-run `ranges` if it ran);
+- the tracer-bug unit;
+- every dev write off-peak (not 03:00–04:00 UTC) after the CI guard;
+- the release in place in the worktree (`CC_WT` unset).
+
+**Units**, in order: 20, plus Steps, the code review and its fixes, and 1–2 release sessions (≈ 25 sessions).
+
+| Unit | What | Size |
+|---|---|---|
+| W0a | `git fetch origin --prune` first (if `main` has moved past `04284109`, re-read the findings its diff touches). AS1 assessments (hornbill, bustard, Green Peafowl): route 4, Crossref + DataCite, SA's full record (citation, category, year, trend, elevation, habitats, the full Country Occurrence table with subnational Indonesia rows and the anchor's row first, order and family), the BirdLife same-assessment result. Record `accessed` for the range citations (2026-12-07, the PNG download day, as SA S1) under Decisions. The Indian Peafowl's assessment isn't read: F1 decides it at T1. | 1 |
+| W0b | AS2 the same (trogon, bee-eater, malkoha, woodpecker), plus the F12 routes' reachability (one probe each; results in `$A/w0-routes.md`). | 1 |
+| W0c+E0 | Tools (F10); live read-only (92/14/92, or 108/30/108 if H41 ran). Then E0 (F9): the seed search, one Asia run on pre-birds dev (`report.json` + log), `$A/e0.md` (every Asia check with its detail; GSNM fits or not; headers; SW1 over 4 rounds), `SKIP`'s E0 part under Decisions, thresholds re-confirmed. | 1 |
+| T1–T4 | Two maps per unit, in the brief's order: T1 Indian Peafowl (`trace`, refusal recorded, F1) + Great Hornbill; T2 bustard + trogon; T3 bee-eater + malkoha; T4 Green Peafowl + woodpecker. Each as SA: sidecar, `trace`, overlay read (the trogon's non-breeding strip, the bustard's hatching and the woodpecker's Borneo holes, F5), load, `overlap.sql` + `overlap-game.sql`, country check, anchor, the codes for F2's preview, PAK above or under the line (F4). | 4 |
+| P1–P7 | Profiles, ids from 109 in the order finished. SA's profile unit, plus: F3's sourcing priority; F6's size rules; F7's signs and held lists; each preview `dealer-check asia 109 --universal $U --sim-range --anchor <sis>=<trace codes> --audit 79,…,108` (F2, F8), its FAILs and AUDIT pairs read now; the bee-eater's id into `SKIP` (F9). A preview FAIL is fixed by a sourced trait, else the bird is left out (the woodpecker, then GP, go first). | 7 |
+| W11 | `ranges` once, off-peak. Expected diff: the new profiles + 59 PAK (F4); anything else is read against its assessment. `notPresent` by the rule (59's Pakistan row included); anchors; `npm test` fully green; `preview` clean. | 1 |
+| W12 | SA's W12 with Asia in its place: `dealer-check asia 109 --universal $U --audit 79,…,108` (no `--sim-range`: `n PASS`, gate `mystery id ≥ 109: 0`, entries and shares on Asia and Anywhere, AUDIT pairs); `globe-expect.txt` for every shipped bird; bot (5 places + world), deals, sets and both checks, the seed-7 replay and prediction, Asia tiers (`--skip-round1 $SKIP`, final ids), size bands. Must show: AF, NA, SA, OC rows = Baseline (a change is investigated, F5); Asia (18 + n) of (18 + n) seeds with a set, all 18 older animals in one; Asia's all-bird count, birds per set, classes shared; whether the hornbills (93, GH) and AS2's look-alikes are dealt together. | 1 |
+| W13 | Content review (`architecture-reviewer`): ≥ 2 traits per bird against the extracts, ≥ 1 on its archive copy, every dealt note on the new birds, every AUDIT pair, every held entry, 59's PAK. A change re-runs W12. | 1 |
+| W14 | Docs (below). | 1 |
+| W15 | Release prep: `$A/h-draft.md` in H41's form (the generated file list, load lines for both H41 states, counts, H41's notes carried, placeholders), `$A/pr-body.md`, release tools read through, `test ! -e $A/snapshot`. | 1 |
+| W16 | Pre-PR: the Final Verification block (repointed `final-verify.sh final`). Seed 7 on dev = Baseline (dev's content and views are still `main`'s). | 1 |
+
+**Docs (W14):**
+- `CONTENT_SOURCES.md` Birds:
+  - Asia's route results (which open journals carried traits, BirdLife results);
+  - newly checked reusable signs (`breast_band`, `casque` carried for the first time);
+  - the sexed-mass `size` rule if F6 applied it;
+  - Asia's gate counts in the false-no paragraph.
+- `SHAPEFILE_BEST_PRACTICES.md` Bird-specific notes:
+  - Asia's km/px outcomes;
+  - **world-extent pages** (a bird with introduced populations far away gets a world map that the template refuses; not a bug, F1);
+  - the trogon's non-breeding strip outcome.
+- `birds-candidates.md`:
+  - Asia's Outcome in SA's form;
+  - `## Next` rewritten as the whole list's end state: 37 of 40 expected in the game, with the Sage Grouse, the Kori Bustard and the Indian Peafowl left out, each with what would unblock it.
+- `AGENTS.md` Birds line: "Asia (ids 109–<108+n>)". `CONTEXT.md` only for a new term.
+
+**Release** (SA's procedure 0–4; `n` = shipped Asia birds, `S` = 108 + n). Changes:
+- **0:** re-read the handoff file and live read-only, `L` = 92 or 108 (F11).
+- **1:** smoke: live pool still `L`; the site says `<S>` real animals and `<30 + n>` birds.
+- **2.2:** CI guard, then `snapshot.sh` (7 lines, `species 108`). No old-trace reload.
+- **2.3:** `restore verified`.
+- **2.5:** the generated loop (`live-files.sh D`, 30 + n files, each `replaced 1` on dev), then build and refresh back to back.
+- **2.6:** `Pool: <S> playable of <S> species, …`, 0 errors, 0 warnings.
+- **2.7:** each shipped bird's `clue_match_places` keys = `globe-expect.txt`; game continents recorded beside them; a globe-vs-game difference is a note, never a failure.
+- **2.8:** seed 7 strict; replay and prediction = W12's.
+- **2.9, Asia round:** `seeds.ts asia 109 2000 --skip-round1 $SKIP`, tier b then tier a, with OC's counts, skips and budget.
+  - Pre-existing = failing the same way in E0, or (for a check E0 never reached) failing on the pre-birds commit by OC's label-probe method.
+  - A `flip.peeks` failure beside 47, or an initials failure on a `SKIP` name, is a test-script gap or a pre-existing fault: skip that seed (standing answer).
+  - No seed counts → "not run", build kept (brief).
+- **3:** a real failure: CI guard, `restore.sh` → `restore verified`, then an item that also pauses H41 or any earlier live-steps item, and `MISSION_BLOCKED`.
+- **4:** the item from `h-draft.md`, containing:
+  - the 30 + n files with their load lines for H41's state and km² for the new ones; build; both refreshes in one `-1` transaction; the exact check line;
+  - the Asia seed and the birds it deals (or "not run");
+  - gate counts and shares; display faults (BBBE, YGST, GSNM unless measured; GP twice); Globe vs game;
+  - the Indian Peafowl left out;
+  - H41's notes if superseded.
+
+  H41 is superseded in the same edit. "After your reply": the inputs check over all 30 + n ids, then live `species` S, `clue_match_ranges` S, `range_traced` 30 + n.
+
+**Artifacts** (`$A`), as SA:
+- per bird: `birds/<sis>-<slug>.md` (sources, quotes, country table, held list, F2 codes), `-preview.txt`, `-dealer.txt`; `legend-`, `trace-`, `load-`, `overlap-`, `overlap-game-<sis>.txt`; the peafowl's refusal copied as `refused-22679435.txt`;
+- `e0.md`, `e0-<s>-report.json`, `e0-e2e-<s>.txt`;
+- `ranges-run.txt`, `ranges-diff.patch`, `globe-expect.txt`;
+- `balance-`, `deals-`, `sets-`, `dealer-check-`, `seed7-`, `seeds-as-`, `sizeband-<P>.txt`;
+- `e2e-final/` (the named artifact);
+- release: `release-state.txt`, `postmerge-*`, `e2e-postmerge/`, `snapshot/`.
+
+**Disk** (1.8 GB free, 97%):
+- At most two E2E folders with screenshots in `$A` (`e2e-baseline/` until `e2e-final/` exists, then the latest intermediate run).
+- E0, failed, diagnostic and `P=rel` runs keep `report.json` only; delete `e2e-artifacts/<run>/` after copying, `.next/` after each build, and raw page captures once extracted.
+- `df -h /` ≥ 1 GB before each E2E and build; if lower, delete this mission's own older artifacts first.
+- Never touch other missions' folders or worktrees.
+
+**Decision rules, applied:**
+- **Bird left out:** the Indian Peafowl (F1; refusal stands; no spare). Any other only for the brief's reasons, in the leave-out order (the woodpecker, then GP), with every count dropping (S, 30 + n).
+- **Signs:** none added (F7).
+- **Earlier Summaries' asks:**
+  - SA's and OC's recommendation (treat birds as holding the class-wide signs in the witness check) is a game rule, Out of Scope: not adopted; universal entries ship under H34 = a (record under Decisions).
+  - The dealer stays as is; Asia's all-bird count goes to Danby as evidence, with the five-continent table in the Summary.
+
+### Open risks
+
+1. AS2's look-alikes have thin records, so sets don't deal → sourced trait or leave-out (F3). Mitigation: F2's real-region previews from P1 on.
+2. The trogon's non-breeding strip is painted resident → visible on the overlay. A bug this map exposes may be fixed by the tracer-bug unit (tests first, every earlier map re-traced identically); otherwise the bird is left out.
+3. The bustard's or GP's hatching drives the inlier fraction low → read on the overlay; a refusal stands, and AS1 drops to two.
+4. GP's anchor THA fails the line → GP is left out (anchor rule; no substitute unattended).
+5. Thin sources (six ADW stubs) → few traits; F12's journals; a bird too thin to deal is left out.
+6. An assessment is superseded → AF's rule and a non-blocking map item; no wait.
+7. H41 answered mid-mission → picked up (F11); load lines follow its state.
+8. No Asia seed counts within the budget → build kept, round "not run" (brief).
+9. Disk pressure → retention above; heavy jobs one at a time.
+
+### Rejected alternatives
+
+- **Add a world-extent layout to trace the Indian Peafowl:** the map then fails georef's antimeridian and pole guards, and ~20 km/px is outside the frozen accuracy envelope.
+- **Crop or mask the peafowl's PNG to India:** a hand edit (brief: never edited to pass).
+- **Replace the peafowl with another bird:** no spares, no birds off the list (brief).
+- **Anchor-only `--sim-range` as in SA:** wrong regions in Asia (F2); the trace's codes cost nothing.
+- **A `train` or other new sign:** signs never split a set, the brief's only reason (F7).
+- **Carry `casque` on 93, or fill 93's missing records:** older content, Out of Scope.
+- **Audit only some older birds:** the audit is bounded by dealt notes anyway, and new carried signs (`breast_band`, `casque`) reach every older bird's set (F8).
+- **A second E0 run to measure YGST:** extra disk and time for a display fault that answer c covers; 18 stays in `SKIP`, reported "not measured".
+- **Skip E0:** Asia has never been played by a bird mission; meeting its pre-existing faults at release cost OC a probe and a session.
+- **A pre-merge rehearsal build:** CI plays dev; `seeds.ts` predicts deals offline (as SA).
+- **Free disk by deleting finished missions' worktrees:** not this mission's to touch.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -166,5 +414,6 @@ State (read-only queries):
 ## Log
 
 - 2026-12-08 21:20 UTC · Baseline: SA tools copied/repointed to `$A`; typecheck, lint, unit (339+1 todo), bot (5 places + world), deals, sets, bands, E2E seed 7 (1358/1358) all exit 0 and = SA final; dev = main (108), live 92 (H41 waiting).
+- 2026-12-08 22:35 UTC · Architecture: `architect` wrote 12 findings + 20 work units (SA design reused; Asia deltas). Indian Peafowl map is a world map, `trace legend` refuses it (`unknown layout: frame left edge`, re-run by lead, PNG looked at): planned 7 birds, ids 109–115. Plan-only change, no checks needed.
 
 ## Summary
