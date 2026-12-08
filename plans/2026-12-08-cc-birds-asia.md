@@ -660,7 +660,7 @@ SHOULD-CONSIDER:
   - A refusal, a visibly wrong overlay, or a `notPresent` that would remove every country leaves the bird out.
 - **Verify:** the legend, report, overlay, load and both overlap paths are in the bird file; base checks; `npm test` if `VOCABULARY` changed.
 
-- [ ] S4 · **T1 · Indian Peafowl (its refusal recorded), Great Hornbill** (F1, F5).
+- [x] S4 · **T1 · Indian Peafowl (its refusal recorded), Great Hornbill** (F1, F5).
   - **Indian Peafowl:**
     - `legend` refuses (`unknown layout: frame left edge`), so read the sidecar off a crop: two rows, `Extant (resident)` and `Extant & Introduced (resident)`, each with its swatch colour; the page's citation line; `scaleBarKm` 2000.
     - Then run `trace` under the guard (PR1). Expect it to refuse in `checkTemplate`, before any colour is compared, and write `<base>.refused.txt` (`reason=unknown layout: frame left edge`). Copy that file to `$A/refused-22679435.txt`. No load.
@@ -1158,6 +1158,8 @@ Written before any code (owner's rule).
 - **S3 · Tools repointed** (F10 list; `s3-tools-checks.txt`): FV1, TS1 pass; `U` unchanged (`signs.ts` diff since d8d13f82 empty). `final-verify.sh` computes `AUDN` = 79..highest profile id. **FV2's exit-0 form can't hold before S8**: `dealer-check.ts asia 109` throws `no bird with id >= 109` (`:149`) before reading `--audit`; proxy with first id 93 validated all 30 audit ids as Aves. FV2 re-run as written at S8 and S16.
 - **S3 · E0 seed 1** (first of 364 kept, round 1 [25,34,38,40,60] = a `southeast-asia` deck, r3 an `east-asia` deck): 1344/1345, the one failure GSNM's initials at 320 px (pre-existing). Headers fit everywhere; SW1 4/4. **`SKIP` = 18,47,34** (+ the bee-eater at S11), in `final-verify.sh:10`.
 - **S3 · C144 5 → 6** (E0's Giant Panda sheet put 5 chips on one 144 px page): taken, `paging-thresholds.txt` replaced (old beside it). No candidate seed flips. OC's and SA's baselines now sit at `e2e-baseline-report.json`, so the listed `e2e-baseline/report.json` paths were skipped as missing (same reports, other path).
+- **S4 · Indian Peafowl left out: map refused** (`unknown layout: frame left edge`; world page, ≈ 19.8 km/px). Sidecar written first (PR1), `trace` refused in `checkTemplate`, `.refused.txt` kept (`$A/refused-22679435.txt`). Unblock: BirdLife spatial data on request (Danby's call) or a world-page tracer mode with its own accuracy run. No handoff item. AS1 ships three birds.
+- **S4 · Great Hornbill placed** (2.185 km/px, inliers 0.571, no rival), loaded on dev. 11 codes pass, all listed resident; anchor MMR passes; BTN listed but under the line (page draws no fill there; label specks only); no PAK. ~35 label/relief specks recorded as artefacts, none decides a code.
 
 ## Log
 
@@ -1172,5 +1174,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:30 UTC · S1: AS1 assessments (hornbill, bustard, Green Peafowl) read by route 4, all latest (Crossref + DataCite), BirdLife PASS ×3; 3 bird files + iucn/birdlife extracts in `$A/birds/`; probes already saved (diff = same). No item filed. typecheck, lint exit 0.
 - 2026-12-08 23:38 UTC · S2: AS2 assessments (trogon, bee-eater, malkoha, woodpecker) read by route 4, all latest; BirdLife PASS woodpecker only; `breeding` rows counted resident (trogon BGD listed, S5 text fixed); route probes in `$A/w0-routes.md`. typecheck, lint exit 0.
 - 2026-12-08 23:53 UTC · S3: tools repointed (FV1, TS1 pass; FV2 proxied pre-birds), live 92/14/92; E0 Asia seed 1 on pre-birds dev 1344/1345 (only GSNM at 320 px), SW1 4/4, headers fit; SKIP=18,47,34; C144 5→6 taken (`e0.md`). typecheck, lint exit 0.
+- 2026-12-08 23:58 UTC · S4: Indian Peafowl sidecar + `trace` → refused (frame left edge), left out; Great Hornbill traced (2.93M km², 39 parts, overlay right, BHUTAN label specks only), loaded on dev, 11 codes keep, BTN under line, anchor MMR passes. typecheck, lint exit 0.
 
 ## Summary
