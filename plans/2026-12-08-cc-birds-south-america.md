@@ -748,7 +748,7 @@ Declined:
   - Any trait, sign, held or except change re-runs S20's runs into `$A/s21-*.txt`, with S20's must-shows and handling.
   - **Verify:** base checks; `npm test` green; preview clean.
 
-- [ ] S22 · **W14 · Docs.**
+- [x] S22 · **W14 · Docs.**
   - **`docs/CONTENT_SOURCES.md`**, Birds:
     - the name bars ("rock", "mountain") and `high_mountains`'s false "no"s;
     - the newly checked reusable signs;
@@ -1110,6 +1110,7 @@ Written before the code (owner's rule).
 - **S21 · No profile cites `birdlife` after all:** the screamer's 7 Identification/Voice clues are in its assessment capture, so they cite `iucn`; `sources.birdlife` and its citations.json key removed. S22's docs must not say the screamer is the first `birdlife` profile.
 - **S21 · AUDIT: 34 pairs, 2 held (a), 14 correct "no" (b), 18 unsourced (c).** Held: 85 Keel-billed Toucan `face_markings` (ADW "bright yellow bib and cheeks") and 81 Great Curassow `face_markings` (females' barred head, as NA held the quail's male-only face). 85's landed on 101's and 104's own notes, so both drop `face_markings` (gate rule; held, "dropped by the gate"); `bare_face`, `throat_patch` stay. Listed false "no" 4 → 8, all on older mysteries (Anywhere 8/540 = 1.5 %: 81 on 80, 82; 101 on 80, 99), ship under H34 = a; gate ≥ 101 0. To S23.
 - **S21 · `loud_calls` evenness (review Note 4):** the screamer carries it on "one of the loudest birds in the world"; the macaw, cock-of-the-rock and coot were refused for lack of a "carries far" quote. Kept as is; S22 adds one doc line on what `loud_calls` needs.
+- **S22 · Docs: `CONTEXT.md` and `docs/CLUE_MATCH.md` unchanged** (no new term; CLUE_MATCH has no bird counts or continent lists now wrong). `high_mountains`'s false "no"s via the toucan: 0 dealt (S21 check); written as such. Great Curassow's `high_mountains` AUDIT pair is a true "no" (lowland, S21 (b)), not documented as a false "no".
 
 ## Log
 
@@ -1141,5 +1142,6 @@ Written before the code (owner's rule).
 - 2026-12-08 17:35 UTC: S19. `content -- ranges` on dev (CI guard clear, 1 m 58 s): diff = 101–108 + Darwin's Frog gains CHL (coot 2nd holder; IUCN lists Chile, kept); 88 unchanged (SWZ under line). All 8 anchors present (`ranges-run.txt`, bird files). test fully green (339 pass, 0 fail, 1 todo); preview no PROBLEM, no cite warn; typecheck, lint exit 0.
 - 2026-12-08 17:55 UTC: S20. Dealer check: birds 8 PASS of 8, gate ≥ 101 0, no SIMULATED/PREVIEW, listed 4 (Anywhere 1.1 %), universal 14 (SA 5.4 %), 34 AUDIT pairs for S21. Globe keys (`globe-expect.txt`) = game continents for 101–108 and 88. Bot: Asia/NA/OC = before, Africa = T0 after; SA (26, 18 sets) careful 99 % / ★★★ 82 %, expert 87 %, reader 57 % (was 100/92, 92, 64); world (108) careful 98/80. Deals 81/81 (SA 12 → 18 sets), fingerprint 13f105b9 → cdeaa8d0; world 72/72, 070e4bd9 → 44cfaafb. Sets check PASS both; SA 26/26 with a set, all-bird 7 of 18, birds mixed with frogs/toad (#1, #2) and frogs + armadillo (#11); cracids 81+108, 106+108 together, 81+106 not on SA; toucans 85+103 never; cotingas 102+107 together. Seed 7 `7 90 55 29`. SA tiers b 727, a 983 (SKIP 102,103). Size bands 17 (tiny 2, small 1, medium 6, large 7, none 1; 0.648) → 26 (tiny 3, small 3, medium 6, large 7, none 7; 0.715). typecheck, lint exit 0.
 - 2026-12-08 18:07 UTC: S21. Content review (Fable): 14 mismatches fixed (8 wordings, 2 citations, screamer `birdlife` → `iucn`, 3 record quotes); AUDIT 2 held (85, 81 `face_markings`) → 101, 104 drop `face_markings` by the gate. Re-runs `s21-*`: dealer 8 PASS, gate ≥ 101 0, listed 8 (Anywhere 1.5 %), universal 14; bot only SA/world ±1; deals, sets, seed 7, bands = S20. typecheck, lint, test (339/0/1 todo), preview clean.
+- 2026-12-08 18:25 UTC: S22. Docs: CONTENT_SOURCES Birds (rock/mountain name bars + toucan's held `high_mountains`, newly checked signs `white_tail_tip`/`shallow_wetlands`/`high_mountains`, `loud_calls` needs "carries far", `eggs_on_land` exception widened, SA route results + routes paragraph, SA false-no counts + audit); SHAPEFILE (SA km/px, park-lettering limit, retracing a shipped bird on a newer map); birds-candidates (SA Outcome, woodpecker 2026 line + row 88); AGENTS.md Birds line 101–108. rg checks pass; diff docs only; typecheck, lint exit 0.
 
 ## Summary

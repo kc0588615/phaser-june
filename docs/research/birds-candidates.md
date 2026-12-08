@@ -70,13 +70,13 @@ Splits (dealer check, continent round):
 
 #### Outcome (mission `cc-birds-africa`, 2026-12-07)
 
-Each set took its alternate as a fourth bird (owner, 2026-12-06). 7 of the 8 are in the game, ids 86–92 in this order; every anchor holds. The Ground Woodpecker's PNG and profile are on its 2017 assessment, linked above: a 2026 assessment (`A288369197`, 2026-2, NT) superseded it on 2026-12-04, and its map is awaited (H33). Items the 2017 text lacks cite the 2026 page.
+Each set took its alternate as a fourth bird (owner, 2026-12-06). 7 of the 8 are in the game, ids 86–92 in this order; every anchor holds. The Ground Woodpecker shipped on its 2017 assessment's map, linked above. A 2026 assessment (`A288369197`, 2026-2, NT) superseded it on 2026-12-04; mission `cc-birds-south-america` retraced it on the 2026 map (H33): 589,031 km² in one part (2017: 769,486 km²), countries unchanged, `elevation` 0–2,100 m added, and profile 88's `redList` and range credit moved to 2026. Africa's decks and balance are unchanged.
 
 | Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
 |---|---|---|---|---|
 | 86 | Grey Crowned Crane | yes | AGO, BDI, BWA, COD, KEN, MOZ, MWI, NAM, RWA, TZA, UGA, ZAF, ZMB, ZWE | ETH 5,810 km² (border patches), GAB 537, MDG 135, CMR 76 (label specks), SWZ 25 (vagrant row) → `notPresent` uncertain |
 | 87 | Southern Ground-hornbill | yes | AGO, BDI, BWA, COD, KEN, MOZ, MWI, NAM, RWA, SWZ, TZA, ZAF, ZMB, ZWE | none |
-| 88 | Ground Woodpecker | yes (2017 map) | LSO, ZAF | none (SWZ traced, 3,580 km², under the line) |
+| 88 | Ground Woodpecker | yes (2026 map since `cc-birds-south-america`; 2017 before) | LSO, ZAF | none (SWZ traced, 3,669 km² on the 2026 map, under the line) |
 | 89 | Southern Yellow-billed Hornbill | yes | AGO, BWA, MOZ, NAM, SWZ, ZAF, ZMB, ZWE | none |
 | 90 | Cuckoo Roller | yes | MDG | none (COM traced, 1,421 km², under the line; Mayotte's FRA covered by its row) |
 | 91 | Shoebill | yes (after a tracer fix) | COD, RWA, SDS, TZA, UGA, ZMB | KEN 104,087 km², ETH 68,271 (vagrant row), BDI 9,690 → `notPresent` uncertain; CAF (drawn non-breeding) and SDN listed, not traced |
@@ -228,6 +228,36 @@ Splits (dealer check, continent round):
 - **Giant Coot**: dealt (with Dyeing Poison Dart Frog, Hyacinth Macaw, Andean Cock-of-the-rock, Salvin's Curassow): covering feathers yes, young few yes, habitat grassland no, habitat wetlands yes; witness notes: `territorial`.
 - **Salvin's Curassow**: dealt (with Floreana Giant Tortoise, Hyacinth Macaw, Andean Cock-of-the-rock, Giant Coot): covering feathers yes, system freshwater no, habitat grassland no, habitat wetlands no; witness notes: `fruit_eater`, `feeds_on_ground`, `feather_crest`.
 - **Andean Guan**: dealt (with Suriname Toad, Hyacinth Macaw, Andean Cock-of-the-rock, Northern Screamer): covering feathers yes, young one yes, habitat grassland no, habitat wetlands no; no witness note dealt.
+
+#### Outcome (mission `cc-birds-south-america`, 2026-12-08)
+
+Each set took its alternate as a fourth bird (owner, 2026-12-06). All 8 are in the game, ids 101–108 in this order; every anchor holds. Every PNG's assessment is the latest. South America now holds 26 animals (17 → 26: the 8 birds, and Darwin's Frog, below).
+
+| Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
+|---|---|---|---|---|
+| 101 | Hyacinth Macaw | yes | BOL, BRA | none (PRY traced and listed, 3,652 km², under the line) |
+| 102 | Andean Cock-of-the-rock | yes | BOL, COL, ECU, PER | BRA 5,872 km², CRI 62 (park-lettering specks) → `notPresent` `uncertain`; VEN listed, under the line |
+| 103 | Grey-breasted Mountain-toucan | yes | COL, ECU, PER | BRA 3,582 km², BOL 1,131, VEN 56 (park-lettering specks) → `notPresent` `uncertain` |
+| 104 | Northern Screamer | yes | COL, VEN | PAN 20 km² (Darién lettering) → `notPresent` `uncertain` |
+| 105 | Giant Coot | yes | ARG, BOL, CHL, PER | none |
+| 106 | Salvin's Curassow | yes | COL, ECU, PER | none |
+| 107 | Long-wattled Umbrellabird | yes | COL, ECU | none |
+| 108 | Andean Guan | yes | BOL, COL, ECU, PER, VEN | CRI 39 km² (a speck on the CRI–PAN border lines) → `notPresent` `uncertain`; ARG listed as origin uncertain, not traced |
+
+- **Park lettering:** the cock-of-the-rock's and the mountain-toucan's maps print national-park names east of the Andes in pale grey-green, which the tracer reads as faint fill (about 12,700–12,800 km² of specks each). The country rule handles the specks; a few dots show on their range maps. A tracer fix would re-trace every shipped map (`docs/SHAPEFILE_BEST_PRACTICES.md`, Bird-specific notes).
+- **Older animals:** Darwin's Frog gained Chile (its assessment lists it): the Giant Coot is Chile's second holder, so the two-animal rule keeps CHL for both. The frog had no country before, so it now plays South America and gains region and continent traits. No other older profile changed. All 17 older South America animals are in a set (1 to 5 sets each).
+- **No North America change:** the screamer's (20 km²) and the guan's (39 km²) Central America specks are under the line and off the globe; North America's rows are unchanged.
+- **Decks dealt** (dealer check on the real profiles, South America round; every bird PASS). South America holds 10 birds (with North America's Great Curassow and Keel-billed Toucan) among its 26 animals; **7 of its 18 sets are all birds** (Oceania 6 of 11, Africa 4 of 24, North America 3 of 12). Birds per set: 8 sets none (mammals and tortoises), 1 one, 2 two, 7 five. Birds mix only with amphibians (the frogs and the Suriname Toad, 3 sets) and, in one of those, the Giant Armadillo; no mammal- or tortoise-seeded set takes a bird. Its decks deal no Range question, so habitat, system, diet and young carry them.
+  - macaw, umbrellabird (with the Keel-billed Toucan, cock-of-the-rock, coot or Salvin's): deck diet mixed, system freshwater, habitat grassland, young few; notes `bare_face`, `fruit_eater`, `seed_spreader`, `feather_crest`, `often_in_trees`;
+  - cock-of-the-rock: Keel-billed Toucan, macaw, cock-of-the-rock, screamer, umbrellabird; the same deck; notes `feather_crest`, `fruit_eater`, `seed_spreader`;
+  - mountain-toucan: macaw, cock-of-the-rock, mountain-toucan, screamer, coot; deck system freshwater, system terrestrial, habitat forest, habitat grassland; notes `bare_face`, `fruit_eater`, `seed_spreader`;
+  - screamer, coot: Great Curassow, cock-of-the-rock, screamer, coot, guan; deck system freshwater, system terrestrial, habitat forest, young few; notes `feather_crest`, `high_mountains`;
+  - Salvin's: macaw, cock-of-the-rock, coot, Salvin's, guan; deck system freshwater, habitat forest, habitat grassland, young few; notes `feather_crest`, `fruit_eater`;
+  - guan (with the Great Curassow): Great Curassow, macaw, cock-of-the-rock, coot, guan; the same deck; notes `high_mountains`, `fruit_eater`.
+- **Relatives:** the cracids meet: the guan with the Great Curassow (2 sets) and with Salvin's (1); the two curassows only on Anywhere (with the Ocellated Turkey and the Malleefowl), parted by region. The guan parts from both on young (few against one). The cotingas (cock-of-the-rock, umbrellabird) share 2 sets. The toucans (Keel-billed, mountain-toucan) never share one.
+- **Size:** South America's band split rose from 0.648 to 0.715 (17 → 26 animals: tiny 2 → 3, small 1 → 3, no `size` 1 → 7). Only the macaw and the mountain-toucan have a tier 1–2 mass (ADW), so no South America bird deck deals the size question.
+- **Flightless swimmer:** the Giant Coot's adults are only "nearly" flightless, so `flightless` is withheld and `swimmer` held, not carried, until the owner decides on flightless swimmers; the game makes it fly when released.
+- **False "no"s** (`docs/CONTENT_SOURCES.md#birds`, signs; shipped under H34 = a): 0 listed on South America, 14 universal (the Keel-billed Toucan, the screamer and the coot in the frog sets, `toothless` and `eggs_on_land`), 5.4% of its rounds; 8 listed on Anywhere only (`feeds_on_ground` via the Malleefowl and Salvin's, `face_markings` via the Great Curassow and the macaw), 1.5% of Anywhere rounds; none on a new bird's own mystery. The macaw and Salvin's dropped `feeds_on_ground`, and the macaw and the screamer `face_markings`, since their own notes showed another bird as not fitting.
 
 ### Oceania
 
