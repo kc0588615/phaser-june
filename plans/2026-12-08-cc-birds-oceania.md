@@ -110,7 +110,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -143,6 +143,274 @@ State (read-only queries):
 
 ## Architecture
 
+Read on `5cc53a89`, 2026-12-08 ~05:00–07:00 UTC. Reuses `cc-birds-africa` (AF; plan read from `origin/agent/cc-birds-africa`) as far as it holds: its Architecture (F1–F11, Units W0a–W16), its Release procedure 0–4 as answered by H34, H36 and H37, and its Summary's "For the next bird missions" (NA's lessons come through it). Only what differs for Oceania is argued here. Checked by:
+- `npm run trace -- legend` on the 8 PNGs, and `sharp` crops of each frame, legend and scale bar (`/tmp/oc-arch-view/`);
+- read-only queries through `$A/dev.sh` (`phaser_june_dev`): Indonesia's Natural Earth parts against Lydekker's Line, and the island codes (Bougainville and New Britain PNG, Torres Strait and Tasmania AUS, Guadalcanal SLB);
+- offline probes on `main`'s profiles (`/tmp/oc-arch-probe/`): `witnessNameProblems` on synthetic copies of the 8 birds, and every dealt note that shows a bird as not fitting, per continent and Anywhere;
+- `sets.sh sets world`; the 320 px initials in every kept e2e report under `/srv/critter-ai/agent-state/missions/`;
+- the handoff file: H33 open; **H38 closed** (Danby ran the Africa loads on 2026-12-08, after the Baseline read live: live now has 92 species and 14 `range_traced` ids);
+- the copied tools (`dealer-check.ts`, `seeds.ts`, `ts.sh`, `snapshot.sh`, `restore.sh`).
+
+Nothing in the repo or on dev was written.
+
+### Findings (ranked by impact)
+
+**F1 · High · Oceania becomes a pool only with ≥ 5 shipped birds, so every Oceania check is new, not a comparison.**
+- Under `MIN_PLACE_ANIMALS = 12` (`src/clueGame/places.ts:36`):
+  - the game plays Anywhere (`useAnimalSession.ts:95-97`);
+  - the globe shows "Coming soon" (`PlaceCard.tsx:16`, `PlaceList.tsx:22`);
+  - the bot's `--deals` skips the place (`balance-044.ts:249`);
+  - `dealer-check` and `seeds.ts` throw (`dealer-check.ts:151`, `seeds.ts:50`).
+- The bot's rounds mode still deals Oceania (the Baseline's row: 7 animals, 5 sets). That is the bot's own deal, not what players get.
+- 7 + 8 = 15. With 5 or more birds shipped, Oceania opens with no code change: `clue_match_places` already has `continent:oceania`, `regions.ts` has `australia-nz` and `melanesia` (IDP is in `melanesia`), and `e2e.mjs:468-470` takes `E2E_PLACE`.
+- So "every older Oceania animal still in a set" is measured fresh: `sets`'s Oceania line must show 15/15 seeds with a set, the 7 older animals among them. Oceania's deals and sets have no game baseline; the "before" is the bot's 5-set row. The e2e Oceania round exists only after the post-merge build.
+- **Fewer than 5 shipped** (after leave-outs): Oceania stays Anywhere and the birds still ship (playing Anywhere, and Asia for the hornbill, F2). The Oceania round is recorded as "not run: Oceania < 12" in the live-steps item, the PR and the Summary. This is not a stop: the brief's no-seed rule covers it (MUST-decide d).
+
+**F2 · High · The hornbill reaches IDN, so Asia changes; the doc's overlap query can't tell IDP from IDN.**
+- Natural Earth has one IDN, and its continent is Asia. The game splits its parts at Lydekker's Line (> 133.2°E, or > 130°E north of 3.5°S) into IDN (Asia) and IDP (Oceania): `scripts/countryShapes.ts:29-41`, copied in `db/schema.sql:253`.
+- The doc's overlap query (`docs/SHAPEFILE_BEST_PRACTICES.md:173-179`, `$A/tools/overlap.sql`) reads `natural_earth.countries`, so a New Guinea fill and a Moluccan one both print "IDN".
+- Dev, read-only:
+  - IDN parts: Halmahera 18,214 km², Seram 17,347, Buru 8,609, Obi 2,500, Bacan, Morotai, and Kai (604 and 417).
+  - IDP parts: the mainland 381,927 km², Raja Ampat (Misool 2,009 at 130.13°E 1.88°S, Waigeo, Salawati, Batanta) and Aru (3,918 and 2,326).
+- **The hornbill.** Its frame fills Halmahera, Seram and Buru, far over its 5,000 km² line in IDN, where 7 animals already hold IDN (`scripts/content.ts:71-73`). So `ranges` gives it IDN and Asia: Asia goes from 17 to 18 animals, and its bot row, deals and sets change. The DoD asks to say which bird and to compare.
+- **The other New Guinea birds.** The cockatoo's Aru and Raja Ampat are IDP. The parrot and the Raggiana are New Guinea only (IDP and PNG).
+- The Red List lists "Indonesia" once (Notes), so the country rule needs one more definition.
+
+Fix:
+- **Overlap on the game's shapes.** `$A/tools/overlap-game.sql`, generated once by a short `overlap-sql.ts` that prints `BEGIN READ ONLY; WITH ${COUNTRY_SHAPES_CTE}, …`. It applies the kept-presence rule and gives each code its km² and whether it passes the 5 % / 5,000 km² line. Run it as `$A/dev.sh ./scripts/db -v iucn=<id> -f $A/tools/overlap-game.sql`. One copy of the split rule, so DRY. `overlap.sql`'s parts census stays, for specks.
+- **The Indonesia row.** An "Indonesia" Country Occurrence row backs both IDN and IDP. Where the assessment gives subnational rows (Papua / West Papua for IDP; Maluku / North Maluku for IDN), each code needs its own row. A code with no backing row goes into `notPresent` as `uncertain` (H29 = a).
+- **Asia.** dealer-check's PASS and gate cover Asia for the hornbill (F10). W12 compares Asia's bot row, deals and sets with the Baseline.
+- **Docs** (W14): one sentence by the doc's overlap query, saying it shows Indonesia as IDN only and that IDN vs IDP comes from the game's shapes.
+
+**F3 · High · Every bird truly holds `toothless` and `eggs_on_land`, but no bird carries them. Notes from egg-laying or toothless non-bird mysteries then show birds as not fitting. Pre-existing on `main`; these birds add more cases.**
+- The two signs:
+  - `toothless`: "Has no teeth at all as an adult" (`src/clueGame/signs.ts:246`);
+  - `eggs_on_land`: "Lays its eggs out of the water, on land or underground" (`signs.ts:90`).
+- A note is dealt when 2 to 4 of the 5 suspects fit (`animalBoard.ts:250`). A bird that holds the sign but doesn't carry it is shown as not fitting: a false fact.
+- **Measured on `main`** (the probe), notes from a non-bird mystery that show a bird as not fitting:
+  - Africa: 18 cases (mysteries 15, 20 and 21, both signs, 3 times each);
+  - North America: 4 (mysteries 1 and 2);
+  - South America: 6 (`toothless` at 9, 10 and 78; `eggs_on_land` at 9 and 76);
+  - Anywhere: 0.
+
+  AF's gate never saw them, because it checks only the signs listed as held-not-carried, and those were the barred ones.
+- **Here:**
+  - In Oceania, 17 carries both signs, and 27 and 67 carry `toothless`. The 6 mammals fill mammal-only sets; the turtle's set fills across classes.
+  - In Asia, the turtles (4, 12, 18) and the pangolins (24, 59) carry them. The hornbill is Asia's only bird, so its set and the turtles' sets fill across classes by likeness (`pickSuspectSet`; AF F3).
+- **Fixes in Scope don't work:**
+  - Carrying the signs on the new birds fixes their own Oceania cases, but makes new false "no"s for the 14 shipped birds wherever old and new birds share a set (Anywhere: the Papuan Hornbill beside Africa's Bucerotiformes). Older profiles are Out of Scope.
+  - A class rule ("every bird holds both") is a game-rule change: Out of Scope.
+
+Fix (MUST-decide a; recorded under Decisions):
+- The new birds don't carry these two signs.
+- `dealer-check --universal toothless,eggs_on_land` treats every Aves profile as holding both, and prints these entries in a separate "universal" list, apart from the listed ones.
+- They ship, under **H34 = a**: Danby's answer to the same question ("ship false 'no's on older mysteries that no change to the new bird's profile can fix; list them in the PR and Summary"). The brief says to follow an earlier answer like this, and no handoff item may block. The counts per place go in the PR body, the Summary and the live-steps item.
+- The Summary recommends a later mission add the class rule: one change fixes all 22 birds.
+- Listed (non-universal) entries keep AF's gate step 1: when the mystery is a new bird, drop that bird's sign.
+
+**F4 · Medium-High · Oceania's round-1 non-bird decks carry 4-letter initials the 320 px check may refuse (H36's bug).**
+- The 320 px check (`e2e.mjs:839`) reads round 1's five initials: the first letter of each word, split on spaces and hyphens (`EvidenceGrid.tsx:60`).
+- The kept reports: every name of 1–3 letters fits. Of the 4-letter ones, SYBH and PTTS fit, and DWGM (id 32) fails (H36).
+- Oceania's 6 mammals make 5-of-6 sets, so every all-mammal deck holds 31 (NHNW) or 27 (WLBE); 67 is ELBE. The new Raggiana Bird-of-paradise is RBOP. None of these has been measured. NHNW has three wide capitals (N, N, W), and DWGM fails with W and M; NHNW is the likeliest to fail.
+- So tier b (the brief's preference: round 1 a non-bird deck) may fail on every seed, at 12 minutes a try. AF found this mid-release and had to diagnose it after a restore.
+
+Fix:
+- **E0**, a unit before the traces: two runs on pre-birds dev with `E2E_PLACE=continent:oceania`. With Oceania under 12 this plays Anywhere (`e2e.mjs:749` opens `/explore/?place=…`).
+  - `seeds.ts world` picks the seeds: one whose round 1 deals a set holding 31 (world sets #23, #28, #33, #42), one whose round 1 deals #19 (27 and 67). No world set holds both.
+  - Only the 320 px check's detail is read. Place-scoped checks may fail on a run that falls back to Anywhere, and the report is still written (`finally`, `:2825`).
+  - The result: which of the three names fit, proved on the commit before the birds.
+- `seeds.ts` gains a round-1 skip list for ids whose initials fail, as AF skipped id 32 offline after H36.
+- At release, any initials failure (E0's names, RBOP or any other) is H36's pre-existing UI bug, under Danby's standing answer: skip the seed, record it, never a stop (MUST-decide c).
+
+**F5 · Medium · The release: the brief's relaxed rules, seed 7 unchanged, cumulative live steps from 14 + n.**
+- **Seed 7.** No Oceania bird reaches Africa: the hornbill's westmost range is the Moluccas. Africa is still the largest continent (34 animals vs Oceania's 15), so a plain `e2e:fresh` plays the same pool, and the expected replay is `7 90 55 29`, the Baseline's mysteries. AF's birds left the AS, NA and SA rows unchanged, which shows that birds don't move places they don't reach. W12 checks it with `sets.sh replay africa 7` on the real profiles; if it differs, AF F1's prediction steps apply.
+- **Other e2e checks:**
+  - The AmphibiaWeb probe picks its own continent (Africa, `e2e.mjs:2552-2556`): unchanged.
+  - The `idn` checks (`e2e.mjs:2773-2809`) use fixed ids (5, 12, 17, 24, 25, 27, 28, 40, 44, 67), so the hornbill on both IDN and IDP doesn't touch them.
+- **Live steps.** H38 is closed, so nothing is superseded today; the Decision rule is re-checked at release. The new item lists 14 + n GeoJSON files and expects live counts of 92 + n.
+- **2.9, relaxed by the brief** compared with AF's release:
+  - A run counts if a shipped bird is dealt and every other failure is a coverage miss (H37 = a's wider list).
+  - A pre-existing failure or a test-script gap skips the seed (the standing answer).
+  - Only a real failure stops the release: restore, handoff item, the one accepted stop.
+  - If no seed counts: keep the build, record it, write the item, finish.
+
+**F6 · Medium · Tracer risk by map.** km/px comes from the scale bars. Every legend class is in `VOCABULARY`. The page sizes are 3408 px (six maps) and 3360 px (the cockatoo and the Plains-wanderer), both known layouts.
+
+| Map | km/px | Risk | Why |
+|---|---|---|---|
+| Papuan Hornbill | 1.98 | low | coasts everywhere, from the Moluccas to the Solomons |
+| Pesquet's Parrot | 1.09 | low | New Guinea coasts; its Possibly Extant class isn't kept (presence 3) |
+| Raggiana | 0.57 | low | south-east New Guinea coasts; finer than any bird placed so far (0.77), but within the design |
+| Palm Cockatoo | 1.23 | low | two landmasses across the Torres Strait, so more coast |
+| Malleefowl | 2.15 | medium | continent scale with patchy kept fill; the large hatched Possibly Extinct areas hide reference points (`SKIP_R`); the south coast is in the frame |
+| Tasmanian Native-hen | 0.25 | low-medium | the finest yet. The tolerances are in km (τ_acc 2 km = 8 px; RMS 1 km = 4 px); the inset's uncertainty, about 268 px, is under the Ili Pika's 303 px, which placed; the cell cap is at about 0.09; coasts all round |
+| Superb Lyrebird | 1.22 | low | south-east coast; the introduced Tasmania class is in AUS anyway |
+| Plains-wanderer | 1.20 | medium | mostly hatched, with two small kept patches; coasts only on the south and east edges, so `SPAN_MIN` and aspect are the risk (NA's Sage Grouse refused on aspect with no coast) |
+
+- State borders are drawn, as on NA's US maps, which placed.
+- Low inlier fractions: check `isBorder` on a crop (AF's Kori: pale mauve borders refuse). Never tune the thresholds.
+- A refusal stands. `--center` is only for `no inset box`. A refused bird is a leave-out.
+
+**F7 · Medium · Sources are thin.**
+- ADW is a stub for 7 of the 8 (all but the cockatoo). All About Birds has none of them. Wikipedia isn't cited (NA).
+- **BirdLife:** its Wayback captures (2023-03 to 2024-07) postdate the 2017–2018 assessments (parrot, Raggiana, native-hen, lyrebird), so more may pass NA's same-assessment test than AF's 2 of 8. It is the native-hen's main route to habitats (Notes).
+- **Tier 3:** `government` (`sources.json`: "Australian Government and others … recovery plans") for the four Australian birds' recovery plans and Conservation Advice. Open papers go in as `literature` (DOI).
+- The dealer check, not a trait count, decides a leave-out (AF).
+
+**F8 · Medium · Four assessments are from 2017–2018 and may be superseded:** the parrot (A118772050), the Raggiana (A130413724), the native-hen (A132063003) and the lyrebird (A132071218).
+- W0 checks DataCite (prefix 10.83278) as well as Crossref.
+- If a newer assessment exists, AF's S2/S11b/S12 rule applies:
+  - trace the PNG;
+  - `redList` and the trace stay on the PNG's assessment;
+  - items only the newer text gives cite it by `url`;
+  - flag it in the PR and the Summary;
+  - add one non-blocking handoff item for the new map, in H33's form.
+
+**F9 · Low-Medium · Signs.**
+- **No barred signs.** The name probe bars no sign for 7 birds. The Plains-wanderer is barred only from `kopjes` ("plains"), which it doesn't hold.
+- **No new sign is expected.** The birds split by region (`melanesia` vs `australia-nz`), habitat, diet, size within the small band, and `one_island`.
+- **The native-hen:**
+  - it carries `flightless`, so it walks (`animalBoard.ts:325`, D2);
+  - `swimmer` (`signs.ts:238`) is withheld, because the owner decision is still open (brief), and goes on its held-not-carried list;
+  - a `swimmer` note needs 2 suspects that fit: 17 and 48 carry it, and they share a set with a bird only if the turtle's set takes the devil;
+  - any such entry is handled like F3's: listed and shipped (MUST-decide b).
+- **`one_island`** (`signs.ts:160`: New Guinea and Tasmania count; two islands don't). 43, 48 and 67 hold it, so Oceania deals it.
+  - The parrot, the Raggiana and the native-hen carry it only if a source says the whole range is on one island.
+  - The native-hen's map has an Extant & Introduced class: if that range is off Tasmania, the sign doesn't hold.
+  - Otherwise it goes on the held-not-carried list.
+- **`feeds_on_ground`** (held by 27, 31, 37, 48 and 67): carry it only with AF's "most of its food" quote; otherwise list it as held, not carried.
+- W13's content review checks every dealt note against the new birds it shows as not fitting (AF's crane `often_in_trees`).
+
+**F10 · Low · The mission tools need more repointing than the Baseline did.**
+- **`$A/paging-thresholds.txt` is missing** (`seeds.ts:20` reads it). Copy AF's (C144 5, C320 10, C390 10, from 50 sheets in 10 reports) and confirm it with `paging-thresholds.py` over AF's reports plus the Baseline's.
+- **`ts.sh:7`** writes `/tmp/ccbaf-*`, the same paths as AF's tools. Change it to `/tmp/ccboc-`.
+- **`dealer-check.ts:149-151`:** the gate loops over `[continent, null]` and throws under 12.
+  - Loop over every continent any new bird has, plus Anywhere, skipping (with a printed line) any continent under 12.
+  - Add `--universal` (F3).
+  - The per-bird PASS loop already covers each bird's continents (`:123`). Make it print "plays Anywhere" for a continent under 12, instead of a PASS on a pool the game never deals.
+- **`seeds.ts`:** add `world` (requested `null`, as `useAnimalSession` does on fallback) for E0, and `--skip-round1 <ids>` (F4). It still throws for an Oceania under 12 (fail fast).
+- **`overlap-sql.ts`** (F2).
+- **`sets`:** run it on `africa asia north-america south-america oceania world`. Its check compares only the places in the before file, so W12 reads Oceania's line explicitly: 15/15 seeds with a set, the all-bird count, birds per set, and the classes birds share sets with.
+
+**F11 · Low · Docs** (W14, in Scope):
+- `SHAPEFILE_BEST_PRACTICES.md`, Bird-specific notes: Oceania's km/px outcomes, and the IDN/IDP overlap sentence (F2).
+- `CONTENT_SOURCES.md`: the Indonesia row rule (F2), the universal bird signs (F3), and Oceania's route results (F7).
+- `birds-candidates.md`: Oceania's outcome.
+- `AGENTS.md`: the Birds line (Oceania, ids 93–100).
+- `CONTEXT.md`: only if a term changes.
+
+**Checked and fine:**
+- **Names.** Every order and family the candidates CSV gives from the Red List and BirdLife (Bucerotidae, Psittacidae, Paradisaeidae, Cacatuidae, Megapodiidae, Rallidae, Menuridae, Pedionomidae, and their orders) has a glossary entry. eBird's Psittaculidae has none. W0a confirms the family each assessment gives; a missing one gets an inserted step, tests first.
+- **Anchors.** PNG (OC1; the cockatoo is "AUS, PNG") and AUS (OC2) are each held by 3–4 profiles.
+- **Older animals.** The only new code is SLB (the hornbill). No other animal holds it, so the two-animal rule drops it; record it as "traced, single holder". AUS (4), PNG (3), IDP (3) and IDN (7) already have 2 or more holders, so no older animal's countries can change. The expected `ranges` diff is the new profiles only.
+- **Maps.** Legend classes and page layouts are all known. No map reaches NZL or TLS.
+
+### Target design
+
+**Boundaries and data flow:** as AF.
+- Content: profiles from id 93, and `citations.json`.
+- Dev data: the trace loads, one `ranges`, the post-merge build.
+- Docs.
+- Mission tools in `$A/tools/`, never committed.
+
+No repo code change is planned. A sign, name, glossary, tracer or pipeline fix comes only by the brief's rules, tests first, as an inserted unit. The flow: PNG → trace → dev load → game-shape overlap + Country Occurrence → profile → `ranges` → dealer check, gate and bot → PR → deployed commit `D` → dev build → handoff.
+
+**Rules carried from AF unchanged:**
+- the country rule (H29 = a, with AF F5's territory rule), plus F2's Indonesia row;
+- the anchor rule;
+- the source order: the assessment by route 4 with the DataCite check, ADW, open papers, tier 3, BirdLife by the same-assessment test, then Wikipedia only through an online cited source;
+- `size` from the highest tier that states a mass, never AVONET;
+- Expected red (only `content.test.ts` and the every-set check, until `ranges`);
+- **Leave-out:**
+  - remove the profile and its orphan citations;
+  - renumber later ids from 93;
+  - re-run `ranges` if it already ran;
+  - delete the bird's dev `range_traced` rows in one guarded, recorded transaction;
+  - keep its trace in `traces/`.
+- **Tracer bug:** an inserted fix unit, then re-run the 6 test maps and the 16 NA and AF bird maps; each must give the same result.
+
+**Changed for this brief:**
+- **Failed check:** first a sourced change to the new bird's profile (drop the sign or trait). Otherwise leave out the bird that causes it, or the last one finished if no single bird does, and re-run. No handoff item blocks.
+- **Exceptions:**
+  - F3's universal entries and any listed entry no change to the new bird's profile can fix: ship and list them (H34 = a).
+  - An AF, NA or SA bot row that changes with no bird reaching it: investigate. It is a bug, not a bird's fault: record it, and fix it only if it's in Scope.
+- **The gate's output** goes in the PR body, the Summary and the handoff item: listed entries and universal entries, per place.
+
+| Unit | What | Size |
+|---|---|---|
+| W0a | Assessments for OC1 (hornbill, parrot, Raggiana, cockatoo): route 4; Crossref and DataCite latest check (F8); AF's full W0 record (citation, category, criteria, year, trend, elevation, habitats, the full Country Occurrence table with subnational rows, the anchor's row first, order and family against the glossary); the BirdLife same-assessment test for each capture. A superseded assessment raises its handoff item now. | 1 |
+| W0b | The same for OC2 (Malleefowl, native-hen, lyrebird, Plains-wanderer), plus their Australian `government` pages (F7). | 1 |
+| W0c | Tools (F10). Read live again, read-only (expect 92 species and 14 `range_traced` ids; record it). | 1 |
+| E0 | The 320 px initials diagnostic (F4). `report.json` only; record the names that fit and the skip list. | 1 |
+| T1–T4 | Traces, two per unit: hornbill + parrot; Raggiana + Malleefowl; native-hen + lyrebird; cockatoo + Plains-wanderer. Each: sidecar, `trace`, the overlay read by eye, `load --target phaser_june_dev`, the game-shape overlap (F2), the country check by the rule, the anchor. | 4 |
+| P1–P8 | Profiles, one per unit, ids from 93 in the order finished: the six picks, then the cockatoo, then the Plains-wanderer. Each: every item with value, key, page and a quote of at most 25 words; its held-not-carried list (withheld `swimmer`, unsourced `one_island`, anything the gate drops; F9); `preview` with no `PROBLEM` and no `cite warn`; the photo looked at; Expected red only. | 8 |
+| W11 | `ranges` once, off-peak (not 03:00–04:00 UTC). The diff must be the new profiles only (anything else is investigated); the hornbill gets IDN; SLB "traced, single holder". Country Occurrence for each added code; anchors; `npm test` green; `preview` clean. | 1 |
+| W12 | Analysis. `dealer-check oceania 93 --universal toothless,eggs_on_land`: every bird PASS, decks recorded, the gate on Oceania, Asia and Anywhere. The bot on 5 places (AF, NA and SA rows equal the Baseline; AS and OC compared). Deals: every deck tells 5 apart; new fingerprint. `sets` (F10): every older animal on every continent still in a set; Oceania's all-bird count; Asia's change. Seed-7 replay `7 90 55 29`. A preview of the Oceania seed tiers (`seeds.ts oceania 93 2000 --skip-round1 …`). Oceania's size-band split, before and after. | 1 |
+| W13 | Content review by an `architecture-reviewer` subagent: at least 2 traits per bird against the extracts; at least one per bird re-read on its archive copy; every `birdlife` item; every dealt note against the new birds it shows as not fitting (F9). Any change re-runs W12's dealer check, gate and sets. | 1 |
+| W14 | Docs (F11). | 1 |
+| W15 | Release prep. `$A/h-draft.md` in H38's form (14 + n files; live 92 + n; placeholders as AF's W15). `$A/pr-body.md`: per bird; trace vs page; the hornbill in Asia; the gate counts; E0's result. Read the release tools through; `test ! -e $A/snapshot`. | 1 |
+| W16 | Pre-PR checks: typecheck, lint, test, `preview`, the gate, E2E seed 7 on dev, `site:build` and `e2e:site`, `build` with CI's env, and `git diff --stat origin/main` within Scope. | 1 |
+
+About 22 units, plus 5 stages, 1–4 review fixes and 1–2 release sessions: about 31. The brief's order puts the cockatoo and the Plains-wanderer last everywhere, so a session limit costs the alternates first.
+
+**Release** (AF's procedure 0–4 and `release-state.txt`; `n` = shipped birds):
+- **2.2:** `snapshot.sh <merge>`, expecting 92 species (it counts profiles at `<merge>^1`).
+- **2.6:** `Pool: <92+n> playable of <92+n> species, …`, with 0 errors and 0 warnings.
+- **2.7:** each shipped bird's globe keys equal its game continents. Both include `continent:oceania` (when Oceania has 12 or more), and `continent:asia` for every bird holding IDN. The dealer check and gate output equal W16's.
+- **2.8, seed 7:** strict. Run the replay first. AF's one board-timing re-run applies. Any other failure is a real failure.
+- **2.9, the Oceania round.** If n < 5 it is "not run" (F1). Otherwise:
+  1. `seeds.ts oceania 93 2000 --skip-round1 <E0 ids>` on `D`'s profiles gives tier b and tier a, both filtered by C144 (AF 2.9.1).
+  2. Try tier b's candidates, then tier a's. A run **counts** when a shipped bird is a mystery and every other failure is a coverage miss: AF step 4's list, plus H37's icon-heading and round-end notes checks.
+  3. **Skip** a run that fails only a pre-existing check (the 320 px initials, F4; or a check that E0, the Baseline or AF's records show failing the same way before the birds) or a test-script gap. Record its output. A skipped run doesn't use up a tier's three counted attempts (H36 = a).
+  4. **Stop** on a real failure (an invariant, a crash on a deck that pages, behaviour met and wrong): restore, add a handoff item with the output that also says any earlier live-steps item is paused, and end with `MISSION_BLOCKED`. This is the one accepted stop.
+  5. **Budget:** 3 counted attempts per tier and at most 10 runs in all (about 2 h). If none counts, keep the build (if 2.6–2.8 passed), record "Oceania round not run" with the seeds tried, write the item and finish.
+- **4, the handoff item**, in H38's form:
+  - a loop over every profile on `D` that credits `sources.iucn_range_traced` (14 + n files);
+  - the empty-diff check;
+  - both refreshes in one `-1` transaction;
+  - the exact check line;
+  - an Oceania seed and the birds it deals, or "not run";
+  - the gate counts (F3);
+  - "After your reply (agents)": the inputs check for all 14 + n ids, then live `species` 92 + n, `clue_match_ranges` 92 + n and `range_traced` 14 + n.
+
+  Supersede an earlier item only by the Decision rule (none today).
+- **H33** stays Africa's. If Danby marks it done during this mission, record it under Decisions and leave the retrace to a later mission: other continents' birds are Out of Scope. The live loop uses the woodpecker's GeoJSON on `D`.
+
+**Disk** (3.2 GB free): AF's rules. E0's two runs keep `report.json` only. At most two E2E folders with screenshots. Check `df -h /` ≥ 1 GB before every E2E and build.
+
+### The brief's questions, settled
+
+1. **Baseline 7 < 12:** F1. Oceania opens at 5 or more birds with no code change; the Oceania checks are measured fresh; with fewer than 5, the birds ship and the round is not run.
+2. **The per-bird pipeline and ids:** W0a–P8. Ids 93–100 in the order finished; a leave-out renumbers.
+3. **IDP vs IDN and similar traps:** F2. Overlap on the game's shapes, the Indonesia row rule, the hornbill in Asia. Bougainville and New Britain are PNG, the Torres Strait is AUS, SLB is a single holder.
+4. **Tracer risk:** F6. The Malleefowl and the Plains-wanderer are medium; the native-hen is the finest scale yet, but within the design.
+5. **Signs, the flightless swimmer, the dealer check:** F3 (the universal signs, listed and shipped), F9 (`swimmer` withheld, `one_island`), and dealer-check across Oceania, Asia and Anywhere (F10).
+6. **The release:** F5 and Release. The scripts are copied and generic (counts from git); the seed search adds a skip list and the brief's relaxed counting; the live steps cover 14 + n files.
+7. **Lessons that would break here:**
+   - the latest assessment at DataCite (F8);
+   - pale borders refuse (F6);
+   - 320 px initials (F4, E0 up front);
+   - the notes harness gap is already covered by the standing answer (F5);
+   - the gate was blind to universal signs (F3);
+   - the C144 crash filter stays;
+   - skip lists are applied offline;
+   - seed 7 stays strict.
+
+### Rejected alternatives
+
+- **The new birds carry `toothless` and `eggs_on_land`:** this creates false "no"s against the 14 shipped birds wherever old and new birds share a set, and fixes only part of the problem (F3).
+- **A class rule, or the signs added to the 14 older birds:** game rules and existing animals' traits are Out of Scope. Recommended for a later mission.
+- **Leaving birds out over universal entries** (the brief's rule read literally): the false "no" is already on `main` in 28 cases, H34 = a answered the same question, and Oceania might then not reach 12.
+- **A third hand-written copy of Lydekker's Line in the overlap SQL:** the rule already has two copies; generating the query from `COUNTRY_SHAPES_CTE` keeps one.
+- **A tracer `countries` mode, or rewriting the doc's query:** a code change for a query only agents run. The generated tool plus one doc sentence is enough.
+- **Reading the Red List's "Indonesia" as IDN only:** every IDP-only bird would get a false `notPresent` IDP.
+- **Skipping E0 and diagnosing at release:** AF did that, and needed a restore and another release session.
+- **Fixing the initials overflow in `EvidenceGrid`:** UI is Out of Scope, and the standing answer covers it.
+- **A pre-merge dev build to see the Oceania deal:** CI plays dev on every PR, and `seeds.ts` predicts the deal exactly offline (AF).
+- **Carrying `swimmer` on the native-hen:** the brief says to leave it out while the owner decision is open.
+- **Superseding H38:** it's closed, and the rule supersedes only items still waiting with no reply.
+- **Running `ranges` after each profile:** the brief says once (NA, AF).
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -165,5 +433,6 @@ State (read-only queries):
 ## Log
 
 - 2026-12-08 05:00 UTC · Baseline: tools copied and repointed; typecheck, lint 0; test 339 + 1 todo; balance (5 places), deals `44e7ad93`, sets; E2E seed 7 1358/1358. Found Oceania has 7 animals (< 12), so it plays as Anywhere until ≥ 5 birds ship.
+- 2026-12-08 07:10 UTC · Architecture (architect): F1–F11 + units; key: Oceania a pool only with ≥5 birds; hornbill reaches IDN (Asia 17→18), overlap query on game shapes; birds lack `toothless`/`eggs_on_land` (28 false "no"s already on main, ship under H34 = a); E0 probes 320 px initials (NHNW, WLBE, ELBE) pre-birds. MUST-decide a–d for reviewers. H38 closed by Danby meanwhile (live 92 species), nothing to supersede. Plan only; no checks needed.
 
 ## Summary
