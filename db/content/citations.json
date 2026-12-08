@@ -2383,7 +2383,7 @@
   },
   "https://archive.org/details/catalogueofbirds22brit": {
     "accessed": "2026-12-08",
-    "cite": "Ogilvie-Grant, W. R. (1893). Catalogue of the Birds in the British Museum, Volume 22: Game Birds, p. 487. London: Trustees of the British Museum (Natural History).",
+    "cite": "Ogilvie-Grant, W. R. (1893). Catalogue of the Birds in the British Museum, Volume 22: Game Birds, pp. 487–493. London: Trustees of the British Museum (Natural History).",
     "license": "Public domain"
   },
   "https://www.iucnredlist.org/species/22700936/222825005": {
@@ -2414,5 +2414,33 @@
     "accessed": "2026-12-08",
     "cite": "Greeney, H. F., McLean, A., Bücker, A. D. L., Gelis, R. A., Cabrera, D., & Sornoza, F. (2006). Nesting biology of the Long-wattled Umbrellabird (Cephalopterus penduliger). Part I: Incubation. Ornitología Neotropical, 17(3), 395–401.",
     "archive": "https://web.archive.org/web/20240728194607/https://sora.unm.edu/sites/default/files/journals/on/v017n03/p0395-p0401.pdf"
+  },
+  "https://www.iucnredlist.org/species/22678364/264073050": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2024. Penelope montagnii. The IUCN Red List of Threatened Species 2024: e.T22678364A264073050. https://dx.doi.org/10.2305/IUCN.UK.2024-2.RLTS.T22678364A264073050.EN.",
+    "archive": "https://web.archive.org/web/20261208134620/https://www.iucnredlist.org/species/22678364/264073050/pdf"
+  },
+  "https://www.iucnredlist.org/species/22678364/264073050#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2002"
+  },
+  "https://doi.org/10.1007/s43388-020-00018-x": {
+    "accessed": "2026-12-08",
+    "cite": "Castillo-Figueroa, D., & Collazos-González, S. A. (2020). Nest and egg description of the Andean Guan (Penelope montagnii, Cracidae). Ornithology Research, 28(3), 168–173. https://doi.org/10.1007/s43388-020-00018-x",
+    "archive": "https://web.archive.org/web/20261208170634/https://link.springer.com/article/10.1007/s43388-020-00018-x"
+  },
+  "https://digitalcommons.usf.edu/cgi/viewcontent.cgi?article=1665&context=ornitologia_neotropical": {
+    "accessed": "2026-12-08",
+    "cite": "Muñoz, M. C., & Kattan, G. H. (2007). Diets of cracids: How much do we know? Ornitología Neotropical, 18(1), 21–36.",
+    "archive": "https://web.archive.org/web/20250521120719/https://digitalcommons.usf.edu/cgi/viewcontent.cgi?article=1665&context=ornitologia_neotropical"
+  },
+  "https://archive.org/details/collectionofcolo371blak": {
+    "accessed": "2026-12-08",
+    "cite": "Blake, E. R. (1955). A collection of Colombian game birds. Fieldiana: Zoology, 37, 9–23. https://doi.org/10.5962/bhl.title.3080"
+  },
+  "https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/": {
+    "accessed": "2026-12-08",
+    "cite": "Birds of Bolivia. 2019. Penelope montagnii.",
+    "archive": "https://web.archive.org/web/20261208170705/https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/"
   }
 }
