@@ -164,20 +164,18 @@
     {
       "category": "diet",
       "text": "Some of the fruit it carries in its bill falls to the ground, which helps spread the plants to new places.",
-      "tags": [
-        "seed_spreader"
-      ],
       "source": "adw"
     },
     {
       "category": "reproduction",
-      "text": "It is thought to breed from December to February in Colombia, and from June to November in Ecuador and Peru, when many plants bear fruit.",
+      "text": "It is thought to breed from December to February in Colombia, when many plants bear fruit.",
       "source": "adw"
     },
     {
       "category": "reproduction",
-      "text": "No nest or egg of this bird has ever been described.",
-      "source": "adw"
+      "text": "The first known nest was found in Ecuador in February 2022: a hole about 12 m up a rotting tree, where both adults of a pair brought in fruit.",
+      "source": "literature",
+      "url": "https://doi.org/10.18272/reo.v10i1.2598"
     },
     {
       "category": "reproduction",
@@ -218,8 +216,9 @@
     },
     {
       "category": "key_fact",
-      "text": "It is the only known host of a louse that feeds on the feathers of its head and neck.",
-      "source": "adw"
+      "text": "A kind of chewing louse was first described from this bird, and it also lives on two other mountain-toucans.",
+      "source": "literature",
+      "url": "https://doi.org/10.11646/zootaxa.918.1.1"
     },
     {
       "category": "life_description",
