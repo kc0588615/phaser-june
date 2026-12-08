@@ -1124,6 +1124,37 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **PR** #97 (https://github.com/kc0588615/phaser-june/pull/97). Rebase a no-op (`origin/main` 4fae58a8 already an ancestor). Pre-merge Final Verification `P=rel` on `ff2002f7`: every command exit 0; E2E seed 7 1358/1358; `e2e:site` 444/444; test 339 + 1 todo; bot, sets, dealer, seed 7, Oceania tiers byte-equal to `P=final` (deals differ in timing lines only) (`$A/rel-*.txt`). CI run 48044763037: `check` pass, `e2e` pass.
+- **Merge** `3fc1b3c386f625897e8c777a9d6824b3b3259e90`. **Deploy** (`$A/postmerge-deploy.txt`) last line: `deploy critter-connect: live at https://critterconnect.org`. `version.txt` = `3fc1b3c3` (D = the merge).
+- **Smoke** (`$A/postmerge-smoke.txt`): critterconnect.org, play., `/explore/`, `/api/places/`, `/api/clue-game/pool/` all 200; site "100 real animals", "22 birds"; live pool 92 species (until H40).
+- **Post-merge dev build** (in place: tree at D = branch): merge-push CI run 48046487253 success; snapshot ok (species 92); restore dry run verified; build + refresh exit 0; `content -- check`: `Pool: 100 playable of 100 species, 4638 clues (3649 deductive), 657 facts.` `0 errors, 0 warnings.` Globe: 93 `continent:asia` + `continent:oceania`, 94–100 `continent:oceania` (`$A/postmerge-globe.txt`); dealer check on D = `dealer-check-final.txt`.
+- **Seed 7 (E3):** replay and prediction `7 90 55 29`; E2E exit 0, **1358/1358**, Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi → `$A/e2e-postmerge/seed7/`.
+- **Oceania (E4):** seed 6 skipped (pre-existing: "Australia & NZ" header 57 > 54 px at 390, Decisions), **seed 199 counted**: mysteries Malleefowl (found), Raggiana (escaped), Superb Lyrebird (found), Pesquet's Parrot (found); 1717/1721, the 4 failures H31's paging checks (`:2176/:2178/:2180/:2182`, no sheet paged) → `$A/e2e-postmerge/oc-seed199/`.
+- **H40** written (live trace loads + production content build: owner).
+- `$A/release-state.txt`:
+```
+2026-12-08T10:31:36Z 0 preconditions: code review filled+S24-27 checked; dealer-check-final recorded; handoff: no bird live-steps item waiting (H38 closed); H33 belongs to cc-birds-south-america
+2026-12-08T10:55:59Z 1 rebase: no-op (origin/main 4fae58a8 is an ancestor); P=rel all exit 0, e2e 1358/1358, site 444/444, test 339+1 todo; bot/sets/dealer/seed7/OC tiers = final, deals differ in timing lines only
+2026-12-08T11:06:38Z 1 PR #97 opened; CI run 48044763037 check pass, e2e pass
+2026-12-08T11:06:42Z 1 merged 3fc1b3c386f625897e8c777a9d6824b3b3259e90
+2026-12-08T11:08:14Z 1 deployed 3fc1b3c386f625897e8c777a9d6824b3b3259e90 (deploy: live at https://critterconnect.org); smoke 5x200, site 100 real animals/22 birds, live pool 92
+2026-12-08T11:17:13Z 2.1 CI on merge push: run 48046487253 success
+2026-12-08T11:17:16Z 2.2 snapshot ok (species 92)
+2026-12-08T11:18:14Z 2.3 restore dry run: restore verified
+2026-12-08T11:18:18Z 2.4 build in place: HEAD ff2002f7 = D 3fc1b3c3 on db src scripts (whole tree equal); CC_WT unset
+2026-12-08T11:19:21Z 2.5 build + refresh exit 0 (species 100); 2.6 check: Pool: 100 playable of 100 species, 4638 clues (3649 deductive), 657 facts. 0 errors, 0 warnings.
+2026-12-08T11:19:31Z 2.7 globe: 93 asia+oceania, 94-100 oceania (oceania 15 ids); dealer-check on D = dealer-check-final
+2026-12-08T11:31:16Z 2.8 seed 7: replay + prediction 7 90 55 29; e2e:fresh exit 0 1358/1358, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi -> e2e-postmerge/seed7/
+2026-12-08T11:31:20Z 2.9 seeds-oc.txt = seeds-oc-final (tier b 0, tier a 679; first 6, 26, 69)
+2026-12-08T11:44:04Z 2.9 run 1 seed 6: exit 1, 1587/1588; birds dealt (R1 Papuan Hornbill found, R2 Raggiana escaped, R3 Palm Cockatoo, R4 Malleefowl); sole failure R1 header fit: region:australia-nz 'Austra-lia & NZ' scrollWidth 57 > clientWidth 54 at 390x844 (label from plan 044, src unchanged) -> checking pre-existing on 4fae58a8
+2026-12-08T11:54:06Z 2.9 pre-existing: label probe (e2e.mjs CHANGED_LABELS + 'Austra-lia & NZ', reverted) seed 7 R1 bird-free Africa deck on code = 4fae58a8: same misfit 57>54 at 390x844 -> pre-existing display bug; seed 6 skipped on it
+2026-12-08T11:54:38Z 2.9 region-cols.ts: only sets 93, 97 deal region:australia-nz (seed 6 R1 = set 93, matches); search continues on tier a minus seeds touching them: 199, 270, 286 ...
+2026-12-08T12:06:13Z 2.9 run 2 seed 199: exit 1, 1717/1721; mysteries Malleefowl (found), Raggiana (escaped), Superb Lyrebird (found), Pesquet's Parrot (found); only failures H31 paging :2176/:2178/:2180/:2182 (null: no sheet paged) = coverage misses -> COUNTS; 2.9 ends -> e2e-postmerge/oc-seed199/
+2026-12-08T12:06:52Z 4 H40 written (live-steps: 22 loads, build, check line, seed 199)
+```
+
+Result: done
+
 ## Decisions
 
 - S1 (2026-12-08): `accessed` for every `sources.iucn_range_traced` citation is **2026-12-07**, the brief's date. The PNGs' mtime (2026-12-08 03:31–03:32 UTC) is one batch copy of every continent's maps (older NA/AF maps share it), and 03:31 UTC is still 2026-12-07 in US time zones.
@@ -1158,6 +1189,7 @@ SHOULD-CONSIDER:
 - S24 (CR1): parrot `notPresent` AUS `uncertain`, cockatoo IDN `uncertain` (H29 counts any overlap). Preview byte-identical to S23 (neither code in `range.countries`, so present countries, clues and decks unchanged). Goshawk (AF, 92) LSO: overlap 24,587 m² (0.025 km², > 0) on a vagrant row, no `notPresent` LSO: pre-existing gap, out of Scope, listed in the Summary (`$A/s24-overlap-goshawk.txt`).
 - S25 (CR2): `$A/tools/ts.sh` reads its checkout from `CC_WT` (default the mission worktree; refuses a non-checkout); `sets.sh` inherits it. Release 2.4 now has 2.5–2.9 `cd` into `/tmp/ccboc-D` with `CC_WT` set and `.env.local` copied in; `dev.sh` needs no change (its exported dev `DATABASE_URL` wins over any `.env.local`). `overlap-sql.ts`, `snapshot.sh`, `restore.sh` and `final-verify.sh` keep the mission path: none runs on `D`'s content (snapshot/restore are DB-only; final-verify is the branch's).
 - S26 (Astra M3, SC2): **native-hen `size: small` added.** Gaspar, Gibb & Trewick 2020 (*Ecology and Evolution*, CC BY, peer-reviewed; `literature`), Table A1: 1,292.5 g. Its note says black values are Livezey (2003), blue HBW Alive; the XML styles only the row's body length blue, so the mass is Livezey's, not HBW (never a source). Far from any band edge, so one source suffices. Note "Adults weigh about 1.3 kg on average."; citation added. Malleefowl (SC2): no profile change; the *Oryx* study's 1.8–2.2 kg (not readable here) lies inside the 2 kg edge's ±10% and crosses it, so `size` stays out; recorded in its bird file, `birds-candidates.md` and `CONTENT_SOURCES.md`. Numbers changed from S23 (docs, `pr-body.md`, `h-draft.md` updated): Oceania 10 → 11 sets, all-bird 5 → 6 of 11; decks 74 → 75 (75/75), fingerprint ae2cc1fe → 13f105b9 (world 1bd22917 → 070e4bd9); Anywhere listed false "no" 15 → 11 (2.6% → 2.2%, Malleefowl and lyrebird only); size split 0.625 → 0.604; hornbill's Oceania set takes the native-hen for the lyrebird. Africa, Asia, NA, SA bot rows unchanged; Oceania reader ★★★ 53 → 54%.
+- Release 2.9 (2026-12-08): **seed 6 skipped as a pre-existing failure**, though no earlier record (E0, Baseline, AF) had met it: its only failure was round 1's header-fit check on `region:australia-nz` ("Austra­lia & NZ", 57 > 54 px at 390x844). The label is in `questionMatch.ts` since plan 044 and the code at D equals `4fae58a8` outside content and docs; the same check (the repo's `CHANGED_LABELS` probe with that label added, reverted after) fails identically on seed 7's bird-free Africa deck on that code (`$A/postmerge-preexisting-label-probe.txt`). The brief's definition (the same check fails on the commit before the birds) and Danby's standing answer (pre-existing bug, not content or live data: carry on) make it a skip, not a stop. A mission helper `$A/tools/region-cols.ts` (`dealClues` is seed-free) showed only sets 93 and 97 deal that column, so the search took tier a's seeds whose 4 rounds avoid them (first: 199). Bug for later, in the Summary and H40.
 
 ## Log
 
@@ -1198,6 +1230,7 @@ SHOULD-CONSIDER:
 - 2026-12-08 10:00 UTC · S26: native-hen `size: small` (Gaspar et al. 2020 Table A1, 1,292.5 g, Livezey's value); Malleefowl SC2 recorded. Verify: preview 0 PROBLEM/0 cite warn; typecheck 0; lint 0; test 339 + 1 todo; dealer `birds: 8 PASS of 8`, gate `mystery id >= 93: 0`; sets-check PASS (both); replay africa 7 = `7 90 55 29`; Oceania 11 sets, deals 75/75; AF/AS/NA/SA bot rows = S23. Files `$A/*-s26.txt`, `$A/dealer-check-s26.txt`.
 - 2026-12-08 10:04 UTC · S27: CR4–6 + SC1 wordings: parrot 17% = per egg (Igag et al. 2019 Emu abstract: "17% of Pesquet's Parrot eggs") → "one egg in six produced a chick that left the nest"; native-hen foxes conditional; hornbill female's head and neck black; lyrebird territory "may hold" 10–15 mounds. Verify: preview diff vs S26 = those 4 lines only, 0 PROBLEM/0 cite warn; `content -- check` 0 errors 0 warnings; test 339 + 1 todo; typecheck, lint 0. Files `$A/s27-*.txt`.
 - 2026-12-08 10:30 UTC · Final Verification (P=final, 3e18c288): every command exit 0; test 339 + 1 todo; preview 0 PROBLEM/cite warn; E2E seed 7 1358/1358 (= Baseline) → `$A/e2e-final/`; e2e:site 444/444; bot, deals (75/75 `13f105b9`, world 72/72 `070e4bd9`), sets (both PASS), dealer (8/8 PASS, gate 0), seed 7, OC tiers, bands all = S26; diffstat 14 files in Scope. Docs already current; `$A/pr-body.md` filled; `e2e-s23/` deleted. Summary written, `status: done`.
+- 2026-12-08 12:10 UTC · Release: P=rel all pass; PR #97 CI pass; merged `3fc1b3c3`, deployed, smoke pass; dev built from D (Pool 100/100, 0/0), globe ok, seed 7 1358/1358; Oceania seed 6 skipped (pre-existing AU&NZ header misfit, proven on pre-bird code), seed 199 counted (4 bird mysteries, only H31 paging misses); H40 filed. Result: done.
 
 ## Summary
 
@@ -1223,3 +1256,6 @@ SHOULD-CONSIDER:
 - Pre-existing display fault (E0): the Northern Hairy-nosed Wombat's and Western Long-beaked Echidna's initials don't fit at 320 px (like Africa's mole, H36).
 
 **Cost** (`mission usage cc-birds-oceania`, before this session): 35 sessions, 295 minutes; list price Opus $80.28, Fable $18.99, Haiku $0.09 (≈ $99).
+
+**Release:** PR #97 merged (`3fc1b3c3`) after CI `check` and `e2e` passed, deployed (`version.txt` = `3fc1b3c3`), smoke pass (site 100 animals, live pool 92 until H40). Dev built from D: `Pool: 100 playable of 100 species`, 0 errors, 0 warnings; seed 7 1358/1358; Oceania seed 199 counted (Malleefowl, Raggiana, lyrebird, parrot as mysteries; only H31's paging checks unmet). **Owner: H40** (22 live trace loads + production content build).
+- **Bug for later (pre-existing, found in the release):** the "Australia & NZ" Range column header (`region:australia-nz`, `questionMatch.ts`, plan 044) is clipped to "Australia.." at 390 px (57 px in a 54 px column); Oceania's hornbill and native-hen sets deal it. Same failure on the pre-bird code (`$A/postmerge-preexisting-label-probe.txt`). Fix: a shorter label.
