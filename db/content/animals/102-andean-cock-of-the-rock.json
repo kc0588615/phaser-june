@@ -1,0 +1,234 @@
+{
+  "id": 102,
+  "commonName": "Andean Cock-of-the-rock",
+  "scientificName": "Rupicola peruvianus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Passeriformes",
+    "family": "Cotingidae",
+    "genus": "Rupicola"
+  },
+  "iucnId": 22700974,
+  "redList": {
+    "category": "LC",
+    "year": 2018,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22700974/130267257",
+    "notPresent": [
+      {
+        "code": "BRA",
+        "status": "uncertain"
+      },
+      {
+        "code": "CRI",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial",
+    "freshwater"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane",
+    "wetlands",
+    "wetlands:permanent_rivers"
+  ],
+  "elevation": [
+    500,
+    2400
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "ngo"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v005n02/p0115-p0116.pdf"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "ngo"
+    },
+    "young": {
+      "value": "one",
+      "source": "ngo"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in cool, wet mountain rainforest and cloud forest.",
+      "source": "ngo"
+    },
+    {
+      "category": "habitat",
+      "text": "It is usually found by streams and waterfalls with steep rock walls, where the females nest.",
+      "source": "ngo"
+    },
+    {
+      "category": "habitat",
+      "text": "Its display grounds are in big trees and thick plant cover, usually close to creeks and rivers.",
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "Males are bright orange-red, with a black tail, black wings and silvery-grey inner wing feathers.",
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "A tall, rounded crest of feathers on the male's head reaches almost to the tip of his bill; the female's crest is smaller.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "Females are cinnamon to deep chestnut brown, with dark brown wings and tail.",
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "Young males look like females, but their eyes are yellowish amber, while adult females' eyes are pale blue.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v016n01/p0105-p0108.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "At a display ground, males pair off on branches and show off at each other: they bow, bob their heads, flap their wings, crow loudly and clap their bills.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v016n01/p0105-p0108.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "Males display mostly early in the morning and late in the afternoon; one display ground in Venezuela drew 8 to 14 males.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v016n01/p0105-p0108.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "At its display ground it gives raspy croaks, whines, cackles and bill snaps, but elsewhere it is shy and mostly quiet.",
+      "source": "ngo"
+    },
+    {
+      "category": "behavior",
+      "text": "Away from the display ground, males usually look for food alone, sometimes in twos or threes.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v016n01/p0105-p0108.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mainly fruit.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v005n02/p0115-p0116.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "Seeds and pits it can't digest pass out in its droppings, so it spreads the seeds of forest plants.",
+      "tags": [
+        "seed_spreader"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "diet",
+      "text": "Besides fruit, it also eats insects and other small animals.",
+      "source": "ngo",
+      "url": "https://www.worldlandtrust.org/species/andean-cock-of-the-rock/"
+    },
+    {
+      "category": "diet",
+      "text": "Its chicks are fed small animals with backbones as well as fruit.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v005n02/p0115-p0116.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "After mating, the female builds a cup nest of mud and plant material on a cliff, a big boulder or a cave wall, 3 to 12 m up, usually beside a stream.",
+      "source": "ngo"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female usually lays two eggs and raises the young on her own; males take no part in nesting.",
+      "source": "ngo"
+    },
+    {
+      "category": "reproduction",
+      "text": "The eggs hatch after about four weeks, and the chicks stay in the nest for more than 40 days, fed fruit and small animals by their mother.",
+      "source": "ngo"
+    },
+    {
+      "category": "reproduction",
+      "text": "A female's sturdy nest can last many years, and outside the breeding season she sleeps in it at night.",
+      "source": "ngo"
+    },
+    {
+      "category": "reproduction",
+      "text": "Young males gather at the edges of display grounds to watch the adults perform.",
+      "source": "ngo"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Least Concern, but its numbers are thought to be falling as its forest is lost.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "No one has counted how many there are; it is described as uncommon and found only in patches.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Its bright colors have led to many being caught for the international pet trade.",
+      "source": "ngo",
+      "url": "https://www.worldlandtrust.org/species/andean-cock-of-the-rock/"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the national bird of Peru.",
+      "source": "ngo"
+    },
+    {
+      "category": "key_fact",
+      "text": "Birds have been seen using the same display ground for 20 years or more.",
+      "source": "ngo"
+    },
+    {
+      "category": "key_fact",
+      "text": "Old nests are taken over by other birds, including Torrent Ducks.",
+      "source": "ngo"
+    },
+    {
+      "category": "life_description",
+      "text": "Colombia and Peru both list it as at risk in their own countries.",
+      "source": "ngo"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives on the slopes of the Andes, mostly between 500 and 2,400 m up.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22700974/130267257",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22700974/130267257#geographic-range",
+    "ngo": "https://abcbirds.org/bird/andean-cock-of-the-rock/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Rupicola_peruvianus%2C_Manu%2C_Peru_1.jpg/500px-Rupicola_peruvianus%2C_Manu%2C_Peru_1.jpg",
+    "credit": "Ricardo Sánchez",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Rupicola_peruvianus,_Manu,_Peru_1.jpg"
+  }
+}

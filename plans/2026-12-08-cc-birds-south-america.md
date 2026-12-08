@@ -680,7 +680,7 @@ Declined:
 - **Cleanup:** delete raw pages; keep the text extracts.
 
 - [x] S11 · **P1 · Hyacinth Macaw** (id 101). ADW has a full account. Its BirdLife capture predates its assessment, so it fails the test.
-- [ ] S12 · **P2 · Andean Cock-of-the-rock** (id 102).
+- [x] S12 · **P2 · Andean Cock-of-the-rock** (id 102).
   - The name check bars `climber`, `climbs_boulders`, `crevice_hider`, `eats_lichen`, `rests_by_waterfalls` and `sucker_mouth_tadpoles` ("rock"). Confirm it holds none; a sourced one goes on its held list.
   - Its id joins `SKIP` (ACOTR, F5).
   - `notPresent` (S7): BRA and CRI `uncertain` (park-lettering specks, "trace vs page").
@@ -1082,6 +1082,8 @@ Written before the code (owner's rule).
 - **S10 · `n` = 8:** all eight SA birds are placed on readable assessments, anchors present, none left out. Expected counts: species 108 (100 + 8), `range_traced` 30 ids (22 + 8; 22680945 on its 2026 map).
 - **S11 · Hyacinth Macaw = id 101** (iucn 2025 + ADW full account; BirdLife fails, not cited). Traits: size small (ADW 1,200–1,700 g, clear of the 2 kg edge zone), diet mixed (snails), day, lifespan long (38.8 y captive), young one; `social` out (ADW pairs vs groups), `trees` out (feeds mostly on the ground but roosts and nests in trees). Habitats = the table (caatinga not added as shrubland). Elevation [0, 800]. Carried `bare_face`, `face_markings`, `fruit_eater`.
 - **S11 · Macaw's `feeds_on_ground` held, not carried:** its own note, dealt on its own mystery, showed the Malleefowl and the Ground Woodpecker (held, not carried) as not fitting; dropped by the rule (Oceania's native-hen and lyrebird precedent). Its 2 listed false "no"s on mysteries 80 and 82 (Anywhere, 0.4 % of rounds) ship (H34 = a). `egg_guarding` held too. `seed_spreader` not held (it cracks the nuts; Palm Cockatoo precedent).
+- **S12 · Andean Cock-of-the-rock = id 102, on open papers and NGO pages** (assessment 2018 has no ecology prose; ADW stub; no All About Birds capture). Sources: `iucn`; `literature` Luy & Bigio 1994 and Rodríguez-Ferraro & Azpiroz 2005 (Ornitol. Neotrop., no DOI: SORA PDF + Wayback); `ngo` American Bird Conservancy and World Land Trust pages (Save Page Now copies). Traits: diet mixed (mainly fruit, young fed small vertebrates), young one (usually two eggs); `size` out (no tier 1–2 mass; San Diego Zoo's 200–220 g is tier 3 and covers both *Rupicola* species), activity, social (lek vs solitary foraging; Raggiana precedent), trees, lifespan out. Carried `fruit_eater`, `seed_spreader`, `feather_crest`; holds none of the six "rock"-barred signs; `egg_guarding` held. `notPresent` BRA, CRI `uncertain` (S7).
+- **S12 · `SKIP` = 102 so far** (`final-verify.sh:10` `102,__S13__`; S13 adds GBMT's id).
 
 ## Log
 
@@ -1103,5 +1105,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:40 UTC: S9. Coot traced (535,083 km², band + NW Argentina dot right, 903 km² lettering specks in covered countries; BOL/PER/CHL/ARG listed, no notPresent, CHL single holder) and Salvin's (490,098 km², 1 part, right; PER/COL/ECU listed, no notPresent); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 - 2026-12-08 14:35 UTC: S10. Umbrellabird traced (34,541 km², 4 parts, right; ECU/COL listed, no notPresent, no PER speck) and guan (368,211 km², 4 parts, right; PER/ECU/COL/BOL/VEN listed; CRI 39 km² border-line speck → notPresent uncertain at P8, NA rows unaffected); sidecars written, both loaded on dev with no refresh, overlaps saved. n = 8. typecheck, lint exit 0.
 - 2026-12-08 14:41 UTC: S11. Hyacinth Macaw profile 101 (iucn 2025, ADW full; 22 clues, 5 facts; size small, mixed, day, long, one; social, trees out) + 3 citations; photo looked at; `feeds_on_ground` dropped from its own note after the dealer preview (false "no" on its own mystery) → held list with `egg_guarding`. Preview clean; dealer PREVIEW, no FAIL, listed false "no" on own mystery 0. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw Range clue).
+- 2026-12-08 14:51 UTC: S12. Andean Cock-of-the-rock profile 102 (iucn 2018 + 2 Ornitol. Neotrop. papers + ABC/WLT pages; 23 clues, 5 facts; diet mixed, young one; size, activity, social, trees, lifespan out) + 6 citations; photo looked at; notPresent BRA, CRI uncertain; no rock-barred sign held; egg_guarding held. Preview clean; dealer PREVIEW, no FAIL, listed false "no" 2 (unchanged, none on mystery ≥ 101). SKIP 102. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw, cock-of-the-rock Range lines).
 
 ## Summary

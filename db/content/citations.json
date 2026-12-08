@@ -2276,5 +2276,34 @@
   "https://animaldiversity.org/accounts/Anodorhynchus_hyacinthinus/": {
     "accessed": "2026-12-08",
     "cite": "Hagan, E. 2004. \"Anodorhynchus hyacinthinus\" (On-line), Animal Diversity Web."
+  },
+  "https://www.iucnredlist.org/species/22700974/130267257": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2018. Rupicola peruvianus. The IUCN Red List of Threatened Species 2018: e.T22700974A130267257. https://dx.doi.org/10.2305/IUCN.UK.2018-2.RLTS.T22700974A130267257.EN.",
+    "archive": "https://web.archive.org/web/20261208133837/https://www.iucnredlist.org/species/22700974/130267257/pdf"
+  },
+  "https://www.iucnredlist.org/species/22700974/130267257#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World (2016) 2007"
+  },
+  "https://abcbirds.org/bird/andean-cock-of-the-rock/": {
+    "accessed": "2026-12-08",
+    "cite": "American Bird Conservancy. n.d. Andean Cock-of-the-rock.",
+    "archive": "https://web.archive.org/web/20261208144617/https://abcbirds.org/birds/andean-cock-of-the-rock/"
+  },
+  "https://www.worldlandtrust.org/species/andean-cock-of-the-rock/": {
+    "accessed": "2026-12-08",
+    "cite": "World Land Trust. n.d. Andean Cock-of-the-rock.",
+    "archive": "https://web.archive.org/web/20261208144649/https://www.worldlandtrust.org/species/andean-cock-of-the-rock/"
+  },
+  "https://sora.unm.edu/sites/default/files/journals/on/v005n02/p0115-p0116.pdf": {
+    "accessed": "2026-12-08",
+    "cite": "Luy G., A., & Bigio E., D. (1994). Notes on the feeding habits of the Andean Cock-of-the-rock (Rupicola peruviana). Ornitología Neotropical, 5(2), 115–116.",
+    "archive": "https://web.archive.org/web/20241212223103/https://sora.unm.edu/sites/default/files/journals/on/v005n02/p0115-p0116.pdf"
+  },
+  "https://sora.unm.edu/sites/default/files/journals/on/v016n01/p0105-p0108.pdf": {
+    "accessed": "2026-12-08",
+    "cite": "Rodríguez-Ferraro, A., & Azpiroz, A. B. (2005). Notes on the natural history of the Andean Cock-of-the-rock (Rupicola peruviana) in western Venezuela. Ornitología Neotropical, 16(1), 105–108.",
+    "archive": "https://web.archive.org/web/20240711100131/https://sora.unm.edu/sites/default/files/journals/on/v016n01/p0105-p0108.pdf"
   }
 }
