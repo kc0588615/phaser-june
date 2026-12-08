@@ -110,7 +110,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -433,6 +433,8 @@ Verified:
 
 ## Architecture review (Astra)
 
+Skipped: usage limit reached; next retry after 2026-12-08 23:42 UTC (exit 3).
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -454,5 +456,6 @@ Verified:
 - 2026-12-08 22:35 UTC · Architecture: `architect` wrote 12 findings + 20 work units (SA design reused; Asia deltas). Indian Peafowl map is a world map, `trace legend` refuses it (`unknown layout: frame left edge`, re-run by lead, PNG looked at): planned 7 birds, ids 109–115. Plan-only change, no checks needed.
 
 - 2026-12-08 22:55 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (no preview leave-outs, W12 decides; cumulative `--anchor` file in every preview) + 1 missed (peafowl sidecar before `trace` refusal); go to Revision. Plan-only, no checks needed.
+- 2026-12-08 23:05 UTC · Astra review: Skipped (exit 3, usage limit; brief doesn't ask to wait). Plan-only, no checks needed.
 
 ## Summary
