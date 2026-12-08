@@ -2,7 +2,7 @@
 mission: cc-birds-oceania
 project: critter-connect
 branch: agent/cc-birds-oceania
-status: active
+status: done
 started: 2026-12-08 04:17 UTC
 ---
 
@@ -1197,7 +1197,29 @@ SHOULD-CONSIDER:
 - 2026-12-08 09:45 UTC · S25: CR2 `ts.sh` takes `CC_WT`; release 2.4–2.8 text runs from `D`'s checkout. Verify: `CC_WT=$PWD` and unset dealer-check = `dealer-check-s23.txt`; detached `/tmp/ccboc-D` at cb8424ff same (`$A/s25-dealer-check-D.txt`), replay africa 7 and seeds.ts africa 7 = `7 90 55 29`; a profile removed in D changed D's output only; bad `CC_WT` exits 1; worktree removed. Plan + mission tool only, no repo code; typecheck, lint exit 0.
 - 2026-12-08 10:00 UTC · S26: native-hen `size: small` (Gaspar et al. 2020 Table A1, 1,292.5 g, Livezey's value); Malleefowl SC2 recorded. Verify: preview 0 PROBLEM/0 cite warn; typecheck 0; lint 0; test 339 + 1 todo; dealer `birds: 8 PASS of 8`, gate `mystery id >= 93: 0`; sets-check PASS (both); replay africa 7 = `7 90 55 29`; Oceania 11 sets, deals 75/75; AF/AS/NA/SA bot rows = S23. Files `$A/*-s26.txt`, `$A/dealer-check-s26.txt`.
 - 2026-12-08 10:04 UTC · S27: CR4–6 + SC1 wordings: parrot 17% = per egg (Igag et al. 2019 Emu abstract: "17% of Pesquet's Parrot eggs") → "one egg in six produced a chick that left the nest"; native-hen foxes conditional; hornbill female's head and neck black; lyrebird territory "may hold" 10–15 mounds. Verify: preview diff vs S26 = those 4 lines only, 0 PROBLEM/0 cite warn; `content -- check` 0 errors 0 warnings; test 339 + 1 todo; typecheck, lint 0. Files `$A/s27-*.txt`.
+- 2026-12-08 10:30 UTC · Final Verification (P=final, 3e18c288): every command exit 0; test 339 + 1 todo; preview 0 PROBLEM/cite warn; E2E seed 7 1358/1358 (= Baseline) → `$A/e2e-final/`; e2e:site 444/444; bot, deals (75/75 `13f105b9`, world 72/72 `070e4bd9`), sets (both PASS), dealer (8/8 PASS, gate 0), seed 7, OC tiers, bands all = S26; diffstat 14 files in Scope. Docs already current; `$A/pr-body.md` filled; `e2e-s23/` deleted. Summary written, `status: done`.
 
 ## Summary
 
+**Shipped (content and docs only, no code):** 8 Oceania birds, ids 93–100 (Papuan Hornbill, Pesquet's Parrot, Raggiana Bird-of-paradise, Malleefowl, Tasmanian Native-hen, Superb Lyrebird, Palm Cockatoo, Plains-wanderer), all traced from their Red List maps, none left out. Oceania goes from 7 animals (played as Anywhere) to 15, its own place. `citations.json` +32; docs `CONTENT_SOURCES.md`, `SHAPEFILE_BEST_PRACTICES.md`, `birds-candidates.md`, `AGENTS.md`. Per-bird sources, traces, overlays and country checks: `$A/birds/`; `ranges` diff `$A/ranges-diff.patch`. PR body: `$A/pr-body.md`.
+
+**Final Verification** (P=final, on `3e18c288`; statuses `$A/final-status.txt`; git status clean before and after):
+- typecheck, lint, `npm test` (339 pass + 1 todo, 0 fail), `site:build`, `e2e:site` (444/444), `next build`: all exit 0 (`$A/final-*.txt`). `content -- preview`: 0 `PROBLEM`, 0 `cite warn` (`$A/final-preview.txt`).
+- **E2E** seed 7: **1358/1358** (= Baseline), mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi. Artifact **`$A/e2e-final/`** (report.json + screenshots). Reproduce: `git checkout 3e18c288 && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh`.
+- **Bot** (`$A/balance-final.txt`, `$A/balance-world-final.txt`): Africa, North America, South America rows = baseline. Asia (hornbill holds IDN, Moluccas 40,928 km²): 17 → 18 animals, 15 → 16 sets; careful 99%/★★★ 82% → 99%/82%; reader ★★★ 60% → 61%. **Oceania 7 → 15 animals, 5 → 11 sets: careful 99%/★★★ 82% → 99%/83%; reader ★★★ 55% → 54%.** Anywhere 92 → 100 animals, 65 → 72 sets: careful ★★★ 84% → 83%, reader 63% → 55%.
+- **Deals** (`$A/deals-final.txt`, `$A/deals-world-final.txt`): 75/75 decks tell all 5 apart (AF 24, AS 16, NA 12, SA 12, OC 11; Oceania fell back to Anywhere before), fingerprint `13f105b9`; world 72/72, `070e4bd9` (before `1049ed92`).
+- **Sets** (`$A/sets-final.txt`): both checks RESULT PASS. Oceania 15/15 seeds with a set (all 7 older animals in), 11 sets, **6 of 11 all birds**; birds share sets only with the Pig-nosed Turtle.
+- **Dealer check** (`$A/dealer-check-final.txt`): `birds: 8 PASS of 8`; gate `mystery id >= 93: 0`. Shipped under H34 = a: listed 11 (Anywhere only, 2.2% of rounds, `feeds_on_ground`), universal 12 (Asia only, 6.7%: hornbill vs turtles' `toothless`/`eggs_on_land`); Oceania 0.
+- Seed 7 replay and prediction `7 90 55 29`, C144/C320/C390 met, AmphibiaWeb seed 7. Oceania seed tiers: b 0, a 679 of 2000 (`$A/seeds-oc-final.txt`). Size bands: Oceania split 0.500 → 0.604 (`$A/sizeband-final.txt`).
+- Diffstat: 14 files, all in Scope plus this plan (`$A/final-diffstat.txt`).
+
+**Reviews:** architecture Fable APPROVE_WITH_CHANGES, Astra skipped (usage limit), Gemini APPROVE_WITH_CHANGES; all MUST-FIX taken at Revision. Content review (Fable): 15 mismatches, all fixed, no wrong trait. Code review (Astra): APPROVE_WITH_CHANGES, all 6 MUST-FIX fixed (S24–S27), both SHOULD-CONSIDER taken. No Gemini code review (the brief doesn't ask for one).
+
+**For the owner:**
+- After the merge and deploy: the live trace loads and the production content build stay yours (live-steps handoff item, written in the release).
+- Recommendation (rules change, not in this PR): treat every bird as holding the class-wide signs in the witness check; removes the 12 universal false "no"s here and the 48 on `main`.
 - Pre-existing gap (out of Scope, S24): Africa's Pale Chanting-goshawk (92) traces 0.025 km² into Lesotho, whose Country Occurrence row is vagrant, but has no `notPresent` LSO `uncertain` (H29). LSO isn't in its `range.countries`, so the game is unaffected; a later mission adds it.
+- Still there (out of Scope): ADW lifespans on profiles 6 (Red-eyed Tree Frog, "about 5 years"), 10 (Suriname Toad, "about 7 years" in zoos) and 68 (Hirola, "about 10 years on average" in zoos).
+- Pre-existing display fault (E0): the Northern Hairy-nosed Wombat's and Western Long-beaked Echidna's initials don't fit at 320 px (like Africa's mole, H36).
+
+**Cost** (`mission usage cc-birds-oceania`, before this session): 35 sessions, 295 minutes; list price Opus $80.28, Fable $18.99, Haiku $0.09 (≈ $99).
