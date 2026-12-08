@@ -109,7 +109,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -118,6 +118,28 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `0d0c592c` (= `origin/main` `4fae58a8` + mission start), 2026-12-08 ~04:20–05:00 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). Every DB command runs through the guard `$A/dev.sh` (`critter_dev/phaser_june_dev`); live reads through `$A/live-ro.sh` (`critter_reader/phaser_june`); both copied from `cc-birds-africa`. `A=/srv/critter-ai/agent-state/missions/cc-birds-oceania/`. Africa's tools copied to `$A/tools/` and repointed (`cc-birds-africa` → `cc-birds-oceania` in every path; the `-na` copies dropped); runner `$A/baseline.sh`, statuses `$A/baseline-status.txt`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 340 tests: 339 pass + 1 todo (C9, known tracer limit), 77 s | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania` | exit 0, 8 m. careful found / ★★★ (expert ★★★, reader ★★★): africa (34, 24 sets) 99% / 83% (88, 60); asia (17, 15) 99% / 82% (87, 60); north-america (20, 12) 99% / 87% (89, 61); south-america (17, 12) 100% / 92% (92, 64); oceania (7, 5 sets) 99% / 82% (88, 55) | `balance-before.txt` (final AF, AS, NA, SA rows must match it unless a bird reaches them) |
+| Deals | `balance-044.ts --deals --places …,oceania` | 63 sets (AF 24, AS 15, NA 12, SA 12, **OC 0: "falls back to Anywhere, oceania 7 < 12 animals"**), 63/63 decks tell all 5 apart, fingerprint `44e7ad93` | `deals-before.txt` |
+| Sets check | `$A/tools/sets.sh sets africa asia north-america south-america` | exit 0: AF 34/34 seeds with a set, 24 sets (all-bird 4); AS 17/17, 15 (0); NA 20/20, 12 (3); SA 17/17, 12 (0). With `oceania` added it exits 1: `oceania: 7 animals < 12, the game falls back to Anywhere` | `sets-before.txt`, `sets-before-oceania-error.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh` | exit 0, **1358/1358** checks, seed 7, 11 m 40 s (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi); Anywhere load median 2119 ms (cpu ×1), 4522 ms (×4) | `baseline-e2e-full.txt`, artifact `e2e-baseline/` (report.json + screenshots) |
+
+**Finding for the Architecture: Oceania isn't its own pool today.** It has 7 animals (17 Pig-nosed Turtle, 27 Western and 67 Eastern Long-beaked Echidna, 31 Northern Hairy-nosed Wombat, 37 Greater Bilby, 43 Goodfellow's Tree-kangaroo, 48 Tasmanian Devil), under `MIN_PLACE_ANIMALS = 12` (`src/clueGame/places.ts`), so the game and the dealer deal Oceania from Anywhere; the balance bot's oceania rows (7 animals, 5 sets) are the bot's own continent deal, not what players get. With the 8 birds Oceania reaches 15 and becomes a pool of its own (it needs at least 5 birds: 7 + 5 = 12). So "every older Oceania animal still in a set" has no game baseline to keep; the before/after comparison is the bot's 5-set Oceania vs the new pool, and the e2e Oceania round only exists after the birds. The brief's "78-animal pool" is the original 78's size split (`birds-candidates.md`, Size-band finding), not Oceania's count.
+
+State (read-only queries):
+- Dev `phaser_june_dev` = `main`: 92 species, 207 `iucn`, 14 `range_traced` (NA + Africa birds), 221 `range_polygons`, `clue_match_ranges` 92, `clue_match_places` 5. No pre-release build needed.
+- Live `phaser_june`: 85 species, 7 `range_traced`, 214 `range_polygons`, `clue_match_ranges` 85 (H38, the Africa loads, still `waiting on you`, no reply: this mission's live-steps item supersedes it at release, by the Decision rules).
+- `iucn-maps/` holds all 8 Oceania PNGs, each named with the assessment in `birds-candidates.md` (hornbill A184674368, parrot A118772050, bird-of-paradise A130413724, cockatoo A221314898, Malleefowl A212766400, native-hen A132063003, lyrebird A132071218, Plains-wanderer A212570062). No assessment PDFs yet.
+- Handoff: nothing `done` to pick up; open: H38 (Africa live steps), H33 (Ground Woodpecker's 2026 map).
+- Africa's lessons read (its Summary, "For the next bird missions", Release): DataCite for the latest assessment; pale-border maps refuse on inlierFraction; read narrow-strip overlays by eye (C9); "ground" birds can't carry "ground" signs; small birds may need open papers.
+- Disk 3.2 GB free (93%): keep E2E artifacts to two per the rules.
 
 ## Architecture
 
@@ -141,5 +163,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-08 05:00 UTC · Baseline: tools copied and repointed; typecheck, lint 0; test 339 + 1 todo; balance (5 places), deals `44e7ad93`, sets; E2E seed 7 1358/1358. Found Oceania has 7 animals (< 12), so it plays as Anywhere until ≥ 5 birds ship.
 
 ## Summary
