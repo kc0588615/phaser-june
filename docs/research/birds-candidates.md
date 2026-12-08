@@ -267,6 +267,33 @@ Splits (dealer check, continent round):
 - **Superb Lyrebird**: dealt (with Pesquet's Parrot, Raggiana Bird-of-paradise, Malleefowl, Tasmanian Native-hen): diet mixed no, habitat savanna no, region australia-nz yes, young one yes; witness notes: `feeds_on_ground`, `territorial`.
 - **Plains-wanderer**: dealt (with Pig-nosed Turtle, Papuan Hornbill, Tasmanian Native-hen, Superb Lyrebird): covering feathers yes, system freshwater no, habitat grassland yes, region melanesia no; no witness note dealt.
 
+#### Outcome (mission `cc-birds-oceania`, 2026-12-08)
+
+Each set took its alternate as a fourth bird (owner, 2026-12-06). All 8 are in the game, ids 93–100 in this order; every anchor holds. Pesquet's Parrot's PNG, trace and profile are on its 2026 assessment ([`A288113599`](https://www.iucnredlist.org/species/22685025/288113599), H39), which superseded the 2017 one linked above. With 15 animals, Oceania now opens as its own place (it played Anywhere under 12).
+
+| Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
+|---|---|---|---|---|
+| 93 | Papuan Hornbill | yes | IDN, IDP, PNG | none (SLB traced and listed, but no other animal holds it, so the two-animal rule drops it) |
+| 94 | Pesquet's Parrot | yes (2026 map) | IDP, PNG | AUS 15 km² (a park-symbol speck, under the line; `notPresent` `uncertain`) |
+| 95 | Raggiana Bird-of-paradise | yes | PNG | Indonesia listed, not traced (the fill stops ~6 km east of the border) |
+| 96 | Malleefowl | yes | AUS | none |
+| 97 | Tasmanian Native-hen | yes | AUS | none |
+| 98 | Superb Lyrebird | yes | AUS | none |
+| 99 | Palm Cockatoo | yes | AUS, IDP, PNG | IDN 38 km² (a Seram speck, under the line; `notPresent` `uncertain`) |
+| 100 | Plains-wanderer | yes | AUS | none |
+
+- **The hornbill in Asia:** its Moluccas fill (Halmahera, Seram, Buru) is `IDN` by the Indonesia rule (`docs/CONTENT_SOURCES.md`, Rules), so it plays Asia too: Asia 17 → 18 animals, 15 → 16 sets. It is Asia's only bird, so its set fills across classes: Big-headed Turtle, Wallace's Flying Frog, Spiny Hill Turtle, Yangtze Giant Softshell Turtle and the hornbill. Asia's bot row is otherwise unchanged (careful 99%, ★★★ reader 60% → 61%).
+- **Older animals:** no country changed (`ranges` rewrote only the 8 new profiles). All 7 older Oceania animals are in a set.
+- **Decks dealt** (dealer check on the real profiles, Oceania round; every bird PASS). Oceania holds 8 birds among its 15 animals; **6 of its 11 sets are all birds** (Africa 4 of 24, North America 3 of 12). Birds per set: 4 sets none (all mammals), 1 four, 6 five. Birds share a set only with the Pig-nosed Turtle (Reptilia), and the 6 mammals fill mammal-only sets: birds don't mix with Oceania's other animals.
+  - hornbill: hornbill, parrot, Malleefowl, native-hen, cockatoo; deck diet mixed, system freshwater, habitat shrubland, region australia-nz; notes `bare_face`, `throat_patch`, `fruit_eater`;
+  - parrot, cockatoo: hornbill, parrot, Malleefowl, lyrebird, cockatoo; deck diet insects, diet mixed, habitat savanna, region melanesia; notes `bare_face`, `throat_patch`, `loud_calls`, `often_in_trees`, `territorial`, `fruit_eater`;
+  - Raggiana, lyrebird: parrot, Raggiana, Malleefowl, lyrebird, cockatoo; deck diet mixed, diet plants, habitat savanna, region melanesia; notes `throat_patch`, `loud_calls`, `territorial`, `fruit_eater`;
+  - Malleefowl: hornbill, Malleefowl, native-hen, lyrebird, cockatoo; deck diet insects, system freshwater, habitat savanna, region melanesia; notes `throat_patch`, `territorial`, `loud_calls`;
+  - native-hen: hornbill, Malleefowl, native-hen, cockatoo, Plains-wanderer; deck system freshwater, habitat savanna, habitat shrubland, region australia-nz; note `loud_calls`;
+  - Plains-wanderer: Raggiana, Malleefowl, native-hen, lyrebird, Plains-wanderer; deck diet insects, system freshwater, habitat forest, region melanesia; note `territorial`.
+- **Size:** Oceania's band split rose from 0.500 to 0.604 (tiny 0 → 1, small 1 → 7, no `size` 1 → 2: the Malleefowl has no readable tier 1–3 mass, and its published adult weights, about 1.8–2.2 kg (an *Oryx* viability study, via Astra's code review), straddle the 2 kg small/medium edge, so `size` stays out; the native-hen's 1,292.5 g is from Gaspar et al. 2020's appendix, after Astra's code review). No Oceania bird deck deals the size question.
+- **False "no"s** (`docs/CONTENT_SOURCES.md#birds`, signs; shipped under H34 = a): 0 on Oceania. 11 listed on Anywhere only (`feeds_on_ground`, held not carried by the Malleefowl and lyrebird, on the Ocellated Turkey's, Gambel's Quail's and Yellow-billed Magpie's notes), 2.2% of Anywhere rounds; 12 universal in Asia (the hornbill shown not fitting the turtles' `toothless` and `eggs_on_land`), 6.7% of Asia's rounds. The native-hen and the lyrebird dropped `feeds_on_ground`, since their own notes showed other ground birds as not fitting.
+
 ## Size-band finding
 
 Bands: tiny < 100 g, small ≤ 2 kg, medium ≤ 30 kg, large ≤ 300 kg, huge above (`profiles.ts`). Most birds are tiny or small, so the bands split birds about half as often as they split the 78. "Split" below is 1 − Σp², the chance two random animals differ in band; "with 30 g / 500 g edges" adds those two cuts inside tiny and small, for comparison only.

@@ -1,0 +1,244 @@
+{
+  "id": 97,
+  "commonName": "Tasmanian Native-hen",
+  "scientificName": "Tribonyx mortierii",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Gruiformes",
+    "family": "Rallidae",
+    "genus": "Tribonyx"
+  },
+  "iucnId": 22692900,
+  "redList": {
+    "category": "LC",
+    "year": 2018,
+    "trend": "unknown",
+    "url": "https://www.iucnredlist.org/species/22692900/132063003"
+  },
+  "systems": [
+    "terrestrial",
+    "freshwater"
+  ],
+  "habitats": [
+    "grassland",
+    "grassland:temperate",
+    "wetlands",
+    "wetlands:permanent_rivers",
+    "wetlands:seasonal_rivers",
+    "wetlands:bogs_marshes",
+    "wetlands:permanent_lakes",
+    "wetlands:seasonal_lakes",
+    "wetlands:permanent_marshes",
+    "wetlands:seasonal_marshes"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh about 1.3 kg on average.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.6298"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It can't fly, and it gets about by running on the ground.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    "young": {
+      "value": "few",
+      "note": "It usually lays about 5 eggs, sometimes 9 or 10.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives anywhere from open pasture and crop fields to freshwater wetlands that are wet all year or only part of it.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is most common on marshes and river flats, and beside freshwater streams and rivers.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "habitat",
+      "text": "It needs short, grazed grass to feed in, kept short today by sheep, cattle and rabbits.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives from the coast up to about 1,000 m.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "morphology",
+      "text": "It stands about 45 cm tall, green-brown above and slate-grey on its sides, with white flashes.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "morphology",
+      "text": "Its bill is pale yellow and its eyes are bright red.",
+      "tags": [
+        "red_eyes"
+      ],
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "morphology",
+      "text": "Its tail and belly are black, and its short wings help it balance when it runs.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "behavior",
+      "text": "It can't fly at all.",
+      "tags": [
+        "flightless"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It can run at about 50 km/h.",
+      "tags": [
+        "fast_runner"
+      ],
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "behavior",
+      "text": "When it senses danger it flicks its tail to warn the others, and if chased it hides in grass or reeds.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "behavior",
+      "text": "Several birds often call together in a loud, rasping 'see-saw', making a noisy chorus.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "diet",
+      "text": "It feeds mostly on seeds and leaves, foraging in short, grazed pasture.",
+      "tags": [
+        "grazer"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It usually feeds at dawn and dusk, on grasses and seeds.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "diet",
+      "text": "Its chicks eat insects.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "reproduction",
+      "text": "It always breeds near water, usually from August to November.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "Often one female lives with two to four males and mates with all of them.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its half-grown young help raise and protect their brothers and sisters.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "conservation",
+      "text": "It is so plentiful in places that farmers count it as a pest.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Because it can't fly, it is easy prey for predators brought in by people; if foxes ever took hold in Tasmania, they could become a serious threat to it.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It once lived on mainland Australia too, but vanished there about 4,700 years ago, around when dingoes arrived.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "People brought it to Maria Island, off Tasmania's east coast, in 1969.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "In years with plenty of food it lays up to 10 eggs and raises two broods; when food is short, it lays fewer and raises one.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "life_description",
+      "text": "Quolls, Tasmanian devils, ravens and eagles hunt it or take its eggs.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    },
+    {
+      "category": "life_description",
+      "text": "About half of these birds have one mate, and about half have more than one.",
+      "source": "government",
+      "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22692900/132063003",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22692900/132063003#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Tribonyx_mortierii_1_-_Waterworks_Reserve.jpg/500px-Tribonyx_mortierii_1_-_Waterworks_Reserve.jpg",
+    "credit": "JJ Harrison",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Tribonyx_mortierii_1_-_Waterworks_Reserve.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
+  }
+}

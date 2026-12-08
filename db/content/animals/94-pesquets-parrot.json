@@ -1,0 +1,235 @@
+{
+  "id": 94,
+  "commonName": "Pesquet's Parrot",
+  "scientificName": "Psittrichas fulgidus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Psittaciformes",
+    "family": "Psittacidae",
+    "genus": "Psittrichas"
+  },
+  "iucnId": 22685025,
+  "redList": {
+    "category": "VU",
+    "year": 2026,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22685025/288113599",
+    "notPresent": [
+      {
+        "code": "AUS",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    20,
+    1600
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "small",
+      "note": "Three adults weighed in a zoo study averaged about 760 g.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/118.4.1080"
+    },
+    "diet": {
+      "value": "plants",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in forest on hills and lower mountain slopes, and in the lowland forest next to them.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives up to 1,600 m high, and now and then as high as 2,420 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "geography",
+      "text": "Its entire natural wild range is on a single island.",
+      "tags": [
+        "one_island"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "morphology",
+      "text": "It is about 46 cm long, black and red, with a bright red belly.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its face has no feathers, which may keep it clean when it pushes its head into sticky, ripe figs.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/118.4.1080"
+    },
+    {
+      "category": "morphology",
+      "text": "Its grey chest feathers have pale edges, so they look like scales.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "morphology",
+      "text": "Some of its wing feathers are half black and half red, split down their length.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "behavior",
+      "text": "Pairs keep in touch across long distances with loud, grating calls.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "behavior",
+      "text": "It flies straight to a fruiting fig tree, eats until its throat bulges, then rests and preens in the trees nearby.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "behavior",
+      "text": "A pair sometimes calls angrily at others of its kind that come near the fig tree it is feeding in.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "behavior",
+      "text": "It is usually seen alone, in pairs or in groups of five or six, and up to 14 have been seen at one roost.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It eats almost nothing but the fruit of a few kinds of fig.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "Besides figs, it sometimes eats flowers.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It tears open hard-skinned figs that smaller birds can't open, and those birds then eat what it leaves.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests in a hole in a big dead tree, on average about 16 m above the ground.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays one or two eggs, and more than 120 days pass from laying until the chicks leave the nest.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "People hunt it for its red feathers, which are worn in traditional headdresses.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "People catch its chicks by cutting down the nest tree or making the nest hole bigger.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "No other living parrot belongs to its genus.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "key_fact",
+      "text": "One study found that one district's headdresses alone need about 3,200 of these parrots every year.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "In one study only about one egg in six produced a chick that left the nest, and starvation caused most of the losses.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Going by a few birds kept in zoos, it may live 20 to 40 years.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/s0959270900003257"
+    },
+    {
+      "category": "behavior",
+      "text": "In 2023 a male was seen in the wild feeding his mate a fig he had torn open, the first time this was reported outside a zoo.",
+      "source": "literature",
+      "url": "https://doi.org/10.47605/tapro.v14i2.390"
+    },
+    {
+      "category": "threat",
+      "text": "Conservationists have made a kit with mothballs to keep old headdress feathers from rotting, so that fewer new birds are needed.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22685025/288113599",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22685025/288113599#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Psittrichas_fulgidus_-Jurong_BirdPark-6.jpg/500px-Psittrichas_fulgidus_-Jurong_BirdPark-6.jpg",
+    "credit": "boazyw",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Psittrichas_fulgidus_-Jurong_BirdPark-6.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "IDP",
+        "name": "Indonesian New Guinea"
+      },
+      {
+        "code": "PNG",
+        "name": "Papua New Guinea"
+      }
+    ]
+  }
+}

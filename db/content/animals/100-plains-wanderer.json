@@ -1,0 +1,252 @@
+{
+  "id": 100,
+  "commonName": "Plains-wanderer",
+  "scientificName": "Pedionomus torquatus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Charadriiformes",
+    "family": "Pedionomidae",
+    "genus": "Pedionomus"
+  },
+  "iucnId": 22693049,
+  "redList": {
+    "category": "EN",
+    "year": 2022,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22693049/212570062"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "grassland",
+    "grassland:temperate",
+    "grassland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    700
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "tiny",
+      "note": "Males weigh 40 to 80 g and females 55 to 95 g.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    "social": {
+      "value": "alone",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It lives on the ground.",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "few",
+      "note": "It usually lays four eggs, sometimes two to five.",
+      "source": "iucn"
+    },
+    "lifespan": {
+      "value": "medium",
+      "note": "In captivity it has lived at least 8 years.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in sparse, open grassland where about half the ground is bare.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "Most plants where it lives are only 5 to 15 cm tall, with a few up to 30 cm.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In its strongholds, none has been recorded within 300 m of a tree 10 m tall or more.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "habitat",
+      "text": "Light grazing helps it by keeping the grass from growing thick, but overgrazing drives it away.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "It is a small, quail-like bird, 15 to 19 cm long.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The female has a black collar spotted with white, above a broad reddish-brown patch on her upper breast.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The female is bigger and more brightly colored than the male.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "It stands more upright than a buttonquail, on longer legs.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "In flight it shows a white patch on each wing.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "In spring it gives a low, deep, repeated 'oo', by day and by night.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It is usually seen alone, sometimes in pairs or in family groups of up to five.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "When breeding, the female defends the pair's territory.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "It stays in one place for years while its grassland suits it, then suddenly moves away when it doesn't.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It doesn't need regular visits to water: it gets water from its food and by pecking dew and raindrops off leaves.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "Seeds and leaves of grasses, saltbushes and other plants make up nearly 60% of its food.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "The rest is insects and spiders; ants and beetles are the insects it eats most.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It feeds by day and at dusk, in patches of sparse grass.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "It nests in a scrape on the ground lined with grass, sometimes pulling grass over it like a tent.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "The male does most of the sitting on the eggs, for 23 days, and looks after the chicks.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "While the male sits, the female may pair with a second male and lay him a clutch too.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "It can breed in its first year.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Ploughing its grassland for crops has wiped it out from large parts of its old range.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Foxes, feral cats and birds of prey such as harriers and falcons may hunt it.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is usually found at night, by searching grassland with spotlights.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "In 2020 there may have been as few as 100 to 500 left.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "In the Riverina, its main stronghold, its numbers fell by 93% between 2001 and 2014.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
+    },
+    {
+      "category": "life_description",
+      "text": "A small group is now kept in captivity to help save it.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "A young bird is independent at about two months old.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22693049/212570062",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22693049/212570062#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Pedionomus_torquatus%2C_South_Australia_1.jpg/500px-Pedionomus_torquatus%2C_South_Australia_1.jpg",
+    "credit": "Ron Knight",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Pedionomus_torquatus,_South_Australia_1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
+  }
+}

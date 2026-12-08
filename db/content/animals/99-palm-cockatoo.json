@@ -1,0 +1,266 @@
+{
+  "id": 99,
+  "commonName": "Palm Cockatoo",
+  "scientificName": "Probosciger aterrimus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Psittaciformes",
+    "family": "Cacatuidae",
+    "genus": "Probosciger"
+  },
+  "iucnId": 22684723,
+  "redList": {
+    "category": "NT",
+    "year": 2023,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22684723/221314898",
+    "notPresent": [
+      {
+        "code": "IDN",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane",
+    "savanna",
+    "savanna:moist"
+  ],
+  "elevation": [
+    0,
+    750
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh about 500 to 1,100 g.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It has been recorded living about 56 years in captivity.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in lowland and hill forest, mostly below 750 m, and can live where the forest has been logged or damaged.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In some places it lives in dense, closed forest, but it is most common in open woodland.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It nests in deep holes in big old trees, and seems to prefer holes that open toward the sky.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "A pair defends a breeding territory with several hollow trees, used for nesting and for its displays.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1126/sciadv.1602399"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 49 to 68 cm long and almost all black.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "A crest of long feathers, about 15 cm long, sits on its head and can be raised.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "The bare red skin on its cheeks changes color with its mood: pinkish when it is very stressed, yellowish when it is very excited.",
+      "tags": [
+        "bare_face",
+        "face_markings"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its huge bill never closes all the way, so the black tip of its red tongue always shows.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "A male breaks off a stick, trims it to about 20 cm, and holds it in his foot to drum on a hollow tree.",
+      "tags": [
+        "uses_tools"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1126/sciadv.1602399"
+    },
+    {
+      "category": "behavior",
+      "text": "Males drum mostly when a female is near, tapping out a steady beat like a human drummer.",
+      "source": "literature",
+      "url": "https://doi.org/10.1126/sciadv.1602399"
+    },
+    {
+      "category": "behavior",
+      "text": "It is one of the loudest parrots, and its usual call is a two-part whistle.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It spends much of its time high in the treetops, feeding there and flying between feeding and roosting spots.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "When a group feeds together, one bird keeps watch and gives an alarm call if danger comes.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mainly seeds, fruits and leaf buds, and sometimes insects and their grubs.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It feeds mostly up in the trees, but also comes down to pick up fallen fruits and seeds.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It crushes hard seeds, nuts and fruits with its strong bill.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "A pair stays together for life.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays one egg on a bed of broken twigs at the bottom of a tree hole about 1 m deep.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Both parents sit on the egg, the female more; the male finds most of the food.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its chick stays in the nest for 100 to 110 days, longer than any other parrot's.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "It breeds so slowly that even small losses of forest, and hunting, make its numbers fall.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Near Threatened; forest loss and trapping for the pet trade are its main threats.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Apart from humans, it is the only animal known to make its own tool for drumming.",
+      "source": "literature",
+      "url": "https://doi.org/10.1126/sciadv.1602399"
+    },
+    {
+      "category": "key_fact",
+      "text": "At one site in Papua New Guinea, a pair was estimated to nest only once every six years.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Stick drumming has been recorded only in Australia; in New Guinea there are only reports of males drumming with a clenched foot.",
+      "source": "literature",
+      "url": "https://doi.org/10.1126/sciadv.1602399"
+    },
+    {
+      "category": "life_description",
+      "text": "In Australia it lives only on the northern part of Cape York Peninsula, where about 2,200 adults remain.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Young birds stay near their parents until the next breeding season, when the parents drive them out of the territory.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22684723/221314898",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22684723/221314898#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Probosciger_aterrimus/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Probosciger_aterrimus%2C_Cape_York_1.jpg/500px-Probosciger_aterrimus%2C_Cape_York_1.jpg",
+    "credit": "Jim Bendon",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Probosciger_aterrimus,_Cape_York_1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      },
+      {
+        "code": "IDP",
+        "name": "Indonesian New Guinea"
+      },
+      {
+        "code": "PNG",
+        "name": "Papua New Guinea"
+      }
+    ]
+  }
+}

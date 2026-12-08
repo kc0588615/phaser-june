@@ -1,0 +1,220 @@
+{
+  "id": 96,
+  "commonName": "Malleefowl",
+  "scientificName": "Leipoa ocellata",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Megapodiidae",
+    "genus": "Leipoa"
+  },
+  "iucnId": 22678646,
+  "redList": {
+    "category": "VU",
+    "year": 2022,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22678646/212766400"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:temperate",
+    "forest:tropical_dry",
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:temperate",
+    "shrubland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    530
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "iucn"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It gets about mostly on foot and goes up onto branches only to roost.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "many",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in dry shrublands and low woodlands, usually among small, many-stemmed gum trees or wattles.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It needs sandy ground and plenty of fallen leaves to breed.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is a big, grey-brown bird about 60 cm long, with black, white and chestnut bars across its back.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A broad black stripe runs down the front of its pale throat.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Males and females look alike; the young are a duller grey-brown, barred with cream on the back.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It walks almost everywhere it goes, and flies only when disturbed or to roost up in a tree.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "Near his nest, the male fiercely drives off any other bird of its kind except his mate.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "The male gives a loud booming call; it also grunts and makes soft crooning notes.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It eats seeds, flowers, fruit, herbs, roots, fungi, and insects and other small creatures without backbones.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "Beside farmland it often feeds on grain spilled at the edges of the fields.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its eggs are kept warm not by a parent's body but by rotting leaves, and later the sun, inside a big mound of sand.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest mound is usually 3 to 5 meters across and a meter high, and a pair works on it for months.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "The male works on the mound for hours each day to keep the eggs at the right temperature.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "A female lays about 15 to 20 eggs in a season, and sometimes more than 30.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its chicks get no care from their parents: they run and feed themselves almost at once and can fly within a day.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "conservation",
+      "text": "It is declining fast, mostly because of large wildfires and droughts, and it is also hunted by foxes brought from overseas.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Every year, its active nest mounds are counted at more than 60 sites.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the only species in its genus.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its relatives that build mounds for their eggs live in damp forests, but it lives in dry country.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "life_description",
+      "text": "A chick hatches under as much as a meter of sand and may take up to 15 hours to dig its way out.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "life_description",
+      "text": "Pairs probably stay together for life.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "life_description",
+      "text": "One pair that people could recognize bred in the same place for 25 years.",
+      "source": "government",
+      "url": "https://www.dcceew.gov.au/sites/default/files/documents/malleefowl.pdf"
+    },
+    {
+      "category": "life_description",
+      "text": "On average, each breeding pair produces 8 to 10 chicks a year.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22678646/212766400",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22678646/212766400#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Leipoa_ocellata_-Ongerup%2C_Western_Australia%2C_Australia-8.jpg/500px-Leipoa_ocellata_-Ongerup%2C_Western_Australia%2C_Australia-8.jpg",
+    "credit": "butupa",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Leipoa_ocellata_-Ongerup,_Western_Australia,_Australia-8.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:australasian"
+    ],
+    "countries": [
+      {
+        "code": "AUS",
+        "name": "Australia"
+      }
+    ]
+  }
+}
