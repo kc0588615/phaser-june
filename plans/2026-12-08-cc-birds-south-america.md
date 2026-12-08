@@ -2,7 +2,7 @@
 mission: cc-birds-south-america
 project: critter-connect
 branch: agent/cc-birds-south-america
-status: active
+status: done
 started: 2026-12-08 12:08 UTC
 ---
 
@@ -1185,5 +1185,48 @@ SHOULD-CONSIDER:
 - 2026-12-08 18:51 UTC: S25. Toucan 103: `seed_spreader` untagged (not taken); Vogt 2024 PDF read (nest 7 Feb 2022 Llaviuco, ~12 m in a decaying tree, pair brought fruit 5 Mar) → nest clue replaced (`literature`), breeding clue keeps Colombia only (Feb Ecuador record contradicts Jun–Nov); louse key_fact reworded from Price & Weckstein 2005 p. 13 (type host, also 2 other *Andigena*); 2 citations. young, egg_guarding unchanged. Preview clean; dealer 8 PASS, gate ≥ 101 0, listed/universal = S24; typecheck, lint, test (339/0/1 todo) exit 0.
 - 2026-12-08 18:56 UTC: S26. Macaw 101 `loud_calls` carried: London Zoo (ZSL, `ngo`) via Wayback 20261027173156, "They can be heard up to a kilometre away" → new behavior clue + citation; CONTENT_SOURCES `loud_calls` line updated (macaw now carries it). Preview clean; dealer 8 PASS, gate ≥ 101 0, listed 8, universal 14 (= S25); new AUDIT pairs (85, turkey, amazon on 101's mystery) = S21 audit (c). typecheck, lint, test exit 0.
 - 2026-12-08 19:09 UTC: S27. Re-ran S21's checks (`s27-*`): dealer 8 PASS, gate ≥ 101 0, listed 8 (Anywhere 1.5 %), universal 14 (SA 5.4 %), AUDIT 113 → 119 notes, still 32 pairs (new notes = macaw `loud_calls` on 101's mystery, S21 audit (c)); bot only SA/world ±1 pt (SA careful 99 / ★★★ 82 %, expert 88 %, reader 57 %); Asia/NA/OC/Africa = S24; deals = S24 but timing; sets PASS both, = S24; seed 7 and SA tiers = S24 (chips 101 2 → 3, 103 4 → 3); bands = S24. Docs: birds-candidates SA Outcome notes (umbrellabird set + `loud_calls`, mountain-toucan − `seed_spreader`); CONTENT_SOURCES counts unchanged. typecheck, lint, test (339/0/1 todo) exit 0.
+- 2026-12-08 19:45 UTC: Final unit. `final-verify.sh final` on `7d9fa241`: all exits 0 (`final-status.txt`), git status clean before/after; test 339/0/1 todo; preview 0 PROBLEM/cite warn; E2E seed 7 1358/1358, Baseline mysteries (`e2e-final/`, named artifact); site 444/444; build ok. Bot, deals, sets (PASS both), dealer (8 PASS, gate 0, listed 8, universal 14), seed 7, SA tiers, bands = S27; AS/NA/OC = before, AF = T0 after. No doc number changed. `pr-body.md` filled; Summary written; `e2e-s24/` deleted. status: done.
 
 ## Summary
+
+**Shipped (content and docs only, no code):** 8 South America birds, ids 101–108 (Hyacinth Macaw, Andean Cock-of-the-rock, Grey-breasted Mountain-toucan, Northern Screamer, Giant Coot, Salvin's Curassow, Long-wattled Umbrellabird, Andean Guan), all traced from their Red List maps, none left out; plus the Ground Woodpecker (88, Africa) moved to its 2026 assessment and map (H33 closed). South America goes from 17 animals to 26 (the 8 birds and Darwin's Frog, below). `citations.json` +38; `sources.json` unchanged; docs `CONTENT_SOURCES.md`, `SHAPEFILE_BEST_PRACTICES.md`, `birds-candidates.md` (SA Outcome), `AGENTS.md`. Per-bird sources, traces, overlays, country checks: `$A/birds/`; `ranges` diff `$A/ranges-diff.patch`; PR body `$A/pr-body.md`.
+
+**Per bird** (traced km²; countries = range minus `notPresent`; traits carried; sources besides each one's IUCN assessment):
+- 101 Hyacinth Macaw (VU 2025): 738,660; BOL, BRA (PRY listed, under the line). size small, diet mixed, day, lifespan long, young one. ADW full account; London Zoo (`loud_calls`).
+- 102 Andean Cock-of-the-rock (LC 2018): 270,480; BOL, COL, ECU, PER; BRA and CRI park-lettering specks → `notPresent` `uncertain`. diet mixed, young one. Luy & Bigio 1994, Rodríguez-Ferraro & Azpiroz 2005 (Ornitol. Neotrop.); ABC and WLT pages.
+- 103 Grey-breasted Mountain-toucan (LC 2023): 87,331; COL, ECU, PER; BRA, BOL, VEN specks → `notPresent` `uncertain`. size small, trees yes; diet left out (fruit-only stomachs vs ADW's "may" feed animals). ADW; Remsen 1993; Vogt 2024 (first nest); Price & Weckstein 2005 (louse).
+- 104 Northern Screamer (LC 2023): 114,055; COL, VEN; PAN 20 km² Darién lettering → `notPresent` `uncertain`. diet plants, young few. Libro Rojo Colombia 2016. `eggs_on_land` excepted (nest built up from the water).
+- 105 Giant Coot (LC 2025): 535,083; ARG, BOL, CHL, PER. diet plants, young few, trees no. McFarlane 1975 (Condor), Chile MMA sheet, Richard & Contreras 2010. `eggs_on_land` excepted (offshore nests).
+- 106 Salvin's Curassow (LC 2024): 490,098; COL, ECU, PER. diet mixed, young one, social pairs. Santamaría & Franco 2000 (Wilson Bull.), Ogilvie-Grant 1893.
+- 107 Long-wattled Umbrellabird (VU 2023): 34,541; COL, ECU. diet mixed, young one, trees yes. Jahn 1999, Karubian 2003 and 2012, Greeney 2006.
+- 108 Andean Guan (LC 2024): 368,211; BOL, COL, ECU, PER, VEN; CRI 39 km² border speck → `notPresent` `uncertain`; ARG listed (origin uncertain), not traced. young few, trees yes. Castillo-Figueroa 2020 (abstract), Muñoz & Kattan 2007, Blake 1955, Ogilvie-Grant 1893, Birds of Bolivia.
+- `size` only for the macaw and mountain-toucan (no other tier 1–2 mass; never AVONET). No new sign. No profile cites `birdlife` (the screamer's lines are in its assessment).
+
+**Older animals' countries:** Darwin's Frog (3) gained CHL (its assessment lists Chile; the coot is Chile's second holder, so the two-animal rule keeps it). It had no country before, so it now plays South America and gains region and continent traits. No other older profile changed; 88's countries unchanged (ZAF, LSO, SWZ). No bird reaches North America (screamer and guan Central America specks under the line, off the globe).
+
+**Final Verification** (P=final, on `7d9fa241`; statuses `$A/final-status.txt`; git status clean before and after):
+- typecheck, lint, `npm test` (339 pass, 0 fail, 1 todo), `site:build`, `e2e:site` (444/444), `next build`: all exit 0. Preview: 0 `PROBLEM`, 0 `cite warn`.
+- **E2E** seed 7: **1358/1358**, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi (= Baseline). Artifact **`$A/e2e-final/`** (report.json + screenshots). Reproduce: `git checkout 7d9fa241 && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh`. The birds' own E2E (seed 7 and a South America seed) runs on the post-merge dev build (Release 2.8, 2.9).
+- **Bot** (`$A/balance-final.txt`, `$A/balance-world-final.txt`): Asia, North America, Oceania = baseline; Africa = T0 after (= baseline). **South America 17 → 26 animals, 12 → 18 sets: careful found 100 → 99 %, ★★★ 92 → 82 %; expert ★★★ 92 → 88 %; reader ★★★ 64 → 57 %.** Anywhere 100 → 108 animals (72 sets): careful ★★★ 83 → 80 %, expert 88 → 88 %, reader 55 → 58 %.
+- **Deals:** 81/81 decks tell all 5 apart (AF 24, AS 16, NA 12, SA 18, OC 11), fingerprint `13f105b9` → `cdeaa8d0`; Anywhere 72/72, `070e4bd9` → `44cfaafb`.
+- **Sets** (`$A/sets-final.txt`): both checks RESULT PASS; South America 26/26 seeds with a set, all 17 older animals in one. **7 of 18 South America sets are all birds** (Oceania 6 of 11, Africa 4 of 24, North America 3 of 12). Birds per set: 8 none, 1 one, 2 two, 7 five. Birds mix only with amphibians (frogs and the Suriname Toad, 3 sets; one also with the Giant Armadillo); no mammal- or tortoise-seeded set takes a bird. SA decks deal no Range question (South America is one region): habitat, system, diet and young carry them. Evidence for Danby's call on the dealer.
+- **Relatives:** cracids meet (guan with Great Curassow in 2 sets, with Salvin's in 1; the two curassows only on Anywhere, parted by region; the guan parts on young few). Cotingas share 2 sets; the toucans (85, 103) never.
+- **Dealer check** (`$A/dealer-check-final.txt`): `birds: 8 PASS of 8`, no SIMULATED/PREVIEW; gate `mystery id >= 101: 0`. Shipped under H34 = a: listed 8 (Anywhere only, 1.5 % of rounds: `feeds_on_ground` via Malleefowl and Salvin's, `face_markings` via Great Curassow and macaw), universal 14 (South America only, 5.4 %: 85, screamer, coot vs `toothless`/`eggs_on_land` in the frog sets). Universal-denied line lists both except entries.
+- Seed 7 replay and prediction `7 90 55 29`, C144/C320/C390 met, AmphibiaWeb seed 7. South America tiers: b 727, a 983 of 2000 (round 1 skips 102, 103). Size bands: South America 0.648 (17) → 0.715 (26; tiny 3, small 3, medium 6, large 7, none 7); no SA bird deck deals size.
+- Diffstat: 16 files, all in Scope plus this plan (`$A/final-diffstat.txt`).
+
+**Reviews:** architecture Fable, Astra, Gemini all APPROVE_WITH_CHANGES; all 9 MUST-FIX taken at Revision. Content review (Fable): 14 mismatches, all fixed, no wrong trait value. Code review (Astra): APPROVE_WITH_CHANGES; MUST-FIX 2–5 fixed (S25–S27: toucan `seed_spreader` removed, 2024 nest record, louse hosts; macaw `loud_calls`), 1 (park specks) and 6 (guan `fruit_eater`) rejected with reasons under Decisions. No Gemini code review (the brief doesn't ask for one).
+
+**For the owner:**
+- After the merge and deploy: the live trace loads (30 files, the woodpecker's 2026 one included) and the production content build stay yours (live-steps handoff item, written in the release; it supersedes H40 if that is still waiting with no reply).
+- **Giant Coot, open decision:** adults are only "nearly" flightless, so `flightless` is withheld and `swimmer` held, not carried, until you decide on flightless swimmers; the game lets it fly.
+- **Display faults:** the cock-of-the-rock's `ACOTR` and the mountain-toucan's `GBMT` initials are not measured at 320 px (kept out of round 1 in the release's seed search); Giant Coot and Great Curassow are both "GC" (a display ambiguity; e2e doesn't check it).
+- **Park lettering:** a few speck dots show on the cock-of-the-rock's and mountain-toucan's range maps (country clues fixed by `notPresent`); a tracer fix means re-tracing every shipped map.
+- **81's and 85's missing records:** the Great Curassow (81) records no activity, social, trees or lifespan, and the Keel-billed Toucan (85) no lifespan, so sets holding them ask fewer questions. Sourcing them (a later mission) would widen South America's decks.
+- Code review SHOULD-CONSIDER: cite AnAge for the macaw's 39-year captive record (ADW calls 38.8 years an average).
+- Recommendation (rules change, not in this PR, as Oceania): treat every bird as holding the class-wide signs in the witness check; removes the 14 universal false "no"s.
+- Still there from Oceania (out of Scope): the "Australia & NZ" Range header clipped at 390 px (`questionMatch.ts:141`); NHNW/WLBE/DWGM initials at 320 px; the Pale Chanting-goshawk's missing LSO `notPresent`; ADW lifespans on profiles 6, 10 and 68.
+
+**For the next bird missions:** park lettering east of the Andes reads as faint fill (expect specks; the country rule handles them); BirdLife's same-assessment test failed for 4 of 8 here, and many South American birds have assessments with no prose, so open papers (SORA, BHL, BioStor) carried most traits; a bird with no tier 1–2 mass gets no `size`, so all-bird decks lean on habitat, system, diet and young; check each new range's country against older single holders (Darwin's Frog gained CHL here).
+
+**Cost** (`mission usage cc-birds-south-america`, before this session): 36 sessions, 312 minutes; list price Opus $82.43, Fable $20.48, Haiku $0.33 (≈ $103).
