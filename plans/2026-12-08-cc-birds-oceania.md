@@ -666,7 +666,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 
 **Mission tools 2/2** (F3, F10). These run before any profile, because the Anywhere "before" must be saved on today's profiles.
 
-- [ ] S8 · **W0c 2/2 · `dealer-check.ts`, the held file, the universal list, `sets.ts bands`, the Anywhere before.**
+- [x] S8 · **W0c 2/2 · `dealer-check.ts`, the held file, the universal list, `sets.ts bands`, the Anywhere before.**
   - **`dealer-check.ts`** (F10; Fable M3, SC1; Gemini M2):
     - **Gate:** it loops over every continent any bird with id ≥ firstId has, plus Anywhere. A continent under `MIN_PLACE_ANIMALS` (or under `--min-place <n>`, used for checks only) prints `<place>: <k> animals < <n>, plays Anywhere` and is skipped.
     - **Held file:** it accepts any Aves profile's `iucnId`. `birdIds` stays `id ≥ firstId`, so only sets holding a new bird are scanned.
@@ -1117,6 +1117,8 @@ Written before the code (owner's rule).
 - S6: **H33 done** (Danby, Ground Woodpecker's 2026 map saved). Recorded only: the woodpecker is Africa's, out of this mission's scope; its retrace is in the cc-birds-south-america brief, which closes H33. No retrace here.
 - S6: lyrebird's four small AUS specks (Victorian highlands 22, 13 km²; between the Tasmanian introduced ellipses 11, 11 km²) stay as traced (never hand-edit); no country effect.
 - S7: **n = 8**: all 8 birds traced and placed on readable assessments, none left out, so Oceania becomes a pool (F1, n ≥ 5); the n < 5 path doesn't apply. Cockatoo plays AUS, PNG, IDP (Aru, Raja Ampat in IDP); its 38 km² Seram speck (IDN) is under the line and unlisted: dropped by the line. Plains-wanderer AUS only; inlierFraction 0.472 checked on the overlay (the hatched block hides the inland borders; coasts fit, rms 0.99 px), kept.
+- S8: **U = `toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`** (final). `SIGNS` has 206 active of 221 (15 retired), the 206 read at revision; `signs.ts` unchanged since (`git diff d8d13f82 HEAD` empty), so no sign to add. `--universal` drops a sign for a bird when a `denies` rule clashes in either direction (as `signs.ts` reads denies).
+- S8: dealer-check counts universal (and listed) entries per (note, bird suspect); the architecture's probe counts per note. Same 32 notes on `main` (DU4); the per-bird count is 48 (two-bird sets count twice). Shares are per (start, mystery) pair, so unaffected. S19 and the PR quote entries with the per-bird count and the share.
 
 ## Log
 
@@ -1134,5 +1136,6 @@ Written before the code (owner's rule).
 - 2026-12-08 06:20 UTC · S5: Raggiana traced 200,482 km²/5 parts (kmPerPx 0.58, inliers 0.83): PNG 199,400 only; Indonesia listed, not traced. Malleefowl 1,001,646 km²/8 parts (kmPerPx 1.92, inliers 0.62): AUS only; hatched Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:23 UTC · S6: H33 done recorded (Africa's; retrace in South America brief). Native-hen traced 35,826 km²/24 parts (kmPerPx 0.19, inliers 0.995, rms 2.6 px): AUS only, Possibly Extant + Maria Is. introduced left out; `one_island` does not hold. Lyrebird 323,438 km²/5 parts (kmPerPx 1.02, inliers 0.52): AUS only. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:25 UTC · S7: Palm Cockatoo traced 711,603 km²/26 parts (kmPerPx 1.25, inliers 0.60): IDP 340,977, PNG 315,634, AUS 49,232 (both anchors pass), IDN 38 Seram speck under line. Plains-wanderer 53,808 km²/2 parts (kmPerPx 1.06, inliers 0.47, no refusal; low fraction checked: hatched block hides inland borders, coasts fit): AUS only, Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. n = 8 placed (≥ 5: Oceania a pool). Records in `$A/birds/`. typecheck, lint exit 0.
+- 2026-12-08 06:32 UTC · S8: `dealer-check.ts` (gate over every bird continent + Anywhere, `--min-place`, `--universal`, held file any Aves sis, shares, Anywhere PASS rule); held file seeded with AF's 3 entries; `sets.ts bands`. DU1–DU7, SB1–SB2 PASS (`$A/s8-tools-checks.txt`; AF listed share 5.9%, universal on main 48 per bird = 32 notes = probe). U unchanged (206 active, signs.ts untouched). Anywhere before: 92 animals, 65 sets (14 all-bird), 65/65 decks, fingerprint `1049ed92`; bot careful 99% / ★★★ 84%; Oceania bands split 0.500. typecheck, lint exit 0.
 
 ## Summary
