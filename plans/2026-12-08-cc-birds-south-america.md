@@ -638,7 +638,7 @@ Declined:
 - [x] S9 · **T3 · Giant Coot, Salvin's Curassow.**
   - **Coot** (≈1.0 km/px): one altiplano band (PER, BOL, CHL, ARG) and an NW Argentina patch. CHL is likely "traced, single holder" (F7).
   - **Salvin's** (≈0.5 km/px, medium risk): an inland Amazon frame with borders only. A refusal leaves SA2 with three birds.
-- [ ] S10 · **T4 · Long-wattled Umbrellabird, Andean Guan.**
+- [x] S10 · **T4 · Long-wattled Umbrellabird, Andean Guan.**
   - **Umbrellabird** (≈0.5 km/px): its south patch reaches the Peru border; a PER speck goes into `notPresent` `uncertain`.
   - **Guan** (≈1.7 km/px): its fill starts in Colombia (no PAN).
   - **Count the birds placed** on readable assessments (`n`) and record it under Decisions.
@@ -699,7 +699,7 @@ Declined:
   - Its BirdLife capture predates its assessment.
 - [ ] S16 · **P6 · Salvin's Curassow** (id 106). Part it from 81 (medium, mixed, one, forest) on sourced values. Note whether the preview deals it with 81.
 - [ ] S17 · **P7 · Long-wattled Umbrellabird** (id 107). ADW is a stub. A cotinga, like the cock-of-the-rock.
-- [ ] S18 · **P8 · Andean Guan** (id 108). Part it from 81 and Salvin's. Its BirdLife capture predates its assessment.
+- [ ] S18 · **P8 · Andean Guan** (id 108). Part it from 81 and Salvin's. Its BirdLife capture predates its assessment. `notPresent` (S10): CRI `uncertain` (border-line speck, "trace vs page").
 
 **Ranges, analysis, review, docs, release prep, pre-PR**
 
@@ -1077,6 +1077,9 @@ Written before the code (owner's rule).
 - **S8 · Northern Screamer placed and right:** 114,055 km², 10 parts, inliers 0.868, RMS 1.72 px; coast, Gulf of Urabá and Lake Maracaibo fit. COL (anchor) and VEN pass, both listed. PAN 20 km² = 7 specks on Darién park lettering (under the line, not listed) → `notPresent` `uncertain` at P4; `continent:north-america` 20 km², not on globe, so North America's rows are unaffected.
 - **S9 · Giant Coot placed and right:** 535,083 km², 32 parts, inliers 0.899, RMS 0.67 px; the altiplano band and the NW Argentina dot (Catamarca, 1,218 km²) as on the map; 30 specks (903 km², each < 100 km², dropped by the view) on yungas/park lettering, all inside countries the band covers. BOL, PER (anchors), CHL, ARG pass the line, all listed: no `notPresent`. CHL is "traced, single holder" (no older profile holds it; F7).
 - **S9 · Salvin's Curassow placed and right** (the inland-frame risk didn't happen): 490,098 km², 1 part, inliers 0.850, RMS 1.08 px; borders on the basemap's. PER (anchor), COL, ECU pass, all listed: no `notPresent`. Shares COL, ECU with 81 (81 has no PER).
+- **S10 · Long-wattled Umbrellabird placed and right:** 34,541 km², 4 parts (the Pacific-slope strip, Mache-Chindul, Quevedo, the south blob by Loja), inliers 0.675, RMS 1.47 px; `Possibly Extant` (#8A4566) not kept, as designed. ECU (anchor) and COL pass the line (1,727 km², 5 % of a small range), both listed: no `notPresent`. The expected PER speck didn't happen (the south blob stops north of the border).
+- **S10 · Andean Guan placed and right:** 368,211 km², 4 parts (Santa Marta; Eastern Andes, Mérida and the Central/Western fork to southern Ecuador; Peru–Bolivia strip), inliers 0.665, RMS 0.82 px. PER, ECU (anchors), COL, BOL, VEN pass, all listed. CRI 39 km² = one speck on the map's CRI–PAN border lines (no fill on the PNG) → `notPresent` `uncertain` at P8 ("trace vs page"); `continent:north-america` 39 km², not on globe, so North America's rows are unaffected. ARG (Extant & Origin Uncertain) listed, not traced: no overlap, nothing to add.
+- **S10 · `n` = 8:** all eight SA birds are placed on readable assessments, anchors present, none left out. Expected counts: species 108 (100 + 8), `range_traced` 30 ids (22 + 8; 22680945 on its 2026 map).
 
 ## Log
 
@@ -1096,5 +1099,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:30 UTC: S7. Macaw traced (738,660 km², 8 parts, overlay right; BRA, BOL, PRY listed; no notPresent) and cock-of-the-rock (270,480 km², 3 strips right + 64 park-lettering specks; BRA 5,872 and CRI 62 km² → notPresent uncertain at P2); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 - 2026-12-08 14:28 UTC: S8. Toucan traced (87,331 km², fragments right, ≈12,700 km² park-lettering specks; BRA/BOL/VEN → notPresent uncertain at P3) and screamer (114,055 km², right; PAN 20 km² Darién lettering → notPresent uncertain at P4); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 - 2026-12-08 14:40 UTC: S9. Coot traced (535,083 km², band + NW Argentina dot right, 903 km² lettering specks in covered countries; BOL/PER/CHL/ARG listed, no notPresent, CHL single holder) and Salvin's (490,098 km², 1 part, right; PER/COL/ECU listed, no notPresent); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
+- 2026-12-08 14:35 UTC: S10. Umbrellabird traced (34,541 km², 4 parts, right; ECU/COL listed, no notPresent, no PER speck) and guan (368,211 km², 4 parts, right; PER/ECU/COL/BOL/VEN listed; CRI 39 km² border-line speck → notPresent uncertain at P8, NA rows unaffected); sidecars written, both loaded on dev with no refresh, overlaps saved. n = 8. typecheck, lint exit 0.
 
 ## Summary
