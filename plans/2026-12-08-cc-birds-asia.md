@@ -111,7 +111,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -437,6 +437,19 @@ Skipped: usage limit reached; next retry after 2026-12-08 23:42 UTC (exit 3).
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Populating `anchors.args` in T1–T4 crashes P1–P6 previews** ([2026-12-08-cc-birds-asia.md](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L168), [:302](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L302), [:408-410](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L408-L410); [dealer-check.ts:148-151](file:///srv/critter-ai/agent-state/missions/cc-birds-asia/tools/dealer-check.ts#L148-L151)). `dealer-check.ts:151` throws `--anchor: unknown sis` for any SIS id not yet present as an `id >= 109` profile in `db/content/animals/`. Passing all 7 traced birds from T1–T4 on every P1–P6 run fails immediately. Fix: keep trace codes in each bird's `.md` during T1–T4 and append each bird's `--anchor <sis>=<codes>` to `$A/birds/anchors.args` only in its own P unit (no tool change, keeps typo guard), or relax `dealer-check.ts:151` under `--sim-range` (tests first).
+2. **Inherited Release 2.4 copies live `.env.local` into a `/tmp` detached worktree** ([2026-12-08-cc-birds-asia.md:53,67,147,325](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L53-L67); [2026-12-08-cc-birds-south-america.md:956](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-south-america.md#L956); [connect.ts:8](file:///srv/critter-ai/worktrees/cc-birds-asia/scripts/connect.ts#L8); [scripts/db:15-27](file:///srv/critter-ai/worktrees/cc-birds-asia/scripts/db#L15-L27); [dev.sh:5-10](file:///srv/critter-ai/agent-state/missions/cc-birds-asia/dev.sh#L5-L10)). On this VPS `.env.local` targets live `phaser_june` as `postgres`, violating Brief ("Never `.env.local`", Out: any write to live). `$A/dev.sh` injects `critter_dev/phaser_june_dev` via `DATABASE_URL` and never needs `.env.local`; copying `.env.local` into `/tmp` means any unguarded command in 2.5–2.9 silently writes to live instead of failing fast. Fix: override SA's 2.4 in Asia's Release—if `/tmp/ccbas-D` is needed, symlink `node_modules` only and never copy `.env.local` (also rename `/tmp/ccbsa-D` → `/tmp/ccbas-D`).
+
+SHOULD-CONSIDER:
+1. **E0 header coverage** ([2026-12-08-cc-birds-asia.md:230-231](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L230-L231); [sets-before.txt:100-165](file:///srv/critter-ai/agent-state/missions/cc-birds-asia/sets-before.txt#L100-L165)): 0/16 pre-birds Asia sets deal `region:south-asia` (`South Asia`) and only 3/16 deal `region:southeast-asia`. Pick an E0 seed whose 4 rounds deal both `east-asia` and `southeast-asia`, and note `South Asia` cannot be measured pre-birds (falls back to Release 2.9's label-probe rule).
+2. **Audit new Asia birds against each other in W12** ([2026-12-08-cc-birds-asia.md:220,304-305](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L220); [dealer-check.ts:170-175,297](file:///srv/critter-ai/agent-state/missions/cc-birds-asia/tools/dealer-check.ts#L170-L175)): pass `79,…,108+n` (not only `79,…,108`) in W12's `--audit` so early P-unit birds are mechanically checked against signs (`breast_band`, `feather_crest`, etc.) introduced by later P units.
+3. **Exclude single-holder codes from simulated `--anchor` lists** ([2026-12-08-cc-birds-asia.md:168](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L168); [content.ts:71-73](file:///srv/critter-ai/worktrees/cc-birds-asia/scripts/content.ts#L71-L73)): `overlap-game.sql` omits `HAVING count(*) >= 2`; stripping known single-holder codes (e.g., `PHL`) keeps P-unit previews aligned with `ranges`.
+4. **Carry all un-run H41 live notes if superseded** ([2026-12-08-cc-birds-asia.md:254,344](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L254); [critter-connect.md:18,78,84,89](file:///srv/critter-ai/handoff/critter-connect.md#L18)): also carry OC+SA's 16 km² figures, Darwin's Frog gaining Chile, and Oceania opening on the globe so the cumulative item stays self-contained.
+5. **Document staged `range_traced` rows on Release 3 rollback** ([2026-12-08-cc-birds-asia.md:246,328,338](file:///srv/critter-ai/worktrees/cc-birds-asia/plans/2026-12-08-cc-birds-asia.md#L246); [SHAPEFILE_BEST_PRACTICES.md:195](file:///srv/critter-ai/worktrees/cc-birds-asia/docs/SHAPEFILE_BEST_PRACTICES.md#L195)): restoring the 2.2 snapshot leaves the `n` staged Asia rows in dev's `range_traced` (invisible to views/CI, but shown by the leftover-range audit query); state this in any blocked-release handoff item.
+
 ## Revision notes
 
 ## Steps
@@ -457,5 +470,6 @@ Skipped: usage limit reached; next retry after 2026-12-08 23:42 UTC (exit 3).
 
 - 2026-12-08 22:55 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (no preview leave-outs, W12 decides; cumulative `--anchor` file in every preview) + 1 missed (peafowl sidecar before `trace` refusal); go to Revision. Plan-only, no checks needed.
 - 2026-12-08 23:05 UTC · Astra review: Skipped (exit 3, usage limit; brief doesn't ask to wait). Plan-only, no checks needed.
+- 2026-12-08 23:00 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (`--anchor` on unknown sis throws in P previews: append per P unit; Release 2.4 must not copy live `.env.local` to /tmp) + 5 SHOULD-CONSIDER; go to Revision. Plan-only, no checks needed.
 
 ## Summary
