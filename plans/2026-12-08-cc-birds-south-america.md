@@ -635,7 +635,7 @@ Declined:
 - [x] S8 · **T2 · Grey-breasted Mountain-toucan, Northern Screamer.**
   - **Toucan** (≈1.2 km/px): the kept fill is in fragments among `Possibly Extant` (#8A4566, not kept). Bits under ~12 px may drop. The Ecuador and north Peru blocks must keep the anchors.
   - **Screamer** (≈0.4 km/px): it stops at the Gulf of Urabá (no PAN).
-- [ ] S9 · **T3 · Giant Coot, Salvin's Curassow.**
+- [x] S9 · **T3 · Giant Coot, Salvin's Curassow.**
   - **Coot** (≈1.0 km/px): one altiplano band (PER, BOL, CHL, ARG) and an NW Argentina patch. CHL is likely "traced, single holder" (F7).
   - **Salvin's** (≈0.5 km/px, medium risk): an inland Amazon frame with borders only. A refusal leaves SA2 with three birds.
 - [ ] S10 · **T4 · Long-wattled Umbrellabird, Andean Guan.**
@@ -1075,6 +1075,8 @@ Written before the code (owner's rule).
 - **S7 · Andean Cock-of-the-rock placed; park-lettering specks accepted by the country rule, not a leave-out.** The three Andean strips are right (inliers 0.828), but 64 specks (≈12,800 km², 4.7 %) sit on pale grey-green park lettering, which unblends as faint #D48D00 over water. It is the docs' known lettering limit (the Klipspringer, the parrot's AUS park symbol), and shipped traces carry up to 83 parts (not checked for lettering), so a tracer fix could change shipped maps, which the re-trace rule then reverts. So: no fix this mission. BRA 5,872 km² (specks only, passes the line) and CRI 62 km² → `notPresent` `uncertain` at P2 ("trace vs page"); VEN 4,481 km² under the line, listed. The view keeps 4 speck parts ≥ 0.05 deg² (two BRA dots show on its range map): Summary item, with a tracer follow-up (an ink rule for pale park lettering, re-tracing every shipped map).
 - **S8 · Grey-breasted Mountain-toucan placed and right; park-lettering specks handled as S7's:** 87,331 km², 103 parts, inliers 0.728, RMS 0.82 px; the Extant fragments sit right inside the Possibly Extant strip (not kept), anchors ECU and PER kept. ≈50 speck parts (≈12,700 km², 14.5 %) on park lettering east of the Andes (Pacaya-Samiria, Alto Purús, Manu, Madidi, Pico da Neblina, Rondônia). PER, COL, ECU pass the line (listed); BRA 3,582, BOL 1,131, VEN 56 km² under the line, not listed → `notPresent` `uncertain` at P3. Five speck parts ≥ 0.05 deg² stay on the range map (Summary item, same tracer follow-up as S7).
 - **S8 · Northern Screamer placed and right:** 114,055 km², 10 parts, inliers 0.868, RMS 1.72 px; coast, Gulf of Urabá and Lake Maracaibo fit. COL (anchor) and VEN pass, both listed. PAN 20 km² = 7 specks on Darién park lettering (under the line, not listed) → `notPresent` `uncertain` at P4; `continent:north-america` 20 km², not on globe, so North America's rows are unaffected.
+- **S9 · Giant Coot placed and right:** 535,083 km², 32 parts, inliers 0.899, RMS 0.67 px; the altiplano band and the NW Argentina dot (Catamarca, 1,218 km²) as on the map; 30 specks (903 km², each < 100 km², dropped by the view) on yungas/park lettering, all inside countries the band covers. BOL, PER (anchors), CHL, ARG pass the line, all listed: no `notPresent`. CHL is "traced, single holder" (no older profile holds it; F7).
+- **S9 · Salvin's Curassow placed and right** (the inland-frame risk didn't happen): 490,098 km², 1 part, inliers 0.850, RMS 1.08 px; borders on the basemap's. PER (anchor), COL, ECU pass, all listed: no `notPresent`. Shares COL, ECU with 81 (81 has no PER).
 
 ## Log
 
@@ -1093,5 +1095,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:19 UTC: S6. Woodpecker 2026 map traced (589,031 km², 1 part, overlay right), loaded on dev with no refresh: T0a, T0b pass. Countries ZAF, LSO, SWZ (listed, under line), no notPresent. 88 → 2026 (redList, elevation 0–2100, range credit + citation; 2017 entries kept). Africa before = after. H33 closed. preview clean; typecheck, lint, test (339 + 1 todo) exit 0.
 - 2026-12-08 14:30 UTC: S7. Macaw traced (738,660 km², 8 parts, overlay right; BRA, BOL, PRY listed; no notPresent) and cock-of-the-rock (270,480 km², 3 strips right + 64 park-lettering specks; BRA 5,872 and CRI 62 km² → notPresent uncertain at P2); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 - 2026-12-08 14:28 UTC: S8. Toucan traced (87,331 km², fragments right, ≈12,700 km² park-lettering specks; BRA/BOL/VEN → notPresent uncertain at P3) and screamer (114,055 km², right; PAN 20 km² Darién lettering → notPresent uncertain at P4); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
+- 2026-12-08 14:40 UTC: S9. Coot traced (535,083 km², band + NW Argentina dot right, 903 km² lettering specks in covered countries; BOL/PER/CHL/ARG listed, no notPresent, CHL single holder) and Salvin's (490,098 km², 1 part, right; PER/COL/ECU listed, no notPresent); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 
 ## Summary
