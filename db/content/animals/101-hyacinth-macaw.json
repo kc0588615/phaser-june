@@ -1,0 +1,223 @@
+{
+  "id": 101,
+  "commonName": "Hyacinth Macaw",
+  "scientificName": "Anodorhynchus hyacinthinus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Psittaciformes",
+    "family": "Psittacidae",
+    "genus": "Anodorhynchus"
+  },
+  "iucnId": 22685516,
+  "redList": {
+    "category": "VU",
+    "year": 2025,
+    "trend": "stable",
+    "url": "https://www.iucnredlist.org/species/22685516/202613596"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_swamp",
+    "savanna",
+    "savanna:dry",
+    "savanna:moist",
+    "grassland",
+    "grassland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    800
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh about 1,200 to 1,700 g.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It has been recorded living about 39 years in captivity.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in palm groves, palm savannas and dry, open woodland, and in flooded forest and savanna beside rainforest.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It likes forest edges, so it copes with some damage to its habitat, and hundreds have been seen on partly cleared land.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It nests in large holes in old trees, and in the northeast of its range on cliffs.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 95 to 100 cm long, and half of that is its tail.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It is deep cobalt blue all over, with black under its wings.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A ring of bare yellow skin circles each eye, and a bare yellow strip edges the base of its lower bill.",
+      "tags": [
+        "bare_face",
+        "face_markings"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its huge black bill is hooked, and it uses it like a third foot to grip branches when it climbs.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Young birds have shorter tails and paler yellow skin on the face; older adults have pale grey or white legs.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It is most active from morning to mid-afternoon, and flies to and from its feeding grounds in groups of two to eight.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It may fly long distances between feeding and roosting or nesting sites, and some birds move far with the seasons as plants fruit.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Its calls are harsh and guttural, and it often gives them when alarmed.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mostly the hard fruits of a few kinds of palm trees.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "It finds most of its food on the ground, but also climbs palms to pick nuts from their bunches.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It files down one spot of a hard nut's shell with its bill, then breaks the nut cleanly in half.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "Now and then it also eats small seeds, palm sprouts and snails.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "A pair usually stays together for life.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It usually lays two eggs, but normally only one chick lives to leave the nest.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "The eggs hatch after 25 to 28 days; the female spends most of that time on them while the male feeds her.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks leave the nest at about 13 weeks old but stay with their mother for about 18 months.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "At least 10,000 were taken from the wild for the pet trade in the 1980s.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Vulnerable; its numbers have grown again since the late 1980s, as illegal trapping was cut back.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "In 2019, Pantanal wildfires hit almost half the nests at its largest nesting site, and burned large areas of its main food palms.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It has been seen eating palm nuts that had passed through cattle.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "In the Pantanal, the Toco Toucan spreads most of the seeds of the tree it nests in, yet it is also the main raider of its nests.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "About 4,700 to 11,000 adults are left, in Brazil, eastern Bolivia and northern Paraguay.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "In Brazil's Pantanal, home to most of them, conservationists have put up artificial nests and helped raise chicks.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "It takes 6 to 10 years to become old enough to breed.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22685516/202613596",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22685516/202613596#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Anodorhynchus_hyacinthinus/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Anodorhynchus_hyacinthinus_-Brazilian_Pantanal-8.jpg/500px-Anodorhynchus_hyacinthinus_-Brazilian_Pantanal-8.jpg",
+    "credit": "Alexander Yates",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Anodorhynchus_hyacinthinus_-Brazilian_Pantanal-8.jpg"
+  }
+}

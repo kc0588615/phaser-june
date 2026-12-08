@@ -679,7 +679,7 @@ Declined:
   - base checks; `npm test` shows Expected red only.
 - **Cleanup:** delete raw pages; keep the text extracts.
 
-- [ ] S11 · **P1 · Hyacinth Macaw** (id 101). ADW has a full account. Its BirdLife capture predates its assessment, so it fails the test.
+- [x] S11 · **P1 · Hyacinth Macaw** (id 101). ADW has a full account. Its BirdLife capture predates its assessment, so it fails the test.
 - [ ] S12 · **P2 · Andean Cock-of-the-rock** (id 102).
   - The name check bars `climber`, `climbs_boulders`, `crevice_hider`, `eats_lichen`, `rests_by_waterfalls` and `sucker_mouth_tadpoles` ("rock"). Confirm it holds none; a sourced one goes on its held list.
   - Its id joins `SKIP` (ACOTR, F5).
@@ -1080,6 +1080,8 @@ Written before the code (owner's rule).
 - **S10 · Long-wattled Umbrellabird placed and right:** 34,541 km², 4 parts (the Pacific-slope strip, Mache-Chindul, Quevedo, the south blob by Loja), inliers 0.675, RMS 1.47 px; `Possibly Extant` (#8A4566) not kept, as designed. ECU (anchor) and COL pass the line (1,727 km², 5 % of a small range), both listed: no `notPresent`. The expected PER speck didn't happen (the south blob stops north of the border).
 - **S10 · Andean Guan placed and right:** 368,211 km², 4 parts (Santa Marta; Eastern Andes, Mérida and the Central/Western fork to southern Ecuador; Peru–Bolivia strip), inliers 0.665, RMS 0.82 px. PER, ECU (anchors), COL, BOL, VEN pass, all listed. CRI 39 km² = one speck on the map's CRI–PAN border lines (no fill on the PNG) → `notPresent` `uncertain` at P8 ("trace vs page"); `continent:north-america` 39 km², not on globe, so North America's rows are unaffected. ARG (Extant & Origin Uncertain) listed, not traced: no overlap, nothing to add.
 - **S10 · `n` = 8:** all eight SA birds are placed on readable assessments, anchors present, none left out. Expected counts: species 108 (100 + 8), `range_traced` 30 ids (22 + 8; 22680945 on its 2026 map).
+- **S11 · Hyacinth Macaw = id 101** (iucn 2025 + ADW full account; BirdLife fails, not cited). Traits: size small (ADW 1,200–1,700 g, clear of the 2 kg edge zone), diet mixed (snails), day, lifespan long (38.8 y captive), young one; `social` out (ADW pairs vs groups), `trees` out (feeds mostly on the ground but roosts and nests in trees). Habitats = the table (caatinga not added as shrubland). Elevation [0, 800]. Carried `bare_face`, `face_markings`, `fruit_eater`.
+- **S11 · Macaw's `feeds_on_ground` held, not carried:** its own note, dealt on its own mystery, showed the Malleefowl and the Ground Woodpecker (held, not carried) as not fitting; dropped by the rule (Oceania's native-hen and lyrebird precedent). Its 2 listed false "no"s on mysteries 80 and 82 (Anywhere, 0.4 % of rounds) ship (H34 = a). `egg_guarding` held too. `seed_spreader` not held (it cracks the nuts; Palm Cockatoo precedent).
 
 ## Log
 
@@ -1100,5 +1102,6 @@ Written before the code (owner's rule).
 - 2026-12-08 14:28 UTC: S8. Toucan traced (87,331 km², fragments right, ≈12,700 km² park-lettering specks; BRA/BOL/VEN → notPresent uncertain at P3) and screamer (114,055 km², right; PAN 20 km² Darién lettering → notPresent uncertain at P4); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 - 2026-12-08 14:40 UTC: S9. Coot traced (535,083 km², band + NW Argentina dot right, 903 km² lettering specks in covered countries; BOL/PER/CHL/ARG listed, no notPresent, CHL single holder) and Salvin's (490,098 km², 1 part, right; PER/COL/ECU listed, no notPresent); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 - 2026-12-08 14:35 UTC: S10. Umbrellabird traced (34,541 km², 4 parts, right; ECU/COL listed, no notPresent, no PER speck) and guan (368,211 km², 4 parts, right; PER/ECU/COL/BOL/VEN listed; CRI 39 km² border-line speck → notPresent uncertain at P8, NA rows unaffected); sidecars written, both loaded on dev with no refresh, overlaps saved. n = 8. typecheck, lint exit 0.
+- 2026-12-08 14:41 UTC: S11. Hyacinth Macaw profile 101 (iucn 2025, ADW full; 22 clues, 5 facts; size small, mixed, day, long, one; social, trees out) + 3 citations; photo looked at; `feeds_on_ground` dropped from its own note after the dealer preview (false "no" on its own mystery) → held list with `egg_guarding`. Preview clean; dealer PREVIEW, no FAIL, listed false "no" on own mystery 0. typecheck, lint exit 0; test 338 pass, 1 fail = Expected red (macaw Range clue).
 
 ## Summary
