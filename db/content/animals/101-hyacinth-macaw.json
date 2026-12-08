@@ -123,6 +123,15 @@
       "source": "adw"
     },
     {
+      "category": "behavior",
+      "text": "Its loud calls can be heard up to a kilometre away.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "ngo",
+      "url": "https://www.londonzoo.org/whats-here/animals/hyacinth-macaw"
+    },
+    {
       "category": "diet",
       "text": "It eats mostly the hard fruits of a few kinds of palm trees.",
       "tags": [
