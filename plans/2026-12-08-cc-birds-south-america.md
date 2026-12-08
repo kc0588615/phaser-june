@@ -561,7 +561,7 @@ Declined:
   - **Checks** GK1–GK3, TL1 and FV1 → `$A/s3-tools-checks.txt`.
   - **Live, read only:** `$A/live-ro.sh ./scripts/db -tA -c "select (select count(*) from species), (select count(distinct id_no) from range_traced), (select count(*) from clue_match_ranges)" > $A/s3-live.txt`. Expect 92/14/92 (100/22/100 if H40 ran).
   - **Verify:** every check passes; `git status` shows only the plan; base checks.
-- [ ] S4 · **W0c 2/2 · `dealer-check.ts`: `--sim-range`, `--audit`, `--except`** (F4, F9).
+- [x] S4 · **W0c 2/2 · `dealer-check.ts`: `--sim-range`, `--audit`, `--except`** (F4, F9).
   - Add the three flags as F4 and F9 specify. `--except` defaults to `$A/birds/universal-except.json`.
   - **Checks** DC0, SR1–SR3, AU1–AU3 and EX1–EX3 → `$A/s4-tools-checks.txt`. Remove the `/tmp/ccbsa-sr` worktree after.
   - **Verify:** every check passes; `git status` shows only the plan; base checks.
@@ -1060,6 +1060,10 @@ Written before the code (owner's rule).
 - **S3 · `U` unchanged** (`toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`): `git diff d8d13f82 HEAD -- src/clueGame/signs.ts` is empty.
 - **S3 · Paging thresholds unchanged:** C144 5, C320 7, C390 10, re-read over 19 reports (OC's 10 listed, OC's 8 kept game reports, SA baseline; `s3-thresholds.txt`). OC's `e2e-baseline/report.json` is kept as `e2e-baseline-report.json`.
 - **S3 · Globe keys tool:** `overlap-game.sql` gains a 2nd result (`globe_key`, `on_globe`) by the view's `areas`/`lives_in` rule; the view's place floor (≥ 2 playable species) isn't applied (a place property). GK1 equal on all 22 traced birds (25 keys), GK2 equal on OC's 8.
+- **S4 · `--sim-range` simulates from the anchor only** (`birds-candidates.md` or `--anchor`; country names from `regions.ts`, no realms: realms aren't askable). A bird with no range and no anchor isn't simulated and fails as before. A simulated bird's set lines and verdict read `PREVIEW`; the tally reads `k PASS, m PREVIEW of n`; exit 0 when nothing FAILs (a PREVIEW is never counted as PASS).
+- **S4 · SR2 read against the real-range run** (DC0): the literal no-flag run in the SR tree differs on other birds' Oceania sets only because 97 leaves the Oceania pool without a range (a pool effect, not the flag). Against DC0 every other bird's lines are equal.
+- **S4 · An except entry also drops any universal sign implying it** (holding the implier would imply the excepted sign); listed in the "universal denied" line as `excepted (<sign>; <source>: "<quote>")`. Entries are checked by `readHeld` plus "sign in `--universal`".
+- **S4 · `--audit` ids must be Aves profiles** (any id, not only < firstId). AUDIT lines come after FALSE-NO and UNIVERSAL-NO in the same else-chain, so never repeat them; the pair summary prints per (suspect, sign) its notes, places and how many are on a bird's own mystery. Today's profiles (`oceania 93`): 184 AUDIT notes, 38 pairs, all Anywhere (input for W13's read, not a verdict).
 
 ## Log
 
@@ -1073,5 +1077,6 @@ Written before the code (owner's rule).
 - 2026-12-08 13:43 UTC: S1. SA1 assessments all readable (macaw from an existing Nov `/pdf` capture; cock-of-the-rock, toucan, umbrellabird by Save Page Now); each PNG's assessment is the latest (Crossref + DataCite); BirdLife same-assessment: cock-of-the-rock, toucan PASS; macaw, umbrellabird FAIL (F8 had the umbrellabird as passing). No item filed. 4 bird files in `$A/birds/`; probes saved. typecheck, lint exit 0.
 - 2026-12-08 13:50 UTC: S2. SA2 assessments read by Save Page Now (captures 20261208134501–134620), all latest (Crossref + DataCite 0); BirdLife: screamer, Salvin's PASS; coot, guan FAIL. Screamer nest stands in water (except entry at P4); coot nest unsourced. Woodpecker 2026 record from the citations.json archive + diff list vs 88 (only redList, range credit, elevation; no clue contradicted). 5 bird files. typecheck, lint exit 0.
 - 2026-12-08 13:55 UTC: S3. Tools repointed (`ts.sh`, `final-verify.sh` by F10, `SKIP=__E0__`); thresholds confirmed (5/7/10, 19 reports); held file = OC's, except `{}`; `traced-lines.sql`; `overlap-game.sql` globe keys. GK1 (25 keys = view), GK2 (OC 8 equal), GK3 (read only, 15 s), TL1, FV1 pass (`s3-tools-checks.txt`). Live 92/14/92. typecheck, lint exit 0.
+- 2026-12-08 13:58 UTC: S4. `dealer-check.ts` gains `--sim-range` (anchor as in-memory range, PREVIEW), `--audit` (non-fitting audited suspects, outside gate) and `--except` (default `universal-except.json`). DC0, SR1–SR3, AU1–AU3, EX1–EX3 pass (`s4-tools-checks.txt`, outputs `s4-checks/`); SR worktree removed; tool tsc-clean. typecheck, lint exit 0.
 
 ## Summary
