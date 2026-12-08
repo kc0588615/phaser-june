@@ -2385,5 +2385,34 @@
     "accessed": "2026-12-08",
     "cite": "Ogilvie-Grant, W. R. (1893). Catalogue of the Birds in the British Museum, Volume 22: Game Birds, p. 487. London: Trustees of the British Museum (Natural History).",
     "license": "Public domain"
+  },
+  "https://www.iucnredlist.org/species/22700936/222825005": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2023. Cephalopterus penduliger. The IUCN Red List of Threatened Species 2023: e.T22700936A222825005. https://dx.doi.org/10.2305/IUCN.UK.2023-1.RLTS.T22700936A222825005.EN.",
+    "archive": "https://web.archive.org/web/20261208133905/https://www.iucnredlist.org/species/22700936/222825005/pdf"
+  },
+  "https://www.iucnredlist.org/species/22700936/222825005#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2022"
+  },
+  "https://doi.org/10.1017/S0959270900003373": {
+    "accessed": "2026-12-08",
+    "cite": "Jahn, O., Vargas Grefa, E. E., & Schuchmann, K.-L. (1999). The life history of the Long-wattled Umbrellabird Cephalopterus penduliger in the Andean foothills of north-west Ecuador: leks, behaviour, ecology and conservation. Bird Conservation International, 9(1), 81–94. https://doi.org/10.1017/S0959270900003373",
+    "archive": "https://web.archive.org/web/20261208152505/https://www.cambridge.org/core/services/aop-cambridge-core/content/view/3D01DEC7B2DFFF1CD535ED7545A32B31/S0959270900003373a.pdf/life_history_of_the_longwattled_umbrellabird_cephalopterus_penduliger_in_the_andean_foothills_of_northwest_ecuador_leks_behaviour_ecology_and_conservation.pdf"
+  },
+  "https://doi.org/10.1017/S0959270903003253": {
+    "accessed": "2026-12-08",
+    "cite": "Karubian, J., Castañeda, G., Freile, J. F., Salazar, R. T., Santander, T., & Smith, T. B. (2003). Nesting biology of a female Long-wattled Umbrellabird Cephalopterus penduliger in north-western Ecuador. Bird Conservation International, 13(4), 351–360. https://doi.org/10.1017/S0959270903003253",
+    "archive": "https://web.archive.org/web/20261208152519/https://www.cambridge.org/core/services/aop-cambridge-core/content/view/9F35A4D48C1CEF25585AECDE5D9875E6/S0959270903003253a.pdf"
+  },
+  "https://doi.org/10.1111/j.1744-7429.2012.00859.x": {
+    "accessed": "2026-12-08",
+    "cite": "Karubian, J., Durães, R., Storey, J. L., & Smith, T. B. (2012). Mating behavior drives seed dispersal by the Long-wattled Umbrellabird Cephalopterus penduliger. Biotropica, 44(5), 689–698. https://doi.org/10.1111/j.1744-7429.2012.00859.x",
+    "archive": "https://web.archive.org/web/20240415022421/https://duraesribeiro.wp.tulane.edu/wp-content/uploads/sites/27/2014/09/5-Karubian-et-al-Biotropica-2012.pdf"
+  },
+  "https://sora.unm.edu/sites/default/files/journals/on/v017n03/p0395-p0401.pdf": {
+    "accessed": "2026-12-08",
+    "cite": "Greeney, H. F., McLean, A., Bücker, A. D. L., Gelis, R. A., Cabrera, D., & Sornoza, F. (2006). Nesting biology of the Long-wattled Umbrellabird (Cephalopterus penduliger). Part I: Incubation. Ornitología Neotropical, 17(3), 395–401.",
+    "archive": "https://web.archive.org/web/20240728194607/https://sora.unm.edu/sites/default/files/journals/on/v017n03/p0395-p0401.pdf"
   }
 }

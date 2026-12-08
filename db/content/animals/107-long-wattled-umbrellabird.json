@@ -1,0 +1,262 @@
+{
+  "id": 107,
+  "commonName": "Long-wattled Umbrellabird",
+  "scientificName": "Cephalopterus penduliger",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Passeriformes",
+    "family": "Cotingidae",
+    "genus": "Cephalopterus"
+  },
+  "iucnId": 22700936,
+  "redList": {
+    "category": "VU",
+    "year": 2023,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22700936/222825005"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    80,
+    1900
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats palm nuts, insects, frogs and lizards.",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "note": "It lays one egg at a time.",
+      "source": "iucn"
+    },
+    "trees": {
+      "value": "yes",
+      "note": "It lives up in the branches, from the middle layer to the very top.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in the canopy and middle layers of humid and wet forest on the lower slopes of the Andes.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    },
+    {
+      "category": "habitat",
+      "text": "It needs old, mature forest to feed and to court, although females will nest in damaged forest.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "One male courtship ground was in the least-logged patch of forest, among trees 35 to 50 m tall.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    },
+    {
+      "category": "habitat",
+      "text": "A nest was found less than 200 m from a cow pasture and a paved highway.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "morphology",
+      "text": "It is a large, all-black bird, about 51 cm long.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its crest of feathers hangs forward, over its bill.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The male has a long wattle covered in feathers hanging from his chest, 28 to 35 cm long.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    },
+    {
+      "category": "morphology",
+      "text": "The male can pull his wattle up to about a third of its length, and often does when flying far.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    },
+    {
+      "category": "morphology",
+      "text": "Females and young birds have a much smaller wattle, or none at all.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Groups of 5 to 15 males gather at a courtship ground of about one hectare.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "behavior",
+      "text": "Each male at a courtship ground holds a small display spot of about 25 square meters.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "behavior",
+      "text": "To call, a male leans forward, spreads his crest and wattle, and gives a deep, far-carrying 'boooh'.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    },
+    {
+      "category": "behavior",
+      "text": "Males are most active at the courtship ground in the early morning and late afternoon.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "behavior",
+      "text": "Females live mostly alone and visit the males' courtship ground only to mate.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "behavior",
+      "text": "A female leaving her nest can drop and glide down silently, like a falling leaf.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v017n03/p0395-p0401.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It mainly eats large fruit from trees such as palms, laurels and wild nutmegs.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "diet",
+      "text": "In one forest, 98 of 100 times it was seen feeding, it was eating fruit.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "diet",
+      "text": "It swallows fruit whole, then coughs up the big seeds and passes small fig seeds in its droppings.",
+      "tags": [
+        "seed_spreader"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "diet",
+      "text": "A mother fed her chick mostly insects, spiders and Anolis lizards, and much less fruit.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "reproduction",
+      "text": "One nest was a bulky cup of dry sticks, 5 m up in a tree fern.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "reproduction",
+      "text": "Only the female sits on the egg, which hatches after 27 to 28 days.",
+      "source": "literature",
+      "url": "https://sora.unm.edu/sites/default/files/journals/on/v017n03/p0395-p0401.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "The mother raises the chick alone, and no male was ever seen at the nest.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "reproduction",
+      "text": "A chick a few days old is covered in bright ochre down, and a small wattle starts to grow within two weeks.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270903003253"
+    },
+    {
+      "category": "conservation",
+      "text": "Males calling at their courtship grounds are easy to find and approach, so hunters take them there.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "People catch it to keep as a pet, to sell, or to eat.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Most of western Ecuador's lowland forest had already been cut down by the 1980s.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Males carry fruit seeds back to their courtship ground, so seeds pile up there, far from the trees they came from.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "key_fact",
+      "text": "It is one of the few big fruit-eating birds in its forests, and an important spreader of trees with large seeds.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/j.1744-7429.2012.00859.x"
+    },
+    {
+      "category": "key_fact",
+      "text": "A male seems to pump air into his air sacs before each deep call, so he calls only every few minutes.",
+      "source": "literature",
+      "url": "https://doi.org/10.1017/S0959270900003373"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives on the Pacific slope and nearby lowlands of south-west Colombia and west Ecuador.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Only about 7,500 to 15,000 adults are left, and their numbers are falling.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22700936/222825005",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22700936/222825005#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Long-wattled_Umbrellabird_-_South_Ecuador_S4E8115_%2816213159194%29.jpg/500px-Long-wattled_Umbrellabird_-_South_Ecuador_S4E8115_%2816213159194%29.jpg",
+    "credit": "Francesco Veronesi",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Long-wattled_Umbrellabird_-_South_Ecuador_S4E8115_(16213159194).jpg"
+  }
+}
