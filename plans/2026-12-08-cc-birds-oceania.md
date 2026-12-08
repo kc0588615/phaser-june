@@ -112,7 +112,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -456,6 +456,8 @@ ANSWERS a–d:
 
 ## Architecture review (Astra)
 
+Skipped: usage limit reached; next retry after 2026-12-08 08:36 UTC
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -476,5 +478,6 @@ ANSWERS a–d:
 - 2026-12-08 05:00 UTC · Baseline: tools copied and repointed; typecheck, lint 0; test 339 + 1 todo; balance (5 places), deals `44e7ad93`, sets; E2E seed 7 1358/1358. Found Oceania has 7 animals (< 12), so it plays as Anywhere until ≥ 5 birds ship.
 - 2026-12-08 07:10 UTC · Architecture (architect): F1–F11 + units; key: Oceania a pool only with ≥5 birds; hornbill reaches IDN (Asia 17→18), overlap query on game shapes; birds lack `toothless`/`eggs_on_land` (28 false "no"s already on main, ship under H34 = a); E0 probes 320 px initials (NHNW, WLBE, ELBE) pre-birds. MUST-decide a–d for reviewers. H38 closed by Danby meanwhile (live 92 species), nothing to supersede. Plan only; no checks needed.
 - 2026-12-08 05:20 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (full signs sweep for --universal; narrow 320 px skip; <5 birds needs Anywhere set+deck to PASS). Plan only; no checks needed.
+- 2026-12-08 07:25 UTC · Astra review: skipped (exit 3, usage limit until 08:36 UTC); brief has no wait-for-Astra rule. Plan only; no checks needed.
 
 ## Summary
