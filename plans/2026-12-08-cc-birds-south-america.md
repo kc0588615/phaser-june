@@ -111,7 +111,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -146,6 +146,180 @@ State (read-only queries):
 
 ## Architecture
 
+Read on `b007c8a2`, 2026-12-08 ~12:40–14:00 UTC. Reuses `cc-birds-oceania` (OC: its plan on `main`; its Release record from `origin/agent/cc-birds-oceania`) as far as it holds: Architecture F1–F11 and units W0a–W16, Revision notes, Steps conventions, the Final Verification block, Release procedure 0–4 (with `CC_WT`, OC S25). Only what differs for South America is argued here. Checked by:
+- `npm run trace -- legend` on the 9 PNGs, `file` sizes, 600 px page thumbnails (`/tmp/sa-arch-view/`);
+- an offline name probe (`/tmp/sa-arch-probe/probe.ts`: OC's `tools/probe/probe.ts` with the 8 SA birds), `witnessNameProblems` over the 203 signs with a witness;
+- the 320 px initials in every kept e2e report under `/srv/critter-ai/agent-state/missions/`;
+- `cc-birds-list`'s CSV, Crossref and BirdLife-Wayback notes for the 8; NA's bird file for 81;
+- the handoff file (H33 `done`, H40 `waiting on you`, highest number H40), `$A/tools/`, and `git diff d8d13f82 HEAD` (no change to `src/clueGame`, `scripts/trace*`, `scripts/content.ts`, `scripts/e2e.mjs`, `scripts/countryShapes.ts` since OC's revision).
+
+No database query; nothing in the repo or on dev written.
+
+### Findings (ranked by impact)
+
+**F1 · High · The woodpecker retrace breaks the release's restore unless dev's views are refreshed when its 2026 rows load.**
+- The restore hash covers both views: `$A/tools/content-hash.expr.sql:6-7` (`clue_match_ranges` as `species_id:area_km2`, `clue_match_places`). `dev-restore.sql:15-18` reloads the four tables, refreshes the views, and raises if the hash differs from the snapshot's.
+- `clue_match_ranges` joins `species` to `range_polygons`, which includes `range_traced` (`db/schema.sql:157-165`). Profile 88 has a species row, so after its 2026 rows load, the next refresh changes its `area_km2` (the 2026 range is smaller, H33). The 8 staged SA traces don't matter: no species rows (that is why OC's restore passed).
+- Dev's views were last refreshed by OC's post-merge build. Left so, the release snapshot (2.2) hashes the 2017 area and the restore dry run (2.3) refreshes to the 2026 one: `restore: content hash differs`, and the release can't prove a restore.
+- The credit must move in the same unit: `ranges` (`scripts/content.ts:161`) and `build` (`:183`) refuse a profile whose `redList.url` isn't its `range_traced.redlist_url`, or whose range citation isn't the rows' (`src/clueGame/profiles.ts:451-452`). So from the load until the merge, a `build` or `ranges` of `main` on dev refuses (loud, never silently wrong). The game on dev doesn't change until a refresh (the range map reads `clue_match_ranges`, `src/app/api/clue-game/range/route.ts`).
+- `traces/` will hold two woodpecker GeoJSONs (`…A118945926`, and `…A288369197` after T0). A glob in the live loop loads both; the loader replaces an id's rows, so the last one wins.
+
+Fix (unit T0):
+- CI guard; trace, load, then `$A/dev.sh ./scripts/db -1 -f $A/tools/refresh.sql`, with `dev-content-hash.sql` before and after: only the `clue_match_ranges` line may change (`species 100` unchanged). Dev's views then match its rows, so 2.2 and 2.3 agree.
+- Same commit: profile 88's `redList` (url, category, year, trend, `notPresent`) and `sources.iucn_range_traced` move to `A288369197`, with its `citations.json` entry (`accessed` 2026-12-08, H33's reply; `cite` = the sidecar's, verbatim); drop the orphaned `118945926#geographic-range` entry. Habitats and elevation take the 2026 table where it differs. A clue citing the 2017 page that the 2026 text contradicts (the Great Karoo gap, H33) is reworded or dropped. `sources.iucn` is already the 2026 page.
+- The live file list is generated, never globbed: for each profile on `D` crediting `iucn_range_traced`, `distribution-map-T<iucnId>A<redList.url's last segment>`, each checked to exist in `traces/` (fail fast). A refused retrace then keeps the 2017 file with no edit.
+- If the mission ends without merging: reload `…A118945926.geojson` on dev and refresh (a Failure mode for Steps).
+
+**F2 · High · South America's birds will fill all-bird sets, and their decks get no Range split.**
+- `pickSuspectSet` fills by family-tree closeness first (`src/clueGame/animalBoard.ts:216-218`; class, order, family, `questionMatch.ts:26`), so a bird seed takes every bird before any non-bird. With 10 birds in South America (8 + 81, 85), every bird-seeded set is all birds while 5 tell apart (Baseline 0 of 12; OC 6 of 11). Relatives: Salvin's Curassow, the guan and 81 (Cracidae); the toucan and 85 (Ramphastidae); the cock-of-the-rock and the umbrellabird (Cotingidae).
+- South America is one region (`src/clueGame/regions.ts:32`). Only `region:central-america` splits there (81, 85 and the Central American mammals): it parts each relative from its NA cousin, never two SA-only birds. Oceania's decks leaned on `melanesia` vs `australia-nz`.
+- Habitat questions are top-level only (`profiles.ts:270`): the four Andean forest birds share `habitat:forest`; SA1 is all small. Decks rest on diet, young, lifespan, activity, social, trees, system, wetland/grassland/savanna, and signs.
+- So a deck that doesn't split, or a bird with no set, is likelier than in OC. The dealer check decides (P-unit previews, W12), in the brief's order: a sourced profile fix, then a sign, then leave out (last finished first). The dealer check's printed sets answer the brief's cracid question.
+
+**F3 · High · The name check bars the mountain-toucan from `high_mountains`, the Andes' best splitter** (probe):
+- Grey-breasted Mountain-toucan: `above_tree_line`, `cold_streams`, `high_mountains`, `mountain_meadows` ("mountain" in their witness sentences). Andean Cock-of-the-rock: `climber`, `climbs_boulders`, `crevice_hider`, `eats_lichen`, `rests_by_waterfalls`, `sucker_mouth_tadpoles` ("rock"; it holds none as far as known; confirm at its profile). The other six: none.
+- The toucan holds `high_mountains` (its elevation): held, not carried, with the quote. Then any new bird carrying it (guan, coot, cock-of-the-rock if "upper slopes" is sourced) that shares a set with the toucan, in SA or Anywhere, shows a false "no" on its own note, and the gate drops it (`docs/CONTENT_SOURCES.md`, Birds). The Andean Bear (71) carries it: an older-mystery entry ships under H34 = a.
+- Expect `high_mountains` to survive only on birds never dealt with the toucan. Africa's "ground" lesson again; rewording a sign is out (Signs rule). It tightens F2.
+
+**F4 · Medium-High · The gate can't see what 81 and 85 hold, and they now share sets with the new birds.**
+- The held file takes any Aves `iucnId` (OC S8), but NA predates it: 81 and 85 have no entries. NA left 81's `feeds_on_ground` out as unsourced (`cc-birds-north-america/birds/22678521-great-curassow.md:151`), so that one isn't a false "no"; others may be.
+- Anywhere relatives that do have entries: 97 with the coot (Rallidae: `swimmer`, `feeds_on_ground`), 96 with the cracids (Galliformes: `feeds_on_ground`, `egg_guarding`, `camouflage`), 88 with the toucan (Piciformes: `burrower`, `feeds_on_ground`), 94 and 99 with the macaw. Predicted gate drop: the cracids' `feeds_on_ground` (the Malleefowl's listed entry; OC's native-hen and lyrebird precedent).
+
+Fix: `$A/birds/held-not-carried.json` starts as OC's whole file (AF + OC entries). In each P unit's dealer preview and in W13, every dealt note showing 81 or 85 as not fitting is read against their NA bird files; a sourced hold joins the held file with its quote. Bounded: only notes the dealer deals.
+
+**F5 · Medium-High · Two new names likely overflow the 320 px grid; one older SA name is unmeasured.**
+- Initials are each word's first letter, split on spaces and hyphens (`src/components/animalBoard/EvidenceGrid.tsx:60`): **ACOTR** (5) for Andean Cock-of-the-rock, **GBMT** (4, with M) for the toucan. Kept reports: every 1–3-letter name fits; DWGM, NHNW, WLBE fail; ELBE, SYBH, PTTS fit; RBOP was never met.
+- Older SA: only **DPDF** (Dyeing Poison Dart Frog, 9) has 4 letters; never measured.
+- Giant Coot and Great Curassow are both "GC": `e2e.mjs:839` doesn't check it; a display ambiguity for the Summary.
+
+Fix: E0 measures DPDF before the birds. `SKIP` = E0's failing ids + the cock-of-the-rock's and toucan's ids (OC answer c: unmeasurable before the birds; a display fault, never a leave-out). The release skip stays OC's narrowed one (5 initials shown, rows within 1 px, board ≥ 280 px, every `fits: false` name on the list). Tier b (round 1 without a new bird) is untouched.
+
+**F6 · Medium · South America is already a pool, so its release round can be rehearsed now.**
+- 17 animals ≥ 12 (`src/clueGame/places.ts:36`): `E2E_PLACE=continent:south-america` plays a real SA round on today's dev. No mission has run one; OC met its pre-existing header bug only at release and needed a probe and a session.
+- Known: `region:central-america` fit at every header size in NA's release runs (seed 18, exit 0); `region:south-america` never splits an SA deck.
+- Seed 7 plays the continent with the most animals (`e2e.mjs:470`): Africa (34) over SA (17 → 25). Pre-merge runs read `main`'s content on dev, so they replay the Baseline (1358, `7 90 55 29`). After the merge 88's countries change but not its region (`southern-africa`), so the replay should stay `7 90 55 29`; W12 predicts it on the branch.
+
+Fix: E0, one full SA run on pre-birds dev, seeded so round 1 deals DPDF. It measures DPDF; gives the release a "before" for every SA check (failing here = pre-existing, the brief's definition); and checks that `seeds.ts south-america` replays the game (OC's SW1).
+
+**F7 · Medium · Tracer risk by map.** All 2208 wide, known layouts (3408 for the cock-of-the-rock, 3360 for the rest). Legend classes all known: `Extant (resident)`, plus hatched `Possibly Extinct` (macaw) and `Possibly Extant (resident)` #8A4566 (toucan, umbrellabird); neither kept, neither the kept hue, so not C9's case. km/px from the thumbnails' scale bars, approximate:
+
+| Map | km/px | Risk | Why |
+|---|---|---|---|
+| Hyacinth Macaw | ≈1.4 | medium-low | NE and E coasts in frame; the large hatched area hides features (the Malleefowl placed so) |
+| Andean Cock-of-the-rock | ≈1.5 | low | Andean strips 40–100 km wide; both coasts in frame |
+| Grey-breasted Mountain-toucan | ≈1.2 | low-medium | kept fill in fragments among Possibly Extant; bits under ~12 px may drop (big ECU and N Peru blocks keep the anchors); read the overlay |
+| Long-wattled Umbrellabird | ≈0.5 | low | Pacific coast; its south patch reaches the Peru border (a PER speck → `notPresent`; the CSV lists COL, ECU) |
+| Northern Screamer | ≈0.4 | low | Caribbean coast, Lake Maracaibo |
+| Giant Coot | ≈1.0 | low | not specks: one continuous altiplano band (PER, BOL, CHL, ARG) and one small NW Argentina patch; Pacific coast |
+| Salvin's Curassow | ≈0.5 | medium | inland Amazon frame, no coast, borders only (the Shoebill placed so; the Kori's pale borders refused). A pick: a refusal leaves SA2 three birds |
+| Andean Guan | ≈1.7 | low | wide frame, both coasts and Central America |
+| Ground Woodpecker 2026 | ≈0.9 | low | coasts round South Africa; the 2017 map placed |
+
+- No fill reaches Panama (the screamer stops at the Gulf of Urabá; the guan's frame shows Panama, its fill starts in Colombia): NA rows should equal the Baseline; each bird's game-shape overlap confirms.
+- **CHL:** no older profile holds it, so the coot is its only holder and the two-animal rule drops it ("traced, single holder", as OC's SLB). If an older animal is also over Chile's line, both gain CHL: read that animal's Country Occurrence at W11.
+- The woodpecker's 2026 fill covers Lesotho and much of eSwatini: SWZ likely passes the line now ("same three countries", H33). NAM or MOZ specks → `notPresent` `uncertain` (H29 counts any overlap). Its region stays `southern-africa`, so Africa's decks shouldn't move.
+
+**F8 · Medium · Sources.**
+- ADW: full for the macaw and the toucan; stubs for six. All About Birds: none.
+- Assessments (Crossref): macaw 2025, cock-of-the-rock **2018**, toucan 2023, umbrellabird 2022, screamer 2023, coot 2025, Salvin's 2024, guan 2024. W0 checks DataCite too (2026 assessments are only there: OC's parrot, the woodpecker). A newer one → AF's rule (trace and `redList` on the PNG's, newer text cited by `url`, a non-blocking map item in H33's form).
+- BirdLife captures postdate their assessments (can pass the same-assessment test) for the cock-of-the-rock, toucan, umbrellabird, screamer and Salvin's; predate them (fail) for the macaw, coot and guan. The brief's worry (screamer and Salvin's need BirdLife habitats) is moot: each assessment has its own habitat table (route 4 read all 24 earlier), and both captures may pass anyway.
+- `size`: `literature` is tier 2 (`db/content/sources.json`), so an open paper can size SA2 (S11). The coot may sit within ±10% of 2 kg: then a second tier 1–2 source must agree, or no `size`.
+
+**F9 · Medium · The coot and the open flightless-swimmer decision.**
+- Neither `flightless` ("can't fly", `signs.ts:115`; adults are "nearly") nor `swimmer` is carried (brief). `swimmer` goes on its held list with the quote; SA's swimmers (10, 51–54, 70, 71, 73) can deal it, and those listed entries ship (H34 = a).
+- `--universal` counts it as holding `wings` (nothing it carries denies it); only 45 (Africa) carries `wings`, so only Anywhere counts move.
+- `travelOf` (`animalBoard.ts:325`) makes it fly when released. All three go in the Summary under the open decision.
+
+**F10 · Low-Medium · Tools left to repoint** (the Baseline fixed every path):
+- `final-verify.sh`: `SKIP=27,31,95`, `OC=oceania` (`:10-11`), `dealer-check … oceania 93` (`:48`), `seeds.ts africa 93` (`:50`), `seeds-oc` (`:51`), `bands oceania 93` (`:52`), `/tmp/ccboc-site-serve.log` (`:34`) → SA, 101, `seeds-sa`, no place guard (SA is always a pool), `/tmp/ccbsa-`.
+- `ts.sh:9` and the release's detached checkout: `/tmp/ccboc-` → `/tmp/ccbsa-`.
+- Missing: `$A/paging-thresholds.txt` (`seeds.ts:25`): copy OC's (C144 5, C320 7, C390 10), confirm with `paging-thresholds.py` over OC's kept reports, the Baseline and E0. `$A/birds/held-not-carried.json` (`dealer-check.ts:33`): F4.
+- Generic, no change: `dealer-check.ts` (PASS rule, `--universal`, shares; anchors from `birds-candidates.md`), `seeds.ts` (`world`, `--skip-round1`, `--want-round1`), `sets.ts`, `region-cols.ts`, `overlap-game.sql` (`countryShapes.ts` unchanged), `snapshot.sh`/`restore.sh` (count at `<merge>^1` = 100; F1).
+- `U` stays `toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`: `signs.ts` unchanged since OC's sweep.
+
+**F11 · Low · Handoff.**
+- H33 is `done`: T0 closes it (refused or not).
+- H40 is `waiting on you`; under **Your reply** is only the template's prompt line, which isn't a reply, so the release supersedes it (re-checked then) and carries its notes. Its heading line is doubled; keep one when moving it.
+- The new item (H41 unless more are filed first): 22 + n files; live afterwards `species` 100 + n, `range_traced` 22 + n ids, `clue_match_ranges` 100 + n, whether or not H40 ran first (the loop loads everything).
+
+**Checked and fine:**
+- `main` is healthy (Baseline all pass); Oceania left nothing broken. Its pre-existing, out-of-Scope items go to the Summary again: the "Australia & NZ" header (`questionMatch.ts:141`), the NHNW/WLBE/DWGM initials, the goshawk's LSO `notPresent`, ADW lifespans on 6, 10, 68.
+- Names: every order and family here (Psittacidae, Cotingidae, Ramphastidae, Anhimidae, Rallidae, Cracidae and their orders) is in `speciesInfo.ts` and `glossary.ts`.
+- Anchors BRA, PER, ECU, COL, BOL each have ≥ 2 older SA holders; so does every code these maps reach except CHL. Expected `ranges` diff: the new profiles and 88.
+
+### Target design
+
+**Boundaries and data flow:** as OC. Content (profiles 101+, profile 88, `citations.json`), dev data (trace loads, T0's refresh, one `ranges`, the post-merge build), docs, mission tools in `$A/tools/` (never committed). No repo code change is planned: a sign, name, tracer or pipeline fix comes only by the brief's rules, tests first, as an inserted unit. Flow: PNG → trace → dev load → game-shape overlap + Country Occurrence → profile → `ranges` → dealer check, gate, bot, sets → PR → deployed `D` → dev build → handoff. Woodpecker: PNG → trace → load → refresh → profile 88's credit (T0) → `ranges` (W11).
+
+**Carried from OC unchanged:** the country rule (H29: any overlap; unlisted → `notPresent` `uncertain`); the anchor rule; the source order (assessment with the DataCite check, ADW, open papers, tier 3, BirdLife by the same-assessment test, Wikipedia only through an online cited source); `size` never AVONET; Expected red; `U` and `egg_guarding` never carried; held-not-carried lists; failed checks and H34 = a (gate step 1 drops a new mystery's own sign; every other entry ships, listed with shares per place); leave-out mechanics (renumber from 101, delete the bird's dev rows in one guarded transaction, re-run `ranges` if it ran); the tracer-bug unit (re-run the 6 test maps, the 24 earlier bird maps with their refusals, the woodpecker's 2026 and every SA map so far: same report and GeoJSON, or revert and leave out).
+
+**Units**, in order (24, plus the 5 remaining stages, review fixes and 1–2 release sessions: ~33 sessions):
+
+| Unit | What | Size |
+|---|---|---|
+| W0a | SA1 assessments (macaw, cock-of-the-rock, toucan, umbrellabird): route 4; Crossref + DataCite (F8); OC's full record (citation, category, criteria, year, trend, elevation, habitats, Country Occurrence with the anchor's row first, order and family); each BirdLife capture's same-assessment result. `accessed` for the SA range citations fixed under Decisions (2026-12-07, brief). | 1 |
+| W0b | SA2 (screamer, coot, Salvin's, guan) the same; plus the woodpecker's 2026 record from its archived `/pdf` (already in `citations.json`) against profile 88. | 1 |
+| W0c | Tools (F10), the held file (F4), `final-verify.sh` (`SKIP` filled after E0); `U` confirmed; live read-only (expect 92/14/92, or 100/22/100 if H40 ran). | 1 |
+| E0 | SA rehearsal (F5, F6): `seeds.ts south-america 101 2000 --want-round1 9`, first seed meeting C144; one full `E2E_PLACE=continent:south-america E2E_SEED=<s>` run on dev now; `report.json` and log only. `$A/e0.md`: DPDF fits or not; every failing check with its detail (the SA "before"); SW1 over all 4 rounds. `SKIP` under Decisions; thresholds re-confirmed. | 1 |
+| T0 | Woodpecker 2026 (F1): CI guard, sidecar, trace, overlay, load, refresh with the hash before/after, both overlaps, country check against W0b's list, profile 88 to 2026, citations, `preview` clean, H33 closed. Refused: keep 2017, no profile change, H33 closed saying so. | 1 |
+| T1–T4 | Two maps each, in the brief's order: macaw + cock-of-the-rock; toucan + screamer; coot + Salvin's; umbrellabird + guan. Each as OC (legend, sidecar, trace, overlay read, load, both overlaps, country check, anchor), with F7's notes and PAN reach recorded. | 4 |
+| P1–P8 | Profiles, ids 101–108 in the order finished (expected macaw, cock-of-the-rock, toucan, screamer, coot, Salvin's, umbrellabird, guan). OC's profile unit, plus: the toucan's bars and its `high_mountains` held entry (F3); the coot's `swimmer` held, `flightless` withheld (F9); each preview `dealer-check south-america 101 --universal $U` read for notes that show 81 or 85 not fitting (F4); `size` by F8. A FAIL is fixed in the profile when a sourced change can (F2). | 8 |
+| W11 | `ranges` once, off-peak. Expected diff: the new profiles and 88 (SWZ likely). Anything else (a CHL partner, F7) is read against its assessment. `notPresent` per the rule (88's against its 2026 list); anchors; `npm test` fully green; `preview` clean. | 1 |
+| W12 | OC's W12 with South America in Oceania's place: dealer check (n PASS; gate `mystery id ≥ 101: 0`; entries and shares on SA and Anywhere), bot (5 places + world), deals, sets and both checks, seed-7 replay and prediction, SA tiers (`--skip-round1 $SKIP`), size bands. Must show: AF, AS, NA, OC bot rows equal the Baseline (Africa compared explicitly for the woodpecker; a change is investigated); SA (17 + n)/(17 + n) seeds with a set, the 17 older among them; SA's all-bird count, birds per set, classes shared; whether the cracids are dealt together. | 1 |
+| W13 | Content review (`architecture-reviewer`): ≥ 2 traits per bird against the extracts, ≥ 1 on its archive copy, every `birdlife` item, every dealt note against the new birds **and 81, 85** it shows not fitting, profile 88's 2026 edits. A change re-runs W12. | 1 |
+| W14 | Docs (below). | 1 |
+| W15 | Release prep: `$A/h-draft.md` in H40's form (generated file list, counts, H40's notes, placeholders), `$A/pr-body.md`, release tools read through, `test ! -e $A/snapshot`. | 1 |
+| W16 | Pre-PR: the Final Verification block. E2E seed 7 on dev equals the Baseline (dev content is still `main`'s). | 1 |
+
+**Docs (W14):**
+- `CONTENT_SOURCES.md` Birds: the new bars ("rock", "mountain", and `high_mountains`'s false "no"s); newly checked reusable signs; SA's route results; SA's gate counts in the false-no paragraph.
+- `SHAPEFILE_BEST_PRACTICES.md` Bird-specific notes: SA's km/px outcomes; **retracing a shipped bird on a newer map** (load, refresh both views, move `redList` and the range credit in the same commit; the restore hash covers the views; the live list names files by `redList.url`).
+- `birds-candidates.md`: SA's outcome in OC's form; the woodpecker's 2026 line under Africa.
+- `AGENTS.md` Birds line: "South America (ids 101–<100+n>)". `CONTEXT.md`: only for a new term.
+
+**Release** (OC's procedure 0–4; `n` = shipped SA birds, `S` = 100 + n). Changes:
+- **0:** re-read the handoff file. Supersede H40 only if it's still `waiting on you` with nothing but the template under its reply; if Danby answered or ran it, pick it up first (`~/AGENTS.md`).
+- **2.2:** `snapshot ok … (species 100)`; **2.3** must print `restore verified` (F1).
+- **2.4:** `/tmp/ccbsa-D`, `CC_WT` as OC S25.
+- **2.6:** `Pool: <S> playable of <S> species, …`, 0 errors, 0 warnings.
+- **2.7:** each SA bird's globe keys are `continent:south-america` (plus `continent:north-america` for any bird W11 put in a NA country); 88 stays `continent:africa`; dealer check on `D` = `dealer-check-final.txt`.
+- **2.8:** seed 7 strict, replay = W12's prediction (expected `7 90 55 29`).
+- **2.9, SA round** (at any n ≥ 1): `seeds.ts south-america 101 2000 --skip-round1 $SKIP`; tier b, then tier a; counts, skips and budget as OC 2.9. Pre-existing = failing the same way in E0, or, for a check E0 never reached, failing on the pre-birds commit by OC's label-probe method (temporary edit, reverted). Anything else is real.
+- **3:** a real failure restores, files an item that also pauses any earlier live-steps item, ends `MISSION_BLOCKED`.
+- **4:** the new item from `h-draft.md`: the generated 22 + n files (F1), their load lines (woodpecker `replaced 1 row(s)`, SA birds `replaced 0`, with km²), build, both refreshes in one `-1` transaction, the exact check line, an SA seed and its birds (or "not run"), gate counts and shares, display faults met (ACOTR, GBMT, GC), H40's notes (Oceania's seed 199 play step, the hornbill in Asia, the "Australia & NZ" header). "After your reply": the inputs check over all 22 + n ids; live `species` S, `clue_match_ranges` S, `range_traced` 22 + n. Smoke: the site says `<S>` real animals and `<22 + n>` birds.
+
+**Artifacts** (`$A`): per bird `birds/<sis>-<slug>.md` (sources, quotes, country table, held list), `-preview.txt`, `-dealer.txt`; `legend-`, `trace-`, `load-`, `overlap-`, `overlap-game-<sis>.txt`; `birds/22680945-ground-woodpecker-2026.md`, `t0-hash-before.txt`, `t0-hash-after.txt`; `e0.md`, `e0-<s>-report.json`, `e0-e2e-<s>.txt`; `ranges-run.txt`, `ranges-diff.patch`; `balance-`, `deals-`, `sets-`, `dealer-check-`, `seed7-`, `seeds-sa-`, `sizeband-<P>.txt`; `e2e-final/` (the named artifact); release `release-state.txt`, `postmerge-*`, `e2e-postmerge/`, `snapshot/`. Disk as OC: at most two E2E folders with screenshots; E0, failed and `P=rel` runs keep `report.json` only; `df -h /` ≥ 1 GB before each E2E and build.
+
+**Decision rules, applied:**
+- **Bird left out:** the brief's reasons only; OC's mechanics. SA stays a pool at any n, so its round runs if n ≥ 1; every count drops (S, 22 + n).
+- **Sign added:** only when a bird's deck can't split on sourced traits and no existing sign honestly holds; every field, tests first, an inserted step before W13. None expected; F3 makes the Andean birds the likeliest case.
+- **Refusal stands:** no tuning or hand edits; `--center` only on `no inset box`; a low inlier fraction gets the `isBorder` crop check first. A refused SA map is a leave-out; a refused woodpecker map keeps 2017.
+- **Earlier Summaries' asks:** OC's recommendation (birds hold the class-wide signs in the witness check) is a game rule, Out of Scope: not adopted; the universal entries ship under H34 = a (record under Decisions).
+
+### Open risks
+
+1. All-bird SA decks that don't split (F2, F3) → leave-outs, alternates last. Mitigation: a dealer preview in every P unit; sourced traits first.
+2. Salvin's Curassow's inland frame refuses (F7) → a pick left out; SA2 keeps three.
+3. Thin sources (F8) → a bird too thin to deal is left out.
+4. The cock-of-the-rock's 2018 assessment superseded → AF's rule and a non-blocking map item; no wait.
+5. The woodpecker's rows ahead of `main` on dev (F1): T0 refreshes; a `main` build on dev refuses until the merge; an abandoned mission reloads 2017.
+6. No SA seed counts within 10 runs → build kept, round "not run" (brief).
+7. H40 answered mid-mission → picked up, not superseded.
+8. Sessions (~33): a limit costs the alternates first.
+
+### Rejected alternatives
+
+- **Load the woodpecker's 2026 map only at release:** `ranges` needs it before the PR, and the brief loads it on dev.
+- **No refresh after T0, or views dropped from the restore hash:** the first breaks 2.3 (F1); the second weakens a proven check of what players see.
+- **Glob `traces/` for the live loop:** two woodpecker files; the profiles name the right one.
+- **Reword `high_mountains`, or carry it on the toucan:** rewording is forbidden; the name check bars carrying it.
+- **Carry `flightless` or `swimmer` on the coot:** the owner decision is open.
+- **Skip E0 and meet SA's pre-existing failures at release:** OC paid a probe and a session for that; E0 is one 12-minute run.
+- **Read every sign for 81 and 85 up front:** unbounded; only notes the dealer deals against them matter.
+- **A separate dealer check for the woodpecker:** its signs and region don't change; deals, sets and the bot cover its Africa set.
+- **A dealer change to mix birds with other classes:** Out of Scope; the all-bird counts go to Danby as evidence.
+- **A pre-merge rehearsal build of the birds:** CI plays dev, and `seeds.ts` predicts the deal offline (OC).
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -168,5 +342,6 @@ State (read-only queries):
 ## Log
 
 - 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
+- 2026-12-08 14:10 UTC: Architecture (architect). F1 woodpecker retrace must refresh dev views + move 88's credit same unit (restore hash); F2 SA birds fill all-bird sets, no Range split; F3 mountain-toucan name bars `high_mountains`; F4 held file lacks 81/85; F5 320 px initials. Design only; no DB or repo writes besides the plan.
 
 ## Summary
