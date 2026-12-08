@@ -2239,5 +2239,20 @@
     "cite": "Heinsohn, R., Zdenek, C. N., Cunningham, R. B., Endler, J. A., & Langmore, N. E. (2017). Tool-assisted rhythmic drumming in palm cockatoos shares key elements of human instrumental music. Science Advances, 3(6), e1602399. https://doi.org/10.1126/sciadv.1602399",
     "archive": "https://web.archive.org/web/20261208074657/https://pmc.ncbi.nlm.nih.gov/articles/PMC5489270/",
     "license": "CC BY-NC 4.0"
+  },
+  "https://www.iucnredlist.org/species/22693049/212570062": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2022. Pedionomus torquatus. The IUCN Red List of Threatened Species 2022: e.T22693049A212570062. https://dx.doi.org/10.2305/IUCN.UK.2022-1.RLTS.T22693049A212570062.EN.",
+    "archive": "https://web.archive.org/web/20261208055832/https://www.iucnredlist.org/species/22693049/212570062/pdf"
+  },
+  "https://www.iucnredlist.org/species/22693049/212570062#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World 2022"
+  },
+  "https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf": {
+    "accessed": "2026-12-08",
+    "cite": "Commonwealth of Australia. (2016). National Recovery Plan for the Plains-wanderer (Pedionomus torquatus).",
+    "license": "CC BY 4.0",
+    "archive": "https://web.archive.org/web/20250319111716/https://www.dcceew.gov.au/sites/default/files/documents/national-recovery-plan-plains-wanderer.pdf"
   }
 }
