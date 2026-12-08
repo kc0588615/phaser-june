@@ -274,12 +274,12 @@ Each set took its alternate as a fourth bird (owner, 2026-12-06). All 8 are in t
 | Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
 |---|---|---|---|---|
 | 93 | Papuan Hornbill | yes | IDN, IDP, PNG | none (SLB traced and listed, but no other animal holds it, so the two-animal rule drops it) |
-| 94 | Pesquet's Parrot | yes (2026 map) | IDP, PNG | none (AUS 15 km² park-symbol speck, under the line) |
+| 94 | Pesquet's Parrot | yes (2026 map) | IDP, PNG | AUS 15 km² (a park-symbol speck, under the line; `notPresent` `uncertain`) |
 | 95 | Raggiana Bird-of-paradise | yes | PNG | Indonesia listed, not traced (the fill stops ~6 km east of the border) |
 | 96 | Malleefowl | yes | AUS | none |
 | 97 | Tasmanian Native-hen | yes | AUS | none |
 | 98 | Superb Lyrebird | yes | AUS | none |
-| 99 | Palm Cockatoo | yes | AUS, IDP, PNG | none (IDN 38 km² Seram speck, under the line) |
+| 99 | Palm Cockatoo | yes | AUS, IDP, PNG | IDN 38 km² (a Seram speck, under the line; `notPresent` `uncertain`) |
 | 100 | Plains-wanderer | yes | AUS | none |
 
 - **The hornbill in Asia:** its Moluccas fill (Halmahera, Seram, Buru) is `IDN` by the Indonesia rule (`docs/CONTENT_SOURCES.md`, Rules), so it plays Asia too: Asia 17 → 18 animals, 15 → 16 sets. It is Asia's only bird, so its set fills across classes: Big-headed Turtle, Wallace's Flying Frog, Spiny Hill Turtle, Yangtze Giant Softshell Turtle and the hornbill. Asia's bot row is otherwise unchanged (careful 99%, ★★★ reader 60% → 61%).

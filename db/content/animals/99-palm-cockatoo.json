@@ -13,7 +13,13 @@
     "category": "NT",
     "year": 2023,
     "trend": "decreasing",
-    "url": "https://www.iucnredlist.org/species/22684723/221314898"
+    "url": "https://www.iucnredlist.org/species/22684723/221314898",
+    "notPresent": [
+      {
+        "code": "IDN",
+        "status": "uncertain"
+      }
+    ]
   },
   "systems": [
     "terrestrial"
