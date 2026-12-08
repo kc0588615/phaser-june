@@ -629,7 +629,7 @@ Declined:
   - A refusal, a visibly wrong overlay, or a `notPresent` that would remove every country: leave the bird out.
 - **Verify:** the legend, report, overlay, load and both overlap paths are in the bird file; base checks; `npm test` if `VOCABULARY` changed.
 
-- [ ] S7 · **T1 · Hyacinth Macaw, Andean Cock-of-the-rock.**
+- [x] S7 · **T1 · Hyacinth Macaw, Andean Cock-of-the-rock.**
   - **Macaw** (≈1.4 km/px): its hatched `Possibly Extinct` class isn't kept and hides reference points. Read the kept patches against the coasts.
   - **Cock-of-the-rock** (≈1.5 km/px, 3408 px tall): Andean strips 40–100 km wide.
 - [ ] S8 · **T2 · Grey-breasted Mountain-toucan, Northern Screamer.**
@@ -683,6 +683,7 @@ Declined:
 - [ ] S12 · **P2 · Andean Cock-of-the-rock** (id 102).
   - The name check bars `climber`, `climbs_boulders`, `crevice_hider`, `eats_lichen`, `rests_by_waterfalls` and `sucker_mouth_tadpoles` ("rock"). Confirm it holds none; a sourced one goes on its held list.
   - Its id joins `SKIP` (ACOTR, F5).
+  - `notPresent` (S7): BRA and CRI `uncertain` (park-lettering specks, "trace vs page").
   - Its assessment is from 2018: S1's latest-assessment result applies.
 - [ ] S13 · **P3 · Grey-breasted Mountain-toucan** (id 103). ADW has a full account.
   - The name check bars `above_tree_line`, `cold_streams`, `high_mountains` and `mountain_meadows`. `high_mountains` is held, not carried, with its elevation quote (F3).
@@ -1070,6 +1071,8 @@ Written before the code (owner's rule).
 - **S6 · 88's edits:** `redList` year 2026 and url A288369197; `elevation` [0, 2100]; range credit A288369197 with its new `citations.json` entry (`accessed` 2026-12-08). Both 2017 entries kept (Fable M1). The optional road-cuttings reword not taken (2026 is silent on buildings, not contradicting).
 - **S6 · Africa after = Africa before** (balance, sets, seed-7 replay identical; deals differ only in the timing line, fingerprint `bb21df58` both; traits unchanged, so no second dealer check). S20's Africa baseline = Baseline's rows; seed 7 unchanged.
 - **S6 · H33 closed** (moved under Closed with a Picked-up line).
+- **S7 · Hyacinth Macaw placed and right:** 738,660 km², 8 parts, inliers 0.582 (the hatched Possibly Extinct block hides inland borders; coasts and BOL/PRY borders fit, RMS 0.83 px). BRA (anchor), BOL pass; PRY 3,652 km² under the line but listed. No `notPresent`.
+- **S7 · Andean Cock-of-the-rock placed; park-lettering specks accepted by the country rule, not a leave-out.** The three Andean strips are right (inliers 0.828), but 64 specks (≈12,800 km², 4.7 %) sit on pale grey-green park lettering, which unblends as faint #D48D00 over water. It is the docs' known lettering limit (the Klipspringer, the parrot's AUS park symbol), and shipped traces carry up to 83 parts (not checked for lettering), so a tracer fix could change shipped maps, which the re-trace rule then reverts. So: no fix this mission. BRA 5,872 km² (specks only, passes the line) and CRI 62 km² → `notPresent` `uncertain` at P2 ("trace vs page"); VEN 4,481 km² under the line, listed. The view keeps 4 speck parts ≥ 0.05 deg² (two BRA dots show on its range map): Summary item, with a tracer follow-up (an ink rule for pale park lettering, re-tracing every shipped map).
 
 ## Log
 
@@ -1086,5 +1089,6 @@ Written before the code (owner's rule).
 - 2026-12-08 13:58 UTC: S4. `dealer-check.ts` gains `--sim-range` (anchor as in-memory range, PREVIEW), `--audit` (non-fitting audited suspects, outside gate) and `--except` (default `universal-except.json`). DC0, SR1–SR3, AU1–AU3, EX1–EX3 pass (`s4-tools-checks.txt`, outputs `s4-checks/`); SR worktree removed; tool tsc-clean. typecheck, lint exit 0.
 - 2026-12-08 14:12 UTC: S5. E0: SA seed 7 (round 1 deals DPDF, C144 met) on pre-birds dev, exit 0, 1546/1546; DPDF fits at 320 px → `SKIP` E0 part none; SW1 4/4; thresholds 5/7/10 unchanged (20 reports). `e0.md`, `e0-7-report.json`. typecheck, lint exit 0.
 - 2026-12-08 14:19 UTC: S6. Woodpecker 2026 map traced (589,031 km², 1 part, overlay right), loaded on dev with no refresh: T0a, T0b pass. Countries ZAF, LSO, SWZ (listed, under line), no notPresent. 88 → 2026 (redList, elevation 0–2100, range credit + citation; 2017 entries kept). Africa before = after. H33 closed. preview clean; typecheck, lint, test (339 + 1 todo) exit 0.
+- 2026-12-08 14:30 UTC: S7. Macaw traced (738,660 km², 8 parts, overlay right; BRA, BOL, PRY listed; no notPresent) and cock-of-the-rock (270,480 km², 3 strips right + 64 park-lettering specks; BRA 5,872 and CRI 62 km² → notPresent uncertain at P2); sidecars written, both loaded on dev with no refresh, overlaps saved. typecheck, lint exit 0.
 
 ## Summary
