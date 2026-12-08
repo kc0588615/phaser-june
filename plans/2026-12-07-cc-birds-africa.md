@@ -860,6 +860,7 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 - 2026-12-07 21:00 UTC: H34 = a picked up. Release 1 done: PR #96, P=rel block all pass (`$A/rel-*.txt`), CI run 47901033908 `check` + `e2e` pass, merged **`4fae58a8`** (`gh pr merge --merge`), deployed (`deploy critter-connect: live at https://critterconnect.org`; `$A/postmerge-deploy.txt`); smoke (`$A/postmerge-smoke.txt`): critterconnect.org, play., `/explore/`, `/api/places/`, `/api/clue-game/pool/` all 200; site "92 real animals" (52 mammals, 15 amphibians, 14 birds, 11 reptiles); live pool 85; `version.txt` = `4fae58a8`.
 - Release 2: CI on the merge push 47905679483 success; snapshot ok (species 85); restore dry run verified; built in place (`db src scripts` = D); build + refreshes ok; check `Pool: 92 playable of 92 species, 4322 clues (3476 deductive), 614 facts.` `0 errors, 0 warnings.`; globe 86–92 `continent:africa` = game; dealer check = P=rel (gate 8, H34 = a); **seed 7 (E3) 1358/1358**, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi = prediction (`$A/e2e-postmerge/seed7/`). 2.9: seed 280 (tier b) only coverage misses (`:1314` bad 0; sort "reaches … hidden answers"), next; **seed 335 FAIL** "on a 320px-wide phone the grid shows names as initials that fit" (DWGM, De Winton's Golden Mole, round 1 all-mammal deck) → Release 3: dev restored (`$A/postmerge-restore.txt`, restore verified, species 85). Pre-existing: pre-birds `main`, Africa seed 20, same deck, same failure (`$A/premerge-e2e-af20.txt`). H36 filed.
 - Release 3 (2026-12-08): H36 = a picked up. Retry from 2.3 on the same snapshot: restore dry run verified; built in place (= D); check `Pool: 92 playable of 92 species, 4322 clues (3476 deductive), 614 facts.` `0 errors, 0 warnings.`; globe and dealer check = release 2; **seed 7 (E3) 1358/1358** again (`$A/e2e-postmerge/seed7/`). 2.9: 658 (tier b) dealt the mole in round 1 → skipped (H36); seeds with id 32 in round 1 skipped offline after; 1107 and 1175 (tier b) coverage misses only; 244 (tier a) H31 misses + icon-heading witness miss (coverage, not countable under a); **1557 (tier a) FAIL** round 2 witness-note checks: an `e2e.mjs` gap (the run-wide notes check has no `!revealed` guard; the first note came on the move that lost round 2) → dev restored (`$A/postmerge-restore2.txt`, verified, species 85), H37 filed (also: no run counts under the current rules; option a widens (a) to every coverage miss).
+- Release 4 (2026-12-08): H37 = a picked up (a run counts if a shipped bird is dealt and every failure is a coverage miss: step 4's list plus the icon-heading check with 0 mismatches). Retry from 2.3 on the same snapshot: restore dry run verified; built in place (= D); check `Pool: 92 playable of 92 species, 4322 clues (3476 deductive), 614 facts.` `0 errors, 0 warnings.`; globe and dealer check = release 2; **seed 7 (E3) 1358/1358** again (`$A/e2e-postmerge/seed7/`). 2.9: tier a's **seed 74** first board-timing only (1268/1269, one re-run allowed), `-try2` **exit 0, 1269/1269, every check strict**: Southern Ground-hornbill found (round 1), Southern Yellow-billed Hornbill escaped (round 2), De Winton's Golden Mole (round 3), Shoebill found (round 4) → **counts** (`$A/e2e-postmerge/af-seed74/`). Dev keeps the 92-animal build. Live-steps item **H38** filed (seed 74 for Danby's play-through).
 - Record (`$A/release-state.txt`):
 ```
 2026-12-07 18:49 0 preconditions ok (H34 = a picked up; Astra code review filled, S23–S27 checked; gate F2 answered)
@@ -901,8 +902,19 @@ Procedure: `## Verification`, "Release procedure" (0–4). Record the outcome he
 2026-12-08 03:20 2.9 seed 1557 (tier a): exit 1, 1702/1712; FAIL round 2 witness-note checks (4: dialog text empty, items [], witnessCount 1) = check on behaviour the run met → 3. Cause (read in e2e.mjs): notesChecked is run-wide and the notes check (:2015) has no !revealed guard; round 1 had 0 notes, round 2's first note came on the move that lost it, so the check clicked the notes button under the end sheet. Plus H31 paging misses and the icon-heading miss
 2026-12-08 03:21 3 restored (restore verified, species 85; postmerge-restore2.txt)
 2026-12-08 03:21 3 H37 filed; MISSION_BLOCKED
+2026-12-08 03:35 H37 = a picked up (count: shipped bird dealt + every failure a coverage miss, step 4 list + icon-heading check with 0 mismatches; skip seeds whose only other failure is the round-end notes gap or the mole's initials); retry from 2.3, same snapshot
+2026-12-08 03:35 2.3 CI guard clear; restore dry run: restore verified (postmerge-restore-dryrun3.txt)
+2026-12-08 03:35 2.4 db/src/scripts at HEAD 3f6f2ed8 = D: build in place
+2026-12-08 03:36 2.5 CI guard clear; content build (species 92, clues 4322, facts 614) + both refreshes ok (postmerge-build3/refresh3)
+2026-12-08 03:36 2.6 check: Pool: 92 playable of 92 species, 4322 clues (3476 deductive), 614 facts; 0 errors, 0 warnings (postmerge-check3.txt)
+2026-12-08 03:36 2.7 globe: 86–92 continent:africa only, = game (postmerge-globe3.txt = globe2); dealer check = postmerge-dealer-check2 (gate 8, H34 = a)
+2026-12-08 03:36 2.8 prediction: replay + seeds.ts seed 7 = earlier (7 90 55 29)
+2026-12-08 03:48 2.8 e2e seed 7: exit 0, 1358/1358, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi ($A/e2e-postmerge/seed7/; 02:17 run's report kept as seed7-20261208a-report.json)
+2026-12-08 04:00 2.9 seed 74 (tier a): exit 1, 1268/1269; sole failure board-timing ('no row moves until the move has settled…', round 1 move 6) → one re-run (-try2); birds ground-hornbill (found), yellow-billed hornbill, Shoebill
+2026-12-08 04:12 2.9 seed 74 (tier a) -try2: exit 0, 1269/1269 (every check strict); mysteries Southern Ground-hornbill (found), Southern Yellow-billed Hornbill (escaped), De Winton's Golden Mole (found, round 3), Shoebill (found) → COUNTS ($A/e2e-postmerge/af-seed74/)
+2026-12-08 04:12 4 H38 written (live-steps item, seed 74)
 ```
-Result: failed: release 2.9, seed 1557 fails 4 round-2 witness-note checks (e2e harness gap: notes check runs on an ended round); dev restored; H37
+Result: done
 
 ## Decisions
 - H36 = a picked up (2026-12-08): a mole-skipped seed doesn't use up a tier's "top three"; only the run-counting attempts do (tier b: 280, 1107, 1175). After 658 showed the mole is id 32 (8 chips), seeds dealing id 32 in round 1 were skipped offline (the 320 px check reads round 1 only), saving 12-min runs on a known result.
@@ -986,6 +998,7 @@ Result: failed: release 2.9, seed 1557 fails 4 round-2 witness-note checks (e2e 
 - 2026-12-07 11:37 UTC · Release: blocked on H34 (no answer yet); nothing merged or deployed. Plan only, no checks needed.
 - 2026-12-07 21:00 UTC · Release: H34 = a picked up; PR #96 merged `4fae58a8` and deployed, smoke ok; dev build 92 playable, 0/0, seed 7 1358/1358; Africa seed 335 failed the 320 px initials check (De Winton's Golden Mole, pre-existing: pre-birds seed 20 fails the same) → dev restored (verified, 85), H36. Plan only.
 - 2026-12-08 03:21 UTC · Release 3: H36 = a picked up; dev rebuilt (92 playable, 0/0), seed 7 1358/1358; Africa 658 skipped (mole), 1107/1175/244 coverage misses only, 1557 failed round-2 witness-note checks (e2e harness gap) → dev restored (verified, 85); H37 filed; blocked.
+- 2026-12-08 04:12 UTC · Release 4: H37 = a picked up; dev rebuilt from `4fae58a8` (92 playable, 0/0), seed 7 1358/1358; Africa seed 74 (tier a) 1269/1269 on the board-timing re-run, 3 shipped birds dealt → counts; H38 (live loads + content build) filed; Result: done.
 
 ## Summary
 
@@ -1026,6 +1039,8 @@ Seven African birds, ids 86–92, each on a range traced from its Red List map; 
 - Birds named "ground" can't carry the "ground" signs, which yields false "no"s against older ground animals: a sign-wording mission ("ground"-free witnesses) would remove the class of problem.
 - Small African birds have ADW stubs and assessments without ecology text: open papers on archive.org and university repositories gave the traits; BirdLife copies only repeat the assessment.
 
-**Owner:** after the deploy, the live trace loads and the production content build are a handoff item the release writes (H32's form, from `$A/h-draft.md`); until then live keeps 85 animals and nothing breaks.
+**Release:** PR #96 merged `4fae58a8` and deployed (smoke 5×200; site 92 animals, 14 birds). Post-merge dev build: 92 playable, 0 errors/warnings; seed 7 1358/1358; Africa seed 74 passed every check (1269/1269), Southern Ground-hornbill, Southern Yellow-billed Hornbill and Shoebill dealt. Pre-existing e2e issues met on the way and left for later fixes: De Winton's Golden Mole's 320 px initials (H36), the round-end witness-notes check in `scripts/e2e.mjs` (H37).
+
+**Owner:** **H38**: load the 7 traced ranges on live and run the production content build (WSL); until then live keeps 85 animals and nothing breaks. H33 (the woodpecker's 2026 map) stays open.
 
 **Cost** (`mission usage cc-birds-africa`, through S27): 38 sessions, 266 minutes; list price Opus 5.5 $76.94, Fable 5.2 $25.84, Haiku 5.5 $0.19 (≈ $103), plus Astra and Gemini reviews.
