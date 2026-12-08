@@ -582,7 +582,7 @@ SHOULD-CONSIDER:
   - `accessed` for every Asia `iucn_range_traced` citation is 2026-12-07, the PNG download day (as SA S1). Record it under Decisions.
   - Delete raw pages once extracted.
   - **Verify:** 3 bird files, each with its record and both check results; any item filed; `git status` shows only the plan; base checks.
-- [ ] S2 · **W0b · AS2 assessments (trogon, bee-eater, malkoha, woodpecker) and the route probes** (F12).
+- [x] S2 · **W0b · AS2 assessments (trogon, bee-eater, malkoha, woodpecker) and the route probes** (F12).
   - The four birds as in S1.
   - **Routes:** one reachability probe each, results in `$A/w0-routes.md`:
     - *Forktail* (Oriental Bird Club PDFs), *Indian BIRDS*, *JBNHS* (BHL scans), *Raffles Bulletin of Zoology*;
@@ -641,7 +641,7 @@ SHOULD-CONSIDER:
   - `$A/dev.sh ./scripts/db -v iucn=<sis> -f $A/tools/overlap.sql > $A/overlap-<sis>.txt`.
 - **Country check** (H29: any overlap counts). Per code: its km², the line, its Country Occurrence row, and the action.
   - Actions: keep; `notPresent` `uncertain`; its own status (a `possibly extinct` row keeps its own); "listed, not traced"; "traced, single holder".
-  - Only extant, native, resident rows count. A non-breeding row isn't listed (the trogon's BGD).
+  - Only extant, native, resident rows count. The 2018–2024 `Native, Extant (breeding)` row format counts as resident when the legend's kept class is resident and the bird is Not a Migrant (AF/OC precedent; the trogon and bee-eater, Decisions S2). So the trogon's BGD **is listed**: kept if the resident trace reaches it, else "listed, not traced".
   - Indonesian fill is `IDN` (F5).
   - Record the bird's game continents. Only Asia is expected; flag any other for S16.
 - **PAK** (F4): over or under the line, recorded.
@@ -1151,6 +1151,10 @@ Written before any code (owner's rule).
 - **S1 · `origin/main` unchanged** at `04284109` (fetched 2026-12-08 23:20 UTC): no finding to re-read.
 - **S1 · `accessed` for every Asia `iucn_range_traced` citation is 2026-12-07**, the PNG download day (as SA S1).
 - **S1 · AS1 assessments all readable and latest** (Crossref newest = PNG's; DataCite 0, control query 1): hornbill 2020-3 (existing Wayback `/pdf` capture 20261207210926, served gzip), bustard and Green Peafowl 2018-2 (Save Page Now 20261208232223, 232235). No PDF or newer-map item filed. BirdLife same-assessment: all three PASS. No subnational Country Occurrence rows. Green Peafowl's `Native, Extinct` rows (BGD, IND, MYS) never count as holders; the bustard's Pakistan row is extant resident (F4 decides PAK at T2).
+- **S2 · AS2 assessments all readable and latest** (Save Page Now 20261208232531/546/600/614; Crossref newest = PNG's; DataCite 0): trogon and bee-eater 2024-2, malkoha 2025-2, woodpecker 2023-1. No PDF or newer-map item filed. Trogon, bee-eater and malkoha assessments are the short format: **no range or ecology prose** (traits from F12's routes).
+- **S2 · `Native, Extant (breeding)` rows counted resident** for the trogon and bee-eater (legend kept class resident, habitat Seasons Resident, Not a Migrant), as AF's Ground Woodpecker and OC's birds. Corrects the plan's assumption that the trogon's BGD is non-breeding: the assessment lists BGD; S5's country check text is updated.
+- **S2 · BirdLife same-assessment:** woodpecker PASS; trogon, bee-eater, malkoha **FAIL** (latest captures show the 2016 assessment; no later capture in CDX): cross-check only, never cited.
+- **S2 · Routes** (`$A/w0-routes.md`): ADW full only for the hornbill; HSG hornbill page full (gives mass); Baker 2nd ed. on archive.org (vol. IV: woodpecker, malkoha, bee-eater, hornbill, trogon; V: Green Peafowl; VI: bustard); Forktail and Indian BIRDS direct; JBNHS via archive.org BioStor (BHL direct 403); Raffles behind a bot wall (Wayback only); WII/MoEFCC bustard documents through Wayback only.
 
 ## Log
 
@@ -1163,5 +1167,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:06 UTC · Revision: `architect` resolved all 4 MUST-FIX/MISSED (preview FAIL never a leave-out, W12 decides; cumulative `anchors.args` appended per P unit, no tool change; peafowl sidecar before `trace`; Release 2.4 never copies `.env.local`) + all 10 SHOULD-CONSIDER folded in; claims re-checked in `dealer-check.ts:151-158`, `connect.ts:8`. Plan-only, no checks needed.
 - 2026-12-08 23:35 UTC · Steps: `planner` wrote S1–S20 (one per design unit; 7 birds expected, ids 109–115), Verification (E0–E4, final-verify, release 0–4 per Goal 3) and Failure modes. Lead copied `/tmp/as-arch-probe` → `$A/tools/probe-as/`, `/tmp/as-arch-view` → `$A/arch-view/` (S1's save done early). Plan-only, no checks needed.
 - 2026-12-08 23:30 UTC · S1: AS1 assessments (hornbill, bustard, Green Peafowl) read by route 4, all latest (Crossref + DataCite), BirdLife PASS ×3; 3 bird files + iucn/birdlife extracts in `$A/birds/`; probes already saved (diff = same). No item filed. typecheck, lint exit 0.
+- 2026-12-08 23:38 UTC · S2: AS2 assessments (trogon, bee-eater, malkoha, woodpecker) read by route 4, all latest; BirdLife PASS woodpecker only; `breeding` rows counted resident (trogon BGD listed, S5 text fixed); route probes in `$A/w0-routes.md`. typecheck, lint exit 0.
 
 ## Summary
