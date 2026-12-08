@@ -817,6 +817,17 @@ Declined:
   - A path outside Scope in `$A/s24-diffstat.txt`: revert it, or record why it stays.
   - **Verify:** every must-show holds; `git status` is clean after the E2E.
 
+- [ ] S25 · **Code review fixes: Grey-breasted Mountain-toucan 103** (Astra code review MUST-FIX 2, 4, 5).
+  - **`seed_spreader`:** drop the tag from the "fruit it carries in its bill falls to the ground" clue (keep the clue, untagged). The witness says "passing the seeds in its droppings"; no source here says so (the macaw's S11 reasoning). Record it under the bird file's "not taken".
+  - **Nest:** the "No nest or egg of this bird has ever been described" clue is out of date. Source: Vogt, Bravo & Molina 2024, "Gray-breasted Mountain-Toucan *Andigena hypoglauca*, first nest record", *Revista Ecuatoriana de Ornitología* 10(1): 29–31, https://doi.org/10.18272/reo.v10i1.2598 (CC BY-NC 4.0; nest at Llaviucu, Azuay, southern Ecuador). Download its PDF (`https://revistas.usfq.edu.ec/index.php/reo/en/article/download/2598/3691/29669`) into a fresh folder under `$A/birds/`, `pdftotext` it to `22682055-grey-breasted-mountain-toucan-vogt-2024.txt`, and read the month, nest site and what adults brought. Replace the clue with what it records (`literature`, url = the DOI, a `citations.json` entry). If its dates contradict ADW's "June to November in Ecuador and Peru", reword that breeding clue to keep only what still holds (Colombia's window, and the record). Re-read `young` and `egg_guarding` only from quotes it gives. If the PDF can't be read: drop the "no nest" clue and add nothing from the abstract beyond "first nest found in southern Ecuador, 2024".
+  - **Louse fact:** "the only known host" is false: Price & Weckstein 2005, *Zootaxa* 918, p. 13 (`Austrophilopterus andigenae`, type host *A. hypoglauca*; also ex *A. nigrirostris* and *A. laminirostris*, with *A. pacificus* synonymized). Reword the key_fact without "only" (for example, the louse was first described from this bird and also lives on two other mountain-toucans), cited `literature` to that paper, or drop it (2 key_facts stay).
+  - **Verify:** `content -- preview` no PROBLEM, no cite warn; the toucan's dealer preview (no FAIL, gate ≥ 101 0); bird file updated; typecheck, lint, `npm test` exit 0.
+- [ ] S26 · **Code review fix: Hyacinth Macaw 101 `loud_calls`** (Astra code review MUST-FIX 3).
+  - The macaw truly holds `loud_calls` (its assessment: "Loud, raucous croaking and screeching calls"), so South America set `[85,101,102,104,107]` shows it as not fitting: an unlisted false "no". S21 left it out only to keep S20's deals.
+  - Find a source of tier ≤ 3 stating its calls carry far (the bar in `docs/CONTENT_SOURCES.md`, Birds), starting with Astra's London Zoo page (https://www.londonzoo.org/whats-here/animals/hyacinth-macaw, through Wayback if blocked). **Found:** add a behavior clue tagged `loud_calls` (name check clean), with its citation. **Not found:** add `loud_calls` to `$A/birds/held-not-carried.json` for 101 with the assessment's quote, so the dealer check lists the false "no".
+  - **Verify:** preview clean; the macaw's dealer preview (no FAIL, gate ≥ 101 0); bird file's Signs updated; typecheck, lint exit 0.
+- [ ] S27 · **Re-run S21's checks after S25–S26.** Dealer check (birds 8 PASS, gate ≥ 101 0, listed and universal counts), bot (`--places south-america`, world), deals, sets, as S21 (`s27-*` files). Update every doc count that changed (`docs/CONTENT_SOURCES.md` SA false-no counts, `docs/research/birds-candidates.md` SA Outcome). **Verify:** each output saved; changes beyond SA/world traced to S25–S26; typecheck, lint, test exit 0.
+
 **After S24** (the runner's rules, not steps):
 1. The Astra code review fills `## Code review (Astra)`; its accepted MUST-FIX items become steps S25 and on.
 2. The **Final unit** runs the block with `P=final` (`e2e-final/`), writes the Summary and sets `status: done`.
@@ -1044,6 +1055,23 @@ Written before the code (owner's rule).
 
 ## Code review (Astra)
 
+Run 2026-12-08, `astra-review --code origin/main` (exit 0), at `a56625d4`.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. `docs/SHAPEFILE_BEST_PRACTICES.md:125` — Park lettering survives as visible habitat on the cock-of-the-rock and mountain-toucan maps. It accounts for 14.5% of the toucan’s traced area. `notPresent` fixes country clues but leaves the polygons on screen. Correct and regression-check the traces, or omit the affected birds under the plan’s overlay rule.
+2. `db/content/animals/103-grey-breasted-mountain-toucan.json:168` — The `seed_spreader` witness tells players the toucan spreads seeds mostly through droppings. Its cited clue describes fruit falling from its bill. Remove the tag or source the claimed mechanism, then rerun the dealer check.
+3. `db/content/animals/101-hyacinth-macaw.json:122` — The `loud_calls` witness in South America set `[85,101,102,104,107]` rules out the macaw, although its calls carry up to a kilometre. Correct the sign assignment and rerun the check for false exclusions. [London Zoo species account](https://www.londonzoo.org/whats-here/animals/hyacinth-macaw)
+4. `db/content/animals/103-grey-breasted-mountain-toucan.json:179` — A 2024 paper describes a nest observed in Ecuador in February, with adults bringing food in March. Replace the “no nest” claim and update the June–November breeding window at line 174. [First nest record](https://revistas.usfq.edu.ec/index.php/reo/en/article/view/2598)
+5. `db/content/animals/103-grey-breasted-mountain-toucan.json:221` — The “only known host” claim is false. Researchers also recovered this louse from Black-billed and Plate-billed Mountain-toucans. Remove the exclusivity claim. [Taxonomic study, p. 13](https://www.mapress.com/zootaxa/2005f/zt00918.pdf#page=13)
+6. `db/content/animals/108-andean-guan.json:104` — The `fruit_eater` witness says fruit is a main or favourite food. The cited inventory counts three fruit types and one flower, which establishes dietary variety but gives no feeding frequency or preference. Source the stronger claim or remove the tag.
+
+SHOULD-CONSIDER:
+
+1. `db/content/animals/101-hyacinth-macaw.json:54` — Cite the captive lifespan record directly. ADW labels 38.8 years a captive average, while AnAge documents the individual bird. [AnAge longevity record](https://genomics.senescence.info/species/entry.php?species=Anodorhynchus_hyacinthinus)
+2. Confirm the merge base before opening the PR. I reviewed `agent/cc-birds-south-america` at `a56625d4` against local `origin/main` at `3fc1b3c3`. The read-only checkout blocked fetch, and the remote lookup failed.
 
 ## Release
 
@@ -1115,6 +1143,10 @@ Written before the code (owner's rule).
 - **S23 · Only one of 88's 2017 citations is removable after the owner's build:** `…/118945926#geographic-range` (the old range credit). The page entry `…/118945926` stays, since the road-cuttings clue still cites it (S6 kept that clue; 2026 is silent on buildings). The plan's "both removable" (W15, Release 4) is corrected in `h-draft.md`.
 - **S23 · `live-files.sh` prints `<id> <file>`** (the id shows the sort, FL3); Release 4 takes the second column. The hash's 7th line hashes `ROW(<non-generated columns>)`, the same list the snapshot and restore copy; its CSV round trip was proven on a scratch local database (dropped), not on dev.
 
+- **Code review (Astra), accepted: MUST-FIX 2, 3, 4, 5 → S25–S27.** Checked before accepting: 2, the `seed_spreader` witness says droppings, the cited ADW clue says fruit falls from the bill (the macaw's S11 reason); 3, the assessment says "Loud", and S21's reason to skip it (keep S20's deals) isn't one; 4, the 2024 paper's abstract: "The first nest of Gray-breasted Mountain-Toucan … is described", Llaviucu, Azuay; 5, Zootaxa 918 p. 13 lists *A. andigenae* also ex *A. nigrirostris* and *A. laminirostris*.
+- **Code review (Astra), rejected: MUST-FIX 1 (park-lettering specks).** S7/S8's decision stands: the real ranges are right on both overlays, the speck countries are in `notPresent`, no game rule reads range area (`area_km2` is display only), and most specks fall under the view's 0.05 deg² floor. A tracer ink rule would change shipped maps, so it needs a mission that re-traces and compares every one (SHAPEFILE, known limit). The leave-out rule is a visibly wrong overlay, not stray specks. The few dots left on the two range maps go in the Summary as a known limit.
+- **Code review (Astra), rejected: MUST-FIX 6 (Andean Guan `fruit_eater`).** The meaning is "Fruit is a main or favorite part of its food": Muñoz & Kattan 2007 Table 2 gives 75 % of its recorded food items as fruit, and Birds of Bolivia says it congregates "especially in fruiting trees". That makes fruit its main recorded food; no source names another main food.
+- **Code review (Astra), SHOULD-CONSIDER:** 1 (cite AnAge for the macaw's 39-year captive record) to the Summary for the owner; 2 (merge base) is the release's rebase on `origin/main`.
 ## Log
 
 - 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
@@ -1148,5 +1180,6 @@ Written before the code (owner's rule).
 - 2026-12-08 18:10 UTC: S22. Docs: CONTENT_SOURCES Birds (rock/mountain name bars + toucan's held `high_mountains`, newly checked signs `white_tail_tip`/`shallow_wetlands`/`high_mountains`, `loud_calls` needs "carries far", `eggs_on_land` exception widened, SA route results + routes paragraph, SA false-no counts + audit); SHAPEFILE (SA km/px, park-lettering limit, retracing a shipped bird on a newer map); birds-candidates (SA Outcome, woodpecker 2026 line + row 88); AGENTS.md Birds line 101–108. rg checks pass; diff docs only; typecheck, lint exit 0.
 - 2026-12-08 18:15 UTC: S23. Release tools cover `range_traced` (hash 7th line, snapshot copy, restore delete + reload by column list before refresh, `snapshot.sh` expects 7); `live-files.sh` (30 files on HEAD, woodpecker A288369197; 22 on origin/main); `h-draft.md` (both H40 variants, km², 30-file loop) and `pr-body.md` drafted. RT1–RT6, FL1–FL3 pass (round trip on a scratch db: hash equal); no Oceania paths; bash -n ok; no snapshot/release-state; dev hash lines 1–6 = t0-hash-before. typecheck, lint exit 0.
 - 2026-12-08 18:41 UTC: S24. `final-verify.sh s24`: all exits 0 (`s24-status.txt`); test 339/0/1 todo (C9 known limit, as Baseline); preview 0 PROBLEM/cite warn; E2E seed 7 1358/1358, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi = Baseline (`e2e-s24/`); site 444/444; build ok. Bot Asia/NA/OC = before, Africa = T0 after, SA + world = S21; deals, sets (PASS both), dealer (0 SIMULATED/PREVIEW), seed 7 `7 90 55 29`, SA tiers b 727 / a 983, bands all = S21 (deals differ only in timing lines). Diffstat in Scope (03 = `ranges` rewrite). `e2e-baseline/` → `e2e-baseline-report.json`. git status clean.
+- 2026-12-08 18:48 UTC: Code review (Astra): APPROVE WITH CHANGES, 6 MUST-FIX. Accepted 2–5 (toucan `seed_spreader`, nest record 2024, louse host; macaw `loud_calls`), sources checked; rejected 1 (park-lettering specks, S7/S8) and 6 (guan `fruit_eater` holds). Steps S25–S27 added. Plan-only.
 
 ## Summary
