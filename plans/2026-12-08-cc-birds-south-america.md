@@ -113,7 +113,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -355,6 +355,20 @@ Verified: every cited line (`animalBoard.ts:216-218` and `:325`, `questionMatch.
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. **Restore profile 88 to a consistent assessment.** The release snapshot is taken after T0 replaces the woodpecker’s geometry. A failed release can report `restore verified` while pairing 2017 content with the 2026 map. Record the pre-T0 state and verify that rollback restores the 2017 trace, credit, and refreshed views together.
+2. **Keep the 2017 citations through the production content build.** T0 deletes the old range citation, but live rows still reference it after the app deploy. Retain the old range and clue citations until the owner’s build removes those references. [Content release rules](/srv/critter-ai/worktrees/cc-birds-south-america/docs/CONTENT_SOURCES.md:249)
+3. **Verify H40 against its own release.** If the owner completes H40 after T0, correct live data will differ from staged dev data. Check live against H40’s frozen trace inputs. Keep H40 open until its reply is processed or the replacement handoff is filed in step 4.
+4. **Use globe membership rules for release check 2.7.** W11 calculates country membership. The globe thresholds overlap across a whole continent. Deriving expected globe keys from W11 can trigger a rollback on correct data. Calculate expected keys from continent geometry and record game membership separately. [Globe membership query](/srv/critter-ai/worktrees/cc-birds-south-america/db/schema.sql:262)
+
+SHOULD-CONSIDER:
+
+1. Report ACOTR and GBMT as unmeasured unless a release run displays them at 320 px. The planned seed filter excludes both from round one.
+2. Recheck against fresh `origin/main` before implementation. Reviewed `agent/cc-birds-south-america` at `77ca8871`. The read-only checkout prevented fetch, so upstream freshness is unverified.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -375,5 +389,6 @@ Verified: every cited line (`animalBoard.ts:216-218` and `:325`, `questionMatch.
 - 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
 - 2026-12-08 14:10 UTC: Architecture (architect). F1 woodpecker retrace must refresh dev views + move 88's credit same unit (restore hash); F2 SA birds fill all-bird sets, no Range split; F3 mountain-toucan name bars `high_mountains`; F4 held file lacks 81/85; F5 320 px initials. Design only; no DB or repo writes besides the plan.
 - 2026-12-08 13:00 UTC: Fable review (architecture-reviewer): APPROVE WITH CHANGES. MUST-FIX 1 keep 88's 2017 citations.json entries (live still cites them until Danby's build); MUST-FIX 2 H40 pickup check expects 22680945 + staged SA ids to differ on dev, never reload 2017 file. 5 SHOULD-CONSIDER. Read-only; no DB writes.
+- 2026-12-08 13:01 UTC: Astra review: APPROVE WITH CHANGES. MUST-FIX: 1 rollback must restore 88's 2017 trace+credit+views together (pre-T0 state); 2 keep 2017 citations (= Fable 1); 3 H40 check vs its own frozen inputs (≈ Fable 2); 4 release 2.7 globe keys from continent geometry, not W11. 2 SHOULD-CONSIDER. Plan-only.
 
 ## Summary
