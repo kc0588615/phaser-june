@@ -534,7 +534,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
   | Bird | slug | sis | assessment | anchor | trace | profile |
   |---|---|---|---|---|---|---|
   | Papuan Hornbill | papuan-hornbill | 22682544 | 184674368 | PNG | S4 | S10 |
-  | Pesquet's Parrot | pesquets-parrot | 22685025 | 118772050 | PNG | S4 | S11 |
+  | Pesquet's Parrot | pesquets-parrot | 22685025 | 288113599 (2026; was 118772050, H39) | PNG | S4 | S11 |
   | Raggiana Bird-of-paradise | raggiana-bird-of-paradise | 22706253 | 130413724 | PNG | S5 | S12 |
   | Malleefowl | malleefowl | 22678646 | 212766400 | AUS | S5 | S13 |
   | Tasmanian Native-hen | tasmanian-native-hen | 22692900 | 132063003 | AUS | S6 | S14 |
@@ -648,7 +648,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
   - A refusal, a visibly wrong overlay, or a `notPresent` that would remove every country: leave the bird out.
 - **Verify:** the legend, report, overlay, load and both overlap paths are in the bird file; base checks; `npm test` if `VOCABULARY` changed.
 
-- [ ] S4 · **T1 · Papuan Hornbill, Pesquet's Parrot.**
+- [x] S4 · **T1 · Papuan Hornbill, Pesquet's Parrot.**
   - **Hornbill** (1.98 km/px):
     - IDN is expected over the line (Halmahera, Seram, Buru), backed by its "Indonesia" or Maluku rows (F2), so it plays Asia.
     - SLB is "traced, single holder": the two-animal rule drops it.
@@ -1110,6 +1110,8 @@ Written before the code (owner's rule).
 - S2: the native-hen's "BirdLife habitats" need (brief Notes) is moot: its 2018 assessment has the same 10 habitat rows as BirdLife's table.
 - S3: **C320 = 7** (was AF's 10). The Oceania baseline (seed 7) dealt the ground-hornbill (87, 7 chips) in round 1, and it pages at 320 px [3, 4]; AF never saw a sheet under 10 page there. C144 5 and C390 10 unchanged. `$A/paging-thresholds.txt` holds the new run.
 - S3: `seeds.ts` also takes `--thresholds <file>`, so SW2 replays AF's run under AF's thresholds; with Oceania's (C320 7) Africa's tiers come out the same anyway.
+- S4: **H39 done** (Danby saved the 2026 map): Pesquet's Parrot is traced on `T22685025A288113599` and its `redList`, `iucn_range_traced` citation and every assessment fact use the 2026 assessment (S1's rule). Its BirdLife copies (2024) predate 2026, so they fail F11 test 2 for it: S11 uses BirdLife only where the 2026 text agrees. The 2017 map is not traced.
+- S4: the parrot's 15 km² AUS speck (Cape York, a park symbol) is under the line and unlisted: dropped by the line, no `notPresent` needed. Hornbill: IDN 40,928 km² over the line, backed by the Indonesia row and "northern Moluccas" (F2): it plays Asia. SLB single holder.
 
 ## Log
 
@@ -1123,5 +1125,6 @@ Written before the code (owner's rule).
 - 2026-12-08 06:02 UTC · S1: all 8 assessments read by route 4 (captures 20261208055623–055832; 2 SPN retries after 429); every citation id = PNG's; all anchor rows native extant (4 "breeding" rows counted resident). Crossref: every PNG assessment newest; DataCite: Pesquet's Parrot has 2026 A288113599 (read; H39 filed, non-blocking). All 8 orders/families in speciesInfo + glossary: no names step. Full W0 records for OC1 in `$A/birds/` (BirdLife F11 test 2 PASS ×4); OC2 have W0 fields, BirdLife + government pages left for S2. Probes already saved. `$A/s1-access.md`. typecheck, lint exit 0.
 - 2026-12-08 06:10 UTC · S2: OC2 records complete. BirdLife F11 test 2 PASS ×4 (Malleefowl, Plains-wanderer add Identification; none gives a mass). `government` leads via Wayback (SPRAT 403 live): Malleefowl SPRAT + 2007 recovery plan (2024 plan unreadable); Plains-wanderer SPRAT, Conservation Advice 2015 (mass 40–95 g), recovery plan 2016; native-hen NRE Tasmania (flightless, swims); lyrebird NSW lyrebirds page. Extracts in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:14 UTC · S3: `ts.sh` → `/tmp/ccboc-`; thresholds C144 5, C320 7 (was 10: 87 pages at 320), C390 10; `seeds.ts` + `world`, `--skip-round1`, `--want-round1`, `--thresholds`; `overlap-sql.ts` → `overlap-game.sql` (imports COUNTRY_SHAPES_CTE, read only, 7 s for 18 ids). OV1–OV3, SW2–SW5 PASS (`$A/s3-tools-checks.txt`). Live read only: 92 species, 14 traced, 92 ranges, as expected. typecheck, lint exit 0.
+- 2026-12-08 06:25 UTC · S4: H39 picked up (parrot on 2026 map A288113599). Hornbill traced 740,884 km²/44 parts (kmPerPx 2.05, inliers 0.69): PNG, IDP, IDN 40,928 (→ Asia), SLB single holder, all listed. Parrot 301,516 km²/17 parts: PNG, IDP; AUS 15 km² speck under line. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 
 ## Summary
