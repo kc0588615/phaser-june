@@ -769,7 +769,7 @@ Declined:
     - `git diff --stat` shows docs only;
     - base checks.
 
-- [ ] S23 · **W15 · Release prep: the snapshot covers `range_traced`; live file list, item draft, PR body** (F1, F11; Release).
+- [x] S23 · **W15 · Release prep: the snapshot covers `range_traced`; live file list, item draft, PR body** (F1, F11; Release).
   - **Tools:**
     - `content-hash.expr.sql` gets a 7th line, `range_traced <rows> <md5>`, over the non-generated columns.
     - `dev-snapshot.sql` copies `range_traced`. `dev-restore.sql` deletes and reloads it (with an explicit column list) before `\ir refresh.sql`.
@@ -1112,6 +1112,9 @@ Written before the code (owner's rule).
 - **S21 · `loud_calls` evenness (review Note 4):** the screamer carries it on "one of the loudest birds in the world"; the macaw, cock-of-the-rock and coot were refused for lack of a "carries far" quote. Kept as is; S22 adds one doc line on what `loud_calls` needs.
 - **S22 · Docs: `CONTEXT.md` and `docs/CLUE_MATCH.md` unchanged** (no new term; CLUE_MATCH has no bird counts or continent lists now wrong). `high_mountains`'s false "no"s via the toucan: 0 dealt (S21 check); written as such. Great Curassow's `high_mountains` AUDIT pair is a true "no" (lowland, S21 (b)), not documented as a false "no".
 
+- **S23 · Only one of 88's 2017 citations is removable after the owner's build:** `…/118945926#geographic-range` (the old range credit). The page entry `…/118945926` stays, since the road-cuttings clue still cites it (S6 kept that clue; 2026 is silent on buildings). The plan's "both removable" (W15, Release 4) is corrected in `h-draft.md`.
+- **S23 · `live-files.sh` prints `<id> <file>`** (the id shows the sort, FL3); Release 4 takes the second column. The hash's 7th line hashes `ROW(<non-generated columns>)`, the same list the snapshot and restore copy; its CSV round trip was proven on a scratch local database (dropped), not on dev.
+
 ## Log
 
 - 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
@@ -1143,5 +1146,6 @@ Written before the code (owner's rule).
 - 2026-12-08 17:55 UTC: S20. Dealer check: birds 8 PASS of 8, gate ≥ 101 0, no SIMULATED/PREVIEW, listed 4 (Anywhere 1.1 %), universal 14 (SA 5.4 %), 34 AUDIT pairs for S21. Globe keys (`globe-expect.txt`) = game continents for 101–108 and 88. Bot: Asia/NA/OC = before, Africa = T0 after; SA (26, 18 sets) careful 99 % / ★★★ 82 %, expert 87 %, reader 57 % (was 100/92, 92, 64); world (108) careful 98/80. Deals 81/81 (SA 12 → 18 sets), fingerprint 13f105b9 → cdeaa8d0; world 72/72, 070e4bd9 → 44cfaafb. Sets check PASS both; SA 26/26 with a set, all-bird 7 of 18, birds mixed with frogs/toad (#1, #2) and frogs + armadillo (#11); cracids 81+108, 106+108 together, 81+106 not on SA; toucans 85+103 never; cotingas 102+107 together. Seed 7 `7 90 55 29`. SA tiers b 727, a 983 (SKIP 102,103). Size bands 17 (tiny 2, small 1, medium 6, large 7, none 1; 0.648) → 26 (tiny 3, small 3, medium 6, large 7, none 7; 0.715). typecheck, lint exit 0.
 - 2026-12-08 18:07 UTC: S21. Content review (Fable): 14 mismatches fixed (8 wordings, 2 citations, screamer `birdlife` → `iucn`, 3 record quotes); AUDIT 2 held (85, 81 `face_markings`) → 101, 104 drop `face_markings` by the gate. Re-runs `s21-*`: dealer 8 PASS, gate ≥ 101 0, listed 8 (Anywhere 1.5 %), universal 14; bot only SA/world ±1; deals, sets, seed 7, bands = S20. typecheck, lint, test (339/0/1 todo), preview clean.
 - 2026-12-08 18:10 UTC: S22. Docs: CONTENT_SOURCES Birds (rock/mountain name bars + toucan's held `high_mountains`, newly checked signs `white_tail_tip`/`shallow_wetlands`/`high_mountains`, `loud_calls` needs "carries far", `eggs_on_land` exception widened, SA route results + routes paragraph, SA false-no counts + audit); SHAPEFILE (SA km/px, park-lettering limit, retracing a shipped bird on a newer map); birds-candidates (SA Outcome, woodpecker 2026 line + row 88); AGENTS.md Birds line 101–108. rg checks pass; diff docs only; typecheck, lint exit 0.
+- 2026-12-08 18:25 UTC: S23. Release tools cover `range_traced` (hash 7th line, snapshot copy, restore delete + reload by column list before refresh, `snapshot.sh` expects 7); `live-files.sh` (30 files on HEAD, woodpecker A288369197; 22 on origin/main); `h-draft.md` (both H40 variants, km², 30-file loop) and `pr-body.md` drafted. RT1–RT6, FL1–FL3 pass (round trip on a scratch db: hash equal); no Oceania paths; bash -n ok; no snapshot/release-state; dev hash lines 1–6 = t0-hash-before. typecheck, lint exit 0.
 
 ## Summary
