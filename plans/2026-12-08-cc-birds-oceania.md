@@ -751,7 +751,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
   - It plays Asia (IDN) and Oceania, so PASS needs its Asia set and deck.
   - It is Asia's only bird, so its sets there mix classes (F3).
   - `casque` only from a tier-1 or tier-2 source (AF left it out when only Wikipedia had it).
-- [ ] S11 · **P2 · Pesquet's Parrot** (id 94). ADW is a stub.
+- [x] S11 · **P2 · Pesquet's Parrot** (id 94). ADW is a stub.
   - `one_island` only if a source says its whole range is on New Guinea.
   - Its dealer preview is DU6's real case: no continent has 12 yet, so its line must read "judged on Anywhere" and name its Anywhere set and deck. Copy that line into `$A/s8-tools-checks.txt`.
 - [ ] S12 · **P3 · Raggiana Bird-of-paradise** (id 95). ADW is a stub.
@@ -1121,6 +1121,7 @@ Written before the code (owner's rule).
 - S8: dealer-check counts universal (and listed) entries per (note, bird suspect); the architecture's probe counts per note. Same 32 notes on `main` (DU4); the per-bird count is 48 (two-bird sets count twice). Shares are per (start, mystery) pair, so unaffected. S19 and the PR quote entries with the per-bird count and the share.
 - S9: **SKIP = `27,31,95`** (E0, `$A/e0.md`). On b92fed88, Anywhere fallback at 320 px: NHNW (31, seed 18) and WLBE (27, seed 3) `fits: false`; ELBE (67) fits; rows 42 px ×6 and board 320×300 on both, so no row or board failure is pre-existing. RBOP (Raggiana, id 95; its id if it moves) listed by answer c. Release 2.9.3 skips a seed only on these names with rows and board passing.
 - S10: Papuan Hornbill sources: assessment, Groot et al. 2024 Zoo Biology (CC BY, `literature`: size from its mean masses 1,720/1,667 g → small, clear of the 1.8–2.2 kg edge), and the IUCN SSC Hornbill Specialist Group species page as tier-3 `ngo` (social pairs, `fruit_eater`, `bare_face`, `throat_patch`). `young`, `lifespan`, `activity`, `trees` left out (no citable source). `casque` held, not carried (tier 3 only, S10 rule) and `egg_guarding` held (F3): both in `held-not-carried.json`.
+- S11: Pesquet's Parrot `diet` = `plants`: the 2026 assessment names figs and flowers only, and no source names an animal food it is known to eat (Taprobanica 2025's "possibly insects" is hedged and cites a hobby magazine; Pryor et al. 2001: insects "likely provide little protein"). `size` small from Pryor et al. 2001 (three captive adults, mean 757 g; The Auk, free via SORA). `one_island` carried (Mack & Wright 1998: "endemic to the island of New Guinea"; trace New Guinea only). `social`, `lifespan` ("could be 20-40 years", hedged: a fact only), `activity`, `trees` left out.
 
 ## Log
 
@@ -1142,5 +1143,6 @@ Written before the code (owner's rule).
 - 2026-12-08 06:55 UTC · S9: E0 on pre-birds dev, `E2E_ROUNDS=1` Anywhere fallback: seed 18 (31) NHNW fails 320 px, seed 3 (27,67) WLBE fails, ELBE fits; rows/board pass. SKIP = 27,31,95. SW1 PASS both seeds. Reports only kept (`$A/e0-*-report.json`, `$A/e0.md`). typecheck, lint exit 0.
 
 - 2026-12-08 07:04 UTC · S10: profile 93 Papuan Hornbill (5 traits: feathers, eggs, small, mixed, pairs; 16 clues, 6 facts; signs bare_face, throat_patch, fruit_eater; held egg_guarding, casque); 4 citations; photo looked at. Preview no PROBLEM/cite warn; dealer preview Anywhere PASS (oceania FAIL only: no range until S18). typecheck, lint 0; test Expected red only (content.test.ts: hornbill's 2 Range lines).
+- 2026-12-08 07:15 UTC · S11: profile 94 Pesquet's Parrot (6 traits: feathers, eggs, young one, small 757 g, diet plants; 18 clues, 6 facts; signs one_island, bare_face, loud_calls, often_in_trees, fruit_eater; none held); sources 2026 assessment, Mack & Wright 1998, Pryor et al. 2001 (Auk), Pramunandya & Haryoko 2025 (CC BY); 5 citations; photo looked at. Preview no PROBLEM/cite warn; dealer preview Anywhere PASS "judged on Anywhere" (DU6 real case, copied to s8-tools-checks). typecheck, lint 0; test Expected red only (hornbill's 2 Range lines).
 
 ## Summary

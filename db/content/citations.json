@@ -608,6 +608,11 @@
     "accessed": "2026-11-23",
     "cite": "Schaller, G. B., & Rabinowitz, A. (1995). The saola or spindlehorn bovid Pseudoryx nghetinhensis in Laos. Oryx, 29(2), 107–114. https://doi.org/10.1017/s0030605300020974"
   },
+  "https://doi.org/10.1017/s0959270900003257": {
+    "accessed": "2026-12-08",
+    "cite": "Mack, A. L., & Wright, D. D. (1998). The Vulturine Parrot, Psittrichas fulgidus, a threatened New Guinea endemic: notes on its biology and conservation. Bird Conservation International, 8(2), 185–194. https://doi.org/10.1017/s0959270900003257",
+    "archive": "https://web.archive.org/web/20261208070755/https://www.cambridge.org/core/services/aop-cambridge-core/content/view/59D8F32CF4960FD9FAABE5F3FAB80807/S0959270900003257a.pdf/div-class-title-the-vulturine-parrot-span-class-italic-psittrichas-fulgidus-span-a-threatened-new-guinea-endemic-notes-on-its-biology-and-conservation-div.pdf"
+  },
   "https://doi.org/10.1038/nature12295": {
     "accessed": "2026-09-27",
     "cite": "Wilson, A. M., Lowe, J. C., Roskilly, K., Hudson, P. E., Golabek, K. A., & McNutt, J. W. (2013). Locomotion dynamics of hunting in wild cheetahs. Nature, 498(7453), 185–189. https://doi.org/10.1038/nature12295"
@@ -620,6 +625,11 @@
   "https://doi.org/10.1071/wr21015": {
     "accessed": "2026-11-23",
     "cite": "Palmer, B. J., Beca, G., Erickson, T. E., Hobbs, R. J., & Valentine, L. E. (2021). New evidence of seed dispersal identified in Australian mammals. Wildlife Research, 48(7), 635–642. https://doi.org/10.1071/wr21015"
+  },
+  "https://doi.org/10.1093/auk/118.4.1080": {
+    "accessed": "2026-12-08",
+    "cite": "Pryor, G. S., Levey, D. J., Dierenfeld, E. S., & Bosque, C. (2001). Protein Requirements of a Specialized Frugivore, Pesquet’s Parrot (Psittrichas fulgidus). The Auk, 118(4), 1080–1088. https://doi.org/10.1093/auk/118.4.1080",
+    "archive": "https://web.archive.org/web/20261128102033/https://digitalcommons.usf.edu/cgi/viewcontent.cgi?article=23778&context=auk"
   },
   "https://doi.org/10.1098/rspb.2017.0347": {
     "accessed": "2026-11-08",
@@ -662,6 +672,12 @@
     "accessed": "2026-09-25",
     "cite": "Helgen, K. M., Portela Miguez, R., Kohen, J., & Helgen, L. (2012). Twentieth century occurrence of the Long-Beaked Echidna Zaglossus bruijnii in the Kimberley region of Australia. ZooKeys, 255, 103–132. https://doi.org/10.3897/zookeys.255.3774",
     "license": "CC BY 3.0"
+  },
+  "https://doi.org/10.47605/tapro.v14i2.390": {
+    "accessed": "2026-12-08",
+    "cite": "Pramunandya, R. A., & Haryoko, T. (2025). Allofeeding behavior in wild Pesquet’s parrots (Psittrichas fulgidus). Taprobanica, 14(2), 325–326. https://doi.org/10.47605/tapro.v14i2.390",
+    "license": "CC BY 4.0",
+    "archive": "https://web.archive.org/web/20261208070814/https://www.taprobanica.org/~file/~blog/2025/11/28/390_psittrichas_fulgidus_taprobanica_14_2_2025_pramunandyaharyoko_325_326-3ce43-3349_1433.pdf"
   },
   "https://elephantconservation.org/wp-content/uploads/2022/05/CompleteHusbandryGuide1stEdition.pdf": {
     "accessed": "2026-11-23",
@@ -1728,6 +1744,15 @@
   "https://www.iucnredlist.org/species/22682975/280901247#geographic-range": {
     "accessed": "2026-12-07",
     "cite": "BirdLife International and Handbook of the Birds of the World 2014"
+  },
+  "https://www.iucnredlist.org/species/22685025/288113599": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2026. Psittrichas fulgidus. The IUCN Red List of Threatened Species 2026: e.T22685025A288113599. https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T22685025A288113599.",
+    "archive": "https://web.archive.org/web/20261208055922/https://www.iucnredlist.org/species/22685025/288113599/pdf"
+  },
+  "https://www.iucnredlist.org/species/22685025/288113599#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International 2026"
   },
   "https://www.iucnredlist.org/species/22686342/180373727": {
     "accessed": "2026-12-06",
