@@ -112,7 +112,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -322,6 +322,37 @@ Fix: E0, one full SA run on pre-birds dev, seeded so round 1 deals DPDF. It meas
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Read on `32ca2ceb`, 2026-12-08. F1–F11 are real; the two fixes below are to F1's fix and to Open risk 7.
+
+MUST-FIX:
+
+1. **T0 must not drop profile 88's old `citations.json` entries (F1 fix, plan line 169: "drop the orphaned `118945926#geographic-range` entry").**
+   - Rule: `docs/CONTENT_SOURCES.md:253`, Release order 3: "Never delete an entry while a live row may still cite its page (until the owner's next build after the profile stops citing it). Changing a cited URL is the same: the old entry stays."
+   - Effect: the deploy bundles `citations.json` (`src/lib/contentCitations.ts:4`) before Danby's build. Until that build, live's rows for 88 still cite `…/118945926#geographic-range` as `iucn_range_traced`; with no entry `renderCitation` gives null (`src/clueGame/citations.ts:74`), so `rangeCredit` is null (`src/clueGame/pool.ts:140-143`) and the Field Journal shows the traced range with no BirdLife map credit (`JournalSheet.tsx:49,72`). Nothing catches it: e2e checks no credit, and `validatePool` only covers facts and hand-written clues. Same on dev from the merge until Release 2.5. H40 has been waiting, so the window can be days.
+   - The same holds for the page entry `…/22680945/118945926` if T0 rewords or drops the one clue that cites it (`db/content/animals/88-ground-woodpecker.json:68`, the road cuttings clue): on live that hand-written clue would lose its citation and `content -- check` would error.
+   - Fix: T0 adds the `…/288369197#geographic-range` entry and keeps both 2017 entries. An uncited entry is harmless (`tests/clueGame/citations.test.ts:118`, F15). List the two as removable after Danby's build (Summary, live-steps item). W14's retrace note says the same.
+
+2. **Say what H40's pickup does once dev runs ahead (Open risk 7 only says "picked up, not superseded").**
+   - Evidence: H40's "After your reply (agents)" (`cc-birds-oceania/h40.md:67-70`, same text in the handoff file) wants live and dev `range_traced` byte-equal for every shipped id, 22680945 among them, and "Dev has no extra ids". After T0, dev holds the 2026 rows for 22680945 (read-only dev query today: 1 row, assessment 118945926, 769,486 km², = `clue_match_ranges` 88) while H40 loads the 2017 file on live; after T1–T4 dev holds up to 8 staged ids.
+   - Effect: if Danby runs H40 mid-mission, the pickup fails its own check through no fault of his: a false "waiting on you" back to his phone, or a session "fixing" dev by reloading the 2017 file, which undoes T0 and re-breaks F1.
+   - Fix: in T0 and Release 0, write: after T0, H40's inputs check expects 22680945 to differ (dev 2026, live 2017, until the new item's loop) and the staged SA ids as dev-only; compare the other 21; never reload the 2017 file on dev to match; say so in the **Picked up** line. Live counts then start at 100/22, and the new item's load lines read `replaced 1` for all 22 older birds.
+
+MISSED:
+
+- None beyond MUST-FIX 2. One prediction to add to F3/F4: on Anywhere the toucan's relatives-first set takes 88 (Piciformes), and 88 carries `high_mountains` (`88-ground-woodpecker.json`), so the toucan's held entry gives a listed false "no" on 88's own note. It ships under H34 = a; F4 names only `burrower` and `feeds_on_ground` for that pair.
+
+SHOULD-CONSIDER:
+
+1. F10's repoint of `final-verify.sh` reads as "everything → SA". Line 45 must keep `oceania` (`OC` feeds only that line; `OC=south-america` lists South America twice and drops Oceania from `sets-$P.txt`, so `sets check` fails). Lines 49–50 stay `africa` (seed 7 plays Africa: places 35 vs 18 + n); only 93 → 101.
+2. `SKIP` keeps ACOTR and GBMT out of every round 1, so they are never measured, yet Release 4 lists them as "display faults met". Either one diagnostic run after the counted one (a seed whose round 1 holds each, `report.json` only, outside the counting rule), or write "not measured" in the item and Summary.
+3. The item's expected load lines depend on H40: Oceania's 8 print `replaced 0` if it hasn't run, `1` if it has. Give both, or expect only the km².
+4. T0 may change 88's habitats, elevation and clues, so Africa's bot rows, sets and the seed-7 replay can move for that reason alone. Say that a change traced to T0's edits is recorded, not a failure (the brief asks to compare, not to match), and that W12's prediction, not F6's `7 90 55 29`, is what 2.8 must equal.
+5. T0's load and refresh and T1–T4's loads off-peak, like W11: dev shares live's Postgres. Units count 23, not 24.
+
+Verified: every cited line (`animalBoard.ts:216-218` and `:325`, `questionMatch.ts:26` and `:141`, `regions.ts:32`, `profiles.ts:270` and `:451-452`, `places.ts:36`, `EvidenceGrid.tsx:60`, `signs.ts:115`, `content.ts:161` and `:183`, `e2e.mjs:470` and `:839`, `db/schema.sql:157-165`); the restore chain (`content-hash.expr.sql`, `dev-snapshot.sql`, `dev-restore.sql`, `refresh.sql`, `snapshot.sh`, `restore.sh`), so F1's break and its refresh fix hold; the name probe re-run offline (same output: 6 barred for the cock-of-the-rock, 4 for the toucan, none for the other six, 203 signs); the file-name rule `T<iucnId>A<redList.url's last segment>` against all 22 traced profiles and `traces/` (22 of 22 exist; profile 88 on 118945926, its `sources.iucn` already 2026); the 9 PNG sizes, `legend` on three maps and three thumbnails (coot band and patch, guan fill starting in Colombia, the woodpecker's 2026 frame); initials (ACOTR, GBMT, DPDF the only older 4-letter SA name, GC twice); CHL with no holder and every anchor with two or more; the candidates rows and anchors; `sources.json` tiers; the held file's shape and its lack of 81 and 85; `seeds.ts` running with no new bird (E0); the loader and the tracer's per-base cleanup (the 2017 GeoJSON survives T0); the handoff file (H33 `done`, H40 `waiting on you`); CI (only `e2e` touches dev, and it builds nothing). One read-only dev query, no write, no E2E, bot or tests run. The trait sample against cited pages stays possible later: W13 and the code review have the per-bird files and archive copies the design keeps.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -343,5 +374,7 @@ Fix: E0, one full SA run on pre-birds dev, seeded so round 1 deals DPDF. It meas
 
 - 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
 - 2026-12-08 14:10 UTC: Architecture (architect). F1 woodpecker retrace must refresh dev views + move 88's credit same unit (restore hash); F2 SA birds fill all-bird sets, no Range split; F3 mountain-toucan name bars `high_mountains`; F4 held file lacks 81/85; F5 320 px initials. Design only; no DB or repo writes besides the plan.
+
+- 2026-12-08 13:00 UTC: Fable review (architecture-reviewer): APPROVE WITH CHANGES. MUST-FIX 1 keep 88's 2017 citations.json entries (live still cites them until Danby's build); MUST-FIX 2 H40 pickup check expects 22680945 + staged SA ids to differ on dev, never reload 2017 file. 5 SHOULD-CONSIDER. Read-only; no DB writes.
 
 ## Summary
