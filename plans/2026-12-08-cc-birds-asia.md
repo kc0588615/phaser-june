@@ -597,7 +597,7 @@ SHOULD-CONSIDER:
 
 **Mission tools and E0**
 
-- [ ] S3 · **W0c + E0 · Repoints, live read, Asia rehearsal on pre-birds dev** (F9, F10).
+- [x] S3 · **W0c + E0 · Repoints, live read, Asia rehearsal on pre-birds dev** (F9, F10).
   - **Repoint**, by F10's list; nothing else in the tools changes:
     - `final-verify.sh`:
       - `:10` becomes `SKIP=__E0__` until E0 below;
@@ -1155,6 +1155,9 @@ Written before any code (owner's rule).
 - **S2 · `Native, Extant (breeding)` rows counted resident** for the trogon and bee-eater (legend kept class resident, habitat Seasons Resident, Not a Migrant), as AF's Ground Woodpecker and OC's birds. Corrects the plan's assumption that the trogon's BGD is non-breeding: the assessment lists BGD; S5's country check text is updated.
 - **S2 · BirdLife same-assessment:** woodpecker PASS; trogon, bee-eater, malkoha **FAIL** (latest captures show the 2016 assessment; no later capture in CDX): cross-check only, never cited.
 - **S2 · Routes** (`$A/w0-routes.md`): ADW full only for the hornbill; HSG hornbill page full (gives mass); Baker 2nd ed. on archive.org (vol. IV: woodpecker, malkoha, bee-eater, hornbill, trogon; V: Green Peafowl; VI: bustard); Forktail and Indian BIRDS direct; JBNHS via archive.org BioStor (BHL direct 403); Raffles behind a bot wall (Wayback only); WII/MoEFCC bustard documents through Wayback only.
+- **S3 · Tools repointed** (F10 list; `s3-tools-checks.txt`): FV1, TS1 pass; `U` unchanged (`signs.ts` diff since d8d13f82 empty). `final-verify.sh` computes `AUDN` = 79..highest profile id. **FV2's exit-0 form can't hold before S8**: `dealer-check.ts asia 109` throws `no bird with id >= 109` (`:149`) before reading `--audit`; proxy with first id 93 validated all 30 audit ids as Aves. FV2 re-run as written at S8 and S16.
+- **S3 · E0 seed 1** (first of 364 kept, round 1 [25,34,38,40,60] = a `southeast-asia` deck, r3 an `east-asia` deck): 1344/1345, the one failure GSNM's initials at 320 px (pre-existing). Headers fit everywhere; SW1 4/4. **`SKIP` = 18,47,34** (+ the bee-eater at S11), in `final-verify.sh:10`.
+- **S3 · C144 5 → 6** (E0's Giant Panda sheet put 5 chips on one 144 px page): taken, `paging-thresholds.txt` replaced (old beside it). No candidate seed flips. OC's and SA's baselines now sit at `e2e-baseline-report.json`, so the listed `e2e-baseline/report.json` paths were skipped as missing (same reports, other path).
 
 ## Log
 
@@ -1168,5 +1171,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:35 UTC · Steps: `planner` wrote S1–S20 (one per design unit; 7 birds expected, ids 109–115), Verification (E0–E4, final-verify, release 0–4 per Goal 3) and Failure modes. Lead copied `/tmp/as-arch-probe` → `$A/tools/probe-as/`, `/tmp/as-arch-view` → `$A/arch-view/` (S1's save done early). Plan-only, no checks needed.
 - 2026-12-08 23:30 UTC · S1: AS1 assessments (hornbill, bustard, Green Peafowl) read by route 4, all latest (Crossref + DataCite), BirdLife PASS ×3; 3 bird files + iucn/birdlife extracts in `$A/birds/`; probes already saved (diff = same). No item filed. typecheck, lint exit 0.
 - 2026-12-08 23:38 UTC · S2: AS2 assessments (trogon, bee-eater, malkoha, woodpecker) read by route 4, all latest; BirdLife PASS woodpecker only; `breeding` rows counted resident (trogon BGD listed, S5 text fixed); route probes in `$A/w0-routes.md`. typecheck, lint exit 0.
+- 2026-12-08 23:53 UTC · S3: tools repointed (FV1, TS1 pass; FV2 proxied pre-birds), live 92/14/92; E0 Asia seed 1 on pre-birds dev 1344/1345 (only GSNM at 320 px), SW1 4/4, headers fit; SKIP=18,47,34; C144 5→6 taken (`e0.md`). typecheck, lint exit 0.
 
 ## Summary
