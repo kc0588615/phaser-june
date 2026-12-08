@@ -113,7 +113,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -460,6 +460,27 @@ Skipped: usage limit reached; next retry after 2026-12-08 08:36 UTC
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Release 2.9.2 misclassifies H37's round-end witness-notes gap as a passing run and drops the zero-mismatch guard on the icon-heading check.**
+   - [plans/2026-12-08-cc-birds-oceania.md:363](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L363) puts both `H37's icon-heading and round-end notes checks` in **counts**.
+   - Violates Brief Goal 3 ([plans/2026-12-08-cc-birds-oceania.md:29](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L29)) and H37 ([critter-connect.md:95-102](file:///srv/critter-ai/handoff/critter-connect.md#L95-L102)): the round-end notes gap ([scripts/e2e.mjs:2015-2049](file:///srv/critter-ai/worktrees/cc-birds-oceania/scripts/e2e.mjs#L2015-L2049)) is a test-script gap that must **skip** the seed (2.9.3), not count it as a passing Oceania verification run without verified witness notes.
+   - [scripts/e2e.mjs:1281](file:///srv/critter-ai/worktrees/cc-birds-oceania/scripts/e2e.mjs#L1281) bundles 6 assertions into one check (`mismatched.length === 0`, `groupMismatch.length === 0`, `headingsOneIcon`, `headingMatches > 0`, etc.); waiving it unconditionally accepts real icon mismatches.
+   - Fix: move the round-end notes gap (when verified as the round-end timing miss) to 2.9.3 (**skip**), and narrow 2.9.2's icon-heading waiver to `headingMatches === 0` with `mismatched.length === 0 && groupMismatch.length === 0 && headingsOneIcon`.
+
+2. **False-"no" gate (`dealer-check.ts`) is blind to older shipped birds' barred signs in Anywhere sets.**
+   - [docs/CONTENT_SOURCES.md:140](file:///srv/critter-ai/worktrees/cc-birds-oceania/docs/CONTENT_SOURCES.md#L140) requires listing every false "no" a player can meet on the continent and on Anywhere; [plans/2026-12-08-cc-birds-oceania.md:88](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L88) requires fixing a false "no" on a new bird by dropping its sign.
+   - [dealer-check.ts:69-70](file:///srv/critter-ai/agent-state/missions/cc-birds-oceania/tools/dealer-check.ts#L69-L70) and [dealer-check.ts:88-92](file:///srv/critter-ai/agent-state/missions/cc-birds-oceania/tools/dealer-check.ts#L88-L92) restrict `held-not-carried.json` keys to `id >= firstId`, so Africa's barred signs in [held-not-carried.json:2-26](file:///srv/critter-ai/agent-state/missions/cc-birds-africa/birds/held-not-carried.json#L2-L26) (id 87 Southern Ground-hornbill `feeds_on_ground`, id 88 Ground Woodpecker `burrower` and `feeds_on_ground`) cannot be loaded.
+   - Because `pickSuspectSet` ([src/clueGame/animalBoard.ts:216-218](file:///srv/critter-ai/worktrees/cc-birds-oceania/src/clueGame/animalBoard.ts#L216-L218)) clusters relatives first, in Anywhere the Papuan Hornbill (`Bucerotiformes · Bucerotidae`, noted at [plans/2026-12-08-cc-birds-oceania.md:201](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L201)) pairs with 87 and 89, and Oceania's ground birds carrying `feeds_on_ground` can deal it against 87 or 88 with zero gate output.
+   - Fix: in W0c, allow `dealer-check.ts`'s `held-not-carried.json` to accept any Aves profile's `iucnId` (keeping `birdIds` as `id >= firstId` for `withBird`), and seed Oceania's file with Africa's existing entries (`22682638`, `22680945`).
+
+SHOULD-CONSIDER:
+1. **Maluku subnational rule vs Aru Islands ([plans/2026-12-08-cc-birds-oceania.md:174-181](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L174-L181), [scripts/countryShapes.ts:29-40](file:///srv/critter-ai/worktrees/cc-birds-oceania/scripts/countryShapes.ts#L29-L40)):** Aru is in `IDP` in the game's shapes, but administratively in Indonesia's Maluku province. If Palm Cockatoo's assessment lists subnational `Maluku` for Aru, don't let that row auto-back a trace speck in `IDN` (check the Range Description against Lydekker's Line).
+2. **`seeds.ts world` in E0 ([plans/2026-12-08-cc-birds-oceania.md:219,291](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L219), [seeds.ts:109-110](file:///srv/critter-ai/agent-state/missions/cc-birds-oceania/tools/seeds.ts#L109-L110)):** Before birds exist (`id >= 93` empty), `seeds.ts` outputs 0 seeds for both tiers; add a `--want-round1 <ids>` flag in W0c so E0 can actually select round-1 seeds holding 31, 27, and 67.
+3. **Tier-b strict preference vs budget ([plans/2026-12-08-cc-birds-oceania.md:32,362-366](file:///srv/critter-ai/worktrees/cc-birds-oceania/plans/2026-12-08-cc-birds-oceania.md#L362-L366)):** As written, 2.9.2 accepts any coverage-miss run immediately, making 2.9.5's "3 counted attempts per tier" unreachable; clarify whether tier b stops on first countable run or tries up to 3 for a strict pass before keeping the best countable one.
+4. **Fixed `E2E_RESUME_SEED=7` on Oceania ([scripts/e2e.mjs:22,2219-2230,2283,2307](file:///srv/critter-ai/worktrees/cc-birds-oceania/scripts/e2e.mjs#L2219-L2230)):** Every `E2E_PLACE=continent:oceania` run reuses `RESUME_SEED=7` regardless of `E2E_SEED`; if Oceania seed 7 hits a resume-setup miss (releasing all look-alikes or escaping early), override `E2E_RESUME_SEED` rather than mistaking it for a per-seed or content failure.
+
 ## Revision notes
 
 ## Steps
@@ -479,5 +500,6 @@ Skipped: usage limit reached; next retry after 2026-12-08 08:36 UTC
 - 2026-12-08 07:10 UTC · Architecture (architect): F1–F11 + units; key: Oceania a pool only with ≥5 birds; hornbill reaches IDN (Asia 17→18), overlap query on game shapes; birds lack `toothless`/`eggs_on_land` (28 false "no"s already on main, ship under H34 = a); E0 probes 320 px initials (NHNW, WLBE, ELBE) pre-birds. MUST-decide a–d for reviewers. H38 closed by Danby meanwhile (live 92 species), nothing to supersede. Plan only; no checks needed.
 - 2026-12-08 05:20 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (full signs sweep for --universal; narrow 320 px skip; <5 birds needs Anywhere set+deck to PASS). Plan only; no checks needed.
 - 2026-12-08 07:25 UTC · Astra review: skipped (exit 3, usage limit until 08:36 UTC); brief has no wait-for-Astra rule. Plan only; no checks needed.
+- 2026-12-08 05:31 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (2.9.2 counts H37 round-end notes gap + waives whole icon check: move to skip, narrow waiver; dealer-check blind to older birds' held-not-carried in Anywhere: accept any Aves iucnId, seed with Africa's), 4 SHOULD-CONSIDER. Plan only; no checks needed.
 
 ## Summary
