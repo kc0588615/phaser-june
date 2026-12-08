@@ -529,7 +529,7 @@ Declined:
 
 **Assessments** (W0a, W0b; research only)
 
-- [ ] S1 · **W0a · SA1 assessments: macaw, cock-of-the-rock, toucan, umbrellabird** (F8).
+- [x] S1 · **W0a · SA1 assessments: macaw, cock-of-the-rock, toucan, umbrellabird** (F8).
   - `git fetch origin --prune`. If `origin/main` ≠ `3fc1b3c3`, re-check each finding its diff touches (Decisions).
   - Save the architecture's probes, if they're still there: `/tmp/sa-arch-probe/` → `$A/tools/probe-sa/`, `/tmp/sa-arch-view/` → `$A/arch-view/`.
   - **Per bird, as OC S1:**
@@ -1048,6 +1048,11 @@ Written before the code (owner's rule).
 
 ## Decisions
 
+- **S1 · `accessed` for every SA `sources.iucn_range_traced` citation: 2026-12-07** (the brief: Danby saved the PNGs that day; the files' mtime, 2026-12-08 03:31–03:32 UTC, is the copy onto the VPS).
+- **S1 · `origin/main` = `3fc1b3c3`** at S1's fetch: no finding to re-check.
+- **S1 · Cock-of-the-rock: the 2018 assessment is the latest, not superseded** (Crossref newest A130267257, DataCite 0, no warning on the page). The "newer assessment" branch (AF's rule, newer-map item) doesn't apply; no item filed. Its assessment has no Range Description or Habitat and Ecology prose: habitats from the Appendix table only (F8: thin sources; P2 reads its BirdLife `/details`).
+- **S1 · F8 corrected: the umbrellabird's BirdLife copy fails the same-assessment test** (`/details` 2023-09-29 shows 2016 VU A2cd+3cd+4cd; `/text` 2023-12-07 predates the 2023-1 publication; CDX has no later old-layout capture). Cross-check only. Its assessment's own ecology text carries leks, one egg and forest use. SA1 results: macaw FAIL (as F8), cock-of-the-rock PASS, toucan PASS, umbrellabird FAIL.
+
 ## Log
 
 - 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
@@ -1057,5 +1062,6 @@ Written before the code (owner's rule).
 - 2026-12-08 13:09 UTC: Gemini review: APPROVE WITH CHANGES. MUST-FIX: 1 dealer-check blind to SA before W11 (no range → no continents) and never lists 81/85 non-fitters; 2 floating-nest Giant Coot vs universal eggs_on_land; 3 region:central-america never askable in SA (zero Range splits). 5 SHOULD-CONSIDER. Plan-only.
 - 2026-12-08 14:45 UTC: Revision (architect): all 9 MUST-FIX taken, none rejected. 88 keeps 2017 citations; H40 pickup vs `pre-t0-traced.txt`; T0 no dev refresh, release 2.2 reloads 2017 before snapshot (rollback consistent); 2.7 globe keys from view's continent rule; dealer-check `--sim-range`/`--audit 79–85`/`--except` (coot; game already right); SA zero Range splits, 81 lacks 4 traits. 11 SHOULD-CONSIDER taken. Plan-only.
 - 2026-12-08 13:36 UTC: Steps (planner): 24 steps S1–S24 in the architecture's unit order (W0a, W0b, W0c split in two (S3, S4), E0, T0, T1–T4, P1–P8, W11–W16), plus Verification (E0–E4, the Final Verification block, the Release procedure, Disk) and Failure modes (GK, TL, FV, DC, SR, AU, EX, SW1, RT, FL, T0a/b, AB). Plan-only.
+- 2026-12-08 13:43 UTC: S1. SA1 assessments all readable (macaw from an existing Nov `/pdf` capture; cock-of-the-rock, toucan, umbrellabird by Save Page Now); each PNG's assessment is the latest (Crossref + DataCite); BirdLife same-assessment: cock-of-the-rock, toucan PASS; macaw, umbrellabird FAIL (F8 had the umbrellabird as passing). No item filed. 4 bird files in `$A/birds/`; probes saved. typecheck, lint exit 0.
 
 ## Summary
