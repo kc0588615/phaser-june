@@ -656,7 +656,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 - [x] S5 · **T2 · Raggiana Bird-of-paradise, Malleefowl.**
   - **Raggiana:** 0.57 km/px, finer than any bird placed so far.
   - **Malleefowl** (2.15 km/px, medium risk): the hatched `Possibly Extinct` class isn't kept, and it hides reference points. Check the kept patches against the frame on the overlay.
-- [ ] S6 · **T3 · Tasmanian Native-hen, Superb Lyrebird.**
+- [x] S6 · **T3 · Tasmanian Native-hen, Superb Lyrebird.**
   - **Native-hen:** 0.25 km/px, the finest yet. Settle its `one_island` here, from its map, and record it in its bird file and under Decisions. If an `Extant & Introduced` class lies off Tasmania, it doesn't hold the sign (F9; Fable SC4).
   - **Lyrebird:** its introduced Tasmania class is in AUS anyway.
 - [ ] S7 · **T4 · Palm Cockatoo, Plains-wanderer.**
@@ -1113,6 +1113,9 @@ Written before the code (owner's rule).
 - S4: **H39 done** (Danby saved the 2026 map): Pesquet's Parrot is traced on `T22685025A288113599` and its `redList`, `iucn_range_traced` citation and every assessment fact use the 2026 assessment (S1's rule). Its BirdLife copies (2024) predate 2026, so they fail F11 test 2 for it: S11 uses BirdLife only where the 2026 text agrees. The 2017 map is not traced.
 - S4: the parrot's 15 km² AUS speck (Cape York, a park symbol) is under the line and unlisted: dropped by the line, no `notPresent` needed. Hornbill: IDN 40,928 km² over the line, backed by the Indonesia row and "northern Moluccas" (F2): it plays Asia. SLB single holder.
 - S5: Raggiana's Country Occurrence lists Indonesia, but its map's extant fill stops ~6 km east of the PNG border (no IDP or IDN area at all) and no range text places it there: "listed, not traced", so it plays PNG only. Malleefowl AUS only; its hatched Possibly Extinct class isn't kept.
+- S6: **native-hen `one_island` does not hold** (settled from its map, F9 / Fable SC4): its Extant & Introduced class is Maria Island, off Tasmania, and its native fill also takes in Bruny, Robbins/Walker and Schouten Islands ("two or more islands don't"). S14 neither carries nor lists it.
+- S6: **H33 done** (Danby, Ground Woodpecker's 2026 map saved). Recorded only: the woodpecker is Africa's, out of this mission's scope; its retrace is in the cc-birds-south-america brief, which closes H33. No retrace here.
+- S6: lyrebird's four small AUS specks (Victorian highlands 22, 13 km²; between the Tasmanian introduced ellipses 11, 11 km²) stay as traced (never hand-edit); no country effect.
 
 ## Log
 
@@ -1128,5 +1131,6 @@ Written before the code (owner's rule).
 - 2026-12-08 06:14 UTC · S3: `ts.sh` → `/tmp/ccboc-`; thresholds C144 5, C320 7 (was 10: 87 pages at 320), C390 10; `seeds.ts` + `world`, `--skip-round1`, `--want-round1`, `--thresholds`; `overlap-sql.ts` → `overlap-game.sql` (imports COUNTRY_SHAPES_CTE, read only, 7 s for 18 ids). OV1–OV3, SW2–SW5 PASS (`$A/s3-tools-checks.txt`). Live read only: 92 species, 14 traced, 92 ranges, as expected. typecheck, lint exit 0.
 - 2026-12-08 06:25 UTC · S4: H39 picked up (parrot on 2026 map A288113599). Hornbill traced 740,884 km²/44 parts (kmPerPx 2.05, inliers 0.69): PNG, IDP, IDN 40,928 (→ Asia), SLB single holder, all listed. Parrot 301,516 km²/17 parts: PNG, IDP; AUS 15 km² speck under line. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:20 UTC · S5: Raggiana traced 200,482 km²/5 parts (kmPerPx 0.58, inliers 0.83): PNG 199,400 only; Indonesia listed, not traced. Malleefowl 1,001,646 km²/8 parts (kmPerPx 1.92, inliers 0.62): AUS only; hatched Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
+- 2026-12-08 06:23 UTC · S6: H33 done recorded (Africa's; retrace in South America brief). Native-hen traced 35,826 km²/24 parts (kmPerPx 0.19, inliers 0.995, rms 2.6 px): AUS only, Possibly Extant + Maria Is. introduced left out; `one_island` does not hold. Lyrebird 323,438 km²/5 parts (kmPerPx 1.02, inliers 0.52): AUS only. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 
 ## Summary
