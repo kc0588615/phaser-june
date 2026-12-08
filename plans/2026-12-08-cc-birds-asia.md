@@ -568,7 +568,7 @@ SHOULD-CONSIDER:
 
 **Assessments** (W0a, W0b; research only)
 
-- [ ] S1 · **W0a · AS1 assessments: Great Hornbill, Great Indian Bustard, Green Peafowl** (F12).
+- [x] S1 · **W0a · AS1 assessments: Great Hornbill, Great Indian Bustard, Green Peafowl** (F12).
   - `git fetch origin --prune`. If `origin/main` ≠ `04284109`, re-read the findings its diff touches, and record it under Decisions.
   - **Save the architecture's probes** before `/tmp` is cleaned: `/tmp/as-arch-probe/` → `$A/tools/probe-as/`, and `/tmp/as-arch-view/` → `$A/arch-view/` (the crops for the sidecars). Record the result either way.
   - **Per bird, as SA S1**, into `$A/birds/<sis>-<slug>.md`:
@@ -1148,6 +1148,10 @@ Written before any code (owner's rule).
 
 ## Decisions
 
+- **S1 · `origin/main` unchanged** at `04284109` (fetched 2026-12-08 23:20 UTC): no finding to re-read.
+- **S1 · `accessed` for every Asia `iucn_range_traced` citation is 2026-12-07**, the PNG download day (as SA S1).
+- **S1 · AS1 assessments all readable and latest** (Crossref newest = PNG's; DataCite 0, control query 1): hornbill 2020-3 (existing Wayback `/pdf` capture 20261207210926, served gzip), bustard and Green Peafowl 2018-2 (Save Page Now 20261208232223, 232235). No PDF or newer-map item filed. BirdLife same-assessment: all three PASS. No subnational Country Occurrence rows. Green Peafowl's `Native, Extinct` rows (BGD, IND, MYS) never count as holders; the bustard's Pakistan row is extant resident (F4 decides PAK at T2).
+
 ## Log
 
 - 2026-12-08 21:20 UTC · Baseline: SA tools copied/repointed to `$A`; typecheck, lint, unit (339+1 todo), bot (5 places + world), deals, sets, bands, E2E seed 7 (1358/1358) all exit 0 and = SA final; dev = main (108), live 92 (H41 waiting).
@@ -1158,5 +1162,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:00 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (`--anchor` on unknown sis throws in P previews: append per P unit; Release 2.4 must not copy live `.env.local` to /tmp) + 5 SHOULD-CONSIDER; go to Revision. Plan-only, no checks needed.
 - 2026-12-08 23:06 UTC · Revision: `architect` resolved all 4 MUST-FIX/MISSED (preview FAIL never a leave-out, W12 decides; cumulative `anchors.args` appended per P unit, no tool change; peafowl sidecar before `trace`; Release 2.4 never copies `.env.local`) + all 10 SHOULD-CONSIDER folded in; claims re-checked in `dealer-check.ts:151-158`, `connect.ts:8`. Plan-only, no checks needed.
 - 2026-12-08 23:35 UTC · Steps: `planner` wrote S1–S20 (one per design unit; 7 birds expected, ids 109–115), Verification (E0–E4, final-verify, release 0–4 per Goal 3) and Failure modes. Lead copied `/tmp/as-arch-probe` → `$A/tools/probe-as/`, `/tmp/as-arch-view` → `$A/arch-view/` (S1's save done early). Plan-only, no checks needed.
+- 2026-12-08 23:30 UTC · S1: AS1 assessments (hornbill, bustard, Green Peafowl) read by route 4, all latest (Crossref + DataCite), BirdLife PASS ×3; 3 bird files + iucn/birdlife extracts in `$A/birds/`; probes already saved (diff = same). No item filed. typecheck, lint exit 0.
 
 ## Summary
