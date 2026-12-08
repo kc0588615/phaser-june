@@ -583,7 +583,7 @@ Declined:
 
 **T0 · The woodpecker's 2026 map**
 
-- [ ] S6 · **T0 · Retrace profile 88 on its 2026 map, with no refresh; close H33** (F1, F7; Fable M1, Astra M1–M3).
+- [x] S6 · **T0 · Retrace profile 88 on its 2026 map, with no refresh; close H33** (F1, F7; Fable M1, Astra M1–M3).
   1. **Record first** (read only; dev-write rules from step 4 on):
      - `$A/dev.sh ./scripts/db -tA -f $A/tools/dev-content-hash.sql > $A/t0-hash-before.txt` (6 lines);
      - `$A/dev.sh ./scripts/db -tA -f $A/tools/traced-lines.sql > $A/pre-t0-traced.txt` (22 ids; also H40's frozen inputs).
@@ -1065,6 +1065,11 @@ Written before the code (owner's rule).
 - **S4 · An except entry also drops any universal sign implying it** (holding the implier would imply the excepted sign); listed in the "universal denied" line as `excepted (<sign>; <source>: "<quote>")`. Entries are checked by `readHeld` plus "sign in `--universal`".
 - **S4 · `--audit` ids must be Aves profiles** (any id, not only < firstId). AUDIT lines come after FALSE-NO and UNIVERSAL-NO in the same else-chain, so never repeat them; the pair summary prints per (suspect, sign) its notes, places and how many are on a bird's own mystery. Today's profiles (`oceania 93`): 184 AUDIT notes, 38 pairs, all Anywhere (input for W13's read, not a verdict).
 - **S5 · E0 seed 7; `SKIP`'s E0 part is none.** `--want-round1 9` gave 451 seeds; seed 7 (first) meets C144 (14 ≥ 5). SA seed 7 on pre-birds dev: exit 0, 1546/1546; DPDF fits at 320 px (rows 42 ×6, board 320×300). So South America's "before" is all pass, and `SKIP` = ACOTR's and GBMT's ids only (S12, S13); `final-verify.sh:10` holds `__S12_S13__`, which `seeds.ts` refuses until filled. SW1 4/4. Thresholds unchanged over 20 reports. The place header's `animals: 18` (pool 17) is the same +1 the Baseline's Africa report shows (35 vs 34): not new (`$A/e0.md`).
+- **S6 · Woodpecker 2026 map traced and loaded on dev; profile 88 on 2026** (not refused): 589,031 km², one part (2017: 769,486), inliers 0.90, rms 0.78 px; overlay right (Karoo gap a hole, NE lobe ends near Pretoria). Sidecar read from the PNG: `Extant (resident)` #D48D00, citation `BirdLife International 2006`, 100 km bar. Load with no refresh: T0a (6 hash lines equal) and T0b (21 other ids equal) pass.
+- **S6 · 88's countries unchanged, no `notPresent`:** ZAF 555,138 and LSO 30,107 km² pass the line, SWZ 3,669 km² under it but listed (Native, Extant (resident)); no NAM or MOZ overlap. Anchor ZAF passes.
+- **S6 · 88's edits:** `redList` year 2026 and url A288369197; `elevation` [0, 2100]; range credit A288369197 with its new `citations.json` entry (`accessed` 2026-12-08). Both 2017 entries kept (Fable M1). The optional road-cuttings reword not taken (2026 is silent on buildings, not contradicting).
+- **S6 · Africa after = Africa before** (balance, sets, seed-7 replay identical; deals differ only in the timing line, fingerprint `bb21df58` both; traits unchanged, so no second dealer check). S20's Africa baseline = Baseline's rows; seed 7 unchanged.
+- **S6 · H33 closed** (moved under Closed with a Picked-up line).
 
 ## Log
 
@@ -1080,5 +1085,6 @@ Written before the code (owner's rule).
 - 2026-12-08 13:55 UTC: S3. Tools repointed (`ts.sh`, `final-verify.sh` by F10, `SKIP=__E0__`); thresholds confirmed (5/7/10, 19 reports); held file = OC's, except `{}`; `traced-lines.sql`; `overlap-game.sql` globe keys. GK1 (25 keys = view), GK2 (OC 8 equal), GK3 (read only, 15 s), TL1, FV1 pass (`s3-tools-checks.txt`). Live 92/14/92. typecheck, lint exit 0.
 - 2026-12-08 13:58 UTC: S4. `dealer-check.ts` gains `--sim-range` (anchor as in-memory range, PREVIEW), `--audit` (non-fitting audited suspects, outside gate) and `--except` (default `universal-except.json`). DC0, SR1–SR3, AU1–AU3, EX1–EX3 pass (`s4-tools-checks.txt`, outputs `s4-checks/`); SR worktree removed; tool tsc-clean. typecheck, lint exit 0.
 - 2026-12-08 14:12 UTC: S5. E0: SA seed 7 (round 1 deals DPDF, C144 met) on pre-birds dev, exit 0, 1546/1546; DPDF fits at 320 px → `SKIP` E0 part none; SW1 4/4; thresholds 5/7/10 unchanged (20 reports). `e0.md`, `e0-7-report.json`. typecheck, lint exit 0.
+- 2026-12-08 14:19 UTC: S6. Woodpecker 2026 map traced (589,031 km², 1 part, overlay right), loaded on dev with no refresh: T0a, T0b pass. Countries ZAF, LSO, SWZ (listed, under line), no notPresent. 88 → 2026 (redList, elevation 0–2100, range credit + citation; 2017 entries kept). Africa before = after. H33 closed. preview clean; typecheck, lint, test (339 + 1 todo) exit 0.
 
 ## Summary
