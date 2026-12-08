@@ -810,7 +810,7 @@ Declined:
     - `dev-content-hash.sql` (read only) → `$A/s23-dev-hash-now.txt`: lines 1–6 equal `t0-hash-before.txt` (`species 100`);
     - base checks.
 
-- [ ] S24 · **W16 · Pre-PR checks: the full Verification** (the DoD's final-commit list).
+- [x] S24 · **W16 · Pre-PR checks: the full Verification** (the DoD's final-commit list).
   - Run `$A/tools/final-verify.sh s24`: the Final Verification block, `P=s24`. E2E E1 goes to `$A/e2e-s24/`.
   - Then copy `$A/e2e-baseline/report.json` to `$A/e2e-baseline-report.json` and delete `e2e-baseline/` (Disk).
   - **Must show:** every Verification item. E2E equals the Baseline, since dev's content and views are still `main`'s.
@@ -1147,5 +1147,6 @@ Written before the code (owner's rule).
 - 2026-12-08 18:07 UTC: S21. Content review (Fable): 14 mismatches fixed (8 wordings, 2 citations, screamer `birdlife` → `iucn`, 3 record quotes); AUDIT 2 held (85, 81 `face_markings`) → 101, 104 drop `face_markings` by the gate. Re-runs `s21-*`: dealer 8 PASS, gate ≥ 101 0, listed 8 (Anywhere 1.5 %), universal 14; bot only SA/world ±1; deals, sets, seed 7, bands = S20. typecheck, lint, test (339/0/1 todo), preview clean.
 - 2026-12-08 18:10 UTC: S22. Docs: CONTENT_SOURCES Birds (rock/mountain name bars + toucan's held `high_mountains`, newly checked signs `white_tail_tip`/`shallow_wetlands`/`high_mountains`, `loud_calls` needs "carries far", `eggs_on_land` exception widened, SA route results + routes paragraph, SA false-no counts + audit); SHAPEFILE (SA km/px, park-lettering limit, retracing a shipped bird on a newer map); birds-candidates (SA Outcome, woodpecker 2026 line + row 88); AGENTS.md Birds line 101–108. rg checks pass; diff docs only; typecheck, lint exit 0.
 - 2026-12-08 18:15 UTC: S23. Release tools cover `range_traced` (hash 7th line, snapshot copy, restore delete + reload by column list before refresh, `snapshot.sh` expects 7); `live-files.sh` (30 files on HEAD, woodpecker A288369197; 22 on origin/main); `h-draft.md` (both H40 variants, km², 30-file loop) and `pr-body.md` drafted. RT1–RT6, FL1–FL3 pass (round trip on a scratch db: hash equal); no Oceania paths; bash -n ok; no snapshot/release-state; dev hash lines 1–6 = t0-hash-before. typecheck, lint exit 0.
+- 2026-12-08 18:41 UTC: S24. `final-verify.sh s24`: all exits 0 (`s24-status.txt`); test 339/0/1 todo (C9 known limit, as Baseline); preview 0 PROBLEM/cite warn; E2E seed 7 1358/1358, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi = Baseline (`e2e-s24/`); site 444/444; build ok. Bot Asia/NA/OC = before, Africa = T0 after, SA + world = S21; deals, sets (PASS both), dealer (0 SIMULATED/PREVIEW), seed 7 `7 90 55 29`, SA tiers b 727 / a 983, bands all = S21 (deals differ only in timing lines). Diffstat in Scope (03 = `ranges` rewrite). `e2e-baseline/` → `e2e-baseline-report.json`. git status clean.
 
 ## Summary
