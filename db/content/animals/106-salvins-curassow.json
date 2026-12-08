@@ -252,5 +252,24 @@
     "credit": "gsexauer",
     "license": "CC0",
     "page": "https://commons.wikimedia.org/wiki/File:Mitu_salvini_57851272_(cropped).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
   }
 }

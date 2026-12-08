@@ -242,5 +242,24 @@
     "credit": "Dominic Sherony",
     "license": "CC BY-SA 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Gray-breasted_Mountain-Toucan_(Andigena_hypoglauca).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
   }
 }

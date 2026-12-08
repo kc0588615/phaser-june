@@ -224,5 +224,20 @@
     "credit": "Ron Knight",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Northern_Screamer_(Chauna_chavaria)_(8079739033).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "VEN",
+        "name": "Venezuela"
+      }
+    ]
   }
 }

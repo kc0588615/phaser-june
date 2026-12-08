@@ -230,5 +230,32 @@
     "credit": "Ricardo Sánchez",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Rupicola_peruvianus,_Manu,_Peru_1.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "BOL",
+        "name": "Bolivia"
+      },
+      {
+        "code": "BRA",
+        "name": "Brazil"
+      },
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
   }
 }

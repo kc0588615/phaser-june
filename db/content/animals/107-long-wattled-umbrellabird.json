@@ -258,5 +258,20 @@
     "credit": "Francesco Veronesi",
     "license": "CC BY-SA 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Long-wattled_Umbrellabird_-_South_Ecuador_S4E8115_(16213159194).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      }
+    ]
   }
 }

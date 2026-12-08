@@ -280,5 +280,28 @@
     "credit": "Till Niermann",
     "license": "CC BY-SA 3.0",
     "page": "https://commons.wikimedia.org/wiki/File:Fulica_gigantea_Chile.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "ARG",
+        "name": "Argentina"
+      },
+      {
+        "code": "BOL",
+        "name": "Bolivia"
+      },
+      {
+        "code": "CHL",
+        "name": "Chile"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
   }
 }
