@@ -659,7 +659,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 - [x] S6 · **T3 · Tasmanian Native-hen, Superb Lyrebird.**
   - **Native-hen:** 0.25 km/px, the finest yet. Settle its `one_island` here, from its map, and record it in its bird file and under Decisions. If an `Extant & Introduced` class lies off Tasmania, it doesn't hold the sign (F9; Fable SC4).
   - **Lyrebird:** its introduced Tasmania class is in AUS anyway.
-- [ ] S7 · **T4 · Palm Cockatoo, Plains-wanderer.**
+- [x] S7 · **T4 · Palm Cockatoo, Plains-wanderer.**
   - **Cockatoo** (1.23 km/px): Cape York and New Guinea. Aru and Raja Ampat are IDP (F2; Gemini SC1). Either anchor, AUS or PNG, counts.
   - **Plains-wanderer** (1.20 km/px, medium risk): mostly hatched, two small kept patches, coast only on the south and east. It may refuse on `SPAN_MIN` or aspect, and a refusal stands.
   - **Count the birds placed** with readable assessments. If fewer than 5, F1's n < 5 path applies from here: record it under Decisions.
@@ -1116,6 +1116,7 @@ Written before the code (owner's rule).
 - S6: **native-hen `one_island` does not hold** (settled from its map, F9 / Fable SC4): its Extant & Introduced class is Maria Island, off Tasmania, and its native fill also takes in Bruny, Robbins/Walker and Schouten Islands ("two or more islands don't"). S14 neither carries nor lists it.
 - S6: **H33 done** (Danby, Ground Woodpecker's 2026 map saved). Recorded only: the woodpecker is Africa's, out of this mission's scope; its retrace is in the cc-birds-south-america brief, which closes H33. No retrace here.
 - S6: lyrebird's four small AUS specks (Victorian highlands 22, 13 km²; between the Tasmanian introduced ellipses 11, 11 km²) stay as traced (never hand-edit); no country effect.
+- S7: **n = 8**: all 8 birds traced and placed on readable assessments, none left out, so Oceania becomes a pool (F1, n ≥ 5); the n < 5 path doesn't apply. Cockatoo plays AUS, PNG, IDP (Aru, Raja Ampat in IDP); its 38 km² Seram speck (IDN) is under the line and unlisted: dropped by the line. Plains-wanderer AUS only; inlierFraction 0.472 checked on the overlay (the hatched block hides the inland borders; coasts fit, rms 0.99 px), kept.
 
 ## Log
 
@@ -1132,5 +1133,6 @@ Written before the code (owner's rule).
 - 2026-12-08 06:25 UTC · S4: H39 picked up (parrot on 2026 map A288113599). Hornbill traced 740,884 km²/44 parts (kmPerPx 2.05, inliers 0.69): PNG, IDP, IDN 40,928 (→ Asia), SLB single holder, all listed. Parrot 301,516 km²/17 parts: PNG, IDP; AUS 15 km² speck under line. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:20 UTC · S5: Raggiana traced 200,482 km²/5 parts (kmPerPx 0.58, inliers 0.83): PNG 199,400 only; Indonesia listed, not traced. Malleefowl 1,001,646 km²/8 parts (kmPerPx 1.92, inliers 0.62): AUS only; hatched Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
 - 2026-12-08 06:23 UTC · S6: H33 done recorded (Africa's; retrace in South America brief). Native-hen traced 35,826 km²/24 parts (kmPerPx 0.19, inliers 0.995, rms 2.6 px): AUS only, Possibly Extant + Maria Is. introduced left out; `one_island` does not hold. Lyrebird 323,438 km²/5 parts (kmPerPx 1.02, inliers 0.52): AUS only. Overlays looked at, both fit; both loaded on dev. Records in `$A/birds/`. typecheck, lint exit 0.
+- 2026-12-08 06:45 UTC · S7: Palm Cockatoo traced 711,603 km²/26 parts (kmPerPx 1.25, inliers 0.60): IDP 340,977, PNG 315,634, AUS 49,232 (both anchors pass), IDN 38 Seram speck under line. Plains-wanderer 53,808 km²/2 parts (kmPerPx 1.06, inliers 0.47, no refusal; low fraction checked: hatched block hides inland borders, coasts fit): AUS only, Possibly Extinct left out. Overlays looked at, both fit; both loaded on dev. n = 8 placed (≥ 5: Oceania a pool). Records in `$A/birds/`. typecheck, lint exit 0.
 
 ## Summary
