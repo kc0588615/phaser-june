@@ -110,7 +110,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -119,6 +119,30 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `2c4f933f` (= `origin/main` `3fc1b3c3` + mission start), 2026-12-08 ~12:10–12:35 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). Every DB command runs through the guard `$A/dev.sh` (`critter_dev/phaser_june_dev`); live reads through `$A/live-ro.sh` (`critter_reader/phaser_june`); both copied from `cc-birds-oceania`. `A=/srv/critter-ai/agent-state/missions/cc-birds-south-america/`. Oceania's tools copied to `$A/tools/` with every `missions/` and `worktrees/` path repointed (the `.pre-s8` copies dropped); still Oceania-specific, to repoint when used: `final-verify.sh` (`OC=oceania`, first id 93, SKIP), `dealer-check.ts` `DEFAULT_HELD` (`$A/birds/held-not-carried.json`, not yet written), `seeds.ts` `THRESHOLDS` (`$A/paging-thresholds.txt`, not yet written), `region-cols.ts`. Runner `$A/baseline.sh`, statuses `$A/baseline-status.txt`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 340 tests: 339 pass + 1 todo (C9, known tracer limit), 77 s | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania` | exit 0, 8 m. careful found / ★★★ (expert ★★★, reader ★★★): africa (34, 24 sets) 99% / 83% (88, 60); asia (18, 16) 99% / 82% (89, 61); north-america (20, 12) 99% / 87% (89, 61); **south-america (17, 12) 100% / 92% (92, 64)**; oceania (15, 11) 99% / 83% (91, 54). = Oceania's final rows | `balance-before.txt` (final AF, AS, NA, OC rows must match it unless a bird reaches them) |
+| Balance bot, world | `… --places world` | world (100, 72 sets) careful 99% / 83%, expert 88%, reader 55% | `balance-before-world.txt` |
+| Deals | `balance-044.ts --deals --places …` | 75 sets (AF 24, AS 16, NA 12, SA 12, OC 11), 75/75 decks tell all 5 apart, fingerprint `13f105b9` (= Oceania final); world 72/72, `070e4bd9` | `deals-before.txt`, `deals-before-world.txt` |
+| Sets | `$A/tools/sets.sh sets africa asia north-america south-america oceania` (and `world`) | exit 0. all-bird sets: AF 4/24, AS 0/16, NA 3/12, **SA 0/12** (birds per set 0:9 1:1 2:2; share sets with Amphibia 2, Mammalia 3), OC 6/11; world 21/72 | `sets-before.txt`, `sets-before-world.txt` |
+| Size bands | `$A/tools/sets.sh bands south-america 101` | SA 17 animals: tiny 2, small 1, medium 6, large 7, none 1 (Suriname Toad); split 0.648 | `sizeband-before.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh` | exit 0, **1358/1358** checks, seed 7, 11 m 46 s (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi); Anywhere load median 2276 ms (cpu ×1), 4552 ms (×4) | `baseline-e2e-full.txt`, artifact `$A/e2e-baseline/` (report.json + screenshots) |
+
+**South America today:** 17 animals, two of them birds from North America whose ranges reach it: 81 Great Curassow (a cracid, medium; relative of Salvin's Curassow and the Andean Guan, brief Notes "Relatives") and 85 Keel-billed Toucan (small; the only small animal, so the new small birds change the size split). 12 sets, none all birds.
+
+State (read-only queries):
+- Dev `phaser_june_dev` = `main`: 100 species (= 100 profiles), 207 `iucn`, 22 `range_traced` (NA, Africa, Oceania birds), 229 `range_polygons`, `clue_match_ranges` 100, `clue_match_places` 5. No pre-release build needed.
+- Live `phaser_june`: 92 species, 14 `range_traced`, 221 `range_polygons`, `clue_match_ranges` 92: H40 (Oceania live steps) is `waiting on you` with no reply, so this mission's live-steps item supersedes it at release (Decision rules).
+- `iucn-maps/` holds all 8 South America PNGs, each named with the assessment in the brief/`birds-candidates.md`: macaw `T22685516A202613596`, cock-of-the-rock `T22700974A130267257`, mountain-toucan `T22682055A221678095`, umbrellabird `T22700936A222825005`, screamer `T22679726A222706866`, Giant Coot `T22692943A281017403`, Salvin's Curassow `T22678472A264100361`, Andean Guan `T22678364A264073050`; plus the Ground Woodpecker's 2026 `T22680945A288369197` (H33). No assessment PDFs yet.
+- Handoff: H33 `done` (Danby saved the woodpecker's 2026 map): its use is this mission's retrace step; the item is closed there (brief Notes). H40 `waiting on you`.
+- Oceania's lessons read (`origin/agent/cc-birds-oceania` plan: Summary, Decisions, Release): H29 counts any overlap (a speck under the line still needs `notPresent` `uncertain`); a newer assessment than the PNG's is cited by `url` only for what it alone gives; C320 paging threshold 7; pre-existing display faults (initials at 320 px, the "Australia & NZ" header at 390 px) are carried on, not stops; tools that read the checkout take `CC_WT` (release runs from a `/tmp` checkout of `main`); recommendation pending with Danby: treat birds as holding class-wide signs in the witness check.
+- Disk 3.3 GB free (93%): E2E artifacts kept to two per the rules.
 
 ## Architecture
 
@@ -142,5 +166,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-08 12:37 UTC: Baseline. Mission folder and tools set up from Oceania; typecheck, lint, unit (339 + 1 todo), bot, deals, sets, E2E seed 7 1358/1358 all pass; dev = main (100), live 92.
 
 ## Summary
