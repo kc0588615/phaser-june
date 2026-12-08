@@ -111,7 +111,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -413,6 +413,47 @@ About 22 units, plus 5 stages, 1–4 review fixes and 1–2 release sessions: ab
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Checked on `f3ab8db0`, 2026-12-08:
+- Cited lines opened and right: `places.ts:36`, `useAnimalSession.ts:95-97`, `PlaceCard.tsx:16`, `PlaceList.tsx:22`, `balance-044.ts:249`, `animalBoard.ts:250` and `:325`, `signs.ts` (`toothless`, `eggs_on_land`, `swimmer`, `one_island`), `countryShapes.ts:29-41`, `content.ts:71-73`, `e2e.mjs:468-470`, `:749`, `:839`, `:2773-2809` (fixed ids), `EvidenceGrid.tsx:60`, the doc's overlap query, and `$A/tools` (`ts.sh:7`, `dealer-check.ts:123` and `:149-151`, `seeds.ts:20` and `:50`; `paging-thresholds.txt` is missing).
+- Both probes re-run offline. Notes: 28 on `main` (`toothless` 15, `eggs_on_land` 13; Africa 18, North America 4, South America 6), Anywhere 0. Names: 0 barred for 7 birds, `kopjes` for the Plains-wanderer, 14 for the ground-hornbill (the control, as the doc says). No bird 79–92 carries either sign.
+- H34, H36 and H37 replies read: as the plan quotes them.
+- Not checked: F6's km/px, F7 and F8 (web), F2's island areas (dev queries), F4's world set numbers.
+
+MUST-FIX:
+1. **F3's universal list is too short, so the gate under-reports what ships under H34 = a.**
+   - The same probe on `main` shows two more signs dealt against birds that hold them: `stands_on_hind_legs` ("rises up or moves on its back legs alone, at least sometimes", `signs.ts:223`) 4 times in South America (mysteries 36, 71, 78), and `egg_guarding` (`signs.ts:89`) 4 times in Africa (mysteries 7, 11). No bird carries either. Every bird holds the first; nearly every bird holds the second.
+   - Here: 37, 43 and 48 carry `stands_on_hind_legs` in Oceania, and 24, 25, 28, 35, 40, 59 and 60 in Asia, where every set the hornbill joins is cross-class.
+   - `CONTENT_SOURCES.md` (Birds) requires the dealer check to list every false "no" a player can meet. W13 would find these only after the profiles are done.
+   - Fix: in W0c, read all 203 active signs once and write down the ones every bird holds by class (at least `toothless`, `eggs_on_land`, `stands_on_hind_legs`); pass that list to `--universal`. `egg_guarding` goes on a bird's held-not-carried list, with its quote, where a source says a parent incubates or guards (not assumed for the Malleefowl). None is carried, for F3's reason. The Summary's class-rule recommendation names the full list.
+   - Fix, docs (W14): that doc paragraph says "The release waits for the owner's answer on each one". Replace it with the rule this mission follows (H34 = a and the standing answer: ship, list, never block), or the release breaks the doc the profiles must meet.
+2. **The 320 px skip (F4, Release 2.9.3) is too wide.** `e2e.mjs:839` is one check for three things: the initials fit, the rows keep one height, the board keeps 280 px. Skipping "a run that fails the 320 px check" also skips a row or board failure on an Oceania deck, which is a real failure. Fix: skip only when the check's detail shows the rows and the board passing and every `fits: false` initial is a name on the list (E0's, plus `RBOP`: answer c). Anything else in that check is a real failure (2.9.4). Drop "or any other".
+3. **With fewer than 5 birds (F1, F10), a bird can PASS with no pool that deals it.** `dealer-check.ts:123-131` fails a missing set only on a continent (`if (place) pass = false`), and F10 turns a continent under 12 into "plays Anywhere". A bird with no Anywhere set would PASS and ship never dealt. Fix: when none of a bird's continents has 12 animals, PASS needs its Anywhere set and deck; no set is the brief's "too few traits to deal a round" leave-out. W12's Oceania lines read `(7 + n)/(7 + n)` for n ≥ 5, and the `world` line for n < 5.
+
+MISSED:
+- **No "before" for Anywhere,** which is what Oceania players get today. The Baseline's bot, deals and sets ran without `world`; F10 adds `world` only to the after run, and `sets check` compares only places in the before file. Save `sets`, `--deals` and the bot's row for `world` in W0c, before P1 changes the profiles. The DoD's "every older Oceania animal still in a set" then has a real before for 17, 27, 31, 37, 43, 48 and 67.
+- **`RBOP` can't be measured before the birds:** no such name is on `main`, so E0 can't show it "fails on the commit before" (answer c).
+- **Release 2.7:** the globe lists a bird under `continent:oceania` at any n; only the card's button is gated by 12. Check globe keys against game continents without the "when Oceania has 12 or more" condition.
+
+SHOULD-CONSIDER:
+1. Gate output: per place, the share of rounds affected (H34 gave "at most about 6 % of Africa rounds"), with the hornbill's Asia share on its own line. That is the number Danby needs for the class rule.
+2. E0 with `E2E_ROUNDS=1`: the 320 px check is in round 1, so this shortens both runs.
+3. If n < 5: one run with `E2E_PLACE=continent:oceania` (it falls back to Anywhere, as E0 does) on a seed that deals a shipped bird, recorded as an Anywhere round beside "Oceania round not run".
+4. `one_island` for the native-hen: settle it at T3 from the map (an Introduced class on another island means not held) and record it, so its profile unit doesn't reopen it.
+
+ANSWERS a–d:
+- **a · yes, with MUST-FIX 1** (the new birds don't carry the class-wide signs; the entries ship, listed, under H34 = a).
+  - No source states "no teeth" for a bird, and the doc leaves unsourced traits out.
+  - Carrying them makes two kinds of bird among the 22, which the later class rule would have to undo.
+  - The fault is already on `main`. Leaving birds out over it (the brief's rule read literally) would empty Oceania for something no profile causes.
+  - Never a blocking handoff item: the counts go in the PR, the Summary and the live-steps item.
+- **b · yes** (the native-hen carries `flightless`; `swimmer` is withheld and listed as held, not carried; its entries ship, listed). The brief says so outright. `travelOf` returns `walk` for a flightless bird before it reads `swimmer` (`animalBoard.ts:325`), so nothing else depends on it. Keep the source's quote for swimming in the held list.
+- **c · yes, narrowed by MUST-FIX 2** (an initials failure at release is H36's bug: skip the seed, never stop).
+  - 31, 27 and 67: pre-existing, once E0 shows it.
+  - `RBOP`: the same unchanged code (`EvidenceGrid.tsx:60`) and the fault H36 already showed on `main` (DWGM), met by a new name. Skip the seed, and list it in the Summary and the live-steps item as a display fault on a shipped bird. Not a leave-out: a profile can't change the name.
+- **d · yes, with MUST-FIX 3** (n < 5: the birds ship and play Anywhere, and Asia for the hornbill; the Oceania round is "not run"; no stop). The brief's no-seed rule covers it, and nothing breaks: Oceania stays "Coming soon". Say in the Summary how many more birds Oceania needs.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -434,5 +475,6 @@ About 22 units, plus 5 stages, 1–4 review fixes and 1–2 release sessions: ab
 
 - 2026-12-08 05:00 UTC · Baseline: tools copied and repointed; typecheck, lint 0; test 339 + 1 todo; balance (5 places), deals `44e7ad93`, sets; E2E seed 7 1358/1358. Found Oceania has 7 animals (< 12), so it plays as Anywhere until ≥ 5 birds ship.
 - 2026-12-08 07:10 UTC · Architecture (architect): F1–F11 + units; key: Oceania a pool only with ≥5 birds; hornbill reaches IDN (Asia 17→18), overlap query on game shapes; birds lack `toothless`/`eggs_on_land` (28 false "no"s already on main, ship under H34 = a); E0 probes 320 px initials (NHNW, WLBE, ELBE) pre-birds. MUST-decide a–d for reviewers. H38 closed by Danby meanwhile (live 92 species), nothing to supersede. Plan only; no checks needed.
+- 2026-12-08 05:20 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (full signs sweep for --universal; narrow 320 px skip; <5 birds needs Anywhere set+deck to PASS). Plan only; no checks needed.
 
 ## Summary
