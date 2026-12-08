@@ -107,7 +107,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -116,6 +116,31 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `feefc9b7` (= `origin/main` `04284109` + mission start), 2026-12-08 ~20:55–21:20 UTC, Node v24.21.0. `node_modules` installed by the runner; no migrations (schema baseline `db/schema.sql`). `A=/srv/critter-ai/agent-state/missions/cc-birds-asia/`. Guards copied from `cc-birds-south-america`: every DB command through `$A/dev.sh` (`critter_dev/phaser_june_dev`), live reads through `$A/live-ro.sh` (`critter_reader/phaser_june`). SA's tools copied to `$A/tools/` with every `cc-birds-south-america` path repointed; still SA-specific, to repoint when used: `final-verify.sh` (`south-america`, first id 101, SKIP, audit ids), `region-cols.ts`. `$A/birds/held-not-carried.json` and `universal-except.json` copied from SA's final (older birds' entries; Asia adds its own). `$A/paging-thresholds.txt` = SA's. Runner `$A/baseline.sh`, statuses `$A/baseline-status.txt`.
+
+| Check | Command | Result | Output |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme check) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 340 tests: 339 pass + 1 todo (C9, known tracer limit), 77 s | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania` | exit 0, 8 m. careful found / ★★★ (expert ★★★, reader ★★★): africa (34, 24 sets) 99% / 83%; **asia (18, 16) 99% / 82% (89, 61)**; north-america (20, 12) 99% / 87%; south-america (26, 18) 99% / 82%; oceania (15, 11) 99% / 83%. Identical to SA's `balance-final.txt` (timings aside) | `balance-before.txt` (final AF, NA, SA, OC rows must match it unless a bird reaches them) |
+| Balance bot, world | `… --places world` | = SA's `balance-world-final.txt` (world 108 animals, 72 sets) | `balance-before-world.txt` |
+| Deals | `balance-044.ts --deals --places …` | 81 sets (AF 24, AS 16, NA 12, SA 18, OC 11), 81/81 decks tell all 5 apart, fingerprint `cdeaa8d0`; world 72/72, `44cfaafb` (both = SA final) | `deals-before.txt`, `deals-before-world.txt` |
+| Sets | `$A/tools/sets.sh sets africa asia north-america south-america oceania` (and `world`) | exit 0, = SA's `sets-final.txt`. all-bird sets: AF 4/24, **AS 0/16** (birds per set 0:14 1:2; the one bird, 93 Papuan Hornbill, shares sets with Amphibia 1, Mammalia 1, Reptilia 2), NA 3/12, SA 7/18, OC 6/11; world 21/72 | `sets-before.txt`, `sets-before-world.txt` |
+| Size bands | `$A/tools/sets.sh bands asia 109` | Asia 18 animals: tiny 1, small 2, medium 5, large 5, huge 2, none 3 (turtles 4, 12, Purple Frog 16); split 0.738 | `sizeband-before.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh` | exit 0, **1358/1358** checks, seed 7, 11 m 42 s (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi; = SA's baseline and final); Anywhere load median 2234 ms (cpu ×1), 5162 ms (×4) | `baseline-e2e-full.txt`, artifact `$A/e2e-baseline/` (report.json + screenshots) |
+
+**Asia today:** 18 animals (17 non-birds + 93 Papuan Hornbill via its Moluccas range, `IDN`); the globe's Asia place lists 20 (its own keying, as in Oceania's Summary). 16 sets, none all birds. Small band holds only the Ili Pika (47) and the hornbill, tiny only Wallace's Flying Frog (5): the AS2 birds (trogon, bee-eater tiny; malkoha, woodpecker small) will reshape those bands.
+
+State (read-only queries):
+- Dev `phaser_june_dev` = `main`: 108 species (= 108 profiles on `main`), 207 `iucn`, 30 `range_traced` ids, 237 `range_polygons`, `clue_match_ranges` 108, `clue_match_places` 5. No pre-release build needed. Next free id **109**.
+- Live `phaser_june` (`version.txt` `04284109`): 92 species, 14 `range_traced` ids, 221 `range_polygons`, `clue_match_ranges` 92. H41 (SA live steps, 30 loads) is `waiting on you` with no reply: this mission's live-steps item supersedes it at release (Decision rules) unless Danby answers it first.
+- `iucn-maps/` holds all 8 Asia PNGs, each named with the assessment in the brief/`birds-candidates.md`: Indian Peafowl `T22679435A154429562`, Great Hornbill `T22682453A184603863`, Great Indian Bustard `T22691932A134188105`, Green Peafowl `T22679440A131749282`, Red-headed Trogon `T22682854A263971309`, Blue-bearded Bee-eater `T22683664A264032074`, Sirkeer Malkoha `T22684104A282308914`, Great Slaty Woodpecker `T22681585A241500854`. No assessment PDFs yet.
+- Handoff: no `done` item to pick up; H41 `waiting on you` (above).
+- SA's lessons read (`origin/agent/cc-birds-south-america` plan: Summary, Decisions, Release): park lettering reads as faint fill (specks; country rule → `notPresent` `uncertain`); BirdLife's same-assessment test often fails, so open papers (SORA, BHL, BioStor) carry traits; no tier 1–2 mass → no `size`; check every new range against older single holders (Darwin's Frog gained CHL); `SKIP` in the seed search for birds whose initials aren't measured at 320 px; ground-feeding birds drop `feeds_on_ground` when their own note shows another held bird as not fitting; the post-merge dev build ran in place in the worktree (`CC_WT` unset).
+- `main` from SA: nothing broken found (all checks above pass).
+- Disk 1.8 GB free (97%): E2E artifacts (~15 MB each) kept to two per the rules.
 
 ## Architecture
 
@@ -139,5 +164,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-08 21:20 UTC · Baseline: SA tools copied/repointed to `$A`; typecheck, lint, unit (339+1 todo), bot (5 places + world), deals, sets, bands, E2E seed 7 (1358/1358) all exit 0 and = SA final; dev = main (108), live 92 (H41 waiting).
 
 ## Summary
