@@ -1,0 +1,251 @@
+{
+  "id": 98,
+  "commonName": "Superb Lyrebird",
+  "scientificName": "Menura novaehollandiae",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Passeriformes",
+    "family": "Menuridae",
+    "genus": "Menura"
+  },
+  "iucnId": 22703605,
+  "redList": {
+    "category": "LC",
+    "year": 2018,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22703605/132071218"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:temperate",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh about 0.7 to 1.2 kg.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.8956"
+    },
+    "diet": {
+      "value": "insects",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/1365-2656.70009"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It lives and feeds on the ground.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/1365-2656.70009"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    "young": {
+      "value": "one",
+      "note": "It usually lays just one egg.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in cool rainforest and in tall, wet or damp eucalypt forest.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.8956"
+    },
+    {
+      "category": "habitat",
+      "text": "It prefers to forage where the forest floor is open, and usually avoids forest recently burnt by wildfire.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.8956"
+    },
+    {
+      "category": "habitat",
+      "text": "It scratches through the dead leaves on the forest floor to find its food.",
+      "tags": [
+        "leaf_litter"
+      ],
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "morphology",
+      "text": "A male is 80 to 100 cm long, and 55 cm of that is his tail.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "morphology",
+      "text": "It is dark brown above and lighter brown below, with red-brown marks on the male's throat.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "morphology",
+      "text": "Spread out in a display, the male's tail feathers look like a lyre, a harp-like instrument of ancient Greece.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "morphology",
+      "text": "Females are smaller than males and have no lyre-shaped tail.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "morphology",
+      "text": "Its powerful legs have long toes and claws, ideal for raking over dead leaves and soil.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It can copy almost any sound it hears, even chainsaws, car horns, alarms and trains.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "behavior",
+      "text": "Most of the sounds it copies are other birds' calls, such as a kookaburra's laugh.",
+      "source": "literature",
+      "url": "https://absa.asn.au/wp-content/uploads/2019/05/1_FINAL_V43_Pg1-7_FluteLyrebird_Taylor_V21.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "A courting male stands on a mound, spreads his tail over his head and sings a loud, clear song for up to 20 minutes.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It sings all year, and scientists think its songs help it hold a territory and keep other lyrebirds out.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "behavior",
+      "text": "When threatened it runs off, dodging through the undergrowth and giving high-pitched shrieks.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "behavior",
+      "text": "Its short, rounded wings are weak, so it rarely flies, but it can jump onto branches and glide back down.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "diet",
+      "text": "It feeds mainly on insects, spiders, frogs and other small animals that live on the ground.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "diet",
+      "text": "Tiny shrimp-like animals called amphipods turn up in nearly every meal a mother brings her chick.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/1365-2656.70009"
+    },
+    {
+      "category": "diet",
+      "text": "Its digging loosens the soil so that more of the small animals it eats can live there: it 'farms' its own food.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/1365-2656.70009"
+    },
+    {
+      "category": "reproduction",
+      "text": "Each male scratches up 10 to 15 earth mounds, up to 90 cm wide, to display on.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "A male mates with several females and takes no part in building the nest or raising the chick.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female builds a domed nest of sticks on the ground, on rocks, in a tree stump or in a tree fern.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its egg hatches after about 6 weeks, and the chick stays in the nest for 6 to 10 weeks.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "conservation",
+      "text": "Its numbers are thought to be falling as its forest is cleared or damaged, and as hunting animals brought in by people catch it.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is still rated Least Concern, because its range is very large.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Foraging lyrebirds can turn over about 155 tonnes of leaf litter and soil per hectare each year.",
+      "source": "literature",
+      "url": "https://doi.org/10.1111/1365-2656.70009"
+    },
+    {
+      "category": "key_fact",
+      "text": "Young males don't grow a lyre-shaped tail until they are 3 or 4 years old; until then they often go about together as 'plain-tails'.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "life_description",
+      "text": "Its scratching leaves piles of dead leaves beside bare soil and small pits, making new spots for forest-floor plants to grow.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.8956"
+    },
+    {
+      "category": "life_description",
+      "text": "There are only two kinds of lyrebird: this one and the smaller, darker Albert's Lyrebird.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    },
+    {
+      "category": "life_description",
+      "text": "Lyrebirds that visit gardens sometimes rake up flower beds and knock over seedlings.",
+      "source": "government",
+      "url": "https://www.environment.nsw.gov.au/topics/animals-and-plants/native-animals/native-animal-facts/lyrebirds"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22703605/132071218",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22703605/132071218#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Superb_Lyrebird_%2812947687595%29.jpg/500px-Superb_Lyrebird_%2812947687595%29.jpg",
+    "credit": "John Tann",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Superb_Lyrebird_(12947687595).jpg"
+  }
+}
