@@ -551,7 +551,7 @@ Declined:
 
 **Mission tools** (F4, F9, F10; in `$A/tools/`, never committed). Their failure modes (`## Failure modes`) must pass before any of their output is trusted.
 
-- [ ] S3 · **W0c 1/2 · Repoints, thresholds, held and except files, globe keys, live read.** Must run before S6.
+- [x] S3 · **W0c 1/2 · Repoints, thresholds, held and except files, globe keys, live read.** Must run before S6.
   - **Repoint** `ts.sh:9` (`/tmp/ccboc-` → `/tmp/ccbsa-`) and `final-verify.sh` by F10's line list. Set `:10` to `SKIP=__E0__`: S5, S12 and S13 fill it, and until then `seeds.ts` throws on it. Keep `:11 OC=oceania` and `:49`.
   - **`$A/paging-thresholds.txt`:** copy `$OCA/paging-thresholds.txt`. Confirm it with `python3 -I $A/tools/paging-thresholds.py <the reports it lists> <OC's kept game reports> $A/e2e-baseline/report.json > $A/s3-thresholds.txt`. Expect C144 5, C320 7, C390 10. A changed value is taken and recorded.
   - **Held and except files:** `$A/birds/held-not-carried.json` = `$OCA/birds/held-not-carried.json` (the whole file); `$A/birds/universal-except.json` = `{}`.
@@ -1057,6 +1057,9 @@ Written before the code (owner's rule).
 - **S2 · Nests (F9):** Northern Screamer's assessment says "The nest is a large mass of marsh vegetation built up from the water" → P4 adds its `eggs_on_land` except entry with that quote. Giant Coot's assessment has no prose (nor its BirdLife copy, FAIL): P5 needs another tier 1–2 source for its entry, or no entry. Salvin's, guan: no nest text, no entry needed.
 - **S2 · SA2 BirdLife same-assessment:** screamer PASS, Salvin's PASS, coot FAIL, guan FAIL (= F8). All four PNG assessments are the latest (Crossref + DataCite 0). No PDF item, no newer-map item.
 - **S2 · Profile 88 vs 2026:** no clue or fact contradicted (the uncited items hold under 2026; "old, empty buildings" stays on its 2017 citation). S6 changes `redList` year/url (+ `notPresent` by its step 5), the range credit and its citation, and adds `"elevation": [0, 2100]` (2026 gives both limits).
+- **S3 · `U` unchanged** (`toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`): `git diff d8d13f82 HEAD -- src/clueGame/signs.ts` is empty.
+- **S3 · Paging thresholds unchanged:** C144 5, C320 7, C390 10, re-read over 19 reports (OC's 10 listed, OC's 8 kept game reports, SA baseline; `s3-thresholds.txt`). OC's `e2e-baseline/report.json` is kept as `e2e-baseline-report.json`.
+- **S3 · Globe keys tool:** `overlap-game.sql` gains a 2nd result (`globe_key`, `on_globe`) by the view's `areas`/`lives_in` rule; the view's place floor (≥ 2 playable species) isn't applied (a place property). GK1 equal on all 22 traced birds (25 keys), GK2 equal on OC's 8.
 
 ## Log
 
@@ -1069,5 +1072,6 @@ Written before the code (owner's rule).
 - 2026-12-08 13:36 UTC: Steps (planner): 24 steps S1–S24 in the architecture's unit order (W0a, W0b, W0c split in two (S3, S4), E0, T0, T1–T4, P1–P8, W11–W16), plus Verification (E0–E4, the Final Verification block, the Release procedure, Disk) and Failure modes (GK, TL, FV, DC, SR, AU, EX, SW1, RT, FL, T0a/b, AB). Plan-only.
 - 2026-12-08 13:43 UTC: S1. SA1 assessments all readable (macaw from an existing Nov `/pdf` capture; cock-of-the-rock, toucan, umbrellabird by Save Page Now); each PNG's assessment is the latest (Crossref + DataCite); BirdLife same-assessment: cock-of-the-rock, toucan PASS; macaw, umbrellabird FAIL (F8 had the umbrellabird as passing). No item filed. 4 bird files in `$A/birds/`; probes saved. typecheck, lint exit 0.
 - 2026-12-08 13:50 UTC: S2. SA2 assessments read by Save Page Now (captures 20261208134501–134620), all latest (Crossref + DataCite 0); BirdLife: screamer, Salvin's PASS; coot, guan FAIL. Screamer nest stands in water (except entry at P4); coot nest unsourced. Woodpecker 2026 record from the citations.json archive + diff list vs 88 (only redList, range credit, elevation; no clue contradicted). 5 bird files. typecheck, lint exit 0.
+- 2026-12-08 13:55 UTC: S3. Tools repointed (`ts.sh`, `final-verify.sh` by F10, `SKIP=__E0__`); thresholds confirmed (5/7/10, 19 reports); held file = OC's, except `{}`; `traced-lines.sql`; `overlap-game.sql` globe keys. GK1 (25 keys = view), GK2 (OC 8 equal), GK3 (read only, 15 s), TL1, FV1 pass (`s3-tools-checks.txt`). Live 92/14/92. typecheck, lint exit 0.
 
 ## Summary
