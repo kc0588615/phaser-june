@@ -37,6 +37,12 @@
       "source": "government",
       "url": "https://nre.tas.gov.au/wildlife-management/fauna-of-tasmania/birds/complete-list-of-tasmanian-birds/tasmanian-native-hen"
     },
+    "size": {
+      "value": "small",
+      "note": "Adults weigh about 1.3 kg on average.",
+      "source": "literature",
+      "url": "https://doi.org/10.1002/ece3.6298"
+    },
     "diet": {
       "value": "mixed",
       "source": "government",
