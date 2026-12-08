@@ -1,0 +1,264 @@
+{
+  "id": 103,
+  "commonName": "Grey-breasted Mountain-toucan",
+  "scientificName": "Andigena hypoglauca",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Piciformes",
+    "family": "Ramphastidae",
+    "genus": "Andigena"
+  },
+  "iucnId": 22682055,
+  "redList": {
+    "category": "LC",
+    "year": 2023,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682055/221678095",
+    "notPresent": [
+      {
+        "code": "BRA",
+        "status": "uncertain"
+      },
+      {
+        "code": "BOL",
+        "status": "uncertain"
+      },
+      {
+        "code": "VEN",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    2000,
+    3650
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "small",
+      "note": "It weighs about 244 to 370 g.",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "yes",
+      "note": "It spends most of its time high up in the branches.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in wet mountain forest, including forest edges, wooded gullies and stunted woods near the tree line.",
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "It also lives in cloud forest and in older forest that has grown back after clearing.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives higher up the mountains than nearly all other toucans.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 46 to 48 cm long, fairly big for a toucan.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a black cap and face, a brown back, greenish wings and blue-grey underparts.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its rump is bright yellow, its thighs are chestnut, and the feathers under its tail are red.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "The bare skin around its eyes is dark blue, turning paler blue near the bill.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its big bill is mostly yellow, with a red top and tip, a black triangle and a broad black band near the base.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "The edges of its bill are jagged like a saw.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Males and females look alike, but the female's bill is shorter.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Young birds are duller, and their bills have no markings at the base and no jagged edges.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It is often seen up in the tallest trees, the ones that stand above the rest of the forest.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It looks for food alone, in pairs or in groups of up to six, and sometimes joins flocks of tanagers, thrushes and blackbirds.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "While feeding it can hang upside-down, and it is usually very quiet.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Its song is a loud, low, cat-like \"gweeeeat\" that rises slowly and lasts about 2 seconds, repeated again and again.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "When alarmed it gives sharp \"wek\" calls, and sometimes snaps its bill.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mainly fruit and berries, including bramble berries and the fruit of Cecropia trees.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "In one study, the stomachs of all 14 birds checked held only fruit.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1369399"
+    },
+    {
+      "category": "diet",
+      "text": "Some of the fruit it carries in its bill falls to the ground, which helps spread the plants to new places.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It is thought to breed from December to February in Colombia, when many plants bear fruit.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "The first known nest was found in Ecuador in February 2022: a hole about 12 m up a rotting tree, where both adults of a pair brought in fruit.",
+      "source": "literature",
+      "url": "https://doi.org/10.18272/reo.v10i1.2598"
+    },
+    {
+      "category": "reproduction",
+      "text": "Like a close relative, it may need tall trees and standing dead wood to nest in.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Least Concern, but its numbers are thought to be slowly falling as high mountain forest is cut down.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "About 25,000 to 77,000 grown birds may live in the wild.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rarer in regrown forest and plantations than in old forest.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Colombia and Ecuador list it as Vulnerable, and Peru as Near Threatened.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Its song note, lasting about 2 seconds, is the longest known from any bird in its order, which includes toucans and woodpeckers.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "Some live as high up as the Black-billed Mountain-toucan, but the two are never found together.",
+      "source": "adw"
+    },
+    {
+      "category": "key_fact",
+      "text": "A kind of chewing louse was first described from this bird, and it also lives on two other mountain-toucans.",
+      "source": "literature",
+      "url": "https://doi.org/10.11646/zootaxa.918.1.1"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives in the Andes, from central Colombia through Ecuador to southern Peru.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives mostly between 2,000 and 3,650 m up, but has been found as low as 1,390 m and as high as 4,270 m.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682055/221678095",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682055/221678095#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Andigena_hypoglauca/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Gray-breasted_Mountain-Toucan_%28Andigena_hypoglauca%29.jpg/500px-Gray-breasted_Mountain-Toucan_%28Andigena_hypoglauca%29.jpg",
+    "credit": "Dominic Sherony",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Gray-breasted_Mountain-Toucan_(Andigena_hypoglauca).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
+  }
+}

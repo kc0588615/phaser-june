@@ -1,0 +1,307 @@
+{
+  "id": 105,
+  "commonName": "Giant Coot",
+  "scientificName": "Fulica gigantea",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Gruiformes",
+    "family": "Rallidae",
+    "genus": "Fulica"
+  },
+  "iucnId": 22692943,
+  "redList": {
+    "category": "LC",
+    "year": 2025,
+    "trend": "stable",
+    "url": "https://www.iucnredlist.org/species/22692943/281017403"
+  },
+  "systems": [
+    "terrestrial",
+    "freshwater"
+  ],
+  "habitats": [
+    "wetlands",
+    "wetlands:permanent_lakes"
+  ],
+  "elevation": [
+    3600,
+    6540
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    "diet": {
+      "value": "plants",
+      "note": "It eats mainly water plants, plus some algae and grass.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It stays down low, not up in branches.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays 3 or 4 eggs at a time.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in the puna, a high, dry zone of the central Andes.",
+      "tags": [
+        "high_mountains"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives on fairly deep lakes, ponds, streams and boggy pools of fresh water, where plenty of water plants grow.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "habitat",
+      "text": "Its lakes have icy water, and strong winds whip up waves on them every afternoon.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "habitat",
+      "text": "Once in a while one strays all the way down to the sea, at the mouth of the Lluta River in Chile.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "It is the largest of all coots, 48 to 59 cm long.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "Its body is dark slate grey, and its head and neck are black.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "A yellow shield covers its forehead, above its bill.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "morphology",
+      "text": "Two feathered knobs stick up on its crown, just above its eyes.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "morphology",
+      "text": "Its eyes are coral red.",
+      "tags": [
+        "red_eyes"
+      ],
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "Its legs and feet are coral red, and its toes are very big, with flaps of skin along each one.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "morphology",
+      "text": "Its chicks hatch covered in black down.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "morphology",
+      "text": "Young birds are smoky grey, with a whitish face and chin and a blackish bill.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "behavior",
+      "text": "A pair defends the water from its nest to the shore, charging at other coots that come in.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "behavior",
+      "text": "Rivals kick at each other with their feet, sometimes rearing up so high that they topple over backwards.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "behavior",
+      "text": "Two birds being chased were seen flapping their wings and churning the water with their feet, without trying to fly.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "behavior",
+      "text": "Out in the middle of a lake it is sociable, mixing with another kind of coot in flocks of several hundred birds.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "behavior",
+      "text": "It is a very noisy bird.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mainly water plants, such as water milfoil and pondweed, plus some stringy algae.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It also comes ashore to eat grass near the water's edge.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "diet",
+      "text": "It can dive, arching up and over like a grebe, to pull up fine plants from under the water.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a huge heap of water plants that rests on the lake bottom, out in open water away from the shore.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "reproduction",
+      "text": "A nest heap can be from about 1 m across to several meters long, and stands 20 to 25 cm above the water.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "reproduction",
+      "text": "The birds seem to keep carrying plants to their nest heaps all year round.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays 3 or 4 dirty-white eggs with a few small brown spots.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "reproduction",
+      "text": "In northern Chile it lays eggs during at least nine months of the year, most often in October and November.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "conservation",
+      "text": "It has been rated a low-risk species in every Red List assessment since 1988.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "About 10,000 to 50,000 grown birds may live in the wild, and some 12,000 birds were counted in Lauca National Park alone.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "In Chile, water pumped out of its lakes for mines is a threat to it.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "conservation",
+      "text": "In Chile it is against the law to hunt or catch it.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "At Lake Chungará in Chile, a pair was seen building plastic bags into their nest, and even laying one over their eggs.",
+      "source": "literature",
+      "url": "https://aveschile.cl/wp-content/uploads/2019/03/95-98.pdf"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its nest heap of rotting plants may give off heat that helps keep the eggs warm.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "key_fact",
+      "text": "Andean Gulls sometimes nest on old coot nest heaps.",
+      "source": "literature",
+      "url": "https://doi.org/10.2307/1366228"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives in the Andes of Peru, western Bolivia, north-west Argentina and the far north of Chile.",
+      "source": "government",
+      "url": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Fulica_gigantea_15RCE_FINAL.pdf"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives high up, from 3,600 m to 6,540 m above sea level.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22692943/281017403",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22692943/281017403#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Fulica_gigantea_Chile.jpg/500px-Fulica_gigantea_Chile.jpg",
+    "credit": "Till Niermann",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Fulica_gigantea_Chile.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "ARG",
+        "name": "Argentina"
+      },
+      {
+        "code": "BOL",
+        "name": "Bolivia"
+      },
+      {
+        "code": "CHL",
+        "name": "Chile"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
+  }
+}

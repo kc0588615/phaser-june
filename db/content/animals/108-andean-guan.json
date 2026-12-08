@@ -1,0 +1,241 @@
+{
+  "id": 108,
+  "commonName": "Andean Guan",
+  "scientificName": "Penelope montagnii",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Cracidae",
+    "genus": "Penelope"
+  },
+  "iucnId": 22678364,
+  "redList": {
+    "category": "LC",
+    "year": 2024,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22678364/264073050",
+    "notPresent": [
+      {
+        "code": "CRI",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    430,
+    4270
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    "young": {
+      "value": "few",
+      "note": "One nest held three eggs, as is usual for its close relatives.",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    "trees": {
+      "value": "yes",
+      "note": "It lives up in the branches.",
+      "source": "ngo",
+      "url": "https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in humid forest on mountain slopes, up to 4,270 m above sea level.",
+      "tags": [
+        "high_mountains"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It can also live in forest that has been badly damaged and partly cleared.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In Bolivia it is the usual guan of the wet mountain forests, and here and there it lives in dry forest between the ranges.",
+      "source": "ngo",
+      "url": "https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/"
+    },
+    {
+      "category": "behavior",
+      "text": "Groups gather to feed up in trees full of fruit, mostly outside the nesting season.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "ngo",
+      "url": "https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/"
+    },
+    {
+      "category": "behavior",
+      "text": "It isn't shy, and it calls a lot.",
+      "source": "ngo",
+      "url": "https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/"
+    },
+    {
+      "category": "behavior",
+      "text": "Around dawn it makes display flights, with its wings giving a hollow, rattling sound.",
+      "source": "ngo",
+      "url": "https://birdsofbolivia.org/species-fact-sheets-2/guans-and-chachalacas-pavas-y-afines/penelope-montagnii/"
+    },
+    {
+      "category": "diet",
+      "text": "By 2007 only four of its foods had been recorded: three kinds of fruit and one flower.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "literature",
+      "url": "https://digitalcommons.usf.edu/cgi/viewcontent.cgi?article=1665&context=ornitologia_neotropical"
+    },
+    {
+      "category": "morphology",
+      "text": "It is about 56 cm long from bill tip to tail tip.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Its head, neck and throat are dark brown, each feather edged with pale grey.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Its chest feathers are olive-brown, each with a greyish-white edge all the way round.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Its lower back and rump are dark chestnut, and its belly is reddish brown.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a bare patch of skin on the front of its neck.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Unlike most guans of its genus, it usually has feathers on its chin and throat.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "reproduction",
+      "text": "One nest was a simple platform of dry leaves and ferns, 1.22 m up in a tree.",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its eggs are white and oval.",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    {
+      "category": "conservation",
+      "text": "People hunt it for food and for sport, and a few are traded abroad as pets.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is described as fairly common, and nobody has counted how many there are.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Its nest and eggs were first described only in 2020, from a nest in Colombia.",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    {
+      "category": "key_fact",
+      "text": "Each egg is about 7 cm long and weighs about 82 g.",
+      "source": "literature",
+      "url": "https://doi.org/10.1007/s43388-020-00018-x"
+    },
+    {
+      "category": "key_fact",
+      "text": "It replaces its tail feathers in left-and-right pairs, starting with the outermost pair and working inward.",
+      "source": "literature",
+      "url": "https://archive.org/details/collectionofcolo371blak"
+    },
+    {
+      "category": "key_fact",
+      "text": "A museum keeps an almost all-white female collected in Ecuador in 1929; white guans are rare.",
+      "source": "literature",
+      "url": "https://archive.org/details/collectionofcolo371blak"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives in Venezuela, Colombia, Ecuador, Peru and Bolivia, and also in Argentina, where it isn't known whether it is native.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "Tree cover in its range fell by about 2.5 in 100 over three generations, so its numbers may have dropped by less than 5 in 100.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22678364/264073050",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22678364/264073050#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Penelope_montagnii_%28Pava_andina%29_%2824819545215%29.jpg/500px-Penelope_montagnii_%28Pava_andina%29_%2824819545215%29.jpg",
+    "credit": "Alejandro Bayer Tamayo",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Penelope_montagnii_(Pava_andina)_(24819545215).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "BOL",
+        "name": "Bolivia"
+      },
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      },
+      {
+        "code": "VEN",
+        "name": "Venezuela"
+      }
+    ]
+  }
+}

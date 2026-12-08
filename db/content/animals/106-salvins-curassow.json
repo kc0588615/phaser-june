@@ -1,0 +1,275 @@
+{
+  "id": 106,
+  "commonName": "Salvin's Curassow",
+  "scientificName": "Mitu salvini",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Cracidae",
+    "genus": "Mitu"
+  },
+  "iucnId": 22678472,
+  "redList": {
+    "category": "LC",
+    "year": 2024,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22678472/264100361"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats mostly fruit and seeds, plus flowers, leaves and small animals.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "note": "It lays two eggs at a time.",
+      "source": "iucn"
+    },
+    "social": {
+      "value": "pairs",
+      "note": "A pair stays together all year round.",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in humid lowland forest on ground that doesn't flood, and seems to keep away from flooded forest.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is usually found in old, untouched forest on flat or gently rolling ground.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In Colombia it lives no higher than 600 m above sea level.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It turns up regularly in forest far from where people live.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is black with a blue shine, and white on its lower belly and under its tail.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "The tip of its tail is white.",
+      "tags": [
+        "white_tail_tip"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Long feathers on its head form a crest.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Its bill is all red, and so are its feet.",
+      "source": "literature",
+      "url": "https://archive.org/details/catalogueofbirds22brit"
+    },
+    {
+      "category": "morphology",
+      "text": "Males and females look alike, but the female has a smaller body and bill.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "behavior",
+      "text": "Pairs' home areas overlap, and they defend them only loosely.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "A pair walks through the forest together, usually with the male in front.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "behavior",
+      "text": "One pair's home area covered about 150 hectares of forest.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "behavior",
+      "text": "The birds that were watched defended the tree they were feeding under against a group of Black Curassows.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "behavior",
+      "text": "Now and then it follows army ants for up to two hours, catching the small animals they flush out.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "It finds most of its food on the forest floor.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "About 70 in 100 parts of its food is fruit.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "One family ate from 123 kinds of plants: their fruit, seeds, flowers, leaves and seedlings.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "It also eats snails, worms, spiders, land crabs, insects, frogs and snakes.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "It raids other birds' nests and eats their eggs and chicks.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "It pulls up seedlings with its bill and eats their first leaves.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "It swallows small stones and sand, which help its strong, muscly stomach crush hard seeds.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "diet",
+      "text": "It eats soil, including soil from leafcutter ant nests.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "reproduction",
+      "text": "A chick stayed with its parents for ten months, until they drove it away.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "reproduction",
+      "text": "In its first two months, the one chick that was watched ate more animals than any other kind of food.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "conservation",
+      "text": "People hunt it heavily, mostly for food, and it has been sold at a market in Iquitos, Peru.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "In Ecuador, about 3.8 birds live in each square kilometer of forest where hunting is light, but only 1.6 where it is heavier.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "In Peru its numbers have fallen around towns and villages, and it is rare near the city of Iquitos.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It crushes and digests the seeds of most fruits it eats, so it destroys more seeds than it spreads.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "key_fact",
+      "text": "Seeds shorter than 5 mm can pass through it unharmed, but bigger seeds are destroyed.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "key_fact",
+      "text": "Before nesting, a pair kept going back to the remains of an armadillo, perhaps for calcium to make eggshells.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-233871"
+    },
+    {
+      "category": "life_description",
+      "text": "It lives in south-central Colombia, eastern Ecuador and north-eastern Peru.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "About 50,000 of them may live in the wild, and forest cover in its range fell by about 7 in 100 over three generations.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22678472/264100361",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22678472/264100361#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Mitu_salvini_57851272_%28cropped%29.jpg/500px-Mitu_salvini_57851272_%28cropped%29.jpg",
+    "credit": "gsexauer",
+    "license": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Mitu_salvini_57851272_(cropped).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:neotropical"
+    ],
+    "countries": [
+      {
+        "code": "COL",
+        "name": "Colombia"
+      },
+      {
+        "code": "ECU",
+        "name": "Ecuador"
+      },
+      {
+        "code": "PER",
+        "name": "Peru"
+      }
+    ]
+  }
+}

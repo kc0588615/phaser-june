@@ -11,9 +11,9 @@
   "iucnId": 22680945,
   "redList": {
     "category": "NT",
-    "year": 2017,
+    "year": 2026,
     "trend": "decreasing",
-    "url": "https://www.iucnredlist.org/species/22680945/118945926"
+    "url": "https://www.iucnredlist.org/species/22680945/288369197"
   },
   "systems": [
     "terrestrial"
@@ -28,6 +28,10 @@
     "wetlands",
     "wetlands:bogs_marshes",
     "rocky"
+  ],
+  "elevation": [
+    0,
+    2100
   ],
   "traits": {
     "covering": {
@@ -177,7 +181,7 @@
   ],
   "sources": {
     "iucn": "https://www.iucnredlist.org/species/22680945/288369197",
-    "iucn_range_traced": "https://www.iucnredlist.org/species/22680945/118945926#geographic-range"
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22680945/288369197#geographic-range"
   },
   "photo": {
     "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Geocolaptes_olivaceus_-South_Africa-8.jpg",

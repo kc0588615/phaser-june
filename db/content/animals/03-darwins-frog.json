@@ -301,7 +301,12 @@
     "realms": [
       "realm:neotropical"
     ],
-    "countries": []
+    "countries": [
+      {
+        "code": "CHL",
+        "name": "Chile"
+      }
+    ]
   },
   "photo": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Ranita_de_Darwin_%28Rhinoderma_darwinii%29.png/500px-Ranita_de_Darwin_%28Rhinoderma_darwinii%29.png",
