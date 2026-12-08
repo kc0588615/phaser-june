@@ -113,7 +113,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -489,7 +489,657 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+**Order:** the Architecture's 20 units, one step each, in its order (S1–S20; W0c and E0 share S3, since the repoints are small). The brief's Order rule holds: traces and profiles take the six picks first, then the Green Peafowl and the Great Slaty Woodpecker. Ids follow the order profiles finish. The Indian Peafowl is refused in S4 (F1), so 7 birds are expected, ids 109–115.
+
+**Conventions (every step)**
+- **Start** (`~/.claude/CLAUDE.md`, "In a mission session"): `git fetch origin --prune`, `git status` (finish or revert an interrupted step), the handoff file.
+  - **H41 `done`** (Danby ran SA's live steps): pick it up first (F11). Run `traced-lines.sql` under both guards, `$A/live-ro.sh ./scripts/db -tA -f $A/tools/traced-lines.sql > $A/h41-live-traced.txt` and the same with `$A/dev.sh` into `$A/h41-dev-traced.txt`. Its 30 ids must be equal (this mission retraces nothing); staged Asia ids are dev-only by design. **Never load anything on dev to match.** Live then reads `species` 108, `clue_match_ranges` 108, `range_traced` 30. Write the **Picked up** line, close it, record it under Decisions. `L` becomes 108, and the new item's load lines are the "picked up" set (S19).
+  - **H41 with a reply but not `done`:** never supersede it (Decision rules). Act on what Danby wrote (`~/AGENTS.md`), and record it under Decisions.
+  - A PDF Danby saved for an unread assessment (S1, S2): use it.
+  - S-numbers are names. An inserted step takes a letter (S12b).
+- **Paths and names:**
+  - `A=/srv/critter-ai/agent-state/missions/cc-birds-asia` and `M=/srv/critter-ai/agent-state/missions`. Earlier birds' files: `$M/cc-birds-{north-america,africa,oceania,south-america}/birds/`. `SAM=$M/cc-birds-south-america` holds the forms (`$SAM/birds/*.md`, `$SAM/e0.md`, `$SAM/h-draft.md`, `$SAM/pr-body.md`). `LIST=$M/cc-birds-list` holds drafts, which are leads only.
+  - `MAPS=/srv/critter-ai/agent-state/data/birds/iucn-maps`, `TR=/srv/critter-ai/agent-state/data/birds/traces`; `<base>` = `distribution-map-T<sis>A<assessment>`.
+  - `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox`.
+  - `U=toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings` (unchanged, F10; S3 confirms it).
+  - `AUD=$(seq -s, 79 108)` for P-unit previews. `AUDN=$(seq -s, 79 <highest profile id>)`, the older and the new birds (F8), for S16, `final-verify.sh` and Release 2.7.
+  - `SKIP` = 18 (YGST) and 47 (`photo: null`), plus 34 if E0 fails GSNM (S3), plus the bee-eater's id (S11). It is re-checked against the final ids in S16, and kept in `final-verify.sh:10` and under Decisions.
+  - `$A/birds/anchors.args` holds one `--anchor <sis>=<codes>` line per **profiled** new bird (F2). Each P unit appends its bird's line, and only P-unit previews pass the file.
+  - `n` = shipped Asia birds (7 expected), `S` = 108 + n species, 30 + n traced ids.
+  - Run everything from the worktree root.
+- **Birds** (anchors from `birds-candidates.md`; the ids shown are expected, and the real ones follow the finishing order):
+
+  | Bird | slug | sis | assessment | anchor | trace | profile |
+  |---|---|---|---|---|---|---|
+  | Indian Peafowl | indian-peafowl | 22679435 | 154429562 | IND | S4 (refuses, F1) | left out |
+  | Great Hornbill | great-hornbill | 22682453 | 184603863 | MMR | S4 | S8 (109) |
+  | Great Indian Bustard | great-indian-bustard | 22691932 | 134188105 | IND | S5 | S9 (110) |
+  | Red-headed Trogon | red-headed-trogon | 22682854 | 263971309 | VNM | S5 | S10 (111) |
+  | Blue-bearded Bee-eater | blue-bearded-bee-eater | 22683664 | 264032074 | MMR | S6 | S11 (112) |
+  | Sirkeer Malkoha | sirkeer-malkoha | 22684104 | 282308914 | IND | S6 | S12 (113) |
+  | Green Peafowl | green-peafowl | 22679440 | 131749282 | THA | S7 | S13 (114) |
+  | Great Slaty Woodpecker | great-slaty-woodpecker | 22681585 | 241500854 | KHM | S7 | S14 (115) |
+
+- **Dev guard:**
+  - Every DB command runs as `$A/dev.sh <cmd>`. Never `.env.local`. Never `cat` an env file, run `env` or `set -x`, or print a URL.
+  - `critter_dev` stops statements at 60 s. Run long ones with `./scripts/db -1` and `SET LOCAL statement_timeout = 0`.
+  - Live is read only, through `$A/live-ro.sh`. **No step writes live.**
+- **Dev writes** (S4–S7's loads, S15's `ranges`, a leave-out's delete):
+  - Not between 03:00 and 04:00 UTC.
+  - CI guard first: `gh run list -R kc0588615/phaser-june --json databaseId,status --jq '.[] | select(.status != "completed")'` prints nothing (otherwise `gh run watch <id>`, then check again).
+  - **No refresh and no `content -- build` on dev before Release 2.5:** CI plays dev, E1 and E2 must equal the Baseline, and the 2.2 snapshot needs dev's pre-build state (species 108). Staged `range_traced` rows have no species rows, so neither the game nor CI sees them.
+- **Base checks:**
+  - Every step: `npm run typecheck > $A/sN-typecheck.txt 2>&1` and `npm run lint > $A/sN-lint.txt 2>&1` exit 0.
+  - Wherever repo code or content changes: `npm test > $A/sN-test.txt 2>&1`.
+  - Heavy jobs run one at a time.
+  - `df -h /` ≥ 1 GB before every E2E and build. If it's lower, delete this mission's own older artifacts first, never another mission's.
+- **Expected red, from S8 until S15.** `npm test` may fail in two places only. Anything else is real, and the Log names the failures.
+  - `tests/clueGame/content.test.ts`, "every profile is complete…": per new bird, `no tagged Range clue` and `no Range clue or fact` (the second is absent for a bird with a hand-written `geography` clue).
+  - `tests/clueGame/animalBoard.test.ts`'s every-set check, for a set holding a new bird.
+- **Tests first** (for any repo code change; none is planned): append its failure modes under `## Failure modes`, write them as tests, and see them fail (`$A/sN-tests-red.txt`). Then write the code. A `src/` change also runs E2E seed 7.
+- **Found mid-step:**
+  - **A new legend label:** add its `VOCABULARY` row and its L9 row in `tests/trace/tracer.test.ts` first, in the same step, then run `npm test`.
+  - **A tracer or pipeline bug** (not a threshold):
+    - Commit what's done and insert a fix step next (tests first).
+    - After the fix, re-trace into `/tmp/sNb-retrace/` the 6 test maps and every map with a `.report.txt` or `.refused.txt` in `$TR`: every earlier bird map, refusals and both woodpecker maps included, and every Asia map so far.
+    - Each must give the same report (except `elapsedS` and `maxRssMb`) and the same GeoJSON (except `traced_on`). Otherwise revert the fix and leave the bird out.
+  - **A missing order or family:** none is expected (all 7 are in `speciesInfo.ts` and `glossary.ts`). If one turns up, insert a names step before that profile.
+  - **A sign:** none is planned (F7). One may be added only under the brief's sign rule, as an inserted step before S17, tests first.
+- **Leave-out** (the brief's reasons only):
+  - Write why, and what would unblock it, in the bird file and under Decisions. Check off the bird's remaining steps as `left out: <why>`.
+  - **If its profile is committed:**
+    - Delete it, its `anchors.args` line, and the citations only it cites.
+    - Renumber later birds down from 109: file name, `id`, and clue and fact ids (`id × 100 + position`).
+    - Fix `SKIP` if the bee-eater's id moved.
+    - If `ranges` already ran, re-run S15.
+  - **Dev rows** (dev-write rules): `$A/dev.sh ./scripts/db -1 -c "DELETE FROM range_traced WHERE id_no = <sis>" > $A/leftout-<sis>.txt 2>&1`. Its files stay in `$TR`.
+  - Every count drops (`n`, `S`, 30 + n). Asia stays a pool at any n (18 ≥ 12).
+- **Failed check** (Unattended rule):
+  - **P-unit preview** (S8–S14): a FAIL gets a sourced trait if one exists. Otherwise it is noted in the bird file and carried to S16. **A preview FAIL never leaves a bird out.**
+  - **S16 only:** first a sourced profile fix (drop the sign or trait; for a set or deck FAIL, add a sourced trait that splits it). Otherwise S16's leave-out order applies.
+  - A gate entry on a new bird's own mystery drops that sign (H34 = a). Listed entries on older mysteries, and universal entries, ship under H34 = a with their shares. No handoff item blocks.
+- **E2E** (only where a step says): `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox [E2E_PLACE=… E2E_SEED=…] $A/dev.sh npm run e2e:fresh > $A/sN-e2e.txt 2>&1`. Copy what Disk keeps from `e2e-artifacts/<run>/`, then delete the folder.
+- **Handoff:**
+  - Use the next free `H<n>` (H42 at planning), in `~/AGENTS.md`'s format.
+  - Never put a value in a title, and never write `Blocks: the release`.
+  - Three kinds: a PDF item or a newer-map item (S1, S2), and the live-steps item (Release 4).
+- **Abandon:** if the mission stops before the merge, dev keeps the staged Asia `range_traced` rows. They are invisible to the views and CI, but the leftover-range query lists them (`SHAPEFILE_BEST_PRACTICES.md`, after step 8). Say so in the Summary; there is nothing to undo.
+- **Close:** check the step off, add one Log line (UTC, what, checks), commit code and plan together, and push. Never commit PNGs, sidecars, GeoJSON, overlays, page extracts, or BirdLife or AVONET rows.
+
+**Assessments** (W0a, W0b; research only)
+
+- [ ] S1 · **W0a · AS1 assessments: Great Hornbill, Great Indian Bustard, Green Peafowl** (F12).
+  - `git fetch origin --prune`. If `origin/main` ≠ `04284109`, re-read the findings its diff touches, and record it under Decisions.
+  - **Save the architecture's probes** before `/tmp` is cleaned: `/tmp/as-arch-probe/` → `$A/tools/probe-as/`, and `/tmp/as-arch-view/` → `$A/arch-view/` (the crops for the sidecars). Record the result either way.
+  - **Per bird, as SA S1**, into `$A/birds/<sis>-<slug>.md`:
+    - Route 4: Save Page Now on `https://www.iucnredlist.org/species/<sis>/<assessment>/pdf`, then the raw `id_` capture, then `python3 -I $A/tools/w0-extract.py <extract>`.
+    - Latest-assessment check: Crossref (`$LIST/source-trials/crossref/<sis>.txt`), DataCite (`curl -g 'https://api.datacite.org/dois?prefix=10.83278&query=id:*t<sis>a*'`), and the page's "not the latest" warning.
+    - SA's full record: citation, category, criteria, year, trend, elevation, habitats, order and family, publication date, and the full Country Occurrence table with the anchor's row first and any subnational Indonesia rows (F5).
+    - The BirdLife capture (`$LIST/source-trials/birdlife-wayback/<sis>.txt`), with its same-assessment result.
+  - The Indian Peafowl's assessment isn't read: S4 records its refusal (F1).
+  - **An assessment no route reads:** file one PDF item now, asking Danby to save its `/pdf` into `iucn-maps/`, with `Blocks: nothing yet (the bird is left out if its PDF isn't there when the profiles are done)`.
+  - **A newer assessment:** AF's rule (AF Decisions, S2). File a non-blocking newer-map item, and move the bird's trace to just before its profile. If the new PNG is there by then, the trace and the profile use the new assessment. Otherwise both use the PNG's assessment, flagged superseded. It is never a leave-out.
+  - `accessed` for every Asia `iucn_range_traced` citation is 2026-12-07, the PNG download day (as SA S1). Record it under Decisions.
+  - Delete raw pages once extracted.
+  - **Verify:** 3 bird files, each with its record and both check results; any item filed; `git status` shows only the plan; base checks.
+- [ ] S2 · **W0b · AS2 assessments (trogon, bee-eater, malkoha, woodpecker) and the route probes** (F12).
+  - The four birds as in S1.
+  - **Routes:** one reachability probe each, results in `$A/w0-routes.md`:
+    - *Forktail* (Oriental Bird Club PDFs), *Indian BIRDS*, *JBNHS* (BHL scans), *Raffles Bulletin of Zoology*;
+    - Baker's *Fauna of British India: Birds* (BHL or archive.org);
+    - the Hornbill Specialist Group page (`ngo`);
+    - the MoEFCC and WII bustard documents (`government`);
+    - ADW per bird (full account or stub).
+
+    Never Birds of the World or eBird.
+  - If Danby saved a PDF since S1, read it and complete that record.
+  - **Verify:** 4 records and `w0-routes.md`; base checks.
+
+**Mission tools and E0**
+
+- [ ] S3 · **W0c + E0 · Repoints, live read, Asia rehearsal on pre-birds dev** (F9, F10).
+  - **Repoint**, by F10's list; nothing else in the tools changes:
+    - `final-verify.sh`:
+      - `:10` becomes `SKIP=__E0__` until E0 below;
+      - `:34` `/tmp/ccbsa-` → `/tmp/ccbas-`;
+      - `:48` → `dealer-check.ts asia 109 --universal $U --audit $AUDN`. The script computes `AUDN` from the highest profile id in `db/content/animals/`: 79..108 today, and it follows every P unit and leave-out;
+      - `:50` `africa 101` → `africa 109`;
+      - `:51` → `seeds-as`, `seeds.ts asia 109 2000 --skip-round1 $SKIP`;
+      - `:52` → `bands asia 109`;
+      - the header comment's `s23` → `s20`;
+      - keep `:11 OC=oceania` and `:49 replay africa 7`.
+    - `ts.sh:9`: `/tmp/ccbsa-` → `/tmp/ccbas-`.
+    - `dev-snapshot.sql:2`'s stale comment now says `range_traced` holds dev's rows, staged Asia rows included, and nothing is reloaded this mission.
+    - `U`: `git diff d8d13f82 HEAD -- src/clueGame/signs.ts` is empty, so `U` is unchanged (Decisions).
+    - Checks FV1, FV2 and TS1 → `$A/s3-tools-checks.txt`.
+  - **Live, read only:** `$A/live-ro.sh ./scripts/db -tA -c "select (select count(*) from species), (select count(distinct id_no) from range_traced), (select count(*) from clue_match_ranges)" > $A/s3-live.txt`. Expect 92/14/92 (108/30/108 if H41 ran).
+  - **E0 seed:**
+    1. `$A/tools/ts.sh $A/tools/seeds.ts asia 109 2000 --want-round1 34 > $A/e0-seeds-34.txt`.
+    2. Pass candidates back positionally (`… seeds.ts asia 109 2000 <s> …`) → `$A/e0-candidates.txt`.
+    3. Keep the seeds whose round 1 holds neither 18 nor 47 and meets C144.
+    4. Of those, take the first whose four rounds' sets deal `region:southeast-asia`, reading each set's deck in `sets-before.txt`. Prefer one that also deals `region:east-asia`. If none deals `southeast-asia`, take the first, noted.
+    5. Save its 4 rounds to `$A/e0-seed.txt`.
+  - **E0 run** (`df -h /` first): `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:asia E2E_SEED=<s> $A/dev.sh npm run e2e:fresh > $A/e0-e2e-<s>.txt 2>&1`.
+    - A non-zero exit is data, not a stop.
+    - Keep `report.json` only, as `$A/e0-<s>-report.json`, and delete the run folder.
+  - **`$A/e0.md`**, in `$SAM/e0.md`'s form:
+    - GSNM (34) at 320 px, from `e2e.mjs:839`'s detail: `fits`, rows within 1 px, board ≥ 280 px.
+    - The Range headers it deals (`Southeast Asia`, `East Asia`) at every viewport. A clipped header is measured with `$A/tools/region-cols.ts` and recorded. `South Asia` is in no pre-birds deck, so it can't be measured now; Release 2.9's label probe covers it.
+    - Every failing check with its detail, including any `flip.peeks` failure beside 47: Asia's "before", for Release 2.9.
+    - SW1.
+    - Thresholds re-confirmed: `python3 -I $A/tools/paging-thresholds.py <the reports $A/paging-thresholds.txt lists> $A/e2e-baseline/report.json $A/e0-<s>-report.json > $A/e0-thresholds.txt`. Expect C144 5, C320 7, C390 10; a changed value is taken and recorded.
+  - **`SKIP`** = `18,47`, plus 34 if GSNM doesn't fit. Write it into `final-verify.sh:10`, with a comment giving each id's reason, and under Decisions.
+  - **Verify:** FV1, FV2 and TS1 pass; SW1 holds (if not, fix `seeds.ts`, re-check and record); the report and `e0.md` exist; `git status` shows only the plan; base checks.
+
+**Traces** (T1–T4; dev data only). For each map, record in the bird file:
+- **Legend:** `npm run trace -- legend $MAPS/<base>.png > $A/legend-<sis>.txt`.
+- **Sidecar:** `$MAPS/<base>.json` in SA's form (`legend` labels, colours and `hatched`; `citation` joined with one space; `scaleBarKm`), read from crops (`$A/arch-view/`, `$A/tools/crop.cjs`).
+- **Trace:** `$A/dev.sh npm run trace -- trace $MAPS/<base>.png --out $TR > $A/trace-<sis>.txt 2>&1`. Look at the overlay `$TR/<base>.overlay.jpg` (Read tool), with F5's point for that map in mind. The report stays.
+- **Load** (dev-write rules): `$A/dev.sh npm run trace -- load $TR/<base>.geojson --target phaser_june_dev > $A/load-T<sis>A<assessment>.txt 2>&1`. No refresh.
+- **Overlaps**, read only:
+  - `$A/dev.sh ./scripts/db -v iucn=<sis> -f $A/tools/overlap-game.sql > $A/overlap-game-<sis>.txt`: codes, continents and expected globe keys;
+  - `$A/dev.sh ./scripts/db -v iucn=<sis> -f $A/tools/overlap.sql > $A/overlap-<sis>.txt`.
+- **Country check** (H29: any overlap counts). Per code: its km², the line, its Country Occurrence row, and the action.
+  - Actions: keep; `notPresent` `uncertain`; its own status (a `possibly extinct` row keeps its own); "listed, not traced"; "traced, single holder".
+  - Only extant, native, resident rows count. A non-breeding row isn't listed (the trogon's BGD).
+  - Indonesian fill is `IDN` (F5).
+  - Record the bird's game continents. Only Asia is expected; flag any other for S16.
+- **PAK** (F4): over or under the line, recorded.
+- **Anchor:** it must pass the line on an extant, native, resident row. Otherwise leave the bird out (no substitute).
+- **Preview codes** (F2), in the bird file only:
+  - start from the codes over the line;
+  - drop planned `notPresent` codes;
+  - drop codes that would have a single holder. Keep a code that an older profile lists (`jq -r '.range.countries[]?.code' db/content/animals/*.json | sort -u`), PAK, or a code another traced Asia bird also passes. Today PHL, SGP, HKG and TWN drop.
+
+  The codes stay provisional until S7.
+- **Refused:**
+  - Keep `<base>.refused.txt`.
+  - Use `--center` only on `georef: no inset box`.
+  - On a low inlier fraction, check `isBorder` on a crop first.
+  - Never tune thresholds or hand-edit.
+  - A refusal, a visibly wrong overlay, or a `notPresent` that would remove every country leaves the bird out.
+- **Verify:** the legend, report, overlay, load and both overlap paths are in the bird file; base checks; `npm test` if `VOCABULARY` changed.
+
+- [ ] S4 · **T1 · Indian Peafowl (its refusal recorded), Great Hornbill** (F1, F5).
+  - **Indian Peafowl:**
+    - `legend` refuses (`unknown layout: frame left edge`), so read the sidecar off a crop: two rows, `Extant (resident)` and `Extant & Introduced (resident)`, each with its swatch colour; the page's citation line; `scaleBarKm` 2000.
+    - Then run `trace` under the guard (PR1). Expect it to refuse in `checkTemplate`, before any colour is compared, and write `<base>.refused.txt` (`reason=unknown layout: frame left edge`). Copy that file to `$A/refused-22679435.txt`. No load.
+    - `$A/birds/22679435-indian-peafowl.md` records the refusal, the frame (x 89–2116, ≈ 19.8 km/px), and what would unblock it: BirdLife's spatial data on request (Danby's call), or a world-page tracer mode with its own accuracy run.
+    - Left out, under Decisions; no handoff item.
+    - **If `trace` places it anyway** (not expected): don't load. Record it and insert S4b before S8: read its assessment by S1's recipe, then judge the overlay.
+  - **Great Hornbill** (≈ 2.2 km/px, low risk): the Western Ghats strip, the Himalayan foothills, mainland SE Asia, and Sumatra (`IDN`). Anchor MMR.
+- [ ] S5 · **T2 · Great Indian Bustard, Red-headed Trogon** (F5; Open risks 2–4).
+  - **Bustard** (≈ 1.3 km/px, Open risk 4): the hatched `Possibly Extinct` class (#A61919) isn't kept, and it hides inland borders.
+    - Read the kept blocks (Thar, Kutch, the Deccan) against the coasts.
+    - A low inlier fraction is read on the overlay, never refused by hand.
+    - A PAK edge follows the country rule. Anchor IND.
+  - **Trogon** (≈ 2.5 km/px, medium risk; Open risk 2): the `Extant (non-breeding)` strip (#E8BD61), on the Chittagong–Arakan edge and near Guwahati, must stay non-breeding on the overlay.
+    - If it is painted resident (Open risk 3): the tracer-bug rule, or leave the bird out.
+    - BGD follows the country rule. Anchor VNM.
+- [ ] S6 · **T3 · Blue-bearded Bee-eater, Sirkeer Malkoha** (F4, F5).
+  - **Bee-eater** (≈ 2.2 km/px): peninsular and NE India, mainland SE Asia, Hainan (`CHN`). Anchor MMR.
+  - **Malkoha** (≈ 1.8 km/px): India, Pakistan, Nepal, SE Sri Lanka, and a BGD edge. PAK is expected over the line (F4). Anchor IND.
+- [ ] S7 · **T4 · Green Peafowl, Great Slaty Woodpecker; `n`; final preview codes** (F2, F5; Open risks 2, 4, 5).
+  - **Green Peafowl** (≈ 2.1 km/px): a hatched block over Thailand, Laos and the Malay Peninsula.
+    - Its resident fill: Myanmar–Yunnan into western and northern Thailand; Cambodia–southern Vietnam; Java (`IDN`).
+    - THA must pass the line. Otherwise the bird is left out (Open risk 5).
+    - NE India or Bangladesh edge specks take their rows' status.
+  - **Woodpecker** (≈ 2.5 km/px, Open risk 2):
+    - Borneo's pale interior holes are real gaps, not lettering.
+    - Palawan's PHL is "traced, single holder" and drops from the preview codes. A SGP speck is possible.
+    - Anchor KHM.
+  - **Count** the birds placed on readable assessments (`n`), and record it under Decisions.
+  - **Finalize every traced bird's preview codes** in its bird file, now that every Asia trace is in (the "another traced Asia bird" rule).
+
+**Profiles** (P1–P7; ids from 109, in the order finished). Each profile step:
+- **Gate:** S3 is done; the assessment is read; the trace is placed and loaded, its country check done and its anchor present. If the gate fails, move the step below the last profile step (Log it) and do the next one. If it's still gated after every other profile, leave the bird out.
+- **Profile** `db/content/animals/<id>-<slug>.json`, with fields as SA's 101–108:
+  - `scientificName` as the assessment spells it; taxonomy with `class: "Aves"`; `iucnId`;
+  - `redList` from the W0 record (never the CSV), with `notPresent` by the country check;
+  - `sources.iucn` = `redList.url`;
+  - `sources.iucn_range_traced` = `<redList.url>#geographic-range`, with its citation (`accessed` 2026-12-07; `cite` = the sidecar's, verbatim);
+  - no `range` (S15 writes it);
+  - the photo: the candidates doc's Commons file (500 px thumb), looked at.
+- **Sources**, in this order:
+  1. the assessment, DataCite-checked;
+  2. ADW;
+  3. open papers (`literature`, with a DOI or archive link; S2's routes);
+  4. tier 3 (`government`, `ngo`);
+  5. BirdLife, by the same-assessment test only;
+  6. Wikipedia only through a cited source that is online.
+
+  `$LIST`'s drafts are leads only. A trait no source states is left out.
+- **`size`** (F6):
+  - Only from the highest-tier tier 1–2 source that states a mass (S11). Never AVONET.
+  - Within ±10 % of a band edge (90–110 g, 1.8–2.2 kg), a second tier 1–2 source must agree on the band. Otherwise no `size`.
+  - A source that gives only sexed masses on both sides of an edge states no typical adult mass, so no `size`. Record it under Decisions.
+- **Sourcing priority** (F3: Asia asks Range questions):
+  - first the records every Asia suspect is asked on: diet, young, top-level habitats, system and size;
+  - then social, activity, trees and lifespan;
+  - against a relative or look-alike, the records that tell them apart.
+- **Signs** (F7):
+  - An active sign only on a tier 1–2 quote, and only when its meaning, witness, `implies` and `denies` all hold. Never stretch a sign's meaning.
+  - Never one `witnessNameProblems` bars for this bird's own name. Never a `U` sign or `egg_guarding`.
+  - **Held, not carried** (in the bird file and in `held-not-carried.json`, each with its quote): `egg_guarding` where sourced; `feeds_on_ground` without a "most of its food" quote; a name-barred sign it holds; anything the gate drops later.
+  - A `universal-except.json` entry only with a floating-nest quote (none expected).
+  - Record newly checked signs for S18.
+- **Bird file:** every trait, clue and fact, with its value, source key, page (and archive copy), and a quote of at most 25 words.
+- **Same commit:** a `citations.json` entry for every cited page. A `sources.json` row only for a new source.
+- **`anchors.args`:** once the profile lands, append `--anchor <sis>=<codes>`: the bird file's S7 codes, less any `notPresent` decided since. Check AA1 and AA2.
+- **Verify:**
+  - `npm run content -- preview "<common name>" > $A/birds/<sis>-<slug>-preview.txt 2>&1` shows no `PROBLEM` and no `cite warn`;
+  - the photo is looked at;
+  - `$A/tools/ts.sh $A/tools/dealer-check.ts asia 109 --universal $U --sim-range $(< $A/birds/anchors.args) --audit $AUD > $A/birds/<sis>-<slug>-dealer.txt`. This is a `PREVIEW`:
+    - note its FAILs, gate entries and AUDIT pairs in the bird file, and in an earlier bird's file if that bird now FAILs;
+    - fix a FAIL with a sourced trait if one exists; otherwise S16 judges it;
+  - base checks; `npm test` shows Expected red only.
+- **Cleanup:** delete raw pages; keep the text extracts.
+
+- [ ] S8 · **P1 · Great Hornbill** (id 109). ADW has a full account.
+  - Signs:
+    - `casque`: its first carrier. With one carrier, no note is dealt; it shows on the field guide only.
+    - `fruit_eater` and `often_in_trees`.
+    - `seed_spreader` only with a quote matching its witness (SA S25).
+    - `white_tail_tip`.
+    - `loud_calls` only with a "carries far" quote.
+    - The sealed female's `egg_guarding` is held, not carried.
+  - Part it from 93 (small, `southeast-asia` only) on region, and on size if a mass is sourced.
+- [ ] S9 · **P2 · Great Indian Bustard** (id 110). Tier 3 MoEFCC and WII documents likely carry its traits.
+  - `breast_band` (the male's black band) on a quote.
+  - `feeds_on_ground` is held unless a "most of its food" quote exists.
+  - PAK as S5 found.
+- [ ] S10 · **P3 · Red-headed Trogon** (id 111).
+  - The name check bars `red_orange`: if its plumage quotes hold the sign, add a held entry.
+  - `breast_band` (the white band) on a quote.
+  - `bare_face` only if a quote shows bare skin.
+  - `size` sits near 100 g (F6).
+  - Source what parts it from the bee-eater.
+- [ ] S11 · **P4 · Blue-bearded Bee-eater** (id 112).
+  - `throat_patch` (the blue "beard").
+  - `size` sits near 100 g (F6).
+  - Part it from the trogon.
+  - Its id joins `SKIP` (BBBE, F9), in `final-verify.sh:10` and under Decisions.
+- [ ] S12 · **P5 · Sirkeer Malkoha** (id 113). `white_tail_tip`; `feeds_on_ground` is held unless quoted; PAK (F4).
+- [ ] S13 · **P6 · Green Peafowl** (id 114). Anchor THA.
+  - The name check bars `algae_fur` and `bright_green`. A held `bright_green` (likely) gets a held entry.
+  - `feather_crest`, and `bare_face` (its facial skin).
+  - `size` by F6's sexed-mass rule.
+  - `feeds_on_ground`: its Anywhere set takes the Galliformes first, and 96 holds the sign without carrying it. If the preview's gate already shows 96 as not fitting GP's own note, drop the sign now (the macaw and Salvin's precedent).
+- [ ] S14 · **P7 · Great Slaty Woodpecker** (id 115).
+  - `tap_forager` only with a "listens for hollow spots" quote; `loud_calls` only with "carries far"; `often_in_trees`.
+  - On Anywhere it meets 88 (Picidae), 85 and 103 (Piciformes): note them.
+  - **Then:** any bird whose assessment PDF still isn't there is left out (unreadable-assessment rule).
+
+**Ranges, analysis, review, docs, release prep, pre-PR**
+
+- [ ] S15 · **W11 · `ranges`, once** (F4).
+  - **Gate:** every profile step is done or left out, and `npm run content -- preview` prints no `PROBLEM`.
+  1. Dev-write rules, off-peak. Run `$A/dev.sh npm run content -- ranges > $A/ranges-run.txt 2>&1`.
+  2. `git diff db/content/animals > $A/ranges-diff.patch`.
+     - Expect the new profiles, and 59 Indian Pangolin gaining PAK (with the malkoha, and the bustard if its Thar fill passes the line).
+     - Anything else: find the cause first (specks, or the overlap on that code). A real change is kept, read against that animal's assessment, given its `notPresent` by the rule, and listed for the Summary.
+  3. For each code the diff adds: its Country Occurrence reading, and any `notPresent` edits in the same commit. For 59, read its assessment's Pakistan row (route 4 if needed) into `$A/older-59.md`. Unlisted → `notPresent` `uncertain` (`SHAPEFILE_BEST_PRACTICES.md`, step 4).
+  4. Each bird's anchor must be in `range.countries` minus `notPresent`. Append the result to `ranges-run.txt` and the bird file. A missing anchor leaves the bird out; then re-run steps 1–4 without it.
+  5. `npm test > $A/s15-test.txt 2>&1` is fully green (the Expected red is gone). `npm run content -- preview > $A/s15-preview.txt 2>&1` shows no `PROBLEM` and no `cite warn` for any profile.
+  - Commit every rewritten profile with its `notPresent` (brief, Goal 3).
+  - **Verify:** step 5; base checks.
+
+- [ ] S16 · **W12 · Dealer check and audit, decks per set, globe keys, bot, deals, sets, seed 7, Asia's tiers, size bands** (F2–F9).
+  - **Runs**, one at a time:
+    - `$A/tools/ts.sh $A/tools/dealer-check.ts asia 109 --universal $U --audit $AUDN > $A/dealer-check.txt` (no `--sim-range`, no `--anchor`)
+    - `$A/dev.sh ./scripts/db -v iucn=<shipped sis list> -f $A/tools/overlap-game.sql > $A/globe-expect.txt` (read only). Add each bird's game continents, from `dealer-check.txt`, beside its keys.
+    - `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania > $A/balance-after.txt`, then `… --places world > $A/balance-after-world.txt`
+    - `… --deals` with the same two place lists → `$A/deals-after.txt`, `$A/deals-after-world.txt`
+    - `$A/tools/sets.sh sets africa asia north-america south-america oceania world > $A/sets-after.txt`, then `sets.sh check $A/sets-before.txt $A/sets-after.txt > $A/sets-check.txt` and `sets.sh check $A/sets-before-world.txt $A/sets-after.txt > $A/sets-check-world.txt`
+    - `$A/tools/sets.sh replay africa 7 > $A/seed7-replay.txt` and `$A/tools/ts.sh $A/tools/seeds.ts africa 109 40 7 --amphibia > $A/seed7-prediction.txt`
+    - `$A/tools/ts.sh $A/tools/seeds.ts asia 109 2000 --skip-round1 $SKIP > $A/seeds-as-preview.txt`, with `SKIP` re-checked against the final ids
+    - `$A/tools/sets.sh bands asia 109 > $A/sizeband-after.txt`
+  - **Decks per brief set** (Goal 1, "four birds per set") → `$A/decks-dealt.md`. Each bird's Asia set and deck, and its Anywhere set, as dealt. AS2 has its four birds (trogon, bee-eater, malkoha, woodpecker). AS1 has three (hornbill, bustard, Green Peafowl), since the Indian Peafowl was refused (F1).
+  - **Must show:** Verification's "Must show", from Bot through Older animals.
+  - **Handling:**
+    - **A FAIL** (a bird with no set or deck, or a set that doesn't split):
+      - First a sourced profile fix, then re-run.
+      - Otherwise leave out the last finished of the new birds in the failing set or deck (leave-out mechanics), and re-run S15 and these runs.
+      - **An older Asia animal in no set:** the same, choosing among the new birds now in the sets that held it at Baseline (`sets-before.txt`), or else among all new birds.
+      - One leave-out per session if it runs long (S16b, …).
+    - **A gate entry on a new mystery** (id ≥ 109): drop the sign from that profile, and add it to its held list with `"note": "dropped by the gate"`. Re-run the dealer check, deals, sets, `npm test` and preview, in the same commit.
+    - **Every other entry** ships under H34 = a. Its counts and shares per place go to S19.
+    - **AUDIT pairs** are read in S17.
+    - **A bot row changes** for Africa, North America, South America or Oceania, with no bird reaching it: it's a bug, not a bird's. Investigate and record it; fix it only if it's in Scope. A bird that does reach one (none expected, F5): name it and compare.
+    - **Seed 7:** the replay and prediction value (expected `7 90 55 29`) is recorded as Release 2.8's expected value. If C144, C320 or C390 is missed, apply AF F1's prediction steps.
+  - **Verify:** base checks; `npm test` and preview if a profile changed.
+
+- [ ] S17 · **W13 · Content review** (DoD, Reviews; F8).
+  - An `architecture-reviewer` subagent writes `$A/content-review.md`, listing every mismatch it finds. It checks:
+    - at least 2 traits per shipped bird against the extracts in `$A/birds/`, and at least 1 per bird re-read on its archive copy;
+    - every `birdlife` item;
+    - every dealt note in `dealer-check.txt` on the new birds;
+    - every AUDIT pair (79–<108+n>) against that bird's file (`$M/cc-birds-*/birds/<sis>-*.md` or `$A/birds/`);
+    - every held entry Asia added, and every `universal-except.json` entry, against its quote;
+    - 59's PAK reading.
+  - Fix each mismatch here (profile, `citations.json`, bird file), or split it into steps before S18.
+  - **An AUDIT pair the bird file sources as held** (with a quote) gets a `held-not-carried.json` entry. If it lands on a new mystery's own note, that profile drops the sign. Otherwise it ships, listed.
+  - Any trait, sign, held or except change re-runs S16's runs into `$A/s17-*.txt`, with S16's must-shows and handling.
+  - **Verify:** base checks; `npm test` green; preview clean.
+
+- [ ] S18 · **W14 · Docs** (Architecture, Docs).
+  - **`docs/CONTENT_SOURCES.md`**, Birds:
+    - Asia's route results: which journals and tier 3 pages carried traits, and the BirdLife results;
+    - the newly checked reusable signs (`breast_band` and `casque` carried for the first time);
+    - the sexed-mass `size` rule, if F6 applied it;
+    - Asia's gate counts in the false-no paragraph.
+  - **`docs/SHAPEFILE_BEST_PRACTICES.md`**, Bird-specific notes:
+    - Asia's km/px outcomes;
+    - **world-extent pages:** a bird with introduced populations far away gets a world map, which the template refuses by design. Give the peafowl's frame (x 89–2116, ≈ 19.8 km/px), and say `trace` needs a well-formed sidecar to record the refusal;
+    - the trogon's non-breeding strip outcome.
+  - **`docs/research/birds-candidates.md`:**
+    - `#### Outcome (mission cc-birds-asia, …)` under Asia, in SA's form:
+      - per bird, its countries and trace vs page;
+      - 59's PAK;
+      - the decks dealt (`decks-dealt.md`);
+      - all-bird sets `<a> of <k>` (Baseline 0 of 16), birds per set, and the classes birds share sets with;
+      - the hornbills (93, GH) and AS2's look-alikes;
+      - the gate counts;
+      - the Indian Peafowl's refusal and what would unblock it.
+    - `## Next`, rewritten as the whole list's end state: <37> of 40 in the game. The Sage Grouse, the Kori Bustard and the Indian Peafowl (and any other bird) are left out, each with what would unblock it.
+  - **`$A/whole-list.md`** (for the Summary, not committed): all 40 list birds across the five missions, each in the game (with its id) or left out (why, and what would unblock it), matching `## Next`.
+  - **`AGENTS.md`**, the Birds line: "…, South America (ids 101–108) and Asia (ids 109–<108+n>), all with traced ranges…".
+  - **`CONTEXT.md`:** only for a new term. **`docs/CLUE_MATCH.md`** is outside Scope: anything now wrong there goes to the Summary.
+  - **Verify:**
+    - `grep -n 'Asia (ids 109' AGENTS.md` prints the line;
+    - `## Next` and `whole-list.md` agree (40 birds);
+    - `git diff --stat` shows docs only;
+    - base checks.
+
+- [ ] S19 · **W15 · Release prep: live file list, item draft, PR body, release tools** (F11; Release).
+  - **Live file list:** `$A/tools/live-files.sh HEAD > $A/s19-live-files.txt` gives 30 + n lines, sorted by id, with the woodpecker's `A288369197` and every file present (FL1–FL3).
+  - **`$A/h-draft.md`**, in H41's form (H32's, as `$SAM/h-draft.md`), with the DoD's Handoff content:
+    - a fresh dump;
+    - `git checkout main && git pull --ff-only && npm ci`, then the empty `git diff --stat <merge> HEAD -- db/content src/clueGame scripts/content.ts`. If it isn't empty, a newer bird mission has merged: stop and wait for its item;
+    - the `/tmp` loop (`critter-vps:`) over the explicit list of 30 + n files fixed at release (`live-files.sh D`), all of them always loaded, with km² for the n new ones;
+    - load lines for both H41 states (F11):
+      - **superseded** (live `range_traced` 14): North America's and Africa's 14 print `replaced 1` (the woodpecker's 2017 → 2026); Oceania's and South America's 16, and the n Asia files, print `replaced 0`;
+      - **picked up** (30): all 30 print `replaced 1`, and the n Asia files `replaced 0`;
+    - `npm run content -- build`;
+    - both refreshes in one `-1` transaction, with `SET LOCAL statement_timeout = 0`;
+    - `content -- check` and its exact line;
+    - an Asia seed to play, naming the birds it deals;
+    - "stop at the first refusal and paste the output".
+    - **Placeholders:**
+      - `<D>`, `<n>`, `<check line>`, `<Asia seed and birds | not run: why>`, `<seeds tried>`, `<2.7 globe vs game>`;
+      - the gate's counts and shares;
+      - display faults: BBBE and YGST not measured; GSNM per E0; "GP" for both the Green Peafowl and the Giant Panda; "IP" for both the Ili Pika and the Indian Pangolin;
+      - the Indian Peafowl left out (F1);
+      - any superseded assessment;
+      - if H41 is superseded, its notes (F11): SA's seed-93 and OC's seed-199 play steps; the km² of OC's and SA's 16 files; Darwin's Frog (3) gaining CHL; Oceania opening on the globe, and 93 also in Asia (live Asia 17 → 18 + n); the "Australia & NZ" header; and the woodpecker's 2017 range-credit entry, removable after this build.
+    - **"After your reply (agents)":** the inputs check over all 30 + n ids (live vs dev `range_traced`). Then live reads `species` S, `clue_match_ranges` S, `range_traced` 30 + n.
+  - **`$A/pr-body.md`:**
+    - what changed;
+    - per bird: traced, refused or left out, and trace vs page with km²;
+    - 59's PAK;
+    - the gate's entries and shares, and the AUDIT outcome;
+    - E0 and `SKIP` (BBBE and YGST not measured; GSNM per E0);
+    - Asia's all-bird sets, the hornbills and the look-alikes;
+    - the Indian Peafowl's refusal;
+    - no rehearsal build;
+    - ending with the PR attribution line.
+  - **Read the release tools through:** `snapshot.sh`, `restore.sh`, `dev-snapshot.sql`, `dev-restore.sql`, `dev-content-hash.sql`, `content-hash.expr.sql`, `refresh.sql`, `live-files.sh`. Never run `snapshot.sh` or `restore.sh` before the release.
+  - **Verify:**
+    - FL1–FL3 and TS1 pass;
+    - `bash -n` passes on `dev.sh`, `live-ro.sh`, `snapshot.sh`, `restore.sh`, `live-files.sh` and `final-verify.sh`;
+    - `test ! -e $A/snapshot && test ! -e $A/release-state.txt`;
+    - `$A/dev.sh ./scripts/db -tA -f $A/tools/dev-content-hash.sql > $A/s19-dev-hash-now.txt` (read only) shows `species 108`: dev still holds `main`'s content;
+    - base checks.
+
+- [ ] S20 · **W16 · Pre-PR checks: the Final Verification block** (the DoD's final-commit list).
+  - Run `$A/tools/final-verify.sh s20` (`P=s20`). E2E E1 goes to `$A/e2e-s20/`.
+  - Then copy `$A/e2e-baseline/report.json` to `$A/e2e-baseline-report.json` and delete `e2e-baseline/` (Disk).
+  - **Must show:** every Verification item. E2E equals the Baseline, since dev's content and views are still `main`'s.
+  - A path outside Scope in `$A/s20-diffstat.txt`: revert it, or record why it stays.
+  - **Verify:** every must-show holds; `git status` is clean after the E2E.
+
+**After S20** (the runner's units, not steps):
+1. The Astra code review fills `## Code review (Astra)`. Its accepted MUST-FIX items become steps S21 and on, before Verification.
+2. The **Final unit** runs the block with `P=final` (`e2e-final/`), writes the Summary and sets `status: done`.
+3. The **release** follows Verification's "Release procedure", and files the live-steps item at its step 4.
+
+**Risks / open questions:**
+- The Architecture's Open risks 1–10 stand.
+- Sessions: 20 steps, plus the code review and its fixes, the Final unit and 1–2 release sessions: about 25.
+- No question is left open. The planner's calls, each recorded under Decisions by the step that first applies it:
+  - `AUDN` is computed from the profiles, not hand-written (S3);
+  - S7 finalizes every bird's preview codes, once every trace is in;
+  - `docs/CLUE_MATCH.md` stays out of Scope (S18);
+  - H41 with a reply but not `done` is never superseded (Conventions, Release 4).
+
 ## Verification
+
+**E2E first.**
+- Before the merge, dev has no `species` rows from 109: the traces are staged, with no build or refresh. So E1 and E2 play `main`'s content on the branch's code (no `src` change is planned). They must equal the Baseline: seed 7, 1358/1358, mysteries Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi.
+- The birds' content is proved offline: preview, `npm test`, the dealer check and audit, the bot, deals, sets, the seed-7 prediction and Asia's tiers. E0 gives Asia's "before".
+- The birds' own E2E runs are E3 and E4, in the release, on the post-merge dev build.
+
+| ID | Where | Env | Must show | Kept |
+|---|---|---|---|---|
+| E0 | S3, pre-birds dev | `E2E_PLACE=continent:asia E2E_SEED=<s>` (round 1 deals GSNM, not 18 or 47; C144 met; a `southeast-asia` deck if any seed has one) | Read, not judged: GSNM at 320 px; Range headers at every viewport; every failing check (Asia's "before"); SW1 over 4 rounds | `$A/e0-<s>-report.json`, `$A/e0-e2e-<s>.txt`, `$A/e0.md` |
+| E1 | S20 | none (seed 7); then `npm run e2e:site` | exit 0, `1358/1358`, the Baseline's 4 mysteries; site test exit 0 | `$A/e2e-s20/`, `$A/s20-e2e.txt`, `$A/s20-e2e-site-report.json` |
+| E2 | Final unit | as E1 | as E1 | **`$A/e2e-final/`** (report.json and screenshots): **the named artifact** |
+| E3 | Release 2.8 | none (seed 7), post-merge build | strict, every check; replay and prediction equal S16's value first | `$A/e2e-postmerge/seed7/`, `$A/postmerge-e2e-seed7*.txt` |
+| E4 | Release 2.9 | `E2E_PLACE=continent:asia E2E_SEED=<s>`, tier b then tier a from `$A/seeds-as.txt` | a shipped bird is a mystery; every other failure is a coverage miss; skips only on their signatures | `$A/e2e-postmerge/as-seed<s>/` (the run that counts); others `report.json` only |
+
+**Reproduce:** `cd /srv/critter-ai/worktrees/cc-birds-asia && git checkout <logged commit> && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox [E2E_PLACE=… E2E_SEED=…] /srv/critter-ai/agent-state/missions/cc-birds-asia/dev.sh npm run e2e:fresh`. For E3 and E4, dev must first be built from `D`. The same seed gives the same run, and each run writes `e2e-artifacts/<run>/report.json` plus screenshots.
+
+**Final Verification block** = `$A/tools/final-verify.sh <P>`, as repointed in S3, with statuses in `$A/$P-status.txt`. Three runs use it: S20 (`P=s20`), the Final unit (`P=final`) and Release 1 (`P=rel`). It runs, one job at a time, from the worktree root:
+```
+git fetch origin --prune && git status --short            # clean
+df -h /                                                   # ≥ 1 GB free
+npm run typecheck > $A/$P-typecheck.txt 2>&1
+npm run lint      > $A/$P-lint.txt 2>&1
+npm test          > $A/$P-test.txt 2>&1
+npm run content -- preview > $A/$P-preview.txt 2>&1
+grep -E 'PROBLEM|cite warn' $A/$P-preview.txt          # prints nothing
+CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh > $A/$P-e2e.txt 2>&1
+#   cp -r e2e-artifacts/<run> $A/e2e-$P && rm -rf e2e-artifacts/<run>     (P=rel: report.json only, $A/rel-e2e-report.json)
+npm run site:build > $A/$P-site-build.txt 2>&1
+npm run site:serve > /tmp/ccbas-site-serve.log 2>&1 &     # port 3101 must be free first
+CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:site > $A/$P-e2e-site.txt 2>&1; pkill -f 'http.server 3101'
+#   cp e2e-artifacts/<run>-site/report.json $A/$P-e2e-site-report.json && rm -rf e2e-artifacts/<run>-site
+DATABASE_URL=postgres://build@127.0.0.1:1/build NEXT_TELEMETRY_DISABLED=1 npm run build > $A/$P-build.txt 2>&1; rm -rf .next
+node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania > $A/balance-$P.txt
+node scripts/run-typescript.mjs scripts/balance-044.ts --places world > $A/balance-world-$P.txt
+node scripts/run-typescript.mjs scripts/balance-044.ts --deals --places africa,asia,north-america,south-america,oceania > $A/deals-$P.txt
+node scripts/run-typescript.mjs scripts/balance-044.ts --deals --places world > $A/deals-world-$P.txt
+$A/tools/sets.sh sets africa asia north-america south-america oceania world > $A/sets-$P.txt
+$A/tools/sets.sh check $A/sets-before.txt $A/sets-$P.txt > $A/sets-check-$P.txt
+$A/tools/sets.sh check $A/sets-before-world.txt $A/sets-$P.txt > $A/sets-check-world-$P.txt
+$A/tools/ts.sh $A/tools/dealer-check.ts asia 109 --universal $U --audit $AUDN > $A/dealer-check-$P.txt
+$A/tools/sets.sh replay africa 7 > $A/seed7-replay-$P.txt
+$A/tools/ts.sh $A/tools/seeds.ts africa 109 40 7 --amphibia > $A/seed7-prediction-$P.txt
+$A/tools/ts.sh $A/tools/seeds.ts asia 109 2000 --skip-round1 $SKIP > $A/seeds-as-$P.txt
+$A/tools/sets.sh bands asia 109 > $A/sizeband-$P.txt
+git diff --stat origin/main > $A/$P-diffstat.txt
+```
+**Must show.** Record each result in the Log. The final run's results go in the Summary, each with its file.
+- **Exits:** typecheck, lint, `npm test`, `site:build`, `e2e:site` and `build` exit 0, with no Expected red left. `npm test` shows 339 pass + 1 todo, plus any tests an inserted step added.
+- **Preview:** no `PROBLEM` and no `cite warn` for any profile.
+- **E2E:** exit 0, `1358/1358` (explain any other count), seed 7, mysteries Hairy Frog, Cuckoo Roller, Giant Pangolin, Okapi.
+- **Bot:**
+  - `diff <(grep -E '^\| (africa|north-america|south-america|oceania) ' $A/balance-before.txt) <(grep -E '^\| (africa|north-america|south-america|oceania) ' $A/balance-$P.txt)` prints nothing. If a bird reaches one of those places, name it and compare.
+  - Asia: (18, 16 sets), careful found 99 %, ★★★ 82 % (expert ★★★ 89 %, reader ★★★ 61 %) → after, with (18 + n) animals.
+  - World: `balance-before-world.txt` (108 animals, 72 sets) → after (108 + n).
+- **Deals:**
+  - `<k> of <k> decks tell all 5 apart`, in both files.
+  - Africa 24, North America 12, South America 18 and Oceania 11 sets, as in `deals-before.txt`. Asia 16 → its new count.
+  - New fingerprints recorded: 5 places `cdeaa8d0` → …, world `44cfaafb` → ….
+- **Sets:**
+  - `sets-check-$P.txt` and `sets-check-world-$P.txt` both say `RESULT PASS`.
+  - Asia's line: (18 + n)/(18 + n) seeds with a set, with all 18 older Asia animals among them.
+  - Asia's all-bird sets `<a> of <k>` (Baseline 0 of 16); birds per set (Baseline 0:14 1:2); the classes birds share sets with (whether birds stay mixed with Asia's other animals).
+  - Whether the hornbills (93, GH), AS2's look-alikes (trogon, bee-eater) and, on Anywhere, the Galliformes with GP are dealt together, and what parts them.
+- **Dealer check** (`dealer-check-$P.txt`):
+  - `birds: <n> PASS of <n>`, each on Asia with its anchor present and its decks recorded. No line reads `SIMULATED` or `PREVIEW`.
+  - Gate `mystery id ≥ 109: 0`. Listed and universal entries are recorded with their shares per place (Asia, Anywhere, and any other place a bird reaches); they ship under H34 = a.
+  - The "universal denied" line lists every `universal-except.json` entry.
+  - Every AUDIT pair was resolved in S17: a held entry, or recorded as a true "no".
+- **Decks per set:** `decks-dealt.md` (S16) holds AS1's three and AS2's four birds, each with its set and deck.
+- **Globe:** `globe-expect.txt` (S16) holds every shipped bird.
+- **Seed 7:** the replay and prediction give S16's value (`7 90 55 29`). C144, C320 and C390 are met, and AmphibiaWeb hits seed 7.
+- **Asia's tiers:** record the tier b and tier a counts. If both are empty, Release 2.9 is "not run".
+- **Size bands:** Asia before (tiny 1, small 2, medium 5, large 5, huge 2, none 3; split 0.738) → after.
+- **Older animals:** `ranges-diff.patch` changes only the new profiles and 59 (PAK, with its `notPresent` if unlisted). Any other change is listed with its cause.
+- **Diffstat:** only these files, plus this plan:
+  - `db/content/animals/109-…` to `<108+n>-…`;
+  - `59-indian-pangolin.json`, and any other profile `ranges` rewrote, with their `notPresent`;
+  - `db/content/citations.json`, and `sources.json` if a source was added;
+  - `docs/CONTENT_SOURCES.md`, `docs/SHAPEFILE_BEST_PRACTICES.md`, `docs/research/birds-candidates.md`, `AGENTS.md`, and `CONTEXT.md` if a term was added;
+  - files an inserted, in-Scope code step changed (with its tests).
+- **`P=final` only:**
+  - If a number S18 wrote changed, update the docs and re-run typecheck and lint.
+  - Fill `$A/pr-body.md` with the final numbers.
+  - Delete `e2e-s20/` once `e2e-final/` is written.
+  - Write the **Summary**, as the DoD lists it:
+    - per bird: traced (yes or refused, and why), countries with any "trace vs page" difference, traits and their sources, and any bird left out (the Indian Peafowl, F1, with what would unblock it);
+    - older animals whose countries changed, and why (59's PAK);
+    - the look-alike sets as dealt (`decks-dealt.md`), and the balance before and after;
+    - **how many of Asia's sets are all birds**, and whether birds stay mixed with Asia's other animals, plus **one table of all-bird sets for every bird continent**: AF 4/24, NA 3/12, SA 7/18, OC 6/11, AS 0/16 → after, and world 21/72 → after. This is the evidence for Danby's call on the dealer;
+    - **the whole list:** all 40 list birds across the five bird missions, each in the game (with its id) or left out (why, and what would unblock it), from `$A/whole-list.md`, matching `birds-candidates.md`'s `## Next`;
+    - what later bird missions should know;
+    - that the owner needs the live loads and the production content build (the handoff item, and H41 if it supersedes it);
+    - display faults (BBBE, YGST, GSNM unless E0 measured it; "GP" and "IP" each shared by two animals); 47's `photo: null` gap in the `flip.peeks` check; 93's missing records;
+    - the ADW-average lifespans on profiles 6, 10 and 68 if still there (each one's `traits.lifespan` and its source), and SA's and OC's pre-existing items if still there ("Australia & NZ" header; NHNW, WLBE and DWGM initials; the Pale Chanting-goshawk's LSO);
+    - the earlier Summaries' recommendation, not adopted (Decisions);
+    - the cost from `mission usage cc-birds-asia`.
+
+**Release procedure.** This is the runner's release unit (`Release: deploy`), not a step, and it may span sessions. It carries out the brief's Goal 3.
+- **Base:** SA's procedure (`plans/2026-12-08-cc-birds-south-america.md`, Verification, "Release procedure"), changed by this plan's Architecture, Release 0–4. It is written out in full below.
+- **Terms:** `n` = shipped Asia birds, `S` = 108 + n, `D` = the deployed commit, `L` = live's species count read at step 0.
+- **Record** every finished sub-step in `$A/release-state.txt` as `<UTC> <sub-step> <detail>`. A resumed session starts at the first sub-step with no line. Each 2.8 and 2.9 run gets its own line.
+- **CI guard** before every dev write (2.2, 2.3, 2.5, 3).
+
+0. **Preconditions:**
+   - `## Code review (Astra)` is filled (or Skipped), and its steps are checked. `dealer-check-final.txt` is recorded.
+   - Re-read the handoff file. Read live with `$A/live-ro.sh` (read only): 92/14/92 (`L` = 92), or 108/30/108 if H41 ran (`L` = 108).
+   - H41 `done`: pick it up now (Conventions). H41 waiting with no reply: it is superseded at step 4. H41 with a reply but not `done`: never superseded.
+1. **Merge and deploy:**
+   - Rebase on `origin/main`, run `$A/tools/final-verify.sh rel` (every must-show; E2E `report.json` only), and push. `gh pr create --base main --body-file $A/pr-body.md` if there is no PR yet.
+   - CI, per `~/.claude/CLAUDE.md`:
+     - `check` must pass.
+     - `e2e` is advice: one `gh run rerun <id> --failed`, then merge anyway, and say so in the PR, the Summary and `## Release`.
+     - `no checks reported`: wait 30 s, up to five times. Still none: follow AF's H35 precedent (run CI's steps locally into `$A/rel-ci-local.txt`).
+   - `gh pr merge <n> --merge`, then `deploy critter-connect > $A/postmerge-deploy.txt 2>&1`.
+   - **Smoke** → `$A/postmerge-smoke.txt`:
+     - critterconnect.org, play.critterconnect.org, `/explore/`, `/api/places/` and `/api/clue-game/pool/` return 200;
+     - the site says `<S>` real animals and `<30 + n>` birds;
+     - the live pool still has `L` species.
+   - Record `merged <sha>`. Set `D=$(curl -s https://play.critterconnect.org/version.txt)`, check `git merge-base --is-ancestor <merge> $D`, and record `deployed <D>`.
+   - **A failed deploy or smoke:** revert as `~/.claude/CLAUDE.md` says, write `Result: failed: <what>`, add a handoff item, and end `MISSION_BLOCKED`.
+2. **The post-merge dev build, from `D`** (brief, Goal 3):
+   1. **CI on the merge push:** `gh run list -R kc0588615/phaser-june --commit <merge> --event push --json databaseId,status,conclusion`. If none is listed, wait 30 s, up to five times. Then `gh run watch <id>`; any conclusion is fine. Record it.
+   2. **Snapshot**, only if `$A/snapshot/` doesn't exist (if it does, it is this release's: go on). CI guard, then `$A/tools/snapshot.sh <merge> > $A/postmerge-snapshot.txt 2>&1` → `snapshot ok … (species 108)`, with 7 lines, `range_traced` among them (it holds the n staged Asia rows). No old trace is reloaded this mission.
+   3. **Restore dry run:** CI guard, then `$A/tools/restore.sh > $A/postmerge-restore-dryrun.txt 2>&1` → `restore verified`.
+   4. **What to build:**
+      - If `git diff --quiet $D HEAD -- db src scripts`, build in place (`CC_WT` unset).
+      - Otherwise `git worktree add --detach /tmp/ccbas-D $D`, then `ln -s "$PWD/node_modules" /tmp/ccbas-D/node_modules`. **Never copy `.env.local` there** (RS1). Every DB command there runs through `$A/dev.sh`. `export CC_WT=/tmp/ccbas-D` for 2.5–2.9; `cd` back before 3 or 4; `git worktree remove /tmp/ccbas-D` after.
+      - Record the commit built and `CC_WT`.
+   5. **Load, build and refresh:** CI guard.
+      - Load every file `$A/tools/live-files.sh $D` lists (30 + n) with `$A/dev.sh npm run trace -- load $TR/<file> --target phaser_june_dev`. Each prints `replaced 1` → `$A/postmerge-loads.txt`.
+      - Then, back to back: `$A/dev.sh npm run content -- build > $A/postmerge-build.txt 2>&1 && $A/dev.sh ./scripts/db -1 -f $A/tools/refresh.sql > $A/postmerge-refresh.txt 2>&1` (both refreshes).
+      - A load that refuses, or a build or refresh that fails → 3.
+   6. **Check:** `$A/dev.sh npm run content -- check > $A/postmerge-check.txt 2>&1` → `Pool: <S> playable of <S> species, …` and `0 errors, 0 warnings.` Anything else → 3.
+   7. **Globe vs game** (read only):
+      - `$A/dev.sh ./scripts/db -v iucn=<shipped sis list> -f $A/tools/gk1-view-keys.sql > $A/postmerge-globe.txt`. The keys must equal `globe-expect.txt`'s; otherwise → 3.
+      - `$A/tools/ts.sh $A/tools/dealer-check.ts asia 109 --universal $U --audit $AUDN > $A/postmerge-dealer-check.txt` (no `--anchor`, no `--sim-range`), on `D`, must equal `dealer-check-final.txt`; otherwise → 3.
+      - Record the game continents beside the globe keys. A globe-vs-game difference goes in the item's "Globe vs game" line and the Summary; it is never a failure.
+   8. **Seed 7 (E3):**
+      - First, `sets.sh replay africa 7` and `seeds.ts africa 109 40 7 > $A/postmerge-seed7-prediction.txt` must give S16's value (`7 90 55 29`).
+      - Then `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh > $A/postmerge-e2e-seed7.txt 2>&1`: strict, exit 0, every check.
+      - One re-run (`-try2`) is allowed only when the sole failure is board timing.
+      - A test-script gap on its signature (H37's round-end notes gap): record it and carry on (Danby's standing answer).
+      - Any other failure is real → 3. E1 and E2 passed seed 7 on the commit before the birds, so nothing here is pre-existing.
+   9. **The Asia round (E4)**, at any n ≥ 1 (Asia is a pool at any n):
+      - `$A/tools/ts.sh $A/tools/seeds.ts asia 109 2000 --skip-round1 $SKIP > $A/seeds-as.txt` gives tier b and tier a (H31 = a + b), both filtered by C144.
+      - Each run: `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:asia E2E_SEED=<s> $A/dev.sh npm run e2e:fresh > $A/postmerge-e2e-as<s>.txt 2>&1`. It is judged by OC's Release 2.9, steps 2–5:
+        - **Counts:** a shipped bird is a mystery, and every other failure is a coverage miss (H31's six paging checks, by name; the icon check only on its zero-mismatch signature). The first run that counts ends 2.9.
+        - **Skip** (record it and try the next seed), only on these signatures:
+          - the narrowed 320 px check: 5 initials shown, rows within 1 px, board ≥ 280 px, and every `fits: false` name on `SKIP`'s list (BBBE, YGST; GSNM if E0 failed it). That id joins `SKIP` for the rest of the search;
+          - H37's round-end notes gap;
+          - a check that fails the same way in E0 (`$A/e0.md`);
+          - a check E0 never reached (a `South Asia` header, for one) that fails on the pre-birds commit by OC's label-probe method. That means a temporary `e2e.mjs` `CHANGED_LABELS` edit with the label added, seed 7 on the pre-birds code, then reverted (OC's Decisions) → `$A/postmerge-preexisting-<check>.txt`;
+          - a `flip.peeks` failure beside a photo-less animal (19, 47).
+
+          A resume-fixture failure gets one re-run with another `E2E_RESUME_SEED`. The board-timing re-run applies here too.
+        - **Real failure** → 3.
+        - **Budget:** tier b's first 3 runs that aren't skipped, then tier a's; at most 10 runs in all, skips included. If none counts: keep the build (2.6–2.8 passed), record "Asia round not run" with the seeds tried, and go to 4.
+3. **Real failure** (the brief's one accepted stop):
+   - **From 2.5 on:**
+     - `cd` back from `/tmp/ccbas-D` if there, then CI guard.
+     - `$A/tools/restore.sh > $A/postmerge-restore.txt 2>&1` → `restore verified`. That puts back species 108, with the content, views and `range_traced` as at 2.2. Record `restored`.
+     - Then add a handoff item with the output. It says that H41 (if waiting), or any earlier bird live-steps item, is paused. It also says dev keeps the n staged Asia `range_traced` rows: invisible to the views and CI, but listed by the leftover-range query (`SHAPEFILE_BEST_PRACTICES.md`, after step 8).
+     - No live-steps item. Write `Result: failed: <what>` under `## Release`, and end `MISSION_BLOCKED`.
+   - **In 2.1–2.4:** a mission-tool problem gets fixed, recorded and retried. If it can't be fixed: a handoff item and `MISSION_BLOCKED`.
+   - **Not a stop** (Danby's standing answer): a pre-existing failure, a test-script gap, or no seed counting. Record both outputs, skip that seed, keep every other check strict, list it in the Summary as a bug for later, and never file a blocking item for it.
+4. **Live-steps item:**
+   - Re-read the handoff file and H41 now: this is the run-time check.
+   - Fill every placeholder in `$A/h-draft.md`:
+     - `D` and `n`;
+     - the 30 + n files from `live-files.sh $D`, with km² for the new ones;
+     - the load lines for H41's state as read now;
+     - the check line;
+     - the Asia seed and the birds it deals (or "not run", with why and the seeds tried);
+     - the gate's counts and shares, display faults, and globe vs game;
+     - the Indian Peafowl left out;
+     - H41's notes, if it is superseded.
+   - File it as the next `H<n>`, with `Blocks: the birds in the live game (live keeps L animals until this runs; nothing is broken meanwhile)`.
+   - In the same edit, if H41 is still `waiting on you` with nothing under **Your reply**: set it `closed`, add "superseded by H<n> (mission cc-birds-asia)", and move it under `## Closed`. If it has a reply, or is `done`, never supersede it: pick it up as usual and act on what Danby wrote.
+   - Record `H<n> written`.
+- **Record under `## Release`:**
+  - the merge, the deploy's last line, and the smoke;
+  - the post-merge build: the snapshot line, check line, globe, seed 7, and 2.9's seeds with the run that counted (or "not run"), plus any pre-existing or test-script items;
+  - `release-state.txt`, copied.
+
+  Then `Result: done`, and a line in the PR and in the Summary.
+- **Artifacts:** `release-state.txt`, `postmerge-*.txt`, `seeds-as.txt`, `snapshot/`, and `e2e-postmerge/` (`seed7/` and the counted Asia run `as-seed<s>/` in full; `report.json` only from the others).
+
+**Disk** (1.8 GB free at planning):
+- **E2E folders with screenshots:** at most two at a time.
+  - `e2e-baseline/` stays until S20, then becomes `e2e-baseline-report.json`.
+  - `e2e-s20/` is deleted once `e2e-final/` is written.
+  - `e2e-final/` and `e2e-postmerge/` are kept for the release.
+  - An inserted `src/` step's `e2e-sN/` replaces any older intermediate folder.
+- **`report.json` only:** E0, `P=rel`, diagnostics, failed or skipped runs, and the site test.
+- **Clean up:** delete `e2e-artifacts/<run>/` after copying, `.next/` after each build, and raw pages once extracted.
+- `df -h /` ≥ 1 GB before every E2E and build.
+
+## Failure modes
+
+Written before any code (owner's rule).
+- **Repo code:** none is planned. An inserted code step (a tracer or pipeline bug, a sign) appends its failure modes here first, writes them as tests, and sees them fail. The tracer re-run (Conventions) is its regression check.
+- **Mission tools:** repointed only, never committed; no new tool code. Each line reads "what could go wrong → the recorded check that catches it". Each check runs before the tool's output is trusted.
+
+**Repoints** (S3 → `$A/s3-tools-checks.txt`):
+- **FV1 · `final-verify.sh` is left on South America, or lists Asia twice** → `grep -n -E 'south-america 101|seeds-sa|bands south-america|africa 101|ccbsa' $A/tools/final-verify.sh` prints nothing; `:11 OC=oceania` and `replay africa 7` are kept; `bash -n` passes; `SKIP=__E0__` makes `seeds.ts` exit non-zero.
+- **FV2 · `AUDN` is wrong** → the script's computed `AUDN`, printed once, is `79,…,108` today. `dealer-check.ts asia 109 --audit "$AUDN"` exits 0, so no id is a non-bird.
+- **TS1 · Bundles or paths still point at SA** → `grep -rn -E 'missions/cc-birds-south-america|worktrees/cc-birds-south-america|/tmp/ccbsa' $A/tools $A/dev.sh $A/live-ro.sh` prints nothing (re-run in S19).
+
+**`anchors.args`** (every P unit; results in the bird file):
+- **AA1 · A line names a bird with no profile** → `dealer-check.ts:151` stops (`--anchor: unknown sis`): fail fast. The line count equals the number of profiles from 109, and each sis matches one's `iucnId`.
+- **AA2 · A profiled bird has no line** (it falls back to its one listed anchor, `:153,158`) → in the preview, each new bird's `SIMULATED` countries equal its bird file's codes.
+- **AA3 · Codes `ranges` won't give** (a `notPresent` or would-be single-holder code) → S7's derivation in each bird file. S16, with no `--anchor`, is the verdict; a region that differs between the preview and S16 is noted, not a failure.
+- **AA4 · The file leaks into a verdict run** → `grep -c -E -- '--anchor|--sim-range' $A/tools/final-verify.sh` prints 0, and S16's and Release 2.7's command lines carry neither.
+
+**`seeds.ts`** (code unchanged; S3):
+- **SW1 · `asia` replays a different deal from the game's** → in E0's report, each round's suspects and mystery equal those of `seeds.ts asia 109 2000 <s>`.
+
+**Live file list** (S19; SA's checks, re-run):
+- **FL1 · A glob over `traces/`** (it holds both woodpecker files) → the list is generated from the profiles. On HEAD it has 30 + n lines, and the woodpecker's is `A288369197`.
+- **FL2 · A missing file passes** → with `TR` pointed at an empty folder, it exits non-zero, naming the first file.
+- **FL3 · Duplicates or order drift** → sorted by id, with one line per id.
+
+**The release's `/tmp` checkout** (Release 2.4, only when not building in place):
+- **RS1 · An unwrapped command reaches live** → `test ! -e /tmp/ccbas-D/.env.local`, and `(cd /tmp/ccbas-D && ./scripts/db -tA -c 'select 1')` exits non-zero with "DATABASE_URL is not set". Record both in `release-state.txt`.
+
+**The peafowl's refusal** (S4; recorded, no code):
+- **PR1 · `trace` stops on a missing sidecar (ENOENT) and writes no `.refused.txt`** → the sidecar is written first. `$TR/<base>.refused.txt` then exists with `reason=unknown layout: frame left edge`, and there is no `<base>.geojson` and no load.
 
 ## Code review (Astra)
 
@@ -507,5 +1157,6 @@ SHOULD-CONSIDER:
 - 2026-12-08 23:05 UTC · Astra review: Skipped (exit 3, usage limit; brief doesn't ask to wait). Plan-only, no checks needed.
 - 2026-12-08 23:00 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (`--anchor` on unknown sis throws in P previews: append per P unit; Release 2.4 must not copy live `.env.local` to /tmp) + 5 SHOULD-CONSIDER; go to Revision. Plan-only, no checks needed.
 - 2026-12-08 23:06 UTC · Revision: `architect` resolved all 4 MUST-FIX/MISSED (preview FAIL never a leave-out, W12 decides; cumulative `anchors.args` appended per P unit, no tool change; peafowl sidecar before `trace`; Release 2.4 never copies `.env.local`) + all 10 SHOULD-CONSIDER folded in; claims re-checked in `dealer-check.ts:151-158`, `connect.ts:8`. Plan-only, no checks needed.
+- 2026-12-08 23:35 UTC · Steps: `planner` wrote S1–S20 (one per design unit; 7 birds expected, ids 109–115), Verification (E0–E4, final-verify, release 0–4 per Goal 3) and Failure modes. Lead copied `/tmp/as-arch-probe` → `$A/tools/probe-as/`, `/tmp/as-arch-view` → `$A/arch-view/` (S1's save done early). Plan-only, no checks needed.
 
 ## Summary
