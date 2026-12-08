@@ -2142,5 +2142,24 @@
     "accessed": "2026-11-23",
     "cite": "Don E. Wilson, & Russell A. Mittermeier. (2011). Manis gigantea Illiger 1815. https://doi.org/10.5281/ZENODO.5720446",
     "license": "CC0 1.0"
+  },
+  "https://www.iucnredlist.org/species/22706253/130413724": {
+    "accessed": "2026-12-08",
+    "cite": "BirdLife International. 2018. Paradisaea raggiana. The IUCN Red List of Threatened Species 2018: e.T22706253A130413724. https://dx.doi.org/10.2305/IUCN.UK.2018-2.RLTS.T22706253A130413724.EN.",
+    "archive": "https://web.archive.org/web/20261208055654/https://www.iucnredlist.org/species/22706253/130413724/pdf"
+  },
+  "https://www.iucnredlist.org/species/22706253/130413724#geographic-range": {
+    "accessed": "2026-12-07",
+    "cite": "BirdLife International and Handbook of the Birds of the World (2016) 2007"
+  },
+  "https://doi.org/10.1093/auk/100.1.1": {
+    "accessed": "2026-12-08",
+    "cite": "Beehler, B. (1983). Frugivory and Polygamy in Birds of Paradise. The Auk, 100(1), 1–12. https://doi.org/10.1093/auk/100.1.1",
+    "archive": "https://web.archive.org/web/20240713105138/https://sora.unm.edu/sites/default/files/journals/auk/v100n01/p0001-p0012.pdf"
+  },
+  "https://archive.org/details/biostor-200589": {
+    "accessed": "2026-12-08",
+    "cite": "Davis, W. E., Jr., & Beehler, B. M. (1994). Nesting Behavior of a Raggiana Bird of Paradise. The Wilson Bulletin, 106(3), 522–530.",
+    "license": "CC BY-NC 3.0"
   }
 }

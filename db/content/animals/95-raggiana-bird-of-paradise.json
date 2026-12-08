@@ -1,0 +1,180 @@
+{
+  "id": 95,
+  "commonName": "Raggiana Bird-of-paradise",
+  "scientificName": "Paradisaea raggiana",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Passeriformes",
+    "family": "Paradisaeidae",
+    "genus": "Paradisaea"
+  },
+  "iucnId": 22706253,
+  "redList": {
+    "category": "LC",
+    "year": 2018,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22706253/130413724"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    "size": {
+      "value": "small",
+      "note": "Three adult males weighed in one study averaged about 250 g.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/100.1.1"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in rainforest from the lowlands up into the mountains, and also in village gardens and on land where the forest has been badly damaged.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is a common bird of forest and forest edges in the lowlands and hills.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "morphology",
+      "text": "The male has an emerald green throat and two long, wire-like middle tail feathers.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "morphology",
+      "text": "The male has thick, silky orange or orange-red plumes on his sides, which he raises into a cascade when he displays.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "morphology",
+      "text": "The female is smaller than the male, colored in browns, tans and dull yellow, and is usually silent.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "behavior",
+      "text": "Several males gather in the high branches of one forest tree, where they display to visiting females and mate with them.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "behavior",
+      "text": "It picks fruit while perched and never snatches it in flight.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/100.1.1"
+    },
+    {
+      "category": "diet",
+      "text": "It is a fruit eater that takes a little from many kinds of fruit rather than depending on one.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/100.1.1"
+    },
+    {
+      "category": "diet",
+      "text": "Of all the fruits it and its relatives ate at one site, it took the largest, and also nearly the smallest.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/100.1.1"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female builds the nest, sits on the eggs and raises the young alone; the male doesn't help.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is a cup of roots, vines and leaves, lined with thin, wire-like fern stems.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its chick is fed only insects and other small creatures for its first five days, then fruit as well.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "conservation",
+      "text": "It is still common, but it is thought to be declining because of habitat loss and heavy hunting.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "In its home country it is used in handicrafts, and abroad it is traded as a pet or display bird.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the national symbol of Papua New Guinea.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "key_fact",
+      "text": "It was the biggest of nine closely related birds studied at one site.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/auk/100.1.1"
+    },
+    {
+      "category": "life_description",
+      "text": "At one nest, the female sat on it about three-quarters of the time before the chick hatched, and stayed on through heavy rain.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "life_description",
+      "text": "When a hawk perched near her nest, the female sat still and quiet.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    },
+    {
+      "category": "life_description",
+      "text": "The mother ate her chick's droppings, so none fell below the nest.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-200589"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22706253/130413724",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22706253/130413724#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Raggiana_Bird-of-Paradise_wild_5.jpg/500px-Raggiana_Bird-of-Paradise_wild_5.jpg",
+    "credit": "markaharper1",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Raggiana_Bird-of-Paradise_wild_5.jpg"
+  }
+}

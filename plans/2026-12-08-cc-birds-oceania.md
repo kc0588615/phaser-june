@@ -754,7 +754,7 @@ Architect, 2026-12-08, on `d8d13f82`. Every cited line re-opened; the notes prob
 - [x] S11 · **P2 · Pesquet's Parrot** (id 94). ADW is a stub.
   - `one_island` only if a source says its whole range is on New Guinea.
   - Its dealer preview is DU6's real case: no continent has 12 yet, so its line must read "judged on Anywhere" and name its Anywhere set and deck. Copy that line into `$A/s8-tools-checks.txt`.
-- [ ] S12 · **P3 · Raggiana Bird-of-paradise** (id 95). ADW is a stub.
+- [x] S12 · **P3 · Raggiana Bird-of-paradise** (id 95). ADW is a stub.
   - Its initials, RBOP, are on `SKIP` (S9): a display fault, never a reason to leave it out.
   - `one_island` as for the parrot.
 - [ ] S13 · **P4 · Malleefowl** (id 96). ADW is a stub; use the recovery plan and Conservation Advice (`government`).
@@ -1122,6 +1122,7 @@ Written before the code (owner's rule).
 - S9: **SKIP = `27,31,95`** (E0, `$A/e0.md`). On b92fed88, Anywhere fallback at 320 px: NHNW (31, seed 18) and WLBE (27, seed 3) `fits: false`; ELBE (67) fits; rows 42 px ×6 and board 320×300 on both, so no row or board failure is pre-existing. RBOP (Raggiana, id 95; its id if it moves) listed by answer c. Release 2.9.3 skips a seed only on these names with rows and board passing.
 - S10: Papuan Hornbill sources: assessment, Groot et al. 2024 Zoo Biology (CC BY, `literature`: size from its mean masses 1,720/1,667 g → small, clear of the 1.8–2.2 kg edge), and the IUCN SSC Hornbill Specialist Group species page as tier-3 `ngo` (social pairs, `fruit_eater`, `bare_face`, `throat_patch`). `young`, `lifespan`, `activity`, `trees` left out (no citable source). `casque` held, not carried (tier 3 only, S10 rule) and `egg_guarding` held (F3): both in `held-not-carried.json`.
 - S11: Pesquet's Parrot `diet` = `plants`: the 2026 assessment names figs and flowers only, and no source names an animal food it is known to eat (Taprobanica 2025's "possibly insects" is hedged and cites a hobby magazine; Pryor et al. 2001: insects "likely provide little protein"). `size` small from Pryor et al. 2001 (three captive adults, mean 757 g; The Auk, free via SORA). `one_island` carried (Mack & Wright 1998: "endemic to the island of New Guinea"; trace New Guinea only). `social`, `lifespan` ("could be 20-40 years", hedged: a fact only), `activity`, `trees` left out.
+- S12: Raggiana sources: assessment (habitats, trend, use and trade only: no ecology text), Beehler 1983 The Auk (size small from 3 adult males' mean 246 g; `fruit_eater`) and Davis & Beehler 1994 Wilson Bulletin (BioStor scan on archive.org, CC BY-NC 3.0; nesting, plumage, lek). `diet` = `mixed`: the female catches arthropods for the chick (DB94) and the bird diet rule makes a fruit-eater any source says takes insects `mixed`. `young` left out (only a single watched nestling; clutch lines are family-wide or offline). `one_island` held, not carried (no source says the whole range is on New Guinea; DB94 names the country) and `egg_guarding` held (female incubates alone): both in `held-not-carried.json`.
 
 ## Log
 
@@ -1144,5 +1145,6 @@ Written before the code (owner's rule).
 
 - 2026-12-08 07:04 UTC · S10: profile 93 Papuan Hornbill (5 traits: feathers, eggs, small, mixed, pairs; 16 clues, 6 facts; signs bare_face, throat_patch, fruit_eater; held egg_guarding, casque); 4 citations; photo looked at. Preview no PROBLEM/cite warn; dealer preview Anywhere PASS (oceania FAIL only: no range until S18). typecheck, lint 0; test Expected red only (content.test.ts: hornbill's 2 Range lines).
 - 2026-12-08 07:15 UTC · S11: profile 94 Pesquet's Parrot (6 traits: feathers, eggs, young one, small 757 g, diet plants; 18 clues, 6 facts; signs one_island, bare_face, loud_calls, often_in_trees, fruit_eater; none held); sources 2026 assessment, Mack & Wright 1998, Pryor et al. 2001 (Auk), Pramunandya & Haryoko 2025 (CC BY); 5 citations; photo looked at. Preview no PROBLEM/cite warn; dealer preview Anywhere PASS "judged on Anywhere" (DU6 real case, copied to s8-tools-checks). typecheck, lint 0; test Expected red only (hornbill's 2 Range lines).
+- 2026-12-08 07:20 UTC · S12: profile 95 Raggiana Bird-of-paradise (4 traits: feathers, eggs, small 246 g, mixed; 14 clues, 5 facts; signs throat_patch, fruit_eater; held egg_guarding, one_island); sources 2018 assessment, Beehler 1983 (Auk), Davis & Beehler 1994 (Wilson Bull., archive.org CC BY-NC); 4 citations; photo looked at. Preview no PROBLEM/cite warn; dealer preview Anywhere PASS (oceania FAIL only: no range until S18), false-no 0/0. typecheck, lint 0; test Expected red only (content.test.ts: hornbill's + Raggiana's 2 Range lines).
 
 ## Summary
