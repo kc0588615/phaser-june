@@ -891,7 +891,7 @@ SHOULD-CONSIDER:
     - `$A/dev.sh ./scripts/db -tA -f $A/tools/dev-content-hash.sql > $A/s19-dev-hash-now.txt` (read only) shows `species 108`: dev still holds `main`'s content;
     - base checks.
 
-- [ ] S20 · **W16 · Pre-PR checks: the Final Verification block** (the DoD's final-commit list).
+- [x] S20 · **W16 · Pre-PR checks: the Final Verification block** (the DoD's final-commit list).
   - Run `$A/tools/final-verify.sh s20` (`P=s20`). E2E E1 goes to `$A/e2e-s20/`.
   - Then copy `$A/e2e-baseline/report.json` to `$A/e2e-baseline-report.json` and delete `e2e-baseline/` (Disk).
   - **Must show:** every Verification item. E2E equals the Baseline, since dev's content and views are still `main`'s.
@@ -1219,5 +1219,6 @@ Written before any code (owner's rule).
 - 2026-12-09 03:55 UTC · S17: content review (Fable) 10 mismatches, all applied: gate drops `white_tail_tip` from 109/111/113 (93 holds it), 114 `face_markings` held (listed 6 → 10), 6 wordings, 6 licences removed, 4 extracts re-saved; S16 runs re-run: dealer 6/6 PASS, gate 0; bot 4 places = Baseline, Asia ★★★ 82 %; deals, sets, seed 7 = S16. typecheck, lint exit 0; test 339 pass/0 fail/1 todo; preview 0 PROBLEM/cite warn.
 - 2026-12-09 04:03 UTC · S18: docs: CONTENT_SOURCES Birds (size sexed-mass rule, Asia signs/bars/false-no/routes), SHAPEFILE (Asia km/px, refusals, trogon strip, world pages), birds-candidates (Asia Outcome; Next = 36 of 40 + 4 left out), AGENTS Birds line; `whole-list.md` = Next (40). typecheck, lint exit 0; diff docs only.
 - 2026-12-09 04:06 UTC · S19: live file list 36 (FL1–FL3, TS1 pass), `h-draft.md` (H41-superseded and picked-up variants, H41 notes carried, SA/OC replays unchanged), `pr-body.md`, release tools read (bash -n ok), no snapshot/release-state, dev species 108. typecheck, lint exit 0.
+- 2026-12-09 04:45 UTC · S20: `final-verify.sh s20` all exit 0 (`s20-status.txt`), tree clean before/after: typecheck, lint, test 339 pass/0 fail/1 todo, preview 0 PROBLEM/cite warn, E2E seed 7 1358/1358 (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi = Baseline; `$A/e2e-s20/`), site build + e2e:site, next build; bot = S17 (4 places = Baseline, Asia 24/22 ★★★ 82 %), world bot = S17; deals 87/87 (`d2c30f36`) + 80/80 (`0265ed9b`), = S17 but timing; sets PASS ×2; dealer = S17 (6 PASS of 6, gate 0, listed 10); seed 7 `7 90 55 29`; tiers b 447 / a 598; bands split 0.713; diffstat in Scope only. `e2e-baseline/` → `e2e-baseline-report.json` (Disk).
 
 ## Summary
