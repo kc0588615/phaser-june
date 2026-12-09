@@ -679,7 +679,7 @@ SHOULD-CONSIDER:
 - [x] S6 · **T3 · Blue-bearded Bee-eater, Sirkeer Malkoha** (F4, F5).
   - **Bee-eater** (≈ 2.2 km/px): peninsular and NE India, mainland SE Asia, Hainan (`CHN`). Anchor MMR.
   - **Malkoha** (≈ 1.8 km/px): India, Pakistan, Nepal, SE Sri Lanka, and a BGD edge. PAK is expected over the line (F4). Anchor IND.
-- [ ] S7 · **T4 · Green Peafowl, Great Slaty Woodpecker; `n`; final preview codes** (F2, F5; Open risks 2, 4, 5).
+- [x] S7 · **T4 · Green Peafowl, Great Slaty Woodpecker; `n`; final preview codes** (F2, F5; Open risks 2, 4, 5).
   - **Green Peafowl** (≈ 2.1 km/px): a hatched block over Thailand, Laos and the Malay Peninsula.
     - Its resident fill: Myanmar–Yunnan into western and northern Thailand; Cambodia–southern Vietnam; Java (`IDN`).
     - THA must pass the line. Otherwise the bird is left out (Open risk 5).
@@ -765,7 +765,7 @@ SHOULD-CONSIDER:
   - `feather_crest`, and `bare_face` (its facial skin).
   - `size` by F6's sexed-mass rule.
   - `feeds_on_ground`: its Anywhere set takes the Galliformes first, and 96 holds the sign without carrying it. If the preview's gate already shows 96 as not fitting GP's own note, drop the sign now (the macaw and Salvin's precedent).
-- [ ] S14 · **P7 · Great Slaty Woodpecker** (id 115).
+- [x] S14 · **P7 · Great Slaty Woodpecker** (id 115). **Left out: map refused by `georef` (S7; inlierFraction 0.353, pale borders, the Kori case).** The "Then" check is moot: every assessment was read (S1, S2).
   - `tap_forager` only with a "listens for hollow spots" quote; `loud_calls` only with "carries far"; `often_in_trees`.
   - On Anywhere it meets 88 (Picidae), 85 and 103 (Piciformes): note them.
   - **Then:** any bird whose assessment PDF still isn't there is left out (unreadable-assessment rule).
@@ -1164,6 +1164,11 @@ Written before any code (owner's rule).
 - **S5 · Red-headed Trogon placed** (2.379 km/px, inliers 0.562, no rival), loaded on dev. Non-breeding strip stays out of the trace (Open risk 3 didn't bite). 11 codes pass, all listed; anchor VNM passes; **BGD 971 km² under the line** ("listed, under the line": the page's BGD fill is mostly non-breeding); HKG 356 under, unlisted.
 - **S6 · Blue-bearded Bee-eater placed** (2.133 km/px, inliers 0.527, no rival), loaded on dev. 10 codes pass, every listed row (counted resident) traced; anchor MMR passes; **BGD 33,962 km² passes** (listed: keep); MYS 66 km² label speck under the line, unlisted. No PAK.
 - **S6 · Sirkeer Malkoha placed** (1.678 km/px, inliers 0.566, no rival), loaded on dev; sidecar citation is HBW **2009** (not 2014). IND (anchor), **PAK 51,564 km² passes** (listed resident: keep; F4), NPL, LKA pass. BTN 2,484 km² = label specks, under the line, unlisted. No BGD overlap (plan expected a possible edge).
+- **S7 · Green Peafowl placed** (2.112 km/px, inliers 0.635, no rival; hatched `Possibly Extinct` not kept, Open risk 4 didn't bite), loaded on dev. 7 codes pass, all listed resident; **anchor THA passes (81,718 km²)**, Open risk 5 didn't bite. BTN 231 (label) and TWN 69 (speck) unlisted, under the line: `notPresent` `uncertain`. `Native, Extinct` BGD, IND, MYS: no overlap, no entry.
+- **S7 · Great Slaty Woodpecker left out: map refused** (`georef: not placed`, inlierFraction 0.353 < 0.45; RMS 1.09, bar ratio 0.986: the fit looks right). `isBorder` crop check: its borders read R−G ≈ 4–5 (needs ≥ 8; 81 of 1,488 mauve px pass, vs 496 on GP's page), the Kori Bustard's case, plus a sea-heavy frame with inland borders under fill. A tint calibration isn't a tracer bug (Africa: "a later mission's call"; widening it changes every shipped map's features, so the re-trace rule can't hold). Refusal stands (Open risk 2). Unblock: a per-page `isBorder` calibration mission re-tracing every shipped map, or BirdLife spatial data (Danby's call). No profile, no dev row, nothing to undo; S14 checked off. No handoff item.
+- **S7 · `n` = 6** (hornbill, bustard, trogon, bee-eater, malkoha, Green Peafowl), expected ids 109–114 in finishing order; `S` = 114 species, 36 traced ids. AS1 ships three (hornbill, bustard, GP; Indian Peafowl refused), AS2 three (trogon, bee-eater, malkoha; woodpecker refused).
+- **S7 · Speck rule corrected:** S4–S6 wrote "nothing (under the line)" for unlisted specks; the H29 rule (`SHAPEFILE_BEST_PRACTICES.md:117-120`, `CONTENT_SOURCES.md:26`; OC's parrot AUS 15 km²) puts **any** unlisted overlap into `notPresent` `uncertain`. Fixed in the bird files: bustard NPL, trogon HKG, bee-eater MYS, malkoha BTN (and GP's BTN, TWN). Present countries don't change (`range.countries` never holds them). Listed-under-line codes (hornbill BTN, trogon BGD) take no entry.
+- **S7 · Final preview codes** (bird files; every code has an older holder or is PAK, none drops): hornbill BGD CHN IDN IND KHM LAO MMR MYS NPL THA VNM; bustard IND PAK; trogon BTN CHN IDN IND KHM LAO MMR MYS NPL THA VNM; bee-eater BGD BTN CHN IND KHM LAO MMR NPL THA VNM; malkoha IND LKA NPL PAK; GP CHN IDN KHM LAO MMR THA VNM.
 
 ## Log
 
@@ -1181,5 +1186,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:58 UTC · S4: Indian Peafowl sidecar + `trace` → refused (frame left edge), left out; Great Hornbill traced (2.93M km², 39 parts, overlay right, BHUTAN label specks only), loaded on dev, 11 codes keep, BTN under line, anchor MMR passes. typecheck, lint exit 0.
 - 2026-12-09 00:00 UTC · S5: bustard traced (451,858 km², 7 blocks + 43 Himalayan specks; overlay right), PAK passes by 102 km² (keep), anchor IND; trogon traced (2,555,282 km², 8 parts; non-breeding strip excluded), BGD under line, anchor VNM; both loaded on dev, no refresh. typecheck, lint exit 0.
 - 2026-12-09 00:05 UTC · S6: bee-eater traced (2,615,239 km², 27 parts; overlay right), 10 codes keep incl. BGD, anchor MMR; malkoha traced (2,354,688 km², 52 parts, Himalayan label specks), PAK passes (keep), BTN under line, anchor IND; both loaded on dev, no refresh. typecheck, lint exit 0.
+- 2026-12-09 00:08 UTC · S7: Green Peafowl traced (1,107,288 km², 8 parts; overlay right, hatched not kept), anchor THA passes, loaded on dev, no refresh; woodpecker refused (inliers 0.353, pale borders, Kori case), left out, S14 checked; n = 6; speck rule corrected (unlisted overlaps → `notPresent` `uncertain`); final preview codes in bird files. typecheck, lint exit 0.
 
 ## Summary
