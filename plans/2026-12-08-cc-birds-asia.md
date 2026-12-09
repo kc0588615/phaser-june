@@ -676,7 +676,7 @@ SHOULD-CONSIDER:
   - **Trogon** (≈ 2.5 km/px, medium risk; Open risk 2): the `Extant (non-breeding)` strip (#E8BD61), on the Chittagong–Arakan edge and near Guwahati, must stay non-breeding on the overlay.
     - If it is painted resident (Open risk 3): the tracer-bug rule, or leave the bird out.
     - BGD follows the country rule. Anchor VNM.
-- [ ] S6 · **T3 · Blue-bearded Bee-eater, Sirkeer Malkoha** (F4, F5).
+- [x] S6 · **T3 · Blue-bearded Bee-eater, Sirkeer Malkoha** (F4, F5).
   - **Bee-eater** (≈ 2.2 km/px): peninsular and NE India, mainland SE Asia, Hainan (`CHN`). Anchor MMR.
   - **Malkoha** (≈ 1.8 km/px): India, Pakistan, Nepal, SE Sri Lanka, and a BGD edge. PAK is expected over the line (F4). Anchor IND.
 - [ ] S7 · **T4 · Green Peafowl, Great Slaty Woodpecker; `n`; final preview codes** (F2, F5; Open risks 2, 4, 5).
@@ -1162,6 +1162,8 @@ Written before any code (owner's rule).
 - **S4 · Great Hornbill placed** (2.185 km/px, inliers 0.571, no rival), loaded on dev. 11 codes pass, all listed resident; anchor MMR passes; BTN listed but under the line (page draws no fill there; label specks only); no PAK. ~35 label/relief specks recorded as artefacts, none decides a code.
 - **S5 · Great Indian Bustard placed** (1.228 km/px, inliers 0.682, no rival; hatched `Possibly Extinct` not kept), loaded on dev. IND (anchor) and **PAK 5,102 km² pass** (Thar fill over the border, listed resident: keep; PAK's holders become 59 + the bustard). NPL 818 = Himalayan relief specks (43 parts), under the line.
 - **S5 · Red-headed Trogon placed** (2.379 km/px, inliers 0.562, no rival), loaded on dev. Non-breeding strip stays out of the trace (Open risk 3 didn't bite). 11 codes pass, all listed; anchor VNM passes; **BGD 971 km² under the line** ("listed, under the line": the page's BGD fill is mostly non-breeding); HKG 356 under, unlisted.
+- **S6 · Blue-bearded Bee-eater placed** (2.133 km/px, inliers 0.527, no rival), loaded on dev. 10 codes pass, every listed row (counted resident) traced; anchor MMR passes; **BGD 33,962 km² passes** (listed: keep); MYS 66 km² label speck under the line, unlisted. No PAK.
+- **S6 · Sirkeer Malkoha placed** (1.678 km/px, inliers 0.566, no rival), loaded on dev; sidecar citation is HBW **2009** (not 2014). IND (anchor), **PAK 51,564 km² passes** (listed resident: keep; F4), NPL, LKA pass. BTN 2,484 km² = label specks, under the line, unlisted. No BGD overlap (plan expected a possible edge).
 
 ## Log
 
@@ -1178,5 +1180,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:53 UTC · S3: tools repointed (FV1, TS1 pass; FV2 proxied pre-birds), live 92/14/92; E0 Asia seed 1 on pre-birds dev 1344/1345 (only GSNM at 320 px), SW1 4/4, headers fit; SKIP=18,47,34; C144 5→6 taken (`e0.md`). typecheck, lint exit 0.
 - 2026-12-08 23:58 UTC · S4: Indian Peafowl sidecar + `trace` → refused (frame left edge), left out; Great Hornbill traced (2.93M km², 39 parts, overlay right, BHUTAN label specks only), loaded on dev, 11 codes keep, BTN under line, anchor MMR passes. typecheck, lint exit 0.
 - 2026-12-09 00:00 UTC · S5: bustard traced (451,858 km², 7 blocks + 43 Himalayan specks; overlay right), PAK passes by 102 km² (keep), anchor IND; trogon traced (2,555,282 km², 8 parts; non-breeding strip excluded), BGD under line, anchor VNM; both loaded on dev, no refresh. typecheck, lint exit 0.
+- 2026-12-09 00:05 UTC · S6: bee-eater traced (2,615,239 km², 27 parts; overlay right), 10 codes keep incl. BGD, anchor MMR; malkoha traced (2,354,688 km², 52 parts, Himalayan label specks), PAK passes (keep), BTN under line, anchor IND; both loaded on dev, no refresh. typecheck, lint exit 0.
 
 ## Summary
