@@ -744,7 +744,7 @@ SHOULD-CONSIDER:
     - `loud_calls` only with a "carries far" quote.
     - The sealed female's `egg_guarding` is held, not carried.
   - Part it from 93 (small, `southeast-asia` only) on region, and on size if a mass is sourced.
-- [ ] S9 · **P2 · Great Indian Bustard** (id 110). Tier 3 MoEFCC and WII documents likely carry its traits.
+- [x] S9 · **P2 · Great Indian Bustard** (id 110). Tier 3 MoEFCC and WII documents likely carry its traits.
   - `breast_band` (the male's black band) on a quote.
   - `feeds_on_ground` is held unless a "most of its food" quote exists.
   - PAK as S5 found.
@@ -1172,6 +1172,8 @@ Written before any code (owner's rule).
 - **S8 · Great Hornbill profiled, id 109** (`iucn` 2020 + `adw` full + `ngo` HSG). `size` medium (ADW 3 kg, outside the edge zone; HSG masses agree), `diet` mixed, `activity` day, `trees` yes (ADW "arboreal"; HSG "Occasionally descends"), `lifespan` long, `young` one; `social` left out (pairs/family groups vs roost flocks of hundreds: conflict). Signs carried: `casque` (first carrier; one holder, field guide only), `white_tail_tip`, `loud_calls` (HSG "heard over 800 meters"), `often_in_trees`, `fruit_eater`, `territorial`.
 - **S8 · `territorial` carried, not held** (beyond F7's P1 list): held, it gave 11 listed false "no"s on Anywhere (mysteries 86, 87, 89, 92); ADW quotes it, so carrying it is the sourced fix (0). `seed_spreader` not taken: no source says the seeds pass in droppings (the witness), so the gape/nutmeg clue is untagged. For S18: `casque` and `territorial` newly checked for a bird.
 
+- **S9 · Great Indian Bustard profiled, id 110** (`iucn` 2018 + `literature`: Baker 1929 *Fauna* vol. VI, Kulkarni 1981, Joshua et al. 2005, Shivrajkumar 1962, the last three *JBNHS* on BioStor). `size` medium (Baker: male average 21 lb ≈ 9.5 kg, female 8–11 lb; tier 2, both sexes mid-band; WII 2023 captive masses agree, not cited), `diet` mixed, `activity` day, `social` groups (winter flocks, summer harems; no source says solitary), `young` one. Left out: `trees` (no "lives on the ground" quote), `lifespan` (none stated), `elevation` (upper limit not given; Salvin's precedent). `notPresent` NPL `uncertain`. Signs carried: `breast_band` (first carrier, iucn), `feather_crest`, `loud_calls` (Kulkarni "heard from a long distance"), `territorial`, `camouflage`; held: `feeds_on_ground` (no "most of its food" quote), `egg_guarding`. WII/MoEFCC route (F12) gave nothing citable: the 2023 WII report's masses are captive birds'. For S18: `breast_band`, `camouflage`, `feather_crest` newly checked for a bird.
+
 ## Log
 
 - 2026-12-08 21:20 UTC · Baseline: SA tools copied/repointed to `$A`; typecheck, lint, unit (339+1 todo), bot (5 places + world), deals, sets, bands, E2E seed 7 (1358/1358) all exit 0 and = SA final; dev = main (108), live 92 (H41 waiting).
@@ -1190,5 +1192,6 @@ Written before any code (owner's rule).
 - 2026-12-09 00:05 UTC · S6: bee-eater traced (2,615,239 km², 27 parts; overlay right), 10 codes keep incl. BGD, anchor MMR; malkoha traced (2,354,688 km², 52 parts, Himalayan label specks), PAK passes (keep), BTN under line, anchor IND; both loaded on dev, no refresh. typecheck, lint exit 0.
 - 2026-12-09 00:08 UTC · S7: Green Peafowl traced (1,107,288 km², 8 parts; overlay right, hatched not kept), anchor THA passes, loaded on dev, no refresh; woodpecker refused (inliers 0.353, pale borders, Kori case), left out, S14 checked; n = 6; speck rule corrected (unlisted overlaps → `notPresent` `uncertain`); final preview codes in bird files. typecheck, lint exit 0.
 - 2026-12-09 00:40 UTC · S8: Great Hornbill profile 109 (iucn, adw, ngo HSG; 4 citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 0 (territorial carried, was 11 held), universal 22 on older Asia turtle mysteries (7.4%, H34 = a); AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
+- 2026-12-09 00:23 UTC · S9: Great Indian Bustard profile 110 (iucn + 4 open `literature` pages; 6 citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 0, universal 26 (Asia turtle mysteries, 7.0%, H34 = a); AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
 
 ## Summary
