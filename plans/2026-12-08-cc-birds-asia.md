@@ -2,7 +2,7 @@
 mission: cc-birds-asia
 project: critter-connect
 branch: agent/cc-birds-asia
-status: active
+status: done
 started: 2026-12-08 20:54 UTC
 ---
 
@@ -1223,5 +1223,61 @@ Skipped: usage limit reached; next retry after 2026-12-09 05:32 UTC (`astra-revi
 - 2026-12-09 04:06 UTC · S19: live file list 36 (FL1–FL3, TS1 pass), `h-draft.md` (H41-superseded and picked-up variants, H41 notes carried, SA/OC replays unchanged), `pr-body.md`, release tools read (bash -n ok), no snapshot/release-state, dev species 108. typecheck, lint exit 0.
 - 2026-12-09 04:32 UTC · S20: `final-verify.sh s20` all exit 0 (`s20-status.txt`), tree clean before/after: typecheck, lint, test 339 pass/0 fail/1 todo, preview 0 PROBLEM/cite warn, E2E seed 7 1358/1358 (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi = Baseline; `$A/e2e-s20/`), site build + e2e:site, next build; bot = S17 (4 places = Baseline, Asia 24/22 ★★★ 82 %), world bot = S17; deals 87/87 (`d2c30f36`) + 80/80 (`0265ed9b`), = S17 but timing; sets PASS ×2; dealer = S17 (6 PASS of 6, gate 0, listed 10); seed 7 `7 90 55 29`; tiers b 447 / a 598; bands split 0.713; diffstat in Scope only. `e2e-baseline/` → `e2e-baseline-report.json` (Disk).
 - 2026-12-09 04:33 UTC · Code review (Astra): Skipped (exit 3, usage limit; brief doesn't ask to wait). No steps added; next unit is Final. Plan-only, no checks needed.
+- 2026-12-09 04:58 UTC · Final unit: `final-verify.sh final` all exit 0 on `c99ea637`, tree clean before/after; every result = S20 but timing lines (test 339/0/1, preview 0, E2E seed 7 1358/1358 = Baseline, artifact `$A/e2e-final/`; site 444/444; bot, deals, sets, dealer, seed 7, tiers, bands = S20). No S18 number changed (docs untouched). `e2e-s20/` deleted; `pr-body.md` filled. Summary written, `status: done`.
 
 ## Summary
+
+**Shipped (content and docs only, no code):** 6 Asia birds, ids 109–114 (Great Hornbill, Great Indian Bustard, Red-headed Trogon, Blue-bearded Bee-eater, Sirkeer Malkoha, Green Peafowl), each traced from its Red List map. **Left out: 2**, both tracer refusals: the Indian Peafowl and the Great Slaty Woodpecker. Asia goes from 18 animals to 24. `citations.json` +23; `sources.json` unchanged; docs `CONTENT_SOURCES.md`, `SHAPEFILE_BEST_PRACTICES.md`, `birds-candidates.md` (Asia Outcome, `## Next` = the whole list), `AGENTS.md`. Per-bird sources, traces, overlays and country checks: `$A/birds/` (`A=/srv/critter-ai/agent-state/missions/cc-birds-asia`); `ranges` diff `$A/ranges-diff.patch`.
+
+**Per bird** (traced km²; countries = range minus `notPresent`; traits carried; sources besides each one's IUCN assessment):
+- 109 Great Hornbill (2020): 2,933,908; BGD, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM (BTN listed, label specks, under the line). size medium, diet mixed, day, trees yes, lifespan long, young one; social left out (sources conflict). ADW full account, Hornbill Specialist Group page. Signs `casque` (first carrier), `loud_calls`, `often_in_trees`, `fruit_eater`, `territorial`.
+- 110 Great Indian Bustard (2018): 451,858 (hatched Possibly Extinct not kept); IND, PAK (5,102 km², listed: kept); NPL relief specks → `notPresent` `uncertain`. size medium (Baker's male and female masses, both mid-band), diet mixed, day, social groups, young one. Baker *Fauna* vol. VI; Kulkarni 1981, Joshua et al. 2005, Shivrajkumar 1962 (*JBNHS*, BioStor). Signs `breast_band` (first carrier), `feather_crest`, `loud_calls`, `territorial`, `camouflage`.
+- 111 Red-headed Trogon (2024, short format): 2,555,282 (non-breeding strip not kept); BTN, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM; HKG speck → `notPresent` `uncertain`; BGD listed, under the line. diet insects, young few. Baker vol. IV, Blanford vol. III. Signs `bare_face`, `often_in_trees`.
+- 112 Blue-bearded Bee-eater (2024, short format): 2,615,239; BGD, BTN, CHN, IND, KHM, LAO, MMR, NPL, THA, VNM; MYS label speck → `notPresent` `uncertain`. young few; diet left out (insects and honey, no proportions). Baker vol. IV, Blanford vol. III. Signs `throat_patch`, `often_in_trees`, `nectar_drinker`, `burrower`.
+- 113 Sirkeer Malkoha (2025, short format): 2,354,688; IND, LKA, NPL, PAK (51,564 km², listed: kept); BTN label specks → `notPresent` `uncertain`. diet insects, young few. Baker vol. IV, Blanford vol. III. No sign carried (`white_tail_tip` dropped at review; `feeds_on_ground` held).
+- 114 Green Peafowl (2018): 1,107,288 (hatched Possibly Extinct not kept); CHN, IDN, KHM, LAO, MMR, THA (anchor, 81,718 km²), VNM; BTN, TWN specks → `notPresent` `uncertain`; its `Native, Extinct` BGD, IND, MYS not traced. social groups, young few; size left out (male mass only, sexes differ in band), diet left out (no *muticus* statement). Baker vol. V, Blanford vol. IV, Oates 1898. Signs `feather_crest`, `bare_face`, `loud_calls`, `leg_spurs`; `face_markings` held (ships listed).
+- **Indian Peafowl (22679435): left out, map refused** (`unknown layout: frame left edge`): its introduced populations make the page a world map (≈ 19.8 km/px), refused by design. Unblock: BirdLife range polygons (your call) or a world-page tracer mode with its own accuracy run.
+- **Great Slaty Woodpecker (22681585): left out, map refused** (`georef: not placed`, inlierFraction 0.353 < 0.45): borders paler than the tracer reads as border on a mostly-sea frame (the Kori Bustard's case). Unblock: a per-page border-tint calibration that re-traces every shipped map, or BirdLife polygons. Neither map hand-edited.
+- `size` only for the hornbill and the bustard (no other tier 1–2 typical adult mass; never AVONET). No new sign. No profile cites `birdlife` (same-assessment test failed for the trogon, bee-eater and malkoha; passed but unneeded for the rest). Every bird keeps its anchor and plays Asia only (globe = game).
+
+**Older animals' countries:** Indian Pangolin (59) gained PAK: its 2019 assessment lists Pakistan resident, and the bustard and malkoha are Pakistan's other holders, so the two-animal rule keeps it (its country clue now names Pakistan). No other older profile changed. No bird reaches Africa, North America, South America or Oceania.
+
+**Final Verification** (P=final, on `c99ea637`; statuses `$A/final-status.txt`; git status clean before and after; every result = S20 except timing lines):
+- typecheck, lint, `npm test` (339 pass, 0 fail, 1 todo), `site:build`, `e2e:site` (444/444), `next build`: all exit 0. Preview: 0 `PROBLEM`, 0 `cite warn`.
+- **E2E** seed 7: **1358/1358**, mysteries Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi (= Baseline; dev still holds `main`'s content until the release builds it). Artifact **`$A/e2e-final/`** (report.json + screenshots). Reproduce: `git checkout c99ea637 && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $A/dev.sh npm run e2e:fresh`. The birds' own E2E (seed 7 and an Asia seed) runs on the post-merge dev build (Release 2.8, 2.9).
+- **Bot** (`$A/balance-final.txt`, `$A/balance-world-final.txt`): Africa, North America, South America, Oceania = Baseline. **Asia 18 → 24 animals, 16 → 22 sets: careful found 99 → 100 %, ★★★ 82 → 82 %; expert ★★★ 89 → 86 %; reader ★★★ 61 → 63 %.** Anywhere 108 → 114 animals, 72 → 80 sets: careful ★★★ 80 → 78 %, expert 88 → 84 %, reader 58 → 55 %.
+- **Deals:** 87/87 decks tell all 5 apart (AF 24, AS 22, NA 12, SA 18, OC 11), fingerprint `cdeaa8d0` → `d2c30f36`; Anywhere 80/80, `44cfaafb` → `0265ed9b`.
+- **Sets** (`$A/sets-final.txt`): both checks `RESULT PASS`; Asia 24/24 seeds with a set, all 18 older Asia animals in at least one.
+- **Dealer check** (`$A/dealer-check-final.txt`): `birds: 6 PASS of 6`, each on Asia with its anchor; gate `mystery id >= 109: 0`. Ships under H34 = a: listed 10 (Anywhere, 1.1 % of rounds), universal 12 (Asia, 2.5 %).
+- Seed 7 replay and prediction `7 90 55 29`; Asia tiers b 447, a 598 of 2000 (round 1 skips 18, 47, 34, 112). Size bands Asia: medium 5 → 7, no size 3 → 7, split 0.738 → 0.713.
+- Diffstat (`$A/final-diffstat.txt`): 12 files, all in Scope, plus this plan.
+
+**Dealer evidence: all-bird sets per place** (the game's dealer, real ranges):
+
+| Place | Sets | All-bird sets |
+|---|---|---|
+| Africa | 24 | 4 |
+| North America | 12 | 3 |
+| South America | 18 | 7 |
+| Oceania | 11 | 6 |
+| **Asia** | 16 → **22** | 0 → **6** |
+| Anywhere | 72 → **80** | 21 → **29** |
+
+Asia's birds per set: 13 none, 3 two, 6 five. 3 of the 9 Asia sets holding a bird are mixed, with amphibians (2) and the turtles (1); no mammal-seeded set takes a bird; Anywhere's bird sets are never mixed. The all-bird decks lean on habitat, region and young, since 4 of 6 birds have no `size`. Your call on the dealer.
+
+**Look-alikes** (`$A/decks-dealt.md`): the two hornbills (93, 109) share 3 Asia and 4 Anywhere sets; region parts them on Asia, size or region on Anywhere. The trogon and the bee-eater are never dealt together. On Anywhere the Green Peafowl meets the Galliformes (80, 81, 82, 96, 106, 108); region, young or grassland parts it.
+
+**Reviews:** architecture Fable and Gemini APPROVE_WITH_CHANGES, MUST-FIX all taken at Revision; Astra architecture review skipped (usage limit). Content review (Fable, every bird against its cited pages): 10 mismatches, all fixed, no wrong trait value. **Code review: none ran** (Astra skipped, exit 3 usage limit; the brief doesn't ask to wait and asks no Gemini code review). The change is content and docs only.
+
+**For the owner:**
+- After the merge and deploy: the live trace loads (36 files: every traced bird on `main`) and the production content build stay yours (live-steps handoff item, written in the release; it supersedes H41 if that is still waiting with no reply).
+- **Whole list (40), end state:** 36 in the game (NA 79–85, AF 86–92, OC 93–100, SA 101–108, AS 109–114); 4 left out, all tracer refusals: Sage Grouse (inland frame, aspect), Kori Bustard and Great Slaty Woodpecker (pale borders), Indian Peafowl (world page). All four unblock with BirdLife's polygons (your call); the pale-border pair also with a tint-calibration mission, the peafowl with a world-page mode. Table: `$A/whole-list.md` = `docs/research/birds-candidates.md` `## Next`.
+- **False "no" notes shipped (H34 = a):** gate 0. Asia universal 12 (2.5 % of rounds: the hornbills vs `toothless`/`eggs_on_land` in the turtle set); Anywhere listed 10 (1.1 %: `face_markings` via Great Curassow and Green Peafowl, `feeds_on_ground` via Malleefowl). The earlier Summaries' recommendation (treat every bird as holding the class-wide signs in the witness check) is a rules change: not adopted, your call.
+- **Display faults:** BBBE (bee-eater) and YGST initials not measured at 320 px; GSNM doesn't fit at 320 px (pre-existing, E0); "GP" (Green Peafowl, Giant Panda) and "IP" (Ili Pika, Indian Pangolin) each shared. The release's Asia seed search keeps 112, 18, 34 and 47 out of round 1.
+- **Test-script gap:** the Ili Pika (47) has `photo: null`, which the e2e `flip.peeks` check doesn't allow for.
+- **Missing records:** the Papuan Hornbill (93) records no activity, lifespan or trees, and its white tail is untagged (so three Asia birds dropped `white_tail_tip`); tagging it would widen Asia's bird decks. Also still 81 (no activity, social, trees, lifespan) and 85 (no lifespan).
+- Still there (out of Scope): ADW lifespans on 6 Red-eyed Tree Frog ("In the wild it lives about 5 years"), 10 Suriname Toad ("In zoos they live about 7 years") and 68 Hirola ("In zoos it lived about 10 years on average"), all `medium` from ADW averages; the "Australia & NZ" Range header at 390 px; NHNW, WLBE, DWGM initials at 320 px; the Pale Chanting-goshawk's (92) missing LSO `notPresent`.
+
+**For the next bird missions:** pages for birds with introduced populations are world maps and refuse by design (write the sidecar first); pale-border pages refuse on inliers (3 of 40 so far); short-format 2024–25 assessments have no range or ecology prose, so Baker's and Blanford's *Fauna of British India* (archive.org, public domain) carried most South Asian traits; a mass given for one sex only is no `size` when the sexes differ in band; any unlisted overlap, however small, goes to `notPresent` `uncertain`; check each new code against older single holders (59 gained PAK here); tag older birds' sourced features (93's white tail) before new birds carry the same sign.
+
+**Cost** (`mission usage cc-birds-asia`, before this session): 29 sessions, 201 minutes; list price Opus $66.96, Fable $33.48 (≈ $100).
