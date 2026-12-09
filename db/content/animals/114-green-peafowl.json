@@ -217,5 +217,40 @@
     "credit": "Francesco Veronesi",
     "license": "CC BY-SA 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Green_Peafowl_-_Baluran_NP_-_East_Java_MG_7995_(29726908551).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "KHM",
+        "name": "Cambodia"
+      },
+      {
+        "code": "CHN",
+        "name": "China"
+      },
+      {
+        "code": "IDN",
+        "name": "Indonesia"
+      },
+      {
+        "code": "LAO",
+        "name": "Laos"
+      },
+      {
+        "code": "MMR",
+        "name": "Myanmar"
+      },
+      {
+        "code": "THA",
+        "name": "Thailand"
+      },
+      {
+        "code": "VNM",
+        "name": "Vietnam"
+      }
+    ]
   }
 }

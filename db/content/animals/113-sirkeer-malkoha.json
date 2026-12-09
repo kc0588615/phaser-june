@@ -244,5 +244,28 @@
     "credit": "Tisha Mukherjee",
     "license": "CC BY-SA 4.0",
     "page": "https://commons.wikimedia.org/wiki/File:Sirkeer_Malkoha_by_Tisha_Mukherjee_01.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "IND",
+        "name": "India"
+      },
+      {
+        "code": "NPL",
+        "name": "Nepal"
+      },
+      {
+        "code": "PAK",
+        "name": "Pakistan"
+      },
+      {
+        "code": "LKA",
+        "name": "Sri Lanka"
+      }
+    ]
   }
 }

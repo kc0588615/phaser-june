@@ -293,5 +293,20 @@
     "credit": "Koshy Koshy",
     "license": "CC BY 2.0",
     "page": "https://commons.wikimedia.org/wiki/File:Ardeotis_nigriceps_-Rajasthan,_India-6.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "IND",
+        "name": "India"
+      },
+      {
+        "code": "PAK",
+        "name": "Pakistan"
+      }
+    ]
   }
 }
