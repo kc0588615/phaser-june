@@ -668,7 +668,7 @@ SHOULD-CONSIDER:
     - Left out, under Decisions; no handoff item.
     - **If `trace` places it anyway** (not expected): don't load. Record it and insert S4b before S8: read its assessment by S1's recipe, then judge the overlay.
   - **Great Hornbill** (≈ 2.2 km/px, low risk): the Western Ghats strip, the Himalayan foothills, mainland SE Asia, and Sumatra (`IDN`). Anchor MMR.
-- [ ] S5 · **T2 · Great Indian Bustard, Red-headed Trogon** (F5; Open risks 2–4).
+- [x] S5 · **T2 · Great Indian Bustard, Red-headed Trogon** (F5; Open risks 2–4).
   - **Bustard** (≈ 1.3 km/px, Open risk 4): the hatched `Possibly Extinct` class (#A61919) isn't kept, and it hides inland borders.
     - Read the kept blocks (Thar, Kutch, the Deccan) against the coasts.
     - A low inlier fraction is read on the overlay, never refused by hand.
@@ -1160,6 +1160,8 @@ Written before any code (owner's rule).
 - **S3 · C144 5 → 6** (E0's Giant Panda sheet put 5 chips on one 144 px page): taken, `paging-thresholds.txt` replaced (old beside it). No candidate seed flips. OC's and SA's baselines now sit at `e2e-baseline-report.json`, so the listed `e2e-baseline/report.json` paths were skipped as missing (same reports, other path).
 - **S4 · Indian Peafowl left out: map refused** (`unknown layout: frame left edge`; world page, ≈ 19.8 km/px). Sidecar written first (PR1), `trace` refused in `checkTemplate`, `.refused.txt` kept (`$A/refused-22679435.txt`). Unblock: BirdLife spatial data on request (Danby's call) or a world-page tracer mode with its own accuracy run. No handoff item. AS1 ships three birds.
 - **S4 · Great Hornbill placed** (2.185 km/px, inliers 0.571, no rival), loaded on dev. 11 codes pass, all listed resident; anchor MMR passes; BTN listed but under the line (page draws no fill there; label specks only); no PAK. ~35 label/relief specks recorded as artefacts, none decides a code.
+- **S5 · Great Indian Bustard placed** (1.228 km/px, inliers 0.682, no rival; hatched `Possibly Extinct` not kept), loaded on dev. IND (anchor) and **PAK 5,102 km² pass** (Thar fill over the border, listed resident: keep; PAK's holders become 59 + the bustard). NPL 818 = Himalayan relief specks (43 parts), under the line.
+- **S5 · Red-headed Trogon placed** (2.379 km/px, inliers 0.562, no rival), loaded on dev. Non-breeding strip stays out of the trace (Open risk 3 didn't bite). 11 codes pass, all listed; anchor VNM passes; **BGD 971 km² under the line** ("listed, under the line": the page's BGD fill is mostly non-breeding); HKG 356 under, unlisted.
 
 ## Log
 
@@ -1175,5 +1177,6 @@ Written before any code (owner's rule).
 - 2026-12-08 23:38 UTC · S2: AS2 assessments (trogon, bee-eater, malkoha, woodpecker) read by route 4, all latest; BirdLife PASS woodpecker only; `breeding` rows counted resident (trogon BGD listed, S5 text fixed); route probes in `$A/w0-routes.md`. typecheck, lint exit 0.
 - 2026-12-08 23:53 UTC · S3: tools repointed (FV1, TS1 pass; FV2 proxied pre-birds), live 92/14/92; E0 Asia seed 1 on pre-birds dev 1344/1345 (only GSNM at 320 px), SW1 4/4, headers fit; SKIP=18,47,34; C144 5→6 taken (`e0.md`). typecheck, lint exit 0.
 - 2026-12-08 23:58 UTC · S4: Indian Peafowl sidecar + `trace` → refused (frame left edge), left out; Great Hornbill traced (2.93M km², 39 parts, overlay right, BHUTAN label specks only), loaded on dev, 11 codes keep, BTN under line, anchor MMR passes. typecheck, lint exit 0.
+- 2026-12-09 00:00 UTC · S5: bustard traced (451,858 km², 7 blocks + 43 Himalayan specks; overlay right), PAK passes by 102 km² (keep), anchor IND; trogon traced (2,555,282 km², 8 parts; non-breeding strip excluded), BGD under line, anchor VNM; both loaded on dev, no refresh. typecheck, lint exit 0.
 
 ## Summary
