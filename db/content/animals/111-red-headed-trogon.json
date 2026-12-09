@@ -1,0 +1,259 @@
+{
+  "id": 111,
+  "commonName": "Red-headed Trogon",
+  "scientificName": "Harpactes erythrocephalus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Trogoniformes",
+    "family": "Trogonidae",
+    "genus": "Harpactes"
+  },
+  "iucnId": 22682854,
+  "redList": {
+    "category": "LC",
+    "year": 2024,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682854/263971309",
+    "notPresent": [
+      {
+        "code": "HKG",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    15,
+    2500
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    "diet": {
+      "value": "insects",
+      "note": "Its food includes beetles, cicadas, moths, centipedes and woodlice.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays two to four eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives only in forest, and likes the inside of damp, dark evergreen forest best.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives in wet tropical forest, in the lowlands and up into the mountains, from about 15 m to 2,500 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is most common in the lower hills, about 450 to 750 m up, but has been seen at about 1,500 m.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "habitat",
+      "text": "It stays in the same area all year and doesn't migrate.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A male's head, neck and upper breast are deep crimson, and the rest of his underside is bright crimson.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "A female's head, neck and upper breast are a dull orange-brown instead.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "A male's back is rusty brown, and patches on his wings are finely waved in black and white.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "The skin around its eyes is bare and purplish blue.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its long tail is chestnut in the middle, and its outer tail feathers are black with broad white tips.",
+      "tags": [
+        "white_tail_tip"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "It is about 33 cm long, and females are a little smaller than males.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its eyes are dull red, its bill is lavender-blue, and its legs and feet are pinkish.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "A male has a narrow white band below his crimson throat, but it is often faint and sometimes missing.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "Through the heat of the day it sits still and silent, perched upright on branches deep inside the forest.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "Now and then it crouches lengthways along a big branch instead of sitting upright.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "Its usual call is a low 'mew', and it seldom calls at all.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "In the breeding season a pair flies in circles round each other, giving a thin, very high scream.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "It eats all sorts of insects, such as beetles and cicadas, and also centipedes and woodlice.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "It catches most of its food in flight, and in the early mornings and evenings it chases moths very skilfully.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "It also clings to tree bark to catch cicadas, and is said to feed on the ground at times.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays two to four eggs in a hollow in a tree or a dead stump, about 1.5 to 3.5 m off the ground.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Most nests are in natural hollows, but some pairs dig out their own hole.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Both parents sit on the eggs, and sometimes both are in the nest hole at once.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is nearly always deep in forest, but often beside a footpath or a small stream.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its eggs are almost round, and pale buff or milky-coffee colored, never white.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Least Concern, but its numbers are going down.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Its range covers about 9 million km², from Nepal and India east to China and south to Indonesia.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "One of its Hindi names, Hamesha piyara, means 'always beloved'.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "key_fact",
+      "text": "The first one described by scientists, in 1834, came from Rangoon, now Yangon, in Myanmar.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "life_description",
+      "text": "Young birds are buff or whitish underneath until they grow their adult colors.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "life_description",
+      "text": "In northeast India it breeds from April to August, mostly from the foothills up to about 900 m.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682854/263971309",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682854/263971309#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Harpactes_erythrocephalus_-_Khao_Yai.jpg/500px-Harpactes_erythrocephalus_-_Khao_Yai.jpg",
+    "credit": "JJ Harrison",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Harpactes_erythrocephalus_-_Khao_Yai.jpg"
+  }
+}

@@ -748,7 +748,7 @@ SHOULD-CONSIDER:
   - `breast_band` (the male's black band) on a quote.
   - `feeds_on_ground` is held unless a "most of its food" quote exists.
   - PAK as S5 found.
-- [ ] S10 · **P3 · Red-headed Trogon** (id 111).
+- [x] S10 · **P3 · Red-headed Trogon** (id 111).
   - The name check bars `red_orange`: if its plumage quotes hold the sign, add a held entry.
   - `breast_band` (the white band) on a quote.
   - `bare_face` only if a quote shows bare skin.
@@ -1173,6 +1173,7 @@ Written before any code (owner's rule).
 - **S8 · `territorial` carried, not held** (beyond F7's P1 list): held, it gave 11 listed false "no"s on Anywhere (mysteries 86, 87, 89, 92); ADW quotes it, so carrying it is the sourced fix (0). `seed_spreader` not taken: no source says the seeds pass in droppings (the witness), so the gape/nutmeg clue is untagged. For S18: `casque` and `territorial` newly checked for a bird.
 
 - **S9 · Great Indian Bustard profiled, id 110** (`iucn` 2018 + `literature`: Baker 1929 *Fauna* vol. VI, Kulkarni 1981, Joshua et al. 2005, Shivrajkumar 1962, the last three *JBNHS* on BioStor). `size` medium (Baker: male average 21 lb ≈ 9.5 kg, female 8–11 lb; tier 2, both sexes mid-band; WII 2023 captive masses agree, not cited), `diet` mixed, `activity` day, `social` groups (winter flocks, summer harems; no source says solitary), `young` one. Left out: `trees` (no "lives on the ground" quote), `lifespan` (none stated), `elevation` (upper limit not given; Salvin's precedent). `notPresent` NPL `uncertain`. Signs carried: `breast_band` (first carrier, iucn), `feather_crest`, `loud_calls` (Kulkarni "heard from a long distance"), `territorial`, `camouflage`; held: `feeds_on_ground` (no "most of its food" quote), `egg_guarding`. WII/MoEFCC route (F12) gave nothing citable: the 2023 WII report's masses are captive birds'. For S18: `breast_band`, `camouflage`, `feather_crest` newly checked for a bird.
+- **S10 · Red-headed Trogon profiled, id 111** (`iucn` 2024 short format + `literature` Baker 1927 *Fauna* vol. IV pp. 318–319, Blanford 1895 vol. III pp. 199–201; both DLI scans on archive.org, public domain). `diet` insects (Baker: insects, centipedes, woodlice; no plant food named), `young` few (2–4, midpoint 3; Blanford "generally four"), habitats/elevation from iucn. **No `size`**: no open source states a mass (F6 needed two near 100 g anyway). Left out: `activity` (sits through the day's heat, hawks moths at dawn and dusk: no statement), `social`, `trees`, `lifespan`. `notPresent` HKG `uncertain`. Signs carried: `bare_face` (orbital skin; genus "Face naked at sides"), `white_tail_tip`, `often_in_trees` (perches through the day in forest); held: `egg_guarding` (both incubate). **`breast_band` not taken** (plan expected it): Baker "often obsolete and sometimes absent", Blanford "ill-marked": the "at least in adult males" witness fails. `red_eyes` not taken (iris "dull red" vs witness "bright crimson"); `red_orange` name-barred and not held (crimson). Baker vol. IV's citation is one URL for S11/S12 too: widen its pages there. For S18: `bare_face`, `white_tail_tip`, `often_in_trees` checked for this bird.
 
 ## Log
 
@@ -1193,5 +1194,6 @@ Written before any code (owner's rule).
 - 2026-12-09 00:08 UTC · S7: Green Peafowl traced (1,107,288 km², 8 parts; overlay right, hatched not kept), anchor THA passes, loaded on dev, no refresh; woodpecker refused (inliers 0.353, pale borders, Kori case), left out, S14 checked; n = 6; speck rule corrected (unlisted overlaps → `notPresent` `uncertain`); final preview codes in bird files. typecheck, lint exit 0.
 - 2026-12-09 00:40 UTC · S8: Great Hornbill profile 109 (iucn, adw, ngo HSG; 4 citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 0 (territorial carried, was 11 held), universal 22 on older Asia turtle mysteries (7.4%, H34 = a); AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
 - 2026-12-09 00:23 UTC · S9: Great Indian Bustard profile 110 (iucn + 4 open `literature` pages; 6 citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 0, universal 26 (Asia turtle mysteries, 7.0%, H34 = a); AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
+- 2026-12-09 00:29 UTC · S10: Red-headed Trogon profile 111 (iucn + Baker 1927 vol. IV, Blanford 1895 vol. III; 4 citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 0, universal 16 (6.7%, H34 = a); no size (no mass), breast_band not taken (band often absent); AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
 
 ## Summary
