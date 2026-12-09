@@ -1,0 +1,248 @@
+{
+  "id": 113,
+  "commonName": "Sirkeer Malkoha",
+  "scientificName": "Taccocua leschenaultii",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Cuculiformes",
+    "family": "Cuculidae",
+    "genus": "Taccocua"
+  },
+  "iucnId": 22684104,
+  "redList": {
+    "category": "LC",
+    "year": 2025,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22684104/282308914",
+    "notPresent": [
+      {
+        "code": "BTN",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "shrubland",
+    "shrubland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    1400
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    "diet": {
+      "value": "insects",
+      "note": "Its food includes small grasshoppers and beetles, and also berries, seeds and fruits.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    "young": {
+      "value": "few",
+      "note": "It usually lays three eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in dry tropical forest and dry scrubland, from sea level up to about 1,400 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It visits forest, but likes scrub jungle, young regrowth and mixed bamboo and scrub better.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "habitat",
+      "text": "It is found mostly in thickets or long grass.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "habitat",
+      "text": "It stays in the same area all year and doesn't migrate.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Its back is a light earthy brown, with a green, satiny sheen on its wings and tail.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "Its lower breast and belly are rufous, a reddish brown that is darker on some birds than others.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its bill is cherry red with a yellowish tip.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "All its tail feathers except the middle pair are black with broad white tips.",
+      "tags": [
+        "white_tail_tip"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "The feathers on its head, neck and upper breast have shiny black shafts that stick out like bristles.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "A row of coarse bristles runs around its eye, except at the back.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "It is about 42 to 44 cm long, and about half of that is its tail.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its eyes are reddish brown to crimson, and its legs are slate gray. Males and females look alike.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "It flies poorly and won't take off unless it is forced out of its patch of jungle.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "On foot it finds its way easily through the thickest jungle and the thorniest cane thickets.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "It is very shy and rarely seen.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "behavior",
+      "text": "It is a quiet bird: a short harsh cry when frightened, and a low chuckle while feeding that can't be heard a few meters away.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "It eats mostly insects, such as small grasshoppers and beetles, but also many berries, seeds and fruits.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "It hunts for food both on the ground and in bushes and trees.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "Besides grasshoppers, beetles and termites, it sometimes catches lizards.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "reproduction",
+      "text": "It builds its own nest: a rough, shallow saucer of twigs and leaves, lined with green leaves.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest sits about 1 to 6 m up, in a sapling, a vine on a bigger tree or a tall bush.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its nest is about 25 to 30 cm across, but the hollow for the eggs is only half that.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "It usually lays three chalky white eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Least Concern, but its numbers are going down.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Its range covers about 3.8 million km², in India, Nepal, Pakistan and Sri Lanka.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the only species in its genus, Taccocua.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "key_fact",
+      "text": "Nobody has traced where its English name 'Sirkeer' comes from; it may be from an Indian name like 'Surkool' or 'Sircea'.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "life_description",
+      "text": "Its nestlings are boldly streaked with black from the chin down to the upper belly.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "life_description",
+      "text": "In northern India it breeds from May to August, but in the southwest in March and April.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22684104/282308914",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22684104/282308914#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Sirkeer_Malkoha_by_Tisha_Mukherjee_01.jpg/500px-Sirkeer_Malkoha_by_Tisha_Mukherjee_01.jpg",
+    "credit": "Tisha Mukherjee",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Sirkeer_Malkoha_by_Tisha_Mukherjee_01.jpg"
+  }
+}
