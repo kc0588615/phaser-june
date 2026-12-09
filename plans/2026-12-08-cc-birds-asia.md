@@ -735,7 +735,7 @@ SHOULD-CONSIDER:
   - base checks; `npm test` shows Expected red only.
 - **Cleanup:** delete raw pages; keep the text extracts.
 
-- [ ] S8 · **P1 · Great Hornbill** (id 109). ADW has a full account.
+- [x] S8 · **P1 · Great Hornbill** (id 109). ADW has a full account.
   - Signs:
     - `casque`: its first carrier. With one carrier, no note is dealt; it shows on the field guide only.
     - `fruit_eater` and `often_in_trees`.
@@ -1169,6 +1169,8 @@ Written before any code (owner's rule).
 - **S7 · `n` = 6** (hornbill, bustard, trogon, bee-eater, malkoha, Green Peafowl), expected ids 109–114 in finishing order; `S` = 114 species, 36 traced ids. AS1 ships three (hornbill, bustard, GP; Indian Peafowl refused), AS2 three (trogon, bee-eater, malkoha; woodpecker refused).
 - **S7 · Speck rule corrected:** S4–S6 wrote "nothing (under the line)" for unlisted specks; the H29 rule (`SHAPEFILE_BEST_PRACTICES.md:117-120`, `CONTENT_SOURCES.md:26`; OC's parrot AUS 15 km²) puts **any** unlisted overlap into `notPresent` `uncertain`. Fixed in the bird files: bustard NPL, trogon HKG, bee-eater MYS, malkoha BTN (and GP's BTN, TWN). Present countries don't change (`range.countries` never holds them). Listed-under-line codes (hornbill BTN, trogon BGD) take no entry.
 - **S7 · Final preview codes** (bird files; every code has an older holder or is PAK, none drops): hornbill BGD CHN IDN IND KHM LAO MMR MYS NPL THA VNM; bustard IND PAK; trogon BTN CHN IDN IND KHM LAO MMR MYS NPL THA VNM; bee-eater BGD BTN CHN IND KHM LAO MMR NPL THA VNM; malkoha IND LKA NPL PAK; GP CHN IDN KHM LAO MMR THA VNM.
+- **S8 · Great Hornbill profiled, id 109** (`iucn` 2020 + `adw` full + `ngo` HSG). `size` medium (ADW 3 kg, outside the edge zone; HSG masses agree), `diet` mixed, `activity` day, `trees` yes (ADW "arboreal"; HSG "Occasionally descends"), `lifespan` long, `young` one; `social` left out (pairs/family groups vs roost flocks of hundreds: conflict). Signs carried: `casque` (first carrier; one holder, field guide only), `white_tail_tip`, `loud_calls` (HSG "heard over 800 meters"), `often_in_trees`, `fruit_eater`, `territorial`.
+- **S8 · `territorial` carried, not held** (beyond F7's P1 list): held, it gave 11 listed false "no"s on Anywhere (mysteries 86, 87, 89, 92); ADW quotes it, so carrying it is the sourced fix (0). `seed_spreader` not taken: no source says the seeds pass in droppings (the witness), so the gape/nutmeg clue is untagged. For S18: `casque` and `territorial` newly checked for a bird.
 
 ## Log
 
@@ -1187,5 +1189,6 @@ Written before any code (owner's rule).
 - 2026-12-09 00:00 UTC · S5: bustard traced (451,858 km², 7 blocks + 43 Himalayan specks; overlay right), PAK passes by 102 km² (keep), anchor IND; trogon traced (2,555,282 km², 8 parts; non-breeding strip excluded), BGD under line, anchor VNM; both loaded on dev, no refresh. typecheck, lint exit 0.
 - 2026-12-09 00:05 UTC · S6: bee-eater traced (2,615,239 km², 27 parts; overlay right), 10 codes keep incl. BGD, anchor MMR; malkoha traced (2,354,688 km², 52 parts, Himalayan label specks), PAK passes (keep), BTN under line, anchor IND; both loaded on dev, no refresh. typecheck, lint exit 0.
 - 2026-12-09 00:08 UTC · S7: Green Peafowl traced (1,107,288 km², 8 parts; overlay right, hatched not kept), anchor THA passes, loaded on dev, no refresh; woodpecker refused (inliers 0.353, pale borders, Kori case), left out, S14 checked; n = 6; speck rule corrected (unlisted overlaps → `notPresent` `uncertain`); final preview codes in bird files. typecheck, lint exit 0.
+- 2026-12-09 00:40 UTC · S8: Great Hornbill profile 109 (iucn, adw, ngo HSG; 4 citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 0 (territorial carried, was 11 held), universal 22 on older Asia turtle mysteries (7.4%, H34 = a); AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
 
 ## Summary
