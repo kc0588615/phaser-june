@@ -1,0 +1,238 @@
+{
+  "id": 112,
+  "commonName": "Blue-bearded Bee-eater",
+  "scientificName": "Nyctyornis athertoni",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Coraciiformes",
+    "family": "Meropidae",
+    "genus": "Nyctyornis"
+  },
+  "iucnId": 22683664,
+  "redList": {
+    "category": "LC",
+    "year": 2024,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22683664/264032074",
+    "notPresent": [
+      {
+        "code": "MYS",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    0,
+    2530
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays four to six eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives only in forest, in the broken country at the foot of the hills and up to about 1,500 m.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives in wet tropical forest, from the lowlands up into the mountains, to about 2,500 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It stays in the same area all year and doesn't migrate.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It lives in the larger forests, from the plains up to about 1,200 m in the foothills.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its back, wings and the sides of its head are bright grass-green, and its forehead is pale blue.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "The long feathers down the middle of its chin and throat are bright pale blue, with dark blue centers.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "Below its throat, its underside is dark ochre-yellow streaked with green.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "The underside of its tail is ochre-buff with dusky edges and tips.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "It is about 36 cm long, and females are a little smaller than males.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its dark bill is about 4 cm long, with a pale, see-through tip.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "Its eyes are bright brown to deep red, and its legs are purplish-green or dull purplish-brown.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "It keeps to the tops of the tallest trees, alone or in pairs.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "Its flight is powerful, but it clambers about the treetops slowly and awkwardly.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "Its call is a very harsh double croak that ends in a chuckle.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "It starts calling with its head low and its long throat feathers puffed out, raising its head with each note until it points straight up.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "Rather than chasing insects through the air, it mostly searches leaves and flowers for insects and nectar.",
+      "tags": [
+        "nectar_drinker"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "Flowering cotton trees are a favorite place to feed, since their big red flowers draw huge numbers of insects.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "diet",
+      "text": "One bird seen leaving a hollow in a dead tree had its stomach full of woodlice and wood-boring insects.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "It digs its own tunnel in an earth bank to nest in, often beside a path or track through deep forest.",
+      "tags": [
+        "burrower"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays four to six almost round, glossy white eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "It seems to dig burrows all year, but a tunnel holding eggs or young always has a heap of insect scraps in its chamber.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Least Concern, but its numbers are going down.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Its range covers about 7.9 million km², from India and Nepal east to Vietnam and Cambodia.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "The first one described by scientists, in 1829, was probably collected near Bangalore in southern India.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "key_fact",
+      "text": "For a long time people wrongly thought it nested in holes in trees.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "life_description",
+      "text": "Most eggs are laid in April and May, but eggs have been found from February to August.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "life_description",
+      "text": "One nest was at the end of a tunnel about 2 m deep in a stream bank, with four nearly round eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22683664/264032074",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22683664/264032074#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Nyctyornis_athertoni_-_Khao_Yai.jpg/500px-Nyctyornis_athertoni_-_Khao_Yai.jpg",
+    "credit": "JJ Harrison",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Nyctyornis_athertoni_-_Khao_Yai.jpg"
+  }
+}
