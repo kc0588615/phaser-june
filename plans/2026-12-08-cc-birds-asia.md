@@ -1143,6 +1143,7 @@ Written before any code (owner's rule).
 
 ## Code review (Astra)
 
+Skipped: usage limit reached; next retry after 2026-12-09 05:32 UTC (`astra-review --code origin/main`, exit 3, at `a96a793a`, 2026-12-09 04:33 UTC). The brief doesn't ask to wait for Astra; no MUST-FIX steps added.
 
 ## Release
 
@@ -1190,6 +1191,7 @@ Written before any code (owner's rule).
 - **S17 · Re-runs** (`$A/s17-*.txt`, `s17-runs.sh`): dealer `6 PASS of 6`, gate `mystery id >= 109: 0`; **listed 6 → 10** (the 4 new: 114 `face_markings` on mysteries 80, 82; share still 6/570 = 1.1 %), universal 12 (3/120 = 2.5 %); audit 566 notes, 129 pairs. Bot: Africa, NA, SA, OC rows unchanged; Asia ★★★ careful 83 → 82 %, expert 88 → 86 %, reader 65 → 63 % (found 99–100 %); world reader 56 → 55 %. Deals, sets (`RESULT PASS` ×2), seed 7 (`7 90 55 29`), size bands = S16. Asia tiers: b 447 (first 383, 16, 26, unchanged), a 840 → 598 (fewer bird sign chips in round 1). For S18/S19: `white_tail_tip` is no longer newly carried by an Asia bird; listed count 10.
 - **S18 · Docs:** `CONTENT_SOURCES.md` Birds (sexed-mass `size` rule from F6/GP and the bustard; Asia's sign checks incl. `breast_band`/`casque` first carried, `white_tail_tip`'s gate drop, `loud_calls` quotes; "red"/"green" name bars, computed with `witnessNameProblems` over every sign: trogon `red_orange`, GP `algae_fur`, `bright_green`; Asia's false-no counts and audit 1 of 75; iucn, adw, birdlife rows; an Asia routes paragraph), `SHAPEFILE_BEST_PRACTICES.md` (Asia km/px and inliers, woodpecker refusal, trogon non-breeding strip, world-extent pages with the peafowl's frame and sidecar-first), `birds-candidates.md` (Asia Outcome in SA's form; `## Next` = whole list), `AGENTS.md` Birds line. **The list ends at 36 of 40**, not the planned 37: the woodpecker refused too (S7). `$A/whole-list.md` matches `## Next`. `CONTEXT.md`: no new term. `docs/CLUE_MATCH.md`: nothing now wrong (its globe line already names birds' blue tint).
 - **S19 · Release prep:** `s19-live-files.txt` 36 lines (79–114, 88 on `A288369197`; 79–108 = H41's loop exactly); FL2 exits 1 naming the first missing file; FL3 sorted, no duplicate id or file; TS1 empty; `bash -n` ok ×6; no `snapshot/`, no `release-state.txt`; dev hash `species 108`, `range_traced 36` (30 + 6 staged). `h-draft.md` (title 36 loads; both H41 load-line variants; H41's notes carried, its SA seed-93 and OC seed-199 deals re-replayed on HEAD: `71 105 102 101`, `96 95 98 94` = H41's, `s19-h41-replays.txt`) and `pr-body.md` written; release tools read through, no change needed. H41 still `waiting on you`, no reply.
+- **Code review · Astra skipped (exit 3), no Gemini code review:** the brief's "usual Fable, Astra and Gemini reviews" are the plan's three architecture reviews plus Astra's code review, as AF, OC and SA ran (none ran a Gemini code review); `~/.claude/CLAUDE.md` runs `gemini-review --code` only when a brief asks for it. So the branch goes to the Final unit with no code review; the Summary says so for the owner.
 
 ## Log
 
@@ -1220,5 +1222,6 @@ Written before any code (owner's rule).
 - 2026-12-09 04:03 UTC · S18: docs: CONTENT_SOURCES Birds (size sexed-mass rule, Asia signs/bars/false-no/routes), SHAPEFILE (Asia km/px, refusals, trogon strip, world pages), birds-candidates (Asia Outcome; Next = 36 of 40 + 4 left out), AGENTS Birds line; `whole-list.md` = Next (40). typecheck, lint exit 0; diff docs only.
 - 2026-12-09 04:06 UTC · S19: live file list 36 (FL1–FL3, TS1 pass), `h-draft.md` (H41-superseded and picked-up variants, H41 notes carried, SA/OC replays unchanged), `pr-body.md`, release tools read (bash -n ok), no snapshot/release-state, dev species 108. typecheck, lint exit 0.
 - 2026-12-09 04:32 UTC · S20: `final-verify.sh s20` all exit 0 (`s20-status.txt`), tree clean before/after: typecheck, lint, test 339 pass/0 fail/1 todo, preview 0 PROBLEM/cite warn, E2E seed 7 1358/1358 (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi = Baseline; `$A/e2e-s20/`), site build + e2e:site, next build; bot = S17 (4 places = Baseline, Asia 24/22 ★★★ 82 %), world bot = S17; deals 87/87 (`d2c30f36`) + 80/80 (`0265ed9b`), = S17 but timing; sets PASS ×2; dealer = S17 (6 PASS of 6, gate 0, listed 10); seed 7 `7 90 55 29`; tiers b 447 / a 598; bands split 0.713; diffstat in Scope only. `e2e-baseline/` → `e2e-baseline-report.json` (Disk).
+- 2026-12-09 04:33 UTC · Code review (Astra): Skipped (exit 3, usage limit; brief doesn't ask to wait). No steps added; next unit is Final. Plan-only, no checks needed.
 
 ## Summary
