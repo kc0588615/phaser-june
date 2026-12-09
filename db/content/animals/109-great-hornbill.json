@@ -88,9 +88,6 @@
     {
       "category": "morphology",
       "text": "It is mostly black, with a white neck and belly, and a white tail crossed by a black band near its end.",
-      "tags": [
-        "white_tail_tip"
-      ],
       "source": "adw"
     },
     {
@@ -118,7 +115,7 @@
     },
     {
       "category": "behavior",
-      "text": "Its loud, booming call, often a duet by a pair, can be heard more than 800 m away through the forest.",
+      "text": "Its loud, echoing call, often a duet by a pair, can be heard more than 800 m away through the forest.",
       "tags": [
         "loud_calls"
       ],
@@ -165,7 +162,7 @@
     },
     {
       "category": "diet",
-      "text": "Besides fruit, it eats eggs, insects, reptiles, amphibians, small mammals and small birds.",
+      "text": "Besides fruit, it eats eggs, insects, reptiles, amphibians, mammals and small birds.",
       "source": "iucn"
     },
     {

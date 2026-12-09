@@ -809,7 +809,7 @@ SHOULD-CONSIDER:
     - **Seed 7:** the replay and prediction value (expected `7 90 55 29`) is recorded as Release 2.8's expected value. If C144, C320 or C390 is missed, apply AF F1's prediction steps.
   - **Verify:** base checks; `npm test` and preview if a profile changed.
 
-- [ ] S17 · **W13 · Content review** (DoD, Reviews; F8).
+- [x] S17 · **W13 · Content review** (DoD, Reviews; F8).
   - An `architecture-reviewer` subagent writes `$A/content-review.md`, listing every mismatch it finds. It checks:
     - at least 2 traits per shipped bird against the extracts in `$A/birds/`, and at least 1 per bird re-read on its archive copy;
     - every `birdlife` item;
@@ -1186,6 +1186,8 @@ Written before any code (owner's rule).
 - **S16 · Seed 7:** replay and prediction `7 90 55 29` (Release 2.8's expected value); C144, C320, C390 met; AmphibiaWeb hits seed 7 (round-1 mystery 7).
 - **S16 · Asia tiers** (`SKIP` = 18,47,34,112, re-checked: final ids, bee-eater 112): tier b 447 seeds (first 383, 16, 26), tier a 840 (first 773, 38, 70) of 1..2000.
 - **S16 · Size bands:** Asia tiny 1, small 2, medium 5 → 7, large 5, huge 2, none 3 → 7; split 0.738 → 0.713 (4 of the 6 birds have no `size`: no open mass).
+- **S17 · Content review** (`$A/content-review.md`, Fable subagent; lead's applied section at its end): 10 mismatches, no trait value wrong, no `birdlife` item, photos 6/6, 59 PAK right. Applied all: **M1** 93 Papuan Hornbill holds `white_tail_tip` (HSG "Black with white tail", untagged) and its 9 notes fell on new mysteries 109, 111, 113, so the gate dropped `white_tail_tip` from those three (held entries for 93, 109, 111, 113; tagging 93 instead would edit an Oceania profile, out of Scope); 113 now carries no sign. **M2** 114 holds `face_markings` (Blanford's blue/yellow facial skin): held entry, ships listed (H34 = a, older mysteries 80, 82). M3–M8 wordings (112 elevations from the tier-1 limit only, 110 territorial wording, 109 "echoing" and "mammals", 111 3.7 m, 114 Burma → Myanmar). M9 `license` removed from the six archive.org book scans (pages state none; rule `CONTENT_SOURCES.md` `license` row). M10 four extracts re-saved with full pages. Arguable calls kept as profiled (109 `bare_face` not held: no source says bare skin; 113 `often_in_trees`, 114 `territorial`, 111 `camouflage`); Notes 3 (109 `seed_spreader` vs 103) and 7 (114 `diet` via "those of the preceding species") go to the Summary.
+- **S17 · Re-runs** (`$A/s17-*.txt`, `s17-runs.sh`): dealer `6 PASS of 6`, gate `mystery id >= 109: 0`; **listed 6 → 10** (the 4 new: 114 `face_markings` on mysteries 80, 82; share still 6/570 = 1.1 %), universal 12 (3/120 = 2.5 %); audit 566 notes, 129 pairs. Bot: Africa, NA, SA, OC rows unchanged; Asia ★★★ careful 83 → 82 %, expert 88 → 86 %, reader 65 → 63 % (found 99–100 %); world reader 56 → 55 %. Deals, sets (`RESULT PASS` ×2), seed 7 (`7 90 55 29`), size bands = S16. Asia tiers: b 447 (first 383, 16, 26, unchanged), a 840 → 598 (fewer bird sign chips in round 1). For S18/S19: `white_tail_tip` is no longer newly carried by an Asia bird; listed count 10.
 
 ## Log
 
@@ -1212,5 +1214,6 @@ Written before any code (owner's rule).
 - 2026-12-09 00:48 UTC · S13: Green Peafowl profile 114 (iucn + Baker 1928 vol. V, Blanford 1898 vol. IV, Oates 1898; 5 new citations), photo looked at; preview 0 PROBLEM/cite warn; dealer PREVIEW no FAIL, listed 6 (older 80/82 mysteries in GP's Anywhere set; S16), universal 12 (2.5%, H34 = a); size, diet left out; bright_green held; AA1/AA2 hold. typecheck, lint exit 0; test 338/1 Expected red/1 todo.
 - 2026-12-09 00:58 UTC · S15: `ranges` on dev (CI idle, off-peak): diff = 109–114 + 59 PAK only; 59's assessment lists Pakistan resident (keep); 6 anchors pass; `npm test` fully green (339 pass, 0 fail, 1 todo; Expected red gone); preview 0 PROBLEM/cite warn; typecheck, lint exit 0.
 - 2026-12-09 01:10 UTC · S16: dealer check 6 PASS of 6, gate 0 (listed 6 Anywhere 1.1 %, universal 12 Asia 2.5 %, H34 = a); bot 4 places = Baseline, Asia 24/22 sets ★★★ 83 %; deals 87/87 + 80/80; sets PASS ×2, Asia all-bird 6 of 22; seed 7 = 7 90 55 29; tiers b 447 / a 840; bands split 0.713; `decks-dealt.md`, `globe-expect.txt` written. No profile change. typecheck, lint exit 0.
+- 2026-12-09 03:55 UTC · S17: content review (Fable) 10 mismatches, all applied: gate drops `white_tail_tip` from 109/111/113 (93 holds it), 114 `face_markings` held (listed 6 → 10), 6 wordings, 6 licences removed, 4 extracts re-saved; S16 runs re-run: dealer 6/6 PASS, gate 0; bot 4 places = Baseline, Asia ★★★ 82 %; deals, sets, seed 7 = S16. typecheck, lint exit 0; test 339 pass/0 fail/1 todo; preview 0 PROBLEM/cite warn.
 
 ## Summary
