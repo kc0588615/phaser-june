@@ -1,0 +1,312 @@
+{
+  "id": 110,
+  "commonName": "Great Indian Bustard",
+  "scientificName": "Ardeotis nigriceps",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Otidiformes",
+    "family": "Otididae",
+    "genus": "Ardeotis"
+  },
+  "iucnId": 22691932,
+  "redList": {
+    "category": "CR",
+    "year": 2018,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22691932/134188105",
+    "notPresent": [
+      {
+        "code": "NPL",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "grassland",
+    "grassland:tropical_dry"
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Males weigh about 9.5 kg on average, and females 3.6 to 5 kg.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats insects, snails, lizards and snakes, and young millet shoots and berries.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    "activity": {
+      "value": "day",
+      "note": "It feeds from morning until sunset.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    "social": {
+      "value": "groups",
+      "note": "It lives in flocks in winter, and a male keeps two to six females in summer.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "one",
+      "note": "It lays one egg, very rarely two.",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives on dry, flat or gently rolling grassland with scattered low bushes, and in lightly farmed fields.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It nests in patches of fairly tall, thick grass, but shows off for mates on short grass on slightly higher ground.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It roosts where the plants are short and sparse, and rests in the shade of medium-sized trees.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "Outside the breeding season it probably wanders, sometimes far, to places rich in food.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is a large brown-and-white bird, 92 to 122 cm long, with a black crown and black marks on its wings.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A male has a whitish neck and underside, with a narrow black band across his breast.",
+      "tags": [
+        "breast_band"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "A female is smaller, with a greyer neck, and has no breast band or only part of one.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Males are much heavier than females: a male weighs about 9.5 kg on average, a female 3.6 to 5 kg.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "morphology",
+      "text": "Its eyes are pale to bright yellow.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "morphology",
+      "text": "When two males fight, they raise the feathers on top of their heads.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-151124"
+    },
+    {
+      "category": "behavior",
+      "text": "One of its calls, which sounds like a balloon bursting, can be heard from a long way off.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "behavior",
+      "text": "It makes booming moans when it displays, and barks or bellows when alarmed.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "In the breeding season a male goes straight up to any male that comes onto his patch and fights him: the two march side by side, then leap up and crash their chests together.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-151124"
+    },
+    {
+      "category": "behavior",
+      "text": "In winter it gathers in small flocks, and flocks of up to 34 birds have been counted.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "behavior",
+      "text": "In summer the flocks break up, and each male keeps company with two to six females.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "behavior",
+      "text": "Walking slowly through a millet field with its neck held straight up, it looks like a periscope.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "behavior",
+      "text": "Among bushes it is well camouflaged, though its white neck is easy to spot when it stands in the open.",
+      "tags": [
+        "camouflage"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "diet",
+      "text": "It eats locusts, beetles and other insects, plus snails, lizards and snakes.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "diet",
+      "text": "It also eats plants: young millet shoots and leaves, and berries.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "diet",
+      "text": "As it walks through a field, insects fly up, and it often snatches them out of the air.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "diet",
+      "text": "It has been seen eating lark eggs, and a male once caught a live sparrow.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "diet",
+      "text": "It often swallows small pebbles and small, shiny objects.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays one egg a year, very rarely two, right on the open ground.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "It makes little or no nest: the egg lies in a shallow dip or on bare ground, often among thin grass about a metre high.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "reproduction",
+      "text": "Birds gather to breed in the same quiet patches of grassland year after year, mostly in the summer and monsoon.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "A parent at the nest has been seen puffing out its feathers to drive off a crow flying low overhead.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-149419"
+    },
+    {
+      "category": "reproduction",
+      "text": "A chick runs along with its mother, and hides silently in the grass when a person comes near.",
+      "source": "literature",
+      "url": "https://archive.org/details/biostor-147838"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Critically Endangered: probably fewer than 250 adults are left.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It has vanished from about 90% of the area it once lived in, and most of the birds left are in one Indian state, Rajasthan.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Birds die flying into power lines, which, like wind turbines and roads, now cross its grasslands.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "New canals brought water to dry land, and farms spread over the grasslands it needs.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "There were about 1,260 of these birds in 1969, but only about 300 by 2008.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its genes vary very little, probably because people killed off most of these birds long ago.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Some seem to survive in Pakistan, where hunters killed 49 of the 63 birds seen there over four years.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Its egg is about 8 cm long, and usually light reddish-brown with faint blotches.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207299"
+    },
+    {
+      "category": "life_description",
+      "text": "Camera traps at waterholes, and shepherds who report what they see, help people keep watch on the last birds.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22691932/134188105",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22691932/134188105#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Ardeotis_nigriceps_-Rajasthan%2C_India-6.jpg/500px-Ardeotis_nigriceps_-Rajasthan%2C_India-6.jpg",
+    "credit": "Koshy Koshy",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ardeotis_nigriceps_-Rajasthan,_India-6.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "IND",
+        "name": "India"
+      },
+      {
+        "code": "PAK",
+        "name": "Pakistan"
+      }
+    ]
+  }
+}

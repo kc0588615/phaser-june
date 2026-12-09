@@ -1,0 +1,304 @@
+{
+  "id": 109,
+  "commonName": "Great Hornbill",
+  "scientificName": "Buceros bicornis",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Bucerotiformes",
+    "family": "Bucerotidae",
+    "genus": "Buceros"
+  },
+  "iucnId": 22682453,
+  "redList": {
+    "category": "VU",
+    "year": 2020,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22682453/184603863"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane"
+  ],
+  "elevation": [
+    0,
+    2000
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Adults weigh about 3 kg on average.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "day",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "yes",
+      "note": "It lives high up in the branches.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It may live up to 50 years in captivity.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in wet evergreen and mixed deciduous forest, from sea level up to about 2,000 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It needs big old trees to nest in, so it is most common in forest that has never been logged.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In southwest India it also lives and nests in shade-coffee plantations, where big nest trees and fig trees are left standing.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 95 to 120 cm long, and its wings span 151 to 178 cm.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It is mostly black, with a white neck and belly, and a white tail crossed by a black band near its end.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its white feathers are usually stained yellow by oil it spreads on them while preening.",
+      "source": "ngo"
+    },
+    {
+      "category": "morphology",
+      "text": "A flat casque sits on top of its bill: a male's is rimmed in black and forked at the front, a female's is smaller.",
+      "tags": [
+        "casque"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Males have red eyes and females have white eyes.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Its casque only grows in fully once it is more than five years old.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Its loud, echoing call, often a duet by a pair, can be heard more than 800 m away through the forest.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "behavior",
+      "text": "You can often tell where one is by sound alone, from its calls and the loud whoosh of its wings.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It feeds high in the crowns of big trees, and only now and then drops to the ground to pick up fallen fruit.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "ngo"
+    },
+    {
+      "category": "behavior",
+      "text": "At night hundreds may gather to sleep together in one big roost.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Before the breeding season, males fight by butting their casques together, often in mid-air.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "In the breeding season a pair defends the area around its nest, out to about 100 m.",
+      "tags": [
+        "territorial"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "Most of its food is fruit, and figs most of all.",
+      "tags": [
+        "fruit_eater"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "Besides fruit, it eats eggs, insects, reptiles, amphibians, mammals and small birds.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "When hunting, it hops along branches poking into cracks in the bark, then tosses its catch in the air to get a better grip.",
+      "source": "ngo"
+    },
+    {
+      "category": "diet",
+      "text": "Its wide gape lets it swallow the big seeds of wild nutmeg trees whole, seeds too large for most other animals to carry off.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "A pair usually stays together for life.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female walls herself into a hole in a tall old tree, leaving only a slit through which the male feeds her.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "She lays one or two eggs, which hatch after 38 to 40 days.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "While walled in, she sheds and regrows all her feathers, and can't fly for a time.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Most nests raise only one chick, and the whole nesting takes about four months.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Vulnerable: the big forests it needs are being cut down, and it is hunted.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Hunters take it for its meat and fat, and for its casque and tail feathers, worn as decorations.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "On one island off Malaysia, at least 150 have been seen gathered at a single fruiting fig tree.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Like many of its relatives, it has prominent eyelashes.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "About 13,000 to 27,000 adults are left, from India and Nepal east to southern China, Malaysia and Sumatra.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "In Thailand and northeast India, people in cities can 'adopt' a nest, paying local guards to protect it.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "Its chicks can look after themselves at about 15 weeks old.",
+      "source": "adw"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22682453/184603863",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22682453/184603863#geographic-range",
+    "adw": "https://animaldiversity.org/accounts/Buceros_bicornis/",
+    "ngo": "https://iucnhornbills.org/great-hornbill/"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Buceros_bicornis_5.jpg/500px-Buceros_bicornis_5.jpg",
+    "credit": "Lip Kee Yap",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Buceros_bicornis_5.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "BGD",
+        "name": "Bangladesh"
+      },
+      {
+        "code": "KHM",
+        "name": "Cambodia"
+      },
+      {
+        "code": "CHN",
+        "name": "China"
+      },
+      {
+        "code": "IND",
+        "name": "India"
+      },
+      {
+        "code": "IDN",
+        "name": "Indonesia"
+      },
+      {
+        "code": "LAO",
+        "name": "Laos"
+      },
+      {
+        "code": "MYS",
+        "name": "Malaysia"
+      },
+      {
+        "code": "MMR",
+        "name": "Myanmar"
+      },
+      {
+        "code": "NPL",
+        "name": "Nepal"
+      },
+      {
+        "code": "THA",
+        "name": "Thailand"
+      },
+      {
+        "code": "VNM",
+        "name": "Vietnam"
+      }
+    ]
+  }
+}

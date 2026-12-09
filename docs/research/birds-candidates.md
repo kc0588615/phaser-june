@@ -131,6 +131,36 @@ Splits (dealer check, continent round):
 - **Sirkeer Malkoha**: dealt (with Big-headed Turtle): covering feathers yes, diet insects no (mixed), habitat forest yes, region east-asia no (south Asia only); witness notes: `bare_face`, `white_tail_tip`.
 - **Great Slaty Woodpecker**: dealt (all birds): diet insects yes, habitat savanna yes (only one), region east-asia yes, young few yes; witness notes: `often_in_trees`.
 
+#### Outcome (mission `cc-birds-asia`, 2026-12-09)
+
+Each set took its alternate as a fourth bird (owner, 2026-12-06). 6 of the 8 are in the game, ids 109–114 in this order; every anchor holds. Every PNG's assessment is the latest. Asia now holds 24 animals (18 → 24) in 22 sets (16 → 22).
+
+| Id | Bird | Traced | Countries (range minus `notPresent`) | Trace vs page |
+|---|---|---|---|---|
+| 109 | Great Hornbill | yes | BGD, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM | BTN listed, 1,705 km² of label specks (the page draws no fill there), under the line |
+| 110 | Great Indian Bustard | yes (hatched Possibly Extinct not kept) | IND, PAK | NPL 818 km² (Himalayan relief specks) → `notPresent` `uncertain`; PAK traced 5,102 km² (the Thar fill over the border into Cholistan) and listed: kept |
+| 111 | Red-headed Trogon | yes (non-breeding strip not kept) | BTN, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM | HKG 356 km² → `notPresent` `uncertain`; BGD listed, 971 km² (its page fill is mostly the non-breeding strip), under the line |
+| 112 | Blue-bearded Bee-eater | yes | BGD, BTN, CHN, IND, KHM, LAO, MMR, NPL, THA, VNM | MYS 66 km² (a speck on Kuala Lumpur's label) → `notPresent` `uncertain` |
+| 113 | Sirkeer Malkoha | yes | IND, LKA, NPL, PAK | BTN 2,484 km² (label and relief specks) → `notPresent` `uncertain` |
+| 114 | Green Peafowl | yes (hatched Possibly Extinct not kept) | CHN, IDN, KHM, LAO, MMR, THA, VNM | BTN 231 km² (label), TWN 69 (a speck) → `notPresent` `uncertain`; its extinct BGD, IND, MYS rows not traced |
+| — | Indian Peafowl | **refused** (`unknown layout: frame left edge`) | left out | — |
+| — | Great Slaty Woodpecker | **refused** (`georef: not placed`, inlierFraction 0.353) | left out | — |
+
+- **Indian Peafowl:** its introduced populations (Australia, Florida, Hawaii) make its page a world map, about 19.8 km per pixel, which the template refuses by design (`docs/SHAPEFILE_BEST_PRACTICES.md`, Bird-specific notes). AS1 ships three birds. Unblocked by real range polygons (BirdLife's spatial data, on request: the owner's call) or a world-page tracer mode with its own accuracy run.
+- **Great Slaty Woodpecker:** the Kori Bustard's case: its page's borders are paler than the tracer reads as border, on a frame mostly sea, so too few features placed it, though the fit looked right. AS2 ships three birds. Unblocked by a per-page border-tint calibration that re-traces every shipped map and compares, or by BirdLife's spatial data.
+- **Older animals:** only the Indian Pangolin (59) gained a country, Pakistan: its 2019 assessment lists it resident, and the bustard and the malkoha now hold it too, so its country clue names Pakistan. All 18 older Asia animals are in a set (1 or more).
+- **No other continent changes:** every bird is on Asia only (the globe and the game agree); Africa's, North America's, South America's and Oceania's rows are unchanged.
+- **Decks dealt** (dealer check on the real profiles, Asia round; every bird PASS). Asia holds 7 birds (with Oceania's Papuan Hornbill) among its 24 animals; **6 of its 22 sets are all birds** (South America 7 of 18, Oceania 6 of 11, Africa 4 of 24, North America 3 of 12). Birds per set: 13 sets none, 3 two, 6 five. Birds mix with amphibians (2 sets: Wallace's Flying Frog, the Purple Frog and the Chinese Giant Salamander with the trogon and the Green Peafowl or the malkoha) and turtles (1: the Big-headed, Spiny Hill and Yangtze Giant Softshell Turtles with both hornbills); 3 of the 9 sets holding a bird are mixed. No Asia bird deck deals the size question; region, habitat and young carry them.
+  - Great Hornbill: Papuan Hornbill, Great Hornbill, bustard, malkoha, Green Peafowl; deck habitat forest, habitat grassland, habitat shrubland, region south-asia; notes `loud_calls`, `territorial`, `fruit_eater`;
+  - bustard: Great Hornbill, bustard, bee-eater, malkoha, Green Peafowl; deck habitat forest, habitat grassland, region east-asia, young few; notes `feather_crest`, `loud_calls`, `territorial`;
+  - trogon, Green Peafowl: Papuan Hornbill, bustard, trogon, malkoha, Green Peafowl; deck habitat grassland, habitat savanna, habitat shrubland, region south-asia; notes `bare_face` (trogon), `feather_crest`, `bare_face`, `loud_calls` (Green Peafowl);
+  - bee-eater: Papuan Hornbill, bustard, bee-eater, malkoha, Green Peafowl; deck habitat forest, habitat grassland, habitat shrubland, region south-asia; note `throat_patch`;
+  - malkoha: Great Hornbill, bustard, trogon, malkoha, Green Peafowl; deck habitat forest, habitat grassland, region southeast-asia, young few; no note (it carries no sign).
+- **Look-alikes:** the two hornbills share 3 Asia sets and 4 Anywhere sets; region parts them in Asia (the Great Hornbill says yes to south or east Asia, the Papuan Hornbill no), and size (medium against small) or region on Anywhere. AS2's trogon and bee-eater are never dealt together. On Anywhere the Green Peafowl meets the Galliformes (Ocellated Turkey, Great Curassow, Gambel's Quail, Andean Guan): region east-asia, young few or habitat grassland parts it.
+- **Balance** (bot, Asia; found 99–100% throughout): ★★★ careful 82% → 82%, expert 89% → 86%, reader 61% → 63%.
+- **Size:** Asia's band split fell from 0.738 to 0.713 (medium 5 → 7, no `size` 3 → 7). Only the Great Hornbill (ADW) and the bustard (Baker) carry `size`; the Green Peafowl's sources give only a male's mass (`docs/CONTENT_SOURCES.md#birds`, the `size` row).
+- **False "no"s** (`docs/CONTENT_SOURCES.md#birds`, signs; shipped under H34 = a): 0 listed on Asia, 12 universal (both hornbills in the turtle set, `toothless` and `eggs_on_land`), 2.5% of Asia's rounds; 10 listed on Anywhere only (`face_markings` via the Great Curassow and the Green Peafowl, `feeds_on_ground` via the Malleefowl, on the Ocellated Turkey's and Gambel's Quail's mysteries), 1.1% of Anywhere rounds; none on a new bird's own mystery. The Great Hornbill, the trogon and the malkoha dropped `white_tail_tip`, since the audit found the Papuan Hornbill holds it and their own notes showed it as not fitting.
+
 ### North America
 
 #### NA1
@@ -343,6 +373,24 @@ Bands: tiny < 100 g, small ≤ 2 kg, medium ≤ 30 kg, large ≤ 300 kg, huge ab
 
 ## Next
 
-- **Range maps:** the owner downloads each list bird's Red List distribution map (handoff H28, all 40 URLs above) into `/srv/critter-ai/agent-state/data/birds/iucn-maps/`. A map the tracer refuses swaps the bird for its set's alternate.
-- **Without BirdLife (H30 option a):** each bird mission takes habitats and countries from the Red List (assessment page or PDF) instead of BirdLife for the 27 birds whose countries and 30 whose habitats came from it, and re-runs the dealer; the 5 birds above don't deal until their habitats are replaced.
-- **Profiling:** each bird mission confirms the Red List order, family and latest assessment on the bird's page, reads every trait from a tier 1–2 account (several of these rest on Wikipedia for now), and runs the dealer and balance bot with the real profiles.
+The list is done (mission `cc-birds-asia`, 2026-12-09, the last of the five bird missions): **36 of the 40 birds are in the game**, ids 79–114, each with a traced range. Each set took its alternate as a fourth bird (owner, 2026-12-06).
+
+| Continent | In the game (ids) | Left out |
+|---|---|---|
+| North America | 7: California Condor 79, Ocellated Turkey 80, Great Curassow 81, Gambel's Quail 82, Yellow-billed Magpie 83, Yellow-naped Amazon 84, Keel-billed Toucan 85 | Sage Grouse |
+| Africa | 7: Grey Crowned Crane 86, Southern Ground-hornbill 87, Ground Woodpecker 88, Southern Yellow-billed Hornbill 89, Cuckoo Roller 90, Shoebill 91, Pale Chanting-goshawk 92 | Kori Bustard |
+| Oceania | 8: Papuan Hornbill 93, Pesquet's Parrot 94, Raggiana Bird-of-paradise 95, Malleefowl 96, Tasmanian Native-hen 97, Superb Lyrebird 98, Palm Cockatoo 99, Plains-wanderer 100 | none |
+| South America | 8: Hyacinth Macaw 101, Andean Cock-of-the-rock 102, Grey-breasted Mountain-toucan 103, Northern Screamer 104, Giant Coot 105, Salvin's Curassow 106, Long-wattled Umbrellabird 107, Andean Guan 108 | none |
+| Asia | 6: Great Hornbill 109, Great Indian Bustard 110, Red-headed Trogon 111, Blue-bearded Bee-eater 112, Sirkeer Malkoha 113, Green Peafowl 114 | Indian Peafowl, Great Slaty Woodpecker |
+
+Every bird left out was left out because the tracer refused its map; a refusal stands, and none was hand-edited. What would unblock each:
+- **Sage Grouse** (`georef: not placed`, aspect check: an inland frame whose Pacific coasts fall off it): IUCN or BirdLife polygons, or a tracer that scores reference points pushed off the frame.
+- **Kori Bustard** (`georef: not placed`, inlierFraction 0.177: borders paler than `isBorder` accepts): a per-page border-tint calibration that re-traces every shipped map and compares, plus an approved substitute anchor (only `Possibly Extant` reaches its ZMB anchor).
+- **Great Slaty Woodpecker** (`georef: not placed`, inlierFraction 0.353: the Kori case, on a sea-heavy frame): the same calibration, or polygons.
+- **Indian Peafowl** (`unknown layout: frame left edge`: a world map, about 19.8 km per pixel, drawn for its introduced populations): polygons, or a world-page tracer mode with its own accuracy run.
+
+Polygons would come from BirdLife's spatial data, on request under its data terms (the owner's call). Open questions the bird missions left for the owner:
+- **The dealer:** birds fill sets of their own. All-bird sets per continent: South America 7 of 18, Oceania 6 of 11, Asia 6 of 22, Africa 4 of 24, North America 3 of 12; on Anywhere 29 of 80. Where birds mix, it is with amphibians and reptiles; a mammal shares a bird's set only in a set another class seeded (Africa's Addax, South America's Giant Armadillo), and no mammal-seeded set takes a bird.
+- **Flightless swimmers** (the Giant Coot holds `swimmer`, not carried) and **migrants** (the game has no seasonal range; every list bird is resident).
+- **A class rule for birds** (`docs/CONTENT_SOURCES.md#birds`, class-wide signs): every bird holds `toothless`, `eggs_on_land`, `stands_on_hind_legs`, `walks_upright` and `wings`, which would end the universal false "no"s.
+- **BirdLife's data terms** (clause 7) ask for a copy of products published using its data.

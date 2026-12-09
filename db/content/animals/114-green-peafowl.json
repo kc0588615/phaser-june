@@ -1,0 +1,256 @@
+{
+  "id": 114,
+  "commonName": "Green Peafowl",
+  "scientificName": "Pavo muticus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Phasianidae",
+    "genus": "Pavo"
+  },
+  "iucnId": 22679440,
+  "redList": {
+    "category": "EN",
+    "year": 2018,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22679440/131749282",
+    "notPresent": [
+      {
+        "code": "BTN",
+        "status": "uncertain"
+      },
+      {
+        "code": "TWN",
+        "status": "uncertain"
+      }
+    ]
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:tropical_dry",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane",
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:tropical_moist",
+    "grassland",
+    "grassland:tropical_high_altitude"
+  ],
+  "elevation": [
+    0,
+    2100
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "social": {
+      "value": "groups",
+      "note": "Flocks, some of fourteen birds, come out onto river sandbanks in the mornings and evenings.",
+      "source": "literature",
+      "url": "https://archive.org/details/manualofgamebird01oate"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207298"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays three to five eggs.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207298"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It once lived in many kinds of forest, grassland, savanna, scrub and farmland edge, from sea level up to at least 2,100 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "Today it is found mostly in dry, leaf-shedding forest, most of all near quiet rivers and wetlands.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In Myanmar it keeps almost entirely to thick forest along rivers and streams.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207298"
+    },
+    {
+      "category": "habitat",
+      "text": "Groups live in favorite spots that local people know well, and stay there all the time.",
+      "source": "literature",
+      "url": "https://archive.org/details/manualofgamebird01oate"
+    },
+    {
+      "category": "morphology",
+      "text": "The male is about 244 cm long, and the female 100 to 110 cm.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The male is mostly a brilliant, glossy green, with blackish scale marks and caramel-colored main wing feathers.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Both males and females have an upright crest of narrow, pointed feathers, green turning to blue.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207297"
+    },
+    {
+      "category": "morphology",
+      "text": "The bare skin of its face is blue above and yellow below and behind.",
+      "tags": [
+        "bare_face"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207297"
+    },
+    {
+      "category": "morphology",
+      "text": "Its neck is covered in rounded, scale-like bronze-green feathers, each with a purple center and a thin black edge.",
+      "source": "literature",
+      "url": "https://archive.org/details/manualofgamebird01oate"
+    },
+    {
+      "category": "morphology",
+      "text": "The female has no train; her back and tail are blackish brown with pale buff bars.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "The male's legs carry a spur.",
+      "tags": [
+        "leg_spurs"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207297"
+    },
+    {
+      "category": "behavior",
+      "text": "The male's territorial call, a 'ki-wao' repeated again and again, carries far.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "Males call from the trees they sleep in, early in the morning and at dusk.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "It is a very shy bird, probably because it is hunted so much.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207297"
+    },
+    {
+      "category": "behavior",
+      "text": "Its cry is a loud, trumpet-like call, much like the Indian Peafowl's.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207298"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays three to five eggs, always in thick forest.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207298"
+    },
+    {
+      "category": "conservation",
+      "text": "It is Endangered, and its numbers are going down.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Hunting for meat and feathers, taking eggs and chicks, and the loss of its habitat have made its numbers crash across much of its range.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Only about 10,000 to 20,000 adults are left.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "Farmers in China and Thailand count it as a crop pest, and some poison it.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "In Java, its long train feathers are used in traditional dance.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "In Myanmar the male grows his long train after the autumn molt; by the start of the rains most of it has worn away.",
+      "source": "literature",
+      "url": "https://archive.org/details/manualofgamebird01oate"
+    },
+    {
+      "category": "life_description",
+      "text": "Young birds of both sexes look like the female.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22679440/131749282",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22679440/131749282#geographic-range"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Green_Peafowl_-_Baluran_NP_-_East_Java_MG_7995_%2829726908551%29.jpg/500px-Green_Peafowl_-_Baluran_NP_-_East_Java_MG_7995_%2829726908551%29.jpg",
+    "credit": "Francesco Veronesi",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Green_Peafowl_-_Baluran_NP_-_East_Java_MG_7995_(29726908551).jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "KHM",
+        "name": "Cambodia"
+      },
+      {
+        "code": "CHN",
+        "name": "China"
+      },
+      {
+        "code": "IDN",
+        "name": "Indonesia"
+      },
+      {
+        "code": "LAO",
+        "name": "Laos"
+      },
+      {
+        "code": "MMR",
+        "name": "Myanmar"
+      },
+      {
+        "code": "THA",
+        "name": "Thailand"
+      },
+      {
+        "code": "VNM",
+        "name": "Vietnam"
+      }
+    ]
+  }
+}
