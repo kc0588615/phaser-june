@@ -1147,6 +1147,34 @@ Skipped: usage limit reached; next retry after 2026-12-09 05:32 UTC (`astra-revi
 
 ## Release
 
+- **Merge and deploy:** PR #99 (https://github.com/kc0588615/phaser-june/pull/99), no rebase needed (base `origin/main` 04284109). `final-verify.sh rel`: every exit 0, equal to the final run (E2E seed 7 1358/1358, site 444/444; bot, sets, dealer, seeds equal; deals differ in the timing line only). CI run 48235808495: `check` pass, `e2e` pass. Merged `a1f0c2c06e715c422ca5fa941906584b928c729d`; merge-push CI 48237117567 success. `deploy critter-connect`: `deploy critter-connect: live at https://critterconnect.org`; `version.txt` = merge.
+- **Smoke** (`$A/postmerge-smoke.txt`): critterconnect.org, play., `/explore/`, `/api/places/`, `/api/clue-game/pool/` all 200; site says 114 real animals, 36 birds; live pool still 92 (= L; the birds wait for H42).
+- **Post-merge dev build (from D = the merge, in place):** snapshot `snapshot ok … (species 108)`, 7 lines, `range_traced` 36; restore dry run `restore verified`; 36/36 loads `replaced 1 row(s) with 1`; build 114 species; both refreshes; check `Pool: 114 playable of 114 species, 5243 clues (3917 deductive), 724 facts.` `0 errors, 0 warnings.`
+- **Globe vs game:** all 6 birds `continent:asia`, play Asia (= `globe-expect.txt`); globe Asia 26, game 24 (extras African Spurred Tortoise, Cheetah, as before the birds). Dealer check on D = `dealer-check-final.txt`.
+- **E3 seed 7:** replay and prediction `7 90 55 29`; strict, exit 0, 1358/1358, Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi → `$A/e2e-postmerge/seed7/`.
+- **E4 Asia:** seed 383 (tier b, first tried) strict, exit 0, 1305/1305, no skips: Big-headed Turtle, Great Indian Bustard (escaped), Sirkeer Malkoha, Great Hornbill → `$A/e2e-postmerge/as-seed383/`. No pre-existing or test-script items met.
+- **Handoff:** H42 (live loads, 36 files, and the production content build) filed; H41 (waiting, no reply) closed as superseded by H42.
+- `$A/release-state.txt`:
+```
+2026-12-09T04:59:45Z 0 preconditions: Astra code review Skipped (exit 3), dealer-check-final recorded; live 92/14/92 (L=92); H41 waiting, no reply -> superseded at 4; no handoff item done
+2026-12-09T05:24:37Z 1.verify final-verify rel all exit 0 = final (E2E seed 7 1358/1358, mysteries 7 90 55 29; site 444/444; bot/sets/dealer/seeds equal final; deals differ in timing line only); no rebase (base = origin/main 04284109)
+2026-12-09T05:34:57Z 1.pr PR #99 opened; CI run 48235808495: check pass 4m20s, e2e pass 9m49s
+2026-12-09T05:36:32Z 1.merged a1f0c2c06e715c422ca5fa941906584b928c729d
+2026-12-09T05:36:32Z 1.deployed a1f0c2c06e715c422ca5fa941906584b928c729d (deploy: "deploy critter-connect: live at https://critterconnect.org"; smoke all 200, site 114/36, live pool 92)
+2026-12-09T05:46:05Z 2.1 merge-push CI run 48237117567 success (check, e2e)
+2026-12-09T05:46:10Z 2.2 snapshot ok (species 108; 7 lines; range_traced 36)
+2026-12-09T05:47:12Z 2.3 restore dry run: restore verified
+2026-12-09T05:47:12Z 2.4 build in place: git diff --quiet a1f0c2c06e715c422ca5fa941906584b928c729d HEAD -- db src scripts (HEAD afed0f55); CC_WT unset
+2026-12-09T05:49:05Z 2.5 loads 36/36 replaced 1 row(s) with 1; build species 114, clues 5243, facts 724; both refreshes ok
+2026-12-09T05:49:05Z 2.6 check: Pool: 114 playable of 114 species, 5243 clues (3917 deductive), 724 facts. 0 errors, 0 warnings.
+2026-12-09T05:49:24Z 2.7 globe keys = globe-expect (6 birds continent:asia, game asia); globe Asia 26 (game 24; extras 20 African Spurred Tortoise, 58 Cheetah, as pre-birds 20 vs 18); postmerge-dealer-check = dealer-check-final
+2026-12-09T06:01:06Z 2.8 seed 7: replay+prediction 7 90 55 29 (= S16); e2e:fresh exit 0, 1358/1358, Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi -> e2e-postmerge/seed7/
+2026-12-09T06:13:32Z 2.9 Asia seed 383 (tier b, first): e2e:fresh E2E_PLACE=continent:asia exit 0, 1305/1305 strict, no skips; mysteries Big-headed Turtle, Great Indian Bustard (escaped), Sirkeer Malkoha, Great Hornbill -> counts; e2e-postmerge/as-seed383/
+2026-12-09T06:14:16Z 4 H42 written (36 files, check line, Asia seed 383); H41 closed, superseded by H42
+```
+
+Result: done
+
 ## Decisions
 
 - **S1 · `origin/main` unchanged** at `04284109` (fetched 2026-12-08 23:20 UTC): no finding to re-read.
@@ -1224,6 +1252,7 @@ Skipped: usage limit reached; next retry after 2026-12-09 05:32 UTC (`astra-revi
 - 2026-12-09 04:32 UTC · S20: `final-verify.sh s20` all exit 0 (`s20-status.txt`), tree clean before/after: typecheck, lint, test 339 pass/0 fail/1 todo, preview 0 PROBLEM/cite warn, E2E seed 7 1358/1358 (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi = Baseline; `$A/e2e-s20/`), site build + e2e:site, next build; bot = S17 (4 places = Baseline, Asia 24/22 ★★★ 82 %), world bot = S17; deals 87/87 (`d2c30f36`) + 80/80 (`0265ed9b`), = S17 but timing; sets PASS ×2; dealer = S17 (6 PASS of 6, gate 0, listed 10); seed 7 `7 90 55 29`; tiers b 447 / a 598; bands split 0.713; diffstat in Scope only. `e2e-baseline/` → `e2e-baseline-report.json` (Disk).
 - 2026-12-09 04:33 UTC · Code review (Astra): Skipped (exit 3, usage limit; brief doesn't ask to wait). No steps added; next unit is Final. Plan-only, no checks needed.
 - 2026-12-09 04:58 UTC · Final unit: `final-verify.sh final` all exit 0 on `c99ea637`, tree clean before/after; every result = S20 but timing lines (test 339/0/1, preview 0, E2E seed 7 1358/1358 = Baseline, artifact `$A/e2e-final/`; site 444/444; bot, deals, sets, dealer, seed 7, tiers, bands = S20). No S18 number changed (docs untouched). `e2e-s20/` deleted; `pr-body.md` filled. Summary written, `status: done`.
+- 2026-12-09 06:20 UTC · Release: `final-verify rel` all exit 0 (= final); PR #99 CI check+e2e pass; merged `a1f0c2c0`, deployed, smoke pass (live pool 92); dev build from D: check 114/114, 0 errors, 0 warnings; seed 7 1358/1358 strict; Asia seed 383 1305/1305 strict (bustard, malkoha, Great Hornbill); H42 filed, H41 superseded. Result: done.
 
 ## Summary
 
@@ -1270,7 +1299,7 @@ Asia's birds per set: 13 none, 3 two, 6 five. 3 of the 9 Asia sets holding a bir
 **Reviews:** architecture Fable and Gemini APPROVE_WITH_CHANGES, MUST-FIX all taken at Revision; Astra architecture review skipped (usage limit). Content review (Fable, every bird against its cited pages): 10 mismatches, all fixed, no wrong trait value. **Code review: none ran** (Astra skipped, exit 3 usage limit; the brief doesn't ask to wait and asks no Gemini code review). The change is content and docs only.
 
 **For the owner:**
-- After the merge and deploy: the live trace loads (36 files: every traced bird on `main`) and the production content build stay yours (live-steps handoff item, written in the release; it supersedes H41 if that is still waiting with no reply).
+- **Released 2026-12-09:** PR #99 merged (`a1f0c2c0`), deployed, smoke passed (CI `check` and `e2e` both passed). Post-merge dev build: `Pool: 114 playable of 114 species`, 0 errors, 0 warnings; seed 7 and Asia seed 383 strict pass. **Live still has 92 animals until you run H42** (live loads of 36 files + the production content build); H42 supersedes H41.
 - **Whole list (40), end state:** 36 in the game (NA 79–85, AF 86–92, OC 93–100, SA 101–108, AS 109–114); 4 left out, all tracer refusals: Sage Grouse (inland frame, aspect), Kori Bustard and Great Slaty Woodpecker (pale borders), Indian Peafowl (world page). All four unblock with BirdLife's polygons (your call); the pale-border pair also with a tint-calibration mission, the peafowl with a world-page mode. Table: `$A/whole-list.md` = `docs/research/birds-candidates.md` `## Next`.
 - **False "no" notes shipped (H34 = a):** gate 0. Asia universal 12 (2.5 % of rounds: the hornbills vs `toothless`/`eggs_on_land` in the turtle set); Anywhere listed 10 (1.1 %: `face_markings` via Great Curassow and Green Peafowl, `feeds_on_ground` via Malleefowl). The earlier Summaries' recommendation (treat every bird as holding the class-wide signs in the witness check) is a rules change: not adopted, your call.
 - **Display faults:** BBBE (bee-eater) and YGST initials not measured at 320 px; GSNM doesn't fit at 320 px (pre-existing, E0); "GP" (Green Peafowl, Giant Panda) and "IP" (Ili Pika, Indian Pangolin) each shared. The release's Asia seed search keeps 112, 18, 34 and 47 out of round 1.
