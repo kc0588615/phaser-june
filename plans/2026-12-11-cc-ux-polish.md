@@ -97,7 +97,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -367,6 +367,27 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Top bar mixes horizontal sizing with vertical `short` and miscomputes `narrow` wrapped height, breaking tall narrow phones (`352–360×800`) and E2E gem floors (`320/340/351×720`).**
+   - Evidence: [plans/2026-12-11-cc-ux-polish.md:249-257,297](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L249-L257), [globals.css:85,91,97-102,445-446](file:///srv/critter-ai/worktrees/cc-ux-polish/src/styles/globals.css#L85-L102), [EvidenceGrid.tsx:223,227](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/EvidenceGrid.tsx#L223-L227), [AnimalGame.tsx:460-477,484](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx#L460-L477), [squareLayout.ts:12,19](file:///srv/critter-ai/worktrees/cc-ux-polish/src/game/squareLayout.ts#L12-L19), [scripts/e2e.mjs:842](file:///srv/critter-ai/worktrees/cc-ux-polish/scripts/e2e.mjs#L842).
+   - Dropping `@container` and gating compact top-bar text (`short:text-xxs`, `short:text-s`) on `short` (`max-height: 740px`) couples horizontal fit to viewport height. E2E only checks `352×720` and `360×640` (both `short`), masking tall narrow phones like `360×800` / `352×800`, where the corner right column is 78px / 70px (`W - 242 - 36 - 4`) while non-`short` `"30 moves left"` (~82px) and `"Animal 1 of 5"` / `"South America"` (~71–73px) overflow under `table-fixed` + `whitespace-nowrap`.
+   - Moving hearts under the menu button makes the left column 48px tall (`36 + 12`), so wrapping the right column below it yields `48 + 4 + 14 + 20 = 86px` (plan claims ~74px, omitting the 12px hearts). Under `globals.css:98,102` and `squareLayout.ts:12,19`, wrapping across `narrow` (`≤ 351px`) violates `[351, 720, 47]` (requires `thead ≤ 72px`) and `[340, 720, 46]` (`≤ 68px`), and `86px` at `320×720` consumes the 6px margin above the `40px` floor. Unconditional `p-xs` also shrinks the menu target from cc's 44px (`globals.css:445-446`) to 36px at 390px+ and desktop.
+   - Fix: Keep width-based compaction (`@container`) for top-bar type and menu padding instead of `short:`, keep wrapped height ≤ 80px at `320×720` without wrapping at `340–351px`, and add a tall narrow viewport (`360×800`) to the E2E check.
+
+2. **`StatusTicker` ticks and calls `onRestRead` while covered by modals or hidden (`< 560px`), silently consuming the once-per-session witness intro.**
+   - Evidence: [plans/2026-12-11-cc-ux-polish.md:261-265](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L261-L265), [AnimalGame.tsx:156-161,178,261-263,514,526-550](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx#L156-L161), [globals.css:88](file:///srv/critter-ai/worktrees/cc-ux-polish/src/styles/globals.css#L88).
+   - `StatusTicker` stays mounted unconditionally and its dwell timer only stops on `paused || keys`. It runs behind `AnimalHowToPlay` (auto-opened on first visit), `SuspectSheet`, `GameMenu`, `JournalSheet`, and `OutOfMovesSheet`, and while `display: none` below `roomy` (`< 560px`). Once witness detection covers the starting board, `onRestRead` will mark `witnessIntro = 'done'` while a first-time player is still reading How to play (or starts in landscape before rotating).
+   - Fix: Pause `StatusTicker` dwell/read advancement whenever any overlay/dialog is open or the ticker is hidden (`!(roomy || md)`).
+
+SHOULD-CONSIDER:
+1. **Per-mode fill mix for the progress pill ([plans/2026-12-11-cc-ux-polish.md:210](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L210), [constants.ts:9-11](file:///srv/critter-ai/worktrees/cc-ux-polish/src/game/constants.ts#L9-L11)):** A single `40%` `color-mix` protects dark-mode white text (`5.4:1`), but leaves yellow at `1.13:1` (all four clue colors `1.13–1.52:1`) against `--neutral-2` in light mode; a per-mode CSS mix variable in `globals.css` (stronger in light mode, where black text stays `> 10:1`) makes the bar legible in both modes.
+2. **Stop `StatusTicker` idle rest timer when `facts` is empty ([AnimalGame.tsx:126-134,156-161](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx#L126-L134), [plans/2026-12-11-cc-ux-polish.md:177-179](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L177-L179)):** Once at rest with `facts.length === 0`, no pending event, and no `onRestRead`, keep `current` (or skip arming the dwell timer) instead of emitting a fresh state object every 4 s.
+3. **Suppress witness intro once a witness note exists ([plans/2026-12-11-cc-ux-polish.md:261-265](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L261-L265)):** Gate `witnessIntro` on `round.notes.length === 0` so a player who already collected a witness gem on move 1 (or resumed a saved game with notes) isn't told how to collect one afterward.
+4. **Fix `lg` text step-ups on the Camera row ([EvidenceGrid.tsx:261,266,283](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/EvidenceGrid.tsx#L261-L283), [plans/2026-12-11-cc-ux-polish.md:221](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L221)):** `"On camera"` is already `text-s` (making `lg:text-s` a no-op; use `lg:text-m` if stepping up), and the revealed mystery's name (`:261`) lacks `data-name` and stays `text-xs` during round-end replay unless given `lg:text-s`.
+5. **Guard `fitZoom` for `0×0` mount and huge viewports ([Globe.tsx:96-111](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/globe/Globe.tsx#L96-L111), [globeSpin.ts:20](file:///srv/critter-ai/worktrees/cc-ux-polish/src/components/globe/globeSpin.ts#L20), [plans/2026-12-11-cc-ux-polish.md:242](file:///srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md#L242)):** If the container is `0×0` when async `import('maplibre-gl')` resolves, `f = 1.5·h = 0` yields `NaN` (not fixed by `Math.max(1.1, zoom)`); return `1.1` on non-positive dimensions and cap below `SPIN_MAX_ZOOM` (`5`).
+
 ## Revision notes
 
 ## Steps
@@ -386,5 +407,6 @@ SHOULD-CONSIDER:
 - 2026-12-11 04:54 UTC · Architecture: architect wrote findings + target design (hintStage table, StatusTicker rest line, How-to footer + <details> More tips, all labels end '?', top bar stacked lines in corner (board-size rule), lg-only grid sizes, globe zoom fit). No code; nothing dropped.
 - 2026-12-11 05:08 UTC · Fable review: APPROVE_WITH_CHANGES, 4 MUST-FIX (idle caption starves stage hints, ticker rest line needs restKey, 5 labels overflow 2 lines, globe shrinks on short phones) → Revision stage.
 - 2026-12-11 05:10 UTC · Astra review: APPROVE_WITH_CHANGES, 4 MUST-FIX (caption starves hints, witness detection misses start board/pinned cells, teaching text aria-hidden, compare hint ignores Auto rule-out) → Revision stage.
+- 2026-12-11 05:19 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (top bar sizing on short: breaks tall narrow phones + wrapped height 86px > gem floors; StatusTicker consumes witness intro behind modals/hidden) → Revision stage.
 
 ## Summary
