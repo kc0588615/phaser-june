@@ -95,7 +95,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -305,6 +305,49 @@ Docs: update `docs/CLUE_MATCH.md:7` (Anywhere → Surprise me, heading, emoji) a
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Checked against the code at `54ae4aee`. Findings 1–10 match the code. Also confirmed: the `font-data` unicode-range list, all 66 asked tags have a `COLUMN_LABEL` (the fallback is dead), the `fitZoom` math (about 1.36 at 390×844), the three hint texts and the caption fit two lines at 360 and 390, the 15 emoji species are in their continents' pools on the dev copy, and the corner's 78px at 360 holds "South America" (73px at 12px).
+
+MUST-FIX:
+
+1. **The board's idle caption starves the stage hints and the witness intro.**
+   - `HINT_MS` is 8 s (`BoardController.ts:58`). It restarts at every move's end (`:330`) and on any tap or key on the page (`ClueBoardScene.ts:60,136`). A new event or fact holds the line at least 6 s (`dwellMs`, `AnimalGame.tsx:89-92`).
+   - So after a move the rest line gets about 2 s at most, and none after a long question. Then the caption cuts in as an event, and the design also makes it the `rest` until the box hides.
+   - When the player touches anything, the cleared caption makes `now` the last log entry again, shown as new for 6 s (`:360`, `:142-150`), and the 8 s restarts.
+   - Result: `scout` and `compare` show for 2 s or less per idle stretch. The witness intro needs 6.3 s by `dwellMs`, never finishes, so `onRestRead` never fires; it stays `due` and outranks the stage hint for the whole page load. The E2E's wait for `scout` and `compare` can't pass on an idle page.
+   - Fix: the caption stays an event only (it cuts in at once and gets its dwell; that is its priority). `rest` is the intro, else the stage hint. A cleared caption sends the line to rest and doesn't show the last log entry again. Then recompute the E2E waits.
+
+2. **The rest line has no identity in the ticker.** `rest` renders live under one `at` state, and going from an event to rest keeps `at.key` null and `nowKey` the same. The dwell timer (`:156-161`), the two-line overflow measure (`:153`, deps `at.key, nowKey, keys`) and the fade key (`:180`) therefore don't see it.
+   - At 320px wide (272px of text) the `compare` hint and the witness intro take three lines (measured). The third is clipped and never scrolls.
+   - A rest that changes mid-dwell (match → intro at the first settle) can count as read when the old timer fires, a moment after it appeared.
+   - Add a `restKey`: it re-keys the span, re-measures, restarts the dwell, and `onRestRead` fires only after that key had a full dwell.
+   - Drop `pending` when `nowKey` moves on. Otherwise a held "Stuck? … yellow box" caption shows after its box has gone, the bug `32e55176` fixed.
+
+3. **Five proposed labels don't fit; the plan's widths are about 10% low.** Measured in headless Chrome with the repo's Nunito 400 at 12px and −0.04em in a copy of the header markup. Calibration: "Feathers" measures 42.7px and is 42.5px in `before/board-390x844-light.png`.
+   - "dawn/dusk?" is 58.8px (plan: 52.5). Today's "dawn/dusk" is 54.1px, the real limit. At `lg` (14px, 64px column) it is 68.5px.
+   - "Caribbean?" is 55.3px.
+   - "Has live young?", "In shrub­land?" and "Austra­lia & NZ?" take three lines in the 54px column.
+   - The existing header check and the new all-labels check would fail. These fit at both sizes in the same copy: "Dawn & dusk?", "Carib­bean?", "Live young?", "Shrub­land?" (the brief's own example), "Aus­tralia, NZ?".
+   - Measure every label again with the real font before fixing the table. Today's "Austra­lia & NZ" also took three lines in my copy, so the all-labels check may fail first for an old reason.
+
+4. **The "larger" globe gets smaller on short phones.** Today's disc is about 261px at zoom 1.1 whatever the box. The globe row is `42dvh`, so at 360×640 the box is 269px and the disc already fills 97% of it (`before/globe-360x640-light.png`). `fitZoom` at 90% gives 242px there, and 252px against 263px at 375×667. It only grows the globe above about 700px of viewport height. Use `Math.max(1.1, fitZoom(…))`, or fit to about 97%, and add the zoom or disc size to the 360×640 check.
+
+MISSED:
+
+1. **Both drawers lose 56px on phones.** They hang from the board's top (`boardBox.top`, `AnimalGame.tsx:223-235`; `SuspectSheet` `top`, `RoundEndSheet` `box`), which item 7 lowers by 56px. The field guide and the round-end card go from 464 to 408px at 390×844, and from 355 to 299px at 360×640. Either anchor them to the status line's top on phones (today's height; they cover the line as they do now), or accept it and check the guide's paging and the card at 360×640.
+2. **Auto rule-out is on by default** (`autoRuleOut.ts`). With it on, every shown mismatch is already ruled out after the move. `compare`'s "No match? Drag that photo right" and how-to step 3 then tell a new player to do what the game just did, and the explanation moves into the closed More tips. Give `compare` a second text for Auto on, for example "…Animals that don't match are ruled out for you."
+3. **The ticker has almost no E2E coverage.** "The existing checks cover these" is wrong: the only check is that review shows no "Clue n of m" (`e2e.mjs:411-419`). List the rewrite's failure cases (a fact's turn, an event during a new fact, pause, the caption clearing) and check them in the new hint block.
+4. **The hint block plays moves on round 1.** Call `loadBoard()` again after it (`?seed=` never resumes, `useAnimalSession.ts:49`). Otherwise round 1's "starts with the rules' moves" checks and the baseline's outcomes change.
+
+SHOULD-CONSIDER:
+
+1. Name the pill `data-progress`. `data-pill` is already the name buttons' attribute (`EvidenceGrid.tsx:371`, `e2e.mjs:179`, the playtest skill).
+2. The `scout` text should say which gems. Pebbles and other questions' gems next to a photo don't move the stage on: "…match that question's gems next to an animal's photo…".
+3. `lg` and `short` both match on a 1366×768 laptop (about 650px of viewport). Say which header size wins there, and check the witness notes' room (about 170px under 52px rows).
+4. For the wide-grid check, use the pool's longest names, not seed 7's five. All 114 fit two lines at 106px, but "Southern Yellow-billed Hornbill" clamps at 100px.
+5. A continent with no `placeEmoji` entry (Europe, when it opens) would fail "every row has ≥ 2 emoji". Check only rows that have an entry, or say the failure is intended.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -326,5 +369,6 @@ Docs: update `docs/CLUE_MATCH.md:7` (Anywhere → Surprise me, heading, emoji) a
 
 - 2026-12-11 04:35 UTC · Baseline: typecheck, lint, unit (339/340, 1 todo) pass; e2e 1358/1358 on dev copy; before/ shots (32) + board height 390 px at 390x844.
 - 2026-12-11 04:54 UTC · Architecture: architect wrote findings + target design (hintStage table, StatusTicker rest line, How-to footer + <details> More tips, all labels end '?', top bar stacked lines in corner (board-size rule), lg-only grid sizes, globe zoom fit). No code; nothing dropped.
+- 2026-12-11 05:15 UTC · Fable review: APPROVE_WITH_CHANGES, 4 MUST-FIX (idle caption starves stage hints, ticker rest line needs restKey, 5 labels overflow 2 lines, globe shrinks on short phones) → Revision stage.
 
 ## Summary
