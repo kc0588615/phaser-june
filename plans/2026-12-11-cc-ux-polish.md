@@ -369,6 +369,6 @@ SHOULD-CONSIDER:
 
 - 2026-12-11 04:35 UTC · Baseline: typecheck, lint, unit (339/340, 1 todo) pass; e2e 1358/1358 on dev copy; before/ shots (32) + board height 390 px at 390x844.
 - 2026-12-11 04:54 UTC · Architecture: architect wrote findings + target design (hintStage table, StatusTicker rest line, How-to footer + <details> More tips, all labels end '?', top bar stacked lines in corner (board-size rule), lg-only grid sizes, globe zoom fit). No code; nothing dropped.
-- 2026-12-11 05:15 UTC · Fable review: APPROVE_WITH_CHANGES, 4 MUST-FIX (idle caption starves stage hints, ticker rest line needs restKey, 5 labels overflow 2 lines, globe shrinks on short phones) → Revision stage.
+- 2026-12-11 05:08 UTC · Fable review: APPROVE_WITH_CHANGES, 4 MUST-FIX (idle caption starves stage hints, ticker rest line needs restKey, 5 labels overflow 2 lines, globe shrinks on short phones) → Revision stage.
 
 ## Summary
