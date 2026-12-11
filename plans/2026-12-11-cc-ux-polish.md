@@ -99,7 +99,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -541,7 +541,255 @@ Revised 2026-12-11 by the architect. Fable 1, Fable 2, Astra 1 and Gemini 2 all 
 
 ## Steps
 
+From the final architecture: `## Architecture` as amended by `## Revision notes`. Where they disagree, the Revision notes win.
+
+Rules for every step:
+- E2E runs use (E) and are saved with (A) (both under Verification). Keep one intermediate folder (`e2e-s<N>`) at a time.
+- New check names start with their brief item: `ux1 how-to:`, `ux2 hints:`, `ux3 labels:`, `ux4 wide:`, `ux5 globe:`, `ux6 top bar:`, `ux7 order:`, `ux7 witness:`. (S) lists a run's failures, and each step's Log line says which `ux` groups still fail. Only groups for later steps may fail.
+- New checks fail soft:
+  - They never throw (`waitFor(…).catch(() => null)`, null-safe reads).
+  - They record the same number of results whether they pass or fail.
+  - They hand the page back as the next block expects: 390×844 mobile, no dialog open, Auto rule-out off, and round 1 fresh via `loadBoard()`.
+- Each step ends with `npm run typecheck`, `npm run lint` and `npm test` exiting 0, plus the E2E run it names.
+
+- [ ] S1 · E2E first, part 1: globe, how-to and column-label checks (`scripts/e2e.mjs` only)
+  - **`importSrc(file)` helper.** It bundles a `src/` module with esbuild (`bundle`, `write: false`, ESM, node, alias `@` → `src`, as in `scripts/run-tests.mjs`) and imports it from a data: URL. It returns null on a build error or a missing file. Use it for:
+    - `COLUMN_LABEL` and `FIXED_QUESTION_TAGS` (`questionMatch.ts`);
+    - `REGIONS` (`regions.ts`);
+    - `ANIMAL_RULES` (`animalBoard.ts`);
+    - `PLACE_EMOJI` (`src/components/globe/placeEmoji.ts`, keyed by place key; S11 creates it).
+
+    A null result or a missing export counts as a failed check.
+  - **`setViewport`.** Move it (`:885`) above the layout block (`:811`) and give it a `mobile = true` parameter. Keep one copy.
+  - **ux5 globe, after the list loads (`:473`), DOM only:**
+    - the h2 reads "Pick a continent";
+    - each row whose place has a `PLACE_EMOJI` entry shows at least 2 `[data-emoji]` graphemes (count them with `Intl.Segmenter`).
+  - **ux5 globe, end of §1 (after `:745`):**
+    - Load `/` fresh at 360×640, 390×844 and 1280×800 (not mobile). `__globe.getZoom()` must be ≥ 1.1 at 360×640 and > 1.2 at the other two.
+    - At 360×640, an `a[href$="/explore/"]` whose name starts with "Surprise me" is inside the viewport.
+    - Then at 390×844, tap the place's row, then PlaceCard's Play. The board is ready, the URL has `place=`, and `[data-place]` equals `place.name`.
+    - Afterwards, remove `cc:explore:game` from sessionStorage.
+  - **ux1 how-to, §2 after the Auto rule-out checks (`:808`; Auto rule-out is off here).** Open the menu's How to play at 390×844 and check:
+    - there are 3 `ol[data-how-steps] > li`;
+    - "Let's play" is inside the viewport;
+    - `[data-how-body]` scrollHeight ≤ clientHeight;
+    - `details[data-more-tips]` is not open;
+    - step 3 matches `/drag its photo/i` and has no "ruled out for you";
+    - the sheet's text holds scout, pencil, highlight, field guide, Auto rule-out, wander, line gem, It's this one, Sharp eye, witness, `${moves} moves`, `${trailRounds} rounds` and `${hearts} hearts` (numbers from `ANIMAL_RULES`).
+
+    Close it with "Let's play". Then run `autoSwitch(true)` and repeat the layout checks at 1280×800 (not mobile); step 3 must now have "ruled out for you". Finally run `autoSwitch(false)`, return to 390×844 and call `loadBoard()`.
+  - **ux3 labels (`:919-930`).**
+    - Delete `CHANGED_LABELS` and its check. This is the one baseline check the mission replaces.
+    - New checks, run once: every `COLUMN_LABEL` value ends in "?" and fits two lines at the `HEADER_VIEWPORTS` sizes and at 1280×800. Give `headerMisfitsAcross` a list of viewports rather than copying it. Every `FIXED_QUESTION_TAGS` tag and every `region:<REGIONS key>` has a label.
+    - Per round, next to the existing fit check: every rendered header label ends in "?".
+  - **Verify:** run (E) and save it with (A) as `e2e-s1`. The 1357 kept baseline checks must pass, and only `ux1`, `ux3` and `ux5` checks may fail. The 360×640 zoom check may pass on today's code; it is a guard.
+
+- [ ] S2 · E2E first, part 2: layout checks (`scripts/e2e.mjs` only)
+  - **ux7 order (layout block, `:811-866`):**
+    - At 390×844, the ticker's (`button[aria-label="Pause the clue line"]`) bottom is at or above the board's top, and the board is 390 ±0.5 tall.
+    - At 360×640, the board is 299 ±0.5.
+    - Open a field guide (`__holdPill` on the first row, closed afterwards) at 390×844 and at 360×640. Its dialog's top equals the ticker's top ±1, and its height is 464 / 355 ±1.
+  - **ux6 top bar, after the gem-floor loop (`:842-858`):**
+    - At 390×844, 360×800, 360×640, 352×720 and 352×800:
+      - `[data-trail]` = "Animal 1 of 5" (`trailRounds`);
+      - `[data-place]` = `place.name`;
+      - `[data-moves]` matches `/^\d+ moves? left$/`;
+      - each of the three is one line high, with scrollWidth ≤ clientWidth;
+      - the corner `td` is no taller than `thead th[data-tag]`.
+    - At 340×720 and 351×720, the visible text (outside `.sr-only`) reads "1 of 5" and "N moves", each on one line, and the corner is no taller than the `th`.
+    - At 320×720, that same text is visible and the corner is at most 80px tall.
+    - The gem floors stay unchanged.
+  - **ux6 in the round loop (`:1929`).** Keep `[data-moves]`'s text the first time a move leaves `movesLeft === 1`. After the loop, one check: it was seen, and it reads "1 move left".
+  - **ux4 wide, at 1280×800 (not mobile):**
+    - every `[data-handle]` is at least 44px wide;
+    - set the first row's `[data-name]` to each pool name in turn (as `headerMisfits` swaps labels, then restore it); each stays within 2 lines;
+    - `headerMisfits(null)` is empty.
+
+    Then return to 390×844.
+  - **ux3 pill, at 390×844.** Each unanswered camera cell's `[data-progress]` has the `aria-label` `${have} of ${orderSize} gems`, and its visible text starts with `${have}/${orderSize}`.
+  - **Verify:** run (E) and save it as `e2e-s2`. The kept baseline checks must pass, and only `ux` checks may fail. The board-height parts already hold on today's code (guards).
+
+- [ ] S3 · E2E first, part 3: hint and caption checks, then the fail-first run (`scripts/e2e.mjs` only)
+  - **Caption checks** go in the round loop's idle-hint check (`:1833`), in the same evaluate, as part of the same single check:
+    - when the board's hint shows, the ticker shows `[data-caption]` within 1.5 s;
+    - within 600 ms of the tap that hides it, no `[data-caption]` shows, and `data-line` isn't an `event:` line seen earlier in that wait.
+  - **New hint block.** It goes after the layout block, below where `setViewport` is defined and before the round loop. It runs the 8 steps under "The hint block" in the Architecture.
+    - **Fresh profile.** Add an init script after `setUpPage`'s that removes `…how-to:v5` and `…auto-rule-out:v1`. Remove it with `Page.removeScriptToEvaluateOnNewDocument` once that page has loaded.
+    - **Recorder.** A page-side recorder fills `window.__tickerLog` every 200 ms with: time, `data-line`, `data-now`, `[data-caption]`, `[data-hint-stage]`, whether `[data-witness-intro]` is shown, the `[data-teach-live]` text, and `__cc.state().hint`. Invariants (a)-(e) are checked against this log.
+    - **Steering (step 4).** Prefer moves whose `colors` include X's gem and whose `nearColorsBy` has no X gem next to any tile. Otherwise use moves near no tile. Stop after 25 moves. The check's detail records the moves played and whether X's answer stamped without being scouted.
+    - **Exit state:** Auto rule-out off, `loadBoard()` called, 390×844.
+  - **Checks:**
+    - `ux2 hints:` held while covered or hidden, the match, scout and compare stages, compare with Auto rule-out on and off, stages never go back, no animal name or digit in a hint, pause, invariants (a)-(e), and the caption;
+    - `ux7 witness:` the intro doesn't show before the match hint is read, then shows within 20 s, and only once; and the `[data-teach-live]` texts.
+  - **Fail-first run.** Run (E) on today's app code; only `scripts/e2e.mjs` has changed since the baseline. It must show:
+    - the 1357 kept baseline checks pass;
+    - the steering detail shows X stamped without being scouted, so any later failure is the app's, not the harness's;
+    - the new checks fail, apart from guards that already hold today.
+
+    Save it with (A) as `checks-fail-first`, and delete `e2e-s*`. In the Log, record the total `T_ff`, the failure count, and `N_new = T_ff − 1357`. Under Decisions, list each new check that passes today and why.
+
+- [ ] S4 · Ticker rewrite and staged hints (item 2): `AnimalGame.tsx` and a new `src/components/animalBoard/roundHint.ts`
+  - **`roundHint.ts`:** `HINT_TEXT` (the Architecture's exact words for match, scout, compare off, compare on and witness) and `hintStage(orders, answered)`.
+  - **`StatusTicker`, per Target design 2:**
+    - props `rest`, `onRestRead` and `held` (`idle` goes);
+    - the `at` union state;
+    - `lineKey` keys the text span and sets `data-line`, and the button gets `data-now`;
+    - refs `shown` (seeded with `nowKey` at mount) and `pending`;
+    - the new-`nowKey` rules and the `next()` order;
+    - the dwell runs only when `!paused && !keys && !held`, and reports `onRestRead` with the key captured when the timer was armed.
+
+    Keep the aria-label, urgent events, pause, `keys`, "Clue n of m", the facts' purple style, and the re-keying.
+  - **`useMedia`.** `useWide` becomes `useMedia(query)`, used for `WIDE` and for the ticker's visibility query. `held` is set as in the design.
+  - **Caption.** It keeps `say(…, false)` and is wrapped in `<span data-caption>`. On `why: null` it is withdrawn and never shown again.
+  - **`rest`, composed in `AnimalGame`:** `loading`, `end`, or `stage-<stage>` (plus `-auto` for compare with Auto rule-out on), each stage hint in `<span data-hint-stage>`.
+    - `status`'s idle fallback becomes `HINT_TEXT.match` (no count); S5 makes it `''`.
+    - The duplicate `idle` text goes.
+  - **Verify:** run (E), save as `e2e-s4`. `ux2` passes, and `ux7 witness` still fails (S5). `reviewHidesFacts`, "Clue n of m" and the idle-hint check pass. If the step runs long, split it: first the ticker with rest fixed to the match hint, then the stages.
+
+- [ ] S5 · Witness intro and the teaching live region (items 2 and 7): `AnimalGame.tsx`, `roundHint.ts`, `useAnimalSession.ts`
+  - **Witness detection.** Add `witnessOnBoard(board, roundNo, startWitness)` to `roundHint.ts`. `useAnimalSession` returns its `board` state, read-only.
+  - **`intro` state.** It is `'wait' | 'due' | 'done'`, per page load:
+    - `onRestRead` with a `stage-*` key moves it to `due`;
+    - `onRestRead` with `witness` moves it to `done`;
+    - a `note` in the `heard` loop (`:320`) also sets `done`.
+  - **The intro as rest.** Key `witness`: `<span data-witness-intro>` holding the `Gem` icon in `text-notes` and `HINT_TEXT.witness`. It shows while `intro === 'due' && playing && round.notes.length === 0 && witnessOnBoard(…)`.
+  - **Live region.** A new sr-only `aria-live="polite"` `<p data-teach-live>` holds the plain text of the current teaching rest (a stage hint or the intro), and `''` otherwise. `status`'s idle fallback becomes `''`.
+  - **Verify:** run (E), save as `e2e-s5`. All `ux2` and `ux7 witness` checks pass.
+
+- [ ] S6 · The status line moves between grid and board on phones, and the drawers keep their height (item 7): `AnimalGame.tsx`
+  - **DOM order** in `main`: grid div, then `StatusTicker`, then the board `section`. The grid areas on md and lg don't change. Update the file's header comment.
+  - **Drawers.** `StatusTicker` gets `boxRef` (its button). The board-box measure (`:223-235`) takes its `top` from the ticker when the ticker is visible (`getClientRects().length > 0`) and sits above the board. Otherwise it uses the board's top. Left and width still come from the board.
+  - **Verify:** run (E), save as `e2e-s6`.
+    - `ux7 order` passes.
+    - The board is 390 at 390×844 and 299 at 360×640.
+    - The gem floors and every board-size check are unchanged.
+
+- [ ] S7 · A top bar with words (item 6): `AnimalGame.tsx` (`corner` becomes a `TopBar` component in the same file)
+  - Layout per Target design 6 and its table:
+    - the `@container` corner;
+    - **left group:** the menu (`@max-[9rem]:p-xs short:p-xs`) and the hearts (`role="img"`), side by side under 5.5rem;
+    - **text column:** `whitespace-nowrap text-xs short:text-xxs @max-[7.25rem]:text-xxs`, with three lines:
+      - `[data-trail]`, with "Animal " `narrow:sr-only`;
+      - `[data-place]`, `truncate narrow:sr-only`, left out when `placeName` is null;
+      - `[data-moves]`: the number in `font-data`, the words in the body font, and " left" `narrow:sr-only`.
+  - The fake `role="img"` on "1/5" goes.
+  - **Verify:** run (E), save as `e2e-s7`. `ux6` and the `ux5` play-through check pass, and the gem floors and board-size checks still pass.
+
+- [ ] S8 · Question-form column labels and the progress pill (item 3): `questionMatch.ts`, `EvidenceGrid.tsx`, `globals.css`, `tests/clueGame/birds.test.ts`
+  - **Labels.**
+    - Export `COLUMN_LABEL`, filled from the Architecture's table: every label ends in "?", the soft hyphens stay, and the five replacements apply.
+    - `columnLabel` throws on a missing tag.
+    - Fix the stale comments (`:81`, `:121`).
+    - `QUESTION_TEXT` and `SHORT_TEXT` don't change.
+  - **Unit tests.** In `birds.test.ts:34,41`, the expected values become "Has feathers?" and "Bare skin?". These are existing assertions; no new tests.
+  - **Pill (`EvidenceGrid.tsx:313-318`):**
+    - an outer `<span data-progress role="img" aria-label="{have} of {size} gems">`, `rounded-full h-6 bg-neutral-2` with a 1px `control-edge` inset edge;
+    - a `motion.span` fill whose width is `have/size` and whose background is `color-mix(in srgb, GEM_COLOR[gem] var(--progress-mix), var(--neutral-2))`;
+    - the visible `font-data` `{have}/{size}` text and its `ev-flash`, unchanged.
+
+    The 4px bar goes, and review keeps its "?". `globals.css` sets `--progress-mix` to 100% in light mode and 40% in dark. Under Decisions, note the theme gap: the theme has no gem tints.
+  - If a label misfits in the E2E, use shorter words with the same meaning (decision rule) and record it.
+  - **Verify:** run (E), save as `e2e-s8`. `ux3` passes, and the header-fit and `__gridFlying` checks still pass.
+
+- [ ] S9 · A roomier grid on wide screens (item 4): `globals.css`, `EvidenceGrid.tsx`
+  - Add `@media (min-width: 64rem) { :root { --ev-row: 52px } }` after the 48rem rule.
+  - In `EvidenceGrid`:
+    - columns `lg:w-[64px]`;
+    - header labels `lg:text-s lg:min-h-[calc(2*var(--line-s))]`;
+    - `lg:text-s` on the names, the camera row's counts and the revealed mystery's name (`:261`);
+    - `lg:text-m` on "On camera".
+  - The header's `short:` classes become `short:max-lg:`. `md` and phones stay as they are.
+  - **Verify:** run (E), save as `e2e-s9`. `ux4` and the 1280×800 label-fit check pass, and the phone sizes, gem floors and side-notes checks are unchanged.
+
+- [ ] S10 · A three-step how-to with More tips (item 1): `AnimalSheets.tsx` (`AnimalHowToPlay` gets a new `autoRuleOut` prop), `AnimalGame.tsx` (passes it)
+  - The dialog becomes `flex-col` with three parts:
+    - the title, `shrink-0`;
+    - the body `data-how-body` (`min-h-0 overflow-y-auto`), holding:
+      - `ol[data-how-steps]`: the three steps, with numbers from `rules`, and step 3's text chosen by `autoRuleOut`;
+      - `details[data-more-tips]`: summary "More tips", drawn like `JournalSheet.tsx:90` and closed by default. It holds the six items, reusing today's sentences, with numbers from `rules` and `PENCIL_POINTS`;
+    - the footer with "Let's play", `shrink-0`.
+  - The storage key stays `…how-to:v5`.
+  - CompareExample stays in step 1, unless the body scrolls at 390×844 or 1280×800. Then move it to the top of More tips and record that. Don't shrink type.
+  - **Verify:** run (E), save as `e2e-s10`. `ux1` passes, and the hint block's how-to steps still pass.
+
+- [ ] S11 · A globe that says what to do next (item 5): `PlaceList.tsx`, `GlobeScreen.tsx`, `Globe.tsx`, new `src/components/globe/placeEmoji.ts`
+  - **Heading.** The h2 becomes "Pick a continent" (`text-m font-medium text-neutral-10`).
+  - **Emoji.** `placeEmoji.ts` exports `PLACE_EMOJI`: place key → `[scientificName, emoji]` pairs, from the Architecture's table. Each row shows `<span data-emoji aria-hidden="true">` after its name, holding only the emoji whose species are in that place's pool (matched by `PlaceAnimal.scientificName`).
+  - **Globe.**
+    - The globe `section` gets `bg-color-4-transparent`.
+    - A pure `fitZoom(width, height, lat)` in `Globe.tsx` (any side ≤ 0 gives 1.1; the result is clamped to [1.1, 4]) replaces `zoom: 1.1` at `new Map`.
+  - **Surprise me.** "Anywhere" becomes "Surprise me": `btn btn-ghost px-m`, keeping the Shuffle icon, with the aria-label "Surprise me: animals from everywhere".
+  - **Verify:** run (E), save as `e2e-s11`. `ux5` passes, along with every spin check (`:479-745`) and the globe's found-ranges checks. After this step the whole E2E passes.
+
+- [ ] S12 · Docs: `docs/CLUE_MATCH.md`, `.claude/skills/playtest/SKILL.md`
+  - `CLUE_MATCH.md:7`: Surprise me, the heading, the emoji and the bigger globe.
+  - `CLUE_MATCH.md:8`: the three-step how-to and More tips, the staged hints (with their texts), the top bar, the status line between grid and board on phones, and the witness intro.
+  - The playtest skill's §2 line "**Anywhere** opens `/explore/`" becomes Surprise me. This is the repo's own doc; record the edit under Decisions.
+  - Markdown only, so no E2E run.
+
+- [ ] S13 · Playtest as a first-time player (brief's Definition of done): `docs/playtests/<date>-first-play.md`
+  - **Setup.** Start the server with (P), without the shots line, and use the `playtest` skill. If the chrome-devtools MCP isn't available, drive Chrome with a scratch script built on `scripts/cdp.mjs`, kept in the mission state folder (like `shots.mjs`), never in the repo.
+  - **Run.** With a fresh profile at 390×844: globe → pick a continent → Play → "Let's play" without reading. Then play only by what the screen says, until the first rule-out (by drag, or by Auto rule-out).
+    - Record each status line, and save a screenshot per stage to `…/cc-ux-polish/playtest/`.
+    - Spot-check 360×640 and 1280×800.
+  - **Report**, in the skill's format: can a first-time player get from the globe to a first rule-out from the screen alone?
+  - **Fixes.** Fix the in-scope findings; each fix gets the checks plus (E). A big fix becomes a new step before Verification. The rest go in the report and the Summary.
+
 ## Verification
+
+The final run happens on the final commit, after the code review (mission rule 7). There is no Failure modes section: the E2E reaches every new behaviour, and no isolated tests are written. The only unit-test change is the two existing assertions in `birds.test.ts`.
+
+**Commands** (repo root `/srv/critter-ai/worktrees/cc-ux-polish`; `M=/srv/critter-ai/agent-state/missions/cc-ux-polish`):
+
+- **(E) E2E**, the brief's dev-copy block, exactly. Use a Bash timeout of 1 800 000 ms and run one heavy job at a time. Never use `.env.local`, never print `DATABASE_URL` or `cat` the env file, and run no content build.
+  ```
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy; set +a
+    [ "$(psql "$DATABASE_URL" -tAc 'select current_database()')" = phaser_june_dev ] || exit 1
+    CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh ) > /tmp/cc-ux-e2e.log 2>&1; echo "exit $?"; tail -12 /tmp/cc-ux-e2e.log
+  ```
+  Exit 1 with no "checks passed" line means the guard or the server failed (`tail .next-e2e/server.log`). If it was the guard, stop and add a handoff item.
+- **(A) Save the artifact** as `name` (`e2e-s<N>`, `checks-fail-first` or `final-e2e`). This keeps one intermediate folder, and never touches `baseline-e2e`, `checks-fail-first`, `final-e2e`, `before` or `after`.
+  ```
+  name=e2e-sN; run=$(ls -1d e2e-artifacts/*/ | tail -1)
+  rm -rf "$M"/e2e-s*; mkdir -p "$M/$name" && cp -r "$run". "$M/$name/" && cp /tmp/cc-ux-e2e.log "$M/$name/run.log"
+  ls -1d e2e-artifacts/*/ | head -n -1 | xargs -r rm -rf
+  ```
+- **(S) Count and failures:**
+  ```
+  node -e 'const r=require(process.argv[1]);const f=r.checks.filter(c=>!c.ok);console.log(`${r.checks.length} checks, ${f.length} failed`);for(const c of f)console.log("  "+c.name.slice(0,120))' "$M/$name/report.json"
+  ```
+- **(K) Baseline check kinds a run lacks.** It must list only the `CHANGED_LABELS` check that S1 replaced.
+  ```
+  node -e 'const k=n=>n.replace(/\d+/g,"N");const [a,b]=process.argv.slice(1).map(f=>new Set(require(f).checks.map(c=>k(c.name))));console.log([...a].filter(x=>!b.has(x)))' "$M/baseline-e2e/report.json" "$M/$name/report.json"
+  ```
+- **(P) Server for the shots and the playtest** (port 3102 and `.next-e2e`, so never alongside (E)):
+  ```
+  ss -ltn | grep -q ':3102 ' && echo 'port 3102 busy'
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy; set +a
+    [ "$(psql "$DATABASE_URL" -tAc 'select current_database()')" = phaser_june_dev ] || exit 1
+    NEXT_DIST_DIR=.next-e2e setsid node_modules/.bin/next dev -p 3102 > /tmp/cc-ux-3102.log 2>&1 & echo $! > /tmp/cc-ux-3102.pid )
+  for i in $(seq 90); do curl -sf -o /dev/null http://localhost:3102/api/places/ && break; sleep 2; done
+  CHROME_PATH=$HOME/.local/bin/chrome-nosandbox node "$M/shots.mjs" "$PWD" http://localhost:3102 "$M/after"   # shots line
+  kill -- -"$(cat /tmp/cc-ux-3102.pid)"
+  ```
+
+**Final run, in order:**
+1. `npm run typecheck`, `npm run lint` (with the theme's contrast check) and `npm test` exit 0. The tests stay at 340: 339 pass and 1 todo, as in the baseline.
+2. Run (E), then (A) as `final-e2e`. It must print `T/T checks passed`, where T is `T_ff` from S3 plus any checks added later (each recorded in the Log). That works out to 1358 − 1 + `N_new`, plus later additions. (K) must list only the replaced check. Every `ux1`–`ux7` check passes. Among them:
+   - the how-to has 3 steps, "Let's play" is in view and More tips is closed;
+   - the hints run match → scout → compare, never name an animal, and show no digits;
+   - the witness intro shows once;
+   - all labels end in "?" and fit;
+   - the top bar's texts are right at all 8 viewports;
+   - the status line is above the board;
+   - **the board is 390 px at 390×844 (the baseline's height)**, and the drawers are 464 / 355;
+   - the photos are at least 44px at 1280×800;
+   - the globe shows the heading, Surprise me and the emoji, its zoom is right, and a continent can be picked and played.
+3. **`after/` screenshots.** In `$M/shots.mjs`, clip the top bar from `button[aria-label="Menu"]`'s `closest('td')` instead of its `parentElement`, because the menu now sits in its own group. Then run (P) with the shots line. Expect 32 PNGs plus `facts.json`, with:
+   - at 390x844: `board.height` 390 and `status.top` < `board.top`;
+   - `letsPlayInView` true at all four sizes.
+4. The playtest report from S13 is in `docs/playtests/`.
+5. The Summary pairs the `before/` and `after/` shots for each item and gives these counts.
 
 ## Code review (Astra)
 
@@ -549,6 +797,8 @@ Revised 2026-12-11 by the architect. Fable 1, Fable 2, Astra 1 and Gemini 2 all 
 ## Release
 
 ## Decisions
+
+- S12 also edits `.claude/skills/playtest/SKILL.md` (its "Anywhere" line → "Surprise me"): project skill, not the vendored `.agents/skills/`, so in scope as docs.
 
 ## Log
 
@@ -558,5 +808,6 @@ Revised 2026-12-11 by the architect. Fable 1, Fable 2, Astra 1 and Gemini 2 all 
 - 2026-12-11 05:10 UTC · Astra review: APPROVE_WITH_CHANGES, 4 MUST-FIX (caption starves hints, witness detection misses start board/pinned cells, teaching text aria-hidden, compare hint ignores Auto rule-out) → Revision stage.
 - 2026-12-11 05:19 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (top bar sizing on short: breaks tall narrow phones + wrapped height 86px > gem floors; StatusTicker consumes witness intro behind modals/hidden) → Revision stage.
 - 2026-12-11 05:38 UTC · Revision: architect resolved all 10 MUST-FIX (ticker redesign: caption as event, lineKey dwell, `held` behind overlays, teach live region; 5 labels re-measured+replaced; top bar back to @container; witness via startWitness/unpinned; compare hint per Auto rule-out; globe zoom [1.1,4]) + Fable MISSED 1–4; 11 SHOULD-CONSIDER adopted, 2 rejected. Plan-only.
+- 2026-12-11 05:49 UTC · Steps: planner wrote S1–S13 (S1–S3 E2E-first + fail-first run, S4–S11 one brief item each, S12 docs, S13 playtest) and Verification (T = 1357 + N_new checks; board 390 px at 390x844). Plan-only.
 
 ## Summary
