@@ -93,7 +93,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -102,6 +102,16 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `f73ad865` (= `origin/main` `7a32f035` + mission start), 2026-12-11 04:00–04:35 UTC.
+
+- Install: `node_modules` present and matches the lock (`npm ls --depth=0` clean), Node 24.21.0. Migrate: nothing to run (no migration history; this mission changes no schema).
+- `npm run typecheck`: exit 0. `npm run lint` (eslint + theme contrast): exit 0.
+- `npm test`: exit 0; 340 tests, 339 pass, 0 fail, 1 todo (tracer C9, known limit).
+- `npm run e2e:fresh` against the dev copy (guard: `current_database() = phaser_june_dev`), seed 7, Africa: **1358/1358 checks passed**. Rounds: Hairy Frog found (9 moves), Cuckoo Roller escaped (1), Giant Pangolin found (30), Okapi found (16). Anywhere load median 2404 ms (x1), 4942 ms (x4). Artifact: `/srv/critter-ai/agent-state/missions/cc-ux-polish/baseline-e2e/` (`report.json`, screenshots, `run.log`).
+- Screenshots: `…/cc-ux-polish/before/` — `globe-`, `howto-`, `board-` (3 moves into round 1, Africa seed 7, how-to dismissed) and `topbar-` (clip), each at 390x844, 360x640, 1280x800, 1440x900, light and dark (32 PNGs) + `facts.json`. Script `…/cc-ux-polish/shots.mjs <repo> <base> <out>` (CDP via `scripts/cdp.mjs`; serve with `NEXT_DIST_DIR=.next-e2e next dev -p 3102` on the dev copy); rerun it for `after/`.
+- **Board height at 390x844: 390 px** (`section[aria-label="Game board"]`, top 380). Status line at 390x844: top 774, under the board (48 px button in its 56 px row). 360x640: board 299 px, status shows (roomy). Desktop: status at top 308 in the sidebar.
+- "Let's play" is **not** in view without scrolling at any of the four sizes today (how-to, first visit).
 
 ## Architecture
 
@@ -125,5 +135,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-11 04:35 UTC · Baseline: typecheck, lint, unit (339/340, 1 todo) pass; e2e 1358/1358 on dev copy; before/ shots (32) + board height 390 px at 390x844.
 
 ## Summary
