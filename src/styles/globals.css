@@ -104,6 +104,10 @@
 @media (min-width: 48rem) {
   :root { --ev-row: 34px; }
 }
+/* lg (64rem): the grid always sits in the 460px sidebar, so its rows grow (48px photos); the board's column is unchanged. */
+@media (min-width: 64rem) {
+  :root { --ev-row: 52px; }
+}
 
 /* The Camera row's progress pill (EvidenceGrid): how much of its question's gem color (GEM_COLOR) fills it. The theme has
    no gem tints, so the game's own gem colors are reused: full in light (neutral-10 on them >= 8.1:1), 40% into neutral-2

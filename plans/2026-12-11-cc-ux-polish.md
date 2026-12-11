@@ -691,7 +691,7 @@ Rules for every step:
   - If a label misfits in the E2E, use shorter words with the same meaning (decision rule) and record it.
   - **Verify:** run (E), save as `e2e-s8`. `ux3` passes, and the header-fit and `__gridFlying` checks still pass.
 
-- [ ] S9 · A roomier grid on wide screens (item 4): `globals.css`, `EvidenceGrid.tsx`
+- [x] S9 · A roomier grid on wide screens (item 4): `globals.css`, `EvidenceGrid.tsx`
   - Add `@media (min-width: 64rem) { :root { --ev-row: 52px } }` after the 48rem rule.
   - In `EvidenceGrid`:
     - columns `lg:w-[64px]`;
@@ -834,5 +834,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 08:53 UTC · S6: status line between grid and board (DOM order; md/lg areas unchanged), `boxRef` on the ticker, drawers anchor to its slot top on phones; e2e: guide check uses slot top, caption check skips hints hidden < 400 ms. typecheck/lint/test (339+1 todo) 0. e2e-s6: 1390/1418, 28 fail, all later-step ux (ux1, ux3–ux6); every ux2 and ux7 passes; board 390 @390x844 (top 436), 299 @360x640; guide 464 / 355; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6.
 - 2026-12-11 09:20 UTC · S7: `TopBar` in AnimalGame.tsx (menu + hearts group; `[data-trail]` "Animal N of M", `[data-place]`, `[data-moves]` "N moves left"; @container sizes, narrow hides "Animal "/place/" left"); fake role=img on 1/5 gone; e2e caption check judges fact-start hints from the fact's end. typecheck/lint/test (339+1 todo) 0. e2e-s7: 1401/1418, 17 fail, all later-step ux (ux1, ux3, ux4, ux5 minus play-through); every ux2, ux6, ux7 passes; corner 60/64 at 390x844, 48/53 short, 74 at 320; gem floors unchanged; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5.
 - 2026-12-11 10:05 UTC · S8: `COLUMN_LABEL` exported, all 66 labels question form (Architecture table: 5 replacements, "In the sea?"), `columnLabel` throws on a missing tag, stale comments fixed; birds.test expects "Has feathers?"/"Bare skin?"; progress pill `[data-progress]` (role=img, "N of 20 gems", gem-tinted fill via `--progress-mix` 100% light / 40% dark), 4px bar gone. typecheck/lint/test (339+1 todo) 0. e2e-s8: 1409/1418, 9 fail, all later-step ux (ux1, ux4 photos, ux5 minus play-through); every ux3 (labels, per-round '?', pill), header-fit and `__gridFlying` check passes; (K) only the replaced check. Still failing: ux1, ux4, ux5.
+- 2026-12-11 10:30 UTC · S9: lg (64rem) `--ev-row` 52px (photos 48), columns 64px, header labels/names/camera counts/revealed name `lg:text-s`, "On camera" `lg:text-m`; header `short:` → `short:max-lg:`; md and phones unchanged. typecheck/lint/test (339+1 todo) 0. e2e-s9: 1410/1418, 8 fail, all later-step ux (ux1, ux5 minus play-through); every ux4 (photos ≥ 44, names + headers fit at 1280×800), gem floor and header-fit check passes; (K) only the replaced check. Still failing: ux1, ux5.
 
 ## Summary
