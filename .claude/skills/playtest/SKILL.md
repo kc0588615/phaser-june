@@ -17,7 +17,7 @@ Drive the dev build like a player through the chrome-devtools MCP (set up per ma
 ## 2. Globe (`/`)
 
 - The list shows the continents from `GET /api/places`; one with fewer than 12 animals says "coming soon". Tap a row (or a dot on the globe): the globe flies there and outlines it, and the card shows the animal count, found animals by name and `?` for the rest.
-- **Explore** opens `/explore/?place=continent:<name>`; **Anywhere** opens `/explore/`.
+- **Explore** opens `/explore/?place=continent:<name>`; **Surprise me** opens `/explore/`.
 - Found animals' ranges light up the globe (green amphibians/reptiles, amber mammals): the animals come from the journal's finds in localStorage (`clue-match:journal:v1`), their ranges from `GET /api/clue-game/ranges`.
 
 ## 3. The game (`/explore`)
@@ -32,7 +32,7 @@ Invariants to check each move (`npm run e2e` checks these too, except the last o
 - Ruling out the mystery doesn't release it by itself; tapping a gem outlines the marked animals its swap would release.
 - Out of moves: the name sheet shows; a right name is a find, a wrong name or Skip loses the round (`nameIt`).
 - The round-end card names the mystery, replays the grid (no ✓/✗: answered columns green where a cell matches the camera, red and striped where not, unanswered ones grey; the Camera row's YES green, NO red) and shows the family tree; the trail moves on (a find, or one heart less).
-- With `?place=continent:<name>`, every suspect lives on that continent (one with fewer than 12 animals plays everyone) and Range questions name only its regions; a find goes in the journal as it does from Anywhere.
+- With `?place=continent:<name>`, every suspect lives on that continent (one with fewer than 12 animals plays everyone) and Range questions name only its regions; a find goes in the journal as it does from Surprise me.
 - No page scroll: `document.documentElement.scrollHeight === innerHeight`; every button at least 44px; on a 375×548 phone the board keeps at least 210 px.
 
 Content problems (a field note that still names its animal, a trait with no record) come from the profiles in `db/content/`: `npm run content -- preview <name>`, then `npm run content -- check` on the live pool.

@@ -721,7 +721,7 @@ Rules for every step:
   - **Surprise me.** "Anywhere" becomes "Surprise me": `btn btn-ghost px-m`, keeping the Shuffle icon, with the aria-label "Surprise me: animals from everywhere".
   - **Verify:** run (E), save as `e2e-s11`. `ux5` passes, along with every spin check (`:479-745`) and the globe's found-ranges checks. After this step the whole E2E passes.
 
-- [ ] S12 · Docs: `docs/CLUE_MATCH.md`, `.claude/skills/playtest/SKILL.md`
+- [x] S12 · Docs: `docs/CLUE_MATCH.md`, `.claude/skills/playtest/SKILL.md`
   - `CLUE_MATCH.md:7`: Surprise me, the heading, the emoji and the bigger globe.
   - `CLUE_MATCH.md:8`: the three-step how-to and More tips, the staged hints (with their texts), the top bar, the status line between grid and board on phones, and the witness intro.
   - The playtest skill's §2 line "**Anywhere** opens `/explore/`" becomes Surprise me. This is the repo's own doc; record the edit under Decisions.
@@ -798,7 +798,7 @@ The final run happens on the final commit, after the code review (mission rule 7
 
 ## Decisions
 
-- S12 also edits `.claude/skills/playtest/SKILL.md` (its "Anywhere" line → "Surprise me"): project skill, not the vendored `.agents/skills/`, so in scope as docs.
+- S12 also edits `.claude/skills/playtest/SKILL.md` (its "Anywhere" line → "Surprise me", plus the §3 "as it does from Anywhere"): project skill, not the vendored `.agents/skills/`, so in scope as docs.
 - S1: `PLACE_EMOJI` is keyed by the place key (`continent:africa`, as `/api/places` gives it); S11 must export it that way. The ux5 row check maps a row to its place by the row's first span (the name).
 - S1: `ux1 how-to: the sheet (with More tips) keeps every rule…` passes on today's code (the 8-step sheet holds every word). It is a guard that nothing is lost when steps move into More tips.
 - S2: 26 checks (ux7 order 5, ux6 top bar 17, ux4 wide 3, ux3 pill 1). 11 pass on today's code, as guards: both board heights (390 / 299), the corner ≤ th at the 7 non-320 viewports (today's corner is 44–48 px), every pool name fits two lines at 1280×800, every header fits at 1280×800. The "corner ≤ th" check measures the corner's content (`td > div`) against the tallest header button, since the td itself always matches its row. Today's 320×720 corner is 84 px, so the ≤ 80 check fails now (target 74).
@@ -839,5 +839,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 10:30 UTC · S9: lg (64rem) `--ev-row` 52px (photos 48), columns 64px, header labels/names/camera counts/revealed name `lg:text-s`, "On camera" `lg:text-m`; header `short:` → `short:max-lg:`; md and phones unchanged. typecheck/lint/test (339+1 todo) 0. e2e-s9: 1410/1418, 8 fail, all later-step ux (ux1, ux5 minus play-through); every ux4 (photos ≥ 44, names + headers fit at 1280×800), gem floor and header-fit check passes; (K) only the replaced check. Still failing: ux1, ux5.
 - 2026-12-11 10:50 UTC · S10: `AnimalHowToPlay` (new `autoRuleOut` prop): title, scrolling `[data-how-body]` (`ol[data-how-steps]` 3 steps + closed `details[data-more-tips]` with 6 tips, numbers from `rules`/`PENCIL_POINTS`), "Let's play" footer outside it; key stays v5. typecheck/lint/test (339+1 todo) 0. e2e-s10: 1414/1418, 4 fail, all ux5 (S11); every ux1 passes (no body scroll at 390x844 or 1280x800, CompareExample kept), hint block's how-to steps pass; (K) only the replaced check. Still failing: ux5.
 - 2026-12-11 11:25 UTC · S11: h2 "Pick a continent"; `placeEmoji.ts` (`PLACE_EMOJI` by place key + pool filter), `[data-emoji]` after each row's name; globe section `bg-color-4-transparent`; `fitZoom` (≤0 → 1.1, clamp [1.1, 4]) at `new Map`; "Surprise me" ghost link, aria-label "Surprise me: animals from everywhere". typecheck/lint/test (339+1 todo) 0. e2e-s11: 1418/1418, 0 fail; zoom 1.1 / 1.36 / 2.54 at 360x640 / 390x844 / 1280x800; every spin and found-ranges check passes; (K) only the replaced check. No ux group fails.
+- 2026-12-11 11:40 UTC · S12: CLUE_MATCH.md globe line (Pick a continent, emoji, tinted fitted globe, Surprise me ghost) + game sub-list (3-step how-to + More tips, top bar, staged hint texts, phone status order, witness intro, question labels + pill, lg grid); playtest SKILL.md Anywhere → Surprise me (2 lines). Markdown only, no E2E.
 
 ## Summary
