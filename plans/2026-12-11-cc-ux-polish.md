@@ -96,7 +96,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -350,6 +350,21 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. The yellow-box caption can starve the teaching hints. It appears after eight idle seconds and can remain until input, while an event already occupies at least six seconds. Give the caption one priority turn, discard it when the box clears, and give each hint its own reading timer. Count the witness intro as read only after a full visible turn.
+2. Witness detection misses the starting board and counts gems hidden beneath animal cards. A player can collect the first witness before the first `clue-board-settled` event. Use the existing setup contract for fresh boards and the unpinned cells of restored or settled boards. Recheck presence before displaying “See the glowing purple gem?”
+3. The staged hints and witness intro sit inside `aria-hidden` content. The separate live region reads the latest event, so screen-reader players miss the new guidance. Expose each teaching transition once while preserving event announcements.
+4. The compare hint tells first-time players to drag a mismatch that Auto rule-out, enabled by default, has already marked. Use the active setting to choose the instruction in both the how-to and the ticker.
+
+SHOULD-CONSIDER:
+
+1. Preserve the 360px one-line top-bar requirement in acceptance checks. The proposed check passes three stacked lines. Try sharing the existing header width before accepting that deviation.
+2. Check field-guide and round-end drawer usability at 360×640. Both anchor to the board top, so moving the ticker takes 56px from each drawer.
+3. Check globe size at 360×640 and after rotation. The proposed 90% fit shrinks the globe at that baseline, and a fit calculated only at mount cannot adapt to rotation.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -370,5 +385,6 @@ SHOULD-CONSIDER:
 - 2026-12-11 04:35 UTC · Baseline: typecheck, lint, unit (339/340, 1 todo) pass; e2e 1358/1358 on dev copy; before/ shots (32) + board height 390 px at 390x844.
 - 2026-12-11 04:54 UTC · Architecture: architect wrote findings + target design (hintStage table, StatusTicker rest line, How-to footer + <details> More tips, all labels end '?', top bar stacked lines in corner (board-size rule), lg-only grid sizes, globe zoom fit). No code; nothing dropped.
 - 2026-12-11 05:08 UTC · Fable review: APPROVE_WITH_CHANGES, 4 MUST-FIX (idle caption starves stage hints, ticker rest line needs restKey, 5 labels overflow 2 lines, globe shrinks on short phones) → Revision stage.
+- 2026-12-11 05:10 UTC · Astra review: APPROVE_WITH_CHANGES, 4 MUST-FIX (caption starves hints, witness detection misses start board/pinned cells, teaching text aria-hidden, compare hint ignores Auto rule-out) → Revision stage.
 
 ## Summary
