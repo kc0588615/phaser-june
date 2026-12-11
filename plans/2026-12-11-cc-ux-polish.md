@@ -646,7 +646,7 @@ Rules for every step:
     - The duplicate `idle` text goes.
   - **Verify:** run (E), save as `e2e-s4`. `ux2` passes, and `ux7 witness` still fails (S5). `reviewHidesFacts`, "Clue n of m" and the idle-hint check pass. If the step runs long, split it: first the ticker with rest fixed to the match hint, then the stages.
 
-- [ ] S5 · Witness intro and the teaching live region (items 2 and 7): `AnimalGame.tsx`, `roundHint.ts`, `useAnimalSession.ts`
+- [x] S5 · Witness intro and the teaching live region (items 2 and 7): `AnimalGame.tsx`, `roundHint.ts`, `useAnimalSession.ts`
   - **Witness detection.** Add `witnessOnBoard(board, roundNo, startWitness)` to `roundHint.ts`. `useAnimalSession` returns its `board` state, read-only.
   - **`intro` state.** It is `'wait' | 'due' | 'done'`, per page load:
     - `onRestRead` with a `stage-*` key moves it to `due`;
@@ -810,6 +810,7 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S3 invariants: (b) covers said lines (`h` keys) only, since `data-now` can't tell an `l` event from a fact; each of (a), (c), (d), (e) needs its subject seen at least once, so none passes empty. "and the caption" in the hint list became: each board hint that shows on a visible, unpaused line not on a fact is captioned within 1.5 s. The block's samples are saved as `hint-block-log.json` in the artifact.
 - S4 `next()` deviates from Target design 2: after an event the line goes to rest (then the facts' round-robin), not on through every fact. The first e2e-s4 run failed invariant (e): event 6 s + two round-robin facts put rest at 18 s after a move. The teaching now comes back right after each move's line.
 - S4 `known` (the design's `shown`) holds every `nowKey` that came in, shown or not: a withdrawn caption that replaced a waiting event never brings that event back ("nothing old shows again"); the live region already read it. `hintText(stage, autoRuleOut)` picks compare's words. `boxRef` waits for S6.
+- S5 `[data-teach-live]` holds the teaching text whenever the round plays (the intro while it's due and a witness gem is there, else the stage hint), whatever the ticker is showing, and `''` otherwise. `witnessOnBoard` reads the pins from the settled board's own `pins` list.
 
 ## Log
 
@@ -824,5 +825,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 06:26 UTC · S2: e2e.mjs gains ux7 order (board 390/299, ticker above board, guide top = ticker top, 464/355), ux6 top bar (8 viewports: texts, one line, in corner, corner ≤ th / ≤ 80 at 320; "1 move left" in the round loop), ux4 wide (photos ≥ 44, pool names + headers fit at 1280×800), ux3 pill (`N of 20 gems`). typecheck/lint/test (339+1 todo) 0. e2e-s2: 1369/1400, 31 fail, all ux; (K) lists only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6, ux7.
 - 2026-12-11 07:11 UTC · S3: e2e.mjs gains the hint block (fresh profile, how-to held 8 s, 375x548 held, match → witness intro → scout → compare (Auto on/off), pause, invariants (a)-(e), teach-live) and the round loop's caption check. typecheck/lint/test (339+1 todo) 0. checks-fail-first: T_ff 1418, 49 fail (all ux; 1357 kept pass; (K) only the replaced check); N_new = 61. Steering: X = system:freshwater stamped unscouted in 6 moves. e2e-s* deleted. Still failing: ux1–ux7.
 - 2026-12-11 07:58 UTC · S4: `roundHint.ts` (`HINT_TEXT`, `hintStage`, `hintText`); `StatusTicker` rewritten (rest/event/fact lines, `data-line`/`data-now`, `known`+`pending`, dwell held while paused/keys/held, `onRestRead`), `useMedia`, caption in `[data-caption]`, rest = loading/end/stage-*, idle fallback `HINT_TEXT.match`. typecheck/lint/test (339+1 todo) 0. e2e-s4: 1384/1418, 34 fail, all later-step ux (ux1, ux3–ux6, ux7 order, ux7 witness ×3); every ux2 passes; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6, ux7.
+- 2026-12-11 08:25 UTC · S5: `witnessOnBoard` (roundHint.ts), `useAnimalSession` returns `board`; `intro` wait/due/done (stage read → due, witness read or a note → done), witness rest `[data-witness-intro]` (Gem icon + `HINT_TEXT.witness`), sr-only `[data-teach-live]`, `status` idle fallback ''. typecheck/lint/test (339+1 todo) 0. e2e-s5: 1387/1418, 31 fail, all later-step ux (ux1, ux3–ux6, ux7 order); every ux2 and ux7 witness passes. Still failing: ux1, ux3, ux4, ux5, ux6, ux7 order.
 
 ## Summary

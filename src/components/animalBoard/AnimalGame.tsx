@@ -8,7 +8,7 @@
 // and rules it out (slide right).
 import Head from 'next/head';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Heart, Menu, NotebookPen, Pause } from 'lucide-react';
+import { Gem, Heart, Menu, NotebookPen, Pause } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
@@ -22,7 +22,7 @@ import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
-import { HINT_TEXT, hintStage, hintText } from './roundHint';
+import { HINT_TEXT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { useAnimalSession } from './useAnimalSession';
 import { useShownOrders } from './useShownOrders';
 
@@ -241,10 +241,17 @@ function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, key
 }
 
 export function AnimalGame() {
-  const { session, loadError, seed, rules, recordedRound, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder } = useAnimalSession();
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder } = useAnimalSession();
   const { journal, records, record } = useJournal();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  // The witness intro (item 7), once per page load: due after a stage hint's first full read, done once read itself
+  // or once a witness note lands.
+  const [intro, setIntro] = useState<'wait' | 'due' | 'done'>('wait');
+  const onRestRead = useCallback((key: string) => {
+    if (key === 'witness') setIntro('done');
+    else if (key.startsWith('stage-')) setIntro(before => before === 'wait' ? 'due' : before);
+  }, []);
   const [journalOpen, setJournalOpen] = useState(false);
   const [boardStatus, setBoardStatus] = useState('');
   // The board has keyboard focus: its keys show in the status line (not over the gems, WCAG 1.4.13).
@@ -368,6 +375,7 @@ export function AnimalGame() {
     let called = false;
     for (const entry of log.slice(heard.current.logLength)) {
       if (entry.kind === 'found') sfx.solve();
+      if (entry.kind === 'note') setIntro('done');
       if (entry.kind === 'escaped' || (entry.kind === 'named' && !entry.correct)) sfx.wrong();
       if (entry.kind !== 'scouted') continue;
       scouted.push(`${entry.id}:${entry.tag}`);
@@ -471,7 +479,7 @@ export function AnimalGame() {
   const hinting = hint && hint.roundNo === roundNo && hint.seen === visibleLog.length;
   const status: ReactNode = hinting ? hint.text
     : latest && session && round ? <LogText entry={latest} nameOf={nameOf} count={round.suspects.length} pencil={session.pencil} />
-    : HINT_TEXT.match;
+    : ''; // the teaching live region reads the hint instead
   // What the status line takes turns showing: the answers (once their gems land) and witness notes so far.
   const facts = useMemo<Fact[]>(() => round ? round.log.flatMap((entry, key) => (entry.kind === 'answer' && answerShown(entry.tag)) || entry.kind === 'note'
     ? [{ key, node: <LogText entry={entry} nameOf={nameOf} count={round.suspects.length} />, note: entry.kind === 'note' }] : []) : [], [round, answerShown, nameOf]);
@@ -480,9 +488,14 @@ export function AnimalGame() {
 
   // The status line's rest: the round's teaching stage while it plays, else its end (or loading).
   const stage = round ? hintStage(round.orders, answerShown) : 'match';
+  // The witness intro comes first while it's due and a witness gem is there to point at (rechecked every render).
+  const introShown = intro === 'due' && playing && session !== null && round !== undefined && round.notes.length === 0
+    && witnessOnBoard(settledBoard, session.roundNo, rules.startWitness);
+  const teaching = !playing ? '' : introShown ? HINT_TEXT.witness : hintText(stage, autoRuleOut);
   const rest = !session || !round ? { key: 'loading', node: 'Loading animals…' }
     : round.status !== 'playing' ? { key: 'end', node: status }
-    : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{hintText(stage, autoRuleOut)}</span> };
+    : introShown ? { key: 'witness', node: <span data-witness-intro><Gem className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {teaching}</span> }
+    : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{teaching}</span> };
 
   const placeName = continent ? CONTINENT_NAMES[continent] : null;
   const picked = session && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
@@ -547,6 +560,8 @@ export function AnimalGame() {
           {/* Where the status line is hidden (short screens), the board's keys show here while it has keyboard focus. */}
           {boardFocus && <p className="m-0 px-xs py-xxs text-s font-medium roomy:hidden md:hidden" aria-hidden="true">{BOARD_KEYS_HINT}</p>}
           <p className="sr-only" aria-live="polite">{session ? status : 'Loading animals…'}</p>
+          {/* The status line's teaching (a stage hint or the witness intro), said once per change wherever the line shows. */}
+          <p className="sr-only" aria-live="polite" data-teach-live>{teaching}</p>
           {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
           <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery) : ''}</p>
         </div>
@@ -567,7 +582,7 @@ export function AnimalGame() {
           <p className="sr-only" aria-live="polite">{boardStatus}</p>
         </section>
 
-        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} held={tickerHeld} />
+        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} />
 
         {/* Hidden during review: the card then shows the animal's own field notes (with sources); this list is the round's witness notes, one standard sentence per sign. */}
         {wide && round && !reviewing && (

@@ -285,6 +285,8 @@ export function useAnimalSession() {
 
   return {
     session, loadError, seed, rules: ANIMAL_RULES, recordedRound,
+    /** The board as it last settled (or was restored), read-only: the status line looks for witness gems on it. */
+    board,
     pool: content?.pool ?? null,
     continent: content?.continent ?? null,
     markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder,

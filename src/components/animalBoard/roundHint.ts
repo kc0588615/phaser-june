@@ -1,6 +1,7 @@
 // The status line's teaching (plan 2026-12-11-cc-ux-polish, item 2): what to try next, read from what the grid shows.
 // A hint points, never concludes: no text names or counts an animal, and none holds a digit.
-import type { ClueOrder } from '@/clueGame/animalBoard';
+import { WITNESS_GEM, type ClueOrder } from '@/clueGame/animalBoard';
+import type { SavedBoard } from './savedGame';
 
 export type HintStage = 'match' | 'scout' | 'compare';
 
@@ -27,4 +28,14 @@ export function hintStage(orders: readonly ClueOrder[], answered: (tag: string) 
 export function hintText(stage: HintStage, autoRuleOut: boolean): string {
   if (stage !== 'compare') return HINT_TEXT[stage];
   return autoRuleOut ? HINT_TEXT.compareOn : HINT_TEXT.compareOff;
+}
+
+/**
+ * A witness gem is on the board: on a board settled or restored this round, any unpinned cell holds one (a pinned
+ * cell's grid value is ignored); on this round's fresh board, the setup contract (`startWitness` placed at the deal).
+ */
+export function witnessOnBoard(board: SavedBoard | null, roundNo: number, startWitness: number): boolean {
+  if (board?.roundNo !== roundNo) return startWitness > 0;
+  const pinned = new Set(board.pins.map(([[x, y]]) => `${x},${y}`));
+  return board.grid.some((column, x) => column.some((gem, y) => gem === WITNESS_GEM && !pinned.has(`${x},${y}`)));
 }
