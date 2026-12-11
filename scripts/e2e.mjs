@@ -923,6 +923,10 @@ async function main() {
     await autoSwitch(true);
     await setViewport(1280, 800, false);
     howToChecks('1280x800', true, await howTo());
+    // S13 playtest: on a short phone the sheet must still fit the screen, its body scrolling, so "Let's play" stays in view.
+    await setViewport(360, 640);
+    const shortHowTo = await howTo();
+    check('ux1 how-to: at 360x640 the sheet fits the screen, "Let\'s play" in view (its body scrolls instead) and More tips closed', Boolean(shortHowTo?.playInView) && shortHowTo.tipsOpen === false, JSON.stringify({ ...shortHowTo, text: undefined, step3: undefined }));
     await autoSwitch(false);
     await setViewport(390, 844);
     await loadBoard();

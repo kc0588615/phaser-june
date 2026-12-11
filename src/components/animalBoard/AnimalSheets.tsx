@@ -820,7 +820,8 @@ export function AnimalHowToPlay({ rules, autoRuleOut, onClose }: { rules: Animal
   return (
     <div className="fixed inset-0 z-[8100] grid place-items-center p-m" {...presence} aria-labelledby="animal-how-title">
       <motion.div className="absolute inset-0 bg-neutral-10-transparent" aria-hidden="true" {...backdropMotion} />
-      <motion.div className="relative flex max-h-full w-full max-w-md flex-col gap-m rounded-m bg-neutral-1 p-l text-s text-neutral-10 shadow-m" {...dialogMotion}>
+      {/* min-h-0: a grid item's auto min-height is its content, which beats max-h-full on short phones (360x640). */}
+      <motion.div className="relative flex max-h-full min-h-0 w-full max-w-md flex-col gap-m rounded-m bg-neutral-1 p-l text-s text-neutral-10 shadow-m" {...dialogMotion}>
         <h2 id="animal-how-title" className="m-0 shrink-0 text-m font-medium">How to play</h2>
         <div data-how-body className="flex min-h-0 flex-col gap-m overflow-y-auto text-s text-neutral-8 [&_b]:font-medium [&_b]:text-neutral-10">
           <ol data-how-steps className="m-0 flex list-none flex-col gap-s p-0">
