@@ -282,7 +282,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                   {/* `narrow` (globals.css): no room for words beside the card, so only the counts (the button's label has it all). */}
                   <span className="whitespace-nowrap text-s narrow:hidden">On camera</span>
                   {/* Until the first note: which animals the camera's one is among (a fixed count, never who still fits). */}
-                  <span className="flex min-w-0 items-center gap-xxs whitespace-nowrap text-xxs font-medium text-neutral-8">
+                  <span className="flex min-w-0 items-center gap-xxs whitespace-nowrap text-xs leading-none font-medium text-neutral-8">
                     {notes > 0 ? <NotebookPen className="h-3 w-3 shrink-0 text-notes" aria-hidden="true" /> : null}
                     {notes > 0
                       ? <span className="min-w-0 truncate">{notes}<span className="narrow:hidden"> note{notes === 1 ? '' : 's'}</span></span>

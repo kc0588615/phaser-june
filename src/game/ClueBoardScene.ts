@@ -235,6 +235,7 @@ export class ClueBoardScene extends Phaser.Scene {
             if (rank > bestRank) [best, bestRank] = [move, rank];
             if (rank === 2) break;
         }
+        if (best) EventBus.emit('clue-board-hint', { why: bestRank === 2 ? 'release' : bestRank === 1 ? 'scout' : 'swap' });
         return best;
     }
 
