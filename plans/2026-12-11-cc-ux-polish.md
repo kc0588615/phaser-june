@@ -584,7 +584,7 @@ Rules for every step:
     - Per round, next to the existing fit check: every rendered header label ends in "?".
   - **Verify:** run (E) and save it with (A) as `e2e-s1`. The 1357 kept baseline checks must pass, and only `ux1`, `ux3` and `ux5` checks may fail. The 360×640 zoom check may pass on today's code; it is a guard.
 
-- [ ] S2 · E2E first, part 2: layout checks (`scripts/e2e.mjs` only)
+- [x] S2 · E2E first, part 2: layout checks (`scripts/e2e.mjs` only)
   - **ux7 order (layout block, `:811-866`):**
     - At 390×844, the ticker's (`button[aria-label="Pause the clue line"]`) bottom is at or above the board's top, and the board is 390 ±0.5 tall.
     - At 360×640, the board is 299 ±0.5.
@@ -801,6 +801,7 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S12 also edits `.claude/skills/playtest/SKILL.md` (its "Anywhere" line → "Surprise me"): project skill, not the vendored `.agents/skills/`, so in scope as docs.
 - S1: `PLACE_EMOJI` is keyed by the place key (`continent:africa`, as `/api/places` gives it); S11 must export it that way. The ux5 row check maps a row to its place by the row's first span (the name).
 - S1: `ux1 how-to: the sheet (with More tips) keeps every rule…` passes on today's code (the 8-step sheet holds every word). It is a guard that nothing is lost when steps move into More tips.
+- S2: 26 checks (ux7 order 5, ux6 top bar 17, ux4 wide 3, ux3 pill 1). 11 pass on today's code, as guards: both board heights (390 / 299), the corner ≤ th at the 7 non-320 viewports (today's corner is 44–48 px), every pool name fits two lines at 1280×800, every header fits at 1280×800. The "corner ≤ th" check measures the corner's content (`td > div`) against the tallest header button, since the td itself always matches its row. Today's 320×720 corner is 84 px, so the ≤ 80 check fails now (target 74).
 
 ## Log
 
@@ -812,5 +813,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 05:38 UTC · Revision: architect resolved all 10 MUST-FIX (ticker redesign: caption as event, lineKey dwell, `held` behind overlays, teach live region; 5 labels re-measured+replaced; top bar back to @container; witness via startWitness/unpinned; compare hint per Auto rule-out; globe zoom [1.1,4]) + Fable MISSED 1–4; 11 SHOULD-CONSIDER adopted, 2 rejected. Plan-only.
 - 2026-12-11 05:49 UTC · Steps: planner wrote S1–S13 (S1–S3 E2E-first + fail-first run, S4–S11 one brief item each, S12 docs, S13 playtest) and Verification (T = 1357 + N_new checks; board 390 px at 390x844). Plan-only.
 - 2026-12-11 06:09 UTC · S1: e2e.mjs gains `importSrc` (esbuild bundle of src/ modules), `setViewport(w,h,mobile)` moved up, ux5 globe (heading, emoji, zoom, Surprise me, pick+play), ux1 how-to (390x844 off / 1280x800 on, rules kept), ux3 labels (CHANGED_LABELS replaced; all-labels end '?', fit incl. 1280x800, tags covered; per-round '?'). typecheck/lint/test (339+1 todo) 0. e2e-s1: 1358/1374, 16 fail, all ux1/ux3/ux5; (K) lists only the replaced check. Still failing: ux1, ux3, ux5.
+- 2026-12-11 06:40 UTC · S2: e2e.mjs gains ux7 order (board 390/299, ticker above board, guide top = ticker top, 464/355), ux6 top bar (8 viewports: texts, one line, in corner, corner ≤ th / ≤ 80 at 320; "1 move left" in the round loop), ux4 wide (photos ≥ 44, pool names + headers fit at 1280×800), ux3 pill (`N of 20 gems`). typecheck/lint/test (339+1 todo) 0. e2e-s2: 1369/1400, 31 fail, all ux; (K) lists only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6, ux7.
 
 ## Summary

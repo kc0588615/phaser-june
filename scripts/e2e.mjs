@@ -972,13 +972,127 @@ async function main() {
     }
     await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await sleep(800);
-    report.layout = { phone: fit, small, narrow, sizes };
+    // ux7: on phones the status line sits between the grid and the board, and the board keeps its baseline height
+    // (390 at 390x844, 299 at 360x640); the field guide hangs from the status line's top, so it keeps 464 / 355.
+    const phoneOrder = {};
+    for (const [width, height, boardHeight, guideHeight] of [[390, 844, 390, 464], [360, 640, 299, 355]]) {
+      await setViewport(width, height);
+      await sleep(800);
+      const seen = await evaluate(async () => {
+        const rect = el => { const r = el?.getBoundingClientRect(); return r && el.getClientRects().length > 0 ? { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, height: Math.round(r.height * 10) / 10 } : null; };
+        const ticker = rect(document.querySelector('button[aria-label="Pause the clue line"]'));
+        const board = rect(document.querySelector('section[aria-label="Game board"]'));
+        const id = document.querySelector('table[aria-label="Evidence"] tr[data-suspect]')?.dataset.suspect;
+        let guide = null;
+        if (id) {
+          await window.__holdPill(id);
+          const drawer = () => document.querySelector('[role=dialog] > .rounded-t-m');
+          // The drawer slides up: wait until its top holds still for a few frames.
+          let last = null;
+          for (let still = 0, i = 0; still < 3 && i < 60; i++) {
+            await new Promise(res => requestAnimationFrame(res));
+            const top = drawer()?.getBoundingClientRect().top ?? null;
+            still = top !== null && top === last ? still + 1 : 0;
+            last = top;
+          }
+          guide = rect(drawer());
+          [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
+          await window.__until(() => !document.querySelector('[role=dialog]'), 3000);
+        }
+        return { ticker, board, guide, closed: !document.querySelector('[role=dialog]') };
+      }).catch(error => ({ error: String(error) }));
+      phoneOrder[`${width}x${height}`] = seen;
+      check(`ux7 order: at ${width}x${height} the board keeps its height (${boardHeight} px)`, seen.board && Math.abs(seen.board.height - boardHeight) <= 0.5, JSON.stringify(seen));
+      if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.board && seen.ticker.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
+      check(`ux7 order: at ${width}x${height} the field guide starts at the status line's top and keeps its height (${guideHeight} px)`, Boolean(seen.ticker && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.ticker.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
+    }
+    // ux6: the top bar says what its numbers are ("Animal 1 of 5", the place, "N moves left"), each phrase on one line in
+    // the grid's corner, and the corner no taller than a column header (so the board and the gem floors don't move).
+    // Narrow phones (under 352) keep "1 of 5" and "N moves"; at 320 the corner may grow to 80 px.
+    const topBar = () => evaluate(() => {
+      // The text a reader sees: text nodes outside anything hidden or sr-only (a 1px absolute box), spaces collapsed.
+      const hidden = (node, root) => {
+        for (let el = node.parentElement; el && el !== root.parentElement; el = el.parentElement) {
+          const style = getComputedStyle(el), r = el.getBoundingClientRect();
+          if (style.display === 'none' || style.visibility === 'hidden' || (style.position === 'absolute' && r.width <= 1 && r.height <= 1)) return true;
+        }
+        return false;
+      };
+      const seen = el => {
+        if (!el) return null;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let text = '';
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!hidden(node, el)) text += node.nodeValue;
+        const lineHeight = Math.max(...[el, ...el.querySelectorAll('*')].map(child => { const style = getComputedStyle(child); return style.lineHeight === 'normal' ? 1.2 * parseFloat(style.fontSize) : parseFloat(style.lineHeight); }));
+        const r = el.getBoundingClientRect();
+        return { text: text.replace(/\s+/g, ' ').trim(), height: Math.round(r.height * 10) / 10, lineHeight, oneLine: r.height < 1.5 * lineHeight, fits: el.scrollWidth <= el.clientWidth, right: r.right };
+      };
+      const corner = document.querySelector('button[aria-label="Menu"]')?.closest('td');
+      const th = [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag] > button')].map(button => button.getBoundingClientRect().height);
+      const box = corner?.getBoundingClientRect();
+      const parts = Object.fromEntries(['trail', 'place', 'moves'].map(key => [key, seen(corner?.querySelector(`[data-${key}]`))]));
+      for (const part of Object.values(parts)) if (part) part.inCorner = Boolean(box) && part.right <= box.right + 0.5;
+      return { ...parts, corner: corner?.firstElementChild ? Math.round(corner.firstElementChild.getBoundingClientRect().height * 10) / 10 : null, th: th.length ? Math.round(Math.max(...th) * 10) / 10 : null };
+    }).catch(error => ({ error: String(error) }));
+    const trailRounds = RULES?.trailRounds ?? 5;
+    const bars = {};
+    for (const [width, height, kind] of [[390, 844, 'full'], [360, 800, 'full'], [360, 640, 'full'], [352, 720, 'full'], [352, 800, 'full'], [340, 720, 'narrow'], [351, 720, 'narrow'], [320, 720, 'tiny']]) {
+      await setViewport(width, height);
+      await sleep(800);
+      const bar = await topBar();
+      bars[`${width}x${height}`] = bar;
+      const line = part => Boolean(part?.oneLine && part.fits && part.inCorner);
+      if (kind === 'full') {
+        check(`ux6 top bar: at ${width}x${height} it reads "Animal 1 of ${trailRounds}", "${place.name}" and "N moves left", each on one line in the corner`,
+          bar.trail?.text === `Animal 1 of ${trailRounds}` && bar.place?.text === place.name && /^\d+ moves? left$/.test(bar.moves?.text ?? '') && line(bar.trail) && line(bar.place) && line(bar.moves), JSON.stringify(bar));
+      } else {
+        check(`ux6 top bar: at ${width}x${height} it shows "1 of ${trailRounds}" and "N moves"${kind === 'narrow' ? ', each on one line' : ''}`,
+          bar.trail?.text === `1 of ${trailRounds}` && /^\d+ moves?$/.test(bar.moves?.text ?? '') && (kind !== 'narrow' || (line(bar.trail) && line(bar.moves))), JSON.stringify(bar));
+      }
+      check(`ux6 top bar: at ${width}x${height} the corner is ${kind === 'tiny' ? 'at most 80 px tall' : 'no taller than a column header'}`, bar.corner !== null && (kind === 'tiny' ? bar.corner <= 80 : bar.th !== null && bar.corner <= bar.th + 0.5), JSON.stringify({ corner: bar.corner, th: bar.th }));
+    }
+    // ux4: on wide screens (lg, the 460px sidebar) the photos grow to about 48 px, every animal's name still fits two
+    // lines beside one, and so does every column label.
+    await setViewport(1280, 800, false);
+    await sleep(800);
+    const wide = await evaluate(names => {
+      const handles = [...document.querySelectorAll('table[aria-label="Evidence"] [data-handle]')].map(handle => Math.round(handle.getBoundingClientRect().width * 10) / 10);
+      const name = document.querySelector('table[aria-label="Evidence"] tr[data-suspect] [data-name]');
+      const label = name?.firstElementChild;
+      const misfits = [];
+      if (label) {
+        const original = label.textContent;
+        try {
+          for (const text of names) {
+            label.textContent = text;
+            if (name.scrollHeight > name.clientHeight || name.scrollWidth > name.clientWidth) misfits.push({ text, scrollHeight: name.scrollHeight, clientHeight: name.clientHeight });
+          }
+        } finally {
+          label.textContent = original;
+        }
+      }
+      return { handles, names: label ? names.length : 0, misfits };
+    }, [...names.values()]).catch(error => ({ error: String(error), handles: [], misfits: [] }));
+    const wideHeaders = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
+    await setViewport(390, 844);
+    await sleep(800);
+    check('ux4 wide: at 1280x800 every animal photo in the grid is at least 44 px wide', wide.handles.length === 5 && wide.handles.every(width => width >= 44), JSON.stringify(wide.handles));
+    check('ux4 wide: at 1280x800 every pool animal\'s name fits two lines beside its photo', wide.names === names.size && wide.misfits.length === 0, JSON.stringify({ names: wide.names, misfits: wide.misfits, error: wide.error }));
+    check('ux4 wide: at 1280x800 every column header fits two lines', wideHeaders.length === 0, JSON.stringify(wideHeaders));
+    // ux3: each unanswered On camera count is a pill with words for screen readers ("3 of 20 gems") over its visible "3/20".
+    const pills = await evaluate(() => [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-mystery] td[data-tag]')].filter(td => !td.dataset.answer)
+      .map(td => ({ tag: td.dataset.tag, have: td.dataset.have, label: td.querySelector('[data-progress]')?.getAttribute('aria-label') ?? null, text: td.textContent.trim() })))
+      .catch(error => [{ error: String(error) }]);
+    const orderSize = RULES?.orderSize ?? 20;
+    check(`ux3 pill: at 390x844 each unanswered On camera count says "N of ${orderSize} gems" and shows "N/${orderSize}"`, pills.length > 0 && pills.every(pill => pill.label === `${pill.have} of ${orderSize} gems` && pill.text.startsWith(`${pill.have}/${orderSize}`)), JSON.stringify(pills));
+    report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, pills };
 
     const journalFinds = new Set();
     let previewChecked = false;
     let sparkleChecked = false;
     let scoutChecked = false;
     let hintChecked = false;
+    let lastMove = null; // ux6: [data-moves]'s text with one move left ('' if it wasn't there)
     let notesChecked = false;
     let markShot = false;
     let calledShot = false;
@@ -2049,6 +2163,14 @@ async function main() {
         check(`round ${n} move ${moves}: settles`, !result.timedOut);
         check(`round ${n} move ${moves}: nothing on screen covers the board`, !result.blocked, result.blocked ?? '');
         if (result.counted) check(`round ${n} move ${moves}: uses exactly one move`, state.movesLeft === before.movesLeft - 1, `${before.movesLeft} -> ${state.movesLeft}`);
+        // ux6: the first time a move leaves one move, the top bar says so in the singular.
+        if (state.movesLeft === 1 && lastMove === null) {
+          lastMove = await evaluate(async () => {
+            const moves = () => document.querySelector('[data-moves]');
+            await window.__until(() => /^\s*1\b/.test(moves()?.textContent ?? ''), 1500);
+            return moves()?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+          }).catch(() => null) ?? '';
+        }
         check(`round ${n} move ${moves}: only ruled-out animals leave the board`, state.released.every(id => state.marked.includes(id)), JSON.stringify({ released: state.released, marked: state.marked }));
         check(`round ${n} move ${moves}: the mystery leaves only by escaping, which loses the round`,
           !state.released.includes(state.mysteryId) || (state.status === 'lost' && state.lostBy === 'escaped'));
@@ -2306,6 +2428,7 @@ async function main() {
     check('a right guess\'s sparkle was checked at least once', sparkleChecked);
     check('the scouting preview was checked at least once', scoutChecked);
     check('the idle hint was checked at least once', hintChecked);
+    check('ux6 top bar: a move left one move, and the top bar read "1 move left"', lastMove === '1 move left', JSON.stringify(lastMove));
     check('the run collected and checked a witness note', notesChecked);
     report.sortSaw = sortSaw;
     check('the sort: a run sees a contradiction sink an animal below a higher-numbered one', sortSaw.contradiction, JSON.stringify(sortSaw));
