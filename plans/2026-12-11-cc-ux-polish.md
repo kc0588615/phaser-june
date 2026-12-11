@@ -675,7 +675,7 @@ Rules for every step:
   - The fake `role="img"` on "1/5" goes.
   - **Verify:** run (E), save as `e2e-s7`. `ux6` and the `ux5` play-through check pass, and the gem floors and board-size checks still pass.
 
-- [ ] S8 · Question-form column labels and the progress pill (item 3): `questionMatch.ts`, `EvidenceGrid.tsx`, `globals.css`, `tests/clueGame/birds.test.ts`
+- [x] S8 · Question-form column labels and the progress pill (item 3): `questionMatch.ts`, `EvidenceGrid.tsx`, `globals.css`, `tests/clueGame/birds.test.ts`
   - **Labels.**
     - Export `COLUMN_LABEL`, filled from the Architecture's table: every label ends in "?", the soft hyphens stay, and the five replacements apply.
     - `columnLabel` throws on a missing tag.
@@ -815,6 +815,7 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S6 hint block's caption check skips board hints that a scripted move hid within 400 ms (the first e2e-s6 run: one lasted 182 ms, steering's next move). By design such a caption is withdrawn with its hint, so it can't show; S5 passed only because the race didn't happen then.
 - S7 caption check: a hint that starts while a fact holds the line is now judged from the fact's end (caption within 1.5 s of it, hint still up 400 ms past it), not dropped. The first e2e-s7 run sampled the one eligible hint on the tick the line was still `fact:0` (captioned 160 ms later), so the check saw 0 hints and failed. Stricter, not weaker: such hints used to be skipped.
 - S7 `TopBar` takes `hearts` as `[have, of] | null`; trail line is all body font ("Animal 1 of 5"), only the moves number uses `font-data`.
+- S8 theme gap: the theme has no gem tints, so the progress pill's fill reuses the game's `GEM_COLOR` (as `ev-flash` reuses `GEM_TEXT_COLOR`) mixed into neutral-2 by one local variable, `--progress-mix` (100% light, 40% dark, `globals.css`). No new color token. The pill's `role="img"`/aria-label are set only outside review (review never reaches the pill, since `revealed` is the mystery there; guard only).
 
 ## Log
 
@@ -832,5 +833,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 08:25 UTC · S5: `witnessOnBoard` (roundHint.ts), `useAnimalSession` returns `board`; `intro` wait/due/done (stage read → due, witness read or a note → done), witness rest `[data-witness-intro]` (Gem icon + `HINT_TEXT.witness`), sr-only `[data-teach-live]`, `status` idle fallback ''. typecheck/lint/test (339+1 todo) 0. e2e-s5: 1387/1418, 31 fail, all later-step ux (ux1, ux3–ux6, ux7 order); every ux2 and ux7 witness passes. Still failing: ux1, ux3, ux4, ux5, ux6, ux7 order.
 - 2026-12-11 08:53 UTC · S6: status line between grid and board (DOM order; md/lg areas unchanged), `boxRef` on the ticker, drawers anchor to its slot top on phones; e2e: guide check uses slot top, caption check skips hints hidden < 400 ms. typecheck/lint/test (339+1 todo) 0. e2e-s6: 1390/1418, 28 fail, all later-step ux (ux1, ux3–ux6); every ux2 and ux7 passes; board 390 @390x844 (top 436), 299 @360x640; guide 464 / 355; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6.
 - 2026-12-11 09:20 UTC · S7: `TopBar` in AnimalGame.tsx (menu + hearts group; `[data-trail]` "Animal N of M", `[data-place]`, `[data-moves]` "N moves left"; @container sizes, narrow hides "Animal "/place/" left"); fake role=img on 1/5 gone; e2e caption check judges fact-start hints from the fact's end. typecheck/lint/test (339+1 todo) 0. e2e-s7: 1401/1418, 17 fail, all later-step ux (ux1, ux3, ux4, ux5 minus play-through); every ux2, ux6, ux7 passes; corner 60/64 at 390x844, 48/53 short, 74 at 320; gem floors unchanged; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5.
+- 2026-12-11 10:05 UTC · S8: `COLUMN_LABEL` exported, all 66 labels question form (Architecture table: 5 replacements, "In the sea?"), `columnLabel` throws on a missing tag, stale comments fixed; birds.test expects "Has feathers?"/"Bare skin?"; progress pill `[data-progress]` (role=img, "N of 20 gems", gem-tinted fill via `--progress-mix` 100% light / 40% dark), 4px bar gone. typecheck/lint/test (339+1 todo) 0. e2e-s8: 1409/1418, 9 fail, all later-step ux (ux1, ux4 photos, ux5 minus play-through); every ux3 (labels, per-round '?', pill), header-fit and `__gridFlying` check passes; (K) only the replaced check. Still failing: ux1, ux4, ux5.
 
 ## Summary

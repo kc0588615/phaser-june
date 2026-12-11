@@ -105,6 +105,12 @@
   :root { --ev-row: 34px; }
 }
 
+/* The Camera row's progress pill (EvidenceGrid): how much of its question's gem color (GEM_COLOR) fills it. The theme has
+   no gem tints, so the game's own gem colors are reused: full in light (neutral-10 on them >= 8.1:1), 40% into neutral-2
+   in dark so the light text stays >= 5.4:1. */
+:root { --progress-mix: 100%; }
+:root[data-theme="dark"] { --progress-mix: 40%; }
+
 /* cc theme (GUI.md, gui/themes/cc.md). Literal values live only here; components use the names.
    Mode: light on :root, dark under [data-theme="dark"] (the menu's pick, else the system's; src/lib/theme.ts).
    WCAG 2.2 AA (owner 2026-11-01): text tokens reach 4.5:1 on neutral-1 to -3 and edges 3:1, both modes (checked by

@@ -78,7 +78,7 @@ const QUESTION_TEXT: Record<string, string> = {
 /** Every fixed (non-region) tag a question asks. */
 export const FIXED_QUESTION_TAGS: readonly string[] = Object.keys(QUESTION_TEXT);
 
-/** Short versions: what the board calls each clue gem (screen readers), and columnLabel's fallback. */
+/** Short versions: what the board calls each clue gem (screen readers). */
 const SHORT_TEXT: Record<string, string> = {
   'size:tiny': 'Tiny (under 100 g)?', 'size:small': 'Small (100 g to 2 kg)?', 'size:medium': 'Medium (over 2, up to 30 kg)?',
   'size:large': 'Large (over 30, up to 300 kg)?', 'size:huge': 'Huge (over 300 kg)?',
@@ -118,32 +118,35 @@ export function shortQuestionText(tag: string): string {
   return SHORT_TEXT[tag] ?? questionText(tag);
 }
 
-// One or two words over a question's column in the evidence grid (plan 044): two lines of the 54 px column at most, category mark included; the E2E checks it. Soft hyphens (\u00ad) let the long words break.
-const COLUMN_LABEL: Record<string, string> = {
-  'size:tiny': '<100 g', 'size:small': '0.1–2 kg', 'size:medium': '>2–30 kg', 'size:large': '>30–300 kg', 'size:huge': '>300 kg',
-  'covering:fur': 'Fur', 'covering:spines': 'Spines', 'covering:scales': 'Scales', 'covering:armor': 'Bony armor', 'covering:shell': 'Shell', 'covering:skin': 'Bare skin',
-  'covering:feathers': 'Feathers',
-  'diet:plants': 'Only plants', 'diet:meat': 'Only meat', 'diet:insects': 'Mostly bugs', 'diet:mixed': 'Plants & animals',
-  'activity:day': 'Mainly day', 'activity:night': 'Mainly night', 'activity:twilight': 'Mainly dawn/dusk', 'activity:any': 'Day & night',
-  'social:alone': 'Alone', 'social:pairs': 'Pairs', 'social:groups': 'Groups', 'trees:yes': 'Lives in trees',
-  'birth:eggs': 'Lays eggs', 'birth:live': 'Live young',
-  'young:one': '1–2 young', 'young:few': '3–10 young', 'young:many': 'Over 10 young',
-  'lifespan:short': 'Under 5 years', 'lifespan:medium': '5–20 years', 'lifespan:long': 'Over 20 years',
-  'system:terrestrial': 'On land', 'system:freshwater': 'Fresh water', 'system:marine': 'Sea',
-  'habitat:forest': 'Forest', 'habitat:savanna': 'Savanna', 'habitat:shrubland': 'Shrub\u00adland', 'habitat:grassland': 'Grass\u00adland',
-  'habitat:wetlands': 'Wetlands', 'habitat:rocky': 'Rocky places', 'habitat:caves': 'Caves', 'habitat:desert': 'Desert',
-  'habitat:marine': 'Coasts & sea',
-  'region:east-africa': 'East Africa', 'region:central-africa': 'Central Africa', 'region:north-africa': 'North Africa',
-  'region:southern-africa': 'South\u00adern Africa', 'region:west-africa': 'West Africa', 'region:central-asia': 'Central Asia',
-  'region:east-asia': 'East Asia', 'region:southeast-asia': 'South\u00adeast Asia', 'region:south-asia': 'South Asia', 'region:west-asia': 'Middle East',
-  'region:eastern-europe': 'East Europe', 'region:northern-europe': 'North Europe', 'region:southern-europe': 'South Europe',
-  'region:western-europe': 'West Europe', 'region:caribbean': 'Caribbean', 'region:central-america': 'Central America',
-  'region:usa-canada': 'USA & Canada', 'region:south-america': 'South America', 'region:australia-nz': 'Austra\u00adlia & NZ',
-  'region:melanesia': 'New Guinea', 'region:micronesia': 'Micro\u00adnesia', 'region:polynesia': 'Poly\u00adnesia',
+// A short question over each column of the evidence grid (plan 044, cc-ux-polish): two lines of the 54 px column at most (64 px at lg), category mark included; the E2E checks every label. Soft hyphens (\u00ad) let the long words break.
+export const COLUMN_LABEL: Record<string, string> = {
+  'size:tiny': '<100 g?', 'size:small': '0.1–2 kg?', 'size:medium': '>2–30 kg?', 'size:large': '>30–300 kg?', 'size:huge': '>300 kg?',
+  'covering:fur': 'Has fur?', 'covering:spines': 'Has spines?', 'covering:scales': 'Has scales?', 'covering:armor': 'Bony armor?',
+  'covering:shell': 'Has a shell?', 'covering:skin': 'Bare skin?', 'covering:feathers': 'Has feathers?',
+  'diet:plants': 'Only plants?', 'diet:meat': 'Only meat?', 'diet:insects': 'Mostly bugs?', 'diet:mixed': 'Plants & animals?',
+  'activity:day': 'Mainly by day?', 'activity:night': 'Mainly at night?', 'activity:twilight': 'Dawn & dusk?', 'activity:any': 'Day & night?',
+  'social:alone': 'Lives alone?', 'social:pairs': 'Lives in pairs?', 'social:groups': 'Lives in groups?', 'trees:yes': 'Lives in trees?',
+  'birth:eggs': 'Lays eggs?', 'birth:live': 'Gives birth?',
+  'young:one': '1–2 young?', 'young:few': '3–10 young?', 'young:many': 'Over 10 young?',
+  'lifespan:short': 'Under 5 years?', 'lifespan:medium': '5–20 years?', 'lifespan:long': 'Over 20 years?',
+  'system:terrestrial': 'On land?', 'system:freshwater': 'In fresh water?', 'system:marine': 'In the sea?',
+  'habitat:forest': 'In forests?', 'habitat:savanna': 'In savanna?', 'habitat:shrubland': 'Shrub\u00adland?', 'habitat:grassland': 'In grass\u00adland?',
+  'habitat:wetlands': 'In wetlands?', 'habitat:rocky': 'Rocky places?', 'habitat:caves': 'In caves?', 'habitat:desert': 'In desert?',
+  'habitat:marine': 'Coasts & sea?',
+  'region:east-africa': 'East Africa?', 'region:central-africa': 'Central Africa?', 'region:north-africa': 'North Africa?',
+  'region:southern-africa': 'South\u00adern Africa?', 'region:west-africa': 'West Africa?', 'region:central-asia': 'Central Asia?',
+  'region:east-asia': 'East Asia?', 'region:southeast-asia': 'South\u00adeast Asia?', 'region:south-asia': 'South Asia?', 'region:west-asia': 'Middle East?',
+  'region:eastern-europe': 'East Europe?', 'region:northern-europe': 'North Europe?', 'region:southern-europe': 'South Europe?',
+  'region:western-europe': 'West Europe?', 'region:caribbean': 'Carib\u00adbean?', 'region:central-america': 'Central America?',
+  'region:usa-canada': 'USA & Canada?', 'region:south-america': 'South America?', 'region:australia-nz': 'Aus\u00adtralia/NZ?',
+  'region:melanesia': 'New Guinea?', 'region:micronesia': 'Micro\u00adnesia?', 'region:polynesia': 'Poly\u00adnesia?',
 };
 
+/** A column's label. Throws on a tag without one (every asked tag has one; the E2E checks it). */
 export function columnLabel(tag: string): string {
-  return COLUMN_LABEL[tag] ?? shortQuestionText(tag).replace(/^Lives in (the )?/, '').replace(/\?$/, '');
+  const label = COLUMN_LABEL[tag];
+  if (!label) throw new Error(`no column label for "${tag}"`);
+  return label;
 }
 
 // ---- Looking animals up ----

@@ -31,7 +31,7 @@ import { clueFace } from '@/clueGame/clueFaces';
 import type { PoolSpecies } from '@/clueGame/pool';
 import { CATEGORY_LABELS, categoryOf, columnLabel } from '@/clueGame/questionMatch';
 import { suspectOrder } from '@/clueGame/suspectOrder';
-import { GEM_TEXT_COLOR, HOLD_MS, type GemType } from '@/game/constants';
+import { GEM_COLOR, GEM_TEXT_COLOR, HOLD_MS, type GemType } from '@/game/constants';
 import { LARGE, SMALL } from '@/lib/motion';
 import { AnimalCard, TrapCard } from './AnimalCard';
 import { CategoryMark } from './CategoryMark';
@@ -305,17 +305,18 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                 className={`relative h-(--ev-row) overflow-hidden rounded-xs p-0 text-center ${answered[j] ? (done ? (order.answer === 'yes' ? 'ev-match' : 'ev-clash') : 'bg-emphasis-icon text-on-emphasis-icon') : 'bg-neutral-4 text-neutral-10'}`}
               >
                 {answered[j] ? (
-                  // Keyed: otherwise React reuses the progress bar's motion.span (and its width) for the answer.
+                  // Keyed: otherwise React reuses the progress pill's motion.span (and its width) for the answer.
                   <motion.span key="answer" className="block text-s font-heavy" initial={review ? false : { rotateX: 90, scale: 1.3 }} animate={{ rotateX: 0, scale: 1 }} transition={LARGE}>{done ? (order.answer === 'yes' ? 'YES' : 'NO') : order.answer === 'yes' ? '✓ YES' : '✗ NO'}</motion.span>
                 ) : revealed !== null ? (
                   // Unasked, so the camera never said: the risen animal's own answer.
                   <span className="text-s font-heavy text-neutral-8">{order.row[round.suspects.indexOf(revealed)] ? 'YES' : 'NO'}</span>
                 ) : (
-                  <>
-                    {!review && <motion.span className="absolute bottom-0 left-0 h-1 bg-color-3" initial={false} animate={{ width: `${(100 * have) / size}%` }} transition={SMALL} aria-hidden="true" />}
+                  // The progress pill: fills like a bar in its question's gem color (theme has no gem tints; --progress-mix per mode in globals.css).
+                  <span data-progress role={review ? undefined : 'img'} aria-label={review ? undefined : `${have} of ${size} gems`} className="relative mx-xxs flex h-6 items-center justify-center overflow-hidden rounded-full bg-neutral-2 shadow-[inset_0_0_0_1px_var(--control-edge)]">
+                    {!review && <motion.span className="absolute inset-y-0 left-0" style={{ background: `color-mix(in srgb, ${GEM_COLOR[order.gem] ?? 'transparent'} var(--progress-mix), var(--neutral-2))` }} initial={false} animate={{ width: `${(100 * have) / size}%` }} transition={SMALL} aria-hidden="true" />}
                     {/* Keyed by the gems that flew in, so it flashes its gem's color as each lands (not on a reload). */}
                     <span key={landed[j] ?? 0} className={`relative font-data text-xs font-medium tabular-nums ${!review && landed[j] ? 'ev-flash' : ''}`} style={!review && landed[j] ? flashStyle([order.gem]) : undefined}>{review ? '?' : `${have}/${size}`}</span>
-                  </>
+                  </span>
                 )}
               </td>
             );
