@@ -314,8 +314,9 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                   // The progress pill: fills like a bar in its question's gem color (theme has no gem tints; --progress-mix per mode in globals.css).
                   <span data-progress role={review ? undefined : 'img'} aria-label={review ? undefined : `${have} of ${size} gems`} className="relative mx-xxs flex h-6 items-center justify-center overflow-hidden rounded-full bg-neutral-2 shadow-[inset_0_0_0_1px_var(--control-edge)]">
                     {!review && <motion.span className="absolute inset-y-0 left-0" style={{ background: `color-mix(in srgb, ${GEM_COLOR[order.gem] ?? 'transparent'} var(--progress-mix), var(--neutral-2))` }} initial={false} animate={{ width: `${(100 * have) / size}%` }} transition={SMALL} aria-hidden="true" />}
-                    {/* Keyed by the gems that flew in, so it flashes its gem's color as each lands (not on a reload). */}
-                    <span key={landed[j] ?? 0} className={`relative font-data text-xs font-medium tabular-nums ${!review && landed[j] ? 'ev-flash' : ''}`} style={!review && landed[j] ? flashStyle([order.gem]) : undefined}>{review ? '?' : `${have}/${size}`}</span>
+                    {/* Keyed by the gems that flew in, so its edge flashes the gem's color as each lands (not on a reload); the digits keep theirs, legible on the fill. */}
+                    {!review && landed[j] ? <span key={landed[j]} className="ev-ring absolute inset-0 rounded-full" style={{ '--ring': GEM_TEXT_COLOR[order.gem] } as CSSProperties} aria-hidden="true" /> : null}
+                    <span className="relative font-data text-xs font-medium tabular-nums">{review ? '?' : `${have}/${size}`}</span>
                   </span>
                 )}
               </td>

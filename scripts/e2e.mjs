@@ -313,6 +313,50 @@ async function main() {
         observer.observe(document.querySelector('table[aria-label="Evidence"] tbody'), { childList: true });
         window.__stopWatchingRows = () => { observer.disconnect(); return changes; };
       };
+      // Plan cc-ux-polish S15: each time a progress pill's count changes (a gem landed), 150 and 700 ms later (inside the
+      // old flash's 1 s clear window), the digits' color and every layer under them: the fill where it reaches, the pill past it.
+      // Colors go through a 1x1 canvas, so oklch/color()/color-mix all come back as sRGB bytes; one it can't parse is null.
+      window.__rgba = css => {
+        const ctx = window.__rgbaCtx ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#010203';
+        ctx.fillStyle = css;
+        if (ctx.fillStyle === '#010203' && !/^#010203$/i.test(css)) return null;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+      };
+      window.__contrast = (a, b) => {
+        const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+      };
+      window.__watchPills = () => {
+        const samples = [];
+        const digitsOf = () => [...document.querySelectorAll('[data-progress] > span:last-child')];
+        const counts = new Map(digitsOf().map(digits => [digits.closest('td')?.dataset.tag, digits.textContent]));
+        const read = (digits, ms) => {
+          const pill = digits.closest('[data-progress]');
+          if (!pill?.isConnected || !digits.isConnected) return;
+          const box = digits.getBoundingClientRect();
+          const fill = pill.querySelector(':scope > span[aria-hidden="true"]');
+          const reach = fill ? fill.getBoundingClientRect().right : -Infinity;
+          const text = window.__rgba(getComputedStyle(digits).color);
+          const under = [...(reach > box.left ? [getComputedStyle(fill).backgroundColor] : []), ...(reach < box.right ? [getComputedStyle(pill).backgroundColor] : [])].map(window.__rgba);
+          const ratios = text && under.every(Boolean) ? under.map(layer => Math.round(100 * window.__contrast(text, layer)) / 100) : null;
+          samples.push({ tag: pill.closest('td')?.dataset.tag, text: digits.textContent, ms, color: text, under, ratios, ok: Boolean(text && text[3] === 255 && ratios?.length && ratios.every(r => r >= 4.5)) });
+        };
+        const observer = new MutationObserver(() => {
+          for (const digits of digitsOf()) {
+            const tag = digits.closest('td')?.dataset.tag;
+            if (counts.get(tag) === digits.textContent) continue;
+            counts.set(tag, digits.textContent);
+            for (const ms of [150, 700]) setTimeout(() => read(digits, ms), ms);
+          }
+        });
+        const row = document.querySelector('table[aria-label="Evidence"] tr[data-mystery]');
+        if (row) observer.observe(row, { childList: true, subtree: true, characterData: true });
+        window.__stopWatchingPills = () => { observer.disconnect(); return samples; };
+      };
       // The home globe's spin (window.__globe, dev only): one sample a frame from here until stopped, and the fps.
       window.__watchGlobe = () => {
         const samples = window.__globeSamples = [];
@@ -1494,6 +1538,7 @@ async function main() {
       }
       return misfits;
     };
+    const pillSamples = []; // S15: progress pills' digits as gems land, every move of every round
     for (let n = 1; n <= ROUNDS; n++) {
       const start = await evaluate(() => window.__cc.clue());
       const board = await evaluate(() => { const { pins, grid, movesUsed } = window.__cc.state(); return { pins, grid, movesUsed }; });
@@ -2493,6 +2538,7 @@ async function main() {
           const move = moves.reduce((best, candidate) => (value(candidate) > value(best) ? candidate : best));
           const expected = scouts(move);
           window.__watchRows();
+          window.__watchPills();
           // Evidence (plan board-e2e S3): when each right guess turns right, starts and stops sparkling, read once per mutation batch.
           const keysOf = selector => [...document.querySelectorAll('table[aria-label="Evidence"] ' + selector)].map(td => `${td.closest('tr').dataset.suspect}:${td.dataset.tag}`);
           const seen = {};
@@ -2539,8 +2585,11 @@ async function main() {
           await window.__gridRest();
           const changes = window.__stopWatchingRows();
           const settledAt = window.__cc.events(1e6).filter(e => e.name === 'clue-board-settled' && e.at >= window.__dragStart).at(0)?.at ?? null;
-          return { changes, settledAt, ...window.__gridFacts() };
+          const facts = window.__gridFacts();
+          await new Promise(res => setTimeout(res, 750)); // the last pill's 700 ms read (after the grid is read at the landing)
+          return { changes, settledAt, pills: window.__stopWatchingPills(), ...facts };
         });
+        pillSamples.push(...rest.pills.map(sample => ({ round: n, move: moves, ...sample })));
         check(`round ${n} move ${moves}: no row moves until the move has settled and its gems have landed`, rest.changes.every(change => !change.flying && (rest.settledAt === null || change.at >= rest.settledAt)), JSON.stringify({ settledAt: rest.settledAt, changes: rest.changes }));
         if (rest.rows && (state.status === 'playing' || state.status === 'out-of-moves')) {
           noteSort(rest);
@@ -2805,6 +2854,9 @@ async function main() {
         await sleep(800);
       }
     }
+    { const bad = pillSamples.filter(sample => !sample.ok);
+      const worst = pillSamples.flatMap(sample => sample.ratios ?? []).reduce((min, r) => Math.min(min, r), Infinity);
+      check('ux3 pill: as each gem lands, its pill\'s digits keep their color (not transparent) at >= 4.5:1 on the fill and pill under them (150 and 700 ms)', pillSamples.length > 0 && bad.length === 0, JSON.stringify({ samples: pillSamples.length, worst, bad: bad.slice(0, 5) })); }
     { const shown = pagingShot && ['light', 'dark'].every(mode => [1, 2].every(k => { const shot = pagingShot.shots[`${k}-${mode}`]; return shot.page === k && shot.pages > 1 && shot.pressed === 'true' && shot.mark && shot.counter === `${k}/${shot.pages}`; }));
       check('field guide: a sheet whose signs page at 390 px was found and shot (both pages, light and dark, and at 1280 px)', Boolean(shown && pagingShot.shots.desktop), JSON.stringify(pagingShot));
       const focus = pagingShot?.shots.focus;
