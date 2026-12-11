@@ -635,7 +635,7 @@ export function AnimalGame() {
         {session && pool && mystery && reviewing && (
           <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} box={boardBox} nameOf={nameOf} onNext={() => { nextRound(); board.current?.focus({ preventScroll: true }); }} />
         )}
-        {helpOpen && <AnimalHowToPlay key="help" rules={rules} onClose={closeHelp} />}
+        {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>

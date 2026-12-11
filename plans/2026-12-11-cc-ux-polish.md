@@ -701,7 +701,7 @@ Rules for every step:
   - The header's `short:` classes become `short:max-lg:`. `md` and phones stay as they are.
   - **Verify:** run (E), save as `e2e-s9`. `ux4` and the 1280×800 label-fit check pass, and the phone sizes, gem floors and side-notes checks are unchanged.
 
-- [ ] S10 · A three-step how-to with More tips (item 1): `AnimalSheets.tsx` (`AnimalHowToPlay` gets a new `autoRuleOut` prop), `AnimalGame.tsx` (passes it)
+- [x] S10 · A three-step how-to with More tips (item 1): `AnimalSheets.tsx` (`AnimalHowToPlay` gets a new `autoRuleOut` prop), `AnimalGame.tsx` (passes it)
   - The dialog becomes `flex-col` with three parts:
     - the title, `shrink-0`;
     - the body `data-how-body` (`min-h-0 overflow-y-auto`), holding:
@@ -816,6 +816,7 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S7 caption check: a hint that starts while a fact holds the line is now judged from the fact's end (caption within 1.5 s of it, hint still up 400 ms past it), not dropped. The first e2e-s7 run sampled the one eligible hint on the tick the line was still `fact:0` (captioned 160 ms later), so the check saw 0 hints and failed. Stricter, not weaker: such hints used to be skipped.
 - S7 `TopBar` takes `hearts` as `[have, of] | null`; trail line is all body font ("Animal 1 of 5"), only the moves number uses `font-data`.
 - S8 theme gap: the theme has no gem tints, so the progress pill's fill reuses the game's `GEM_COLOR` (as `ev-flash` reuses `GEM_TEXT_COLOR`) mixed into neutral-2 by one local variable, `--progress-mix` (100% light, 40% dark, `globals.css`). No new color token. The pill's `role="img"`/aria-label are set only outside review (review never reaches the pill, since `revealed` is the mystery there; guard only).
+- S10: CompareExample stays in step 1: at 390x844 and 1280x800 the body doesn't scroll with More tips closed (e2e). Step 1 keeps "the rows under it are the animals" from today's text (the example's "Animal 2" row needs it). Step 3's text follows the live Auto rule-out setting. More tips: `<details>` in a `bg-neutral-2` box, summary classes as `JournalSheet.tsx:90` (third copy, noted in Findings).
 
 ## Log
 
@@ -835,5 +836,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 09:20 UTC · S7: `TopBar` in AnimalGame.tsx (menu + hearts group; `[data-trail]` "Animal N of M", `[data-place]`, `[data-moves]` "N moves left"; @container sizes, narrow hides "Animal "/place/" left"); fake role=img on 1/5 gone; e2e caption check judges fact-start hints from the fact's end. typecheck/lint/test (339+1 todo) 0. e2e-s7: 1401/1418, 17 fail, all later-step ux (ux1, ux3, ux4, ux5 minus play-through); every ux2, ux6, ux7 passes; corner 60/64 at 390x844, 48/53 short, 74 at 320; gem floors unchanged; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5.
 - 2026-12-11 10:05 UTC · S8: `COLUMN_LABEL` exported, all 66 labels question form (Architecture table: 5 replacements, "In the sea?"), `columnLabel` throws on a missing tag, stale comments fixed; birds.test expects "Has feathers?"/"Bare skin?"; progress pill `[data-progress]` (role=img, "N of 20 gems", gem-tinted fill via `--progress-mix` 100% light / 40% dark), 4px bar gone. typecheck/lint/test (339+1 todo) 0. e2e-s8: 1409/1418, 9 fail, all later-step ux (ux1, ux4 photos, ux5 minus play-through); every ux3 (labels, per-round '?', pill), header-fit and `__gridFlying` check passes; (K) only the replaced check. Still failing: ux1, ux4, ux5.
 - 2026-12-11 10:30 UTC · S9: lg (64rem) `--ev-row` 52px (photos 48), columns 64px, header labels/names/camera counts/revealed name `lg:text-s`, "On camera" `lg:text-m`; header `short:` → `short:max-lg:`; md and phones unchanged. typecheck/lint/test (339+1 todo) 0. e2e-s9: 1410/1418, 8 fail, all later-step ux (ux1, ux5 minus play-through); every ux4 (photos ≥ 44, names + headers fit at 1280×800), gem floor and header-fit check passes; (K) only the replaced check. Still failing: ux1, ux5.
+- 2026-12-11 10:50 UTC · S10: `AnimalHowToPlay` (new `autoRuleOut` prop): title, scrolling `[data-how-body]` (`ol[data-how-steps]` 3 steps + closed `details[data-more-tips]` with 6 tips, numbers from `rules`/`PENCIL_POINTS`), "Let's play" footer outside it; key stays v5. typecheck/lint/test (339+1 todo) 0. e2e-s10: 1414/1418, 4 fail, all ux5 (S11); every ux1 passes (no body scroll at 390x844 or 1280x800, CompareExample kept), hint block's how-to steps pass; (K) only the replaced check. Still failing: ux5.
 
 ## Summary
