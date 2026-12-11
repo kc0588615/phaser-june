@@ -828,6 +828,14 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- Rebase: no-op (branch already on `origin/main` `7a32f035`). Re-run Verification on `e0d1687f`: typecheck, lint 0; test 339 pass + 1 todo; e2e 1424/1424 (`$M/e2e-srelease/`).
+- PR #101 (https://github.com/kc0588615/phaser-june/pull/101): CI `check` pass (4m26s), `e2e` pass (13m37s).
+- Merge commit: `67b19c1f` (`gh pr merge 101 --merge`).
+- Deploy: `deploy critter-connect: live at https://critterconnect.org` (log `$M/release-deploy.log`; its check drew the /explore board, 5 animals).
+- Smoke: `version.txt` = `67b19c1f…`; `/`, `/explore/`, `/api/places/` 200; live bundles hold "Pick a continent", "Surprise me", "More tips", "Has feathers?", "Dawn & dusk?", the match and witness hint texts, and the top bar's "Animal " / " left" spans.
+
+Result: done
+
 ## Decisions
 
 - S12 also edits `.claude/skills/playtest/SKILL.md` (its "Anywhere" line → "Surprise me", plus the §3 "as it does from Anywhere"): project skill, not the vendored `.agents/skills/`, so in scope as docs.
@@ -884,6 +892,8 @@ SHOULD-CONSIDER:
 - 2026-12-11 13:50 UTC · S16: hint block step 4b: after steering stamps, the line is hidden (375x548, no input) until 2.5 s after the move, then shown; the held fresh fact gets its full turn, the idle hint (8 s after the move) comes in during it and queues. (b) now needs `queued.length >= 1`. First run: (b) passed (`fact:0` → `fact:3` → `event:h9`) but the caption check, (e) and the scout wait failed on the burst (two unseen facts, then the caption, by design); fixed in the checks (Decisions). typecheck/lint/test (339+1 todo) 0. e2e-s16: 1424/1424, queued `[{fact:0, event:h9, next:event:h9}]`, hidden 2.7 s; (K) only the replaced check. T stays 1424.
 - 2026-12-11 14:20 UTC · Final Verification on `aad905cf`: typecheck/lint (theme contrast) 0, test 339 pass + 1 todo (340). e2e final-e2e: 1424/1424 (all 67 ux checks pass); (K) only the replaced `CHANGED_LABELS` check. after/: 32 PNGs + facts.json (shots.mjs clips the top bar from the menu's `td`); 390x844 board 390 px, status top 384 < board top 436; Let's play in view at all 4 sizes (before: none). Summary written, status done.
 
+- 2026-12-11 14:55 UTC · Release: rebase no-op; re-verify on e0d1687f (tc/lint/test 0, e2e 1424/1424 e2e-srelease); PR #101 CI check+e2e pass; merged 67b19c1f; deploy critter-connect OK; smoke: version.txt 67b19c1f, /, /explore/, /api/places/ 200, new strings in live bundles.
+
 ## Summary
 
 All seven of the review's fixes are in, on `agent/cc-ux-polish`. There are no rule changes (`ANIMAL_RULES` is unchanged) and no database change. **The production content build isn't needed:** the change is UI-only, and `COLUMN_LABEL` is a code constant, not a content row.
@@ -917,3 +927,5 @@ Screenshots: `M=/srv/critter-ai/agent-state/missions/cc-ux-polish`. Each pair is
 **For the owner:**
 - Astra's SHOULD-CONSIDER, not done: the ticker doesn't remeasure overflow on a resize. If the window narrows to 320 px while a hint is showing, its last line can clip until the message changes.
 - Theme gap: the theme has no gem tints, so the pill uses one local `--progress-mix` variable, with no new token.
+
+**Released:** PR #101 merged as `67b19c1f` and deployed 2026-12-11; live `version.txt` shows it, smoke passed. No production content build needed.
