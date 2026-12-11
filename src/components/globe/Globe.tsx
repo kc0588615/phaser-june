@@ -18,6 +18,22 @@ export interface GlobeAnimal {
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const START: [number, number] = [20, 12];
+
+/**
+ * The zoom at which the globe's disc spans 90% of the box's shorter side, clamped to [1.1, 4]:
+ * never smaller than the old fixed 1.1 (short phone boxes), and under the spin's max zoom.
+ * Camera distance f = 1.5·h is MapLibre's for its 36.87° fov; R is the sphere radius whose
+ * silhouette has radius r on screen; globe radius at zoom z is 512·2^z / (2π·cos lat).
+ */
+export function fitZoom(width: number, height: number, lat: number): number {
+  if (!(width > 0 && height > 0)) return 1.1;
+  const f = 1.5 * height;
+  const r = 0.45 * Math.min(width, height);
+  const R = (r * r + r * Math.sqrt(r * r + f * f)) / f;
+  const fit = Math.log2((R * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512);
+  return Math.min(4, Math.max(1.1, fit));
+}
 
 // The logo's map grid on the globe: meridians and parallels every 30°.
 const steps = (from: number, to: number, by: number) => Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => from + i * by);
@@ -104,8 +120,8 @@ export function Globe({ places, selected, found, onPick }: {
       const map = new maplibregl.Map({
         container: container.current,
         style: STYLE,
-        center: [20, 12],
-        zoom: 1.1,
+        center: START,
+        zoom: fitZoom(container.current.clientWidth, container.current.clientHeight, START[1]),
         attributionControl: { compact: true },
         renderWorldCopies: false,
       });
