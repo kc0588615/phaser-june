@@ -1,5 +1,5 @@
 // The animal board screen (plans 044, 045). Mobile-first: the evidence grid on top
-// (its corner holds the menu, hearts and moves; its Camera cell, the witness notes), then the status line when the
+// (its corner, the TopBar: menu, hearts, which animal, the place and moves left; its Camera cell, the witness notes), then the status line when the
 // phone is tall enough (globals.css `roomy`), then the board, which is as tall as the screen is wide; a tall phone's
 // spare height grows the grid's rows.
 // From the md breakpoint the board takes the left, the grid and status the right; from
@@ -238,6 +238,32 @@ function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, key
         </span>
       )}
     </button>
+  );
+}
+
+// The grid's corner: the menu and hearts, then each phrase on its own unbroken line ("Animal 1 of 5", the place,
+// "30 moves left"), so the corner stays no taller than a column header and the board keeps its size. Sizes follow
+// the corner's width (@container); short screens may only shrink them to the same step. Narrow phones keep
+// "1 of 5" and "30 moves"; under 5.5rem the menu and hearts share a row and the text wraps under them.
+function TopBar({ onMenu, hearts, inTrail, trailRounds, placeName, movesLeft }: { onMenu: () => void; hearts: [number, number] | null; inTrail: number; trailRounds: number; placeName: string | null; movesLeft: number }) {
+  return (
+    <div className="@container">
+      <div className="flex flex-wrap items-start gap-xxs pb-xxs short:pb-zero">
+        <div className="flex flex-col items-center @max-[5.5rem]:flex-row">
+          <button type="button" onClick={onMenu} aria-label="Menu" className="btn btn-ghost btn-icon shrink-0 @max-[9rem]:p-xs short:p-xs"><Menu className="h-5 w-5" /></button>
+          {hearts && (
+            <span className="flex" role="img" aria-label={`${hearts[0]} of ${hearts[1]} hearts`}>
+              {Array.from({ length: hearts[1] }, (_, i) => <Heart key={i} className={`h-3 w-3 ${i < hearts[0] ? 'fill-error text-error' : 'text-control-edge'}`} aria-hidden="true" />)}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs">
+          <div data-trail><span className="narrow:sr-only">Animal </span>{inTrail} of {trailRounds}</div>
+          {placeName && <div data-place className="truncate narrow:sr-only">{placeName}</div>}
+          <div data-moves><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -533,24 +559,9 @@ export function AnimalGame() {
     void newest.offsetWidth; // restart the pulse
     newest.classList.add('ev-pulse');
   };
-  // On narrow phones (corner under 9rem) the stats wrap under the menu.
   const corner = (
-    <div className="@container">
-    <div className="flex flex-wrap items-center gap-xxs pb-xxs">
-      <button type="button" onClick={() => setSheet({ kind: 'menu' })} aria-label="Menu" className="btn btn-ghost btn-icon shrink-0 @max-[9rem]:p-xs"><Menu className="h-5 w-5" /></button>
-      <div className="min-w-0">
-        <div className="flex items-center gap-xxs">
-          {trail && (
-            <span className="flex" role="img" aria-label={`${trail.hearts} of ${rules.hearts} hearts`}>
-              {Array.from({ length: rules.hearts }, (_, i) => <Heart key={i} className={`h-3 w-3 ${i < trail.hearts ? 'fill-error text-error' : 'text-control-edge'}`} aria-hidden="true" />)}
-            </span>
-          )}
-          <span className="font-data text-xs tabular-nums text-neutral-7" role="img" aria-label={`Animal ${inTrail} of ${rules.trailRounds}`}>{inTrail}/{rules.trailRounds}</span>
-        </div>
-        <div className="whitespace-nowrap"><b className="font-data text-m font-heavy tabular-nums">{round?.movesLeft ?? 0}</b> <span className="text-xs text-neutral-7">{round?.movesLeft === 1 ? 'move' : 'moves'}</span></div>
-      </div>
-    </div>
-    </div>
+    <TopBar onMenu={() => setSheet({ kind: 'menu' })} hearts={trail ? [trail.hearts, rules.hearts] : null}
+      inTrail={inTrail} trailRounds={rules.trailRounds} placeName={placeName} movesLeft={round?.movesLeft ?? 0} />
   );
 
   return (

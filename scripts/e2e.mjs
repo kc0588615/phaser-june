@@ -1297,11 +1297,13 @@ async function main() {
         Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && pause.after[0] !== pause.lines[0] && !pause.captionAfter),
         JSON.stringify(pause ?? null));
       // The board's idle hint, whenever it came up on a visible, unpaused line with nothing open, is captioned within 1.5 s.
-      // (Not over a fact: a fresh fact keeps its turn, and the caption comes right after it. Not a hint a scripted move hid
-      // within 400 ms: its caption is withdrawn with it, by design.)
+      // (Over a fact, within 1.5 s of the fact leaving the line: a fresh fact keeps its turn, and the caption comes right
+      // after it. Not a hint a scripted move hid within 400 ms of that: its caption is withdrawn with it, by design.)
       const lasted = i => (log.slice(i).find(sample => !sample.hint)?.t ?? Infinity) - log[i].t;
-      const hintStarts = log.filter((sample, i) => sample.hint && !log[i - 1]?.hint && lasted(i) >= 400 && sample.visible && !sample.paused && !sample.dialog && !sample.line?.startsWith('fact:'));
-      const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.t + 1500));
+      const due = i => log[i].line?.startsWith('fact:') ? (log.slice(i).find(sample => sample.line !== log[i].line)?.t ?? Infinity) : log[i].t;
+      const hintStarts = log.map((sample, i) => ({ ...sample, from: due(i), i }))
+        .filter(({ i, from, ...sample }) => sample.hint && !log[i - 1]?.hint && Number.isFinite(from) && lasted(i) >= from - sample.t + 400 && sample.visible && !sample.paused && !sample.dialog);
+      const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.from + 1500));
       check('ux2 hints: each time the board\'s idle hint shows, the status line captions it within 1.5 s',
         hintStarts.length >= 1 && uncaptioned.length === 0, JSON.stringify({ hints: hintStarts.length, uncaptioned: uncaptioned.map(sample => sample.t - log[0].t) }));
 
