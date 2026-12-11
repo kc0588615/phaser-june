@@ -1289,9 +1289,24 @@ async function main() {
             compareAlready: clue.orders.some(other => other.answer !== null && other.seen.some(Boolean)), status: clue.status,
           };
         }).catch(error => ({ error: String(error) }));
+        const steerDone = Date.now();
         await mark('steered');
+        // 4b. A queued event (invariant (b)): the stamp (and any fact before it not yet read) is a fresh fact on the line.
+        // Hidden 2.5 s (375x548 is no input, so the board's idle hint still comes 8 s after the move), the line then gives
+        // the fact its full turn again (≥ 6 s), so that hint's caption comes in during it and waits for the fresh facts.
+        if (hints.steps.steer?.stamped) {
+          const lineNow = () => evaluate(TICKER => document.querySelector(TICKER)?.querySelector('[data-line]')?.dataset.line ?? null, TICKER).catch(() => null);
+          await setViewport(375, 548);
+          await mark('fact-hidden');
+          const atHide = await lineNow();
+          await sleep(Math.max(0, steerDone + 2500 - Date.now()));
+          await setViewport(390, 844);
+          await mark('fact-shown');
+          hints.steps.queue = { atHide, atShow: await lineNow(), hiddenMs: Date.now() - steerDone };
+        }
         const steeredAt = Date.now();
-        hints.steps.scout = await sampleWhere(sample => sample.stage === 'scout', 20_000, steeredAt);
+        // (After 4b the line still owes the unseen facts and the queued caption their turns.)
+        hints.steps.scout = await sampleWhere(sample => sample.stage === 'scout', 30_000, steeredAt);
         // 5. Compare: scout X next to a card still in whose X answer matches the camera's (the camera animal's always does),
         // so Auto rule-out leaves the kept look-alike in. Failing that, clear next to those cards to bring new gems in.
         hints.steps.scoutX = await evaluate(async ({ tag }) => {
@@ -1406,10 +1421,10 @@ async function main() {
         Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && pause.after[0] !== pause.lines[0] && !pause.captionAfter),
         JSON.stringify(pause ?? null));
       // The board's idle hint, whenever it came up on a visible, unpaused line with nothing open, is captioned within 1.5 s.
-      // (Over a fact, within 1.5 s of the fact leaving the line: a fresh fact keeps its turn, and the caption comes right
-      // after it. Not a hint a scripted move hid within 400 ms of that: its caption is withdrawn with it, by design.)
+      // (Over a fact, within 1.5 s of the facts leaving the line: fresh facts keep their turns, and the caption comes right
+      // after them. Not a hint a scripted move hid within 400 ms of that: its caption is withdrawn with it, by design.)
       const lasted = i => (log.slice(i).find(sample => !sample.hint)?.t ?? Infinity) - log[i].t;
-      const due = i => log[i].line?.startsWith('fact:') ? (log.slice(i).find(sample => sample.line !== log[i].line)?.t ?? Infinity) : log[i].t;
+      const due = i => log[i].line?.startsWith('fact:') ? (log.slice(i).find(sample => !sample.line?.startsWith('fact:'))?.t ?? Infinity) : log[i].t;
       const hintStarts = log.map((sample, i) => ({ ...sample, from: due(i), i }))
         .filter(({ i, from, ...sample }) => sample.hint && !log[i - 1]?.hint && Number.isFinite(from) && lasted(i) >= from - sample.t + 400 && sample.visible && !sample.paused && !sample.dialog);
       const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.from + 1500));
@@ -1438,7 +1453,8 @@ async function main() {
         const next = runs.slice(i + 1).find(other => !other.line?.startsWith('fact:'));
         return [{ fact: run.line, event: atEnd, next: next?.line ?? null }];
       });
-      check('ux2 hints: invariant (b): an event that came in during a fresh fact, still current when it ends, is the next line shown', lineSeen && queued.every(entry => entry.next === `event:${entry.event}`), JSON.stringify({ lineSeen, queued }));
+      // Step 4b steers one in: the idle hint's caption, during the stamped answer's turn.
+      check('ux2 hints: invariant (b): an event that came in during a fresh fact, still current when it ends, is the next line shown', lineSeen && queued.length >= 1 && queued.every(entry => entry.next === `event:${entry.event}`), JSON.stringify({ lineSeen, queued, steer: steps.queue ?? null }));
       // (c) no event shows twice.
       const eventRuns = runs.filter(run => run.line?.startsWith('event:'));
       const repeated = [...new Set(eventRuns.map(run => run.line))].filter(line => eventRuns.filter(run => run.line === line).length > 1);
@@ -1451,9 +1467,10 @@ async function main() {
         if (sample.caption && !sample.hint && hintGoneAt !== null && sample.t - hintGoneAt > 300) lateCaptions.push(sample.t - hintGoneAt);
       }
       check('ux2 hints: invariant (d): no caption shows more than 300 ms after the board\'s hint went', log.some(sample => sample.caption) && lateCaptions.length === 0, JSON.stringify({ captions: log.filter(sample => sample.caption).length, late: lateCaptions }));
-      // (e) rest comes back within 16 s of each idle stretch's start (shown again, a move, a resume), till the next start or a pause.
+      // (e) rest comes back within 16 s of each idle stretch's start (shown again, a move, a resume), till the next start, a hide or a pause. Step 4b's
+      // hide isn't followed by a start: the facts it held, then its queued caption, take their turns first, by design.
       const starts = [shownAt, markAt('resume'), ...log.filter((sample, i) => i > 0 && sample.movesUsed !== log[i - 1].movesUsed).map(sample => sample.t)].filter(Boolean).sort((a, b) => a - b);
-      const stops = [...starts, markAt('pause'), markAt('auto-off'), last?.t].filter(Boolean);
+      const stops = [...starts, markAt('fact-hidden'), markAt('pause'), markAt('auto-off'), last?.t].filter(Boolean);
       const stretches = starts.map(start => ({ start, end: Math.min(...stops.filter(stop => stop > start)) })).filter(({ start, end }) => end - start >= 16_000);
       const noRest = stretches.filter(({ start }) => !log.some(sample => sample.line?.startsWith('rest:') && sample.t >= start && sample.t <= start + 16_000)).map(({ start, end }) => ({ start: start - log[0].t, end: end - log[0].t }));
       check('ux2 hints: invariant (e): the teaching line comes back within 16 s of each idle stretch\'s start', stretches.length >= 1 && noRest.length === 0, JSON.stringify({ stretches: stretches.length, noRest }));
