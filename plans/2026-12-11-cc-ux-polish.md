@@ -98,7 +98,7 @@ Out:
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -115,118 +115,179 @@ From `f73ad865` (= `origin/main` `7a32f035` + mission start), 2026-12-11 04:00�
 
 ## Architecture
 
-From `5a7aad79` (baseline). Line numbers are this branch's. Widths were measured in headless Chrome with the repo's fonts (12px, the grid's -0.04em tracking). Globe sizes come from MapLibre 6.16's globe math, which matches the before-shots to within 1px.
+From `5a7aad79` (baseline); revised after the three reviews below. Line numbers are this branch's. **Measurements (revision):** in the real page (`next dev` on the dev copy, seed 7 Africa, headless Chrome, repo fonts), using `headerMisfits`' method (swap the first header's label text and check it), the grid's −0.04em tracking, and the ticker's own text box. Globe sizes come from MapLibre 6.16's globe math, which matches the before-shots to within 1px.
 
 ### Findings (ranked by impact)
 
-1. **The status line stops teaching after the first move.** In `AnimalGame.tsx:120-131`, `StatusTicker` shows `idle` only through `between`, and `between` holds the latest *event* unless the newest entry is a fact. With no facts, `next()` returns `current` (:130), so the line freezes on the last event. The prompt "Which of these N…" therefore shows only before the first log entry. `between` also stores a node copy (`node: between.current`), so live content goes stale. Fix: an explicit `rest` that is rendered live (item 2).
+1. **The status line stops teaching after the first move, and it reads lines nobody sees.** In `AnimalGame.tsx:120-161`:
+   - `StatusTicker` shows `idle` only through `between`, which holds the latest *event* unless the newest entry is a fact. With no facts, `next()` returns `current` (:130), so the line freezes on the last event. "Which of these N…" shows only before the first log entry. `between` stores a node copy, so live content goes stale.
+   - The dwell timer (:156-161) stops only for `paused` and `keys`. It runs behind every overlay (the how-to that opens on a first visit, field guide, menu, journal, out-of-moves) and while the line is `display:none` below `roomy`. A new answer can use up its "full turn" unseen.
+   - A cleared yellow-box caption (:360) changes `nowKey` back to `l{n}`, and the ticker (:142-150) shows that old log entry again as new for 6 s.
+   - Fix: item 2's ticker rewrite.
 2. **The idle prompt is duplicated** at `:425` (`status`) and `:514` (`idle`) (DRY). It also counts animals ("these 5"), which the brief forbids for hints. It moves to one `HINT_TEXT` table.
 3. **The how-to's primary action is inside its scroll body.** `AnimalSheets.tsx:817` puts `overflow-y-auto` on the whole dialog, so "Let's play" is below the fold at every baseline size. Fix: the title and button sit outside a scrolling body.
 4. **The top bar's numbers have no words** (`AnimalGame.tsx:460-477`). "1/5" uses `role="img"` to fake a label, and "moves" doesn't say "left".
 5. **Accessible name doesn't contain the visible label (WCAG 2.5.3).** `GlobeScreen.tsx:58` "Anywhere" has `aria-label="Play with animals from everywhere"`. Fixed as part of item 5.
-6. **`columnLabel`'s fallback is dead and contradicts the new rule** (`questionMatch.ts:145-147`). Every asked tag has a label, and the fallback strips the "?". The `SHORT_TEXT` comment at `:81` ("columnLabel's fallback") goes stale with it. Fix: the fallback throws, as `categoryOf` does.
-7. **The E2E keeps its own copy of the labels.** `CHANGED_LABELS` (`scripts/e2e.mjs:94`) is a hand-kept list of 11 (DRY, and it drifts). Fix: read the real table.
-8. **The camera-row count's 4px bar** (`EvidenceGrid.tsx:315`) is always `bg-color-3` and unlabeled. It becomes the gem-tinted pill (item 3).
+6. **`columnLabel`'s fallback is dead and contradicts the new rule** (`questionMatch.ts:145-147`). All 66 asked tags have a label, and the fallback strips the "?". The `SHORT_TEXT` comment at `:81` ("columnLabel's fallback") goes stale with it. Fix: the fallback throws, as `categoryOf` does.
+7. **The E2E checks only a hand-kept copy of the labels.** `CHANGED_LABELS` (`scripts/e2e.mjs:94`) lists 11 labels (DRY, and it drifts). The rendered-header check sees only seed 7's columns. **"Austra­lia & NZ" takes three lines of the 54px column today** (measured), so this is a live misfit nobody checks. Fix: check every label in the real table.
+8. **The camera-row count's 4px bar** (`EvidenceGrid.tsx:315`) is always `bg-color-3` and unlabeled. It becomes the gem-tinted progress pill (item 3).
 9. Minor, left alone:
-   - `EvidenceGrid.tsx:194` `answered` and `AnimalGame.tsx:303` `answerShown` compute the same rule twice. EvidenceGrid's version has a `review` twist, and new code reuses `answerShown`.
+   - `EvidenceGrid.tsx:194` `answered` and `AnimalGame.tsx:303` `answerShown` compute the same rule twice. EvidenceGrid's version has a `review` twist; new code reuses `answerShown`.
    - The theme's Collapsible `<summary>` classes are copied in `JournalSheet.tsx:90` and `FactsWithSources.tsx:55`. "More tips" makes a third copy. Extracting it is outside this scope; noted for later.
 10. **Unit tests pin old labels.** `tests/clueGame/birds.test.ts:34,41` asserts `columnLabel` returns "Feathers" and "Bare skin". These two assertions change with the table so `npm test` stays green. This edits existing assertions and adds no tests.
 
-Fine as is: rules, `useShownOrders`, `globeSpin.ts`, the `window.__globe` hook, and the grid's row math in `globals.css:97-106`. Moving the status line doesn't change that math, because the 56px is already counted in `--ev-reserve` when `roomy`.
+Fine as is: the rules, `useShownOrders`, `globeSpin.ts`, the `window.__globe` hook, and the grid's row math in `globals.css:97-106`. Moving the status line doesn't change that math, because the 56px is already counted in `--ev-reserve` when `roomy`.
 
 ### Constraints every item respects
 
-- **Phone height budget.** At 390×844 the board is 390 (top 380); at 360×640 it is 299. The board is `shrink basis-[100vw]` (`AnimalGame.tsx:507`), so any extra height above it shrinks the board. Header `th` heights are 64px normally and 52px when `short`: icon 24 + gap + two label lines (`EvidenceGrid.tsx:246-248`). The corner (top bar) must never be taller than that, except under `narrow`, which already wraps today (about 80px at 320) and stays within the gem floors (`e2e.mjs:842`).
-- **`font-data` glyphs.** Its unicode-range (`globals.css:64,72`) covers digits, space, `+ . / ?`, C, `a b e f i l m n o s t u v`, ×, and minus. Words ("Animal", "moves left", "gems") use the body font. `font-data` keeps only numbers ("3/20", "30"). No re-cut.
-- **The E2E reads visible text in places.** `__gridFlying` (`e2e.mjs:232`) needs each camera cell's `textContent` to start with `have/`. Place picking (`:662`) matches `ul button` text containing the name. The ticker is found as `button[aria-label="Pause the clue line"]` (`:416`).
+- **Phone height budget.** At 390×844 the board is 390 (top 380); at 360×640 it is 299 (top 285).
+  - The board is `shrink basis-[100vw]` (`AnimalGame.tsx:507`), so any extra height above it shrinks the board.
+  - Header `th`s are 64px tall, or 52px when `short`.
+  - The gem floors (`e2e.mjs:842`) allow `thead` up to 84 at 390×844, 66 at 352×720, 68 at 340×720, 72 at 351×720, 57 at 375×667 and 375×548, and 90 at 320×720.
+  - So the corner (top bar) stays at or under the `th`'s height everywhere from 330px wide up, and at or under today's ~80px at 320.
+- **`font-data` glyphs.** Its unicode-range (`globals.css:64,72`) covers digits, space, `+ . / ?`, C, `a b e f i l m n o s t u v`, ×, and minus. Words ("Animal", "moves left", "gems") use the body font; `font-data` keeps only numbers ("3/20", "30"). No re-cut.
+- **The E2E reads visible text in places.**
+  - `__gridFlying` (`e2e.mjs:232`) needs each camera cell's `textContent` to start with `have/`.
+  - Place picking (`:662`) matches `ul button` text containing the name.
+  - The ticker is found as `button[aria-label="Pause the clue line"]` (`:416`).
+  - `data-pill` already names the grid's name buttons (`EvidenceGrid.tsx:371`, `e2e.mjs:179`), so new attributes avoid it.
 
 ### Target design
 
-**1. How-to (`AnimalSheets.tsx` `AnimalHowToPlay`)**
-- Dialog becomes `flex-col` with three parts:
-  - title (`shrink-0`);
-  - body `data-how-body` with `min-h-0 overflow-y-auto`, holding the `<ol data-how-steps>` and `<details data-more-tips>`;
-  - footer "Let's play" (`shrink-0`, outside the body).
-  The button is in view at every size. At 390×844 and 1280×800 the body must not scroll at all with More tips closed. Estimate: about 630px of the 812 available at 390×844, CompareExample included. **Decision: CompareExample stays in step 1.** If the E2E shows the body scrolling there, move it to the top of More tips. Don't shrink type.
-- Three steps (numbers from `rules`):
+**1. How-to (`AnimalSheets.tsx` `AnimalHowToPlay`, new prop `autoRuleOut`)**
+- The dialog becomes `flex-col` with three parts:
+  - the title (`shrink-0`);
+  - a body `data-how-body` with `min-h-0 overflow-y-auto`, holding the `<ol data-how-steps>` and `<details data-more-tips>`;
+  - a footer with "Let's play" (`shrink-0`, outside the body).
+
+  The button is in view at every size. At 390×844 and 1280×800 the body must not scroll at all with More tips closed (estimate: about 630 of the 812px available at 390×844, CompareExample included). **Decision: CompareExample stays in step 1.** If the E2E shows the body scrolling, move it to the top of More tips. Don't shrink type.
+- Three steps, with numbers from `rules`:
   1. "Your trail camera caught one of the **{rules.suspects} animals** on the board. Which one? The top row of the grid, **On camera**, shows what the camera found out. Try it:" followed by `<CompareExample/>`.
   2. "Swap gems to make a line of 3. Each picture gem fills its **question** in the On camera row. Fill it to get the camera's answer: **yes** or **no**."
-  3. "Make a match next to an animal on the board to see its own answer. If it doesn't match the camera's, that's not the one: **drag its photo** in the grid to the right to rule it out."
-- **More tips (decision): native `<details>`/`<summary>`**, drawn like the theme's Collapsible as already used in `JournalSheet.tsx:90`. Summary text is "More tips". Closed by default with no state, and keyboard and screen-reader support come for free.
-- More tips holds a `<ul>` of six items. They reuse today's sentences from steps 3-8, minus what moved into steps 2-3. No rule is lost:
-  - scouting and pencil
-  - highlights and the field guide
-  - Auto rule-out, wandering, release and the line gem, plus "Rule out the one caught on camera and it escapes!"
-  - naming it, pencil score, `PENCIL_POINTS.sharpAt` / `sharpPencils`, and Sharp eye
-  - witness gems (with `rules.suspects`)
-  - `rules.moves` / `trailRounds` / `hearts`
-- **Key stays `…how-to:v5` (decision).** The rules are unchanged, so returning players needn't see it again. `e2e.mjs:176` and `shots.mjs` are unaffected.
+  3. "Match next to an animal on the board to see its own answer." Then, by `autoRuleOut` (on by default, `autoRuleOut.ts`):
+     - on: "If it doesn't match the camera's, it's not the one, and it's ruled out for you. Think one isn't it? **Drag its photo** right to rule it out yourself."
+     - off: "If it doesn't match the camera's, it's not the one: **drag its photo** in the grid to the right to rule it out."
+- **More tips (decision): native `<details>`/`<summary>`**, drawn like the theme's Collapsible in `JournalSheet.tsx:90`, with the summary "More tips". It is closed by default with no state, and keyboard and screen-reader support come with the element.
+- More tips holds a `<ul>` of six items. They reuse today's sentences from steps 3-8, minus what moved into steps 2-3, so no rule is lost:
+  - scouting and the pencil;
+  - highlights and the field guide;
+  - Auto rule-out, wandering, release and the line gem, plus "Rule out the one caught on camera and it escapes!";
+  - naming it, the pencil score, `PENCIL_POINTS.sharpAt`/`sharpPencils`, and Sharp eye;
+  - witness gems (with `rules.suspects`);
+  - `rules.moves`, `trailRounds` and `hearts`.
+- **The key stays `…how-to:v5` (decision).** The rules are unchanged, so returning players needn't see it again.
 
-**2. Progress-staged hints (`AnimalGame.tsx`, new pure `src/components/animalBoard/roundHint.ts`)**
-- `hintStage(orders: readonly { seen: boolean[] }[], answered: readonly boolean[]): 'match' | 'scout' | 'compare'` is a query:
-  - `compare` if some answered order has any `seen[i]`;
-  - else `scout` if any order is answered;
-  - else `match`.
-  `answered` comes from the existing `answerShown`, so a stage changes when the stamp lands. It reads only what the screen shows and is monotonic within a round. A player who scouts before the first answer lands goes straight from `match` to `compare`, which is correct.
-- `HINT_TEXT` is the one source for these texts. **Decision on the words**: each is 92 characters or fewer, so two lines at 360px. None names or counts an animal, and none has digits.
+**2. Staged hints and the status line (`AnimalGame.tsx`, new pure `src/components/animalBoard/roundHint.ts`)**
+- **Queries in `roundHint.ts`:**
+  - `hintStage(orders, answered)` returns `'match' | 'scout' | 'compare'`:
+    - `compare` if some answered order has any `seen[i]`;
+    - else `scout` if any order is answered;
+    - else `match`.
+
+    `answered` comes from the existing `answerShown`. The stage reads only what the screen shows and only moves forward within a round. A player who scouts before the first answer lands goes straight from `match` to `compare`.
+  - `witnessOnBoard(board, roundNo, startWitness)`:
+    - a board settled or restored this round (`board.roundNo === roundNo`): any **unpinned** cell holds `WITNESS_GEM`;
+    - otherwise the fresh board's setup contract, `startWitness > 0` (`newBoard` puts `atLeast` witness gems on free cells; e2e `:910` checks it).
+
+    `useAnimalSession` returns its existing `board` state (read-only) for this.
+- **`HINT_TEXT` is the one source for the teaching words** (decision). Measured in the ticker's text box (312px wide at 360, 272px at 320), each text is two lines at 360 and wider. None names or counts an animal, and none has digits.
   - match: "📷 Which animal did the camera see? Match gems to fill the On camera row."
-  - scout: "🔍 Now match gems next to an animal's photo on the board to see its answer."
-  - compare: "👀 Compare each column with On camera. No match? Drag that photo right to rule it out."
-- **StatusTicker API change.** `idle` and `between` are replaced by `rest: ReactNode` and an optional `onRestRead?: () => void`.
-  - `at.node === undefined` means "at rest", and the ticker renders the **live** `rest` prop.
-  - `next()` order: unseen fact → pending event → (no facts) rest → otherwise round-robin facts with rest after the last.
-  - An event that arrives while a fresh fact is being read is held in a `pending` ref (latest wins) and shown after it. Today it is dropped and resurfaces only through `between`, which no longer exists.
-  - `finish()` calls `onRestRead` when the line it is leaving was the rest.
-  - Urgent, paused, `keys` and the "Clue n of m" behavior are unchanged.
-- `AnimalGame` composes `rest`, first match wins:
-  - no session → "Loading animals…";
-  - round not playing → `status` (the end message stays, as today);
-  - the yellow-box caption while it is the current hint (`hinting && hint.id === hintCaption.current`), so PR #100's caption keeps priority;
-  - the witness intro while due (item 7);
-  - otherwise `<span data-hint-stage={stage}>{HINT_TEXT[stage]}</span>`.
-- `status`'s fallback for a round with no visible log becomes `HINT_TEXT[stage]`. The sr-only live region keeps reading `status`, so it says nothing new beyond round start. Nothing is added where the ticker is hidden: `rest` lives only inside the hidden button.
+  - scout: "🔍 Now match that question's gems next to an animal's photo to see its answer." It names the gems because pebbles and other questions' gems next to a photo don't move the stage on.
+  - compare, Auto rule-out off: "👀 Compare each column with On camera. No match? Drag its photo right to rule it out."
+  - compare, Auto rule-out on: "👀 Compare each column with On camera. Animals that don't match are ruled out for you." This one is three lines at 320 and scrolls there.
+  - witness: "See the glowing purple gem? Match next to it for a note about the camera's animal." It follows the `Gem` icon in `text-notes`. It is three lines at 320 and scrolls.
+- **`StatusTicker` rewrite.**
+  - **Props:** `now`, `nowKey`, `nowKind`, `facts` and `keys`, as today, plus:
+    - `rest: { key: string; node: ReactNode }`: the line shown when idle, rendered live;
+    - `onRestRead?: (key) => void`;
+    - `held: boolean`;
+    - `boxRef`: a ref to the button, for the drawers.
+
+    `idle` goes.
+  - **State:** `at` is `{ kind: 'rest' } | { kind: 'event'; key; node; fresh } | { kind: 'fact'; key; fresh }`. It starts at rest. `lineKey` (`rest:<rest.key>`, `event:<key>`, `fact:<key>` or `keys`) does three jobs: it keys the text span (fade), it is the span's `data-line`, and it drives the two-line overflow measure. The button also carries `data-now={nowKey}`; both attributes are for the E2E. **A rest line whose key changes therefore re-mounts, re-measures and gets its own dwell** (Fable 2).
+  - **Refs:**
+    - `shown`, the event keys already shown, seeded with the `nowKey` at mount;
+    - `pending`, one event held for later (latest wins);
+    - `seen` and `last` for facts, as today.
+  - **A new `nowKey`:**
+    - It's already in `shown`: an event was withdrawn (only the caption is). Drop `pending`. If the line is showing an event, move on. Nothing old shows again (Fable 1, finding 1).
+    - It's `urgent`: unpause and show it at once (as today), and drop `pending`.
+    - Paused, or a fresh fact is being read: `pending` = this event (a fact simply stays unseen and queues). Today the event is dropped and only comes back through `between`.
+    - An `event`: show it, fresh. A `fact`: `next()`.
+  - **`next()` order:**
+    1. the oldest unseen fact;
+    2. `pending`, if its key is still `nowKey`;
+    3. no facts: rest (returns `current` when already at rest, so no new state and no timer churn);
+    4. otherwise round-robin through the facts, with rest after the last one.
+  - **The dwell timer runs only when `!paused && !keys && !held`.** Its length is `dwellMs` (rest is never "fresh") or the scroll time. When it fires at rest it calls `onRestRead(rest.key)`, with the key captured when the timer was armed, then `finish()`. The effect re-arms when `rest.key` changes, so **a read is reported only after that key had a full, visible, unpaused dwell**. A tap to resume moves on without reporting.
+  - `held` (Gemini 2) is set when the ticker is hidden (`!useMedia('(min-height: 560px), (min-width: 48rem)')`) or covered (`helpOpen || journalOpen || sheet !== null || round?.status === 'out-of-moves' || reviewing`). `useWide` becomes `useMedia(query)` (DRY), used for both queries. While held, lines still change (the newest shows when it uncovers), but nothing counts as read, and unholding restarts the full dwell, as `keys` does today.
+  - Unchanged: urgent events, pause, `keys`, "Clue n of m", the facts' purple style, and the per-round and review re-keying.
+- **The caption is an event only** (Fable 1, Astra 1).
+  - PR #100's yellow-box caption keeps `say(…, false)`: it cuts in at once, or right after a fresh fact, and gets its dwell. That is its priority.
+  - It is wrapped in `<span data-caption>`.
+  - When the box hides (`why: null`, `:360`) it is withdrawn as above: the line goes to rest or the facts, never back to the last log entry.
+  - It is not part of `rest`. So after a move the line shows the move's events, then rest, then the caption at 8 s idle, then rest for as long as the player waits. The stage hints are no longer starved.
+- **`rest` (composed in `AnimalGame`, first match wins):**
+  - no session: key `loading`, "Loading animals…";
+  - round not playing: key `end`, `status` (the end message, as today);
+  - witness intro shown (item 7): key `witness`, `<span data-witness-intro>`;
+  - otherwise: key `stage-<stage>` (plus `-auto` for compare with Auto rule-out on), `<span data-hint-stage={stage}>{text}</span>`.
+- **Screen readers (Astra 3).** A new sr-only `aria-live="polite"` `<p data-teach-live>` holds the plain `HINT_TEXT` string of the current teaching rest (a stage or the witness intro), and '' otherwise. It changes only when that text changes, so each transition is announced once. It doesn't depend on the ticker's visibility, because it is not visual.
+  - The existing live region keeps reading `status`, the events, unchanged.
+  - `status`'s fallback for a playing round with no visible log becomes `''` (the teaching region says the match hint, so it isn't read twice).
+  - Nothing visual is added where the ticker is hidden: `rest` lives only inside the hidden button.
 
 **3. Column labels and progress pill**
-- `COLUMN_LABEL` (`questionMatch.ts:122`) is exported and rewritten. The meaning is the same, every label ends in "?", and the soft hyphens stay.
+- `COLUMN_LABEL` (`questionMatch.ts:122`) is exported and rewritten. The meaning is the same, every label ends in "?", and the soft hyphens stay. **Every label below was measured in the page at 390×844 (12px), 375×548 and 320×720 (10px), and lg (14px in a 64px column); all fit two lines.**
 
   | Group | New labels |
   |---|---|
   | Size | `<100 g?`, `0.1–2 kg?`, `>2–30 kg?`, `>30–300 kg?`, `>300 kg?` |
   | Covering | Has fur?, Has spines?, Has scales?, Bony armor?, Has a shell?, Bare skin?, Has feathers? |
   | Diet (clue-audit wording kept) | Only plants?, Only meat?, Mostly bugs?, Plants & animals? |
-  | Activity | Mainly by day?, Mainly at night?, Mainly dawn/dusk?, Day & night? |
+  | Activity | Mainly by day?, Mainly at night?, **Dawn & dusk?**, Day & night? |
   | Social, trees | Lives alone?, Lives in pairs?, Lives in groups?, Lives in trees? |
-  | Birth, young | Lays eggs?, Has live young?, 1–2 young?, 3–10 young?, Over 10 young? |
+  | Birth, young | Lays eggs?, **Gives birth?**, 1–2 young?, 3–10 young?, Over 10 young? |
   | Lifespan | Under 5 years?, 5–20 years?, Over 20 years? |
-  | Systems | On land?, Fresh water?, In the sea? |
-  | Habitats | In forests?, In savanna?, In shrub­land?, In grass­land?, In wetlands?, Rocky places?, In caves?, In desert?, Coasts & sea? |
-  | Regions | Today's 22 labels plus "?" |
+  | Systems | On land?, In fresh water?, In the sea? |
+  | Habitats | In forests?, In savanna?, **Shrub­land?**, In grass­land?, In wetlands?, Rocky places?, In caves?, In desert?, Coasts & sea? |
+  | Regions | Today's 22 labels plus "?", except **Carib­bean?** and **Aus­tralia/NZ?** |
 
-  - **Decision: "In the sea?"** instead of the brief's example "Lives in sea?". It is natural English and the meaning is the same; "Lives in sea?" fits too, if the owner prefers it.
-  - Tightest fits at 12px: "dawn/dusk?" 52.5 of 54px on line 2. Line 1 has about 38px after the mark (12px icon + 4px margin).
+  - **Measured misfits replaced (decision, by the brief's rule "keep the meaning, shorten the words"):**
+    - "Mainly dawn/dusk?" (59px) becomes "Dawn & dusk?", parallel to "Day & night?";
+    - "Has live young?" (3 lines) becomes "Gives birth?", the kid's pair to "Lays eggs?";
+    - "In shrub­land?" (3 lines) becomes "Shrub­land?", the brief's own example;
+    - "Caribbean?" (55px, no break) becomes "Carib­bean?";
+    - "Austra­lia & NZ?" (3 lines, as today's label) becomes "Aus­tralia/NZ?".
+  - **Decision: "In the sea?"** rather than the brief's "Lives in sea?": it is natural English with the same meaning, and both fit. The system labels are now parallel: On land?, In fresh water?, In the sea?
+  - Tightest fits: South­ern Africa? (54.0 of 54 at 10px), Plants & animals? (53.8 at 12px), In grass­land? (53.7), and Dawn & dusk? (63.7 of 64 at lg).
 - `columnLabel(tag)` returns `COLUMN_LABEL[tag]` and throws on a missing tag (fail fast, like `categoryOf`). Fix the `SHORT_TEXT` comment.
-- **Pill** (`EvidenceGrid.tsx:313-318`, unanswered and not review). Inside the td:
-  - an outer `<span data-pill role="img" aria-label="{have} of {size} gems">`, `rounded-full`, `h-6`, `bg-neutral-2`, with a `control-edge` 1px inset edge;
-  - a `motion.span` fill with width `have/size`, background `color-mix(in srgb, ${GEM_COLOR[order.gem]} 40%, var(--neutral-2))`;
-  - the visible `font-data` `{have}/{size}` text with `ev-flash` (unchanged, so `__gridFlying` holds).
-  - Contrast of neutral-10 text on the fill is at least 13.8:1 in light mode and 5.4:1 in dark mode (worst case: yellow in dark), so above 4.5 in both.
-  - The old 4px bar goes. Review keeps its "?".
-  - **Theme gap noted:** the theme has no gem tints, so the game's own `GEM_COLOR` palette is reused, as `ev-flash` already does.
+- **Progress pill** (`EvidenceGrid.tsx:313-318`, unanswered and not in review). Inside the td:
+  - an outer `<span data-progress role="img" aria-label="{have} of {size} gems">`, `rounded-full h-6 bg-neutral-2`, with a 1px `control-edge` inset edge;
+  - a `motion.span` fill with width `have/size` and background `color-mix(in srgb, ${GEM_COLOR[order.gem]} var(--progress-mix), var(--neutral-2))`;
+  - the visible `font-data` `{have}/{size}` text with `ev-flash`, unchanged, so `__gridFlying` holds.
+
+  The old 4px bar goes, and review keeps its "?".
+  - **`--progress-mix` per mode** (Gemini SC1) is set in `globals.css`: 100% in light, 40% in dark.
+    - Text contrast: neutral-10 on the fill is at least 8.1:1 in light (blue) and 5.4:1 in dark (yellow).
+    - Fill against the pill: 1.34–2.5:1 in light and 2.1–3.0:1 in dark. The visible number carries the count, so color is not the only cue.
+    - **Theme gap noted:** the theme has no gem tints, so the game's own `GEM_COLOR` is reused (as `ev-flash` does), plus one mix amount. No new color.
 
 **4. Wide grid (`globals.css`, `EvidenceGrid.tsx`)**
-- At `lg` only (64rem, where the grid is always in the 460px sidebar), using the existing `lg:` variant. No new custom variant.
-- `globals.css` adds `@media (min-width: 64rem) { :root { --ev-row: 52px } }`, so `--ev-photo` is 48. In EvidenceGrid:
-  - cols `lg:w-[64px]`;
-  - header labels `lg:text-s` with `lg:min-h-[calc(2*var(--line-s))]`;
-  - names (`data-name`), "On camera" and counts `lg:text-s`.
-- The name column is about 162px. After the 48px photo and gap, about 106px is left for text at 14px, so seed-7's names stay at 2 lines or fewer. At 14px in 64px columns every label still fits: "dawn/dusk?" is about 61px.
-- **`md` excluded:** in the 400px column the name text gets about 80px, so names wrap to 3 lines. `md` also covers landscape phones, which can't afford 52px rows.
+- At `lg` only (64rem, where the grid is always in the 460px sidebar), with the existing `lg:` variant. `globals.css` adds `@media (min-width: 64rem) { :root { --ev-row: 52px } }`, so `--ev-photo` is 48. In EvidenceGrid:
+  - columns `lg:w-[64px]`;
+  - header labels `lg:text-s lg:min-h-[calc(2*var(--line-s))]`;
+  - names (`data-name`), the camera row's counts ("One of 5 ↓", notes) and the revealed mystery's name (`:261`, no `data-name`, so the E2E's name counts don't change) get `lg:text-s`;
+  - "On camera", already `text-s`, gets `lg:text-m` (Gemini SC4).
+- **lg wins over `short`** (Fable SC3: a 1366×768 laptop's ~650px viewport is both). The header's `short:` text, min-height, gap and padding classes become `short:max-lg:`, so both rules never match at once. That leaves about 170px for the witness notes at 650px tall, which is enough to read and scrollable as today.
+- The name column is about 162px. After the 48px photo and gap, about 106px is left for text at 14px. All 114 pool names fit two lines there (Fable, measured), and all 66 labels fit at 14px in 64px columns (table above).
+- **`md` is excluded:** in the 400px column the name text gets about 80px, so names wrap to three lines. `md` also covers landscape phones, which can't afford 52px rows.
 - The board column and all phones are unchanged.
 
 **5. Globe (`src/components/globe/`)**
 - `PlaceList.tsx:17`: the h2 becomes "Pick a continent" (`text-m font-medium text-neutral-10`, not the uppercase label). It is about 8px taller, which fits the roughly 16px spare at 360×640.
 - Each row gets `<span data-emoji aria-hidden="true">` after the name. Accessible names and `textContent.includes(name)` still work.
-- New pure `placeEmoji.ts`: per continent key, `[scientificName, emoji]` pairs, filtered to the place's `speciesIds` via `PlaceAnimal.scientificName`. A pool change drops an emoji and never shows a wrong one. **Decision (dev copy, 2026-12-11):**
+- New pure `placeEmoji.ts` maps each continent key to `[scientificName, emoji]` pairs, filtered to the place's `speciesIds` via `PlaceAnimal.scientificName`. A pool change drops an emoji and never shows a wrong one. A continent without an entry (Europe, when it opens) shows none. **Decision (dev copy, 2026-12-11):**
 
   | Continent | Emoji | Species |
   |---|---|---|
@@ -236,72 +297,118 @@ Fine as is: rules, `useShownOrders`, `globeSpin.ts`, the `window.__globe` hook, 
   | South America | 🦜🦥🦦 | *Anodorhynchus hyacinthinus*, *Bradypus variegatus*, *Pteronura brasiliensis* |
   | Oceania | 🦘🦜🐢 | *Dendrolagus goodfellowi*, *Probosciger aterrimus*, *Carettochelys insculpta* |
 
-- **Bigger globe:**
-  - The globe `section` gets `bg-color-4-transparent`. The MapLibre canvas is transparent off the disc, as the before-shots show.
-  - The phone row stays `42dvh`, so the list still fits at 360×640. Instead, the initial zoom makes the disc about 90% of the box's shorter side.
-  - A pure `fitZoom(width, height, lat)` in `Globe.tsx` computes it: f = 1.5·h (fov 36.87°), r = 0.45·min(w, h), R = (r² + r·√(r²+f²))/f, zoom = log2(R·2π·cos(lat)/512).
-  - This gives about 1.36 at 390×844 (today 1.1, a 276px disc) and about 2.5 at 1280×800 (a 720px disc, up from 312).
-  - It is computed once at `new Map` from the container size. The spin is unchanged: `spinRate` already scales by 2^(1−zoom), so on-screen speed stays the same.
-- **"Surprise me"** replaces "Anywhere": `btn btn-ghost px-m`, keeping the Shuffle icon for affordance. `px-m` keeps it about as wide as today's button (about 134px at 360). Its aria-label becomes "Surprise me: animals from everywhere" (fixes finding 5).
+- **Bigger globe, never smaller** (Fable 4, Gemini SC5):
+  - The globe `section` gets `bg-color-4-transparent`. The MapLibre canvas is transparent off the disc.
+  - The phone row stays `42dvh`, so the list still fits at 360×640.
+  - The initial zoom is `fitZoom(width, height, lat)`, a pure function in `Globe.tsx`:
+    - it returns 1.1 when either side is ≤ 0 (a 0×0 mount);
+    - otherwise f = 1.5·h (fov 36.87°), r = 0.45·min(w, h), R = (r² + r·√(r²+f²))/f, fit = log2(R·2π·cos(lat)/512);
+    - the result is clamped to `[1.1, 4]`.
+  - The floor 1.1 is today's zoom: it keeps today's ~261px disc where the 42dvh box is short (360×640: the 90% fit would be 242px). The ceiling stays under `SPIN_MAX_ZOOM` 5.
+  - Results: about 1.36 at 390×844 and about 2.5 at 1280×800 (a 720px disc, up from 312).
+  - It is computed once at `new Map`. The spin is unchanged: `spinRate` scales by 2^(1−zoom).
+- **"Surprise me"** replaces "Anywhere": `btn btn-ghost px-m`, keeping the Shuffle icon. Its aria-label becomes "Surprise me: animals from everywhere" (fixes finding 5).
 
 **6. Top bar (`AnimalGame.tsx` `corner` → a `TopBar` component in the same file)**
-- **One-line rule (decision).** "Animal 1 of 5 · South America" needs about 136px at 12px. The corner has about 78px beside the menu at 360 (about 70 at 352). A full-width bar would cost about 24px of board height at 360×640 and 375×667, and the board-size rule forbids that. So each phrase gets **its own unbroken line** in the corner. This is the closest the brief's "one line at 360px" can get.
-- Layout at 352px and up:
-  - left column: menu `btn-icon p-xs` (36px) with the hearts (`role="img"`, as today) under it;
-  - right column, three `whitespace-nowrap` lines in `text-xs short:text-xxs`:
-    1. `data-trail` "Animal {inTrail} of {trailRounds}" in body font;
-    2. `data-place` `placeName`, `truncate`, left out when null;
-    3. `data-moves` `font-data font-heavy` number (`text-m short:text-s`) plus "moves left" / "move left" in body font.
-- Height: 16+16+24 = 56 against 64 normally; 14+14+20 = 48 against 52 when short (`short:pb-zero`, and `short:gap-zero` on the left column).
-- **`narrow` (351px and under):** the right column wraps under the menu row as today, showing "1 of 5" and "30 moves". "Animal", the place and "left" become `narrow:sr-only`, so screen readers still get the full text. Height is about 74, within today's about 80.
-- The old `@container` / `@max-[9rem]` rule goes.
+- **One-line rule (decision, kept).** Measured in the grid's fonts:
+  - "Animal 1 of 5 · South America" is 147px at 12px and 123px at 10px.
+  - The corner is W − 242px (118 at 360).
+  - A full-width row would cost the board about 20px at 360×640 and 375×667, which the board-size rule forbids.
 
-**7. Phone order and the witness intro**
-- In `main`, the DOM order becomes grid div → `StatusTicker` → board `section`. On phones the flex column puts the same 56px above the board, which stays 390 tall (top 436). On `md`/`lg`, grid areas place it as today.
-- **Witness intro (decision).** A `clue-board-settled` listener, alongside the existing one at `:240-260`, sets `witnessIntro` from `'no'` to `'due'`. It does this on the first settled grid of the page load that contains `WITNESS_GEM` (`grid.some(col => col.includes(WITNESS_GEM))`) while playing.
-  - While due, `rest` is `<span data-witness-intro><Gem className="inline h-4 w-4 text-notes"/> See the glowing purple gem? Match next to it for a note about the camera's animal.</span>`.
-  - `onRestRead` (passed only while due) sets it to `'done'`.
-  - It never cuts off an event or a fact, it can't be lost to a fast next move, and it comes after the first move, so the 'match' hint is read first.
-  - Scope is per page load, with no storage (the owner ruled storage out).
-- `startWitness: 1` means round 1's board almost always has one. The board emits no grid at setup, so the first move is the earliest point the page can know.
+  So each phrase gets **its own unbroken line** in the corner, and the check is "no phrase wraps or truncates at 360".
+- **Layout** (Gemini 1: size by width, keep within the height budget). The corner keeps its `@container`, and its content is `flex flex-wrap items-start gap-xxs pb-xxs short:pb-zero`:
+  - **Left group:** `flex flex-col`, or `@max-[5.5rem]:flex-row items-center`.
+    - The menu is `btn btn-ghost btn-icon`, 44px. It becomes `p-xs` (36px) with `@max-[9rem]:p-xs short:p-xs`, so it stays 44px at 390+ and on desktop unless short.
+    - The hearts sit under it (`role="img"`, as today).
+  - **Text column:** `whitespace-nowrap text-xs short:text-xxs @max-[7.25rem]:text-xxs`, with three lines:
+    1. `data-trail`: "Animal {inTrail} of {trailRounds}", with "Animal " `narrow:sr-only`;
+    2. `data-place`: `placeName`, `truncate narrow:sr-only`, left out when null;
+    3. `data-moves`: the number in `font-data font-heavy text-m short:text-s @max-[7.25rem]:text-s`, then "moves left" or "move left" in the body font, with " left" `narrow:sr-only`.
+  - **Text size is the smaller of the width rule and the height rule.** Both rules set the same step, so class order can't conflict.
+
+  | Viewport | Corner | Menu | Text (room / longest line) | Corner / th |
+  |---|---|---|---|---|
+  | 390×844 | 148 | 44 | 12px (100 / 74.5) | 60 / 64 |
+  | 360×800 | 118 | 36 | 12px (78 / 74.5) | 60 / 64 |
+  | 352×800 | 110 | 36 | 10px (70 / 63) | 52 / 64 |
+  | 360×640, 360×740, 375×667, 352×720 (short) | 110–133 | 36 | 10px | 48 / 52 |
+  | 340–351×720 (narrow) | 98–109 | 36 | "1 of 5", "30 moves" (58–69 / 48) | 48 / 52 |
+  | 320×720 | 78 | 36, hearts beside it | text wraps under the row | 74 (today ~80) |
+  | md / lg | 142 / 162 | 36 / 44 | 12px | 60 / 60 (lg th 72) |
+
+  At 320×720, a `thead` of 74 leaves the board 312px and 42px gems (floor 40). Every other row is within its `th`, so the board and the gem floors don't move.
+
+**7. Phone order, drawers and the witness intro**
+- In `main`, the DOM order becomes grid div → `StatusTicker` → board `section`. On phones the flex column puts the same 56px above the board, which stays 390 tall (its top moves to 436). On `md`/`lg`, the grid areas place it as today.
+- **Drawers keep their height** (Fable MISSED 1, Astra SC2). The board-box measure (`:223-235`) takes its `top` from the ticker (`boxRef`) when the ticker is visible (`getClientRects().length > 0`) and ends at or above the board's top, as on phones. Otherwise it uses the board's top, as on desktop and below `roomy`.
+  - The field guide and the round-end card stay 464px tall at 390×844 and 355px at 360×640: today's board tops (380 and 285, measured) become the ticker's tops.
+  - They cover the status line, as they do today, and the ticker is `held` while they're open.
+- **Witness intro (decision)** (Astra 2, Gemini 2, Gemini SC3). The state `intro` is `'wait' | 'due' | 'done'`, per page load, with no storage:
+  - `onRestRead(key)`: a `stage-*` key moves `wait` to `due`, so the match hint is always read once first. `witness` sets `done`.
+  - A `note` entry in the existing `heard` log loop (`:320`) also sets `done`: once a note has landed, the intro is moot.
+  - The intro is the rest while `intro === 'due' && playing && round.notes.length === 0 && witnessOnBoard(board, roundNo, rules.startWitness)`. All of these are rechecked at every render, so it never claims a gem that isn't there, and a resumed round with notes doesn't get it.
+  - Events and facts always come first. A fast next move can't lose it, because only a full visible dwell counts, and it is never read behind an overlay or while hidden.
 
 ### Rejected alternatives
-- Witness intro via `say()` on settled: the same move's question-start event (also from `say`) arrives about 600ms apart and one cuts the other off.
-- Witness intro at round start: it pushes the 'match' hint aside before the kid has moved.
-- Full-width top bar row: it shrinks the phone board.
+- Witness intro via `say()` on settled: the same move's question-start event (also from `say`) arrives about 600ms apart, and one cuts the other off.
+- Witness intro at round start: it would push the match hint aside before the kid has read it. It now waits for the match hint's first full read.
+- Witness detection from settled grids only (the first design): it missed the starting board and counted gems under cards.
+- The caption as part of `rest` until its box hides: it starved the stage hints and the intro (Fable 1).
+- Full-width top bar row, or one line spanning the header (Astra SC1): it shrinks the phone board by about 20px at 360×640. The corner can't hold the 123–147px line.
 - Re-cutting Open Runde for the new words: not needed, since only numbers use it.
 - Emoji from `speciesBadge`: group-level picks repeat (🐦 for every bird, 🐸 for every frog), and it has no 🦜, 🦃 or 🦦.
 - Taller phone globe row: it pushes the continent list off-screen at 360×640.
+- Re-fitting the globe on resize or rotation (Astra SC3): setting the zoom fights the spin's camera writes. MapLibre keeps the zoom on resize today too, and the player can pinch.
 - A `spacious` variant with a height condition: `lg:` is enough (KISS).
 - Making the td itself the pill: `rounded-full` on a td across 34-52px rows is fragile, and the td's YES/NO states would need reworking.
 - Bumping the how-to key to v6: the rules are unchanged.
 - Leaving the ticker as it is and only changing `idle`: the compare hint would almost never show, because a scouted event always becomes `between`.
+- Gemini SC2 as a separate change: the `next()` rule "already at rest, return `current`" already stops the timer with no facts.
 
 ### Risks
-- **Rewriting the ticker's rotation** could regress fact turns, "Clue n of m", or `reviewHidesFacts` (`e2e.mjs:411`). The existing checks cover these, and `pending` keeps today's "event after the fact" behavior.
-- **Corner height:** if it ever exceeds the `th` height, the board shrinks. This is guarded by the new corner check plus the board-height and gem-floor checks.
-- **Label fit across engines:** "dawn/dusk?" uses 52.5 of 54px in Chrome, and Safari may differ slightly. Fallback per the decision rules is a shorter word with the same meaning.
-- **The 'scout' stage only appears if no answered column was scouted first.** The E2E has to steer for it (below). Natural play may legitimately skip it.
-- **Globe zoom:** the spin checks (`e2e.mjs:479-660`) use speed ratios, which cancel out. A pinch of +2 from about 1.36 stays under `SPIN_MAX_ZOOM` 5. The release point `[40, globeTop − 20]` (`:677`) is still over the header.
-- **Headless emoji:** the VPS Chrome may draw them as boxes, so checks count `[data-emoji]` characters rather than pixels.
+- **The ticker rewrite** could regress fact turns, "Clue n of m" or `reviewHidesFacts` (`e2e.mjs:411`). The new hint block checks each failure case (below), and `pending` keeps "an event after the fact".
+- **Corner height:** if it ever exceeds the `th`, the board shrinks. The corner check at eight viewports, the board-height check and the gem floors guard this.
+- **Label fit across engines:** the tightest labels are within 0.3px of the column in Chrome, and Safari may differ by a hair. The fallback, per the decision rules, is a shorter word with the same meaning.
+- **The 'scout' stage only shows if no answered column was scouted first.** The E2E steers for it; natural play may skip it.
+- **Globe zoom:** the spin checks (`e2e.mjs:479-660`) use speed ratios, which cancel out. A pinch of +2 from about 1.36 stays under `SPIN_MAX_ZOOM`. The release point `[40, globeTop − 20]` (`:677`) is still over the header.
+- **Headless emoji:** the VPS Chrome may draw them as boxes, so checks count `[data-emoji]` characters, not pixels.
 - **Nothing dropped** under "board size beats everything". The only deviation is item 6's stacked lines, explained above.
 
 ### New E2E checks (write first, see them fail)
 
 | Where in `scripts/e2e.mjs` | Check | Selectors |
 |---|---|---|
-| §1 after the list loads (`:473`) | h2 text "Pick a continent". A link whose name starts with "Surprise me", `href` ending `/explore/`, inside the viewport at 360×640. Every continent row has ≥ 2 emoji in `[data-emoji]`. | `h2`, `a[href$="/explore/"]`, `ul button [data-emoji]` |
+| §1 after the list loads (`:473`) | The h2 reads "Pick a continent". A link whose name starts with "Surprise me", `href` ending `/explore/`, is inside the viewport at 360×640. Every row of a continent that has a `placeEmoji` entry has ≥ 2 emoji. `__globe.getZoom()` is ≥ 1.1 at 360×640 and > 1.2 at 390×844 and 1280×800. | `h2`, `a[href$="/explore/"]`, `ul button [data-emoji]`, `window.__globe` |
 | End of §1 (after `:745`) | From `/`: click the continent row, then Play. The board is ready, the URL has `place=`, and `[data-place]` equals the place's name. | PlaceCard Play button, `[data-place]` |
-| §2 after the menu checks (`:806`) | Open the menu's How to play at 390×844, then 1280×800 (`mobile: false`): 3 `li`; "Let's play" rect inside the viewport; `[data-how-body]` scrollHeight ≤ clientHeight; `details[data-more-tips]` not `open`; its text holds scout, pencil, highlight, field guide, Auto rule-out, wander, line gem, It's this one, Sharp eye, witness, `${moves} moves`, `${trailRounds} rounds`, `${hearts} hearts`. | `ol[data-how-steps] > li`, `[data-how-body]`, `details[data-more-tips]` |
-| Layout block (`:811-866`) | 390×844: ticker bottom ≤ board top, board height = 390. 360×640: board = 299. | `button[aria-label="Pause the clue line"]`, `section[aria-label="Game board"]` |
-| Layout block | Top bar at 390×844, 360×640, 352×720: `[data-trail]` = `Animal 1 of 5`, `[data-place]` = place name, `[data-moves]` matches `/^\d+ moves? left$/`, each line's scrollWidth ≤ clientWidth, corner height ≤ `thead th` height. At 320×720: visible text "1 of 5" and "N moves". | `[data-trail]`, `[data-place]`, `[data-moves]` |
-| Layout block | 1280×800 (`sideNotesAt`-style, not mobile): every `[data-handle]` ≥ 44px wide, every `[data-name]` ≤ 2 lines, `headerMisfits(null)` empty. | `[data-handle]`, `[data-name]` |
-| Layout block | Each unanswered camera cell's `[data-pill]` `aria-label` = `${n} of 20 gems`, matching its visible `n/20`. | `[data-pill]` |
-| Header checks (`:919-930`) | Replace `CHANGED_LABELS` with every value of `COLUMN_LABEL`, read by bundling `src/clueGame/questionMatch.ts` with esbuild (as `run-tests.mjs` does, `write: false`). All fit at `HEADER_VIEWPORTS` plus 1280×800 and all end in "?". Every `FIXED_QUESTION_TAGS` and region tag has a label. Rendered headers end in "?". | as today |
-| New block before the round loop (about `:866`) | Fresh `loadBoard()` at 390×844. Before any move, wait for `[data-hint-stage="match"]`. Steer moves (`validMoves`, `nearColorsBy`) that fill one order X without matching X next to a card, until X's answer stamps; wait for `scout`. Then scout X; wait for `compare` (each wait ≤ 2 dwells, about 15s). Stages seen are non-decreasing and cover all three. No hint text contains a suspect name or a digit. `[data-witness-intro]` shows once after the first move and never again on that page. At 375×548 no `[data-hint-stage]` is visible. | `[data-hint-stage]`, `[data-witness-intro]` |
+| §2 after the menu checks (`:806`) | Open the menu's How to play at 390×844, then 1280×800 (`mobile: false`). Check: 3 `li`; the "Let's play" rect is inside the viewport; `[data-how-body]` scrollHeight ≤ clientHeight; `details[data-more-tips]` is not `open`; step 3 has "Drag its photo", plus "ruled out for you" with Auto rule-out on; its text holds scout, pencil, highlight, field guide, Auto rule-out, wander, line gem, It's this one, Sharp eye, witness, `${moves} moves`, `${trailRounds} rounds`, `${hearts} hearts`. | `ol[data-how-steps] > li`, `[data-how-body]`, `details[data-more-tips]` |
+| Layout block (`:811-866`) | At 390×844 the ticker's bottom is at or above the board's top, and the board is 390 tall. At 360×640 the board is 299. Open a field guide at 390×844 and at 360×640: its top equals the ticker's top, and its height is 464 / 355 (±1). | `button[aria-label="Pause the clue line"]`, `section[aria-label="Game board"]`, the guide's dialog |
+| Layout block | Top bar at 390×844, 360×800, 360×640, 352×720 and 352×800: `[data-trail]` = `Animal 1 of 5`, `[data-place]` = the place's name, and `[data-moves]` matches `/^\d+ moves? left$/`. Each of those is one line high with scrollWidth ≤ clientWidth, and the corner's height ≤ `thead th`'s height. At 340×720 and 351×720, the same with "1 of 5" and "N moves" visible. At 320×720 those two are visible and the corner is ≤ 80px. The existing gem floors stay. | `[data-trail]`, `[data-place]`, `[data-moves]` |
+| Layout block | At 1280×800 (not mobile): every `[data-handle]` is ≥ 44px wide; the first row's `[data-name]`, set to each pool name in turn (as `headerMisfits` does), stays within 2 lines; `headerMisfits(null)` is empty. | `[data-handle]`, `[data-name]` |
+| Layout block | Each unanswered camera cell's `[data-progress]` `aria-label` = `${n} of 20 gems`, matching its visible `n/20`. | `[data-progress]` |
+| Header checks (`:919-930`) | Replace `CHANGED_LABELS` with every value of `COLUMN_LABEL`, read by bundling `src/clueGame/questionMatch.ts` with esbuild (as `run-tests.mjs` does, `write: false`). All fit at `HEADER_VIEWPORTS` and at 1280×800, and all end in "?". Every `FIXED_QUESTION_TAGS` and region tag has a label. Rendered headers end in "?". | as today |
+| Round loop's idle-hint check (`:1833`) | When the board's hint shows, the ticker shows `[data-caption]` within 1.5 s. Within 600 ms of the tap that hides it, no `[data-caption]` shows and the line isn't an `event:` line shown before (`data-line`). | `[data-caption]`, `[data-line]` |
+| **New hint block** before the round loop (about `:866`) | Steps below. Throughout, poll the ticker every 200 ms and record `data-line` and `data-now`, with the board's `state().hint`. | `[data-line]`, `[data-hint-stage]`, `[data-witness-intro]`, `[data-teach-live]` |
 | Round loop (`:1929`) | When `movesLeft === 1`, `[data-moves]` reads "1 move left". | `[data-moves]` |
 
-Docs: update `docs/CLUE_MATCH.md:7` (Anywhere → Surprise me, heading, emoji) and `:8` (how-to steps plus More tips, staged hints, top bar, phone status position, witness intro).
+**The hint block** (about 100 s), on a fresh profile (how-to unseen, Auto rule-out on, the default):
+1. **Held while covered.** Load at 390×844. The how-to opens; keep it open 8 s. Then "Let's play".
+2. **Held while hidden.** Switch to 375×548 for 7 s: no `[data-hint-stage]` is visible.
+3. **Match, then the witness intro.** Switch to 390×844:
+   - `[data-hint-stage="match"]` shows and `[data-witness-intro]` doesn't yet;
+   - `[data-teach-live]` holds the match text;
+   - within 20 s (the match read, plus the caption's turn) `[data-witness-intro]` shows, then the line returns to a stage hint, and the intro never shows again on this page. Had steps 1-2 counted anything as read, the intro would already be done and this wait would fail.
+4. **Scout.** Steer moves (`validMoves`, `nearColorsBy`) that fill one order X without matching X next to a card, until X's answer stamps. With no more moves, `scout` shows within 20 s.
+5. **Compare.** Scout X next to a card; the auto-on `compare` text shows within 20 s. The stages seen never go back and cover all three, and no hint text or `[data-teach-live]` text contains a suspect name or a digit.
+6. **Pause.** Tap the ticker. For 9 s (the idle caption arrives meanwhile), `data-line` doesn't change. Tap again: the line moves on, and no `[data-caption]` shows.
+7. **Auto off.** Turn Auto rule-out off in the menu, which is the setting the round loop expects; the compare text changes to "Drag its photo right". Then `loadBoard()` again, so round 1 starts fresh (Fable MISSED 4).
+8. **Timeline invariants** over the recorded polls (Fable MISSED 3):
+   - (a) every `fact:` line's first showing lasts ≥ 5.5 s, since no urgent event happens here;
+   - (b) an event that came in during a fresh fact (`data-now` on the ticker) and was still current when the fact ended is the next line shown;
+   - (c) no `event:` key shows twice;
+   - (d) no `[data-caption]` line shows more than 300 ms after `state().hint` went null;
+   - (e) `rest:` shows within 16 s of each idle stretch's start.
+
+Docs: update `docs/CLUE_MATCH.md:7` (Anywhere → Surprise me, the heading, the emoji) and `:8` (how-to steps and More tips, staged hints, the top bar, the phone status position, the witness intro).
 
 ## Architecture review (Fable)
 
@@ -390,6 +497,48 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+Revised 2026-12-11 by the architect. Fable 1, Fable 2, Astra 1 and Gemini 2 all concern the same ticker design, so it was reworked once (item 2). The new widths were measured in the real page (`next dev` on the dev copy, headless Chrome, the repo's fonts).
+
+**MUST-FIX**
+- **Fable 1, the caption starves the hints:** resolved. The caption is now an event only. When its box hides it is withdrawn (the `shown` keys), and the line goes to rest or the facts, never back to the last log entry. `rest` is the intro or the stage hint. The E2E waits were recomputed (≤ 20 s each).
+- **Fable 2, the rest line has no identity:** resolved. `lineKey` (`rest:<key>`) keys the span, the overflow measure and the dwell. `onRestRead` uses the key captured when the timer was armed, so it fires only after that key's full dwell. `pending` is dropped on a withdrawal and shown only if its key is still `nowKey`.
+- **Fable 3, five labels don't fit:** resolved. All 66 labels were re-measured in the page at 12px and 10px in 54px columns, and at 14px in 64px columns. The five misfits are replaced: Dawn & dusk?, Gives birth?, Shrub­land?, Carib­bean?, Aus­tralia/NZ?. Today's "Austra­lia & NZ" was already a misfit (finding 7). The all-labels check covers `HEADER_VIEWPORTS` and 1280×800.
+- **Fable 4, the globe shrinks on short phones:** resolved. The zoom is clamped to `[1.1, 4]`, so it never falls below today's disc. The E2E checks the zoom at 360×640.
+- **Astra 1, the caption starves the hints:** resolved, as Fable 1 and 2. The caption gets one turn and is discarded when its box clears. Each rest key has its own dwell. The intro counts as read only after a full dwell that is visible and not held.
+- **Astra 2, witness detection:** resolved. `witnessOnBoard` uses the setup contract (`startWitness`) for a fresh board and the unpinned cells of a settled or restored board. It is rechecked at every render, and a note suppresses the intro.
+- **Astra 3, aria-hidden teaching:** resolved. A polite `[data-teach-live]` region announces each teaching text once. The event region is unchanged, apart from an empty fallback so the match hint isn't read twice.
+- **Astra 4, compare vs Auto rule-out:** resolved. The compare hint and how-to step 3 each have an Auto-on and an Auto-off text, chosen by the live setting. The E2E checks both.
+- **Gemini 1, top-bar sizing:** resolved.
+  - Text size and the menu's padding follow the corner's `@container` width. The height-based `short` rule can only shrink them further, to the same step.
+  - The menu stays 44px unless the corner is under 9rem or the screen is short.
+  - Under 5.5rem, the menu and hearts sit in a row and the text wraps under them: 74px at 320, against today's 80.
+  - At 340–351px it doesn't wrap (48px, within the 68/72 limits).
+  - The checks add 360×800, 352×800, 340×720, 351×720 and 320×720.
+  - Measured with the grid's tracking, "30 moves left" is 74.5px, not ~82. It still doesn't fit the 70px of room at 352, hence 10px text there.
+- **Gemini 2, the ticker runs behind overlays and while hidden:** resolved. The new `held` prop (any overlay, or the ticker hidden by media query) stops the dwell, so nothing counts as read unseen.
+
+**MISSED (Fable)**
+1. Drawers adopted: on phones they anchor to the ticker's top, so they stay 464 / 355px tall. The E2E checks this at 390×844 and 360×640.
+2. Auto rule-out adopted, as Astra 4.
+3. Ticker E2E adopted: the failure cases are listed and checked. They are a fact's full turn, an event during a fresh fact, no repeats, pause, the caption clearing, rest returning, and the held states. The hint block checks them with timeline invariants, and the round loop's existing idle-hint check gains the caption checks.
+4. Round 1 adopted: the hint block ends by restoring Auto rule-out to 'off' and calling `loadBoard()`.
+
+**SHOULD-CONSIDER**
+- Fable 1, `data-progress`: adopted.
+- Fable 2, the scout text names the gems: adopted ("that question's gems").
+- Fable 3, lg vs short: adopted. The header's `short:` classes become `short:max-lg:`. About 170px is left for the notes at 650px tall.
+- Fable 4, the pool's longest names: adopted (each name swapped into a row at 1280×800).
+- Fable 5, continents without emoji: adopted. Only rows with a `placeEmoji` entry are checked.
+- Astra 1, a one-line top bar: rejected. The line is 123–147px against a 118px corner at 360, and a full-width row costs about 20px of board.
+- Astra 2, drawers at 360×640: adopted, via MISSED 1.
+- Astra 3, the globe at 360×640: adopted. Rotation: rejected (see Rejected alternatives).
+- Gemini 1, a per-mode pill mix: adopted (`--progress-mix` 100% light, 40% dark; text ≥ 8.1:1 and 5.4:1).
+- Gemini 2, the rest timer with no facts: no separate change. `next()` already returns `current` at rest, so the timer stops.
+- Gemini 3, the intro after a note: adopted (`round.notes.length === 0`, and a heard note sets `done`).
+- Gemini 4, lg step-ups: adopted ("On camera" `lg:text-m`, the revealed name `lg:text-s` without `data-name`).
+- Gemini 5, the `fitZoom` guard and cap: adopted (≤ 0 gives 1.1; the cap is 4).
+- A 360×800 viewport in the checks: adopted.
+
 ## Steps
 
 ## Verification
@@ -408,5 +557,6 @@ SHOULD-CONSIDER:
 - 2026-12-11 05:08 UTC · Fable review: APPROVE_WITH_CHANGES, 4 MUST-FIX (idle caption starves stage hints, ticker rest line needs restKey, 5 labels overflow 2 lines, globe shrinks on short phones) → Revision stage.
 - 2026-12-11 05:10 UTC · Astra review: APPROVE_WITH_CHANGES, 4 MUST-FIX (caption starves hints, witness detection misses start board/pinned cells, teaching text aria-hidden, compare hint ignores Auto rule-out) → Revision stage.
 - 2026-12-11 05:19 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (top bar sizing on short: breaks tall narrow phones + wrapped height 86px > gem floors; StatusTicker consumes witness intro behind modals/hidden) → Revision stage.
+- 2026-12-11 05:38 UTC · Revision: architect resolved all 10 MUST-FIX (ticker redesign: caption as event, lineKey dwell, `held` behind overlays, teach live region; 5 labels re-measured+replaced; top bar back to @container; witness via startWitness/unpinned; compare hint per Auto rule-out; globe zoom [1.1,4]) + Fable MISSED 1–4; 11 SHOULD-CONSIDER adopted, 2 rejected. Plan-only.
 
 ## Summary
