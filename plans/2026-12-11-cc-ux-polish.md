@@ -628,7 +628,7 @@ Rules for every step:
 
     Save it with (A) as `checks-fail-first`, and delete `e2e-s*`. In the Log, record the total `T_ff`, the failure count, and `N_new = T_ff − 1357`. Under Decisions, list each new check that passes today and why.
 
-- [ ] S4 · Ticker rewrite and staged hints (item 2): `AnimalGame.tsx` and a new `src/components/animalBoard/roundHint.ts`
+- [x] S4 · Ticker rewrite and staged hints (item 2): `AnimalGame.tsx` and a new `src/components/animalBoard/roundHint.ts`
   - **`roundHint.ts`:** `HINT_TEXT` (the Architecture's exact words for match, scout, compare off, compare on and witness) and `hintStage(orders, answered)`.
   - **`StatusTicker`, per Target design 2:**
     - props `rest`, `onRestRead` and `held` (`idle` goes);
@@ -808,6 +808,8 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S3 round-loop caption check is its own check (`ux2 hints: round N: the idle hint's caption…`), computed in the same evaluate. Folding it into the baseline hint check would make that baseline check fail on today's code, against "the 1357 kept baseline checks pass".
 - S3 hint texts are matched by phrase, not by importing `HINT_TEXT`: match /match gems/, scout /next to an animal's photo/, compare /compare each column/ plus /ruled out for you/ (Auto on) or /drag its photo right/ (off), witness /glowing purple gem/. S4/S5 keep these phrases. `[data-teach-live]` must equal the shown span's text (400 ms grace after a line change).
 - S3 invariants: (b) covers said lines (`h` keys) only, since `data-now` can't tell an `l` event from a fact; each of (a), (c), (d), (e) needs its subject seen at least once, so none passes empty. "and the caption" in the hint list became: each board hint that shows on a visible, unpaused line not on a fact is captioned within 1.5 s. The block's samples are saved as `hint-block-log.json` in the artifact.
+- S4 `next()` deviates from Target design 2: after an event the line goes to rest (then the facts' round-robin), not on through every fact. The first e2e-s4 run failed invariant (e): event 6 s + two round-robin facts put rest at 18 s after a move. The teaching now comes back right after each move's line.
+- S4 `known` (the design's `shown`) holds every `nowKey` that came in, shown or not: a withdrawn caption that replaced a waiting event never brings that event back ("nothing old shows again"); the live region already read it. `hintText(stage, autoRuleOut)` picks compare's words. `boxRef` waits for S6.
 
 ## Log
 
@@ -821,5 +823,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 06:09 UTC · S1: e2e.mjs gains `importSrc` (esbuild bundle of src/ modules), `setViewport(w,h,mobile)` moved up, ux5 globe (heading, emoji, zoom, Surprise me, pick+play), ux1 how-to (390x844 off / 1280x800 on, rules kept), ux3 labels (CHANGED_LABELS replaced; all-labels end '?', fit incl. 1280x800, tags covered; per-round '?'). typecheck/lint/test (339+1 todo) 0. e2e-s1: 1358/1374, 16 fail, all ux1/ux3/ux5; (K) lists only the replaced check. Still failing: ux1, ux3, ux5.
 - 2026-12-11 06:26 UTC · S2: e2e.mjs gains ux7 order (board 390/299, ticker above board, guide top = ticker top, 464/355), ux6 top bar (8 viewports: texts, one line, in corner, corner ≤ th / ≤ 80 at 320; "1 move left" in the round loop), ux4 wide (photos ≥ 44, pool names + headers fit at 1280×800), ux3 pill (`N of 20 gems`). typecheck/lint/test (339+1 todo) 0. e2e-s2: 1369/1400, 31 fail, all ux; (K) lists only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6, ux7.
 - 2026-12-11 07:11 UTC · S3: e2e.mjs gains the hint block (fresh profile, how-to held 8 s, 375x548 held, match → witness intro → scout → compare (Auto on/off), pause, invariants (a)-(e), teach-live) and the round loop's caption check. typecheck/lint/test (339+1 todo) 0. checks-fail-first: T_ff 1418, 49 fail (all ux; 1357 kept pass; (K) only the replaced check); N_new = 61. Steering: X = system:freshwater stamped unscouted in 6 moves. e2e-s* deleted. Still failing: ux1–ux7.
+- 2026-12-11 07:58 UTC · S4: `roundHint.ts` (`HINT_TEXT`, `hintStage`, `hintText`); `StatusTicker` rewritten (rest/event/fact lines, `data-line`/`data-now`, `known`+`pending`, dwell held while paused/keys/held, `onRestRead`), `useMedia`, caption in `[data-caption]`, rest = loading/end/stage-*, idle fallback `HINT_TEXT.match`. typecheck/lint/test (339+1 todo) 0. e2e-s4: 1384/1418, 34 fail, all later-step ux (ux1, ux3–ux6, ux7 order, ux7 witness ×3); every ux2 passes; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6, ux7.
 
 ## Summary
