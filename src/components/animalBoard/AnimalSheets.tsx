@@ -798,15 +798,21 @@ function CompareExample() {
   );
 }
 
-export function AnimalHowToPlay({ rules, onClose }: { rules: AnimalRound['rules']; onClose: () => void }) {
+/** How to play: three steps that get a first round going, the rest in a closed "More tips". "Let's play" sits outside the scrolling body. */
+export function AnimalHowToPlay({ rules, autoRuleOut, onClose }: { rules: AnimalRound['rules']; autoRuleOut: boolean; onClose: () => void }) {
   useEscapeKey(onClose);
   const presence = useOverlayPresence();
   const steps: ReactNode[] = [
-    <>Your trail camera caught a blurry shot last night. Only the <b>{rules.suspects} animals</b> on the board live here, so it&apos;s one of them. Which one? In the grid, the top row, <b>On camera</b>, is what the camera found out; the rows under it are the {rules.suspects} animals. Try one:<CompareExample /></>,
-    <>Swap gems to line up 3 or more. Each picture gem fills its <b>question</b> in the On camera row. A full question answers it: <b>yes</b> or <b>no</b>.</>,
-    <>Each animal&apos;s own answers start hidden. <b>Scout</b> them: clear a gem next to an animal&apos;s card and its answer to that gem&apos;s question shows. Know it already? Tap a <b>?</b> to pencil your guess, then scout it to see if you called it. Hold a <b>?</b> to <b>highlight</b> it: that gem glows next to the animal&apos;s card on the board until you scout it. Hold a gem up top and every gem of it glows until its answer comes in. Hold an animal&apos;s picture to open its <b>field guide</b>, and pencil there as you read.</>,
-    <>Compare down each column: an animal whose answer doesn&apos;t match the camera&apos;s isn&apos;t the one. To <b>rule an animal out</b>, drag its photo in the grid to the right, across its name (drag again to bring it back). After each move, <b>Auto rule-out</b> rules out every animal with a shown answer that doesn&apos;t match; turn it off in the menu to do it all yourself.</>,
-    <>A ruled-out animal <b>wanders</b> a step toward the edge after each move and leaves the board there (bring it back to stop it, unless Auto rule-out in the menu is on and it doesn&apos;t match). Clear a gem next to it to release it now: your own match leaves a <b>line gem</b> in its place. Release every look-alike: the last one is your find. <b>Rule out the one caught on camera and it escapes!</b></>,
+    <>Your trail camera caught one of the <b>{rules.suspects} animals</b> on the board. Which one? The top row of the grid, <b>On camera</b>, shows what the camera found out; the rows under it are the animals. Try it:<CompareExample /></>,
+    <>Swap gems to make a line of 3. Each picture gem fills its <b>question</b> in the On camera row. Fill it to get the camera&apos;s answer: <b>yes</b> or <b>no</b>.</>,
+    <>Match next to an animal on the board to see its own answer. {autoRuleOut
+      ? <>If it doesn&apos;t match the camera&apos;s, it&apos;s not the one, and it&apos;s ruled out for you. Think one isn&apos;t it? <b>Drag its photo</b> right to rule it out yourself.</>
+      : <>If it doesn&apos;t match the camera&apos;s, it&apos;s not the one: <b>drag its photo</b> in the grid to the right to rule it out.</>}</>,
+  ];
+  const tips: ReactNode[] = [
+    <>Each animal&apos;s own answers start hidden. <b>Scout</b> them: clear a gem next to an animal&apos;s card and its answer to that gem&apos;s question shows. Know it already? Tap a <b>?</b> to pencil your guess, then scout it to see if you called it.</>,
+    <>Hold a <b>?</b> to <b>highlight</b> it: that gem glows next to the animal&apos;s card on the board until you scout it. Hold a gem up top and every gem of it glows until its answer comes in. Hold an animal&apos;s picture to open its <b>field guide</b>, and pencil there as you read.</>,
+    <>After each move, <b>Auto rule-out</b> rules out every animal with a shown answer that doesn&apos;t match; turn it off in the menu to do it all yourself. Drag a ruled-out photo again to bring it back. A ruled-out animal <b>wanders</b> a step toward the edge after each move and leaves the board there (bring it back to stop it, unless Auto rule-out is on and it doesn&apos;t match). Clear a gem next to it to release it now: your own match leaves a <b>line gem</b> in its place. Release every look-alike: the last one is your find. <b>Rule out the one caught on camera and it escapes!</b></>,
     <>Sure already? Open its field guide and tap <b>It&apos;s this one!</b> You get one try a round, even when the moves run out: right is a find worth ★, wrong loses the round. Once you&apos;ve ruled one out, a right name also scores your <b>pencil marks</b> on the other animals: each right one adds (harder kinds of questions more), each wrong one takes away, and calling more kinds, or naming it with more animals still in (the fewest you&apos;ve had in this round), multiplies it. A bonus of {PENCIL_POINTS.sharpAt} or more from {PENCIL_POINTS.sharpPencils} or more pencil marks, none wrong, earns a second ★ and a 🎯 <b>Sharp eye</b> badge on that animal&apos;s journal page.</>,
     <>Glowing purple <b>witness gems</b> give a note about the camera&apos;s animal and how many of the {rules.suspects} share it.</>,
     <>{rules.moves} moves a round, {rules.trailRounds} rounds a trail, {rules.hearts} hearts. A lost round costs a heart.</>,
@@ -814,17 +820,26 @@ export function AnimalHowToPlay({ rules, onClose }: { rules: AnimalRound['rules'
   return (
     <div className="fixed inset-0 z-[8100] grid place-items-center p-m" {...presence} aria-labelledby="animal-how-title">
       <motion.div className="absolute inset-0 bg-neutral-10-transparent" aria-hidden="true" {...backdropMotion} />
-      <motion.div className="relative flex max-h-full w-full max-w-md flex-col gap-m overflow-y-auto rounded-m bg-neutral-1 p-l text-s text-neutral-10 shadow-m" {...dialogMotion}>
-        <h2 id="animal-how-title" className="m-0 text-m font-medium">How to play</h2>
-        <ol className="m-0 flex list-none flex-col gap-s p-0 text-s text-neutral-8 [&_b]:font-medium [&_b]:text-neutral-10">
-          {steps.map((step, i) => (
-            <li key={i} className="flex items-start gap-s">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-color-1-transparent font-data text-xs font-medium text-neutral-10" aria-hidden="true">{i + 1}</span>
-              <span className="min-w-0">{step}</span>
-            </li>
-          ))}
-        </ol>
-        <button type="button" onClick={onClose} className="btn btn-primary">Let&apos;s play</button>
+      {/* min-h-0: a grid item's auto min-height is its content, which beats max-h-full on short phones (360x640). */}
+      <motion.div className="relative flex max-h-full min-h-0 w-full max-w-md flex-col gap-m rounded-m bg-neutral-1 p-l text-s text-neutral-10 shadow-m" {...dialogMotion}>
+        <h2 id="animal-how-title" className="m-0 shrink-0 text-m font-medium">How to play</h2>
+        <div data-how-body className="flex min-h-0 flex-col gap-m overflow-y-auto text-s text-neutral-8 [&_b]:font-medium [&_b]:text-neutral-10">
+          <ol data-how-steps className="m-0 flex list-none flex-col gap-s p-0">
+            {steps.map((step, i) => (
+              <li key={i} className="flex items-start gap-s">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-color-1-transparent font-data text-xs font-medium text-neutral-10" aria-hidden="true">{i + 1}</span>
+                <span className="min-w-0">{step}</span>
+              </li>
+            ))}
+          </ol>
+          <details data-more-tips className="rounded-s bg-neutral-2 px-s">
+            <summary className="cursor-pointer rounded-s py-xs text-s font-medium text-neutral-10">More tips</summary>
+            <ul className="m-0 flex list-none flex-col gap-s p-0 pb-s">
+              {tips.map((tip, i) => <li key={i}>{tip}</li>)}
+            </ul>
+          </details>
+        </div>
+        <button type="button" onClick={onClose} className="btn btn-primary shrink-0">Let&apos;s play</button>
       </motion.div>
     </div>
   );

@@ -1,14 +1,14 @@
 // The animal board screen (plans 044, 045). Mobile-first: the evidence grid on top
-// (its corner holds the menu, hearts and moves; its Camera cell, the witness notes), then the board, which
-// is as tall as the screen is wide, then the status line when the phone is tall
-// enough (globals.css `roomy`); a tall phone's spare height grows the grid's rows.
+// (its corner, the TopBar: menu, hearts, which animal, the place and moves left; its Camera cell, the witness notes), then the status line when the
+// phone is tall enough (globals.css `roomy`), then the board, which is as tall as the screen is wide; a tall phone's
+// spare height grows the grid's rows.
 // From the md breakpoint the board takes the left, the grid and status the right; from
-// lg the witness notes fill the space below them (no notes drawer there).
+// lg the witness notes fill the space below them (no notes drawer there, unless the window is too short for a note).
 // In the grid, an animal's name pill picks it (tap), opens its field guide (hold)
 // and rules it out (slide right).
 import Head from 'next/head';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Heart, Menu, NotebookPen, Pause } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { Gem, Heart, Menu, NotebookPen, Pause } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
@@ -22,6 +22,7 @@ import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
+import { HINT_TEXT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { useAnimalSession } from './useAnimalSession';
 import { useShownOrders } from './useShownOrders';
 
@@ -66,19 +67,34 @@ function Stamp({ children }: { children: ReactNode }) {
   return <b className="rounded-xs bg-emphasis-icon px-xxs font-heavy text-on-emphasis-icon">{children}</b>;
 }
 
-/** Tailwind's lg breakpoint: the witness notes sit beside the board instead of in a drawer. */
-const WIDE = '(min-width: 64rem)';
+/** Tailwind's lg breakpoint, tall enough for a note under the grid (globals.css lg `--ev-row`): the witness notes sit
+ * beside the board instead of in a drawer. */
+const WIDE = '(min-width: 64rem) and (min-height: 508px)';
+/** Where the status line is drawn (its `roomy:flex md:flex`). */
+const TICKER_SHOWN = '(min-height: 560px), (min-width: 48rem)';
 
-function useWide(): boolean {
-  const [wide, setWide] = useState(false);
+function useMedia(query: string): boolean {
+  const [matches, setMatches] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia(WIDE);
-    const onChange = () => setWide(query.matches);
+    const list = window.matchMedia(query);
+    const onChange = () => setMatches(list.matches);
     onChange();
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
+    list.addEventListener('change', onChange);
+    return () => list.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
+
+/** The tab is in the background (minimized, another tab): nothing on screen is being read. */
+function usePageHidden(): boolean {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const onChange = () => setHidden(document.hidden);
+    onChange();
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
   }, []);
-  return wide;
+  return hidden;
 }
 
 type Sheet = { kind: 'suspect'; id: number } | { kind: 'notes' } | { kind: 'menu' } | null;
@@ -95,70 +111,115 @@ function dwellMs(text: string, fresh: boolean): number {
 interface Fact { key: number; node: ReactNode; note?: boolean }
 /** What changed `now`: the player's own action or the round's end, a new answer or note, or another event. */
 type NowKind = 'urgent' | 'fact' | 'event';
+/** The line the status line rests on when nothing else is due (a teaching hint, the round's end); rendered live. */
+interface Rest { key: string; node: ReactNode }
+/** What the status line shows: its rest line, an event as it was when it came in (`key`: its `nowKey`), or a fact. */
+type Line = { kind: 'rest' } | { kind: 'event'; key: string; node: ReactNode } | { kind: 'fact'; key: number; fresh: boolean };
+const REST: Line = { kind: 'rest' };
 /** The board's keys: its description, and shown while it has keyboard focus (the status line, or under the grid). */
 const BOARD_KEYS_HINT = 'Arrows move the cursor. Shift + arrows swap its gem that way.';
 
 /**
  * The status line. New answers and witness notes each get a full turn (a burst queues up),
- * then they take turns round-robin, each for its reading time. Other events show between
- * them but never cut a new one short; the player's own actions and the round's end always
- * show at once. Text too long for two lines scrolls up to its end. A tap pauses; another
- * resumes and moves on.
+ * then they take turns round-robin with the rest line, each for its reading time. Other events
+ * show at once unless a new fact is being read or the line is paused (then the latest waits its
+ * turn); the player's own actions and the round's end always show at once. An event withdrawn
+ * (`nowKey` back to one already in) never shows again. Text too long for two lines scrolls up to
+ * its end. A tap pauses; another resumes and moves on. While `held` (hidden or covered) lines
+ * still change but nothing counts as read: a rest line is reported read (`onRestRead`) only after
+ * a full, visible, unpaused turn.
  */
-function StatusTicker({ now, nowKey, nowKind, facts, idle, keys = false }: { now: ReactNode; nowKey: string; nowKind: NowKind; facts: Fact[]; idle: ReactNode; keys?: boolean }) {
-  // `key`: the fact showing, or null for `node` (`now` as it was when it came in); `fresh`: held longer.
-  const [at, setAt] = useState<{ key: number | null; fresh: boolean; node?: ReactNode }>({ key: null, fresh: true, node: now });
+function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, keys = false, boxRef }: { now: ReactNode; nowKey: string; nowKind: NowKind; facts: Fact[]; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean; boxRef?: RefObject<HTMLButtonElement> }) {
+  const [at, setAt] = useState<Line>(REST);
   const [paused, setPaused] = useState(false);
   const [scroll, setScroll] = useState(0);
   const box = useRef<HTMLSpanElement>(null);
   const text = useRef<HTMLSpanElement>(null);
+  // The line as last set (read by the commands below between renders), the facts read in full, the last fact shown.
+  const atNow = useRef<Line>(REST);
   const seen = useRef(new Set<number>());
   const last = useRef<number | null>(null);
   const latest = useRef(facts);
   useEffect(() => { latest.current = facts; }, [facts]);
-  // Between the last fact and the first: the latest event, or the round's prompt when that's a fact already.
-  const between = useRef<ReactNode>(idle);
-  useEffect(() => { between.current = nowKind === 'fact' ? idle : now; }, [now, nowKind, idle]);
-  useEffect(() => { if (at.key !== null) last.current = at.key; }, [at]);
+  const onRead = useRef(onRestRead);
+  useEffect(() => { onRead.current = onRestRead; }, [onRestRead]);
+  // Every `nowKey` already come in (what was current at mount counts), the one current, and one event waiting its turn.
+  const known = useRef(new Set([nowKey]));
+  const current = useRef(nowKey);
+  const pending = useRef<{ key: string; node: ReactNode } | null>(null);
 
-  // The oldest fact not yet shown in full, else the one after the last shown, with the `between` line after the
-  // last fact: always a new state, so the rotation never stops (even on a lone fact).
-  const next = useCallback(() => setAt(current => {
+  const go = useCallback((line: Line) => {
+    atNow.current = line;
+    if (line.kind === 'fact') last.current = line.key;
+    setAt(line);
+  }, []);
+  // The oldest fact not yet read in full; else the waiting event if it's still current; else, after an event, the
+  // rest line (the teaching comes back right after a move); else the next fact round-robin, with the rest line after
+  // the last one (no facts: rest, left as is when already there).
+  const next = useCallback(() => {
     const all = latest.current;
     const unseen = all.find(fact => !seen.current.has(fact.key));
-    if (unseen) return { key: unseen.key, fresh: true };
-    if (all.length === 0) return current;
+    if (unseen) { go({ kind: 'fact', key: unseen.key, fresh: true }); return; }
+    const waiting = pending.current;
+    pending.current = null;
+    if (waiting && waiting.key === current.current) { go({ kind: 'event', ...waiting }); return; }
+    const line = atNow.current;
+    if (all.length === 0 || line.kind === 'event') { if (line.kind !== 'rest') go(REST); return; }
     const index = all.findIndex(fact => fact.key === last.current);
-    if (current.key !== null && index === all.length - 1) return { key: null, fresh: false, node: between.current };
-    return { key: all[(index + 1) % all.length].key, fresh: false };
-  }), []);
-  // Moving on from a fact counts it as read (one cut short by an event comes round again as new).
+    if (line.kind === 'fact' && index === all.length - 1) go(REST);
+    else go({ kind: 'fact', key: all[(index + 1) % all.length].key, fresh: false });
+  }, [go]);
+  // Moving on from a fact counts it as read (one cut short by an urgent event comes round again as new).
   const finish = useCallback(() => {
-    if (at.key !== null) seen.current.add(at.key);
+    const line = atNow.current;
+    if (line.kind === 'fact') seen.current.add(line.key);
     next();
-  }, [at.key, next]);
+  }, [next]);
 
-  const shownKey = useRef(nowKey);
   useEffect(() => {
-    if (shownKey.current === nowKey) return;
-    shownKey.current = nowKey;
-    if (nowKind === 'urgent') { setPaused(false); setAt({ key: null, fresh: true, node: now }); return; }
-    // Paused, or a new answer or note still being read: leave it (new ones queue).
-    if (paused || (at.key !== null && at.fresh)) return;
-    if (nowKind === 'event') setAt({ key: null, fresh: true, node: now });
+    if (current.current === nowKey) return;
+    const before = current.current;
+    current.current = nowKey;
+    const line = atNow.current;
+    // Back to a key already in: the event was withdrawn (the board's hint caption). Nothing old shows again.
+    if (known.current.has(nowKey)) {
+      pending.current = null;
+      if (line.kind === 'event' && line.key === before) next();
+      return;
+    }
+    known.current.add(nowKey);
+    if (nowKind === 'urgent') { pending.current = null; setPaused(false); go({ kind: 'event', key: nowKey, node: now }); return; }
+    // Paused, or a new answer or note still being read: an event waits (latest wins); a fact queues by itself.
+    if (paused || (line.kind === 'fact' && line.fresh)) {
+      if (nowKind === 'event') pending.current = { key: nowKey, node: now };
+      return;
+    }
+    if (nowKind === 'event') go({ kind: 'event', key: nowKey, node: now });
     else next();
-  }, [now, nowKey, nowKind, paused, at.key, at.fresh, next]);
+  }, [now, nowKey, nowKind, paused, go, next]);
+
+  const index = at.kind === 'fact' ? facts.findIndex(fact => fact.key === at.key) : -1;
+  // What shows, and its key: keys the text (fade), names it for the e2e (`data-line`), and drives the overflow measure.
+  const [lineKey, node] = keys ? ['keys', <span key="keys" className="font-medium">{BOARD_KEYS_HINT}</span>]
+    : at.kind === 'event' ? [`event:${at.key}`, at.node]
+    : at.kind === 'fact' && index >= 0 ? [`fact:${at.key}`, facts[index].node]
+    : [`rest:${rest.key}`, rest.node];
+  const restKey = at.kind === 'rest' ? rest.key : null;
 
   // How far the text showing overflows its two lines.
-  useLayoutEffect(() => setScroll(Math.max(0, (text.current?.offsetHeight ?? 0) - (box.current?.clientHeight ?? 0))), [at.key, nowKey, keys]);
+  useLayoutEffect(() => setScroll(Math.max(0, (text.current?.offsetHeight ?? 0) - (box.current?.clientHeight ?? 0))), [lineKey]);
   const scrollMs = scroll * 50;
-  // Held while the board's keys show; after, the line showing gets its full turn again.
+  // Held while paused, while the board's keys show, or while hidden or covered; after, the line showing gets its full
+  // turn again. A rest line whose key changes gets its own turn, reported with the key it was armed for.
   useEffect(() => {
-    if (paused || keys) return;
-    const read = dwellMs(text.current?.textContent ?? '', at.fresh);
-    const timer = window.setTimeout(finish, scroll ? Math.max(read, 1500 + scrollMs + 2500) : read);
+    if (paused || keys || held) return;
+    const read = dwellMs(text.current?.textContent ?? '', at.kind === 'event' || (at.kind === 'fact' && at.fresh));
+    const timer = window.setTimeout(() => {
+      if (restKey !== null) onRead.current?.(restKey);
+      finish();
+    }, scroll ? Math.max(read, 1500 + scrollMs + 2500) : read);
     return () => window.clearTimeout(timer);
-  }, [at, paused, keys, finish, scroll, scrollMs]);
+  }, [at, restKey, paused, keys, held, finish, scroll, scrollMs]);
 
   const onTap = () => {
     if (!paused) { setPaused(true); return; }
@@ -166,20 +227,21 @@ function StatusTicker({ now, nowKey, nowKind, facts, idle, keys = false }: { now
     finish();
   };
 
-  const index = at.key === null ? -1 : facts.findIndex(fact => fact.key === at.key);
   return (
     // The live region announces each event once; this rotating copy is for the eyes, and the button pauses it.
     <button
+      ref={boxRef}
       type="button"
       aria-pressed={paused}
       aria-label="Pause the clue line"
+      data-now={nowKey}
       onClick={onTap}
       // A witness note shows on the notes' purple, like the notes list.
       className={`mx-xs my-xxs hidden h-12 min-w-0 shrink-0 select-none items-center gap-xs rounded-full px-m text-left text-s transition-colors [grid-area:status] roomy:flex md:mx-s md:flex ${index >= 0 && facts[index].note ? 'bg-notes/20 outline outline-1 -outline-offset-1 outline-notes/40 dark:bg-notes/25' : 'bg-neutral-2'}`}
     >
-      <span key={keys ? 'keys' : index < 0 ? `now-${nowKey}` : `fact-${at.key}`} ref={box} aria-hidden="true" className="ev-fade block max-h-[2lh] min-w-0 grow overflow-hidden">
+      <span key={lineKey} ref={box} data-line={lineKey} aria-hidden="true" className="ev-fade block max-h-[2lh] min-w-0 grow overflow-hidden">
         <span ref={text} className={`block ${scroll ? 'ev-scroll' : ''}`} style={scroll ? { '--scroll-y': `-${scroll}px`, '--scroll-ms': `${scrollMs}ms` } as CSSProperties : undefined}>
-          {keys ? <span className="font-medium">{BOARD_KEYS_HINT}</span> : index < 0 ? at.node : facts[index].node}
+          {node}
         </span>
       </span>
       {!keys && (paused || (index >= 0 && facts.length > 1)) && (
@@ -192,18 +254,53 @@ function StatusTicker({ now, nowKey, nowKind, facts, idle, keys = false }: { now
   );
 }
 
+// The grid's corner: the menu and hearts, then each phrase on its own unbroken line ("Animal 1 of 5", the place,
+// "30 moves left"), so the corner stays no taller than a column header and the board keeps its size. Sizes follow
+// the corner's width (@container); short screens may only shrink them to the same step. Narrow phones keep
+// "1 of 5" and "30 moves"; under 5.5rem the menu and hearts share a row and the text wraps under them.
+function TopBar({ onMenu, hearts, inTrail, trailRounds, placeName, movesLeft }: { onMenu: () => void; hearts: [number, number] | null; inTrail: number; trailRounds: number; placeName: string | null; movesLeft: number }) {
+  return (
+    <div className="@container">
+      <div className="flex flex-wrap items-start gap-xxs pb-xxs short:pb-zero">
+        <div className="flex flex-col items-center @max-[5.5rem]:flex-row">
+          <button type="button" onClick={onMenu} aria-label="Menu" className="btn btn-ghost btn-icon shrink-0 @max-[9rem]:p-xs short:p-xs"><Menu className="h-5 w-5" /></button>
+          {hearts && (
+            <span className="flex" role="img" aria-label={`${hearts[0]} of ${hearts[1]} hearts`}>
+              {Array.from({ length: hearts[1] }, (_, i) => <Heart key={i} className={`h-3 w-3 ${i < hearts[0] ? 'fill-error text-error' : 'text-control-edge'}`} aria-hidden="true" />)}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs">
+          <div data-trail><span className="narrow:sr-only">Animal </span>{inTrail} of {trailRounds}</div>
+          {placeName && <div data-place className="truncate narrow:sr-only">{placeName}</div>}
+          <div data-moves><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AnimalGame() {
-  const { session, loadError, seed, rules, recordedRound, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder } = useAnimalSession();
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder } = useAnimalSession();
   const { journal, records, record } = useJournal();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  // The witness intro (item 7), once per page load: due after a stage hint's first full read, done once read itself
+  // or once a witness note lands.
+  const [intro, setIntro] = useState<'wait' | 'due' | 'done'>('wait');
+  const onRestRead = useCallback((key: string) => {
+    if (key === 'witness') setIntro('done');
+    else if (key.startsWith('stage-')) setIntro(before => before === 'wait' ? 'due' : before);
+  }, []);
   const [journalOpen, setJournalOpen] = useState(false);
   const [boardStatus, setBoardStatus] = useState('');
   // The board has keyboard focus: its keys show in the status line (not over the gems, WCAG 1.4.13).
   const [boardFocus, setBoardFocus] = useState(false);
   const [soundOn, setSoundOnState] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
-  const wide = useWide();
+  const wide = useMedia(WIDE);
+  const tickerShown = useMedia(TICKER_SHOWN);
+  const pageHidden = usePageHidden();
   const [hint, setHint] = useState<Hint | null>(null);
   const [boardBusy, setBoardBusy] = useState(false);
   // Cells just scouted, for the grid's one-time gem-color flash (and a pencilled one's sparkle or crossed-out guess).
@@ -214,17 +311,24 @@ export function AnimalGame() {
     const timer = window.setTimeout(() => setReveal(current => (current === reveal ? NO_REVEAL : current)), REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [reveal]);
-  // The field guide's and round end's drawers reach up to the board's top edge (the grid above stays visible).
+  // The field guide's and round end's drawers reach up to the board's top edge, or on a phone with the status line
+  // (above the board) to that line's top, so they keep their height and cover it (the grid above stays visible).
   const board = useRef<HTMLElement>(null);
   const gridBox = useRef<HTMLDivElement>(null);
-  // The board's box: its top for both drawers; the round-end card also keeps to its left and width (desktop: the grid is beside it).
+  const tickerBox = useRef<HTMLButtonElement>(null);
+  // The drawers' box: the top as above; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
   const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0 });
   const drawerUp = sheet?.kind === 'suspect' || Boolean(session?.end);
   useLayoutEffect(() => {
     if (!drawerUp) return;
     const measure = () => {
       const box = board.current?.getBoundingClientRect();
-      setBoardBox(box ? { top: box.top, left: box.left, width: box.width } : { top: 0, left: 0, width: window.innerWidth });
+      if (!box) { setBoardBox({ top: 0, left: 0, width: window.innerWidth }); return; }
+      const line = tickerBox.current;
+      const lineBox = line && line.getClientRects().length > 0 ? line.getBoundingClientRect() : null;
+      // The line's slot starts at its top margin: the drawer covers the whole 56px row the line sits in.
+      const top = line && lineBox && lineBox.bottom <= box.top + 0.5 ? lineBox.top - parseFloat(getComputedStyle(line).marginTop) : box.top;
+      setBoardBox({ top, left: box.left, width: box.width });
     };
     measure();
     // The grid above can change height (round end: the mystery's row rises into the Camera row), moving the board.
@@ -319,6 +423,7 @@ export function AnimalGame() {
     let called = false;
     for (const entry of log.slice(heard.current.logLength)) {
       if (entry.kind === 'found') sfx.solve();
+      if (entry.kind === 'note') setIntro('done');
       if (entry.kind === 'escaped' || (entry.kind === 'named' && !entry.correct)) sfx.wrong();
       if (entry.kind !== 'scouted') continue;
       scouted.push(`${entry.id}:${entry.tag}`);
@@ -353,16 +458,16 @@ export function AnimalGame() {
     return () => { EventBus.off('clue-board-nudge', onNudge); };
   }, [playing, roundNo, say]);
 
-  // The idle hint's yellow box on the board: say what that swap does, and drop the caption when the box goes.
+  // The idle hint's yellow box on the board: say what that swap does, and withdraw the caption when the box goes.
   const hintCaption = useRef(0);
   useEffect(() => {
     const onHint = ({ why }: EventPayloads['clue-board-hint']) => {
       if (why === null) { setHint(h => h && h.id === hintCaption.current ? null : h); return; }
       if (!playing) return;
       hintCaption.current = hintId.current + 1;
-      say(why === 'release' ? 'Stuck? Swap the gems in the yellow box to release an animal you ruled out.'
+      say(<span data-caption>{why === 'release' ? 'Stuck? Swap the gems in the yellow box to release an animal you ruled out.'
         : why === 'scout' ? 'Stuck? Swap the gems in the yellow box to scout a hidden answer.'
-        : 'Stuck? Try swapping the gems in the yellow box.', false);
+        : 'Stuck? Try swapping the gems in the yellow box.'}</span>, false);
     };
     EventBus.on('clue-board-hint', onHint);
     return () => { EventBus.off('clue-board-hint', onHint); };
@@ -422,13 +527,23 @@ export function AnimalGame() {
   const hinting = hint && hint.roundNo === roundNo && hint.seen === visibleLog.length;
   const status: ReactNode = hinting ? hint.text
     : latest && session && round ? <LogText entry={latest} nameOf={nameOf} count={round.suspects.length} pencil={session.pencil} />
-    : round ? `Which of these ${round.suspects.length} was caught on camera? Match gems to find out.`
-    : 'Match gems to fill in what the camera saw.';
+    : ''; // the teaching live region reads the hint instead
   // What the status line takes turns showing: the answers (once their gems land) and witness notes so far.
   const facts = useMemo<Fact[]>(() => round ? round.log.flatMap((entry, key) => (entry.kind === 'answer' && answerShown(entry.tag)) || entry.kind === 'note'
     ? [{ key, node: <LogText entry={entry} nameOf={nameOf} count={round.suspects.length} />, note: entry.kind === 'note' }] : []) : [], [round, answerShown, nameOf]);
   const nowKind: NowKind = hinting ? (hint.own ? 'urgent' : 'event') : latest && ['found', 'escaped', 'out-of-moves', 'named'].includes(latest.kind) ? 'urgent'
     : latest?.kind === 'answer' || latest?.kind === 'note' ? 'fact' : 'event';
+
+  // The status line's rest: the round's teaching stage while it plays, else its end (or loading).
+  const stage = round ? hintStage(round.orders, answerShown) : 'match';
+  // The witness intro comes first while it's due and a witness gem is there to point at (rechecked every render).
+  const introShown = intro === 'due' && playing && session !== null && round !== undefined && round.notes.length === 0
+    && witnessOnBoard(settledBoard, session.roundNo, rules.startWitness);
+  const teaching = !playing ? '' : introShown ? HINT_TEXT.witness : hintText(stage, autoRuleOut);
+  const rest = !session || !round ? { key: 'loading', node: 'Loading animals…' }
+    : round.status !== 'playing' ? { key: 'end', node: status }
+    : introShown ? { key: 'witness', node: <span data-witness-intro><Gem className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {teaching}</span> }
+    : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{teaching}</span> };
 
   const placeName = continent ? CONTINENT_NAMES[continent] : null;
   const picked = session && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
@@ -443,6 +558,10 @@ export function AnimalGame() {
   const onLanded = useCallback(() => setLanded(roundNo ?? 0), [roundNo]);
   const onRowOrder = useCallback((ids: number[]) => setRowOrder({ roundNo: roundNo ?? 0, ids }), [roundNo, setRowOrder]);
   const reviewing = Boolean(end) && !boardBusy && landed === roundNo;
+  // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
+  const notesOpen = !wide && sheet?.kind === 'notes';
+  // The status line is hidden (short screens, a background tab) or covered: nothing on it counts as read.
+  const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || (sheet !== null && sheet.kind !== 'notes') || round?.status === 'out-of-moves' || reviewing;
   const landOn = round && end && !boardBusy && !reviewing ? round.mysteryId : null;
 
   // The Camera cell opens the notes: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
@@ -456,24 +575,9 @@ export function AnimalGame() {
     void newest.offsetWidth; // restart the pulse
     newest.classList.add('ev-pulse');
   };
-  // On narrow phones (corner under 9rem) the stats wrap under the menu.
   const corner = (
-    <div className="@container">
-    <div className="flex flex-wrap items-center gap-xxs pb-xxs">
-      <button type="button" onClick={() => setSheet({ kind: 'menu' })} aria-label="Menu" className="btn btn-ghost btn-icon shrink-0 @max-[9rem]:p-xs"><Menu className="h-5 w-5" /></button>
-      <div className="min-w-0">
-        <div className="flex items-center gap-xxs">
-          {trail && (
-            <span className="flex" role="img" aria-label={`${trail.hearts} of ${rules.hearts} hearts`}>
-              {Array.from({ length: rules.hearts }, (_, i) => <Heart key={i} className={`h-3 w-3 ${i < trail.hearts ? 'fill-error text-error' : 'text-control-edge'}`} aria-hidden="true" />)}
-            </span>
-          )}
-          <span className="font-data text-xs tabular-nums text-neutral-7" role="img" aria-label={`Animal ${inTrail} of ${rules.trailRounds}`}>{inTrail}/{rules.trailRounds}</span>
-        </div>
-        <div className="whitespace-nowrap"><b className="font-data text-m font-heavy tabular-nums">{round?.movesLeft ?? 0}</b> <span className="text-xs text-neutral-7">{round?.movesLeft === 1 ? 'move' : 'moves'}</span></div>
-      </div>
-    </div>
-    </div>
+    <TopBar onMenu={() => setSheet({ kind: 'menu' })} hearts={trail ? [trail.hearts, rules.hearts] : null}
+      inTrail={inTrail} trailRounds={rules.trailRounds} placeName={placeName} movesLeft={round?.movesLeft ?? 0} />
   );
 
   return (
@@ -491,9 +595,13 @@ export function AnimalGame() {
           {/* Where the status line is hidden (short screens), the board's keys show here while it has keyboard focus. */}
           {boardFocus && <p className="m-0 px-xs py-xxs text-s font-medium roomy:hidden md:hidden" aria-hidden="true">{BOARD_KEYS_HINT}</p>}
           <p className="sr-only" aria-live="polite">{session ? status : 'Loading animals…'}</p>
+          {/* The status line's teaching (a stage hint or the witness intro), said once per change wherever the line shows. */}
+          <p className="sr-only" aria-live="polite" data-teach-live>{teaching}</p>
           {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
           <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery) : ''}</p>
         </div>
+
+        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} boxRef={tickerBox} />
 
         <section
           ref={board}
@@ -511,8 +619,6 @@ export function AnimalGame() {
           <p className="sr-only" aria-live="polite">{boardStatus}</p>
         </section>
 
-        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} idle={round ? `Which of these ${round.suspects.length} was caught on camera? Match gems to find out.` : ''} />
-
         {/* Hidden during review: the card then shows the animal's own field notes (with sources); this list is the round's witness notes, one standard sentence per sign. */}
         {wide && round && !reviewing && (
           <section ref={sideNotes} aria-labelledby="side-notes" className="min-h-0 overflow-y-auto overscroll-contain px-m pb-m pt-xs [grid-area:side]">
@@ -525,7 +631,7 @@ export function AnimalGame() {
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
         {session && round && picked && <SuspectSheet key="suspect" animal={picked} species={speciesById.get(picked.id)} round={round} top={boardBox.top} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
-        {!wide && round && sheet?.kind === 'notes' && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
+        {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu
             key="menu"
@@ -545,7 +651,7 @@ export function AnimalGame() {
         {session && pool && mystery && reviewing && (
           <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} box={boardBox} nameOf={nameOf} onNext={() => { nextRound(); board.current?.focus({ preventScroll: true }); }} />
         )}
-        {helpOpen && <AnimalHowToPlay key="help" rules={rules} onClose={closeHelp} />}
+        {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>

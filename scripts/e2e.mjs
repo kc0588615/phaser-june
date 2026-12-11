@@ -15,6 +15,8 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
 
 const BASE = (process.env.E2E_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
@@ -89,9 +91,19 @@ const sortFacts = (facts, view = fact => fact) => [...facts]
   .sort((a, b) => a.out - b.out || view(a).contradicted - view(b).contradicted || view(b).matches - view(a).matches || a.number - b.number)
   .map(fact => fact.id);
 const sameList = (a, b) => a.join() === b.join();
-/** Plan 2026-11-20 S5: the phone sizes the evidence headers must fit, and the column labels Goal 2 changed. */
+/** Plan 2026-11-20 S5: the phone sizes the evidence headers must fit. */
 const HEADER_VIEWPORTS = [[390, 844], [375, 548], [320, 720]];
-const CHANGED_LABELS = ['<100 g', '0.1–2 kg', '>2–30 kg', '>30–300 kg', '>300 kg', 'Over 10 young', 'Over 20 years', 'Mainly day', 'Mainly night', 'Mainly dawn/dusk', 'South\u00adern Africa'];
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** A `src/` module's exports, bundled as run-tests.mjs does (`@` -> src), so checks read the app's own constants, never a
+ * copy; null when the file is missing or doesn't build (a check reading it then fails). */
+const importSrc = async file => {
+  try {
+    const { outputFiles } = await build({ entryPoints: [path.join(ROOT, 'src', file)], bundle: true, write: false, format: 'esm', platform: 'node', target: 'node20', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') } });
+    return await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+  } catch {
+    return null;
+  }
+};
 /** In the page: the evidence headers whose label doesn't fit two lines of its column (clamped, overflowing, or wider than
  * its th). With `labels`, the first header's label text (the text node after its category mark) shows each in turn instead,
  * then goes back. */
@@ -135,6 +147,13 @@ async function main() {
   }
   const [load] = os.loadavg();
   if (load > os.cpus().length) console.log(`WARN load ${load.toFixed(0)} on ${os.cpus().length} cores: expect timeouts. Look for stray Chrome (ps -eo pcpu,args --sort=-pcpu | head)`);
+  // The app's own constants the ux checks read (plan 2026-12-11-cc-ux-polish); a missing one fails the checks that read it.
+  const [questionMatch, regions, animalBoard, placeEmoji] = await Promise.all(['clueGame/questionMatch.ts', 'clueGame/regions.ts', 'clueGame/animalBoard.ts', 'components/globe/placeEmoji.ts'].map(importSrc));
+  const COLUMN_LABEL = questionMatch?.COLUMN_LABEL ?? null;
+  const FIXED_QUESTION_TAGS = questionMatch?.FIXED_QUESTION_TAGS ?? null;
+  const REGIONS = regions?.REGIONS ?? null;
+  const RULES = animalBoard?.ANIMAL_RULES ?? null;
+  const PLACE_EMOJI = placeEmoji?.PLACE_EMOJI ?? null;
   mkdirSync(outDir, { recursive: true });
   const { browser, close } = await startBrowser();
   try {
@@ -294,6 +313,50 @@ async function main() {
         observer.observe(document.querySelector('table[aria-label="Evidence"] tbody'), { childList: true });
         window.__stopWatchingRows = () => { observer.disconnect(); return changes; };
       };
+      // Plan cc-ux-polish S15: each time a progress pill's count changes (a gem landed), 150 and 700 ms later (inside the
+      // old flash's 1 s clear window), the digits' color and every layer under them: the fill where it reaches, the pill past it.
+      // Colors go through a 1x1 canvas, so oklch/color()/color-mix all come back as sRGB bytes; one it can't parse is null.
+      window.__rgba = css => {
+        const ctx = window.__rgbaCtx ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#010203';
+        ctx.fillStyle = css;
+        if (ctx.fillStyle === '#010203' && !/^#010203$/i.test(css)) return null;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+      };
+      window.__contrast = (a, b) => {
+        const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+      };
+      window.__watchPills = () => {
+        const samples = [];
+        const digitsOf = () => [...document.querySelectorAll('[data-progress] > span:last-child')];
+        const counts = new Map(digitsOf().map(digits => [digits.closest('td')?.dataset.tag, digits.textContent]));
+        const read = (digits, ms) => {
+          const pill = digits.closest('[data-progress]');
+          if (!pill?.isConnected || !digits.isConnected) return;
+          const box = digits.getBoundingClientRect();
+          const fill = pill.querySelector(':scope > span[aria-hidden="true"]');
+          const reach = fill ? fill.getBoundingClientRect().right : -Infinity;
+          const text = window.__rgba(getComputedStyle(digits).color);
+          const under = [...(reach > box.left ? [getComputedStyle(fill).backgroundColor] : []), ...(reach < box.right ? [getComputedStyle(pill).backgroundColor] : [])].map(window.__rgba);
+          const ratios = text && under.every(Boolean) ? under.map(layer => Math.round(100 * window.__contrast(text, layer)) / 100) : null;
+          samples.push({ tag: pill.closest('td')?.dataset.tag, text: digits.textContent, ms, color: text, under, ratios, ok: Boolean(text && text[3] === 255 && ratios?.length && ratios.every(r => r >= 4.5)) });
+        };
+        const observer = new MutationObserver(() => {
+          for (const digits of digitsOf()) {
+            const tag = digits.closest('td')?.dataset.tag;
+            if (counts.get(tag) === digits.textContent) continue;
+            counts.set(tag, digits.textContent);
+            for (const ms of [150, 700]) setTimeout(() => read(digits, ms), ms);
+          }
+        });
+        const row = document.querySelector('table[aria-label="Evidence"] tr[data-mystery]');
+        if (row) observer.observe(row, { childList: true, subtree: true, characterData: true });
+        window.__stopWatchingPills = () => { observer.disconnect(); return samples; };
+      };
       // The home globe's spin (window.__globe, dev only): one sample a frame from here until stopped, and the fps.
       window.__watchGlobe = () => {
         const samples = window.__globeSamples = [];
@@ -333,6 +396,11 @@ async function main() {
     const goto = async url => {
       await page('Page.navigate', { url });
       await waitFor(() => document.readyState === 'complete', `${url} to load`);
+    };
+    /** Switches the screen's size (a phone unless `mobile` is false) and waits for the page to take it and lay out. */
+    const setViewport = async (width, height, mobile = true) => {
+      await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
+      await waitFor((w, h) => innerWidth === w && innerHeight === h && new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), `a ${width}x${height} viewport`, 10_000, width, height);
     };
     const screenshot = async name => {
       // The dev build's Next badge isn't the game: hide it for the shot (the site uses these, plan 051 §9).
@@ -472,6 +540,17 @@ async function main() {
     report.place = { key: place.key, name: place.name, animals: place.speciesIds.length };
     const listed = await waitFor(() => document.querySelectorAll('ul button').length, 'the continent list', 30_000).catch(() => 0);
     check('the globe lists the continents', listed === continents.length, `${listed} rows shown, ${continents.length} continents from /api/places`);
+    // ux5: the list says what to do, and each continent row shows a few of its animals as emoji (PLACE_EMOJI, by place key).
+    const globeList = await evaluate(() => {
+      const graphemes = text => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].filter(part => /\S/.test(part.segment)).length;
+      return {
+        heading: document.querySelector('h2')?.textContent.trim() ?? null,
+        rows: [...document.querySelectorAll('ul button')].map(button => ({ name: button.querySelector('span')?.textContent ?? '', emoji: graphemes(button.querySelector('[data-emoji]')?.textContent ?? '') })),
+      };
+    });
+    check('ux5 globe: the continent list\'s heading reads "Pick a continent"', globeList.heading === 'Pick a continent', JSON.stringify(globeList.heading));
+    const emojiRows = globeList.rows.filter(row => PLACE_EMOJI?.[places.find(candidate => candidate.name === row.name)?.key]);
+    check('ux5 globe: each continent row with a PLACE_EMOJI entry shows at least 2 animal emoji', Boolean(PLACE_EMOJI) && emojiRows.length > 0 && emojiRows.every(row => row.emoji >= 2), JSON.stringify({ placeEmoji: Boolean(PLACE_EMOJI), rows: globeList.rows }));
     const listedAt = Date.now();
     await sleep(1500);
     await screenshot('01-globe.png');
@@ -743,6 +822,47 @@ async function main() {
     const loadGap = loadAt === null ? null : Math.round(loadAt - tapAt);
     check('a tap just before the globe loads keeps its idle pause', Boolean(heldLand) && !loadedAtTap && loadGap > 0 && Boolean(loadReturn) && inIdleWindow(loadReturn.gap), JSON.stringify({ landHeld: Boolean(heldLand), loadedAtTap, loadMsAfterTap: loadGap, restMs: loadReturn?.gap, window: IDLE_WINDOW }));
 
+    // ux5: the globe starts bigger where there's room (fitZoom), never below today's 1.1; "Surprise me" is in view on a
+    // small phone; a continent picked from the list still plays, and the game's top bar names it.
+    const zooms = [];
+    let surprise = null;
+    for (const [width, height, mobile] of [[360, 640, true], [390, 844, true], [1280, 800, false]]) {
+      await setViewport(width, height, mobile);
+      await goto(`${BASE}/`);
+      const ready = await waitFor(() => Boolean(window.__globe) && document.querySelectorAll('ul button').length > 0, 'the globe', 30_000).catch(() => false);
+      await sleep(500);
+      zooms.push({ viewport: `${width}x${height}`, zoom: ready ? await evaluate(() => window.__globe.getZoom()) : null });
+      if (width === 360) {
+        surprise = await evaluate(() => {
+          const link = [...document.querySelectorAll('a[href$="/explore/"]')].find(a => (a.getAttribute('aria-label') ?? a.textContent).trim().startsWith('Surprise me'));
+          if (!link) return null;
+          const r = link.getBoundingClientRect();
+          return { name: link.getAttribute('aria-label') ?? link.textContent.trim(), inView: r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth };
+        });
+      }
+    }
+    const [smallZoom, ...bigZooms] = zooms.map(entry => entry.zoom);
+    check('ux5 globe: the globe starts at zoom 1.1 or more at 360x640, and above 1.2 at 390x844 and 1280x800', smallZoom >= 1.1 && bigZooms.every(zoom => zoom > 1.2), JSON.stringify(zooms));
+    check('ux5 globe: at 360x640 a "Surprise me" link to /explore/ is in view', Boolean(surprise?.inView), JSON.stringify(surprise));
+    await setViewport(390, 844);
+    await goto(`${BASE}/`);
+    await waitFor(() => document.querySelectorAll('ul button').length > 0, 'the continent list', 30_000).catch(() => null);
+    const pickAndPlay = await evaluate(async name => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const until = async (ok, ms) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await wait(100); return ok(); };
+      const row = [...document.querySelectorAll('ul button')].find(button => button.querySelector('span')?.textContent === name);
+      row?.click();
+      const play = () => [...document.querySelectorAll('button')].find(button => button.textContent.trim().startsWith('Play') && button.getClientRects().length > 0);
+      const shown = await until(() => Boolean(play()), 15_000);
+      play()?.click();
+      return { row: Boolean(row), play: shown };
+    }, place.name).catch(error => ({ error: error.message }));
+    const globePlayed = await waitFor(() => location.pathname.startsWith('/explore') && window.__cc?.state?.().ready, 'the board from the globe', 60_000).catch(() => false);
+    await waitFor(() => document.querySelector('[data-place]'), 'the top bar\'s place', 5000).catch(() => null);
+    const playedAt = await evaluate(() => ({ search: location.search, place: document.querySelector('[data-place]')?.textContent.trim() ?? null }));
+    check('ux5 globe: a continent picked from the list plays: the board is ready, the address names the place and the top bar shows its name', Boolean(globePlayed) && playedAt.search.includes('place=') && playedAt.place === place.name, JSON.stringify({ ...pickAndPlay, ready: Boolean(globePlayed), ...playedAt, want: place.name }));
+    await evaluate(() => sessionStorage.removeItem('cc:explore:game'));
+
     // 2. The animal board for that continent (plan 044).
     // A ?seed= game is never saved, so each load deals the same round 1 afresh (localStorage carries over).
     const loadBoard = async () => {
@@ -808,6 +928,52 @@ async function main() {
     await loadBoard();
     const storedOn = await autoSwitch(false); // left off: round 1's grid checks below run as before
     check(`a stored 'on' starts on after a reload`, storedOn.storedBefore === 'on' && storedOn.before === 'true', JSON.stringify(storedOn));
+    // ux1: How to play is three steps with "Let's play" in view and the rest in a closed "More tips", which keeps every rule.
+    // Step 3 says how to rule out by hand, and with Auto rule-out on also that it's done for you.
+    const howTo = () => evaluate(async () => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      document.querySelector('button[aria-label="Menu"]')?.click();
+      await wait(250);
+      [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent.trim() === 'How to play')?.click();
+      await wait(700);
+      const sheet = document.querySelector('[aria-labelledby="animal-how-title"]');
+      if (!sheet) return null;
+      const play = [...sheet.querySelectorAll('button')].find(button => button.textContent.trim() === 'Let\'s play');
+      const body = sheet.querySelector('[data-how-body]');
+      const r = play?.getBoundingClientRect();
+      const result = {
+        steps: sheet.querySelectorAll('ol[data-how-steps] > li').length,
+        playInView: Boolean(r) && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight,
+        bodyScrolls: body ? body.scrollHeight > body.clientHeight : null,
+        tipsOpen: sheet.querySelector('details[data-more-tips]')?.open ?? null,
+        step3: sheet.querySelectorAll('ol[data-how-steps] > li')[2]?.textContent ?? null,
+        text: sheet.textContent.replace(/\u2019/g, '\''),
+      };
+      play?.click();
+      await wait(400);
+      return result;
+    }).catch(() => null);
+    const howToChecks = (viewport, auto, seen) => {
+      check(`ux1 how-to: at ${viewport}, 3 steps, "Let's play" in view without scrolling and More tips closed`, seen?.steps === 3 && seen.playInView && seen.bodyScrolls === false && seen.tipsOpen === false, JSON.stringify({ ...seen, text: undefined, step3: undefined }));
+      const step3 = seen?.step3 ?? '';
+      check(`ux1 how-to: at ${viewport} with Auto rule-out ${auto ? 'on' : 'off'}, step 3 says to drag its photo${auto ? ' and that the rest are ruled out for you' : ''}`, /drag its photo/i.test(step3) && /ruled out for you/i.test(step3) === auto, step3);
+    };
+    const offHowTo = await howTo();
+    howToChecks('390x844', false, offHowTo);
+    const tipWords = ['scout', 'pencil', 'highlight', 'field guide', 'Auto rule-out', 'wander', 'line gem', 'It\'s this one', 'Sharp eye', 'witness',
+      ...(RULES ? [`${RULES.moves} moves`, `${RULES.trailRounds} rounds`, `${RULES.hearts} hearts`] : [])];
+    const missingTips = tipWords.filter(word => !offHowTo?.text.toLowerCase().includes(word.toLowerCase()));
+    check('ux1 how-to: the sheet (with More tips) keeps every rule: scouting, pencil, highlight, field guide, Auto rule-out, wandering, line gem, naming, Sharp eye, witness gems, moves, rounds and hearts', Boolean(RULES) && Boolean(offHowTo) && missingTips.length === 0, JSON.stringify({ rules: Boolean(RULES), missing: missingTips }));
+    await autoSwitch(true);
+    await setViewport(1280, 800, false);
+    howToChecks('1280x800', true, await howTo());
+    // S13 playtest: on a short phone the sheet must still fit the screen, its body scrolling, so "Let's play" stays in view.
+    await setViewport(360, 640);
+    const shortHowTo = await howTo();
+    check('ux1 how-to: at 360x640 the sheet fits the screen, "Let\'s play" in view (its body scrolls instead) and More tips closed', Boolean(shortHowTo?.playInView) && shortHowTo.tipsOpen === false, JSON.stringify({ ...shortHowTo, text: undefined, step3: undefined }));
+    await autoSwitch(false);
+    await setViewport(390, 844);
+    await loadBoard();
     // The evidence grid and the board fit a small phone (iPhone SE in Safari is 375x548): the board keeps at least 210 px.
     const fit = await evaluate(() => {
       const grid = document.querySelector('table[aria-label="Evidence"]')?.getBoundingClientRect();
@@ -854,13 +1020,507 @@ async function main() {
     }
     await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await sleep(800);
-    report.layout = { phone: fit, small, narrow, sizes };
+    // ux7: on phones the status line sits between the grid and the board, and the board keeps its baseline height
+    // (390 at 390x844, 299 at 360x640); the field guide hangs from the status line's top, so it keeps 464 / 355.
+    const phoneOrder = {};
+    for (const [width, height, boardHeight, guideHeight] of [[390, 844, 390, 464], [360, 640, 299, 355]]) {
+      await setViewport(width, height);
+      await sleep(800);
+      const seen = await evaluate(async () => {
+        const rect = el => { const r = el?.getBoundingClientRect(); return r && el.getClientRects().length > 0 ? { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, height: Math.round(r.height * 10) / 10 } : null; };
+        const line = document.querySelector('button[aria-label="Pause the clue line"]');
+        // The line's 56px slot starts at its top margin (48px button + 4px above and below).
+        const ticker = rect(line) && { ...rect(line), slotTop: Math.round((line.getBoundingClientRect().top - parseFloat(getComputedStyle(line).marginTop)) * 10) / 10 };
+        const board = rect(document.querySelector('section[aria-label="Game board"]'));
+        const id = document.querySelector('table[aria-label="Evidence"] tr[data-suspect]')?.dataset.suspect;
+        let guide = null;
+        if (id) {
+          await window.__holdPill(id);
+          const drawer = () => document.querySelector('[role=dialog] > .rounded-t-m');
+          // The drawer slides up: wait until its top holds still for a few frames.
+          let last = null;
+          for (let still = 0, i = 0; still < 3 && i < 60; i++) {
+            await new Promise(res => requestAnimationFrame(res));
+            const top = drawer()?.getBoundingClientRect().top ?? null;
+            still = top !== null && top === last ? still + 1 : 0;
+            last = top;
+          }
+          guide = rect(drawer());
+          [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
+          await window.__until(() => !document.querySelector('[role=dialog]'), 3000);
+        }
+        return { ticker, board, guide, closed: !document.querySelector('[role=dialog]') };
+      }).catch(error => ({ error: String(error) }));
+      phoneOrder[`${width}x${height}`] = seen;
+      check(`ux7 order: at ${width}x${height} the board keeps its height (${boardHeight} px)`, seen.board && Math.abs(seen.board.height - boardHeight) <= 0.5, JSON.stringify(seen));
+      if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.board && seen.ticker.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
+      check(`ux7 order: at ${width}x${height} the field guide starts at the status line's top and keeps its height (${guideHeight} px)`, Boolean(seen.ticker && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.ticker.slotTop) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
+    }
+    // ux6: the top bar says what its numbers are ("Animal 1 of 5", the place, "N moves left"), each phrase on one line in
+    // the grid's corner, and the corner no taller than a column header (so the board and the gem floors don't move).
+    // Narrow phones (under 352) keep "1 of 5" and "N moves"; at 320 the corner may grow to 80 px.
+    const topBar = () => evaluate(() => {
+      // The text a reader sees: text nodes outside anything hidden or sr-only (a 1px absolute box), spaces collapsed.
+      const hidden = (node, root) => {
+        for (let el = node.parentElement; el && el !== root.parentElement; el = el.parentElement) {
+          const style = getComputedStyle(el), r = el.getBoundingClientRect();
+          if (style.display === 'none' || style.visibility === 'hidden' || (style.position === 'absolute' && r.width <= 1 && r.height <= 1)) return true;
+        }
+        return false;
+      };
+      const seen = el => {
+        if (!el) return null;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let text = '';
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!hidden(node, el)) text += node.nodeValue;
+        const lineHeight = Math.max(...[el, ...el.querySelectorAll('*')].map(child => { const style = getComputedStyle(child); return style.lineHeight === 'normal' ? 1.2 * parseFloat(style.fontSize) : parseFloat(style.lineHeight); }));
+        const r = el.getBoundingClientRect();
+        return { text: text.replace(/\s+/g, ' ').trim(), height: Math.round(r.height * 10) / 10, lineHeight, oneLine: r.height < 1.5 * lineHeight, fits: el.scrollWidth <= el.clientWidth, right: r.right };
+      };
+      const corner = document.querySelector('button[aria-label="Menu"]')?.closest('td');
+      const th = [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag] > button')].map(button => button.getBoundingClientRect().height);
+      const box = corner?.getBoundingClientRect();
+      const parts = Object.fromEntries(['trail', 'place', 'moves'].map(key => [key, seen(corner?.querySelector(`[data-${key}]`))]));
+      for (const part of Object.values(parts)) if (part) part.inCorner = Boolean(box) && part.right <= box.right + 0.5;
+      return { ...parts, corner: corner?.firstElementChild ? Math.round(corner.firstElementChild.getBoundingClientRect().height * 10) / 10 : null, th: th.length ? Math.round(Math.max(...th) * 10) / 10 : null };
+    }).catch(error => ({ error: String(error) }));
+    const trailRounds = RULES?.trailRounds ?? 5;
+    const bars = {};
+    for (const [width, height, kind] of [[390, 844, 'full'], [360, 800, 'full'], [360, 640, 'full'], [352, 720, 'full'], [352, 800, 'full'], [340, 720, 'narrow'], [351, 720, 'narrow'], [320, 720, 'tiny']]) {
+      await setViewport(width, height);
+      await sleep(800);
+      const bar = await topBar();
+      bars[`${width}x${height}`] = bar;
+      const line = part => Boolean(part?.oneLine && part.fits && part.inCorner);
+      if (kind === 'full') {
+        check(`ux6 top bar: at ${width}x${height} it reads "Animal 1 of ${trailRounds}", "${place.name}" and "N moves left", each on one line in the corner`,
+          bar.trail?.text === `Animal 1 of ${trailRounds}` && bar.place?.text === place.name && /^\d+ moves? left$/.test(bar.moves?.text ?? '') && line(bar.trail) && line(bar.place) && line(bar.moves), JSON.stringify(bar));
+      } else {
+        check(`ux6 top bar: at ${width}x${height} it shows "1 of ${trailRounds}" and "N moves"${kind === 'narrow' ? ', each on one line' : ''}`,
+          bar.trail?.text === `1 of ${trailRounds}` && /^\d+ moves?$/.test(bar.moves?.text ?? '') && (kind !== 'narrow' || (line(bar.trail) && line(bar.moves))), JSON.stringify(bar));
+      }
+      check(`ux6 top bar: at ${width}x${height} the corner is ${kind === 'tiny' ? 'at most 80 px tall' : 'no taller than a column header'}`, bar.corner !== null && (kind === 'tiny' ? bar.corner <= 80 : bar.th !== null && bar.corner <= bar.th + 0.5), JSON.stringify({ corner: bar.corner, th: bar.th }));
+    }
+    // ux4: on wide screens (lg, the 460px sidebar) the photos grow to about 48 px, every animal's name still fits two
+    // lines beside one, and so does every column label.
+    await setViewport(1280, 800, false);
+    await sleep(800);
+    const wide = await evaluate(names => {
+      const handles = [...document.querySelectorAll('table[aria-label="Evidence"] [data-handle]')].map(handle => Math.round(handle.getBoundingClientRect().width * 10) / 10);
+      const name = document.querySelector('table[aria-label="Evidence"] tr[data-suspect] [data-name]');
+      const label = name?.firstElementChild;
+      const misfits = [];
+      if (label) {
+        const original = label.textContent;
+        try {
+          for (const text of names) {
+            label.textContent = text;
+            if (name.scrollHeight > name.clientHeight || name.scrollWidth > name.clientWidth) misfits.push({ text, scrollHeight: name.scrollHeight, clientHeight: name.clientHeight });
+          }
+        } finally {
+          label.textContent = original;
+        }
+      }
+      return { handles, names: label ? names.length : 0, misfits };
+    }, [...names.values()]).catch(error => ({ error: String(error), handles: [], misfits: [] }));
+    const wideHeaders = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
+    // ux4 short: the lg rows shrink with the window's height, so the witness-notes sidebar keeps room for its heading and
+    // a whole first note (1280x600). Too short for that even at the 34 px floor (1024x400), the notes are a drawer again,
+    // opened from the Camera cell. Every header fits either way.
+    const shortWide = {};
+    for (const [width, height] of [[1280, 600], [1024, 400]]) {
+      await setViewport(width, height, false);
+      await sleep(800);
+      const seen = await evaluate(async () => {
+        const side = document.querySelector('section[aria-labelledby="side-notes"]');
+        let fits = null;
+        if (side) {
+          side.scrollTop = 0;
+          const first = side.querySelector('ol > li, p');
+          fits = Boolean(first) && first.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom - parseFloat(getComputedStyle(side).paddingBottom) + 0.5;
+        }
+        let drawer = null;
+        if (!side) {
+          document.querySelector('button[data-flight-target="notes"]')?.click();
+          await window.__until(() => document.querySelector('[role=dialog]'), 3000).catch(() => null);
+          drawer = Boolean([...document.querySelectorAll('[role=dialog]')].some(dialog => /witness notes/i.test(dialog.textContent)));
+          [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
+          await window.__until(() => !document.querySelector('[role=dialog]'), 3000).catch(() => null);
+        }
+        return { side: side ? Math.round(side.getBoundingClientRect().height) : null, fits, drawer, row: getComputedStyle(document.documentElement).getPropertyValue('--ev-row').trim() };
+      }).catch(error => ({ error: String(error) }));
+      seen.headers = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
+      shortWide[`${width}x${height}`] = seen;
+      const notes = width === 1280 ? 'the witness-notes sidebar shows its heading and a whole first note' : 'the Camera cell opens the witness notes in a drawer';
+      check(`ux4 short: at ${width}x${height} ${notes}, and every column header fits two lines`,
+        (width === 1280 ? seen.fits === true : seen.side === null && seen.drawer === true) && seen.headers.length === 0, JSON.stringify(seen));
+    }
+    await setViewport(390, 844);
+    await sleep(800);
+    check('ux4 wide: at 1280x800 every animal photo in the grid is at least 44 px wide', wide.handles.length === 5 && wide.handles.every(width => width >= 44), JSON.stringify(wide.handles));
+    check('ux4 wide: at 1280x800 every pool animal\'s name fits two lines beside its photo', wide.names === names.size && wide.misfits.length === 0, JSON.stringify({ names: wide.names, misfits: wide.misfits, error: wide.error }));
+    check('ux4 wide: at 1280x800 every column header fits two lines', wideHeaders.length === 0, JSON.stringify(wideHeaders));
+    // ux3: each unanswered On camera count is a pill with words for screen readers ("3 of 20 gems") over its visible "3/20".
+    const pills = await evaluate(() => [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-mystery] td[data-tag]')].filter(td => !td.dataset.answer)
+      .map(td => ({ tag: td.dataset.tag, have: td.dataset.have, label: td.querySelector('[data-progress]')?.getAttribute('aria-label') ?? null, text: td.textContent.trim() })))
+      .catch(error => [{ error: String(error) }]);
+    const orderSize = RULES?.orderSize ?? 20;
+    check(`ux3 pill: at 390x844 each unanswered On camera count says "N of ${orderSize} gems" and shows "N/${orderSize}"`, pills.length > 0 && pills.every(pill => pill.label === `${pill.have} of ${orderSize} gems` && pill.text.startsWith(`${pill.have}/${orderSize}`)), JSON.stringify(pills));
+    report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, pills, shortWide };
+
+    // ux2 / ux7 witness: the status line teaches as the round goes (match -> scout -> compare), holds its teaching while
+    // covered or hidden, shows the witness intro once after the match hint's first read, and keeps its ticker promises
+    // (a)-(e). A fresh profile (how-to unseen, Auto rule-out on, the default), seed-7 round 1. Fails soft: every check below
+    // is recorded once, pass or fail, and the page is handed back at 390x844, Auto rule-out off, round 1 fresh.
+    const hints = { steps: {}, error: null, log: [], marks: [] };
+    {
+      const TICKER = 'button[aria-label="Pause the clue line"]';
+      // One sample every 200 ms into window.__tickerLog; window.__tickerMark(what) notes the test's own steps.
+      const startRecorder = () => evaluate(TICKER => {
+        window.__tickerLog = [];
+        window.__tickerMarks = [];
+        window.__tickerMark = what => window.__tickerMarks.push({ t: Date.now(), what });
+        const shows = el => Boolean(el && el.getClientRects().length > 0);
+        const text = el => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        window.__tickerTimer = setInterval(() => {
+          const ticker = document.querySelector(TICKER);
+          const stage = ticker?.querySelector('[data-hint-stage]');
+          const intro = ticker?.querySelector('[data-witness-intro]');
+          let state = null;
+          try { state = window.__cc?.state(); } catch { /* the scene isn't up */ }
+          window.__tickerLog.push({
+            t: Date.now(), visible: shows(ticker), paused: ticker?.getAttribute('aria-pressed') === 'true', dialog: Boolean(document.querySelector('[role=dialog]')),
+            line: ticker?.querySelector('[data-line]')?.dataset.line ?? null, now: ticker?.dataset.now ?? null,
+            caption: shows(ticker?.querySelector('[data-caption]')),
+            stage: shows(stage) ? stage.dataset.hintStage : null, stageText: shows(stage) ? text(stage) : null,
+            intro: shows(intro), introText: shows(intro) ? text(intro) : null,
+            live: document.querySelector('[data-teach-live]') ? text(document.querySelector('[data-teach-live]')) : null,
+            hint: Boolean(state?.hint), movesUsed: state?.movesUsed ?? null,
+          });
+        }, 200);
+      }, TICKER);
+      const mark = what => evaluate(what => window.__tickerMark?.(what), what).catch(() => null);
+      const samples = () => evaluate(() => window.__tickerLog ?? []).catch(() => []);
+      /** Waits up to `ms` for a sample after `since` that passes `ok` (a node-side predicate); returns it or null. */
+      const sampleWhere = async (ok, ms, since = Date.now()) => {
+        for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) {
+          const hit = (await samples()).find(sample => sample.t >= since && ok(sample));
+          if (hit) return hit;
+        }
+        return null;
+      };
+      const RE = { match: /match gems/i, scout: /next to an animal's photo/i, compare: /compare each column/i, auto: /ruled out for you/i, drag: /drag its photo right/i, witness: /glowing purple gem/i };
+      let initScript = null;
+      try {
+        // 1. Held while covered: a first visit opens the how-to; it stays open 8 s, then "Let's play".
+        ({ identifier: initScript } = await page('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.removeItem('critter-connect:animal-board-how-to:v5'); localStorage.removeItem('critter-connect:auto-rule-out:v1'); } catch {}" }));
+        await setViewport(390, 844);
+        await loadBoard();
+        await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScript });
+        initScript = null;
+        await startRecorder();
+        hints.steps.howToOpen = await evaluate(() => Boolean([...document.querySelectorAll('[role=dialog] button')].find(b => /let's play/i.test(b.textContent))));
+        await sleep(8000);
+        hints.steps.letsPlay = await evaluate(() => { const play = [...document.querySelectorAll('[role=dialog] button')].find(b => /let's play/i.test(b.textContent)); play?.click(); return Boolean(play); });
+        await sleep(300);
+        // 2. Held while hidden: below `roomy` the status line isn't drawn.
+        await setViewport(375, 548);
+        await mark('hidden');
+        await sleep(7000);
+        // 3. Match, then the witness intro (only after the match hint's first full read).
+        await setViewport(390, 844);
+        const shownAt = Date.now();
+        await mark('shown');
+        // (The board's idle caption may come first: it is an event, and the line shows the newest when it uncovers.)
+        hints.steps.matchFirst = await sampleWhere(sample => sample.stage === 'match' || sample.intro, 15_000, shownAt);
+        hints.steps.intro = await sampleWhere(sample => sample.intro, 20_000, shownAt);
+        // 3b. Held while the tab is hidden: the intro stays up past its 6 s dwell, then gets a full turn once the tab shows.
+        if (hints.steps.intro) {
+          const tabHidden = hidden => evaluate(hidden => {
+            if (hidden) {
+              Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+              Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+            } else {
+              delete document.hidden;
+              delete document.visibilityState;
+            }
+            document.dispatchEvent(new Event('visibilitychange'));
+          }, hidden);
+          await tabHidden(true);
+          await mark('tab-hidden');
+          await sleep(9000);
+          await tabHidden(false);
+          await mark('tab-shown');
+        }
+        hints.steps.afterIntro = hints.steps.intro ? await sampleWhere(sample => sample.stage && !sample.intro, 20_000, hints.steps.intro.t) : null;
+        // 4. Scout: fill a question X until its answer stamps, without showing any animal's answer to any question. Only a
+        // move's own clear scouts (`nearColorsBy` says exactly what), and only next to an animal still in (animalBoard
+        // `scouted`). On a 7x7 board five cards touch nearly every cell, so three of the four the camera didn't catch are
+        // ruled out first (all four would end the round as found once they're released): two cards are left to avoid.
+        hints.steps.steer = await evaluate(async () => {
+          const cc = window.__cc;
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const start = cc.clue();
+          const kept = start.suspects.find(id => id !== start.mysteryId);
+          const ruledOut = start.suspects.filter(id => id !== start.mysteryId && id !== kept);
+          for (const id of ruledOut) { window.__keyMark(id, true); await wait(300); }
+          await cc.waitIdle();
+          const gems = start.orders.map(order => order.gem);
+          const live = id => { const clue = cc.clue(); return !clue.marked.includes(id) && !clue.released.includes(id); };
+          // No question's gem next to a card still in, in the move's own clear.
+          const quiet = move => !cc.nearColorsBy(move).some(([id, colors]) => live(id) && colors.some(gem => gems.includes(gem)));
+          const played = [];
+          for (let i = 0; i < 25 && !cc.clue().orders.some(order => order.answer !== null); i++) {
+            const have = Object.fromEntries(cc.clue().orders.map(order => [order.gem, order.have]));
+            // Prefer clearing the question nearest full, then the biggest clear.
+            const value = move => Math.max(-1, ...move.colors.map(gem => have[gem] ?? -1)) * 10 + move.largest;
+            const move = cc.validMoves().filter(quiet).sort((x, y) => value(y) - value(x))[0];
+            if (!move) break;
+            const result = await cc.drag(move, { input: 'touch', timeoutMs: 30_000 });
+            played.push({ from: move.from, to: move.to, colors: move.colors, counted: result.counted });
+          }
+          await window.__gridRest();
+          const clue = cc.clue();
+          const order = clue.orders.find(other => other.answer !== null);
+          return {
+            tag: order?.tag ?? null, gem: order?.gem ?? null, mysteryId: clue.mysteryId, kept, ruledOut: ruledOut.filter(id => clue.marked.includes(id)).length,
+            moves: played.length, played, stamped: Boolean(order), scouted: Boolean(order?.seen.some(Boolean)),
+            // The compare stage's own condition: some answered question already has an answer shown beside a photo.
+            compareAlready: clue.orders.some(other => other.answer !== null && other.seen.some(Boolean)), status: clue.status,
+          };
+        }).catch(error => ({ error: String(error) }));
+        const steerDone = Date.now();
+        await mark('steered');
+        // 4b. A queued event (invariant (b)): the stamp (and any fact before it not yet read) is a fresh fact on the line.
+        // Hidden 2.5 s (375x548 is no input, so the board's idle hint still comes 8 s after the move), the line then gives
+        // the fact its full turn again (≥ 6 s), so that hint's caption comes in during it and waits for the fresh facts.
+        if (hints.steps.steer?.stamped) {
+          const lineNow = () => evaluate(TICKER => document.querySelector(TICKER)?.querySelector('[data-line]')?.dataset.line ?? null, TICKER).catch(() => null);
+          await setViewport(375, 548);
+          await mark('fact-hidden');
+          const atHide = await lineNow();
+          await sleep(Math.max(0, steerDone + 2500 - Date.now()));
+          await setViewport(390, 844);
+          await mark('fact-shown');
+          hints.steps.queue = { atHide, atShow: await lineNow(), hiddenMs: Date.now() - steerDone };
+        }
+        const steeredAt = Date.now();
+        // (After 4b the line still owes the unseen facts and the queued caption their turns.)
+        hints.steps.scout = await sampleWhere(sample => sample.stage === 'scout', 30_000, steeredAt);
+        // 5. Compare: scout X next to a card still in whose X answer matches the camera's (the camera animal's always does),
+        // so Auto rule-out leaves the kept look-alike in. Failing that, clear next to those cards to bring new gems in.
+        hints.steps.scoutX = await evaluate(async ({ tag }) => {
+          const cc = window.__cc;
+          const played = [];
+          for (let i = 0; i < 15; i++) {
+            const clue = cc.clue();
+            const order = clue.orders.find(other => other.tag === tag);
+            if (!order || order.seen.some(Boolean) || clue.status !== 'playing') break;
+            const live = id => !clue.marked.includes(id) && !clue.released.includes(id);
+            const agrees = id => order.row[clue.suspects.indexOf(id)] === (order.answer === 'yes');
+            const targets = clue.suspects.filter(id => live(id) && agrees(id));
+            const near = move => cc.nearColorsBy(move);
+            const moves = cc.validMoves().filter(move => !near(move).some(([id, colors]) => live(id) && !agrees(id) && colors.includes(order.gem)));
+            const move = moves.find(candidate => near(candidate).some(([id, colors]) => targets.includes(id) && colors.includes(order.gem)))
+              ?? moves.find(candidate => near(candidate).some(([id]) => targets.includes(id))) ?? moves[0];
+            if (!move) break;
+            await cc.drag(move, { input: 'touch', timeoutMs: 30_000 });
+            played.push({ from: move.from, to: move.to });
+          }
+          await window.__gridRest();
+          const clue = cc.clue();
+          const order = clue.orders.find(other => other.tag === tag);
+          return { moves: played.length, scouted: Boolean(order?.seen.some(Boolean)), status: clue.status };
+        }, hints.steps.steer ?? {}).catch(error => ({ error: String(error) }));
+        await mark('scouted');
+        hints.steps.compareOn = await sampleWhere(sample => sample.stage === 'compare' && RE.auto.test(sample.stageText ?? ''), 20_000);
+        // 6. Pause: a tap holds the line for 9 s (the board's idle hint comes meanwhile; its caption waits). A tap on the board
+        // then hides that hint, which withdraws the waiting caption; a second tap on the line moves it on, with no caption.
+        // A gem tapped twice (pick, drop) is board input: the idle hint's 8 s start again, so it comes during the pause.
+        await evaluate(async () => { const move = window.__cc.validMoves()[0]; if (move) { await window.__cc.tap(move.from, { input: 'touch' }); await window.__cc.tap(move.from, { input: 'touch' }); } }).catch(() => null);
+        const pauseAt = Date.now();
+        await evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+        await mark('pause');
+        await sleep(9000);
+        const tapAt = Date.now();
+        const boardHint = await evaluate(async () => {
+          const shown = window.__cc.state().hint;
+          if (shown) { await window.__cc.tap(shown.from, { input: 'touch' }); await window.__cc.tap(shown.from, { input: 'touch' }); }
+          return shown;
+        }).catch(() => null);
+        const resumeAt = Date.now();
+        await evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+        await mark('resume');
+        await sleep(3000);
+        const paused = (await samples()).filter(sample => sample.t >= pauseAt + 400 && sample.t < tapAt);
+        const resumed = (await samples()).filter(sample => sample.t >= resumeAt + 400);
+        hints.steps.pause = {
+          lines: [...new Set(paused.map(sample => sample.line))], samples: paused.length, hintWhilePaused: paused.some(sample => sample.hint), boardHint,
+          after: [...new Set(resumed.map(sample => sample.line))], captionAfter: resumed.some(sample => sample.caption),
+        };
+        // 7. Auto rule-out off (what the round loop expects): the compare hint says to drag the photo instead.
+        await mark('auto-off');
+        hints.steps.autoOff = await autoSwitch(false);
+        hints.steps.compareOff = await sampleWhere(sample => sample.stage === 'compare' && RE.drag.test(sample.stageText ?? ''), 20_000);
+        // 8. Notes past lg: the notes drawer opened at 900 px wide, then the window grows to 1280, where the notes sit beside
+        // the board and the drawer isn't drawn. Nothing covers the line, so it runs on (facts are in by now).
+        await setViewport(900, 844, false);
+        await sleep(600);
+        hints.steps.notesOpened = await evaluate(async () => {
+          document.querySelector('button[data-flight-target="notes"]')?.click();
+          return window.__until(() => [...document.querySelectorAll('[role=dialog]')].some(dialog => /witness notes/i.test(dialog.textContent)), 3000);
+        }).catch(() => false);
+        await sleep(1000);
+        await setViewport(1280, 844, false);
+        await mark('notes-wide');
+        await sleep(18_000);
+      } catch (error) {
+        hints.error = String(error?.stack ?? error).slice(0, 600);
+      }
+      hints.log = await samples();
+      hints.marks = await evaluate(() => window.__tickerMarks ?? []).catch(() => []);
+      await evaluate(() => clearInterval(window.__tickerTimer)).catch(() => null);
+      if (initScript) await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScript }).catch(() => null);
+      const suspectNames = await evaluate(() => window.__cc?.clue()?.suspects ?? []).then(ids => ids.map(id => names.get(id)).filter(Boolean)).catch(() => []);
+      // Hand the page back: Auto rule-out off, 390x844, round 1 fresh.
+      try {
+        if (!hints.steps.autoOff) await autoSwitch(false);
+        await setViewport(390, 844);
+        await loadBoard();
+      } catch (error) {
+        hints.error ??= `hand back: ${String(error).slice(0, 300)}`;
+      }
+
+      const { log, marks, steps } = hints;
+      const markAt = what => marks.find(entry => entry.what === what)?.t ?? null;
+      const shownAt = markAt('shown');
+      const hiddenAt = markAt('hidden');
+      const hiddenSamples = log.filter(sample => hiddenAt && shownAt && sample.t >= hiddenAt + 400 && sample.t < shownAt);
+      check('ux2 hints: held while the how-to covers it or the status line is hidden (375x548, 7 s: no hint drawn), then the match hint shows at 390x844',
+        Boolean(steps.howToOpen && steps.letsPlay) && hiddenSamples.length >= 20 && hiddenSamples.every(sample => !sample.stage) && steps.matchFirst?.stage === 'match' && !steps.matchFirst.intro,
+        JSON.stringify({ howToOpen: steps.howToOpen, letsPlay: steps.letsPlay, hidden: hiddenSamples.length, drawn: hiddenSamples.filter(sample => sample.stage).length, first: steps.matchFirst, error: hints.error }));
+      check('ux2 hints: no question answered: the match hint points to matching gems into the On camera row',
+        Boolean(steps.matchFirst?.stage === 'match' && RE.match.test(steps.matchFirst.stageText ?? '')), JSON.stringify(steps.matchFirst));
+      check('ux2 hints: a question answered, none of its answers shown: the scout hint points to matching next to an animal\'s photo',
+        Boolean(steps.scout && RE.scout.test(steps.scout.stageText ?? '')), JSON.stringify({ steer: steps.steer, scout: steps.scout }));
+      check('ux2 hints: an answer shown beside a photo, Auto rule-out on: the compare hint says the rest are ruled out for you',
+        Boolean(steps.compareOn && RE.compare.test(steps.compareOn.stageText ?? '')), JSON.stringify({ scoutX: steps.scoutX, compare: steps.compareOn }));
+      check('ux2 hints: with Auto rule-out off the compare hint says to drag the photo right',
+        Boolean(steps.autoOff?.after === 'false' && steps.compareOff && RE.compare.test(steps.compareOff.stageText ?? '')), JSON.stringify({ autoOff: steps.autoOff, compare: steps.compareOff }));
+      const ORDER = ['match', 'scout', 'compare'];
+      const stagesSeen = log.map(sample => sample.stage).filter(Boolean).filter((stage, i, all) => stage !== all[i - 1]);
+      check('ux2 hints: the stages never go back and cover match, scout and compare, in that order',
+        sameList([...new Set(stagesSeen)], ORDER) && stagesSeen.every((stage, i) => i === 0 || ORDER.indexOf(stage) > ORDER.indexOf(stagesSeen[i - 1])), JSON.stringify(stagesSeen));
+      const teachTexts = [...new Set(log.flatMap(sample => [sample.stageText, sample.introText, sample.live]).filter(Boolean))];
+      const named = name => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      const giveaways = teachTexts.filter(text => /\d/.test(text) || suspectNames.some(name => named(name).test(text)));
+      check('ux2 hints: no hint or teaching text names an animal or holds a digit',
+        teachTexts.length >= 3 && suspectNames.length === 5 && giveaways.length === 0, JSON.stringify({ texts: teachTexts, names: suspectNames, giveaways }));
+      const pause = steps.pause;
+      check('ux2 hints: a tap pauses the line for 9 s (the idle caption waits); a caption withdrawn meanwhile never shows, and another tap moves the line on',
+        Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && pause.after[0] !== pause.lines[0] && !pause.captionAfter),
+        JSON.stringify(pause ?? null));
+      // The board's idle hint, whenever it came up on a visible, unpaused line with nothing open, is captioned within 1.5 s.
+      // (Over a fact, within 1.5 s of the facts leaving the line: fresh facts keep their turns, and the caption comes right
+      // after them. Not a hint a scripted move hid within 400 ms of that: its caption is withdrawn with it, by design.)
+      const lasted = i => (log.slice(i).find(sample => !sample.hint)?.t ?? Infinity) - log[i].t;
+      const due = i => log[i].line?.startsWith('fact:') ? (log.slice(i).find(sample => !sample.line?.startsWith('fact:'))?.t ?? Infinity) : log[i].t;
+      const hintStarts = log.map((sample, i) => ({ ...sample, from: due(i), i }))
+        .filter(({ i, from, ...sample }) => sample.hint && !log[i - 1]?.hint && Number.isFinite(from) && lasted(i) >= from - sample.t + 400 && sample.visible && !sample.paused && !sample.dialog);
+      const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.from + 1500));
+      check('ux2 hints: each time the board\'s idle hint shows, the status line captions it within 1.5 s',
+        hintStarts.length >= 1 && uncaptioned.length === 0, JSON.stringify({ hints: hintStarts.length, uncaptioned: uncaptioned.map(sample => sample.t - log[0].t) }));
+
+      // Timeline invariants over the recorded samples. Runs: consecutive samples on one line.
+      const runs = [];
+      for (const sample of log) {
+        if (runs.at(-1)?.line === sample.line) runs.at(-1).samples.push(sample);
+        else runs.push({ line: sample.line, samples: [sample] });
+      }
+      const last = log.at(-1);
+      const ended = run => run.samples.at(-1) !== last; // a run cut by the recording's end says nothing
+      const span = (run, i) => (runs[i + 1]?.samples[0].t ?? run.samples.at(-1).t) - run.samples[0].t;
+      const lineSeen = log.some(sample => sample.line);
+      // (a) a fact's first showing gets its full turn.
+      const firstFacts = runs.map((run, i) => ({ run, i })).filter(({ run, i }) => run.line?.startsWith('fact:') && ended(run) && runs.findIndex(other => other.line === run.line) === i);
+      const shortFacts = firstFacts.filter(({ run, i }) => span(run, i) < 5500).map(({ run, i }) => ({ line: run.line, ms: span(run, i) }));
+      check('ux2 hints: invariant (a): each fact\'s first showing lasts at least 5.5 s', firstFacts.length >= 1 && shortFacts.length === 0, JSON.stringify({ facts: firstFacts.length, short: shortFacts }));
+      // (b) an event (a said line, h-key) that came in during a fresh fact and is still current when it ends is the next non-fact line.
+      const queued = firstFacts.flatMap(({ run, i }) => {
+        const atStart = run.samples[0].now;
+        const atEnd = run.samples.at(-1).now;
+        if (!atEnd?.startsWith('h') || atEnd === atStart || runs[i + 1]?.samples[0].now !== atEnd) return [];
+        const next = runs.slice(i + 1).find(other => !other.line?.startsWith('fact:'));
+        return [{ fact: run.line, event: atEnd, next: next?.line ?? null }];
+      });
+      // Step 4b steers one in: the idle hint's caption, during the stamped answer's turn.
+      check('ux2 hints: invariant (b): an event that came in during a fresh fact, still current when it ends, is the next line shown', lineSeen && queued.length >= 1 && queued.every(entry => entry.next === `event:${entry.event}`), JSON.stringify({ lineSeen, queued, steer: steps.queue ?? null }));
+      // (c) no event shows twice.
+      const eventRuns = runs.filter(run => run.line?.startsWith('event:'));
+      const repeated = [...new Set(eventRuns.map(run => run.line))].filter(line => eventRuns.filter(run => run.line === line).length > 1);
+      check('ux2 hints: invariant (c): no event line shows twice', eventRuns.length >= 1 && repeated.length === 0, JSON.stringify({ events: eventRuns.length, repeated }));
+      // (d) the caption goes with the board's hint (within 300 ms of it going).
+      let hintGoneAt = null;
+      const lateCaptions = [];
+      for (const sample of log) {
+        if (sample.hint) hintGoneAt = null; else hintGoneAt ??= sample.t;
+        if (sample.caption && !sample.hint && hintGoneAt !== null && sample.t - hintGoneAt > 300) lateCaptions.push(sample.t - hintGoneAt);
+      }
+      check('ux2 hints: invariant (d): no caption shows more than 300 ms after the board\'s hint went', log.some(sample => sample.caption) && lateCaptions.length === 0, JSON.stringify({ captions: log.filter(sample => sample.caption).length, late: lateCaptions }));
+      // (e) rest comes back within 16 s of each idle stretch's start (shown again, a move, a resume), till the next start, a hide or a pause. Step 4b's
+      // hide isn't followed by a start: the facts it held, then its queued caption, take their turns first, by design.
+      const starts = [shownAt, markAt('resume'), ...log.filter((sample, i) => i > 0 && sample.movesUsed !== log[i - 1].movesUsed).map(sample => sample.t)].filter(Boolean).sort((a, b) => a - b);
+      const stops = [...starts, markAt('fact-hidden'), markAt('pause'), markAt('auto-off'), last?.t].filter(Boolean);
+      const stretches = starts.map(start => ({ start, end: Math.min(...stops.filter(stop => stop > start)) })).filter(({ start, end }) => end - start >= 16_000);
+      const noRest = stretches.filter(({ start }) => !log.some(sample => sample.line?.startsWith('rest:') && sample.t >= start && sample.t <= start + 16_000)).map(({ start, end }) => ({ start: start - log[0].t, end: end - log[0].t }));
+      check('ux2 hints: invariant (e): the teaching line comes back within 16 s of each idle stretch\'s start', stretches.length >= 1 && noRest.length === 0, JSON.stringify({ stretches: stretches.length, noRest }));
+
+      // ux7 witness: the intro waits for the match hint's full read, shows within 20 s of the line showing, and only once.
+      const intro = steps.intro;
+      const beforeIntro = intro ? log.filter(sample => sample.t >= shownAt && sample.t < intro.t) : [];
+      const matchRead = beforeIntro.filter(sample => sample.line === 'rest:stage-match' && sample.visible && !sample.paused && !sample.dialog).length * 200;
+      check('ux7 witness: the intro waits for the match hint\'s full read, then shows within 20 s',
+        Boolean(intro && shownAt && intro.t - shownAt <= 20_000 && matchRead >= 4000 && RE.witness.test(intro.introText ?? '')), JSON.stringify({ afterMs: intro && shownAt ? intro.t - shownAt : null, matchReadMs: matchRead, intro }));
+      const introRuns = runs.filter(run => run.samples.some(sample => sample.intro));
+      check('ux7 witness: the intro shows once on this page, then the line returns to a stage hint',
+        introRuns.length === 1 && Boolean(steps.afterIntro), JSON.stringify({ runs: introRuns.length, after: steps.afterIntro }));
+      // A hidden tab holds the line: the intro is still up when the tab shows again (9 s later, past its 6 s dwell), and
+      // gets a full turn from there (5.5 s, as a fact's first showing).
+      const tabHiddenAt = markAt('tab-hidden');
+      const tabShownAt = markAt('tab-shown');
+      const whileHidden = log.filter(sample => tabHiddenAt && tabShownAt && sample.t >= tabHiddenAt + 400 && sample.t < tabShownAt);
+      const introAfter = tabShownAt ? log.filter(sample => sample.t >= tabShownAt) : [];
+      const introLeft = introAfter.find(sample => !sample.intro)?.t ?? null;
+      check('ux7 witness: while the tab is hidden the intro holds past its dwell, and gets a full turn once the tab shows',
+        whileHidden.length >= 30 && whileHidden.every(sample => sample.intro) && Boolean(introAfter[0]?.intro) && introLeft !== null && introLeft - tabShownAt >= 5500,
+        JSON.stringify({ hidden: whileHidden.length, introWhileHidden: whileHidden.filter(sample => sample.intro).length, introAtShow: introAfter[0]?.intro ?? null, introLeftMs: introLeft && tabShownAt ? introLeft - tabShownAt : null }));
+      // The notes drawer opened at 900 px, then the window grows to 1280 (no drawer there): the line moves on to a
+      // non-event line within 18 s (a line's dwell is at most 8 s; the board's idle caption, an event, may come first).
+      const wideAt = markAt('notes-wide');
+      const afterWide = wideAt ? log.filter(sample => sample.t >= wideAt + 300) : [];
+      const movedOn = afterWide.find(sample => sample.line && sample.line !== afterWide[0].line && !sample.line.startsWith('event:'));
+      check('ux2 hints: notes opened at 900 px, then the window widened past lg: the drawer goes and the line moves on',
+        Boolean(steps.notesOpened) && afterWide.length >= 60 && afterWide.every(sample => !sample.dialog) && Boolean(movedOn),
+        JSON.stringify({ opened: steps.notesOpened, samples: afterWide.length, dialog: afterWide.some(sample => sample.dialog), lines: [...new Set(afterWide.map(sample => sample.line))], movedOnMs: movedOn ? movedOn.t - wideAt : null }));
+      // [data-teach-live] says each teaching line the ticker rests on (match hint, intro), apart from 400 ms after a change.
+      const changes = runs.map(run => run.samples[0].t);
+      const settled = sample => !changes.some(t => sample.t >= t && sample.t < t + 400);
+      const teaching = log.filter(sample => sample.line?.startsWith('rest:') && (sample.stageText || sample.introText) && settled(sample));
+      const unsaid = teaching.filter(sample => sample.live !== (sample.introText ?? sample.stageText)).map(sample => ({ line: sample.line, live: sample.live }));
+      check('ux7 witness: [data-teach-live] says each teaching line shown, the match hint and the intro among them',
+        teaching.some(sample => sample.stage === 'match') && teaching.some(sample => sample.intro) && unsaid.length === 0, JSON.stringify({ teaching: teaching.length, unsaid: unsaid.slice(0, 5) }));
+      report.hints = { steps, error: hints.error, marks, samples: log.length };
+      writeFileSync(path.join(outDir, 'hint-block-log.json'), JSON.stringify({ marks, log }, null, 1));
+      if (hints.error) console.log(`hint block: ${hints.error}`);
+      console.log(`hint block: steer ${JSON.stringify({ ...steps.steer, played: undefined })}`);
+    }
 
     const journalFinds = new Set();
     let previewChecked = false;
     let sparkleChecked = false;
     let scoutChecked = false;
     let hintChecked = false;
+    let lastMove = null; // ux6: [data-moves]'s text with one move left ('' if it wasn't there)
     let notesChecked = false;
     let markShot = false;
     let calledShot = false;
@@ -881,17 +1541,12 @@ async function main() {
       if (!sameList(sortFacts(facts), sortFacts(facts, fact => fact.cheat))) sortSaw.hiddenWouldMove = true;
     };
     let pagingShot = null;
-    /** Switches the phone's size and waits for the page to take it and lay out. */
-    const setViewport = async (width, height) => {
-      await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
-      await waitFor((w, h) => innerWidth === w && innerHeight === h && new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), `a ${width}x${height} viewport`, 10_000, width, height);
-    };
-    /** headerMisfits at each HEADER_VIEWPORTS size (tagged with it), then back to 390x844 with the board settled (as the layout checks above). */
-    const headerMisfitsAcross = async labels => {
+    /** headerMisfits at each of `viewports` ([width, height, mobile?], tagged with it), then back to 390x844 with the board settled (as the layout checks above). */
+    const headerMisfitsAcross = async (labels, viewports = HEADER_VIEWPORTS) => {
       const misfits = [];
       try {
-        for (const [width, height] of HEADER_VIEWPORTS) {
-          await setViewport(width, height);
+        for (const [width, height, mobile] of viewports) {
+          await setViewport(width, height, mobile);
           misfits.push(...(await evaluate(headerMisfits, labels)).map(m => ({ viewport: `${width}x${height}`, ...m })));
         }
       } finally {
@@ -900,6 +1555,7 @@ async function main() {
       }
       return misfits;
     };
+    const pillSamples = []; // S15: progress pills' digits as gems land, every move of every round
     for (let n = 1; n <= ROUNDS; n++) {
       const start = await evaluate(() => window.__cc.clue());
       const board = await evaluate(() => { const { pins, grid, movesUsed } = window.__cc.state(); return { pins, grid, movesUsed }; });
@@ -925,9 +1581,18 @@ async function main() {
       const fitSizes = HEADER_VIEWPORTS.map(size => size.join('x')).join(', ');
       const misfitHeaders = await headerMisfitsAcross(null);
       check(`round ${n}: every evidence header fits two lines of its column at ${fitSizes}`, misfitHeaders.length === 0, JSON.stringify(misfitHeaders));
+      const unasked = await evaluate(() => [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => th.querySelector('span.line-clamp-2')?.textContent.trim() ?? '').filter(label => !label.endsWith('?')));
+      check(`ux3 labels: round ${n}: every evidence header reads as a question (ends in "?")`, unasked.length === 0, JSON.stringify(unasked));
       if (n === 1) {
-        const misfitLabels = await headerMisfitsAcross(CHANGED_LABELS);
-        check(`each of the ${CHANGED_LABELS.length} changed column labels fits two lines of a column at ${fitSizes}`, misfitLabels.length === 0, JSON.stringify(misfitLabels));
+        // ux3: every column label the game has (COLUMN_LABEL) is a question that fits two lines, phones and desktop.
+        const labels = COLUMN_LABEL ? Object.values(COLUMN_LABEL) : null;
+        check('ux3 labels: every COLUMN_LABEL value ends in "?"', Boolean(labels) && labels.every(label => label.endsWith('?')), JSON.stringify(labels?.filter(label => !label.endsWith('?')) ?? 'COLUMN_LABEL not exported'));
+        const labelViewports = [...HEADER_VIEWPORTS, [1280, 800, false]];
+        const misfitLabels = labels ? await headerMisfitsAcross(labels, labelViewports) : null;
+        check(`ux3 labels: every COLUMN_LABEL value fits two lines of a column at ${labelViewports.map(([w, h]) => `${w}x${h}`).join(', ')}`, misfitLabels?.length === 0, JSON.stringify(misfitLabels ?? 'COLUMN_LABEL not exported'));
+        const tags = FIXED_QUESTION_TAGS && REGIONS ? [...FIXED_QUESTION_TAGS, ...Object.keys(REGIONS).map(key => `region:${key}`)] : null;
+        const unlabelled = tags && COLUMN_LABEL ? tags.filter(tag => !COLUMN_LABEL[tag]) : null;
+        check('ux3 labels: every fixed question tag and every region has a column label', unlabelled?.length === 0, JSON.stringify(unlabelled ?? 'COLUMN_LABEL, FIXED_QUESTION_TAGS or REGIONS missing'));
       }
       if (n === 1) {
         // Tap an animal's tile: it's picked in the grid (its actions in the status line); tap again to drop it.
@@ -1833,9 +2498,21 @@ async function main() {
         if (!hintChecked) {
           const hint = await evaluate(async () => {
             const cc = window.__cc;
-            for (let i = 0; i < 200 && !cc.state().hint; i++) await new Promise(resolve => setTimeout(resolve, 100)); // HINT_MS is 8 s
+            // ux2 caption: the status line's lines meanwhile (data-line), then its caption of the hint and the hint's going.
+            const ticker = () => document.querySelector('button[aria-label="Pause the clue line"]');
+            const line = () => ticker()?.querySelector('[data-line]')?.dataset.line ?? null;
+            const captioned = () => Boolean(ticker()?.querySelector('[data-caption]')?.getClientRects().length);
+            const events = new Set();
+            for (let i = 0; i < 200 && !cc.state().hint; i++) {
+              if (line()?.startsWith('event:')) events.add(line());
+              await new Promise(resolve => setTimeout(resolve, 100)); // HINT_MS is 8 s
+            }
             const shown = cc.state().hint;
             if (!shown) return { shown };
+            const hintAt = Date.now();
+            let captionMs = null;
+            for (; Date.now() - hintAt <= 1500; await new Promise(resolve => setTimeout(resolve, 50))) if (captioned()) { captionMs = Date.now() - hintAt; break; }
+            if (line()?.startsWith('event:')) events.add(line()); // the caption's own line counts as shown before the tap
             const clue = cc.clue();
             const rank = move => {
               const near = cc.nearColorsBy(move);
@@ -1844,13 +2521,23 @@ async function main() {
             };
             const valid = cc.validMoves().some(move => JSON.stringify([move.from, move.to]) === JSON.stringify([shown.from, shown.to]));
             const best = Math.max(...cc.validMoves().map(rank));
+            const tapAt = Date.now();
+            const afterTap = [];
+            const sampler = setInterval(() => afterTap.push({ ms: Date.now() - tapAt, line: line(), caption: captioned() }), 50);
             await cc.tap(shown.from, { input: 'touch' });
             const after = cc.state().hint;
+            while (Date.now() - tapAt < 600) await new Promise(resolve => setTimeout(resolve, 50));
+            clearInterval(sampler);
+            afterTap.push({ ms: Date.now() - tapAt, line: line(), caption: captioned() });
             await cc.tap(shown.from, { input: 'touch' });
-            return { shown, valid, rank: rank(shown), best, after };
+            const backTo = afterTap.filter(sample => sample.line !== afterTap[0].line && events.has(sample.line)).map(sample => sample.line);
+            return { shown, valid, rank: rank(shown), best, after, caption: { captionMs, events: [...events], clearedBy600: !afterTap.at(-1).caption, backTo, samples: afterTap.length } };
           });
           hintChecked = true;
-          check(`round ${n}: left idle, the board hints the most useful kind of swap, and a tap hides it`, Boolean(hint.shown) && hint.valid && hint.rank === hint.best && hint.after === null, JSON.stringify(hint));
+          check(`round ${n}: left idle, the board hints the most useful kind of swap, and a tap hides it`, Boolean(hint.shown) && hint.valid && hint.rank === hint.best && hint.after === null, JSON.stringify({ ...hint, caption: undefined }));
+          // ux2 caption: computed in the same read; its own check, so the baseline's hint check above stays as it was.
+          check(`ux2 hints: round ${n}: the idle hint's caption shows within 1.5 s, is gone 600 ms after the tap that hides the hint, and no earlier event comes back`,
+            Boolean(hint.caption && hint.caption.captionMs !== null && hint.caption.clearedBy600 && hint.caption.backTo.length === 0), JSON.stringify(hint.caption ?? null));
         }
         const before = state;
         const result = await evaluate(async () => {
@@ -1868,6 +2555,7 @@ async function main() {
           const move = moves.reduce((best, candidate) => (value(candidate) > value(best) ? candidate : best));
           const expected = scouts(move);
           window.__watchRows();
+          window.__watchPills();
           // Evidence (plan board-e2e S3): when each right guess turns right, starts and stops sparkling, read once per mutation batch.
           const keysOf = selector => [...document.querySelectorAll('table[aria-label="Evidence"] ' + selector)].map(td => `${td.closest('tr').dataset.suspect}:${td.dataset.tag}`);
           const seen = {};
@@ -1914,8 +2602,11 @@ async function main() {
           await window.__gridRest();
           const changes = window.__stopWatchingRows();
           const settledAt = window.__cc.events(1e6).filter(e => e.name === 'clue-board-settled' && e.at >= window.__dragStart).at(0)?.at ?? null;
-          return { changes, settledAt, ...window.__gridFacts() };
+          const facts = window.__gridFacts();
+          await new Promise(res => setTimeout(res, 750)); // the last pill's 700 ms read (after the grid is read at the landing)
+          return { changes, settledAt, pills: window.__stopWatchingPills(), ...facts };
         });
+        pillSamples.push(...rest.pills.map(sample => ({ round: n, move: moves, ...sample })));
         check(`round ${n} move ${moves}: no row moves until the move has settled and its gems have landed`, rest.changes.every(change => !change.flying && (rest.settledAt === null || change.at >= rest.settledAt)), JSON.stringify({ settledAt: rest.settledAt, changes: rest.changes }));
         if (rest.rows && (state.status === 'playing' || state.status === 'out-of-moves')) {
           noteSort(rest);
@@ -1927,6 +2618,14 @@ async function main() {
         check(`round ${n} move ${moves}: settles`, !result.timedOut);
         check(`round ${n} move ${moves}: nothing on screen covers the board`, !result.blocked, result.blocked ?? '');
         if (result.counted) check(`round ${n} move ${moves}: uses exactly one move`, state.movesLeft === before.movesLeft - 1, `${before.movesLeft} -> ${state.movesLeft}`);
+        // ux6: the first time a move leaves one move, the top bar says so in the singular.
+        if (state.movesLeft === 1 && lastMove === null) {
+          lastMove = await evaluate(async () => {
+            const moves = () => document.querySelector('[data-moves]');
+            await window.__until(() => /^\s*1\b/.test(moves()?.textContent ?? ''), 1500);
+            return moves()?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+          }).catch(() => null) ?? '';
+        }
         check(`round ${n} move ${moves}: only ruled-out animals leave the board`, state.released.every(id => state.marked.includes(id)), JSON.stringify({ released: state.released, marked: state.marked }));
         check(`round ${n} move ${moves}: the mystery leaves only by escaping, which loses the round`,
           !state.released.includes(state.mysteryId) || (state.status === 'lost' && state.lostBy === 'escaped'));
@@ -2172,6 +2871,9 @@ async function main() {
         await sleep(800);
       }
     }
+    { const bad = pillSamples.filter(sample => !sample.ok);
+      const worst = pillSamples.flatMap(sample => sample.ratios ?? []).reduce((min, r) => Math.min(min, r), Infinity);
+      check('ux3 pill: as each gem lands, its pill\'s digits keep their color (not transparent) at >= 4.5:1 on the fill and pill under them (150 and 700 ms)', pillSamples.length > 0 && bad.length === 0, JSON.stringify({ samples: pillSamples.length, worst, bad: bad.slice(0, 5) })); }
     { const shown = pagingShot && ['light', 'dark'].every(mode => [1, 2].every(k => { const shot = pagingShot.shots[`${k}-${mode}`]; return shot.page === k && shot.pages > 1 && shot.pressed === 'true' && shot.mark && shot.counter === `${k}/${shot.pages}`; }));
       check('field guide: a sheet whose signs page at 390 px was found and shot (both pages, light and dark, and at 1280 px)', Boolean(shown && pagingShot.shots.desktop), JSON.stringify(pagingShot));
       const focus = pagingShot?.shots.focus;
@@ -2184,6 +2886,7 @@ async function main() {
     check('a right guess\'s sparkle was checked at least once', sparkleChecked);
     check('the scouting preview was checked at least once', scoutChecked);
     check('the idle hint was checked at least once', hintChecked);
+    check('ux6 top bar: a move left one move, and the top bar read "1 move left"', lastMove === '1 move left', JSON.stringify(lastMove));
     check('the run collected and checked a witness note', notesChecked);
     report.sortSaw = sortSaw;
     check('the sort: a run sees a contradiction sink an animal below a higher-numbered one', sortSaw.contradiction, JSON.stringify(sortSaw));

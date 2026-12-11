@@ -31,7 +31,7 @@ import { clueFace } from '@/clueGame/clueFaces';
 import type { PoolSpecies } from '@/clueGame/pool';
 import { CATEGORY_LABELS, categoryOf, columnLabel } from '@/clueGame/questionMatch';
 import { suspectOrder } from '@/clueGame/suspectOrder';
-import { GEM_TEXT_COLOR, HOLD_MS, type GemType } from '@/game/constants';
+import { GEM_COLOR, GEM_TEXT_COLOR, HOLD_MS, type GemType } from '@/game/constants';
 import { LARGE, SMALL } from '@/lib/motion';
 import { AnimalCard, TrapCard } from './AnimalCard';
 import { CategoryMark } from './CategoryMark';
@@ -224,7 +224,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
       {onMark && <caption className="sr-only">Drag an animal&apos;s photo right across its name, or press the right arrow on it, to rule it out (left arrow: back in). Hold it, or press Shift and Enter, for its field guide. Press H on an answer cell or a question to highlight it.</caption>}
       <colgroup>
         <col />
-        {round.orders.map(order => <col key={order.tag} className="w-[54px]" />)}
+        {round.orders.map(order => <col key={order.tag} className="w-[54px] lg:w-[64px]" />)}
       </colgroup>
       <thead>
         <tr>
@@ -242,10 +242,10 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                   }
                 }}
                 aria-label={`${CATEGORY_LABELS[categoryOf(order.tag)]}: ${order.question}${highlighted.has(`*:${order.tag}`) ? ', highlighted' : ''}`}
-                className={`flex w-full flex-col items-center gap-xxs rounded-xs pb-xxs transition-colors short:gap-zero short:pb-zero ${highlighted.has(`*:${order.tag}`) ? 'ev-highlight' : 'enabled:hover:bg-neutral-3-transparent enabled:active:bg-neutral-3'}`}
+                className={`flex w-full flex-col items-center gap-xxs rounded-xs pb-xxs transition-colors short:max-lg:gap-zero short:max-lg:pb-zero ${highlighted.has(`*:${order.tag}`) ? 'ev-highlight' : 'enabled:hover:bg-neutral-3-transparent enabled:active:bg-neutral-3'}`}
               >
                 <FaceIcon gem={order.gem} face={clueFace(order.tag)} className={`h-6 w-6 text-[13px] ${highlighted.has(`*:${order.tag}`) ? 'ev-glow' : ''}`} />
-                <span className="line-clamp-2 min-h-[calc(2*var(--line-xs))] text-xs text-neutral-7 short:min-h-[calc(2*var(--line-xxs))] short:text-xxs" lang="en"><CategoryMark category={categoryOf(order.tag)} word={false} small className="mr-xxs align-[-1px]" />{columnLabel(order.tag)}</span>
+                <span className="line-clamp-2 min-h-[calc(2*var(--line-xs))] text-xs text-neutral-7 short:max-lg:min-h-[calc(2*var(--line-xxs))] short:max-lg:text-xxs lg:min-h-[calc(2*var(--line-s))] lg:text-s" lang="en"><CategoryMark category={categoryOf(order.tag)} word={false} small className="mr-xxs align-[-1px]" />{columnLabel(order.tag)}</span>
               </button>
             </th>
           ))}
@@ -258,12 +258,12 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
               // The Camera row is now the animal the camera caught: its card, number and name.
               <span className="flex items-center gap-xs">
                 <span className="block w-(--ev-photo) shrink-0"><AnimalCard species={speciesById.get(revealed)} number={round.suspects.indexOf(revealed) + 1} /></span>
-                <span className="line-clamp-2 min-w-0 text-xs [hyphens:auto]" lang="en"><span className="sr-only">On camera: </span><GridName name={speciesById.get(revealed)?.commonName ?? 'animal'} /></span>
+                <span className="line-clamp-2 min-w-0 text-xs [hyphens:auto] lg:text-s" lang="en"><span className="sr-only">On camera: </span><GridName name={speciesById.get(revealed)?.commonName ?? 'animal'} /></span>
               </span>
             ) : review || !onNotes ? (
               <span className="flex items-center gap-xs">
                 <span className="block w-(--ev-photo) shrink-0 text-m">{trapCard}</span>
-                <span className="whitespace-nowrap text-s narrow:sr-only">On camera</span>
+                <span className="whitespace-nowrap text-s narrow:sr-only lg:text-m">On camera</span>
                 {markCount}
               </span>
             ) : (
@@ -280,9 +280,9 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                 <span className="block w-(--ev-photo) shrink-0 text-m">{trapCard}</span>
                 <span className="flex min-w-0 flex-col">
                   {/* `narrow` (globals.css): no room for words beside the card, so only the counts (the button's label has it all). */}
-                  <span className="whitespace-nowrap text-s narrow:hidden">On camera</span>
+                  <span className="whitespace-nowrap text-s narrow:hidden lg:text-m">On camera</span>
                   {/* Until the first note: which animals the camera's one is among (a fixed count, never who still fits). */}
-                  <span className="flex min-w-0 items-center gap-xxs whitespace-nowrap text-xs leading-none font-medium text-neutral-8">
+                  <span className="flex min-w-0 items-center gap-xxs whitespace-nowrap text-xs leading-none font-medium text-neutral-8 lg:text-s">
                     {notes > 0 ? <NotebookPen className="h-3 w-3 shrink-0 text-notes" aria-hidden="true" /> : null}
                     {notes > 0
                       ? <span className="min-w-0 truncate">{notes}<span className="narrow:hidden"> note{notes === 1 ? '' : 's'}</span></span>
@@ -305,17 +305,19 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                 className={`relative h-(--ev-row) overflow-hidden rounded-xs p-0 text-center ${answered[j] ? (done ? (order.answer === 'yes' ? 'ev-match' : 'ev-clash') : 'bg-emphasis-icon text-on-emphasis-icon') : 'bg-neutral-4 text-neutral-10'}`}
               >
                 {answered[j] ? (
-                  // Keyed: otherwise React reuses the progress bar's motion.span (and its width) for the answer.
+                  // Keyed: otherwise React reuses the progress pill's motion.span (and its width) for the answer.
                   <motion.span key="answer" className="block text-s font-heavy" initial={review ? false : { rotateX: 90, scale: 1.3 }} animate={{ rotateX: 0, scale: 1 }} transition={LARGE}>{done ? (order.answer === 'yes' ? 'YES' : 'NO') : order.answer === 'yes' ? '✓ YES' : '✗ NO'}</motion.span>
                 ) : revealed !== null ? (
                   // Unasked, so the camera never said: the risen animal's own answer.
                   <span className="text-s font-heavy text-neutral-8">{order.row[round.suspects.indexOf(revealed)] ? 'YES' : 'NO'}</span>
                 ) : (
-                  <>
-                    {!review && <motion.span className="absolute bottom-0 left-0 h-1 bg-color-3" initial={false} animate={{ width: `${(100 * have) / size}%` }} transition={SMALL} aria-hidden="true" />}
-                    {/* Keyed by the gems that flew in, so it flashes its gem's color as each lands (not on a reload). */}
-                    <span key={landed[j] ?? 0} className={`relative font-data text-xs font-medium tabular-nums ${!review && landed[j] ? 'ev-flash' : ''}`} style={!review && landed[j] ? flashStyle([order.gem]) : undefined}>{review ? '?' : `${have}/${size}`}</span>
-                  </>
+                  // The progress pill: fills like a bar in its question's gem color (theme has no gem tints; --progress-mix per mode in globals.css).
+                  <span data-progress role={review ? undefined : 'img'} aria-label={review ? undefined : `${have} of ${size} gems`} className="relative mx-xxs flex h-6 items-center justify-center overflow-hidden rounded-full bg-neutral-2 shadow-[inset_0_0_0_1px_var(--control-edge)]">
+                    {!review && <motion.span className="absolute inset-y-0 left-0" style={{ background: `color-mix(in srgb, ${GEM_COLOR[order.gem] ?? 'transparent'} var(--progress-mix), var(--neutral-2))` }} initial={false} animate={{ width: `${(100 * have) / size}%` }} transition={SMALL} aria-hidden="true" />}
+                    {/* Keyed by the gems that flew in, so its edge flashes the gem's color as each lands (not on a reload); the digits keep theirs, legible on the fill. */}
+                    {!review && landed[j] ? <span key={landed[j]} className="ev-ring absolute inset-0 rounded-full" style={{ '--ring': GEM_TEXT_COLOR[order.gem] } as CSSProperties} aria-hidden="true" /> : null}
+                    <span className="relative font-data text-xs font-medium tabular-nums">{review ? '?' : `${have}/${size}`}</span>
+                  </span>
                 )}
               </td>
             );
@@ -391,7 +393,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                     <AnimalCard species={species} number={i + 1} marked={marked} picked={picked} />
                   </span>
                   {/* Keyed by its flash, so a later move's scouting flashes it again. */}
-                  <span key={flashGems.join()} data-name="" className={`line-clamp-2 min-w-0 text-xs [hyphens:auto] ${released ? 'line-through' : ''} ${flashGems.length > 0 ? 'ev-flash' : ''}`} style={{ ...(flashGems.length > 0 ? flashStyle(flashGems) : {}), ...(dx > 0 ? { opacity: Math.max(0.15, 1 - dx / 80) } : {}) }} lang="en"><GridName name={name} /></span>
+                  <span key={flashGems.join()} data-name="" className={`line-clamp-2 min-w-0 text-xs [hyphens:auto] lg:text-s ${released ? 'line-through' : ''} ${flashGems.length > 0 ? 'ev-flash' : ''}`} style={{ ...(flashGems.length > 0 ? flashStyle(flashGems) : {}), ...(dx > 0 ? { opacity: Math.max(0.15, 1 - dx / 80) } : {}) }} lang="en"><GridName name={name} /></span>
                   {hinted === id && <span aria-hidden="true" className="ev-hint pointer-events-none absolute inset-y-0 left-[calc(var(--ev-photo)+8px)] right-0 flex items-center bg-neutral-1 text-xs font-medium text-error narrow:right-auto narrow:w-max narrow:pr-xs">Slide to rule out →</span>}
                 </button>
               </th>

@@ -104,6 +104,19 @@
 @media (min-width: 48rem) {
   :root { --ev-row: 34px; }
 }
+/* lg (64rem): the grid always sits in the 460px sidebar, so its rows grow (48px photos); the board's column is unchanged.
+   On a short window they shrink so the witness notes under them keep a whole note: 304px = the grid's header, spacing
+   and divider (108) + the status line (56) + the notes' heading, padding and one note (140), measured at 1280x800.
+   Under 508px tall even 34px rows leave no room: the notes are a drawer there (AnimalGame's WIDE). */
+@media (min-width: 64rem) {
+  :root { --ev-row: clamp(34px, calc((100dvh - 304px) / 6), 52px); }
+}
+
+/* The Camera row's progress pill (EvidenceGrid): how much of its question's gem color (GEM_COLOR) fills it. The theme has
+   no gem tints, so the game's own gem colors are reused: full in light (neutral-10 on them >= 8.1:1), 40% into neutral-2
+   in dark so the light text stays >= 5.4:1. */
+:root { --progress-mix: 100%; }
+:root[data-theme="dark"] { --progress-mix: 40%; }
 
 /* cc theme (GUI.md, gui/themes/cc.md). Literal values live only here; components use the names.
    Mode: light on :root, dark under [data-theme="dark"] (the menu's pick, else the system's; src/lib/theme.ts).
@@ -569,14 +582,21 @@ body {
   12%, 85% { opacity: 1; }
 }
 .ev-hint { animation: ev-hint 3.4s ease-in-out 0.4s both; }
-/* A just-scouted answer and its animal's name, and the Camera row's count as a gem lands: the text shows its gem's
-   color (--flash, a gradient: several gems make a rainbow) for a moment, then fades back to its own (EvidenceGrid). */
+/* A just-scouted answer and its animal's name: the text shows its gem's color (--flash, a gradient: several gems make
+   a rainbow) for a moment, then fades back to its own (EvidenceGrid). */
 .ev-flash {
   background-image: var(--flash); -webkit-background-clip: text; background-clip: text;
   animation: ev-flash 1.8s ease-in;
 }
 @keyframes ev-flash {
   0%, 55% { color: transparent; filter: drop-shadow(0 0 2px rgb(0 0 0 / 35%)); }
+}
+/* The Camera row's progress pill as a gem lands in it: its edge shows the gem's color (--ring, inline) for as long, then
+   fades; the digits keep their own color, so they stay legible on a fill of that color. A hairline of the pill's ground
+   parts the ring from such a fill. Reduced motion: no ring. */
+.ev-ring { opacity: 0; pointer-events: none; box-shadow: inset 0 0 0 2px var(--ring), inset 0 0 0 3px var(--neutral-2); animation: ev-ring 1.8s ease-in; }
+@keyframes ev-ring {
+  0%, 55% { opacity: 1; }
 }
 /* Plan 046: an animal's card (AnimalCard.tsx), the board tile's paper polaroid (BoardView.drawTile): paper, photo
    window filling it with the number in handwriting on a paper tag at its top right, a red pin at the top; tilted by its number. Fills its box's width.
@@ -633,7 +653,7 @@ body {
 .ev-fly span { position: absolute; transform: translate(-50%, -50%); }
 
 @media (prefers-reduced-motion: reduce) {
-  .cm-range-ping, .ev-lit, .ev-pulse, .ev-nudge, .ev-fade, .ev-sparkle, .ev-missed.is-fresh, .ev-wiggle, .ev-glow, .ev-highlight, .ev-unread, .ev-flash { animation: none; }
+  .cm-range-ping, .ev-lit, .ev-pulse, .ev-nudge, .ev-fade, .ev-sparkle, .ev-missed.is-fresh, .ev-wiggle, .ev-glow, .ev-highlight, .ev-unread, .ev-flash, .ev-ring { animation: none; }
   .ev-sparkle::before, .ev-sparkle::after { display: none; }
   .ev-hint { animation: none; opacity: 0; }
   .ev-scroll { animation-timing-function: step-end; }

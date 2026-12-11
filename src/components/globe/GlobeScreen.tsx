@@ -14,6 +14,7 @@ import { speciesBadge } from '@/clueGame/speciesInfo';
 import { Globe, type GlobeAnimal } from './Globe';
 import { PlaceCard } from './PlaceCard';
 import { PlaceList } from './PlaceList';
+import { placeEmoji } from './placeEmoji';
 
 export function GlobeScreen() {
   const router = useRouter();
@@ -55,12 +56,12 @@ export function GlobeScreen() {
               {data ? `${foundCount} of ${animals.size} animals found` : 'Pick a place to explore'}
             </p>
           </div>
-          <Link href="/explore/" className="btn btn-outline shrink-0" aria-label="Play with animals from everywhere">
-            <Shuffle className="h-4 w-4" aria-hidden="true" /> Anywhere
+          <Link href="/explore/" className="btn btn-ghost shrink-0 px-m" aria-label="Surprise me: animals from everywhere">
+            <Shuffle className="h-4 w-4" aria-hidden="true" /> Surprise me
           </Link>
         </header>
 
-        <section className="relative [grid-area:globe]" aria-label="Globe">
+        <section className="relative bg-color-4-transparent [grid-area:globe]" aria-label="Globe">
           <Globe places={shown} selected={selected} found={found} onPick={setSelectedKey} />
         </section>
 
@@ -84,6 +85,7 @@ export function GlobeScreen() {
               minAnimals={MIN_PLACE_ANIMALS}
               selectedKey={selectedKey}
               foundIn={place => place.speciesIds.filter(id => { const animal = animals.get(id); return animal ? isFound(animal) : false; }).length}
+              emojiOf={place => placeEmoji(place, animals)}
               onPick={setSelectedKey}
             />
           )}

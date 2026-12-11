@@ -31,14 +31,14 @@ test('F6a: checkProfile accepts covering feathers, and its clue says so', () => 
 test('F6b: covering:feathers has its question, short question, label and face', () => {
   assert.equal(questionText('covering:feathers'), 'Is it covered in feathers?');
   assert.equal(shortQuestionText('covering:feathers'), 'Covered in feathers?');
-  assert.equal(columnLabel('covering:feathers'), 'Feathers');
+  assert.equal(columnLabel('covering:feathers'), 'Has feathers?');
   assert.equal(clueFace('covering:feathers'), '🪶');
 });
 
 test('F6c: the bare-skin question is unchanged', () => {
   assert.equal(questionText('covering:skin'), 'Does it have bare skin (no fur or scales)?');
   assert.equal(shortQuestionText('covering:skin'), 'Bare skin?');
-  assert.equal(columnLabel('covering:skin'), 'Bare skin');
+  assert.equal(columnLabel('covering:skin'), 'Bare skin?');
 });
 
 const rank = (latin: string) => ({ latin, plain: null });
