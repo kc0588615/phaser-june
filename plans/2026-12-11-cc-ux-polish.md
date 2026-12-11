@@ -552,7 +552,7 @@ Rules for every step:
   - They hand the page back as the next block expects: 390×844 mobile, no dialog open, Auto rule-out off, and round 1 fresh via `loadBoard()`.
 - Each step ends with `npm run typecheck`, `npm run lint` and `npm test` exiting 0, plus the E2E run it names.
 
-- [ ] S1 · E2E first, part 1: globe, how-to and column-label checks (`scripts/e2e.mjs` only)
+- [x] S1 · E2E first, part 1: globe, how-to and column-label checks (`scripts/e2e.mjs` only)
   - **`importSrc(file)` helper.** It bundles a `src/` module with esbuild (`bundle`, `write: false`, ESM, node, alias `@` → `src`, as in `scripts/run-tests.mjs`) and imports it from a data: URL. It returns null on a build error or a missing file. Use it for:
     - `COLUMN_LABEL` and `FIXED_QUESTION_TAGS` (`questionMatch.ts`);
     - `REGIONS` (`regions.ts`);
@@ -799,6 +799,8 @@ The final run happens on the final commit, after the code review (mission rule 7
 ## Decisions
 
 - S12 also edits `.claude/skills/playtest/SKILL.md` (its "Anywhere" line → "Surprise me"): project skill, not the vendored `.agents/skills/`, so in scope as docs.
+- S1: `PLACE_EMOJI` is keyed by the place key (`continent:africa`, as `/api/places` gives it); S11 must export it that way. The ux5 row check maps a row to its place by the row's first span (the name).
+- S1: `ux1 how-to: the sheet (with More tips) keeps every rule…` passes on today's code (the 8-step sheet holds every word). It is a guard that nothing is lost when steps move into More tips.
 
 ## Log
 
@@ -809,5 +811,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 05:19 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX (top bar sizing on short: breaks tall narrow phones + wrapped height 86px > gem floors; StatusTicker consumes witness intro behind modals/hidden) → Revision stage.
 - 2026-12-11 05:38 UTC · Revision: architect resolved all 10 MUST-FIX (ticker redesign: caption as event, lineKey dwell, `held` behind overlays, teach live region; 5 labels re-measured+replaced; top bar back to @container; witness via startWitness/unpinned; compare hint per Auto rule-out; globe zoom [1.1,4]) + Fable MISSED 1–4; 11 SHOULD-CONSIDER adopted, 2 rejected. Plan-only.
 - 2026-12-11 05:49 UTC · Steps: planner wrote S1–S13 (S1–S3 E2E-first + fail-first run, S4–S11 one brief item each, S12 docs, S13 playtest) and Verification (T = 1357 + N_new checks; board 390 px at 390x844). Plan-only.
+- 2026-12-11 06:20 UTC · S1: e2e.mjs gains `importSrc` (esbuild bundle of src/ modules), `setViewport(w,h,mobile)` moved up, ux5 globe (heading, emoji, zoom, Surprise me, pick+play), ux1 how-to (390x844 off / 1280x800 on, rules kept), ux3 labels (CHANGED_LABELS replaced; all-labels end '?', fit incl. 1280x800, tags covered; per-round '?'). typecheck/lint/test (339+1 todo) 0. e2e-s1: 1358/1374, 16 fail, all ux1/ux3/ux5; (K) lists only the replaced check. Still failing: ux1, ux3, ux5.
 
 ## Summary

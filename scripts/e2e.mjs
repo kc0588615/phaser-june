@@ -15,6 +15,8 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
 
 const BASE = (process.env.E2E_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
@@ -89,9 +91,19 @@ const sortFacts = (facts, view = fact => fact) => [...facts]
   .sort((a, b) => a.out - b.out || view(a).contradicted - view(b).contradicted || view(b).matches - view(a).matches || a.number - b.number)
   .map(fact => fact.id);
 const sameList = (a, b) => a.join() === b.join();
-/** Plan 2026-11-20 S5: the phone sizes the evidence headers must fit, and the column labels Goal 2 changed. */
+/** Plan 2026-11-20 S5: the phone sizes the evidence headers must fit. */
 const HEADER_VIEWPORTS = [[390, 844], [375, 548], [320, 720]];
-const CHANGED_LABELS = ['<100 g', '0.1–2 kg', '>2–30 kg', '>30–300 kg', '>300 kg', 'Over 10 young', 'Over 20 years', 'Mainly day', 'Mainly night', 'Mainly dawn/dusk', 'South\u00adern Africa'];
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** A `src/` module's exports, bundled as run-tests.mjs does (`@` -> src), so checks read the app's own constants, never a
+ * copy; null when the file is missing or doesn't build (a check reading it then fails). */
+const importSrc = async file => {
+  try {
+    const { outputFiles } = await build({ entryPoints: [path.join(ROOT, 'src', file)], bundle: true, write: false, format: 'esm', platform: 'node', target: 'node20', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') } });
+    return await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+  } catch {
+    return null;
+  }
+};
 /** In the page: the evidence headers whose label doesn't fit two lines of its column (clamped, overflowing, or wider than
  * its th). With `labels`, the first header's label text (the text node after its category mark) shows each in turn instead,
  * then goes back. */
@@ -135,6 +147,13 @@ async function main() {
   }
   const [load] = os.loadavg();
   if (load > os.cpus().length) console.log(`WARN load ${load.toFixed(0)} on ${os.cpus().length} cores: expect timeouts. Look for stray Chrome (ps -eo pcpu,args --sort=-pcpu | head)`);
+  // The app's own constants the ux checks read (plan 2026-12-11-cc-ux-polish); a missing one fails the checks that read it.
+  const [questionMatch, regions, animalBoard, placeEmoji] = await Promise.all(['clueGame/questionMatch.ts', 'clueGame/regions.ts', 'clueGame/animalBoard.ts', 'components/globe/placeEmoji.ts'].map(importSrc));
+  const COLUMN_LABEL = questionMatch?.COLUMN_LABEL ?? null;
+  const FIXED_QUESTION_TAGS = questionMatch?.FIXED_QUESTION_TAGS ?? null;
+  const REGIONS = regions?.REGIONS ?? null;
+  const RULES = animalBoard?.ANIMAL_RULES ?? null;
+  const PLACE_EMOJI = placeEmoji?.PLACE_EMOJI ?? null;
   mkdirSync(outDir, { recursive: true });
   const { browser, close } = await startBrowser();
   try {
@@ -334,6 +353,11 @@ async function main() {
       await page('Page.navigate', { url });
       await waitFor(() => document.readyState === 'complete', `${url} to load`);
     };
+    /** Switches the screen's size (a phone unless `mobile` is false) and waits for the page to take it and lay out. */
+    const setViewport = async (width, height, mobile = true) => {
+      await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
+      await waitFor((w, h) => innerWidth === w && innerHeight === h && new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), `a ${width}x${height} viewport`, 10_000, width, height);
+    };
     const screenshot = async name => {
       // The dev build's Next badge isn't the game: hide it for the shot (the site uses these, plan 051 §9).
       // Next re-adds a removed <nextjs-portal>, so a style hides it, and goes after the shot.
@@ -472,6 +496,17 @@ async function main() {
     report.place = { key: place.key, name: place.name, animals: place.speciesIds.length };
     const listed = await waitFor(() => document.querySelectorAll('ul button').length, 'the continent list', 30_000).catch(() => 0);
     check('the globe lists the continents', listed === continents.length, `${listed} rows shown, ${continents.length} continents from /api/places`);
+    // ux5: the list says what to do, and each continent row shows a few of its animals as emoji (PLACE_EMOJI, by place key).
+    const globeList = await evaluate(() => {
+      const graphemes = text => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].filter(part => /\S/.test(part.segment)).length;
+      return {
+        heading: document.querySelector('h2')?.textContent.trim() ?? null,
+        rows: [...document.querySelectorAll('ul button')].map(button => ({ name: button.querySelector('span')?.textContent ?? '', emoji: graphemes(button.querySelector('[data-emoji]')?.textContent ?? '') })),
+      };
+    });
+    check('ux5 globe: the continent list\'s heading reads "Pick a continent"', globeList.heading === 'Pick a continent', JSON.stringify(globeList.heading));
+    const emojiRows = globeList.rows.filter(row => PLACE_EMOJI?.[places.find(candidate => candidate.name === row.name)?.key]);
+    check('ux5 globe: each continent row with a PLACE_EMOJI entry shows at least 2 animal emoji', Boolean(PLACE_EMOJI) && emojiRows.length > 0 && emojiRows.every(row => row.emoji >= 2), JSON.stringify({ placeEmoji: Boolean(PLACE_EMOJI), rows: globeList.rows }));
     const listedAt = Date.now();
     await sleep(1500);
     await screenshot('01-globe.png');
@@ -743,6 +778,47 @@ async function main() {
     const loadGap = loadAt === null ? null : Math.round(loadAt - tapAt);
     check('a tap just before the globe loads keeps its idle pause', Boolean(heldLand) && !loadedAtTap && loadGap > 0 && Boolean(loadReturn) && inIdleWindow(loadReturn.gap), JSON.stringify({ landHeld: Boolean(heldLand), loadedAtTap, loadMsAfterTap: loadGap, restMs: loadReturn?.gap, window: IDLE_WINDOW }));
 
+    // ux5: the globe starts bigger where there's room (fitZoom), never below today's 1.1; "Surprise me" is in view on a
+    // small phone; a continent picked from the list still plays, and the game's top bar names it.
+    const zooms = [];
+    let surprise = null;
+    for (const [width, height, mobile] of [[360, 640, true], [390, 844, true], [1280, 800, false]]) {
+      await setViewport(width, height, mobile);
+      await goto(`${BASE}/`);
+      const ready = await waitFor(() => Boolean(window.__globe) && document.querySelectorAll('ul button').length > 0, 'the globe', 30_000).catch(() => false);
+      await sleep(500);
+      zooms.push({ viewport: `${width}x${height}`, zoom: ready ? await evaluate(() => window.__globe.getZoom()) : null });
+      if (width === 360) {
+        surprise = await evaluate(() => {
+          const link = [...document.querySelectorAll('a[href$="/explore/"]')].find(a => (a.getAttribute('aria-label') ?? a.textContent).trim().startsWith('Surprise me'));
+          if (!link) return null;
+          const r = link.getBoundingClientRect();
+          return { name: link.getAttribute('aria-label') ?? link.textContent.trim(), inView: r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth };
+        });
+      }
+    }
+    const [smallZoom, ...bigZooms] = zooms.map(entry => entry.zoom);
+    check('ux5 globe: the globe starts at zoom 1.1 or more at 360x640, and above 1.2 at 390x844 and 1280x800', smallZoom >= 1.1 && bigZooms.every(zoom => zoom > 1.2), JSON.stringify(zooms));
+    check('ux5 globe: at 360x640 a "Surprise me" link to /explore/ is in view', Boolean(surprise?.inView), JSON.stringify(surprise));
+    await setViewport(390, 844);
+    await goto(`${BASE}/`);
+    await waitFor(() => document.querySelectorAll('ul button').length > 0, 'the continent list', 30_000).catch(() => null);
+    const pickAndPlay = await evaluate(async name => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const until = async (ok, ms) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await wait(100); return ok(); };
+      const row = [...document.querySelectorAll('ul button')].find(button => button.querySelector('span')?.textContent === name);
+      row?.click();
+      const play = () => [...document.querySelectorAll('button')].find(button => button.textContent.trim().startsWith('Play') && button.getClientRects().length > 0);
+      const shown = await until(() => Boolean(play()), 15_000);
+      play()?.click();
+      return { row: Boolean(row), play: shown };
+    }, place.name).catch(error => ({ error: error.message }));
+    const globePlayed = await waitFor(() => location.pathname.startsWith('/explore') && window.__cc?.state?.().ready, 'the board from the globe', 60_000).catch(() => false);
+    await waitFor(() => document.querySelector('[data-place]'), 'the top bar\'s place', 5000).catch(() => null);
+    const playedAt = await evaluate(() => ({ search: location.search, place: document.querySelector('[data-place]')?.textContent.trim() ?? null }));
+    check('ux5 globe: a continent picked from the list plays: the board is ready, the address names the place and the top bar shows its name', Boolean(globePlayed) && playedAt.search.includes('place=') && playedAt.place === place.name, JSON.stringify({ ...pickAndPlay, ready: Boolean(globePlayed), ...playedAt, want: place.name }));
+    await evaluate(() => sessionStorage.removeItem('cc:explore:game'));
+
     // 2. The animal board for that continent (plan 044).
     // A ?seed= game is never saved, so each load deals the same round 1 afresh (localStorage carries over).
     const loadBoard = async () => {
@@ -808,6 +884,48 @@ async function main() {
     await loadBoard();
     const storedOn = await autoSwitch(false); // left off: round 1's grid checks below run as before
     check(`a stored 'on' starts on after a reload`, storedOn.storedBefore === 'on' && storedOn.before === 'true', JSON.stringify(storedOn));
+    // ux1: How to play is three steps with "Let's play" in view and the rest in a closed "More tips", which keeps every rule.
+    // Step 3 says how to rule out by hand, and with Auto rule-out on also that it's done for you.
+    const howTo = () => evaluate(async () => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      document.querySelector('button[aria-label="Menu"]')?.click();
+      await wait(250);
+      [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent.trim() === 'How to play')?.click();
+      await wait(700);
+      const sheet = document.querySelector('[aria-labelledby="animal-how-title"]');
+      if (!sheet) return null;
+      const play = [...sheet.querySelectorAll('button')].find(button => button.textContent.trim() === 'Let\'s play');
+      const body = sheet.querySelector('[data-how-body]');
+      const r = play?.getBoundingClientRect();
+      const result = {
+        steps: sheet.querySelectorAll('ol[data-how-steps] > li').length,
+        playInView: Boolean(r) && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight,
+        bodyScrolls: body ? body.scrollHeight > body.clientHeight : null,
+        tipsOpen: sheet.querySelector('details[data-more-tips]')?.open ?? null,
+        step3: sheet.querySelectorAll('ol[data-how-steps] > li')[2]?.textContent ?? null,
+        text: sheet.textContent.replace(/\u2019/g, '\''),
+      };
+      play?.click();
+      await wait(400);
+      return result;
+    }).catch(() => null);
+    const howToChecks = (viewport, auto, seen) => {
+      check(`ux1 how-to: at ${viewport}, 3 steps, "Let's play" in view without scrolling and More tips closed`, seen?.steps === 3 && seen.playInView && seen.bodyScrolls === false && seen.tipsOpen === false, JSON.stringify({ ...seen, text: undefined, step3: undefined }));
+      const step3 = seen?.step3 ?? '';
+      check(`ux1 how-to: at ${viewport} with Auto rule-out ${auto ? 'on' : 'off'}, step 3 says to drag its photo${auto ? ' and that the rest are ruled out for you' : ''}`, /drag its photo/i.test(step3) && /ruled out for you/i.test(step3) === auto, step3);
+    };
+    const offHowTo = await howTo();
+    howToChecks('390x844', false, offHowTo);
+    const tipWords = ['scout', 'pencil', 'highlight', 'field guide', 'Auto rule-out', 'wander', 'line gem', 'It\'s this one', 'Sharp eye', 'witness',
+      ...(RULES ? [`${RULES.moves} moves`, `${RULES.trailRounds} rounds`, `${RULES.hearts} hearts`] : [])];
+    const missingTips = tipWords.filter(word => !offHowTo?.text.toLowerCase().includes(word.toLowerCase()));
+    check('ux1 how-to: the sheet (with More tips) keeps every rule: scouting, pencil, highlight, field guide, Auto rule-out, wandering, line gem, naming, Sharp eye, witness gems, moves, rounds and hearts', Boolean(RULES) && Boolean(offHowTo) && missingTips.length === 0, JSON.stringify({ rules: Boolean(RULES), missing: missingTips }));
+    await autoSwitch(true);
+    await setViewport(1280, 800, false);
+    howToChecks('1280x800', true, await howTo());
+    await autoSwitch(false);
+    await setViewport(390, 844);
+    await loadBoard();
     // The evidence grid and the board fit a small phone (iPhone SE in Safari is 375x548): the board keeps at least 210 px.
     const fit = await evaluate(() => {
       const grid = document.querySelector('table[aria-label="Evidence"]')?.getBoundingClientRect();
@@ -881,17 +999,12 @@ async function main() {
       if (!sameList(sortFacts(facts), sortFacts(facts, fact => fact.cheat))) sortSaw.hiddenWouldMove = true;
     };
     let pagingShot = null;
-    /** Switches the phone's size and waits for the page to take it and lay out. */
-    const setViewport = async (width, height) => {
-      await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
-      await waitFor((w, h) => innerWidth === w && innerHeight === h && new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), `a ${width}x${height} viewport`, 10_000, width, height);
-    };
-    /** headerMisfits at each HEADER_VIEWPORTS size (tagged with it), then back to 390x844 with the board settled (as the layout checks above). */
-    const headerMisfitsAcross = async labels => {
+    /** headerMisfits at each of `viewports` ([width, height, mobile?], tagged with it), then back to 390x844 with the board settled (as the layout checks above). */
+    const headerMisfitsAcross = async (labels, viewports = HEADER_VIEWPORTS) => {
       const misfits = [];
       try {
-        for (const [width, height] of HEADER_VIEWPORTS) {
-          await setViewport(width, height);
+        for (const [width, height, mobile] of viewports) {
+          await setViewport(width, height, mobile);
           misfits.push(...(await evaluate(headerMisfits, labels)).map(m => ({ viewport: `${width}x${height}`, ...m })));
         }
       } finally {
@@ -925,9 +1038,18 @@ async function main() {
       const fitSizes = HEADER_VIEWPORTS.map(size => size.join('x')).join(', ');
       const misfitHeaders = await headerMisfitsAcross(null);
       check(`round ${n}: every evidence header fits two lines of its column at ${fitSizes}`, misfitHeaders.length === 0, JSON.stringify(misfitHeaders));
+      const unasked = await evaluate(() => [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => th.querySelector('span.line-clamp-2')?.textContent.trim() ?? '').filter(label => !label.endsWith('?')));
+      check(`ux3 labels: round ${n}: every evidence header reads as a question (ends in "?")`, unasked.length === 0, JSON.stringify(unasked));
       if (n === 1) {
-        const misfitLabels = await headerMisfitsAcross(CHANGED_LABELS);
-        check(`each of the ${CHANGED_LABELS.length} changed column labels fits two lines of a column at ${fitSizes}`, misfitLabels.length === 0, JSON.stringify(misfitLabels));
+        // ux3: every column label the game has (COLUMN_LABEL) is a question that fits two lines, phones and desktop.
+        const labels = COLUMN_LABEL ? Object.values(COLUMN_LABEL) : null;
+        check('ux3 labels: every COLUMN_LABEL value ends in "?"', Boolean(labels) && labels.every(label => label.endsWith('?')), JSON.stringify(labels?.filter(label => !label.endsWith('?')) ?? 'COLUMN_LABEL not exported'));
+        const labelViewports = [...HEADER_VIEWPORTS, [1280, 800, false]];
+        const misfitLabels = labels ? await headerMisfitsAcross(labels, labelViewports) : null;
+        check(`ux3 labels: every COLUMN_LABEL value fits two lines of a column at ${labelViewports.map(([w, h]) => `${w}x${h}`).join(', ')}`, misfitLabels?.length === 0, JSON.stringify(misfitLabels ?? 'COLUMN_LABEL not exported'));
+        const tags = FIXED_QUESTION_TAGS && REGIONS ? [...FIXED_QUESTION_TAGS, ...Object.keys(REGIONS).map(key => `region:${key}`)] : null;
+        const unlabelled = tags && COLUMN_LABEL ? tags.filter(tag => !COLUMN_LABEL[tag]) : null;
+        check('ux3 labels: every fixed question tag and every region has a column label', unlabelled?.length === 0, JSON.stringify(unlabelled ?? 'COLUMN_LABEL, FIXED_QUESTION_TAGS or REGIONS missing'));
       }
       if (n === 1) {
         // Tap an animal's tile: it's picked in the grid (its actions in the status line); tap again to drop it.
