@@ -1087,6 +1087,284 @@ async function main() {
     check(`ux3 pill: at 390x844 each unanswered On camera count says "N of ${orderSize} gems" and shows "N/${orderSize}"`, pills.length > 0 && pills.every(pill => pill.label === `${pill.have} of ${orderSize} gems` && pill.text.startsWith(`${pill.have}/${orderSize}`)), JSON.stringify(pills));
     report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, pills };
 
+    // ux2 / ux7 witness: the status line teaches as the round goes (match -> scout -> compare), holds its teaching while
+    // covered or hidden, shows the witness intro once after the match hint's first read, and keeps its ticker promises
+    // (a)-(e). A fresh profile (how-to unseen, Auto rule-out on, the default), seed-7 round 1. Fails soft: every check below
+    // is recorded once, pass or fail, and the page is handed back at 390x844, Auto rule-out off, round 1 fresh.
+    const hints = { steps: {}, error: null, log: [], marks: [] };
+    {
+      const TICKER = 'button[aria-label="Pause the clue line"]';
+      // One sample every 200 ms into window.__tickerLog; window.__tickerMark(what) notes the test's own steps.
+      const startRecorder = () => evaluate(TICKER => {
+        window.__tickerLog = [];
+        window.__tickerMarks = [];
+        window.__tickerMark = what => window.__tickerMarks.push({ t: Date.now(), what });
+        const shows = el => Boolean(el && el.getClientRects().length > 0);
+        const text = el => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        window.__tickerTimer = setInterval(() => {
+          const ticker = document.querySelector(TICKER);
+          const stage = ticker?.querySelector('[data-hint-stage]');
+          const intro = ticker?.querySelector('[data-witness-intro]');
+          let state = null;
+          try { state = window.__cc?.state(); } catch { /* the scene isn't up */ }
+          window.__tickerLog.push({
+            t: Date.now(), visible: shows(ticker), paused: ticker?.getAttribute('aria-pressed') === 'true', dialog: Boolean(document.querySelector('[role=dialog]')),
+            line: ticker?.querySelector('[data-line]')?.dataset.line ?? null, now: ticker?.dataset.now ?? null,
+            caption: shows(ticker?.querySelector('[data-caption]')),
+            stage: shows(stage) ? stage.dataset.hintStage : null, stageText: shows(stage) ? text(stage) : null,
+            intro: shows(intro), introText: shows(intro) ? text(intro) : null,
+            live: document.querySelector('[data-teach-live]') ? text(document.querySelector('[data-teach-live]')) : null,
+            hint: Boolean(state?.hint), movesUsed: state?.movesUsed ?? null,
+          });
+        }, 200);
+      }, TICKER);
+      const mark = what => evaluate(what => window.__tickerMark?.(what), what).catch(() => null);
+      const samples = () => evaluate(() => window.__tickerLog ?? []).catch(() => []);
+      /** Waits up to `ms` for a sample after `since` that passes `ok` (a node-side predicate); returns it or null. */
+      const sampleWhere = async (ok, ms, since = Date.now()) => {
+        for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) {
+          const hit = (await samples()).find(sample => sample.t >= since && ok(sample));
+          if (hit) return hit;
+        }
+        return null;
+      };
+      const RE = { match: /match gems/i, scout: /next to an animal's photo/i, compare: /compare each column/i, auto: /ruled out for you/i, drag: /drag its photo right/i, witness: /glowing purple gem/i };
+      let initScript = null;
+      try {
+        // 1. Held while covered: a first visit opens the how-to; it stays open 8 s, then "Let's play".
+        ({ identifier: initScript } = await page('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.removeItem('critter-connect:animal-board-how-to:v5'); localStorage.removeItem('critter-connect:auto-rule-out:v1'); } catch {}" }));
+        await setViewport(390, 844);
+        await loadBoard();
+        await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScript });
+        initScript = null;
+        await startRecorder();
+        hints.steps.howToOpen = await evaluate(() => Boolean([...document.querySelectorAll('[role=dialog] button')].find(b => /let's play/i.test(b.textContent))));
+        await sleep(8000);
+        hints.steps.letsPlay = await evaluate(() => { const play = [...document.querySelectorAll('[role=dialog] button')].find(b => /let's play/i.test(b.textContent)); play?.click(); return Boolean(play); });
+        await sleep(300);
+        // 2. Held while hidden: below `roomy` the status line isn't drawn.
+        await setViewport(375, 548);
+        await mark('hidden');
+        await sleep(7000);
+        // 3. Match, then the witness intro (only after the match hint's first full read).
+        await setViewport(390, 844);
+        const shownAt = Date.now();
+        await mark('shown');
+        // (The board's idle caption may come first: it is an event, and the line shows the newest when it uncovers.)
+        hints.steps.matchFirst = await sampleWhere(sample => sample.stage === 'match' || sample.intro, 15_000, shownAt);
+        hints.steps.intro = await sampleWhere(sample => sample.intro, 20_000, shownAt);
+        hints.steps.afterIntro = hints.steps.intro ? await sampleWhere(sample => sample.stage && !sample.intro, 20_000, hints.steps.intro.t) : null;
+        // 4. Scout: fill a question X until its answer stamps, without showing any animal's answer to any question. Only a
+        // move's own clear scouts (`nearColorsBy` says exactly what), and only next to an animal still in (animalBoard
+        // `scouted`). On a 7x7 board five cards touch nearly every cell, so three of the four the camera didn't catch are
+        // ruled out first (all four would end the round as found once they're released): two cards are left to avoid.
+        hints.steps.steer = await evaluate(async () => {
+          const cc = window.__cc;
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const start = cc.clue();
+          const kept = start.suspects.find(id => id !== start.mysteryId);
+          const ruledOut = start.suspects.filter(id => id !== start.mysteryId && id !== kept);
+          for (const id of ruledOut) { window.__keyMark(id, true); await wait(300); }
+          await cc.waitIdle();
+          const gems = start.orders.map(order => order.gem);
+          const live = id => { const clue = cc.clue(); return !clue.marked.includes(id) && !clue.released.includes(id); };
+          // No question's gem next to a card still in, in the move's own clear.
+          const quiet = move => !cc.nearColorsBy(move).some(([id, colors]) => live(id) && colors.some(gem => gems.includes(gem)));
+          const played = [];
+          for (let i = 0; i < 25 && !cc.clue().orders.some(order => order.answer !== null); i++) {
+            const have = Object.fromEntries(cc.clue().orders.map(order => [order.gem, order.have]));
+            // Prefer clearing the question nearest full, then the biggest clear.
+            const value = move => Math.max(-1, ...move.colors.map(gem => have[gem] ?? -1)) * 10 + move.largest;
+            const move = cc.validMoves().filter(quiet).sort((x, y) => value(y) - value(x))[0];
+            if (!move) break;
+            const result = await cc.drag(move, { input: 'touch', timeoutMs: 30_000 });
+            played.push({ from: move.from, to: move.to, colors: move.colors, counted: result.counted });
+          }
+          await window.__gridRest();
+          const clue = cc.clue();
+          const order = clue.orders.find(other => other.answer !== null);
+          return {
+            tag: order?.tag ?? null, gem: order?.gem ?? null, mysteryId: clue.mysteryId, kept, ruledOut: ruledOut.filter(id => clue.marked.includes(id)).length,
+            moves: played.length, played, stamped: Boolean(order), scouted: Boolean(order?.seen.some(Boolean)),
+            // The compare stage's own condition: some answered question already has an answer shown beside a photo.
+            compareAlready: clue.orders.some(other => other.answer !== null && other.seen.some(Boolean)), status: clue.status,
+          };
+        }).catch(error => ({ error: String(error) }));
+        await mark('steered');
+        const steeredAt = Date.now();
+        hints.steps.scout = await sampleWhere(sample => sample.stage === 'scout', 20_000, steeredAt);
+        // 5. Compare: scout X next to a card still in whose X answer matches the camera's (the camera animal's always does),
+        // so Auto rule-out leaves the kept look-alike in. Failing that, clear next to those cards to bring new gems in.
+        hints.steps.scoutX = await evaluate(async ({ tag }) => {
+          const cc = window.__cc;
+          const played = [];
+          for (let i = 0; i < 15; i++) {
+            const clue = cc.clue();
+            const order = clue.orders.find(other => other.tag === tag);
+            if (!order || order.seen.some(Boolean) || clue.status !== 'playing') break;
+            const live = id => !clue.marked.includes(id) && !clue.released.includes(id);
+            const agrees = id => order.row[clue.suspects.indexOf(id)] === (order.answer === 'yes');
+            const targets = clue.suspects.filter(id => live(id) && agrees(id));
+            const near = move => cc.nearColorsBy(move);
+            const moves = cc.validMoves().filter(move => !near(move).some(([id, colors]) => live(id) && !agrees(id) && colors.includes(order.gem)));
+            const move = moves.find(candidate => near(candidate).some(([id, colors]) => targets.includes(id) && colors.includes(order.gem)))
+              ?? moves.find(candidate => near(candidate).some(([id]) => targets.includes(id))) ?? moves[0];
+            if (!move) break;
+            await cc.drag(move, { input: 'touch', timeoutMs: 30_000 });
+            played.push({ from: move.from, to: move.to });
+          }
+          await window.__gridRest();
+          const clue = cc.clue();
+          const order = clue.orders.find(other => other.tag === tag);
+          return { moves: played.length, scouted: Boolean(order?.seen.some(Boolean)), status: clue.status };
+        }, hints.steps.steer ?? {}).catch(error => ({ error: String(error) }));
+        await mark('scouted');
+        hints.steps.compareOn = await sampleWhere(sample => sample.stage === 'compare' && RE.auto.test(sample.stageText ?? ''), 20_000);
+        // 6. Pause: a tap holds the line for 9 s (the board's idle hint comes meanwhile; its caption waits). A tap on the board
+        // then hides that hint, which withdraws the waiting caption; a second tap on the line moves it on, with no caption.
+        // A gem tapped twice (pick, drop) is board input: the idle hint's 8 s start again, so it comes during the pause.
+        await evaluate(async () => { const move = window.__cc.validMoves()[0]; if (move) { await window.__cc.tap(move.from, { input: 'touch' }); await window.__cc.tap(move.from, { input: 'touch' }); } }).catch(() => null);
+        const pauseAt = Date.now();
+        await evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+        await mark('pause');
+        await sleep(9000);
+        const tapAt = Date.now();
+        const boardHint = await evaluate(async () => {
+          const shown = window.__cc.state().hint;
+          if (shown) { await window.__cc.tap(shown.from, { input: 'touch' }); await window.__cc.tap(shown.from, { input: 'touch' }); }
+          return shown;
+        }).catch(() => null);
+        const resumeAt = Date.now();
+        await evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+        await mark('resume');
+        await sleep(3000);
+        const paused = (await samples()).filter(sample => sample.t >= pauseAt + 400 && sample.t < tapAt);
+        const resumed = (await samples()).filter(sample => sample.t >= resumeAt + 400);
+        hints.steps.pause = {
+          lines: [...new Set(paused.map(sample => sample.line))], samples: paused.length, hintWhilePaused: paused.some(sample => sample.hint), boardHint,
+          after: [...new Set(resumed.map(sample => sample.line))], captionAfter: resumed.some(sample => sample.caption),
+        };
+        // 7. Auto rule-out off (what the round loop expects): the compare hint says to drag the photo instead.
+        await mark('auto-off');
+        hints.steps.autoOff = await autoSwitch(false);
+        hints.steps.compareOff = await sampleWhere(sample => sample.stage === 'compare' && RE.drag.test(sample.stageText ?? ''), 20_000);
+      } catch (error) {
+        hints.error = String(error?.stack ?? error).slice(0, 600);
+      }
+      hints.log = await samples();
+      hints.marks = await evaluate(() => window.__tickerMarks ?? []).catch(() => []);
+      await evaluate(() => clearInterval(window.__tickerTimer)).catch(() => null);
+      if (initScript) await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScript }).catch(() => null);
+      const suspectNames = await evaluate(() => window.__cc?.clue()?.suspects ?? []).then(ids => ids.map(id => names.get(id)).filter(Boolean)).catch(() => []);
+      // Hand the page back: Auto rule-out off, 390x844, round 1 fresh.
+      try {
+        if (!hints.steps.autoOff) await autoSwitch(false);
+        await setViewport(390, 844);
+        await loadBoard();
+      } catch (error) {
+        hints.error ??= `hand back: ${String(error).slice(0, 300)}`;
+      }
+
+      const { log, marks, steps } = hints;
+      const markAt = what => marks.find(entry => entry.what === what)?.t ?? null;
+      const shownAt = markAt('shown');
+      const hiddenAt = markAt('hidden');
+      const hiddenSamples = log.filter(sample => hiddenAt && shownAt && sample.t >= hiddenAt + 400 && sample.t < shownAt);
+      check('ux2 hints: held while the how-to covers it or the status line is hidden (375x548, 7 s: no hint drawn), then the match hint shows at 390x844',
+        Boolean(steps.howToOpen && steps.letsPlay) && hiddenSamples.length >= 20 && hiddenSamples.every(sample => !sample.stage) && steps.matchFirst?.stage === 'match' && !steps.matchFirst.intro,
+        JSON.stringify({ howToOpen: steps.howToOpen, letsPlay: steps.letsPlay, hidden: hiddenSamples.length, drawn: hiddenSamples.filter(sample => sample.stage).length, first: steps.matchFirst, error: hints.error }));
+      check('ux2 hints: no question answered: the match hint points to matching gems into the On camera row',
+        Boolean(steps.matchFirst?.stage === 'match' && RE.match.test(steps.matchFirst.stageText ?? '')), JSON.stringify(steps.matchFirst));
+      check('ux2 hints: a question answered, none of its answers shown: the scout hint points to matching next to an animal\'s photo',
+        Boolean(steps.scout && RE.scout.test(steps.scout.stageText ?? '')), JSON.stringify({ steer: steps.steer, scout: steps.scout }));
+      check('ux2 hints: an answer shown beside a photo, Auto rule-out on: the compare hint says the rest are ruled out for you',
+        Boolean(steps.compareOn && RE.compare.test(steps.compareOn.stageText ?? '')), JSON.stringify({ scoutX: steps.scoutX, compare: steps.compareOn }));
+      check('ux2 hints: with Auto rule-out off the compare hint says to drag the photo right',
+        Boolean(steps.autoOff?.after === 'false' && steps.compareOff && RE.compare.test(steps.compareOff.stageText ?? '')), JSON.stringify({ autoOff: steps.autoOff, compare: steps.compareOff }));
+      const ORDER = ['match', 'scout', 'compare'];
+      const stagesSeen = log.map(sample => sample.stage).filter(Boolean).filter((stage, i, all) => stage !== all[i - 1]);
+      check('ux2 hints: the stages never go back and cover match, scout and compare, in that order',
+        sameList([...new Set(stagesSeen)], ORDER) && stagesSeen.every((stage, i) => i === 0 || ORDER.indexOf(stage) > ORDER.indexOf(stagesSeen[i - 1])), JSON.stringify(stagesSeen));
+      const teachTexts = [...new Set(log.flatMap(sample => [sample.stageText, sample.introText, sample.live]).filter(Boolean))];
+      const named = name => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      const giveaways = teachTexts.filter(text => /\d/.test(text) || suspectNames.some(name => named(name).test(text)));
+      check('ux2 hints: no hint or teaching text names an animal or holds a digit',
+        teachTexts.length >= 3 && suspectNames.length === 5 && giveaways.length === 0, JSON.stringify({ texts: teachTexts, names: suspectNames, giveaways }));
+      const pause = steps.pause;
+      check('ux2 hints: a tap pauses the line for 9 s (the idle caption waits); a caption withdrawn meanwhile never shows, and another tap moves the line on',
+        Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && pause.after[0] !== pause.lines[0] && !pause.captionAfter),
+        JSON.stringify(pause ?? null));
+      // The board's idle hint, whenever it came up on a visible, unpaused line with nothing open, is captioned within 1.5 s.
+      // (Not over a fact: a fresh fact keeps its turn, and the caption comes right after it.)
+      const hintStarts = log.filter((sample, i) => sample.hint && !log[i - 1]?.hint && sample.visible && !sample.paused && !sample.dialog && !sample.line?.startsWith('fact:'));
+      const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.t + 1500));
+      check('ux2 hints: each time the board\'s idle hint shows, the status line captions it within 1.5 s',
+        hintStarts.length >= 1 && uncaptioned.length === 0, JSON.stringify({ hints: hintStarts.length, uncaptioned: uncaptioned.map(sample => sample.t - log[0].t) }));
+
+      // Timeline invariants over the recorded samples. Runs: consecutive samples on one line.
+      const runs = [];
+      for (const sample of log) {
+        if (runs.at(-1)?.line === sample.line) runs.at(-1).samples.push(sample);
+        else runs.push({ line: sample.line, samples: [sample] });
+      }
+      const last = log.at(-1);
+      const ended = run => run.samples.at(-1) !== last; // a run cut by the recording's end says nothing
+      const span = (run, i) => (runs[i + 1]?.samples[0].t ?? run.samples.at(-1).t) - run.samples[0].t;
+      const lineSeen = log.some(sample => sample.line);
+      // (a) a fact's first showing gets its full turn.
+      const firstFacts = runs.map((run, i) => ({ run, i })).filter(({ run, i }) => run.line?.startsWith('fact:') && ended(run) && runs.findIndex(other => other.line === run.line) === i);
+      const shortFacts = firstFacts.filter(({ run, i }) => span(run, i) < 5500).map(({ run, i }) => ({ line: run.line, ms: span(run, i) }));
+      check('ux2 hints: invariant (a): each fact\'s first showing lasts at least 5.5 s', firstFacts.length >= 1 && shortFacts.length === 0, JSON.stringify({ facts: firstFacts.length, short: shortFacts }));
+      // (b) an event (a said line, h-key) that came in during a fresh fact and is still current when it ends is the next non-fact line.
+      const queued = firstFacts.flatMap(({ run, i }) => {
+        const atStart = run.samples[0].now;
+        const atEnd = run.samples.at(-1).now;
+        if (!atEnd?.startsWith('h') || atEnd === atStart || runs[i + 1]?.samples[0].now !== atEnd) return [];
+        const next = runs.slice(i + 1).find(other => !other.line?.startsWith('fact:'));
+        return [{ fact: run.line, event: atEnd, next: next?.line ?? null }];
+      });
+      check('ux2 hints: invariant (b): an event that came in during a fresh fact, still current when it ends, is the next line shown', lineSeen && queued.every(entry => entry.next === `event:${entry.event}`), JSON.stringify({ lineSeen, queued }));
+      // (c) no event shows twice.
+      const eventRuns = runs.filter(run => run.line?.startsWith('event:'));
+      const repeated = [...new Set(eventRuns.map(run => run.line))].filter(line => eventRuns.filter(run => run.line === line).length > 1);
+      check('ux2 hints: invariant (c): no event line shows twice', eventRuns.length >= 1 && repeated.length === 0, JSON.stringify({ events: eventRuns.length, repeated }));
+      // (d) the caption goes with the board's hint (within 300 ms of it going).
+      let hintGoneAt = null;
+      const lateCaptions = [];
+      for (const sample of log) {
+        if (sample.hint) hintGoneAt = null; else hintGoneAt ??= sample.t;
+        if (sample.caption && !sample.hint && hintGoneAt !== null && sample.t - hintGoneAt > 300) lateCaptions.push(sample.t - hintGoneAt);
+      }
+      check('ux2 hints: invariant (d): no caption shows more than 300 ms after the board\'s hint went', log.some(sample => sample.caption) && lateCaptions.length === 0, JSON.stringify({ captions: log.filter(sample => sample.caption).length, late: lateCaptions }));
+      // (e) rest comes back within 16 s of each idle stretch's start (shown again, a move, a resume), till the next start or a pause.
+      const starts = [shownAt, markAt('resume'), ...log.filter((sample, i) => i > 0 && sample.movesUsed !== log[i - 1].movesUsed).map(sample => sample.t)].filter(Boolean).sort((a, b) => a - b);
+      const stops = [...starts, markAt('pause'), markAt('auto-off'), last?.t].filter(Boolean);
+      const stretches = starts.map(start => ({ start, end: Math.min(...stops.filter(stop => stop > start)) })).filter(({ start, end }) => end - start >= 16_000);
+      const noRest = stretches.filter(({ start }) => !log.some(sample => sample.line?.startsWith('rest:') && sample.t >= start && sample.t <= start + 16_000)).map(({ start, end }) => ({ start: start - log[0].t, end: end - log[0].t }));
+      check('ux2 hints: invariant (e): the teaching line comes back within 16 s of each idle stretch\'s start', stretches.length >= 1 && noRest.length === 0, JSON.stringify({ stretches: stretches.length, noRest }));
+
+      // ux7 witness: the intro waits for the match hint's full read, shows within 20 s of the line showing, and only once.
+      const intro = steps.intro;
+      const beforeIntro = intro ? log.filter(sample => sample.t >= shownAt && sample.t < intro.t) : [];
+      const matchRead = beforeIntro.filter(sample => sample.line === 'rest:stage-match' && sample.visible && !sample.paused && !sample.dialog).length * 200;
+      check('ux7 witness: the intro waits for the match hint\'s full read, then shows within 20 s',
+        Boolean(intro && shownAt && intro.t - shownAt <= 20_000 && matchRead >= 4000 && RE.witness.test(intro.introText ?? '')), JSON.stringify({ afterMs: intro && shownAt ? intro.t - shownAt : null, matchReadMs: matchRead, intro }));
+      const introRuns = runs.filter(run => run.samples.some(sample => sample.intro));
+      check('ux7 witness: the intro shows once on this page, then the line returns to a stage hint',
+        introRuns.length === 1 && Boolean(steps.afterIntro), JSON.stringify({ runs: introRuns.length, after: steps.afterIntro }));
+      // [data-teach-live] says each teaching line the ticker rests on (match hint, intro), apart from 400 ms after a change.
+      const changes = runs.map(run => run.samples[0].t);
+      const settled = sample => !changes.some(t => sample.t >= t && sample.t < t + 400);
+      const teaching = log.filter(sample => sample.line?.startsWith('rest:') && (sample.stageText || sample.introText) && settled(sample));
+      const unsaid = teaching.filter(sample => sample.live !== (sample.introText ?? sample.stageText)).map(sample => ({ line: sample.line, live: sample.live }));
+      check('ux7 witness: [data-teach-live] says each teaching line shown, the match hint and the intro among them',
+        teaching.some(sample => sample.stage === 'match') && teaching.some(sample => sample.intro) && unsaid.length === 0, JSON.stringify({ teaching: teaching.length, unsaid: unsaid.slice(0, 5) }));
+      report.hints = { steps, error: hints.error, marks, samples: log.length };
+      writeFileSync(path.join(outDir, 'hint-block-log.json'), JSON.stringify({ marks, log }, null, 1));
+      if (hints.error) console.log(`hint block: ${hints.error}`);
+      console.log(`hint block: steer ${JSON.stringify({ ...steps.steer, played: undefined })}`);
+    }
+
     const journalFinds = new Set();
     let previewChecked = false;
     let sparkleChecked = false;
@@ -2069,9 +2347,21 @@ async function main() {
         if (!hintChecked) {
           const hint = await evaluate(async () => {
             const cc = window.__cc;
-            for (let i = 0; i < 200 && !cc.state().hint; i++) await new Promise(resolve => setTimeout(resolve, 100)); // HINT_MS is 8 s
+            // ux2 caption: the status line's lines meanwhile (data-line), then its caption of the hint and the hint's going.
+            const ticker = () => document.querySelector('button[aria-label="Pause the clue line"]');
+            const line = () => ticker()?.querySelector('[data-line]')?.dataset.line ?? null;
+            const captioned = () => Boolean(ticker()?.querySelector('[data-caption]')?.getClientRects().length);
+            const events = new Set();
+            for (let i = 0; i < 200 && !cc.state().hint; i++) {
+              if (line()?.startsWith('event:')) events.add(line());
+              await new Promise(resolve => setTimeout(resolve, 100)); // HINT_MS is 8 s
+            }
             const shown = cc.state().hint;
             if (!shown) return { shown };
+            const hintAt = Date.now();
+            let captionMs = null;
+            for (; Date.now() - hintAt <= 1500; await new Promise(resolve => setTimeout(resolve, 50))) if (captioned()) { captionMs = Date.now() - hintAt; break; }
+            if (line()?.startsWith('event:')) events.add(line()); // the caption's own line counts as shown before the tap
             const clue = cc.clue();
             const rank = move => {
               const near = cc.nearColorsBy(move);
@@ -2080,13 +2370,23 @@ async function main() {
             };
             const valid = cc.validMoves().some(move => JSON.stringify([move.from, move.to]) === JSON.stringify([shown.from, shown.to]));
             const best = Math.max(...cc.validMoves().map(rank));
+            const tapAt = Date.now();
+            const afterTap = [];
+            const sampler = setInterval(() => afterTap.push({ ms: Date.now() - tapAt, line: line(), caption: captioned() }), 50);
             await cc.tap(shown.from, { input: 'touch' });
             const after = cc.state().hint;
+            while (Date.now() - tapAt < 600) await new Promise(resolve => setTimeout(resolve, 50));
+            clearInterval(sampler);
+            afterTap.push({ ms: Date.now() - tapAt, line: line(), caption: captioned() });
             await cc.tap(shown.from, { input: 'touch' });
-            return { shown, valid, rank: rank(shown), best, after };
+            const backTo = afterTap.filter(sample => sample.line !== afterTap[0].line && events.has(sample.line)).map(sample => sample.line);
+            return { shown, valid, rank: rank(shown), best, after, caption: { captionMs, events: [...events], clearedBy600: !afterTap.at(-1).caption, backTo, samples: afterTap.length } };
           });
           hintChecked = true;
-          check(`round ${n}: left idle, the board hints the most useful kind of swap, and a tap hides it`, Boolean(hint.shown) && hint.valid && hint.rank === hint.best && hint.after === null, JSON.stringify(hint));
+          check(`round ${n}: left idle, the board hints the most useful kind of swap, and a tap hides it`, Boolean(hint.shown) && hint.valid && hint.rank === hint.best && hint.after === null, JSON.stringify({ ...hint, caption: undefined }));
+          // ux2 caption: computed in the same read; its own check, so the baseline's hint check above stays as it was.
+          check(`ux2 hints: round ${n}: the idle hint's caption shows within 1.5 s, is gone 600 ms after the tap that hides the hint, and no earlier event comes back`,
+            Boolean(hint.caption && hint.caption.captionMs !== null && hint.caption.clearedBy600 && hint.caption.backTo.length === 0), JSON.stringify(hint.caption ?? null));
         }
         const before = state;
         const result = await evaluate(async () => {
