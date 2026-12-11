@@ -1,13 +1,13 @@
 // The animal board screen (plans 044, 045). Mobile-first: the evidence grid on top
-// (its corner holds the menu, hearts and moves; its Camera cell, the witness notes), then the board, which
-// is as tall as the screen is wide, then the status line when the phone is tall
-// enough (globals.css `roomy`); a tall phone's spare height grows the grid's rows.
+// (its corner holds the menu, hearts and moves; its Camera cell, the witness notes), then the status line when the
+// phone is tall enough (globals.css `roomy`), then the board, which is as tall as the screen is wide; a tall phone's
+// spare height grows the grid's rows.
 // From the md breakpoint the board takes the left, the grid and status the right; from
 // lg the witness notes fill the space below them (no notes drawer there).
 // In the grid, an animal's name pill picks it (tap), opens its field guide (hold)
 // and rules it out (slide right).
 import Head from 'next/head';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Gem, Heart, Menu, NotebookPen, Pause } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
@@ -116,7 +116,7 @@ const BOARD_KEYS_HINT = 'Arrows move the cursor. Shift + arrows swap its gem tha
  * still change but nothing counts as read: a rest line is reported read (`onRestRead`) only after
  * a full, visible, unpaused turn.
  */
-function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, keys = false }: { now: ReactNode; nowKey: string; nowKind: NowKind; facts: Fact[]; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean }) {
+function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, keys = false, boxRef }: { now: ReactNode; nowKey: string; nowKind: NowKind; facts: Fact[]; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean; boxRef?: RefObject<HTMLButtonElement> }) {
   const [at, setAt] = useState<Line>(REST);
   const [paused, setPaused] = useState(false);
   const [scroll, setScroll] = useState(0);
@@ -217,6 +217,7 @@ function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, key
   return (
     // The live region announces each event once; this rotating copy is for the eyes, and the button pauses it.
     <button
+      ref={boxRef}
       type="button"
       aria-pressed={paused}
       aria-label="Pause the clue line"
@@ -270,17 +271,24 @@ export function AnimalGame() {
     const timer = window.setTimeout(() => setReveal(current => (current === reveal ? NO_REVEAL : current)), REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [reveal]);
-  // The field guide's and round end's drawers reach up to the board's top edge (the grid above stays visible).
+  // The field guide's and round end's drawers reach up to the board's top edge, or on a phone with the status line
+  // (above the board) to that line's top, so they keep their height and cover it (the grid above stays visible).
   const board = useRef<HTMLElement>(null);
   const gridBox = useRef<HTMLDivElement>(null);
-  // The board's box: its top for both drawers; the round-end card also keeps to its left and width (desktop: the grid is beside it).
+  const tickerBox = useRef<HTMLButtonElement>(null);
+  // The drawers' box: the top as above; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
   const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0 });
   const drawerUp = sheet?.kind === 'suspect' || Boolean(session?.end);
   useLayoutEffect(() => {
     if (!drawerUp) return;
     const measure = () => {
       const box = board.current?.getBoundingClientRect();
-      setBoardBox(box ? { top: box.top, left: box.left, width: box.width } : { top: 0, left: 0, width: window.innerWidth });
+      if (!box) { setBoardBox({ top: 0, left: 0, width: window.innerWidth }); return; }
+      const line = tickerBox.current;
+      const lineBox = line && line.getClientRects().length > 0 ? line.getBoundingClientRect() : null;
+      // The line's slot starts at its top margin: the drawer covers the whole 56px row the line sits in.
+      const top = line && lineBox && lineBox.bottom <= box.top + 0.5 ? lineBox.top - parseFloat(getComputedStyle(line).marginTop) : box.top;
+      setBoardBox({ top, left: box.left, width: box.width });
     };
     measure();
     // The grid above can change height (round end: the mystery's row rises into the Camera row), moving the board.
@@ -566,6 +574,8 @@ export function AnimalGame() {
           <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery) : ''}</p>
         </div>
 
+        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} boxRef={tickerBox} />
+
         <section
           ref={board}
           role="application"
@@ -581,8 +591,6 @@ export function AnimalGame() {
           <p id="board-keys" className="sr-only">{BOARD_KEYS_HINT}</p>
           <p className="sr-only" aria-live="polite">{boardStatus}</p>
         </section>
-
-        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} />
 
         {/* Hidden during review: the card then shows the animal's own field notes (with sources); this list is the round's witness notes, one standard sentence per sign. */}
         {wide && round && !reviewing && (

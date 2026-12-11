@@ -656,7 +656,7 @@ Rules for every step:
   - **Live region.** A new sr-only `aria-live="polite"` `<p data-teach-live>` holds the plain text of the current teaching rest (a stage hint or the intro), and `''` otherwise. `status`'s idle fallback becomes `''`.
   - **Verify:** run (E), save as `e2e-s5`. All `ux2` and `ux7 witness` checks pass.
 
-- [ ] S6 · The status line moves between grid and board on phones, and the drawers keep their height (item 7): `AnimalGame.tsx`
+- [x] S6 · The status line moves between grid and board on phones, and the drawers keep their height (item 7): `AnimalGame.tsx`
   - **DOM order** in `main`: grid div, then `StatusTicker`, then the board `section`. The grid areas on md and lg don't change. Update the file's header comment.
   - **Drawers.** `StatusTicker` gets `boxRef` (its button). The board-box measure (`:223-235`) takes its `top` from the ticker when the ticker is visible (`getClientRects().length > 0`) and sits above the board. Otherwise it uses the board's top. Left and width still come from the board.
   - **Verify:** run (E), save as `e2e-s6`.
@@ -811,6 +811,8 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S4 `next()` deviates from Target design 2: after an event the line goes to rest (then the facts' round-robin), not on through every fact. The first e2e-s4 run failed invariant (e): event 6 s + two round-robin facts put rest at 18 s after a move. The teaching now comes back right after each move's line.
 - S4 `known` (the design's `shown`) holds every `nowKey` that came in, shown or not: a withdrawn caption that replaced a waiting event never brings that event back ("nothing old shows again"); the live region already read it. `hintText(stage, autoRuleOut)` picks compare's words. `boxRef` waits for S6.
 - S5 `[data-teach-live]` holds the teaching text whenever the round plays (the intro while it's due and a witness gem is there, else the stage hint), whatever the ticker is showing, and `''` otherwise. `witnessOnBoard` reads the pins from the settled board's own `pins` list.
+- S6 drawers hang from the status line's slot top (button top minus its 4px top margin), not the button's top: the slot is where the board's top was (380 / 285), so the drawers keep 464 / 355 and cover the whole 56px row. The `ux7 order` guide check now compares with that slot top (`ticker.slotTop`); the button's own top is 4px lower, which the S2 check had missed.
+- S6 hint block's caption check skips board hints that a scripted move hid within 400 ms (the first e2e-s6 run: one lasted 182 ms, steering's next move). By design such a caption is withdrawn with its hint, so it can't show; S5 passed only because the race didn't happen then.
 
 ## Log
 
@@ -826,5 +828,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 07:11 UTC · S3: e2e.mjs gains the hint block (fresh profile, how-to held 8 s, 375x548 held, match → witness intro → scout → compare (Auto on/off), pause, invariants (a)-(e), teach-live) and the round loop's caption check. typecheck/lint/test (339+1 todo) 0. checks-fail-first: T_ff 1418, 49 fail (all ux; 1357 kept pass; (K) only the replaced check); N_new = 61. Steering: X = system:freshwater stamped unscouted in 6 moves. e2e-s* deleted. Still failing: ux1–ux7.
 - 2026-12-11 07:58 UTC · S4: `roundHint.ts` (`HINT_TEXT`, `hintStage`, `hintText`); `StatusTicker` rewritten (rest/event/fact lines, `data-line`/`data-now`, `known`+`pending`, dwell held while paused/keys/held, `onRestRead`), `useMedia`, caption in `[data-caption]`, rest = loading/end/stage-*, idle fallback `HINT_TEXT.match`. typecheck/lint/test (339+1 todo) 0. e2e-s4: 1384/1418, 34 fail, all later-step ux (ux1, ux3–ux6, ux7 order, ux7 witness ×3); every ux2 passes; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6, ux7.
 - 2026-12-11 08:25 UTC · S5: `witnessOnBoard` (roundHint.ts), `useAnimalSession` returns `board`; `intro` wait/due/done (stage read → due, witness read or a note → done), witness rest `[data-witness-intro]` (Gem icon + `HINT_TEXT.witness`), sr-only `[data-teach-live]`, `status` idle fallback ''. typecheck/lint/test (339+1 todo) 0. e2e-s5: 1387/1418, 31 fail, all later-step ux (ux1, ux3–ux6, ux7 order); every ux2 and ux7 witness passes. Still failing: ux1, ux3, ux4, ux5, ux6, ux7 order.
+- 2026-12-11 08:53 UTC · S6: status line between grid and board (DOM order; md/lg areas unchanged), `boxRef` on the ticker, drawers anchor to its slot top on phones; e2e: guide check uses slot top, caption check skips hints hidden < 400 ms. typecheck/lint/test (339+1 todo) 0. e2e-s6: 1390/1418, 28 fail, all later-step ux (ux1, ux3–ux6); every ux2 and ux7 passes; board 390 @390x844 (top 436), 299 @360x640; guide 464 / 355; (K) only the replaced check. Still failing: ux1, ux3, ux4, ux5, ux6.
 
 ## Summary

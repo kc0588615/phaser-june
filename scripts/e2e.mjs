@@ -980,7 +980,9 @@ async function main() {
       await sleep(800);
       const seen = await evaluate(async () => {
         const rect = el => { const r = el?.getBoundingClientRect(); return r && el.getClientRects().length > 0 ? { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, height: Math.round(r.height * 10) / 10 } : null; };
-        const ticker = rect(document.querySelector('button[aria-label="Pause the clue line"]'));
+        const line = document.querySelector('button[aria-label="Pause the clue line"]');
+        // The line's 56px slot starts at its top margin (48px button + 4px above and below).
+        const ticker = rect(line) && { ...rect(line), slotTop: Math.round((line.getBoundingClientRect().top - parseFloat(getComputedStyle(line).marginTop)) * 10) / 10 };
         const board = rect(document.querySelector('section[aria-label="Game board"]'));
         const id = document.querySelector('table[aria-label="Evidence"] tr[data-suspect]')?.dataset.suspect;
         let guide = null;
@@ -1004,7 +1006,7 @@ async function main() {
       phoneOrder[`${width}x${height}`] = seen;
       check(`ux7 order: at ${width}x${height} the board keeps its height (${boardHeight} px)`, seen.board && Math.abs(seen.board.height - boardHeight) <= 0.5, JSON.stringify(seen));
       if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.board && seen.ticker.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
-      check(`ux7 order: at ${width}x${height} the field guide starts at the status line's top and keeps its height (${guideHeight} px)`, Boolean(seen.ticker && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.ticker.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
+      check(`ux7 order: at ${width}x${height} the field guide starts at the status line's top and keeps its height (${guideHeight} px)`, Boolean(seen.ticker && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.ticker.slotTop) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
     }
     // ux6: the top bar says what its numbers are ("Animal 1 of 5", the place, "N moves left"), each phrase on one line in
     // the grid's corner, and the corner no taller than a column header (so the board and the gem floors don't move).
@@ -1295,8 +1297,10 @@ async function main() {
         Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && pause.after[0] !== pause.lines[0] && !pause.captionAfter),
         JSON.stringify(pause ?? null));
       // The board's idle hint, whenever it came up on a visible, unpaused line with nothing open, is captioned within 1.5 s.
-      // (Not over a fact: a fresh fact keeps its turn, and the caption comes right after it.)
-      const hintStarts = log.filter((sample, i) => sample.hint && !log[i - 1]?.hint && sample.visible && !sample.paused && !sample.dialog && !sample.line?.startsWith('fact:'));
+      // (Not over a fact: a fresh fact keeps its turn, and the caption comes right after it. Not a hint a scripted move hid
+      // within 400 ms: its caption is withdrawn with it, by design.)
+      const lasted = i => (log.slice(i).find(sample => !sample.hint)?.t ?? Infinity) - log[i].t;
+      const hintStarts = log.filter((sample, i) => sample.hint && !log[i - 1]?.hint && lasted(i) >= 400 && sample.visible && !sample.paused && !sample.dialog && !sample.line?.startsWith('fact:'));
       const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.t + 1500));
       check('ux2 hints: each time the board\'s idle hint shows, the status line captions it within 1.5 s',
         hintStarts.length >= 1 && uncaptioned.length === 0, JSON.stringify({ hints: hintStarts.length, uncaptioned: uncaptioned.map(sample => sample.t - log[0].t) }));
