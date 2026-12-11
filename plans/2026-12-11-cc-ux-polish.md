@@ -735,6 +735,18 @@ Rules for every step:
   - **Report**, in the skill's format: can a first-time player get from the globe to a first rule-out from the screen alone?
   - **Fixes.** Fix the in-scope findings; each fix gets the checks plus (E). A big fix becomes a new step before Verification. The rest go in the report and the Summary.
 
+- [ ] S14 · Code-review fixes (Astra MUST-FIX 1–3): `globals.css`, `AnimalGame.tsx`, `scripts/e2e.mjs`
+  - **1 · short lg.** The 52px lg rows must not squeeze out the witness-notes sidebar on short wide windows (Astra: 1024×400 leaves it 0 px, and the notes drawer is off at lg). Make the lg `--ev-row` shrink with height, like the phone rule (`clamp(34px, calc((100dvh - <fixed parts>) / 6), 52px)`), with the fixed parts measured in the page so 1280×800 keeps 52px (ux4 photos ≥ 44). E2E: at 1024×400 and 1280×600 the notes sidebar is ≥ 1 notes row tall (measure one) and every header still fits (reuse the ux4 fit check).
+  - **2 · notes sheet past lg.** `sheet` can stay `notes` after a resize to lg, where the drawer isn't drawn, so `tickerHeld` stalls the line. Derive `notesOpen = !wide && sheet?.kind === 'notes'` and use it for both the drawer's render and `tickerHeld`. E2E: open notes at 900 px, resize to 1280, the line advances (its `data-line` changes within the dwell).
+  - **3 · hidden tab.** A background tab's timer still counts lines as read (the once-per-load witness intro can be used up unseen). Add `document.hidden` (visibilitychange) to `tickerHeld`. E2E: override `document.visibilityState`/`hidden` and dispatch `visibilitychange` while the witness intro shows; past its dwell it's still showing; back to visible, it gets a full turn.
+  - Checks + (E); new checks recorded in the Log (T grows).
+- [ ] S15 · Progress pill flash keeps its digits legible (Astra MUST-FIX 5): `EvidenceGrid.tsx`, `globals.css`, `scripts/e2e.mjs`
+  - In light mode the fill is the full gem color, and `ev-flash` paints the digits in that same color (≈1 s, unreadable near full). The digits keep their own color; the flash moves to the pill's edge (a keyed overlay ring in the gem color that fades, `prefers-reduced-motion` off like `ev-flash`). `ev-flash` stays for its other users. E2E: right after a gem lands in a pill, its digits' computed `color` is not transparent and has ≥ 4.5:1 on the fill under them.
+  - Checks + (E).
+- [ ] S16 · Invariant (b) must see a queued event (Astra MUST-FIX 6): `scripts/e2e.mjs` only
+  - The saved run passed (b) with `queued: []`. In the hint block, steer one event (an `h` key, the board's idle hint) to arrive while a fresh fact shows (a fresh fact lasts ≥ 6 s; the idle hint comes `HINT_MS` 8 s after the last input; e.g. slow the cascade with the bridge's animation speed so the answer lands later), then require `queued.length >= 1` and that event next. If no reliable trigger exists in the real game, record why under Decisions and keep (b) as a guard; don't change game timing for the test.
+  - (E); record the queued entry in the Log.
+
 ## Verification
 
 The final run happens on the final commit, after the code review (mission rule 7). There is no Failure modes section: the E2E reaches every new behaviour, and no isolated tests are written. The only unit-test change is the two existing assertions in `birds.test.ts`.
@@ -793,6 +805,26 @@ The final run happens on the final commit, after the code review (mission rule 7
 
 ## Code review (Astra)
 
+Run 2026-12-11 on `c3733003` vs `origin/main` (`astra-review --code origin/main`, exit 0).
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. [globals.css:109](/srv/critter-ai/worktrees/cc-ux-polish/src/styles/globals.css:109) — At 1024×400, six 52px evidence rows plus the header and ticker leave the witness-notes sidebar zero height. The notes drawer is disabled at this width, so collected notes are inaccessible.
+2. [AnimalGame.tsx:548](/srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx:548) — Open Witness notes at tablet width, then resize past `lg`. The drawer disappears, but `sheet` still holds `notes`, so the visible ticker stops advancing.
+3. [AnimalGame.tsx:202](/srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx:202) — Switching tabs leaves the reading timer running. It can mark the once-per-load witness introduction as read before the player sees it. Restart its dwell when the document becomes visible.
+4. [AnimalGame.tsx:193](/srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx:193) — Pause the initial hint, then play until a question is answered. The paused line renders the new stage immediately, replacing the instruction the player paused to read.
+5. [EvidenceGrid.tsx:318](/srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/EvidenceGrid.tsx:318) — In light mode, landing a blue, green, or orange gem flashes the digits in the same color as the fill. At 18/20 the count loses contrast for about a second. Flash the pill edge and keep the digits legible.
+6. [e2e.mjs:1336](/srv/critter-ai/worktrees/cc-ux-polish/scripts/e2e.mjs:1336) — The event-queue assertion passed with `queued: []` in the saved run. Trigger an event during a fresh fact and require that specific event to appear after the fact finishes. [S13 report](/srv/critter-ai/agent-state/missions/cc-ux-polish/e2e-s13/report.json)
+
+SHOULD-CONSIDER:
+
+- [AnimalGame.tsx:197](/srv/critter-ai/worktrees/cc-ux-polish/src/components/animalBoard/AnimalGame.tsx:197) — Remeasure ticker overflow on resize. Narrowing to 320px while a hint is displayed can clip its final line until the message changes.
+- The saved E2E run passed 1,419 checks. The plan’s `final-e2e/`, `after/` screenshots, and before/after summary are still pending. [Verification plan](/srv/critter-ai/worktrees/cc-ux-polish/plans/2026-12-11-cc-ux-polish.md:777)
+- Reviewed `agent/cc-ux-polish` at `c3733003` against cached `origin/main` at `7a32f035`. The read-only checkout blocked fetching, so remote freshness is unverified.
+
+**Handling:** MUST-FIX 1, 2, 3 → S14; 5 → S15; 6 → S16; 4 rejected (Decisions). SHOULD-CONSIDER 1 (remeasure overflow on resize) → Summary for the owner; 2 is the pending final Verification; 3 freshness: this session fetched `origin/main`.
 
 ## Release
 
@@ -819,6 +851,7 @@ The final run happens on the final commit, after the code review (mission rule 7
 - S10: CompareExample stays in step 1: at 390x844 and 1280x800 the body doesn't scroll with More tips closed (e2e). Step 1 keeps "the rows under it are the animals" from today's text (the example's "Animal 2" row needs it). Step 3's text follows the live Auto rule-out setting. More tips: `<details>` in a `bg-neutral-2` box, summary classes as `JournalSheet.tsx:90` (third copy, noted in Findings).
 - S11: `placeEmoji(place, animals)` (in `placeEmoji.ts` beside `PLACE_EMOJI`) does the pool filter; `PlaceList` takes an `emojiOf` prop like `foundIn`. The emoji span sits right after the name (`mr-auto`), so the count stays at the row's end. `fitZoom` uses the start centre's latitude (12°, now `START`).
 - S13: the playtest found the how-to sheet taller than the screen at 360x640 (Let's play off-screen; S10 moved `overflow-y-auto` to the body, so the grid item's auto min-height won over `max-h-full`). Fixed in place with `min-h-0` on the sheet, plus one new e2e check (`ux1 how-to: at 360x640 the sheet fits the screen…`, seen failing first: 1418/1419). T for the final run is now 1419. Scout hint skipped and witness intro skipped in random rounds are by design (forward-only stages; a note marks the intro done); noted in the report, not changed.
+- Code review (Astra) MUST-FIX 4 rejected: pausing holds events (news), not the rest line, which is the current instruction for the board. After a move moves the stage on (match → scout), freezing it would show a hint that no longer applies; the player who just moved isn't reading the paused line.
 
 ## Log
 
@@ -842,5 +875,6 @@ The final run happens on the final commit, after the code review (mission rule 7
 - 2026-12-11 11:25 UTC · S11: h2 "Pick a continent"; `placeEmoji.ts` (`PLACE_EMOJI` by place key + pool filter), `[data-emoji]` after each row's name; globe section `bg-color-4-transparent`; `fitZoom` (≤0 → 1.1, clamp [1.1, 4]) at `new Map`; "Surprise me" ghost link, aria-label "Surprise me: animals from everywhere". typecheck/lint/test (339+1 todo) 0. e2e-s11: 1418/1418, 0 fail; zoom 1.1 / 1.36 / 2.54 at 360x640 / 390x844 / 1280x800; every spin and found-ranges check passes; (K) only the replaced check. No ux group fails.
 - 2026-12-11 11:40 UTC · S12: CLUE_MATCH.md globe line (Pick a continent, emoji, tinted fitted globe, Surprise me ghost) + game sub-list (3-step how-to + More tips, top bar, staged hint texts, phone status order, witness intro, question labels + pill, lg grid); playtest SKILL.md Anywhere → Surprise me (2 lines). Markdown only, no E2E.
 - 2026-12-11 11:55 UTC · S13: playtest (fresh profile, globe → Africa → Play → Let's play unread → play by the line) reaches a first rule-out at 390x844 (auto, 14 moves), 360x640 (auto, 11), 1280x800 Auto off (drag, 10); 0 console errors, 0 failed requests. Bug fixed: how-to overflowed at 360x640 (`min-h-0` on the sheet) + new ux1 360x640 check (fail first 1418/1419). typecheck/lint/test (339+1 todo) 0. e2e-s13: 1419/1419; (K) only the replaced check. Report `docs/playtests/2026-12-11-first-play.md`, shots `$M/playtest/`.
+- 2026-12-11 11:51 UTC · Code review (Astra): APPROVE_WITH_CHANGES, 6 MUST-FIX; 1–3, 5, 6 accepted → S14–S16 (before Verification); 4 rejected (Decisions); SHOULD-CONSIDER resize remeasure → Summary. Plan-only.
 
 ## Summary
