@@ -25,6 +25,8 @@ export interface BoardHooks {
     onPhase(phase: ExplodePhase, cascade: boolean): number[] | void;
     /** The swap the idle hint shows; null for none. */
     hint?(): Move | null;
+    /** The idle hint's outline went away. */
+    hintHidden?(): void;
     /** A gem was picked: the animals a swap from it would release, and the answers it would scout (the preview). */
     preview?(cell: Cell): TilePreview;
     /** An animal's tile was tapped (plan 044). */
@@ -105,6 +107,7 @@ export class BoardController {
     /** The player did something (or the board changed): hide the idle hint and start its wait again. */
     activity(): void {
         this.hintTimer?.remove();
+        if (this.view.hintShown()) this.hooks.hintHidden?.();
         this.view.showHint(null);
         this.hintTimer = this.scene.time.delayedCall(HINT_MS, () => {
             if (!this.canMove || this.picked || this.press || this.tilePress) this.activity();

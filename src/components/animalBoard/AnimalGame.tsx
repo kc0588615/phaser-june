@@ -353,10 +353,13 @@ export function AnimalGame() {
     return () => { EventBus.off('clue-board-nudge', onNudge); };
   }, [playing, roundNo, say]);
 
-  // The idle hint's yellow box on the board: say what that swap does.
+  // The idle hint's yellow box on the board: say what that swap does, and drop the caption when the box goes.
+  const hintCaption = useRef(0);
   useEffect(() => {
     const onHint = ({ why }: EventPayloads['clue-board-hint']) => {
+      if (why === null) { setHint(h => h && h.id === hintCaption.current ? null : h); return; }
       if (!playing) return;
+      hintCaption.current = hintId.current + 1;
       say(why === 'release' ? 'Stuck? Swap the gems in the yellow box to release an animal you ruled out.'
         : why === 'scout' ? 'Stuck? Swap the gems in the yellow box to scout a hidden answer.'
         : 'Stuck? Try swapping the gems in the yellow box.', false);

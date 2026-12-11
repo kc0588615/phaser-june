@@ -18,7 +18,7 @@
 //   page  -> board 'clue-board-answer'    the mystery's answer to a question just landed in the grid (plan 046)
 //   board -> page  'clue-board-walked'    a ruled-out animal walked off the edge (plan 047)
 //   page  -> board 'clue-board-highlight' gems to glow: a held column's color board-wide, a held cell's next to its animal
-//   board -> page  'clue-board-hint'      the idle hint outlined a swap, and what it does (the status line captions it)
+//   board -> page  'clue-board-hint'      the idle hint outlined a swap, and what it does (the status line captions it); null when it hides
 import Phaser from 'phaser';
 import type { Heading } from '@/clueGame/animalBoard';
 import type { Cell, Grid, RareGem, Toys } from './BoardModel';
@@ -78,8 +78,8 @@ export interface EventPayloads {
     'clue-board-walked': { id: number };
     /** `all`: colors that glow everywhere; `near`: per animal, colors that glow only next to its card. */
     'clue-board-highlight': { all: GemType[]; near: Array<[id: number, gems: GemType[]]> };
-    /** The idle hint's swap: `release` clears next to an animal the player ruled out, `scout` shows a hidden answer, else `swap`. */
-    'clue-board-hint': { why: 'release' | 'scout' | 'swap' };
+    /** The idle hint's swap: `release` clears next to an animal the player ruled out, `scout` shows a hidden answer, else `swap`; null: its outline went away. */
+    'clue-board-hint': { why: 'release' | 'scout' | 'swap' | null };
 }
 
 export type BoardKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Escape';
