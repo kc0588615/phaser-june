@@ -3,7 +3,7 @@
 // phone is tall enough (globals.css `roomy`), then the board, which is as tall as the screen is wide; a tall phone's
 // spare height grows the grid's rows.
 // From the md breakpoint the board takes the left, the grid and status the right; from
-// lg the witness notes fill the space below them (no notes drawer there).
+// lg the witness notes fill the space below them (no notes drawer there, unless the window is too short for a note).
 // In the grid, an animal's name pill picks it (tap), opens its field guide (hold)
 // and rules it out (slide right).
 import Head from 'next/head';
@@ -67,8 +67,9 @@ function Stamp({ children }: { children: ReactNode }) {
   return <b className="rounded-xs bg-emphasis-icon px-xxs font-heavy text-on-emphasis-icon">{children}</b>;
 }
 
-/** Tailwind's lg breakpoint: the witness notes sit beside the board instead of in a drawer. */
-const WIDE = '(min-width: 64rem)';
+/** Tailwind's lg breakpoint, tall enough for a note under the grid (globals.css lg `--ev-row`): the witness notes sit
+ * beside the board instead of in a drawer. */
+const WIDE = '(min-width: 64rem) and (min-height: 508px)';
 /** Where the status line is drawn (its `roomy:flex md:flex`). */
 const TICKER_SHOWN = '(min-height: 560px), (min-width: 48rem)';
 
@@ -82,6 +83,18 @@ function useMedia(query: string): boolean {
     return () => list.removeEventListener('change', onChange);
   }, [query]);
   return matches;
+}
+
+/** The tab is in the background (minimized, another tab): nothing on screen is being read. */
+function usePageHidden(): boolean {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const onChange = () => setHidden(document.hidden);
+    onChange();
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+  return hidden;
 }
 
 type Sheet = { kind: 'suspect'; id: number } | { kind: 'notes' } | { kind: 'menu' } | null;
@@ -287,6 +300,7 @@ export function AnimalGame() {
   const [selected, setSelected] = useState<number | null>(null);
   const wide = useMedia(WIDE);
   const tickerShown = useMedia(TICKER_SHOWN);
+  const pageHidden = usePageHidden();
   const [hint, setHint] = useState<Hint | null>(null);
   const [boardBusy, setBoardBusy] = useState(false);
   // Cells just scouted, for the grid's one-time gem-color flash (and a pencilled one's sparkle or crossed-out guess).
@@ -544,8 +558,10 @@ export function AnimalGame() {
   const onLanded = useCallback(() => setLanded(roundNo ?? 0), [roundNo]);
   const onRowOrder = useCallback((ids: number[]) => setRowOrder({ roundNo: roundNo ?? 0, ids }), [roundNo, setRowOrder]);
   const reviewing = Boolean(end) && !boardBusy && landed === roundNo;
-  // The status line is hidden (short screens) or covered: nothing on it counts as read.
-  const tickerHeld = !tickerShown || helpOpen || journalOpen || sheet !== null || round?.status === 'out-of-moves' || reviewing;
+  // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
+  const notesOpen = !wide && sheet?.kind === 'notes';
+  // The status line is hidden (short screens, a background tab) or covered: nothing on it counts as read.
+  const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || (sheet !== null && sheet.kind !== 'notes') || round?.status === 'out-of-moves' || reviewing;
   const landOn = round && end && !boardBusy && !reviewing ? round.mysteryId : null;
 
   // The Camera cell opens the notes: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
@@ -615,7 +631,7 @@ export function AnimalGame() {
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
         {session && round && picked && <SuspectSheet key="suspect" animal={picked} species={speciesById.get(picked.id)} round={round} top={boardBox.top} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
-        {!wide && round && sheet?.kind === 'notes' && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
+        {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu
             key="menu"

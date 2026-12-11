@@ -1080,6 +1080,37 @@ async function main() {
       return { handles, names: label ? names.length : 0, misfits };
     }, [...names.values()]).catch(error => ({ error: String(error), handles: [], misfits: [] }));
     const wideHeaders = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
+    // ux4 short: the lg rows shrink with the window's height, so the witness-notes sidebar keeps room for its heading and
+    // a whole first note (1280x600). Too short for that even at the 34 px floor (1024x400), the notes are a drawer again,
+    // opened from the Camera cell. Every header fits either way.
+    const shortWide = {};
+    for (const [width, height] of [[1280, 600], [1024, 400]]) {
+      await setViewport(width, height, false);
+      await sleep(800);
+      const seen = await evaluate(async () => {
+        const side = document.querySelector('section[aria-labelledby="side-notes"]');
+        let fits = null;
+        if (side) {
+          side.scrollTop = 0;
+          const first = side.querySelector('ol > li, p');
+          fits = Boolean(first) && first.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom - parseFloat(getComputedStyle(side).paddingBottom) + 0.5;
+        }
+        let drawer = null;
+        if (!side) {
+          document.querySelector('button[data-flight-target="notes"]')?.click();
+          await window.__until(() => document.querySelector('[role=dialog]'), 3000).catch(() => null);
+          drawer = Boolean([...document.querySelectorAll('[role=dialog]')].some(dialog => /witness notes/i.test(dialog.textContent)));
+          [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
+          await window.__until(() => !document.querySelector('[role=dialog]'), 3000).catch(() => null);
+        }
+        return { side: side ? Math.round(side.getBoundingClientRect().height) : null, fits, drawer, row: getComputedStyle(document.documentElement).getPropertyValue('--ev-row').trim() };
+      }).catch(error => ({ error: String(error) }));
+      seen.headers = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
+      shortWide[`${width}x${height}`] = seen;
+      const notes = width === 1280 ? 'the witness-notes sidebar shows its heading and a whole first note' : 'the Camera cell opens the witness notes in a drawer';
+      check(`ux4 short: at ${width}x${height} ${notes}, and every column header fits two lines`,
+        (width === 1280 ? seen.fits === true : seen.side === null && seen.drawer === true) && seen.headers.length === 0, JSON.stringify(seen));
+    }
     await setViewport(390, 844);
     await sleep(800);
     check('ux4 wide: at 1280x800 every animal photo in the grid is at least 44 px wide', wide.handles.length === 5 && wide.handles.every(width => width >= 44), JSON.stringify(wide.handles));
@@ -1091,7 +1122,7 @@ async function main() {
       .catch(error => [{ error: String(error) }]);
     const orderSize = RULES?.orderSize ?? 20;
     check(`ux3 pill: at 390x844 each unanswered On camera count says "N of ${orderSize} gems" and shows "N/${orderSize}"`, pills.length > 0 && pills.every(pill => pill.label === `${pill.have} of ${orderSize} gems` && pill.text.startsWith(`${pill.have}/${orderSize}`)), JSON.stringify(pills));
-    report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, pills };
+    report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, pills, shortWide };
 
     // ux2 / ux7 witness: the status line teaches as the round goes (match -> scout -> compare), holds its teaching while
     // covered or hidden, shows the witness intro once after the match hint's first read, and keeps its ticker promises
@@ -1159,6 +1190,24 @@ async function main() {
         // (The board's idle caption may come first: it is an event, and the line shows the newest when it uncovers.)
         hints.steps.matchFirst = await sampleWhere(sample => sample.stage === 'match' || sample.intro, 15_000, shownAt);
         hints.steps.intro = await sampleWhere(sample => sample.intro, 20_000, shownAt);
+        // 3b. Held while the tab is hidden: the intro stays up past its 6 s dwell, then gets a full turn once the tab shows.
+        if (hints.steps.intro) {
+          const tabHidden = hidden => evaluate(hidden => {
+            if (hidden) {
+              Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+              Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+            } else {
+              delete document.hidden;
+              delete document.visibilityState;
+            }
+            document.dispatchEvent(new Event('visibilitychange'));
+          }, hidden);
+          await tabHidden(true);
+          await mark('tab-hidden');
+          await sleep(9000);
+          await tabHidden(false);
+          await mark('tab-shown');
+        }
         hints.steps.afterIntro = hints.steps.intro ? await sampleWhere(sample => sample.stage && !sample.intro, 20_000, hints.steps.intro.t) : null;
         // 4. Scout: fill a question X until its answer stamps, without showing any animal's answer to any question. Only a
         // move's own clear scouts (`nearColorsBy` says exactly what), and only next to an animal still in (animalBoard
@@ -1254,6 +1303,18 @@ async function main() {
         await mark('auto-off');
         hints.steps.autoOff = await autoSwitch(false);
         hints.steps.compareOff = await sampleWhere(sample => sample.stage === 'compare' && RE.drag.test(sample.stageText ?? ''), 20_000);
+        // 8. Notes past lg: the notes drawer opened at 900 px wide, then the window grows to 1280, where the notes sit beside
+        // the board and the drawer isn't drawn. Nothing covers the line, so it runs on (facts are in by now).
+        await setViewport(900, 844, false);
+        await sleep(600);
+        hints.steps.notesOpened = await evaluate(async () => {
+          document.querySelector('button[data-flight-target="notes"]')?.click();
+          return window.__until(() => [...document.querySelectorAll('[role=dialog]')].some(dialog => /witness notes/i.test(dialog.textContent)), 3000);
+        }).catch(() => false);
+        await sleep(1000);
+        await setViewport(1280, 844, false);
+        await mark('notes-wide');
+        await sleep(18_000);
       } catch (error) {
         hints.error = String(error?.stack ?? error).slice(0, 600);
       }
@@ -1362,6 +1423,24 @@ async function main() {
       const introRuns = runs.filter(run => run.samples.some(sample => sample.intro));
       check('ux7 witness: the intro shows once on this page, then the line returns to a stage hint',
         introRuns.length === 1 && Boolean(steps.afterIntro), JSON.stringify({ runs: introRuns.length, after: steps.afterIntro }));
+      // A hidden tab holds the line: the intro is still up when the tab shows again (9 s later, past its 6 s dwell), and
+      // gets a full turn from there (5.5 s, as a fact's first showing).
+      const tabHiddenAt = markAt('tab-hidden');
+      const tabShownAt = markAt('tab-shown');
+      const whileHidden = log.filter(sample => tabHiddenAt && tabShownAt && sample.t >= tabHiddenAt + 400 && sample.t < tabShownAt);
+      const introAfter = tabShownAt ? log.filter(sample => sample.t >= tabShownAt) : [];
+      const introLeft = introAfter.find(sample => !sample.intro)?.t ?? null;
+      check('ux7 witness: while the tab is hidden the intro holds past its dwell, and gets a full turn once the tab shows',
+        whileHidden.length >= 30 && whileHidden.every(sample => sample.intro) && Boolean(introAfter[0]?.intro) && introLeft !== null && introLeft - tabShownAt >= 5500,
+        JSON.stringify({ hidden: whileHidden.length, introWhileHidden: whileHidden.filter(sample => sample.intro).length, introAtShow: introAfter[0]?.intro ?? null, introLeftMs: introLeft && tabShownAt ? introLeft - tabShownAt : null }));
+      // The notes drawer opened at 900 px, then the window grows to 1280 (no drawer there): the line moves on to a
+      // non-event line within 18 s (a line's dwell is at most 8 s; the board's idle caption, an event, may come first).
+      const wideAt = markAt('notes-wide');
+      const afterWide = wideAt ? log.filter(sample => sample.t >= wideAt + 300) : [];
+      const movedOn = afterWide.find(sample => sample.line && sample.line !== afterWide[0].line && !sample.line.startsWith('event:'));
+      check('ux2 hints: notes opened at 900 px, then the window widened past lg: the drawer goes and the line moves on',
+        Boolean(steps.notesOpened) && afterWide.length >= 60 && afterWide.every(sample => !sample.dialog) && Boolean(movedOn),
+        JSON.stringify({ opened: steps.notesOpened, samples: afterWide.length, dialog: afterWide.some(sample => sample.dialog), lines: [...new Set(afterWide.map(sample => sample.line))], movedOnMs: movedOn ? movedOn.t - wideAt : null }));
       // [data-teach-live] says each teaching line the ticker rests on (match hint, intro), apart from 400 ms after a change.
       const changes = runs.map(run => run.samples[0].t);
       const settled = sample => !changes.some(t => sample.t >= t && sample.t < t + 400);
