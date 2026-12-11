@@ -494,11 +494,13 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
   );
 }
 
-/** The menu behind the grid's corner button: the place and trail, then the globe, the journal, how to play, sound, auto rule-out and dark mode. */
-export function GameMenu({ title, stats, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
+/** The menu behind the grid's corner button: the place and trail, then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
+export function GameMenu({ title, stats, seed, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
   title: string;
   /** Where the trail stands ([label, value]); null while loading. */
   stats: Array<[string, string | number]> | null;
+  /** This trail's seed, to replay the same animals. */
+  seed: number;
   soundOn: boolean; onSound: () => void;
   /** On by default: the game rules out animals whose shown answer doesn't match the camera's. */
   autoRuleOut: boolean; onAutoRuleOut: () => void;
@@ -540,6 +542,7 @@ export function GameMenu({ title, stats, soundOn, onSound, autoRuleOut, onAutoRu
         <SwitchRow label="Dark mode" on={dark} onToggle={toggleDark} />
         {canFull && <SwitchRow label="Full screen" on={full} onToggle={toggleFull} />}
       </ul>
+      <p className="m-0 mt-s text-center text-xxs text-neutral-7">Seed {seed} · add ?seed={seed} to the address to replay these animals</p>
     </Sheet>
   );
 }
@@ -795,7 +798,7 @@ function CompareExample() {
   );
 }
 
-export function AnimalHowToPlay({ rules, seed, onClose }: { rules: AnimalRound['rules']; seed: number; onClose: () => void }) {
+export function AnimalHowToPlay({ rules, onClose }: { rules: AnimalRound['rules']; onClose: () => void }) {
   useEscapeKey(onClose);
   const presence = useOverlayPresence();
   const steps: ReactNode[] = [
@@ -821,10 +824,7 @@ export function AnimalHowToPlay({ rules, seed, onClose }: { rules: AnimalRound['
             </li>
           ))}
         </ol>
-        <div className="flex flex-col gap-xs">
-          <button type="button" onClick={onClose} className="btn btn-primary">Let&apos;s play</button>
-          <p className="m-0 text-center text-xxs text-neutral-7">Seed {seed} · add ?seed={seed} to the address to replay these animals</p>
-        </div>
+        <button type="button" onClick={onClose} className="btn btn-primary">Let&apos;s play</button>
       </motion.div>
     </div>
   );

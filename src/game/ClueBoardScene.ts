@@ -81,6 +81,7 @@ export class ClueBoardScene extends Phaser.Scene {
             onPhase: (phase, cascade) => this.reportMatches(phase, cascade),
             preview: cell => this.preview(cell),
             hint: () => this.hint(),
+            hintHidden: () => EventBus.emit('clue-board-hint', { why: null }),
             tileTap: ([x, y]) => {
                 const pin = this.model.pinnedCells().find(([[px, py]]) => px === x && py === y);
                 if (pin) EventBus.emit('clue-board-tile', { id: pin[1] });
@@ -235,6 +236,7 @@ export class ClueBoardScene extends Phaser.Scene {
             if (rank > bestRank) [best, bestRank] = [move, rank];
             if (rank === 2) break;
         }
+        if (best) EventBus.emit('clue-board-hint', { why: bestRank === 2 ? 'release' : bestRank === 1 ? 'scout' : 'swap' });
         return best;
     }
 

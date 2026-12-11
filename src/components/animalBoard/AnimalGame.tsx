@@ -14,7 +14,7 @@ import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoa
 import { clueFace } from '@/clueGame/clueFaces';
 import { CONTINENT_NAMES } from '@/clueGame/regions';
 import { signPhrase } from '@/clueGame/signs';
-import { EventBus, type BoardKey } from '@/game/EventBus';
+import { EventBus, type BoardKey, type EventPayloads } from '@/game/EventBus';
 import { reducedMotion } from '@/game/motion';
 import { isSoundOn, setSoundOn, sfx, wakeOnFirstGesture } from '@/game/sfx';
 import { JournalSheet } from '@/components/clueGame/JournalSheet';
@@ -353,6 +353,21 @@ export function AnimalGame() {
     return () => { EventBus.off('clue-board-nudge', onNudge); };
   }, [playing, roundNo, say]);
 
+  // The idle hint's yellow box on the board: say what that swap does, and drop the caption when the box goes.
+  const hintCaption = useRef(0);
+  useEffect(() => {
+    const onHint = ({ why }: EventPayloads['clue-board-hint']) => {
+      if (why === null) { setHint(h => h && h.id === hintCaption.current ? null : h); return; }
+      if (!playing) return;
+      hintCaption.current = hintId.current + 1;
+      say(why === 'release' ? 'Stuck? Swap the gems in the yellow box to release an animal you ruled out.'
+        : why === 'scout' ? 'Stuck? Swap the gems in the yellow box to scout a hidden answer.'
+        : 'Stuck? Try swapping the gems in the yellow box.', false);
+    };
+    EventBus.on('clue-board-hint', onHint);
+    return () => { EventBus.off('clue-board-hint', onHint); };
+  }, [playing, say]);
+
   // The first gems into a question: say the whole question once, qualifiers and all.
   const started = useRef({ roundNo: 0, tags: new Set<string>() });
   useEffect(() => {
@@ -516,6 +531,7 @@ export function AnimalGame() {
             key="menu"
             title={placeName ?? 'Critter Connect'}
             stats={trail ? [['Animal', `${inTrail} of ${rules.trailRounds}`], ['Trail', session?.trailNo ?? 1], ['Score', session?.score ?? 0]] : null}
+            seed={seed}
             soundOn={soundOn}
             onSound={toggleSound}
             autoRuleOut={autoRuleOut}
@@ -529,7 +545,7 @@ export function AnimalGame() {
         {session && pool && mystery && reviewing && (
           <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} box={boardBox} nameOf={nameOf} onNext={() => { nextRound(); board.current?.focus({ preventScroll: true }); }} />
         )}
-        {helpOpen && <AnimalHowToPlay key="help" rules={rules} seed={seed} onClose={closeHelp} />}
+        {helpOpen && <AnimalHowToPlay key="help" rules={rules} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>

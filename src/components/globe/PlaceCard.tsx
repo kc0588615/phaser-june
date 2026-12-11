@@ -27,7 +27,7 @@ export function PlaceCard({ place, animals, isFound, minAnimals, onBack, onStart
         {/* Phones: play sits by the name, above the fold; wider screens keep it at the bottom. */}
         {!soon && (
           <button type="button" onClick={onStart} className="btn btn-primary shrink-0 md:hidden">
-            <Play className="h-4 w-4" aria-hidden="true" /> Explore
+            <Play className="h-4 w-4" aria-hidden="true" /> Play
           </button>
         )}
       </div>
@@ -51,7 +51,7 @@ export function PlaceCard({ place, animals, isFound, minAnimals, onBack, onStart
         <p className="mt-auto m-0 rounded-s bg-neutral-2 p-s text-center text-s text-neutral-7">Coming soon: a round needs at least {minAnimals} animals from here, and more are on the way.</p>
       ) : (
         <button type="button" onClick={onStart} className="btn btn-primary mt-auto hidden w-full shrink-0 md:inline-flex">
-          <Play className="h-4 w-4" aria-hidden="true" /> Explore {place.name}
+          <Play className="h-4 w-4" aria-hidden="true" /> Play {place.name}
         </button>
       )}
     </div>
