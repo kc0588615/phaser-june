@@ -2,7 +2,7 @@
 mission: cc-ux-polish
 project: critter-connect
 branch: agent/cc-ux-polish
-status: active
+status: done
 started: 2026-12-11 04:00 UTC
 ---
 
@@ -882,5 +882,38 @@ SHOULD-CONSIDER:
 - 2026-12-11 12:30 UTC · S14: lg `--ev-row` clamp(34px, (100dvh − 304px)/6, 52px); `WIDE` needs min-height 508px (else notes drawer); `notesOpen = !wide && notes` drives the drawer and `tickerHeld`; `usePageHidden` (visibilitychange) holds the line. 4 new e2e checks (ux4 short 1280x600 + 1024x400, ux7 witness hidden tab, ux2 notes past lg), seen failing first (1419/1423). typecheck/lint/test (339+1 todo) 0. e2e-s14: 1423/1423; (K) only the replaced check; photos 48 at 1280x800; intro held 9 s hidden then 6.4 s turn; line moved on 6.7 s after widening. T for the final run is now 1423.
 - 2026-12-11 12:58 UTC · S15: pill digits keep their color (no `ev-flash`); `.ev-ring` keyed overlay flashes the pill's edge in the gem color (reduced motion: none). New e2e check `ux3 pill: as each gem lands…` (150/700 ms after each count change: digits opaque, ≥ 4.5:1 on fill and pill under them), seen failing first (digits `[0,0,0,0]`, 1421/1424). typecheck/lint/test (339+1 todo) 0. e2e-s15: 1424/1424; 120 samples, worst 8.14:1; (K) only the replaced check. T for the final run is now 1424.
 - 2026-12-11 13:50 UTC · S16: hint block step 4b: after steering stamps, the line is hidden (375x548, no input) until 2.5 s after the move, then shown; the held fresh fact gets its full turn, the idle hint (8 s after the move) comes in during it and queues. (b) now needs `queued.length >= 1`. First run: (b) passed (`fact:0` → `fact:3` → `event:h9`) but the caption check, (e) and the scout wait failed on the burst (two unseen facts, then the caption, by design); fixed in the checks (Decisions). typecheck/lint/test (339+1 todo) 0. e2e-s16: 1424/1424, queued `[{fact:0, event:h9, next:event:h9}]`, hidden 2.7 s; (K) only the replaced check. T stays 1424.
+- 2026-12-11 14:20 UTC · Final Verification on `aad905cf`: typecheck/lint (theme contrast) 0, test 339 pass + 1 todo (340). e2e final-e2e: 1424/1424 (all 67 ux checks pass); (K) only the replaced `CHANGED_LABELS` check. after/: 32 PNGs + facts.json (shots.mjs clips the top bar from the menu's `td`); 390x844 board 390 px, status top 384 < board top 436; Let's play in view at all 4 sizes (before: none). Summary written, status done.
 
 ## Summary
+
+All seven of the review's fixes are in, on `agent/cc-ux-polish`. There are no rule changes (`ANIMAL_RULES` is unchanged) and no database change. **The production content build isn't needed:** the change is UI-only, and `COLUMN_LABEL` is a code constant, not a content row.
+
+Screenshots: `M=/srv/critter-ai/agent-state/missions/cc-ux-polish`. Each pair is `$M/before/<shot>-<size>-<mode>.png` and `$M/after/…`, with sizes 390x844, 360x640, 1280x800 and 1440x900, each in light and dark.
+
+1. **The how-to has 3 steps plus More tips** (`howto-*`). It has three numbered steps (what the camera caught, matching to fill On camera, ruling out) and keeps the worked example. The other six tips sit in a closed "More tips" section, with their numbers still taken from `rules`/`PENCIL_POINTS`. "Let's play" is in view at all four sizes, against none before (`facts.json` `letsPlayInView`). The 360x640 overflow the playtest found is fixed with `min-h-0`.
+2. **The status line teaches as the round goes** (`board-*`). The new hint texts (`roundHint.ts` `HINT_TEXT`):
+   - match: "📷 Which animal did the camera see? Match gems to fill the On camera row."
+   - scout: "🔍 Now match that question's gems next to an animal's photo to see its answer."
+   - compare, Auto on: "👀 Compare each column with On camera. Animals that don't match are ruled out for you."
+   - compare, Auto off: "👀 Compare each column with On camera. No match? Drag its photo right to rule it out."
+   - witness intro (once per load): "See the glowing purple gem? Match next to it for a note about the camera's animal."
+   - The board's idle hint caption queues behind fresh facts. The line pauses behind sheets and in a hidden tab, and an sr-only `[data-teach-live]` region reads the hints aloud.
+3. **The columns ask questions, and a progress pill shows each one's gems** (`board-*`). All 66 labels end in "?". Five are reworded to fit two lines: "Dawn & dusk?", "Gives birth?", "Shrub­land?", "Carib­bean?" and "Aus­tralia/NZ?". The system labels now read "On land?", "In fresh water?" and "In the sea?". Each question has an "N/20" pill that fills in its gem's color, where a 4px bar used to be. The digits stay readable as gems land (worst contrast 8.14:1), and the edge ring flashes the gem's color instead.
+4. **The grid is roomier on wide screens** (`board-1280x800-*`, `board-1440x900-*`). At lg widths rows are 52px, photos 48px and columns 64px, with the text one step larger. Rows shrink with window height down to 34px. Below 508px of height the witness notes go back to a drawer.
+5. **The globe says what to do next** (`globe-*`). It has a "Pick a continent" heading, three emoji per continent and a "Surprise me" ghost button where "Anywhere" was. The globe is tinted and its zoom fits the screen (1.1 / 1.36 / 2.54 at 360x640 / 390x844 / 1280x800).
+6. **The top bar uses words** (`topbar-*`). It reads "Animal 1 of 5", then the continent's name, then "27 moves left". Narrow widths drop to the short forms. The gem floors are unchanged.
+7. **On phones the status line sits between the grid and the board** (`board-390x844-*`, `board-360x640-*`). The board keeps its height: 390 px at 390x844 and 299 px at 360x640, as in the baseline. The line moved from below the board (top 774) to above it (top 384, board top 436). The field-guide and notes drawers keep 464 / 355 px.
+
+**Tests:** typecheck, lint (with the theme's contrast check) and unit tests all exit 0: 339 pass and 1 todo, of 340, as in the baseline. The E2E went from 1358 checks in the baseline to **1424/1424** in `$M/final-e2e/`. That is 1357 kept checks plus 67 new `ux` checks; the one replaced check is `CHANGED_LABELS`. The new checks were seen failing first in `$M/checks-fail-first/` (49 of 1418 failed). To repeat the run, use the brief's dev-copy block with `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
+
+**Reviews:** All three architecture reviews were APPROVE_WITH_CHANGES: Fable with 4 MUST-FIX, Astra with 4 and Gemini with 2, all resolved in the Revision stage. The Astra code review was also APPROVE_WITH_CHANGES. Its MUST-FIX items 1–3, 5 and 6 were fixed in S14–S16. Item 4, freezing the paused line's stage, was rejected; Decisions gives the reason.
+
+**Playtest** (`docs/playtests/2026-12-11-first-play.md`): a first-time player who skips the how-to reaches a first rule-out by following the line at 390x844, 360x640 and 1280x800. One bug turned up (the 360x640 how-to overflow) and is fixed. Left open:
+- The scout hint is often skipped in real play, because ordinary matching already scouts animals. This is by design: stages only move forward.
+- The witness intro is skipped when a note arrives first. Also by design.
+- Long witness notes scroll through the two-line line. This was already so before the mission.
+- "Southern Africa?" hyphenates as "South-/ern" but fits.
+
+**For the owner:**
+- Astra's SHOULD-CONSIDER, not done: the ticker doesn't remeasure overflow on a resize. If the window narrows to 320 px while a hint is showing, its last line can clip until the message changes.
+- Theme gap: the theme has no gem tints, so the pill uses one local `--progress-mix` variable, with no new token.
