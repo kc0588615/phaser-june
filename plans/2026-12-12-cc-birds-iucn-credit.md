@@ -79,7 +79,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -88,6 +88,47 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `ce0a5d35` (= `origin/main` `bb3e4e35` + mission start; live `version.txt` = `bb3e4e35`), 2026-12-12 21:02–21:23 UTC. `node_modules` installed by runner; no migrations here (schema baseline `db/schema.sql`). `M=/srv/critter-ai/agent-state/missions/cc-birds-iucn-credit/`.
+
+**Guards: worktree's `.env.local` points at live `phaser_june` as `postgres` (its header comment says dev copy; it isn't). Never run a DB script or the e2e without `$M/dev.sh`** (asserts `critter_dev/phaser_june_dev`). Live reads only through `$M/live-ro.sh` (`critter_reader`). Runner `$M/baseline.sh`, exit codes `$M/baseline-status.txt`: all 0.
+
+| Check | Command | Result | Output in `$M` |
+|---|---|---|---|
+| Typecheck, lint | `npm run typecheck`, `npm run lint` | exit 0 | `baseline-typecheck.txt`, `baseline-lint.txt` |
+| Unit | `npm test` | exit 0: 367 tests, 366 pass, 0 fail, 1 todo (the todo prints a failure trace: known tracer limit C9) | `baseline-test.txt` |
+| Preview | `npm run content -- preview` | 0 `PROBLEM`, 0 `cite warn` | `baseline-preview.txt` |
+| Ranges | `$M/dev.sh npm run content -- ranges` | exit 0, rewrote nothing | `baseline-ranges.txt` |
+| Check | `$M/dev.sh npm run content -- check` | `Pool: 117 playable of 117 species, 5398 clues (3988 deductive), 748 facts.` `0 errors, 0 warnings.` | `baseline-check.txt` |
+| Screenshot tracer | each `built/datazone-*-close` screenshot traced again | `TOTAL same=9 diff=0` (GeoJSON, `traced_on` aside; overlay; report): today's code still gives the loaded files | `baseline-datazone-compare.txt` |
+| Website build | `npm run site:build` | exit 0 | `baseline-site-build.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $M/dev.sh npm run e2e:fresh` | exit 0, **1502/1502**, seed 7 (Hairy Frog, Pale Chanting-goshawk escaped, Addax, Okapi), 15 m 49 s | `baseline-e2e.txt`, `e2e-baseline/report.json` |
+| Captions | `$M/dev.sh node $M/tools/journal-shot.mjs <out> <name>…` | below | `baseline-journal.txt`, `journal-baseline/*.png` |
+
+Not run: `npm run e2e:site` (website out of scope; build only), and seeds 78, 77, 72: the last mission played them on this same code and content (`../cc-birds-listed-ranges/`, its plan's Release 2.9). All three birds found; only test-script failures: the hints invariant (e), paging coverage, hint timeouts, and the Next dev badge covering a board cell on 77 and 72 until it was turned off.
+
+**Captions now:**
+- Sage Grouse: "Range traced from the BirdLife DataZone map (BirdLife International (2026) Species factsheet: Centrocercus urophasianus). Accessed 12 Dec 2026. datazone.birdlife.org."
+- Kori Bustard: same, "… Ardeotis kori). …". Great Slaty Woodpecker: same, "… Mulleripicus pulverulentus). …"
+- The target form, Great Hornbill: "Range traced from the IUCN Red List map (BirdLife International and Handbook of the Birds of the World (2016) 2006). Accessed 7 Dec 2026. iucnredlist.org."
+
+**Database before** (`$M/tools/credit-state.sql`, `baseline-state-dev.txt`; `$M/tools/content-hash.sql`, `baseline-content-hash.txt`). Dev = live on both, byte for byte; dev unchanged after the run.
+
+| id_no | md5 of `ST_AsBinary(wkb_geometry)` | km² | legend, `traced_on` |
+|---|---|---|---|
+| 22679503 | `1349f686b769335f4e33698f3edb2e8e` | 773390 | BirdLife DataZone map (resident), 2026-12-12 |
+| 22691928 | `4240457268b7d8eccb9148d2e368700f` | 3524912 | same |
+| 22681585 | `c313fb8f7dadf34d9b0a582b1518111f` | 2534038 | same |
+
+The other 36 rows: md5 `7d2628b808da66cca6b45928b653f121`. One row per bird, codes 1/1/1.
+
+**Found, for the architect:**
+- The geometry column is `wkb_geometry`; the brief's `geom` is shorthand.
+- DataZone is cited only for the range: 6 clues (2 `geography` per bird), 0 facts, no `birdlife` key in the three profiles. So the build changes those 6 clues' `source_url` (and source), nothing else.
+- **`accessed`: the server's PNG times aren't always the download day.** Sage Grouse PNG 2026-12-06, its batch records 2026-12-06. Kori 2026-12-07, its batch 2026-12-07. Woodpecker PNG 2026-12-08 03:31 UTC, but every sibling in that batch records **2026-12-07**, the owner's download day (Decisions of the Asia, Oceania and South America plans).
+- The journal's general line reads "Range maps: IUCN Red List and BirdLife International.": a general acknowledgement, not a factsheet citation. Architect to say whether it stays.
+- `tests/clueGame/rangeCredit.test.ts` builds its DataZone profile from a fixture, so `birdlife_range` stays tested with no profile using it; its line 148 comment ("the Kori's (116) real entry") goes stale.
+- No `PROBLEM` in `main`; handoff has nothing open or to pick up (last number used: **H43**).
 
 ## Architecture
 
@@ -111,5 +152,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-12 21:23 UTC · Baseline: every check exit 0; E2E 1502/1502 (seed 7); pool 117/5398/748; dev = live; `.env.local` points at live, so guards set up in `$M`.
 
 ## Summary
