@@ -472,7 +472,7 @@ Four steps: code, content and docs, tools and drafts, dev. §n = the Architectur
     - `git diff --name-only $BASE -- src` and `git grep -n 'H<n>' -- docs '*.md' ':!plans'` print nothing. Every line ref touched in the docs was opened and points at what it names.
   - **Done:** typecheck, lint, `npm test` exit 0.
 
-- [ ] S3. **Mission tools and release drafts** (§5's tools table). Writes `$M` only: no database write, and the commit is this plan.
+- [x] S3. **Mission tools and release drafts** (§5's tools table). Writes `$M` only: no database write, and the commit is this plan.
   1. **Snapshot and restore:** copy the four files of §5's table from `$M/../cc-birds-listed-ranges/tools/` into `$M/tools/`, with the table's changes.
   2. **`state-diff.sh <before> <after>`:** compares two `credit-state.sql` outputs with `legend` and `citation` blanked. A plain `diff` can't show this: the shorter legend changes psql's column widths, so every row differs. Tried on the Baseline's files:
      ```sh
@@ -492,6 +492,7 @@ Four steps: code, content and docs, tools and drafts, dev. §n = the Architectur
     - `state-diff.sh` on `baseline-state-dev.txt` and `baseline-state-live.txt` prints nothing; on a `/tmp` copy with one digit of a `geom_md5` changed it prints that row.
     - `node $M/tools/journal-shot.mjs --base https://play.critterconnect.org $M/journal-live "${BIRDS[@]}"` (GETs only): `pool: <n> datazone` with n above 0, then `baseline-journal.txt`'s five lines.
     - `$M/tools/final-verify.sh s3 typecheck lint test preview relabel site-build build`: every job `exit=0`. These need no database.
+  - **As built, beyond the above:** `state-check.sh <after>` (the whole "must show" of `credit-state.sql` after the build: `state-diff.sh` = `expect-state-diff.txt`, and the three legends and citations = `expect-credits.txt`); `seed-check.sh <output> <bird>` (Verification's pass rule for a seed); `expect-scope.txt` (the 16 files: a code-review fix that touches another file adds it there). `final-verify.sh` appends to its status file, and refuses to start with under 2 GB free or a changed `next.config.mjs`. Placeholders left: `<merge>`, `<release date>`, `<issue URL>` (H44), `<merge>`, `<PR>` (issue), `<loads UTC>`, `<rehearsal UTC>`, `<filled in at the release: …>` (PR).
 
 - [ ] S4. **Dev: snapshot, rehearsed restore, loads, build, captions** (§5's order 1–6; its e2e seeds run in the final Verification). Commits this plan only. About 15 minutes, plus any wait for CI.
   - **First, where dev stands** (a stopped session may have been here): `$M/dev.sh ./scripts/db -f $M/tools/content-hash.sql > $M/s4-hash-now.txt`.
@@ -517,7 +518,7 @@ Four steps: code, content and docs, tools and drafts, dev. §n = the Architectur
      | `./scripts/db -1 -f $M/tools/refresh.sql` | `REFRESH MATERIALIZED VIEW` twice | `s4-refresh.txt` |
      | `npm run content -- check` | `Pool: 117 playable of 117 species, 5398 clues (3988 deductive), 748 facts.` `0 errors, 0 warnings.` | `s4-check.txt` |
      | `./scripts/db -f $M/tools/content-hash.sql` | against `baseline-content-hash.txt`, only the md5s of `species_deduction_clues` and `range_traced` differ; counts equal | `dev-built-hash.txt` |
-     | `./scripts/db -f $M/tools/credit-state.sql` | `state-diff.sh $M/baseline-state-dev.txt` on it: only the three `datazone` clue lines gone (`(3 rows)` → `(0 rows)`). The three rows read `Extant (resident)` and the Brief's citations | `s4-state.txt` |
+     | `./scripts/db -f $M/tools/credit-state.sql` | `state-diff.sh $M/baseline-state-dev.txt` on it: only the three `datazone` clue lines gone (`(3 rows)` → `(0 rows)`). The three rows read `Extant (resident)` and the Brief's citations. `$M/tools/state-check.sh` on it checks both: silent, exit 0 | `s4-state.txt` |
 
   6. **Captions:** `$M/dev.sh node $M/tools/journal-shot.mjs $M/journal-s4 "${BIRDS[@]}" > $M/s4-journal.txt` = `$M/expect-journal.txt`. Look at the shots: the three maps as in `$M/journal-baseline/`.
   - **If a check fails and this session can't fix it, it restores dev before it ends** (§5's table says who else restores, and what to compare first): CI guard, `$M/tools/restore.sh`, both `diff`s of item 4. Whenever dev is restored before the merge, this step goes back to unchecked, with a Log line; the next session starts at 5 with the same snapshot.
@@ -625,5 +626,6 @@ One line per finished item in `$M/release-state.txt` (`<UTC> <item> <detail>`); 
 - 2026-12-12 22:06 UTC · Steps: `planner` wrote S1–S4, Verification and this release's additions. Lead checked them against the repo's scripts, the tools, the handoff reader in `mission` and last mission's logs: the e2e filter passes its three good seed runs and catches its badge-stuck one; `state-diff`'s normaliser prints nothing on dev vs live. Plan file only, no DB.
 - 2026-12-12 22:09 UTC · S1: `trace -- credit` (`creditRedList`), RC1–RC5 red first, then green; three `-redlist.geojson` files in `built/`, geometry text identical, only `citation` and `legend` differ, originals' sha256 unchanged; both refusals exit 1; re-trace `same=9 diff=0` (cleanup works). Typecheck, lint, `npm test` exit 0 (372: 371 pass, 0 fail, 1 todo). No DB write.
 - 2026-12-12 22:13 UTC · S2: 115–117 credit `iucn_range_traced`, +3 citation entries (cite = sidecar, checked by script), 3 DataZone entries kept; every §4 doc row, `trace-range.ts` refs now `:87`, `:345`, `:368`, `:393`; H44 reserved in the handoff file (comment line only). Preview = Baseline (0 PROBLEM, 0 cite warn), numstat 12/0 and 1/1 ×3, no `src` diff; typecheck, lint, `npm test` exit 0 (371 pass, 0 fail, 1 todo). No DB touched; `ranges` and `build` refuse on this branch until S4, by design.
+- 2026-12-12 22:20 UTC · S3: `$M/tools/` has the snapshot and restore pair, `state-diff.sh`, `state-check.sh`, `seed-check.sh`, `final-verify.sh`; `journal-shot.mjs` counts `datazone` in the pool; H44, issue and PR drafts in `$M`. Proofs in `s3-tools.txt`: restore refuses without a snapshot, a changed md5 digit is caught, the seed rule passes last mission's 3 good runs and fails its 2 badge-stuck ones, live still shows the 3 old captions (`pool: 21 datazone`). `final-verify.sh s3`: typecheck, lint, test (371 pass, 0 fail, 1 todo), preview, relabel, site-build, build all exit 0. The snapshot, the restore itself and the dev jobs first run in S4. No DB touched.
 
 ## Summary
