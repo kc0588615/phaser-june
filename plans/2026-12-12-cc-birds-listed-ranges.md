@@ -569,7 +569,7 @@ SHOULD-CONSIDER:
 **Birds**
 
 - [x] S6 · **Sage Grouse: range** (R). Expected 773,826 km², 11 parts; USA 762,322, CAN 11,504; Nearctic; no `notPresent`.
-- [ ] S7 · **Sage Grouse: profile** (P), next free id (115).
+- [x] S7 · **Sage Grouse: profile** (P), next free id (115).
   - Sources that carried facts in the records: assessment, ADW, All About Birds (Wayback), Wikipedia. BirdLife copies show 2016: no `birdlife` fact.
   - `size`: the Architecture's rule (left out if a stated sex mass crosses 2 kg). Signs to source: `face_markings`, `throat_patch`, `feeds_on_ground`, maybe `territorial`.
   - `feeds_on_ground` is held, not carried, by the Malleefowl (96): if it lands on this bird's own mystery, drop it.
@@ -723,6 +723,8 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
   | Omaha | 1839.0, 1012.1 | 0.23, −0.67 | 0.005, 0.011 |
   | Milwaukee | 2205.3, 902.8 | 1.04, 0.61 | 0.023, −0.010 |
   | Regina | 1441.3, 407.1 | −0.78, 0.57 | −0.017, −0.008 |
+- **S7, Sage Grouse is id 115.** `size` left out (males over 2 kg, females under). Carries `throat_patch` and `leaf_eater`. `face_markings`, `camouflage` and `feeds_on_ground` hold but are dropped by the gate and listed. `territorial` not taken: a lek spot "a few yards across" is what the Umbrellabird was refused on. Photo: a US Fish and Wildlife Service male, as the candidates doc's female is half hidden by stems.
+- **S7, cost of the gate, for S12 and the Summary:** with the three signs held, 12.4 % of North America's rounds (13/105; 1.7 % Anywhere) deal a note on an older bird's round that the Sage Grouse or another holder truly fits but is shown not fitting, mostly the Turkey's and Quail's `face_markings` and `feeds_on_ground`. The highest share so far (Asia's turtle sets: 6.7 %). Carrying them doesn't fix it (9.5–17.1 %) and puts 5–16 on its own rounds (`$M/s7-dealer-alternatives.txt`). Ships by the standing answer (H34); the cure is tagging the older birds too, out of this mission's Scope.
 
 ## Log
 

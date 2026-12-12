@@ -1,0 +1,293 @@
+{
+  "id": 115,
+  "commonName": "Sage Grouse",
+  "scientificName": "Centrocercus urophasianus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Galliformes",
+    "family": "Phasianidae",
+    "genus": "Centrocercus"
+  },
+  "iucnId": 22679503,
+  "redList": {
+    "category": "VU",
+    "year": 2025,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22679503/277362011"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "shrubland",
+    "shrubland:temperate"
+  ],
+  "elevation": [
+    900,
+    2900
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats mostly leaves, plus buds, flowers and insects.",
+      "source": "allaboutbirds"
+    },
+    "social": {
+      "value": "groups",
+      "note": "In winter, males and females live in separate flocks.",
+      "source": "adw"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It gets around mostly on foot.",
+      "source": "allaboutbirds"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "few",
+      "note": "A female usually lays 7 or 8 eggs.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "medium",
+      "note": "It can live up to 9 years in the wild.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives only in shrubland full of sagebrush, and stays close to these shrubs all year round.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "In late spring and summer, mothers lead their chicks to damp meadows, where there is more to eat.",
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "It nests where the shrubs grow thickly, but shows off for mates on open ground, such as a ridgetop or a dry lakebed.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a round, chubby body, a small head and a long tail.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+    },
+    {
+      "category": "morphology",
+      "text": "It is mottled gray-brown with a black belly.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+    },
+    {
+      "category": "morphology",
+      "text": "Males have a black head and throat, above a fluffy white ruff on the breast.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+    },
+    {
+      "category": "morphology",
+      "text": "Females have a dark patch on each cheek, set off by white marks behind the eye.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+    },
+    {
+      "category": "morphology",
+      "text": "A female's mottled gray and brown feathers help her blend in while she nests.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It is 56 to 75 cm long: bigger than a crow, but smaller than a goose.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+    },
+    {
+      "category": "behavior",
+      "text": "From about March to May, males gather on open ground at dawn and show off to females for hours.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "A showing-off male fans his tail, gulps air, and makes popping sounds with two yellow air pouches on his chest.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "On the display ground, each male guards a patch just a few metres wide.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "Two rival males may stand side by side, facing opposite ways, and then hit each other with their wings.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It walks more than it flies, and usually moves less than about 1.6 km in a day.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "behavior",
+      "text": "It can fly at up to 80 km/h, but soon has to land again.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet",
+      "text": "Leaves are its main food for most of the year, and most of them come from sagebrush.",
+      "tags": [
+        "leaf_eater"
+      ],
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "diet",
+      "text": "In winter it eats almost nothing but sagebrush leaves.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "For most of the year it feeds at ground level, nibbling shrubs and other low plants.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+    },
+    {
+      "category": "diet",
+      "text": "Its gizzard, the part of the gut where birds grind up food, is weak, so it picks soft food.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "Young chicks can't digest sagebrush yet, so they eat beetles, grasshoppers, ants and small soft plants.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "The nest is a bowl scraped in the soil, usually under a shrub, and lined with leaves, grass and feathers.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "The mother builds the nest, sits on the eggs and raises the chicks with no help from the father.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks can feed themselves within minutes of hatching, and can fly a little after about 10 days.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "reproduction",
+      "text": "Most of the females at a display ground choose the same one or two males.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Vulnerable: its numbers have dropped by about 78% in 55 years.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "The shrubland it needs has been cleared for crops, gas wells, roads and houses.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Grasses that people brought in from elsewhere help fires spread, and the fires destroy its shrubland.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "A male can gulp down and hold almost 4 litres of air to start his display.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+    },
+    {
+      "category": "key_fact",
+      "text": "The booming sound of a male's display is loudest to his left and right, so he often stands sideways to a female.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+    },
+    {
+      "category": "key_fact",
+      "text": "It gains weight over the harsh winter by eating sagebrush leaves, and gets its water by eating snow.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+    },
+    {
+      "category": "key_fact",
+      "text": "Scientists think about 350,000 adults are left, though there could be as many as 550,000.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "In fall, young birds leave their mother and join winter flocks: males in some, females in others.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "The eggs hatch after 25 to 29 days.",
+      "source": "allaboutbirds"
+    },
+    {
+      "category": "life_description",
+      "text": "Most live only 3 to 6 years in the wild, and females usually live longer than males.",
+      "source": "allaboutbirds",
+      "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+    },
+    {
+      "category": "life_description",
+      "text": "Only a few are left in Canada, and it has vanished from British Columbia.",
+      "source": "iucn"
+    },
+    {
+      "category": "threat",
+      "text": "In 2003, West Nile virus killed about a quarter of the birds that scientists were tracking in one river basin.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22679503/277362011",
+    "birdlife_range": "https://datazone.birdlife.org/species/factsheet/sage-grouse-centrocercus-urophasianus#range-map",
+    "adw": "https://animaldiversity.org/accounts/Centrocercus_urophasianus/",
+    "allaboutbirds": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/lifehistory"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Centrocercus_urophasianus_-USA_-male-8.jpg/500px-Centrocercus_urophasianus_-USA_-male-8.jpg",
+    "credit": "U.S. Fish and Wildlife Service, Pacific Southwest Region",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Centrocercus_urophasianus_-USA_-male-8.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:nearctic"
+    ],
+    "countries": [
+      {
+        "code": "CAN",
+        "name": "Canada"
+      },
+      {
+        "code": "USA",
+        "name": "United States of America"
+      }
+    ]
+  }
+}

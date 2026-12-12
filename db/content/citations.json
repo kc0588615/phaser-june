@@ -2552,5 +2552,33 @@
   "https://archive.org/details/manualofgamebird01oate": {
     "accessed": "2026-12-09",
     "cite": "Oates, E. W. (1898). A Manual of the Game Birds of India, Part I: Land Birds, pp. 280–283. Bombay: A. J. Combridge & Co."
+  },
+  "https://animaldiversity.org/accounts/Centrocercus_urophasianus/": {
+    "accessed": "2026-12-12",
+    "cite": "Manchak, J. 2001. \"Centrocercus urophasianus\" (On-line), Animal Diversity Web."
+  },
+  "https://datazone.birdlife.org/species/factsheet/sage-grouse-centrocercus-urophasianus#range-map": {
+    "accessed": "2026-12-12",
+    "cite": "BirdLife International (2026) Species factsheet: Centrocercus urophasianus"
+  },
+  "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id": {
+    "accessed": "2026-12-12",
+    "cite": "Cornell Lab of Ornithology. n.d. Greater Sage-Grouse Identification. All About Birds.",
+    "archive": "https://web.archive.org/web/20260814221727/https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
+  },
+  "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/lifehistory": {
+    "accessed": "2026-12-12",
+    "cite": "Cornell Lab of Ornithology. n.d. Greater Sage-Grouse Life History. All About Birds.",
+    "archive": "https://web.archive.org/web/20260816025222/https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/lifehistory"
+  },
+  "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview": {
+    "accessed": "2026-12-12",
+    "cite": "Cornell Lab of Ornithology. n.d. Greater Sage-Grouse Overview. All About Birds.",
+    "archive": "https://web.archive.org/web/20260715012330/https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
+  },
+  "https://www.iucnredlist.org/species/22679503/277362011": {
+    "accessed": "2026-12-12",
+    "cite": "BirdLife International. 2025. Centrocercus urophasianus. The IUCN Red List of Threatened Species 2025: e.T22679503A277362011. https://dx.doi.org/10.2305/IUCN.UK.2025-2.RLTS.T22679503A277362011.EN.",
+    "archive": "https://web.archive.org/web/20261206191653/https://www.iucnredlist.org/species/22679503/277362011/pdf"
   }
 }
