@@ -81,7 +81,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -296,6 +296,23 @@ Refusals and an untouched geometry aren't visible in the game, so `creditRedList
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **§5 builds the branch into dev before the merge on one of the three conditions `docs/SHAPEFILE_BEST_PRACTICES.md:67` sets.** §3 keeps the empty `src` diff, but there is no snapshot, no tested restore and no line in the PR. The only way back is §5's "load the kept files, then `build` from `bb3e4e35`": a second checkout, never run. If the mission stops before the merge (a review or CI failure), dev holds `iucn_range_traced` rows that `main` credits `birdlife_range`, so every other branch's `ranges` and `build` on dev refuses (`scripts/content.ts:105-109`) until someone runs that untested restore. Fix: before the first dev load, with no CI e2e in flight, snapshot the four build tables + `range_traced` + the content hash and dry-run the restore (the last mission's `tools/snapshot.sh`, `restore.sh`, `dev-*.sql`, repointed to `$M`); say so in the PR.
+
+MISSED:
+1. Counts the Brief scopes, stale like Finding 5's `:9`: `docs/DATABASE_SCHEMA.md:27`, `:337`, `:410` ("36 on live, 39 on dev").
+2. `docs/DATABASE_ACCESS.md:52` lists each trace mode's database use; `credit` (none) is absent. `docs/DATABASE_SCHEMA.md:276`, `:296` cite `trace-range.ts:373`, `:80`, which move with `:225`'s.
+3. `CONTENT_LICENSE.md:19-20`: the table puts a profile's `range` under BirdLife's terms only when it credits `birdlife_range`. After the swap, 115–117's `range` falls to the IUCN row alone, against §4's own `:33` text ("BirdLife's terms still apply to them"). `:20` must name those three ranges, not only say no profile credits the key.
+
+SHOULD-CONSIDER:
+1. Drop `redlist_url` from `creditRedList`: nothing reads the file's (the loader ignores it, the table generates it, `db/schema.sql:109`). The file diff is then exactly `legend` + `citation`, the Brief's words, and RC1 gets simpler.
+2. RC2: assert `citation` is the sidecar's and `legend` is `Extant (resident)`. As listed, no RC fails a relabel that writes the wrong citation; only dev's `build` would, later.
+3. `src/clueGame/profiles.ts:247`, `:448-449` ("the map it was traced from") go stale as `traceFile.ts:22` does. `src` must stay untouched here, so put them in the Follow-up PR.
+4. §2: drop the UTC−6 line. By it Africa's batch (04:15 UTC = 12-06 local) would be 12-06, not 12-07. "As the batch's siblings record" is enough, and the three dates hold on it.
+5. Follow-up: a pickup session can close the item and skip the PR; file an issue for the deletion when the live item is written. Path in §3: `src/app/api/clue-game/pool/route.ts:13`.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -320,5 +337,6 @@ Refusals and an untouched geometry aren't visible in the game, so `creditRedList
 
 - 2026-12-12 21:23 UTC · Baseline: every check exit 0; E2E 1502/1502 (seed 7); pool 117/5398/748; dev = live; `.env.local` points at live, so guards set up in `$M`.
 - 2026-12-12 21:31 UTC · Architecture: `creditRedList` relabel mode, dates 12-06/12-07/12-07, doc inventory, order and rollback. Lead checked the caption path, `traced_on`, sidecar citations and Red List URLs against code and data; plan file only, no code run on a DB.
+- 2026-12-12 21:41 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (snapshot + tested restore before the pre-merge dev build, `SHAPEFILE_BEST_PRACTICES.md:67`), 3 missed doc spots, 5 SHOULD-CONSIDER; keeping the DataZone entries until the live build confirmed right. Lead checked the MUST-FIX and the doc lines against the repo: real. Left for the Revision stage. Plan file only, no DB.
 
 ## Summary
