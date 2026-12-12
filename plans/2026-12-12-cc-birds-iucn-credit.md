@@ -82,7 +82,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -315,6 +315,17 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. §5 lacks a tested rollback before modifying shared dev. A failed or stalled mission would leave `main` unable to run `ranges` or `build`. Before the first load, snapshot `range_traced` and all four content tables, verify restoration including both materialized views, and document the rehearsal in the PR (`docs/SHAPEFILE_BEST_PRACTICES.md:67`).
+
+SHOULD-CONSIDER:
+1. Make live rollback explicitly restore database credits before reverting to an app version lacking the new citations.
+2. Verify live geometry hashes against the baseline before declaring the migration complete.
+3. Track deferred citation deletion in a dedicated follow-up issue.
+4. Limit the documented credit exception to these three birds unless the owner authorizes it for future traces.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -338,5 +349,6 @@ SHOULD-CONSIDER:
 - 2026-12-12 21:23 UTC · Baseline: every check exit 0; E2E 1502/1502 (seed 7); pool 117/5398/748; dev = live; `.env.local` points at live, so guards set up in `$M`.
 - 2026-12-12 21:31 UTC · Architecture: `creditRedList` relabel mode, dates 12-06/12-07/12-07, doc inventory, order and rollback. Lead checked the caption path, `traced_on`, sidecar citations and Red List URLs against code and data; plan file only, no code run on a DB.
 - 2026-12-12 21:41 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (snapshot + tested restore before the pre-merge dev build, `SHAPEFILE_BEST_PRACTICES.md:67`), 3 missed doc spots, 5 SHOULD-CONSIDER; keeping the DataZone entries until the live build confirmed right. Lead checked the MUST-FIX and the doc lines against the repo: real. Left for the Revision stage. Plan file only, no DB.
+- 2026-12-12 21:41 UTC · Astra review: APPROVE_WITH_CHANGES, 1 MUST-FIX (same as Fable's: snapshot + tested restore before the first dev load; adds that the restore must cover both materialized views), 4 SHOULD-CONSIDER. Left for the Revision stage. Plan file only, no DB.
 
 ## Summary
