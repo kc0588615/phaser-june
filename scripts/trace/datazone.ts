@@ -8,7 +8,7 @@ import { BIRDLIFE_RANGE_LEGEND } from '../../src/clueGame/profiles';
 import type { TracedClass } from './index';
 import { fromMercator, mercatorToPixel, pixelToMercator, toMercator, type Fit } from './mercator';
 import { close, newMask, open, type Mask, type Rgb } from './raster';
-import { TraceRefusal } from './refusal';
+import { TraceRefusal, type Metrics } from './refusal';
 import { traceRings } from './vectorize';
 
 // ── The sidecar and the file name ──────────────────────────────────────────────────────────────────────────
@@ -140,6 +140,7 @@ export interface Residual {
   dlat: number;
 }
 
+const missDeg = (r: Residual): number => Math.max(Math.abs(r.dlon), Math.abs(r.dlat));
 const mean = (values: number[]): number => values.reduce((sum, v) => sum + v, 0) / values.length;
 const span = (values: number[]): number => Math.max(...values) - Math.min(...values);
 
@@ -163,15 +164,58 @@ export function fitPoints(points: ControlPoint[]): { fit: Fit; residuals: Residu
     const [readLon, readLat] = fromMercator(...pixelToMercator(fit, x, y));
     return { name, dx: x - fx, dy: y - fy, dlon: readLon - lon, dlat: readLat - lat };
   });
-  const off = (r: Residual) => Math.max(Math.abs(r.dlon), Math.abs(r.dlat));
-  const worst = residuals.reduce((a, b) => (off(b) > off(a) ? b : a));
+  const worst = residuals.reduce((a, b) => (missDeg(b) > missDeg(a) ? b : a));
   // Negated, so points that fix no scale (NaN) refuse too.
-  if (!(off(worst) <= RESIDUAL_MAX_DEG)) {
+  if (!(missDeg(worst) <= RESIDUAL_MAX_DEG)) {
     throw new TraceRefusal('control point off the fit', {
       point: worst.name, dlon: worst.dlon.toFixed(3), dlat: worst.dlat.toFixed(3), dx: worst.dx.toFixed(1), dy: worst.dy.toFixed(1), maxDeg: RESIDUAL_MAX_DEG,
     });
   }
   return { fit, residuals };
+}
+
+const round = (v: number, digits: number): number => Number(v.toFixed(digits));
+
+/**
+ * The run's numbers for its report: each point's miss, so a one-sided offset shows, and how far the fill runs past
+ * the points' box (px), where the fit is extrapolated. Information; fitPoints and residentMask do the refusing.
+ */
+export function screenshotReport(mask: Mask, points: ControlPoint[], fit: Fit, residuals: Residual[]): Metrics {
+  const [bx, by, w, h] = MAP_AREA;
+  const [, centreLat] = fromMercator(...pixelToMercator(fit, bx + w / 2, by + h / 2));
+  const miss = residuals.map((r) => Math.hypot(r.dx, r.dy));
+  const fill = { x0: mask.width, y0: mask.height, x1: 0, y1: 0 };
+  let pixels = 0;
+  mask.data.forEach((v, i) => {
+    if (!v) return;
+    const x = i % mask.width;
+    const y = Math.floor(i / mask.width);
+    pixels++;
+    fill.x0 = Math.min(fill.x0, x);
+    fill.y0 = Math.min(fill.y0, y);
+    fill.x1 = Math.max(fill.x1, x + 1);
+    fill.y1 = Math.max(fill.y1, y + 1);
+  });
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const past = { W: Math.min(...xs) - fill.x0, E: fill.x1 - Math.max(...xs), N: Math.min(...ys) - fill.y0, S: fill.y1 - Math.max(...ys) };
+  const report: Metrics = {
+    s: fit.s,
+    x0: fit.x0,
+    y0: fit.y0,
+    // Ground km at the map's centre, as georef.ts's.
+    kmPerPx: round(Math.cos((centreLat * Math.PI) / 180) / (fit.s * 1000), 4),
+    points: points.length,
+    rmsPx: round(Math.sqrt(mean(miss.map((d) => d * d))), 3),
+    maxPx: round(Math.max(...miss), 3),
+    maxDeg: round(Math.max(...residuals.map(missDeg)), 4),
+  };
+  residuals.forEach((r, k) => {
+    report[`point${k + 1}`] = `${r.name} ${points[k].x},${points[k].y} dx ${r.dx.toFixed(2)} dy ${r.dy.toFixed(2)} px, dlon ${r.dlon.toFixed(3)} dlat ${r.dlat.toFixed(3)} deg`;
+  });
+  report.fillPixels = pixels;
+  report.fillPastPointsPx = Object.entries(past).map(([side, px]) => `${side} ${Math.max(0, Math.round(px))}`).join(', ');
+  return report;
 }
 
 /** The same fit in the pixels of a crop whose top left corner is (x, y). */
