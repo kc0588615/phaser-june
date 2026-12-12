@@ -356,7 +356,7 @@ Each set took its alternate as a fourth bird (owner, 2026-12-06). All 8 are in t
 
 ## The three refused birds
 
-Outcome (mission `cc-birds-listed-ranges`, 2026-12-12). The Red List tracer refused these three birds' maps. The owner took screenshots of their BirdLife DataZone maps, and all three ranges were traced from those (`docs/SHAPEFILE_BEST_PRACTICES.md#from-a-datazone-screenshot`), credited `birdlife_range`. Every anchor holds, and `notPresent` is empty for all three: each country a trace overlaps is listed as native, extant and resident.
+Outcome (mission `cc-birds-listed-ranges`, 2026-12-12). The Red List tracer refused these three birds' maps. The owner took screenshots of their BirdLife DataZone maps, and all three ranges were traced from those (`docs/SHAPEFILE_BEST_PRACTICES.md#from-a-datazone-screenshot`), credited `birdlife_range`; since 2026-12-12 credited to their Red List maps (`iucn_range_traced`, the owner's decision). Every anchor holds, and `notPresent` is empty for all three: each country a trace overlaps is listed as native, extant and resident.
 
 | Id | Bird | Range, km² (parts) | Countries | Trace vs page |
 |---|---|---|---|---|

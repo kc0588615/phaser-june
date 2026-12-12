@@ -265,7 +265,7 @@
   ],
   "sources": {
     "iucn": "https://www.iucnredlist.org/species/22679503/277362011",
-    "birdlife_range": "https://datazone.birdlife.org/species/factsheet/sage-grouse-centrocercus-urophasianus#range-map",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22679503/277362011#geographic-range",
     "adw": "https://animaldiversity.org/accounts/Centrocercus_urophasianus/",
     "allaboutbirds": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/lifehistory"
   },

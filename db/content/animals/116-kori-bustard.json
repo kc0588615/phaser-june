@@ -298,7 +298,7 @@
   ],
   "sources": {
     "iucn": "https://www.iucnredlist.org/species/22691928/246077557",
-    "birdlife_range": "https://datazone.birdlife.org/species/factsheet/kori-bustard-ardeotis-kori#range-map",
+    "iucn_range_traced": "https://www.iucnredlist.org/species/22691928/246077557#geographic-range",
     "adw": "https://animaldiversity.org/accounts/Ardeotis_kori/",
     "smithsonian": "https://nationalzoo.si.edu/animals/kori-bustard"
   },
