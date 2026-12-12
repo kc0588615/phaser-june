@@ -85,7 +85,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -425,7 +425,178 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+Four steps: code, content and docs, tools and drafts, dev. §n = the Architecture's section. The code review, the final Verification and the Release are the runner's own units after S4, not steps; what this mission adds to them is under Verification.
+
+**Every step**
+
+- **Start:** `git fetch origin --prune`; `git status` (finish or revert what a stopped session left); the handoff file. Run everything from the worktree root.
+- **Names:**
+  ```sh
+  M=/srv/critter-ai/agent-state/missions/cc-birds-iucn-credit
+  B=/srv/critter-ai/agent-state/data/birds; DZ=$B/birdlife-ranges
+  BASE=$(git merge-base origin/main HEAD)
+  export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+  BIRDS=("Sage Grouse" "Kori Bustard" "Great Slaty Woodpecker" "Great Hornbill")
+  ```
+  "= `<file>`" below means `diff` with it prints nothing.
+- **Databases:** `.env.local` is LIVE. Every script that can reach a database runs as `$M/dev.sh <cmd>`, e2e included, or with the dead URL the step gives. Live is read only, through `$M/live-ro.sh` or its public URLs. No step writes live, and only S4 writes dev.
+- **Until S4 has loaded dev, `content -- ranges` and `build` refuse on this branch, by design** (profiles say `iucn_range_traced`, dev's rows `birdlife_range`). Don't run them and don't fix it. `content -- check` still passes.
+- **Never run `$M/baseline.sh` again:** it overwrites the Baseline's evidence.
+- **Heavy jobs one at a time** (2 CPUs); `df -h /` shows at least 2 GB free before a build or e2e.
+- **Never commit** an image, sidecar or GeoJSON.
+- **Handoff numbers:** H44 is this mission's live item (reserved in S2, filed at the release). Anything else, a blocker included, takes H45 or later.
+- **A later edit to `scripts/trace-range.ts`** (a code-review fix) moves lines: re-check the refs to it in `docs/DATABASE_SCHEMA.md` (§4). If it changes what `credit` writes, run `credit` again for the three birds, then S4 again from its item 5.
+- **Close:** check the step off, one Log line (UTC, what, checks), commit code and plan together, push.
+
+**Checklist**
+
+- [ ] S1. **`trace -- credit`, tests first** (§1, §6). Files: `tests/trace/load.test.ts`, `scripts/trace/traceFile.ts`, `scripts/trace-range.ts`.
+  1. **Red first.** Add RC1–RC5 to the test file's header comment, then their tests. Stub `creditRedList` to add `redlist_url` to its input and return that same object: then all five fail on their own assertions, not on a missing import. `npm test -- --test-name-pattern='RC[1-5]' > $M/s1-tests-red.txt 2>&1` → exit 1, RC1 to RC5 each failed.
+  2. **Code:** `creditRedList`, the `credit` command, its place in `main`, `USAGE` and the header comment, `writeTrace`'s cleanup, `rangeKeyOf`'s comment.
+  3. **The three files:** `sha256sum $DZ/built/*-close.* > $M/s1-originals.sha256`, then per row of §1's table, all into `$M/s1-credit.txt`:
+     `DATABASE_URL=postgres://none@127.0.0.1:1/none npm run trace -- credit $DZ/built/<input> --png $B/iucn-maps/<png>`
+     The dead URL proves `credit` opens no database and keeps it off live. Expect exit 0 and the id, `Extant (resident)`, the Brief's citation and the new path.
+  4. **Proofs:** §1's `cmp` silent and its `jq` diff only `citation` and `legend`, for each bird → `$M/s1-proofs.txt`; `sha256sum -c $M/s1-originals.sha256` all `OK`.
+  5. **Two refusals** (same dead URL) → `$M/s1-refusals.txt`: the Sage Grouse's file with the Kori's PNG; a `-redlist` file as input with its own PNG. Each exit 1 with its reason. `ls $DZ/built | wc -l` is 12 (9 today + 3).
+  6. **Cleanup proof:** `$M/tools/retrace-datazone.sh <out>`, new: only the `datazone` function of `$M/baseline.sh`, plus `cp $DZ/built/*-redlist.geojson $DT/` right after its `mkdir`, results to `<out>` instead of the Baseline's file. It traces through `$M/dev.sh` (reads Natural Earth). `$M/tools/retrace-datazone.sh $M/s1-datazone.txt` → last line `TOTAL same=9 diff=0`; `same=12` means the cleanup doesn't work.
+  - **Done:** `npm run typecheck`, `npm run lint`, `npm test` exit 0: 366 + the new tests pass, 0 fail, 1 todo.
+
+- [ ] S2. **Profiles, citations, docs, in one commit** (§2, §3, §4). Files: the three profiles, `db/content/citations.json`, `AGENTS.md`, `CONTEXT.md`, `CONTENT_LICENSE.md`, `docs/{CONTENT_SOURCES,SHAPEFILE_BEST_PRACTICES,DATABASE_SCHEMA,DATABASE_ACCESS}.md`, `docs/research/birds-candidates.md`.
+  1. **Fix the live item's number.** In `/srv/critter-ai/handoff/critter-connect.md` the highest is H43, so H44; if that has changed, take the next free one and change it in Steps and Verification too. Reserve it with one line under `## Open`: `<!-- H44 is reserved for cc-birds-iucn-credit's live steps, filed at its release. -->`. No `### H44` heading and no `Status:` line yet: that's what the runner pushes to the owner's phone, and nothing can be acted on before the merge.
+  2. **Content:** §2's entries and source lines, where §2 and §3 say. The three DataZone entries stay.
+  3. **Docs:** every row of §4, `H<n>` written as H44, the `trace-range.ts` line numbers read from S1's code.
+  - **Must show:**
+    - `npm run content -- preview > $M/s2-preview.txt 2>&1`; `diff $M/baseline-preview.txt $M/s2-preview.txt` prints nothing (so 0 `PROBLEM`, 0 `cite warn`, no clue or fact text moved).
+    - `git diff --numstat $BASE -- db/content`: `12 0` for `citations.json`, `1 1` for each of the three profiles, nothing else.
+    - `grep -l '"birdlife_range"' db/content/animals/*.json` prints nothing; `grep -c '#range-map' db/content/citations.json` is 3.
+    - `git diff --name-only $BASE -- src` and `git grep -n 'H<n>' -- docs '*.md' ':!plans'` print nothing. Every line ref touched in the docs was opened and points at what it names.
+  - **Done:** typecheck, lint, `npm test` exit 0.
+
+- [ ] S3. **Mission tools and release drafts** (§5's tools table). Writes `$M` only: no database write, and the commit is this plan.
+  1. **Snapshot and restore:** copy the four files of §5's table from `$M/../cc-birds-listed-ranges/tools/` into `$M/tools/`, with the table's changes.
+  2. **`state-diff.sh <before> <after>`:** compares two `credit-state.sql` outputs with `legend` and `citation` blanked. A plain `diff` can't show this: the shorter legend changes psql's column widths, so every row differs. Tried on the Baseline's files:
+     ```sh
+     norm() { sed -E 's/ *\| */|/g; s/^ +//; s/ +$//; /^[-+]+$/d' "$1" | awk -F'|' -v OFS='|' 'NF==11{$5="";$7=""}1'; }
+     diff <(norm "$1") <(norm "$2")
+     ```
+  3. **`journal-shot.mjs`:** first print `pool: <n> datazone`, the any-case count of `datazone` in the served `/api/clue-game/pool/` text it already fetches. **`$M/expect-journal.txt`:** `pool: 0 datazone`, then the five lines of `baseline-journal.txt` with the three birds' captions replaced by §2's, each ending ` iucnredlist.org.` like the hornbill's.
+  4. **`final-verify.sh <P> [job…]`:** the jobs of Verification's block, in that order, all or only those named. One at a time, as `baseline.sh`'s `run` does: output to `$M/<P>-<job>.txt`, a line `<UTC> <job> exit=<n> secs=<n>` added to `$M/<P>-status.txt`. A job's exit code includes its "must show" comparison.
+  5. **Drafts**, with `<merge>`, `<UTC>` and `<issue URL>` left as placeholders:
+     - **`$M/h44-draft.md`:** H43's form (it's under `## Closed`). `Blocks: the Red List caption on 3 birds in the live game (live shows the BirdLife DataZone caption until this runs; nothing is broken meanwhile)`. The seven steps are the Brief's Definition of done, with H43's commands. What differs from H43: the files are `…-close-redlist.geojson`; each load prints `replaced 1 row(s) with 1` and §5's `Extant (resident): … km², … points`; loads before build, and why a build in between is harmless; step 7 is §2's captions, plus §3's wait for an old one, and H43's three seed links, since the Field Journal shows only animals found on that device. "After your reply (agents)" is §5's "Closing the live item", run from any checkout's root, plus `journal-shot.mjs --base https://play.critterconnect.org` = `expect-journal.txt`. It also says that the DataZone entries go in the follow-up issue, with its link, and gives §5's live rollback.
+     - **`$M/issue-draft.md`:** §5's Follow-up, "not before H44 is closed".
+     - **`$M/pr-body.md`:** what changed; why the three DataZone entries stay for now; §5's dev line; "not live yet: H44"; the attribution line.
+  - **Must show** → `$M/s3-tools.txt`:
+    - `bash -n` on every `$M/tools/*.sh`, `node --check $M/tools/journal-shot.mjs`: silent.
+    - `diff` of the four copied files with their sources shows only §5's changes; `grep -l cc-birds-listed-ranges` on the four prints nothing.
+    - `$M/tools/restore.sh` → exit 1, `no complete snapshot` (it checks that before it connects).
+    - `state-diff.sh` on `baseline-state-dev.txt` and `baseline-state-live.txt` prints nothing; on a `/tmp` copy with one digit of a `geom_md5` changed it prints that row.
+    - `node $M/tools/journal-shot.mjs --base https://play.critterconnect.org $M/journal-live "${BIRDS[@]}"` (GETs only): `pool: <n> datazone` with n above 0, then `baseline-journal.txt`'s five lines.
+    - `$M/tools/final-verify.sh s3 typecheck lint test preview relabel site-build build`: every job `exit=0`. These need no database.
+
+- [ ] S4. **Dev: snapshot, rehearsed restore, loads, build, captions** (§5's order 1–6; its e2e seeds run in the final Verification). Commits this plan only. About 15 minutes, plus any wait for CI.
+  - **First, where dev stands** (a stopped session may have been here): `$M/dev.sh ./scripts/db -f $M/tools/content-hash.sql > $M/s4-hash-now.txt`.
+
+    | Found | Do |
+    |---|---|
+    | No `$M/snapshot/` (a `snapshot.tmp/` at most) | Nothing written yet. Start at 1; `snapshot.sh` clears the `.tmp` |
+    | `$M/snapshot/`, but no `restore verified` in `$M/s4-rehearsal.txt` | A failed restore rolls back, so the hash must equal `baseline-content-hash.txt`. Items 1 and 2, then 4 |
+    | Rehearsed, and the `content_sources`, `species` and `species_facts` lines equal `$M/snapshot/dev-content-before.txt`'s | Nothing loaded, or our own half-done loads or build. Items 1 and 2, then all of 5 from its first load: each load and the build replace what they wrote |
+    | One of those three lines differs | Someone else built on dev. Load nothing, restore nothing. Once their work is on `origin/main`: rebase, move `$M/snapshot` to `$M/snapshot-old`, take the Baseline's dev files again, start at 1 |
+
+  1. **Gate** (§5, 1).
+  2. **CI guard** (§5, 2), here, again before 5, and before a real restore. A run going: `gh run watch <id> -R kc0588615/phaser-june`, then look again.
+  3. `$M/tools/snapshot.sh > $M/s4-snapshot.txt 2>&1` → `snapshot ok … (species 117)`.
+  4. `$M/tools/restore.sh > $M/s4-rehearsal.txt 2>&1` → DELETE and COPY counts 20, 117, 5398, 748, 39, then `restore verified`. Then `content-hash.sql` and `credit-state.sql` again under `$M/dev.sh`: plain `diff` with `baseline-content-hash.txt` and `baseline-state-dev.txt` prints nothing. **Anything else: no load.**
+  5. **In one go**, stopping at the first failure:
+
+     | Command, each `$M/dev.sh …` | Must show | Kept in `$M` |
+     |---|---|---|
+     | `npm run trace -- load $DZ/built/<name>-redlist.geojson --target phaser_june_dev`, ×3 | `replaced 1 row(s) with 1`; `Extant (resident): 773390 km², 4772 points` (Kori 3524912, 2264; woodpecker 2534038, 4273) | `s4-loads.txt` |
+     | `npm run content -- ranges` | exit 0, same text as `baseline-ranges.txt`; `git status --short db/content` empty | `s4-ranges.txt` |
+     | `npm run content -- build` | `0 citation warnings`; 20, 117, 5398 and 748 rows; `Built.` | `s4-build.txt` |
+     | `./scripts/db -1 -f $M/tools/refresh.sql` | `REFRESH MATERIALIZED VIEW` twice | `s4-refresh.txt` |
+     | `npm run content -- check` | `Pool: 117 playable of 117 species, 5398 clues (3988 deductive), 748 facts.` `0 errors, 0 warnings.` | `s4-check.txt` |
+     | `./scripts/db -f $M/tools/content-hash.sql` | against `baseline-content-hash.txt`, only the md5s of `species_deduction_clues` and `range_traced` differ; counts equal | `dev-built-hash.txt` |
+     | `./scripts/db -f $M/tools/credit-state.sql` | `state-diff.sh $M/baseline-state-dev.txt` on it: only the three `datazone` clue lines gone (`(3 rows)` → `(0 rows)`). The three rows read `Extant (resident)` and the Brief's citations | `s4-state.txt` |
+
+  6. **Captions:** `$M/dev.sh node $M/tools/journal-shot.mjs $M/journal-s4 "${BIRDS[@]}" > $M/s4-journal.txt` = `$M/expect-journal.txt`. Look at the shots: the three maps as in `$M/journal-baseline/`.
+  - **If a check fails and this session can't fix it, it restores dev before it ends** (§5's table says who else restores, and what to compare first): CI guard, `$M/tools/restore.sh`, both `diff`s of item 4. Whenever dev is restored before the merge, this step goes back to unchecked, with a Log line; the next session starts at 5 with the same snapshot.
+  - **Done:** all of the above; `$M/pr-body.md` has the first load's and the rehearsal's UTC; the Log line says dev holds this branch's credits since then and that `$M/tools/restore.sh` undoes it.
+
+**Planner's calls**
+
+- **The three e2e seeds run in the final Verification and the release, not in S4.** `src/` is untouched and only six clues' source changes; S4's browser run covers what a player sees of it. The seeds take about 50 minutes a time.
+- **Seed 7 isn't run again here:** CI's `e2e` job plays it on the PR.
+- Riskiest: S4, the only step that writes a shared database. Everything it needs is built and tried before it, so the time `main` can't build on dev stays short.
+
 ## Verification
+
+**E2E first.** Headless Chrome against dev's new build. Reproduce a seed: `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:<place> E2E_SEED=<n> $M/dev.sh npm run e2e:fresh`.
+
+| Job | Scenario | Must show (the last mission's run of the same deal) |
+|---|---|---|
+| `journal` | `$M/dev.sh node $M/tools/journal-shot.mjs <out> "${BIRDS[@]}"`: each bird's Field Journal card | = `$M/expect-journal.txt`: the three Red List captions, the hornbill's and the general line unchanged, `pool: 0 datazone` |
+| `e2e-78` | North America, seed 78 | Red-eyed Tree Frog, Giant Anteater (escaped), **Sage Grouse found**, Jaguar; about 1524/1525 |
+| `e2e-77` | Africa, seed 77 | Okapi, Hirola (escaped), **Kori Bustard found**, Cuckoo Roller; about 1478/1481 |
+| `e2e-72` | Asia, seed 72 | Sunda Pangolin, Tiger (escaped), Purple Frog, **Great Slaty Woodpecker found**; about 1525/1528 |
+
+**The seeds exit 1 even when the game is right.** These checks fail on them from test-script gaps that were there before this mission (Baseline, "Not run"): three hint checks, and sign paging on 77. A seed passes when its bird's line says `found`, all four rounds end, and this prints nothing:
+```sh
+grep '^  FAIL' <output> | grep -vE '^  FAIL (ux2 hints: (invariant \(e\)|an answer shown beside a photo|a question answered, none of its answers shown)|field guide: a sign group that fits on a page)'
+```
+- **Next's dev badge** covers a board cell and sticks the bot on 77 and 72. Each `e2e-*` job puts `devIndicators: false,` after `poweredByHeader: false,` in `next.config.mjs` and takes it out again (`git checkout -- next.config.mjs` in a `trap`). Never committed. A stopped run can leave the line behind; the same `git checkout` removes it.
+- The job waits up to 5 minutes for the load to drop below 1 before it starts.
+- Any other failure: read it, run that seed once more. A real one is fixed, or dev is restored (S4). A test-script gap or an older bug is recorded in the Summary and doesn't block (Decision rules).
+
+**The block:** `$M/tools/final-verify.sh <P>`, `P` = `final`, then `rel`. About an hour: Bash timeout 7500000 ms. The other jobs, which run before the seeds:
+
+| Job | Command | Must show |
+|---|---|---|
+| `typecheck`, `lint` | `npm run typecheck`, `npm run lint` | exit 0 |
+| `test` | `npm test` | exit 0, 366 + S1's tests pass, 0 fail. The 1 todo prints a failure trace (tracer limit C9): not a failure |
+| `preview` | `npm run content -- preview` | = `baseline-preview.txt` |
+| `relabel` | `credit` (dead URL, as S1) on copies of the three originals in a `/tmp` folder | `cmp` with `built/`'s `-redlist` files silent: today's code gives the loaded files |
+| `datazone` | `$M/tools/retrace-datazone.sh <out>` | `TOTAL same=9 diff=0` |
+| `ranges` | `$M/dev.sh npm run content -- ranges` | exit 0, = `baseline-ranges.txt`; `git status --short db/content` empty |
+| `check` | `$M/dev.sh npm run content -- check` | `Pool: 117 playable of 117 species, 5398 clues (3988 deductive), 748 facts.` `0 errors, 0 warnings.` |
+| `hash` | `content-hash.sql` on dev | = `dev-built-hash.txt` |
+| `state` | `credit-state.sql` on dev, `state-diff.sh` with `baseline-state-dev.txt` | only the three `datazone` clue lines gone |
+| `site-build` | `npm run site:build` | exit 0 (`e2e:site` is CI's; the website is out of scope) |
+| `build` | `DATABASE_URL=postgres://build@127.0.0.1:1/build NEXT_TELEMETRY_DISABLED=1 npm run build`, then `rm -rf .next` | exit 0 |
+| `scope` | `git diff --stat $BASE` | 16 files: S1's 3, S2's 12, this plan. Nothing under `src/`; no `.png`, `.jpg` or `.geojson` |
+
+**Definition of done → proof**
+
+| Item | Proof |
+|---|---|
+| Checks on the final commit; `ranges` and `build` report no problem | the block; `s4-build.txt` |
+| The pool line | `check` |
+| Same geometry, only `legend` and `citation` changed | `state`, `hash`, `s1-proofs.txt` |
+| A seed per bird; Red List caption, no DataZone text | `e2e-78`, `e2e-77`, `e2e-72`, `journal` |
+| The owner's live item | the release, item 6 below |
+| The Summary | below |
+
+**Artifact: `$M/e2e-final/`**, with `north-america-seed78/`, `africa-seed77/`, `asia-seed72/` (each `report.json` and screenshots) and `journal/` (captions and shots), from the `final` run. `rel` keeps only `$M/rel-e2e-<seed>.json`. At most two e2e artifact folders are kept: `e2e-baseline/` and `e2e-final/`. Delete `e2e-artifacts/<run>/` after each copy, and `$M/journal-s4/` once `e2e-final/journal/` exists.
+
+**The Summary has:** the three captions before and after; the geometry md5s before and after; the counts; that no profile cites DataZone for anything but the range (Baseline: 6 clues, 0 facts); that the three DataZone entries stay until H44 is closed, with the follow-up issue; what the owner must do (H44); the question from Decisions (Red List credit for future DataZone traces too?); e2e failures met; the code review's SHOULD-CONSIDER items.
+
+### What this release adds to the standard one
+
+One line per finished item in `$M/release-state.txt` (`<UTC> <item> <detail>`); a resumed session starts at the first one missing.
+
+1. **Before the PR:** H44 is still only the reserved line (`grep -nE '^### H|H44' /srv/critter-ai/handoff/critter-connect.md`). If someone filed an H44: take the next free number, change it in the docs, the drafts and the reserved line, commit.
+2. **If the rebase brought `db/content` changes:** CI guard, then S4's item 5 without the loads, on the rebased branch. Its counts become the new expected ones (drafts, `dev-built-hash.txt`), and `preview` and `ranges` are read, not compared. Otherwise no second dev build.
+3. **PR body:** `$M/pr-body.md`, with §5's dev line and its UTCs.
+4. **Live smoke, besides the standard one.** Live's database hasn't changed, so players must still see the **old** captions: that's right, not a failed smoke.
+   - `version.txt` = the merge commit. `https://critterconnect.org/`, `https://play.critterconnect.org/`, `/explore/`, `/api/places/`, `/api/clue-game/pool/` answer 200.
+   - `node $M/tools/journal-shot.mjs --base https://play.critterconnect.org $M/journal-live "${BIRDS[@]}"`: `pool: <n> datazone` with n above 0, then `baseline-journal.txt`'s five lines. A missing caption means an entry was lost: a failed smoke.
+   - The new entries are deployed: `git show <merge>:db/content/citations.json | grep -cE '(22679503/277362011|22691928/246077557|22681585/241500854)#geographic-range'` is 3. The pool can't show it yet: it sends only cited pages.
+   - `$M/live-ro.sh ./scripts/db -f $M/tools/credit-state.sql` = `baseline-state-live.txt`, so the item's loads still replace what it says.
+5. **Follow-up issue:** `gh issue create -R kc0588615/phaser-june --label needs-triage --title "Delete the three unused DataZone range-map citations (after H44)" --body-file $M/issue-draft.md`. Its URL goes into the item.
+6. **The live item, last:** `git diff --stat <merge> origin/main -- db/content src/clueGame scripts/content.ts` prints nothing. Fill `h44-draft.md` and put it under `## Open` in place of the reserved line, `Status: waiting on you`. The runner pushes it to the owner when the session ends.
+7. Dev now equals `main`: no dev build, and the restore is retired (§5).
+
+**If the merge is reverted:** no H44 and no issue; the reserved line stays, and the failure's own item takes H45 or later. Wait for the revert's CI run, then restore dev (§5's table: compare first, then `restore.sh`, then S4 item 4's two `diff`s). Live needs no database step.
 
 ## Code review (Astra)
 
@@ -440,6 +611,8 @@ SHOULD-CONSIDER:
 - **Dev is written before the merge, only after a snapshot and a rehearsed restore** (both reviewers' MUST-FIX), and after code, content and docs are committed: from the first load until the merge, `main`'s `ranges` and `build` refuse on dev. The rehearsal really rewrites dev's five tables and commits, only on an equal hash. If the merge is reverted, the release session restores dev too.
 - **The Follow-up (deleting the three DataZone entries) waits until the owner's live item is closed**; merged earlier, it would trip that item's "no `db/content` diff" step.
 - **Review items rejected** (reasons in Revision notes): `credit` refusing a hatched class or a citation with "Accessed"; a caption check in `validatePool`.
+- **Four steps; the three e2e seeds run in the final Verification and the release, not in S4** (Planner's calls). They pass by their bird's `found` line and the filtered FAIL lines, not the exit code: the same deals exited 1 last mission on known test-script gaps only.
+- **H44 is reserved by a comment line in the handoff file and filed last in the release**, so the owner's phone rings only when he can act on it.
 
 ## Log
 
@@ -449,5 +622,6 @@ SHOULD-CONSIDER:
 - 2026-12-12 21:41 UTC · Astra review: APPROVE_WITH_CHANGES, 1 MUST-FIX (same as Fable's: snapshot + tested restore before the first dev load; adds that the restore must cover both materialized views), 4 SHOULD-CONSIDER. Left for the Revision stage. Plan file only, no DB.
 - 2026-12-12 21:47 UTC · Gemini review: APPROVE, no MUST-FIX beyond the shared snapshot + restore item; 4 SHOULD-CONSIDER (a refused re-trace leaves a stale `-redlist` file; `credit` skips the hatched and `Accessed` guards; `DATABASE_SCHEMA.md:28` counts; a caption check in the Follow-up). Lead checked all four against the repo: real. Left for the Revision stage. Plan file only, no DB.
 - 2026-12-12 21:55 UTC · Revision: `architect` resolved the shared MUST-FIX (§5: snapshot, rehearsed restore, CI guard, who restores when); 15 review items accepted, 3 rejected (Gemini 2b, 2c, 4). Lead checked the tools, guard, baseline hash, sidecar legends and code refs against the files: they hold; one wording fixed. Plan file only, no DB.
+- 2026-12-12 22:06 UTC · Steps: `planner` wrote S1–S4, Verification and this release's additions. Lead checked them against the repo's scripts, the tools, the handoff reader in `mission` and last mission's logs: the e2e filter passes its three good seed runs and catches its badge-stuck one; `state-diff`'s normaliser prints nothing on dev vs live. Plan file only, no DB.
 
 ## Summary
