@@ -7,6 +7,8 @@
 // S3. Extinct pink is kept, or moves a shared edge by more than 1 px.
 // S4. Hatched Possibly extant is kept: inside the map, or where 1–4 px stripes run along or into the image's left and
 //     bottom edges and corner.
+// S4b. Slanted hatching is kept: a stripe up to 4 px wide, measured across the stripe, not along a row (at 45° a 4 px
+//     stripe is 5.7 px along a row).
 // S5. Fill over a label, border, road, forest, scrub or water has a hole or a notch.
 // S6. ±8 noise per channel (JPEG) changes the area by more than 1 %.
 // S7. A compact hole or islet is lost, or a speck or pinhole survives.
@@ -211,6 +213,32 @@ test('S4 hatching is not range, inside the map or at the image edges', () => {
   }
 });
 
+test('S4b stripes up to 4 px across are not range at any slant', () => {
+  const resident = [box(900, 500, 300, 300)];
+  const GAP = 10;
+  // Each width in its own patches: inside the map, on the left edge and on the bottom edge.
+  const patches = [2, 3, 3.5, 4].flatMap((w, k): [number, Box][] => [
+    [w, [1400, 420 + 120 * k, 100, 100]], [w, [0, 420 + 120 * k, 100, 100]], [w, [420 + 120 * k, HEIGHT - 100, 100, 100]],
+  ]);
+  const kept: string[] = [];
+  for (const angle of [0, 15, 30, 45, 60, 90, 135]) {
+    const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    const stripe = (x: number, y: number, w: number) => {
+      const period = w + GAP;
+      return (((x * cos + y * sin) % period) + period) % period < w;
+    };
+    const hatch = (x: number, y: number) => patches.some(([w, [a, b, c, d]]) => x >= a && y >= b && x < a + c && y < b + d && stripe(x, y, w));
+    const { page, truth } = dzPage({ resident, hatch });
+    const mask = residentMask(page);
+    for (const [w, [x, y, c, d]] of patches) {
+      const n = maskIn(mask, [x, y, c, d]);
+      if (n) kept.push(`${angle}°, ${w} px at ${x},${y}: ${n}`);
+    }
+    assert.equal(faults(mask, truth, 1).missing, 0, `${angle}°: the resident box lost pixels`);
+  }
+  assert.deepEqual(kept, []);
+});
+
 // ── S5, S6, S7 ────────────────────────────────────────────────────────────────
 
 /** A thin slanted line across px, `w` px wide. */
@@ -310,16 +338,16 @@ test('S9 refuses fill that reaches the map edge or a panel', () => {
 
 test('S9 refuses fill past 180° or 85°, not a map that only shows them', () => {
   const east: LonLat = [172, 41];
-  const north: LonLat = [-100, 82];
+  const north: LonLat = [-100, 85];
   const inside = (center: LonLat) => {
     const { page, fit } = dzPage({ center, resident: [pxBox(dzFit(center), [900, 900, 200, 200])] });
     return traceResident(residentMask(page), fit);
   };
   assert.equal(inside(east).rings.length, 1);
   assert.equal(inside(north).rings.length, 1);
-  for (const [center, shape] of [[east, [[178, 45], [182, 45], [182, 40], [178, 40]]], [north, [[-105, 86], [-100, 86], [-100, 83], [-105, 83]]]] as [LonLat, Ring][]) {
+  for (const [center, shape] of [[east, [[178, 45], [182, 45], [182, 40], [178, 40]]], [north, [[-105, 86], [-100, 86], [-100, 84], [-105, 84]]]] as [LonLat, Ring][]) {
     const { page, fit } = dzPage({ center, resident: [shape] });
-    refuses(() => traceResident(residentMask(page), fit), /180|85/, `${center}`);
+    refuses(() => traceResident(residentMask(page), fit), /fill past/, `${center}`);
   }
 });
 

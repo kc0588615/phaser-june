@@ -107,7 +107,8 @@ const SMALL_R = 3;
 
 function discOffsets(r: number): [number, number][] {
   const out: [number, number][] = [];
-  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) out.push([dx, dy]);
+  const reach = Math.floor(r);
+  for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) if (dx * dx + dy * dy <= r * r) out.push([dx, dy]);
   return out;
 }
 

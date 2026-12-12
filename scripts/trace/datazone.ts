@@ -237,13 +237,15 @@ function isFill(r: number, g: number, b: number): boolean {
   return g - r >= GREEN_MIN && g - b >= GREEN_MIN && legal(r, FILL[0]) && legal(g, FILL[1]) && legal(b, FILL[2]);
 }
 
+/** Closes gaps a pale road leaves. */
+const CLOSE_R = 2;
 /**
- * Closes gaps a pale road leaves, then opens away the 2–3 px stripes of Possibly extant hatching. What's left holds a
- * disc of this radius (13 px), so there are no specks to drop.
+ * Opens away Possibly extant hatching: stripes up to 4 px across, at any slant (a radius of 2 keeps diagonal ones).
+ * What's left holds this disc (21 px, a 5 px square without its corners), so there are no specks to drop.
  */
-const CLEAN_R = 2;
+const OPEN_R = 2.5;
 /** raster.ts's erode takes outside the image as mask, so a stripe at the image's edge would survive: work inside a zero border. */
-const PAD = CLEAN_R + 1;
+const PAD = CLOSE_R + 1;
 
 /** The resident fill, cleaned. Refuses an unknown page, no fill, and fill that may go on under a panel or past the map. */
 export function residentMask(page: Rgb): Mask {
@@ -257,7 +259,7 @@ export function residentMask(page: Rgb): Mask {
       if (isFill(data[i], data[i + 1], data[i + 2]) && onMap(x, y)) raw.data[padded(x, y)] = 1;
     }
   }
-  const clean = open(close(raw, CLEAN_R), CLEAN_R);
+  const clean = open(close(raw, CLOSE_R), OPEN_R);
   // onMap again: closing can reach into a panel's corner.
   const mask = newMask(width, height);
   const touching: string[] = [];
