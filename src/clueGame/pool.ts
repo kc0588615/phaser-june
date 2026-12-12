@@ -135,7 +135,7 @@ const RANGE_TAG_PREFIXES = ['realm:', 'country:'];
 
 /**
  * The citation of the page an animal's range clues cite, or null. Only a traced range's page has one
- * (sources.json `iucn_range_traced`); the IUCN range maps cite no page, so the 78 get null.
+ * (sources.json `iucn_range_traced`, `birdlife_range`); the IUCN range maps cite no page, so the 78 get null.
  */
 export function rangeCredit(pool: Pick<CluePool, 'clues' | 'citations'>, speciesId: number): Citation | null {
   const clue = pool.clues.find(row => row.speciesId === speciesId && row.compareTags.some(tag => RANGE_TAG_PREFIXES.some(prefix => tag.startsWith(prefix))));

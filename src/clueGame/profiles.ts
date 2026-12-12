@@ -246,10 +246,23 @@ type ClueDraft = { category: SpeciesClueCategory; text: string; tags: string[]; 
 /** Source key of a range traced from the Red List map (scripts/trace-range.ts). A profile credits its trace by setting
  * `sources[TRACED_RANGE_KEY]` to its Red List page + `#geographic-range`; its range clues then cite that page. */
 export const TRACED_RANGE_KEY = 'iucn_range_traced';
+/** Source key of a range traced from a BirdLife DataZone map, credited the same way to the bird's factsheet + `#range-map`. */
+export const BIRDLIFE_RANGE_KEY = 'birdlife_range';
 /** `range_traced.legend` of a range traced from a BirdLife DataZone screenshot (scripts/trace/datazone.ts). */
 export const BIRDLIFE_RANGE_LEGEND = 'BirdLife DataZone map (resident)';
-/** The page a traced range credits: the assessment page's range section, a citations.json key of its own. */
+/** The page a Red List trace credits: the assessment page's range section, a citations.json key of its own. */
 const tracedRangePage = (profile: Pick<AnimalProfile, 'redList'>) => `${profile.redList.url}#geographic-range`;
+/** A bird's DataZone factsheet slug is its common name, then its scientific name. The fragment keeps the map's citation
+ * apart from the factsheet's own, which its `birdlife` facts cite. */
+const isDataZoneRangePage = (url: string, scientificName: string) => {
+  const slug = /^https:\/\/datazone\.birdlife\.org\/species\/factsheet\/([a-z0-9-]+)#range-map$/.exec(url)?.[1];
+  return slug !== undefined && slug.endsWith(`-${scientificName.toLowerCase().replaceAll(' ', '-')}`);
+};
+
+/** The source key of the traced range a profile credits; null when its range is IUCN's own polygons. */
+export function rangeCreditKey(profile: Pick<AnimalProfile, 'sources'>): string | null {
+  return [TRACED_RANGE_KEY, BIRDLIFE_RANGE_KEY].find(key => profile.sources?.[key]) ?? null;
+}
 
 /** The template clues every animal gets, then its own, in broad-to-narrow order within each category. */
 export function profileClues(profile: AnimalProfile): ClueDraft[] {
@@ -277,7 +290,7 @@ export function profileClues(profile: AnimalProfile): ClueDraft[] {
   }
 
   // Range, from the range maps: realms one by one, then every country at once.
-  const rangeSource = profile.sources?.[TRACED_RANGE_KEY] ? TRACED_RANGE_KEY : 'iucn_range';
+  const rangeSource = rangeCreditKey(profile) ?? 'iucn_range';
   for (const realm of profile.range?.realms ?? []) add('geography', REALM_TEXT[realm] ?? `It lives in the ${realm.slice(6)} realm.`, [realm], rangeSource);
   const countries = presentCountries(profile);
   if (countries.length > 0) {
@@ -346,6 +359,9 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
   if (profile.redList?.trend && !TREND_TEXT[profile.redList.trend]) problems.push(`unknown trend "${profile.redList.trend}"`);
   const tracedPage = profile.sources?.[TRACED_RANGE_KEY];
   if (tracedPage !== undefined && profile.redList?.url && tracedPage !== tracedRangePage(profile)) problems.push(`sources.${TRACED_RANGE_KEY} must be ${tracedRangePage(profile)} (the Red List page's range section)`);
+  const dataZonePage = profile.sources?.[BIRDLIFE_RANGE_KEY];
+  if (dataZonePage !== undefined && !isDataZoneRangePage(dataZonePage, profile.scientificName ?? '')) problems.push(`sources.${BIRDLIFE_RANGE_KEY} must be https://datazone.birdlife.org/species/factsheet/<common name>-<scientific name>#range-map, for ${profile.scientificName}`);
+  if (tracedPage !== undefined && dataZonePage !== undefined) problems.push(`sources credits both ${TRACED_RANGE_KEY} and ${BIRDLIFE_RANGE_KEY}; an animal has one range map`);
   // Codes needn't be in range.countries: the range maps keep a country only while 2+ animals share it (HAVING count(*) >= 2).
   const seen = new Set<string>();
   for (const [i, { code, status }] of (profile.redList?.notPresent ?? []).entries()) {
@@ -394,17 +410,18 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
  * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. Traits show no citation (only the field
  * guide), so a trait on a full-citation source is an error unless a clue, fact or traced range in the profile on the
  * same source and page renders its citation. iucn_range isn't checked and never shows a trait. A traced range's page
- * (`sources[TRACED_RANGE_KEY]`) is. Unknown sources and missing pages are checkProfile's.
+ * (`sources[rangeCreditKey(profile)]`) is. Unknown sources and missing pages are checkProfile's.
  */
 export function checkCitations(profile: AnimalProfile, registry: readonly CitationSource[], pages: Readonly<Record<string, CitedPage>>): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const shown = new Set<string>(); // `source|url` of items whose citation renders
   const byKey = new Map(registry.map(source => [source.key, source]));
+  const rangeKey = rangeCreditKey(profile);
   const items: Array<readonly [string, { source: string; url?: string }]> = [
     ...(profile.clues ?? []).map((clue, i) => [`clues[${i}]`, clue] as const),
     ...(profile.facts ?? []).map((fact, i) => [`facts[${i}]`, fact] as const),
-    ...(profile.sources?.[TRACED_RANGE_KEY] ? [[`sources.${TRACED_RANGE_KEY}`, { source: TRACED_RANGE_KEY }] as const] : []),
+    ...(rangeKey ? [[`sources.${rangeKey}`, { source: rangeKey }] as const] : []),
   ];
   for (const [where, { source: key, url: override }] of items) {
     const source = byKey.get(key);
@@ -428,8 +445,9 @@ export function checkCitations(profile: AnimalProfile, registry: readonly Citati
   return { errors, warnings };
 }
 
-/** One id's credit in range_traced: its Red List page and the map's citation, verbatim from the sidecar. */
-export interface TracedRangeRow { idNo: number; redlistUrl: string; citation: string }
+/** One id's credit in range_traced: its Red List page, the map's citation, verbatim from the sidecar, and the source key
+ * of the map it was traced from (its legend's, scripts/trace/traceFile.ts `rangeKeyOf`; null when the legend is unknown). */
+export interface TracedRangeRow { idNo: number; redlistUrl: string; citation: string; creditKey: string | null }
 
 /**
  * Where profiles and range_traced disagree on a traced range's credit; empty when every credit is true.
@@ -441,15 +459,18 @@ export function tracedRangeProblems(profiles: readonly AnimalProfile[], traced: 
   for (const row of traced) byId.set(row.idNo, [...(byId.get(row.idNo) ?? []), row]);
   for (const profile of profiles) {
     const rows = byId.get(profile.iucnId) ?? [];
-    const page = profile.sources?.[TRACED_RANGE_KEY];
+    const key = rangeCreditKey(profile);
     const where = `${profile.commonName} (id_no ${profile.iucnId})`;
-    if (!page) {
-      if (rows.length) problems.push(`${where}: has range_traced rows but its profile doesn't credit them (set sources.${TRACED_RANGE_KEY})`);
+    if (rows.some(row => row.creditKey === null)) { problems.push(`${where}: range_traced has a legend of no known map kind`); continue; }
+    if (!key) {
+      if (rows.length) problems.push(`${where}: has range_traced rows but its profile doesn't credit them (set sources.${rows[0].creditKey})`);
       continue;
     }
     if (!rows.length) { problems.push(`${where}: credits a traced range but has no range_traced rows`); continue; }
-    if (new Set(rows.map(row => JSON.stringify([row.redlistUrl, row.citation]))).size > 1) { problems.push(`${where}: range_traced has more than one (redlist_url, citation) pair`); continue; }
-    const [{ redlistUrl, citation }] = rows;
+    if (new Set(rows.map(row => JSON.stringify([row.creditKey, row.redlistUrl, row.citation]))).size > 1) { problems.push(`${where}: range_traced has more than one credit (map kind, redlist_url, citation)`); continue; }
+    const [{ creditKey, redlistUrl, citation }] = rows;
+    const page = profile.sources[key];
+    if (creditKey !== key) problems.push(`${where}: credits ${key} but its range_traced rows are ${creditKey}`);
     if (redlistUrl !== profile.redList.url) problems.push(`${where}: range_traced redlist_url ${redlistUrl} isn't redList.url ${profile.redList.url}`);
     if (pages[page]?.cite !== citation) problems.push(`${where}: citations.json cite for ${page} isn't range_traced's citation ${JSON.stringify(citation)}`);
   }

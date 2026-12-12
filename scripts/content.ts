@@ -13,13 +13,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { buildCluePool } from '../src/lib/cluePool';
 import { validatePool } from '../src/clueGame/validatePool';
-import { checkCitations, checkProfile, contentRowsFromProfiles, TRACED_RANGE_KEY, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
+import { checkCitations, checkProfile, contentRowsFromProfiles, rangeCreditKey, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
 import { witnessNameProblems } from '../src/clueGame/questionMatchContent';
 import { citedPages, contentSources as sources } from '../src/lib/contentCitations';
 import { ANIMALS_DIR, readProfiles } from '../src/lib/contentProfiles';
 import { connect, run } from './connect';
 import { COUNTRY_SHAPES_CTE } from './countryShapes';
 import { findPhoto } from './photos';
+import { rangeKeyOf } from './trace/traceFile';
 
 async function writeProfile(file: string, profile: AnimalProfile): Promise<void> {
   await writeFile(path.join(ANIMALS_DIR, file), `${JSON.stringify(profile, null, 2)}\n`);
@@ -102,7 +103,8 @@ function assertProfilesReady(profiles: readonly AnimalProfile[]): void {
 
 /** Refuses unless every traced-range credit in the profiles is true to range_traced (tracedRangeProblems). */
 async function assertTracedRangesTrue(tx: postgres.TransactionSql, profiles: readonly AnimalProfile[]): Promise<void> {
-  const traced = await tx.unsafe<TracedRangeRow[]>('SELECT id_no::integer AS "idNo", redlist_url AS "redlistUrl", citation FROM range_traced');
+  const rows = await tx.unsafe<Array<Omit<TracedRangeRow, 'creditKey'> & { legend: string }>>('SELECT id_no::integer AS "idNo", redlist_url AS "redlistUrl", citation, legend FROM range_traced');
+  const traced = rows.map(({ legend, ...row }) => ({ ...row, creditKey: rangeKeyOf(legend) }));
   const problems = tracedRangeProblems(profiles, traced, citedPages);
   if (problems.length) throw new Error(`Traced ranges and profiles disagree: ${problems.join('; ')}`);
 }
@@ -180,7 +182,7 @@ run(async () => {
       // Whenever range_traced exists, so a traced bird whose profile forgot its credit can't publish as iucn_range;
       // a credit without the table also runs it and fails loud. Without either, the build doesn't need the table.
       const [{ hasTraced }] = await tx.unsafe<{ hasTraced: boolean }[]>(`SELECT to_regclass('public.range_traced') IS NOT NULL AS "hasTraced"`);
-      if (hasTraced || profiles.some(profile => profile.sources?.[TRACED_RANGE_KEY])) await assertTracedRangesTrue(tx, profiles);
+      if (hasTraced || profiles.some(profile => rangeCreditKey(profile))) await assertTracedRangesTrue(tx, profiles);
       await tx.unsafe('DELETE FROM species_facts');
       await tx.unsafe('DELETE FROM species_deduction_clues');
       // Only the table's columns: sources.json also holds citation fields (citeAs, license).

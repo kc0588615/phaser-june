@@ -9,6 +9,7 @@ import type { TracedClass } from './index';
 import { fromMercator, mercatorToPixel, pixelToMercator, toMercator, type Fit } from './mercator';
 import { close, newMask, open, type Mask, type Rgb } from './raster';
 import { TraceRefusal, type Metrics } from './refusal';
+import { BIRDLIFE_RANGE_CODES } from './traceFile';
 import { traceRings } from './vectorize';
 
 // ── The sidecar and the file name ──────────────────────────────────────────────────────────────────────────
@@ -281,5 +282,5 @@ export function traceResident(mask: Mask, fit: Fit): TracedClass {
       throw new TraceRefusal('fill past ±180° or ±85°', { lon: lon.toFixed(2), lat: lat.toFixed(2) });
     }
   }
-  return { legend: BIRDLIFE_RANGE_LEGEND, codes: { presence: 1, origin: 1, seasonal: 1 }, rings };
+  return { legend: BIRDLIFE_RANGE_LEGEND, codes: BIRDLIFE_RANGE_CODES, rings };
 }

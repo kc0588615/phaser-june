@@ -45,7 +45,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
           {found.map(species => {
             const entry = journal[species.scientificName];
             const status = redListStatus(species.conservationCode);
-            // Only a traced range has its own credit (the map's citation); the IUCN range maps are in the footer.
+            // Only a traced range has its own credit (its Red List or BirdLife map's citation); the footer credits every map in general.
             const credit = pool && rangeCredit(pool, species.id);
             return (
               <li key={species.id} className="rounded-s bg-neutral-2 p-s">
@@ -99,7 +99,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
               </details>
             </li>
           )}
-          {found.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">Range maps: IUCN Red List. Realms: One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org</li>}
+          {found.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">Range maps: IUCN Red List and BirdLife International. Realms: One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org</li>}
         </ul>
       </motion.div>
     </div>

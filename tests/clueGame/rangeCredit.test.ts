@@ -7,9 +7,16 @@
 //  F7d a traced profile without a citations.json entry passes checkCitations.
 //  F7e a traced page other than `redList.url#geographic-range` passes checkProfile.
 //  F7f tracedRangeProblems misses any of its five rules, or flags a staged id (traced, no profile).
+// A range traced from a BirdLife DataZone map (plan 2026-12-12-cc-birds-listed-ranges, The kind):
+//  K2 a DataZone profile's range clues aren't birdlife_range at its page, or its credit isn't the exact text.
+//  K3 no citations.json entry, or one with no cite, passes checkCitations.
+//  K4 checkProfile passes another bird's page, a page without the fragment, or both range credits at once.
+//  K5 tracedRangeProblems misses a credit that isn't the row's kind (both ways), a row of no known kind, or an id with
+//     rows of both kinds; or flags a staged id.
+//  K6 a birdlife fact citing the same factsheet changes the range credit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkCitations, checkProfile, contentRowsFromProfiles, TRACED_RANGE_KEY, tracedRangeProblems, type AnimalProfile } from '@/clueGame/profiles';
+import { BIRDLIFE_RANGE_KEY, checkCitations, checkProfile, contentRowsFromProfiles, TRACED_RANGE_KEY, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '@/clueGame/profiles';
 import { poolFromRows, rangeCredit } from '@/clueGame/pool';
 import { citedPages, contentPool, profiles, sources } from './contentPool';
 
@@ -20,8 +27,8 @@ const REDLIST = 'https://www.iucnredlist.org/species/22678111/264122517';
 const PAGE = `${REDLIST}#geographic-range`;
 const MAP_CITE = 'BirdLife International and Handbook of the Birds of the World 2013';
 
-/** The shapefile-mapped profiles (no traced credit): F7a/F7b's legacy rules hold for these, not for credited traced birds. */
-const shapefile = profiles.filter(profile => !profile.sources?.[TRACED_RANGE_KEY]);
+/** The shapefile-mapped profiles (no traced credit of either kind): F7a/F7b's legacy rules hold for these, not for credited traced birds. */
+const shapefile = profiles.filter(profile => !profile.sources?.[TRACED_RANGE_KEY] && !profile.sources?.[BIRDLIFE_RANGE_KEY]);
 
 /** A real profile turned into a traced one: its own Red List page, its range credited to the traced map. */
 const traced = (): AnimalProfile => {
@@ -84,14 +91,14 @@ test('F7e: checkProfile wants the traced page to be redList.url#geographic-range
 test('F7f: tracedRangeProblems, one case per rule, and a staged id is ignored', () => {
   const profile = traced();
   const plain = shapefile[1];
-  const row = { idNo: profile.iucnId, redlistUrl: REDLIST, citation: MAP_CITE };
-  const check = (list: AnimalProfile[], table: typeof row[], pagesIn = pages) => tracedRangeProblems(list, table, pagesIn);
+  const row: TracedRangeRow = { idNo: profile.iucnId, redlistUrl: REDLIST, citation: MAP_CITE, creditKey: TRACED_RANGE_KEY };
+  const check = (list: AnimalProfile[], table: TracedRangeRow[], pagesIn = pages) => tracedRangeProblems(list, table, pagesIn);
 
   assert.deepEqual(check([profile, plain], [row]), [], 'consistent');
-  assert.deepEqual(check([profile, plain], [row, { idNo: 999999999, redlistUrl: 'https://www.iucnredlist.org/species/999999999/1', citation: 'x' }]), [], 'staged id');
+  assert.deepEqual(check([profile, plain], [row, { idNo: 999999999, redlistUrl: 'https://www.iucnredlist.org/species/999999999/1', citation: 'x', creditKey: TRACED_RANGE_KEY }]), [], 'staged id');
   assert.deepEqual(check([plain], [row]), [], 'staged id whose profile is absent');
 
-  const one = (list: AnimalProfile[], table: typeof row[], pattern: RegExp, pagesIn = pages) => {
+  const one = (list: AnimalProfile[], table: TracedRangeRow[], pattern: RegExp, pagesIn = pages) => {
     const problems = check(list, table, pagesIn);
     assert.equal(problems.length, 1, problems.join('\n'));
     assert.match(problems[0], pattern);
@@ -106,4 +113,92 @@ test('F7f: tracedRangeProblems, one case per rule, and a staged id is ignored', 
   one([profile], [row], /cite/, { ...pages, [PAGE]: { accessed: '2026-12-05', cite: 'BirdLife International 2013' } });
   // 5. an id with more than one (redlist_url, citation) pair
   one([profile], [row, { ...row, citation: `${MAP_CITE}.` }], /more than one/);
+});
+
+const KORI_REDLIST = 'https://www.iucnredlist.org/species/22691928/246077557';
+const FACTSHEET = 'https://datazone.birdlife.org/species/factsheet/kori-bustard-ardeotis-kori';
+const DATAZONE_PAGE = `${FACTSHEET}#range-map`;
+const DATAZONE_CITE = 'BirdLife International (2026) Species factsheet: Ardeotis kori';
+const DATAZONE_CREDIT = `Range traced from the BirdLife DataZone map (${DATAZONE_CITE}). Accessed 12 Dec 2026.`;
+
+/** A real profile turned into one whose range was traced from its DataZone map. */
+const datazone = (): AnimalProfile => {
+  const profile = structuredClone(shapefile[0]);
+  profile.iucnId = 22691928;
+  profile.scientificName = 'Ardeotis kori';
+  profile.redList.url = KORI_REDLIST;
+  profile.sources = { ...profile.sources, [BIRDLIFE_RANGE_KEY]: DATAZONE_PAGE };
+  return profile;
+};
+const datazonePages = { ...citedPages, [DATAZONE_PAGE]: { accessed: '2026-12-12', cite: DATAZONE_CITE } };
+const creditOf = (profile: AnimalProfile, pagesIn = datazonePages) => rangeCredit(poolFromRows(contentRowsFromProfiles([profile]), { registry: sources, pages: pagesIn }), profile.id);
+
+test('K2: a DataZone profile credits its factsheet\'s map', () => {
+  const profile = datazone();
+  const range = contentRowsFromProfiles([profile]).clues.filter(row => isRangeClue(row.compare_tags));
+  assert.ok(range.length > 0);
+  assert.deepEqual([...new Set(range.map(row => `${row.source_key} ${row.source_url}`))], [`${BIRDLIFE_RANGE_KEY} ${DATAZONE_PAGE}`]);
+  assert.equal(creditOf(profile)?.text, DATAZONE_CREDIT);
+  assert.equal(creditOf(profile)?.url, DATAZONE_PAGE);
+});
+
+test('K3: a DataZone page with no citations.json entry, or no cite, is a checkCitations error', () => {
+  const profile = datazone();
+  assert.deepEqual(checkCitations(profile, sources, datazonePages).errors, []);
+  assert.ok(checkCitations(profile, sources, citedPages).errors.some(error => error.includes(DATAZONE_PAGE)));
+  const noCite = checkCitations(profile, sources, { ...citedPages, [DATAZONE_PAGE]: { accessed: '2026-12-12' } }).errors;
+  assert.ok(noCite.some(error => error.includes(DATAZONE_PAGE) && error.includes('cite')), noCite.join('\n'));
+});
+
+test('K4: checkProfile wants the bird\'s own DataZone page, and one range credit', () => {
+  assert.deepEqual(checkProfile(datazone(), sources), []);
+  const wrongPages = [
+    FACTSHEET, // no fragment
+    `${FACTSHEET}#geographic-range`,
+    'https://datazone.birdlife.org/species/factsheet/great-indian-bustard-ardeotis-nigriceps#range-map', // another bird
+    'https://datazone.birdlife.org/species/factsheet/ardeotis-kori#range-map', // no common name
+    `${FACTSHEET}-struthiunculus#range-map`,
+    DATAZONE_PAGE.replace('https://datazone.birdlife.org', 'https://example.org'),
+    '',
+  ];
+  for (const wrong of wrongPages) {
+    const bad = datazone();
+    bad.sources[BIRDLIFE_RANGE_KEY] = wrong;
+    assert.ok(checkProfile(bad, sources).some(problem => problem.includes(BIRDLIFE_RANGE_KEY)), wrong);
+  }
+  const both = datazone();
+  both.sources[TRACED_RANGE_KEY] = `${KORI_REDLIST}#geographic-range`;
+  assert.ok(checkProfile(both, sources).some(problem => /one range/.test(problem)));
+});
+
+test('K5: tracedRangeProblems wants the credit to be the row\'s kind', () => {
+  const profile = datazone();
+  const redList = traced();
+  const allPages = { ...pages, ...datazonePages };
+  const row: TracedRangeRow = { idNo: profile.iucnId, redlistUrl: KORI_REDLIST, citation: DATAZONE_CITE, creditKey: BIRDLIFE_RANGE_KEY };
+  const redListRow: TracedRangeRow = { idNo: redList.iucnId, redlistUrl: REDLIST, citation: MAP_CITE, creditKey: TRACED_RANGE_KEY };
+  assert.deepEqual(tracedRangeProblems([profile, redList], [row, redListRow], allPages), [], 'consistent');
+  assert.deepEqual(tracedRangeProblems([redList], [redListRow, { ...row, creditKey: null }], allPages), [], 'staged id, even of no known kind');
+
+  const one = (list: AnimalProfile[], table: TracedRangeRow[], pattern: RegExp) => {
+    const problems = tracedRangeProblems(list, table, allPages);
+    assert.equal(problems.length, 1, problems.join('\n'));
+    assert.match(problems[0], pattern);
+  };
+  one([profile], [{ ...row, creditKey: TRACED_RANGE_KEY }], /credits birdlife_range.*iucn_range_traced/);
+  one([redList], [{ ...redListRow, creditKey: BIRDLIFE_RANGE_KEY }], /credits iucn_range_traced.*birdlife_range/);
+  one([profile], [{ ...row, creditKey: null }], /legend/);
+  one([profile], [row, { ...row, creditKey: TRACED_RANGE_KEY }], /more than one/);
+  one([profile], [{ ...row, creditKey: TRACED_RANGE_KEY }, row], /more than one/);
+  // No credit at all: the message names the key to set.
+  one([{ ...profile, sources: { ...shapefile[0].sources } }], [row], /doesn't credit.*birdlife_range/);
+});
+
+test('K6: a birdlife fact on the same factsheet leaves the range credit alone', () => {
+  const profile = datazone();
+  profile.sources.birdlife = FACTSHEET;
+  profile.facts = [{ category: 'key_fact', text: 'A fact from the factsheet.', source: 'birdlife' }, ...profile.facts];
+  const both = { ...datazonePages, [FACTSHEET]: { accessed: '2026-12-10', cite: 'BirdLife International (2025) Species factsheet: Ardeotis kori.' } };
+  assert.equal(creditOf(profile, both)?.text, DATAZONE_CREDIT);
+  assert.equal(creditOf(profile, both)?.url, DATAZONE_PAGE);
 });
