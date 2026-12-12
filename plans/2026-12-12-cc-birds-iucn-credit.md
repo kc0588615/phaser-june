@@ -80,7 +80,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -132,6 +132,168 @@ The other 36 rows: md5 `7d2628b808da66cca6b45928b653f121`. One row per bird, cod
 
 ## Architecture
 
+Read on `5f643ac8` (code = `origin/main` `bb3e4e35`). `B=/srv/critter-ai/agent-state/data/birds`, `$M` as in Baseline. The relabel below was prototyped with the repo's own parsers in `/tmp` (removed): geometry text byte-identical for all three, refusals as listed.
+
+### Findings
+
+1. **High · Deleting the three DataZone entries in this PR takes the caption off live until the owner's build.** The deploy bundles `citations.json` (`src/lib/contentCitations.ts:4`); live's rows keep citing `…#range-map` until the build, and with no entry `renderCitation` gives null (`citations.ts:74`), so `rangeCredit` is null (`pool.ts:140-143`) and the journal draws no caption (`JournalSheet.tsx:72`). Breaks the repo's Release order 3 (`docs/CONTENT_SOURCES.md:261`: "Never delete an entry while a live row may still cite its page"); the South America plan's review caught the same thing (its Fable M1, the Ground Woodpecker). **Fix:** this PR adds the three Red List entries and **keeps** the three DataZone ones; the pickup of the owner's live item deletes them (Follow-up). Differs from the Brief in timing only: an uncited entry never reaches a player (`pool.ts:87-92` renders cited pages only), nothing warns about one (F15, `citations.test.ts:118`), and `…/118945926#geographic-range` is one today. Lead: record under Decisions.
+2. **Medium · Re-tracing can't meet "only `legend` and `citation` changed".** `featureCollection` stamps `traced_on` with today's UTC date (`trace-range.ts:165`), so any run after 2026-12-12 moves it. It would also need Natural Earth, and `writeTrace` first deletes `<base>.*` in `--out` (`:238-239`), i.e. the files the Brief says to keep. **Fix:** relabel the built file; don't trace again.
+3. **Medium · No check sees a wrong or missing range caption.** `content -- check` covers facts and hand-written clues only (`validatePool.ts:47-56`), and these 6 clues are generated; `scripts/e2e.mjs` never reads the range caption. So the e2e seeds prove the birds play; the caption's proof is `journal-shot.mjs` plus a search of the served pool (Proof).
+4. **Low · Two docs rules break for these birds:** "`built/` holds exactly one `.geojson` per id" (`SHAPEFILE_BEST_PRACTICES.md:128`) and "the live load list names each Red List trace `distribution-map-T…A….geojson`" (`:170`, `:208`). The next bird mission builds its load list from that rule and would look in `traces/` for three files that don't exist. Fixed in Docs.
+5. **Low · `DATABASE_SCHEMA.md:9` is already stale:** live has held 39 traced birds since H43, not 36.
+
+Fine as they are, no change: `checkProfile` (`profiles.ts:360-364`), `tracedRangeProblems` (`:456-478`), `checkCitations`, `FULL_CITATION_KEYS` (`citations.ts:31`, holds both keys), the loader, the table. They accept the target state as they stand.
+
+### 1 · The relabel: a `credit` mode
+
+```
+npm run trace -- credit <geojson> --png <Red List map png>     → <geojson base>-redlist.geojson, beside the input
+```
+
+Same shape as `measure <geojson> --png <png>`. No database, no image read: only the PNG's name and the sidecar beside it.
+
+- **`creditRedList(json, map: MapId, sidecar: Sidecar)`**, new, pure, in `scripts/trace/traceFile.ts`. Query: returns the same FeatureCollection with three properties set on each feature. `parseTraceFile(json)` runs first, so the input must be a loadable trace.
+
+  | Property | From |
+  |---|---|
+  | `citation` | the sidecar's, verbatim (`parseSidecar`) |
+  | `legend` | the sidecar's legend label whose `VOCABULARY` codes are the trace's (`BIRDLIFE_RANGE_CODES`, 1/1/1): `Extant (resident)` on all three |
+  | `redlist_url` | `parseMapFileName`'s. The 36 carry it, DataZone files don't. The loader ignores it; the table generates its own (`db/schema.sql:109`) |
+
+  Everything else, geometry included, is carried over.
+- **`credit(file, png)`**, the command in `scripts/trace-range.ts`: reads both, calls the above, writes, prints id, legend, citation and path. Reuses `readSidecar`, `parseMapFileName`, `parseSidecar`, `option`. Plus the mode in `main`, `USAGE` and the header comment.
+- **`rangeKeyOf`'s comment** (`traceFile.ts:22`): the map a row is *credited* to, not always the one traced. Logic unchanged.
+- **Refuses** (exit 1, writes nothing): a file `parseTraceFile` refuses; one that isn't a DataZone trace (a Red List trace, or a file already relabelled); a PNG whose SIS id or assessment isn't the trace's; a sidecar that's missing, malformed or has no citation; a legend with no extant, native, resident class.
+- **Profile agreement** isn't checked here: `tracedRangeProblems` already refuses another assessment, kind or citation at `ranges` and `build`.
+
+New files in `$B/birdlife-ranges/built/`; the current three stay (they're the rollback):
+
+| Input | `--png` (`$B/iucn-maps/`) | Output |
+|---|---|---|
+| `datazone-22679503-sage-grouse-close.geojson` | `distribution-map-T22679503A277362011.png` | `datazone-22679503-sage-grouse-close-redlist.geojson` |
+| `datazone-22691928-kori-bustard-close.geojson` | `distribution-map-T22691928A246077557.png` | `datazone-22691928-kori-bustard-close-redlist.geojson` |
+| `datazone-22681585-great-slaty-woodpecker-close.geojson` | `distribution-map-T22681585A241500854.png` | `datazone-22681585-great-slaty-woodpecker-close-redlist.geojson` |
+
+**Who reads the changed fields:** `legend` → `rangeKeyOf` (`content.ts:107`), the codes check (`traceFile.ts:46-53`), the loader's printout, `measure`'s `classes=` line. `citation`, `redlist_url` → `tracedRangeProblems` only. The overlay and report are written by a trace, not by `credit`. Codes stay 1/1/1, so the key `(id_no, presence, origin, seasonal)` and the one-row rule hold. The app reads none of it: both views take `range_polygons` (id, presence, geometry; `db/schema.sql:142-145`), and no query under `src/` names `range_traced`.
+
+**Provenance stays on record outside the game:** the relabelled file's name, `map_file` (`datazone-….jpg|png`), `fit` and `traced_on`; the original GeoJSON, report and overlay; the screenshot and its sidecar (DataZone citation); the docs below. The database row alone no longer says it: accepted, the docs name the three ids.
+
+**Proof the geometry didn't move:**
+- File, per bird: `cmp <(sed 's/.*"geometry"://' old) <(sed 's/.*"geometry"://' new)` is silent (one line, one feature each), and `diff` of `jq -S '.features[].properties'` shows `citation` and `legend` changed, `redlist_url` added, nothing else.
+- Dev after the load: `$M/tools/credit-state.sql` against `baseline-state-dev.txt`: same `geom_md5`, km², codes, `traced_on`; same md5 for the other 36.
+- Dev after build and refresh: `$M/tools/content-hash.sql` against the baseline: only the `species_deduction_clues` and `range_traced` lines differ, counts equal. `ranges` rewrites no profile.
+
+### 2 · Dates and entries
+
+Rule: the day the bird's batch records, as its siblings' entries do; not the PNG's mtime, which is the copy onto the VPS.
+
+| Bird | `accessed` | Evidence |
+|---|---|---|
+| Sage Grouse | **2026-12-06** | H28's reply: North America done 2026-12-06. All 7 siblings: 2026-12-06. PNG copied 12-06 17:15 UTC |
+| Kori Bustard | **2026-12-07** | H28's reply: Africa, 2026-12-07. All 7 siblings (first maps): 2026-12-07. PNG copied 12-07 04:15 UTC |
+| Great Slaty Woodpecker | **2026-12-07** | All 6 Asia siblings, and that plan's S1 decision: 2026-12-07. The set was downloaded twice (H28 reopened 12-07, first set deleted); the second was copied 12-08 03:31 UTC = 12-07 21:31 at the owner's UTC−6, so 12-07 either way |
+
+Each new entry goes straight after its assessment's entry (37 of 37 do), keys `accessed`, `cite`, as the other 36:
+
+```json
+"https://www.iucnredlist.org/species/22679503/277362011#geographic-range": { "accessed": "2026-12-06", "cite": "BirdLife International and Handbook of the Birds of the World 2025" }
+"https://www.iucnredlist.org/species/22691928/246077557#geographic-range": { "accessed": "2026-12-07", "cite": "BirdLife International and Handbook of the Birds of the World 2023" }
+"https://www.iucnredlist.org/species/22681585/241500854#geographic-range": { "accessed": "2026-12-07", "cite": "BirdLife International and Handbook of the Birds of the World 2007" }
+```
+
+In each profile, `sources.iucn_range_traced` = that same URL, in `birdlife_range`'s place (second key, as in all 36). Captions become "Range traced from the IUCN Red List map (BirdLife International and Handbook of the Birds of the World 2025 | 2023 | 2007). Accessed 6 | 7 | 7 Dec 2026."
+
+### 3 · What changes, what stays
+
+| Changes | What |
+|---|---|
+| `db/content/animals/115-sage-grouse.json:268`, `116-kori-bustard.json:301`, `117-great-slaty-woodpecker.json:270` | the source key and page |
+| `db/content/citations.json` | +3 entries, after the assessment entries at `:2579`, `:2603`, `:2620` (none removed yet) |
+| `scripts/trace/traceFile.ts`, `scripts/trace-range.ts` | `credit` (above) |
+| `tests/trace/load.test.ts` | RC tests (§6), before the code |
+| Built rows | 6 clues (one realm, one country clue per bird): `source_key`, `source_url`. Nothing else |
+| Docs | §4 |
+
+| Stays, on purpose | Why |
+|---|---|
+| `JournalSheet.tsx:102`, "Range maps: IUCN Red List and BirdLife International." | A general acknowledgement, not a factsheet citation; true of all 39 birds |
+| `citations.json:2560, 2592, 2625` (DataZone entries) | Finding 1; deleted in the Follow-up |
+| `sources.json` ids 17, 20 | Both tier 1; `birdlife_range` stays supported. Notes aren't shown to players, and unchanged rows keep `content_sources`' hash |
+| Everything under `src/` | Nothing needs it, and an empty `src` diff is the docs' condition for building a branch into dev (`SHAPEFILE_BEST_PRACTICES.md:67`) |
+| `rangeCredit.test.ts` | Its DataZone profile is a fixture; `:148`'s comment stays true until the Follow-up |
+| `db/schema.sql`, `db/analysis/`, `scripts/e2e.mjs`, `Terms.tsx`, older plans | Don't name these credits, or are history |
+
+No unused-citation check exists. Cache: the pool is `max-age=60, stale-while-revalidate=600` (`app/api/clue-game/pool/route.ts:13`), so a browser can show the old caption for up to 11 minutes after the build. The owner's last step says: if it's the old one, wait and reload.
+
+### 4 · Docs
+
+| File:line | Says | Must say |
+|---|---|---|
+| `AGENTS.md:57` | refused map → `trace -- screenshot` | add: then `trace -- credit`, which credits it to the bird's Red List map |
+| `CONTEXT.md:144` | credited to the map it was traced from, either kind | every traced bird is credited to its Red List map; three (Sage Grouse, Kori Bustard, Great Slaty Woodpecker) were traced from DataZone's |
+| `CONTENT_LICENSE.md:20, 43` | `birdlife_range` items and ranges | add: no profile credits it today |
+| `CONTENT_LICENSE.md:33` | "every range traced from a DataZone map, shows its factsheet's full citation" | false now: every `birdlife` or `birdlife_range` item does; the three ranges (115–117), traced from DataZone screenshots, show their Red List map's citation, which names BirdLife International (owner, 2026-12-12). BirdLife's terms still apply to them |
+| `CONTENT_LICENSE.md:42` | `iucn_range_traced` = traced from the Red List map | add the three exceptions, pointing to `:43` |
+| `docs/CONTENT_SOURCES.md:15, 248` | `birdlife_range` described as in use | add: no profile credits it today |
+| `docs/CONTENT_SOURCES.md:166` | the three are `birdlife_range` | traced from DataZone screenshots, credited `iucn_range_traced` (owner, 2026-12-12) |
+| `docs/CONTENT_SOURCES.md:203` | "credit the factsheet with its access date" | that holds for a `birdlife_range` credit; the owner chose the Red List map's credit for these three. Conditions (1)–(3) for using a screenshot stay |
+| `docs/CONTENT_SOURCES.md:214` | a DataZone trace sets `birdlife_range` | or, relabelled by `trace -- credit`, `iucn_range_traced`, as all three do |
+| `docs/SHAPEFILE_BEST_PRACTICES.md:84-90` | five commands | add `credit` |
+| same, `:118`, `:130` | credit is `birdlife_range` | step 5: `trace -- credit`, load the `-redlist` file, `sources.iucn_range_traced`, `accessed` = the Red List PNG's download date; without a Red List map to credit, `birdlife_range` |
+| same, `:128` | one `.geojson` per id in `built/` | one trace per id, plus its `-redlist` copy, the one to load |
+| same, `:170`, `:208` | load list by credit: `traces/` or `built/` | 115–117 credit `iucn_range_traced` but load from `built/…-redlist.geojson` |
+| `docs/DATABASE_SCHEMA.md:9` | 36 on live, 39 on dev | 39 on both, all credited to Red List maps, 3 of them traced from DataZone screenshots |
+| same, `:210-217` | `legend` says which map the row was traced from; `citation` is the traced map's | which map it's *credited to*; name the three ids; no row has the DataZone legend once live is loaded |
+| same, `:225` and the "lines are as … left them" note | `trace-range.ts:348`, `:325` | the new line numbers and mission |
+| `docs/research/birds-candidates.md:359` | credited `birdlife_range` | add: since 2026-12-12 credited to their Red List maps |
+
+True as they stand: `SHAPEFILE…:3, 74, 163, 166`, `DATABASE_SCHEMA:164, 193`, `CONTENT_SOURCES:26, 170`, `AGENTS.md:58`.
+
+### 5 · Order, failures, rollback
+
+Dev: 3 loads → `ranges` → `build` → both refreshes → `check`. Live: deploy → dump → 3 loads → `build` → refresh → `check`.
+
+| State on live | Players see | Refuses |
+|---|---|---|
+| Deployed, nothing loaded | the DataZone caption, as today (Finding 1; without the kept entries: no caption) | `build`, `ranges`: the rows are still `birdlife_range` |
+| 1 or 2 loaded | same (the app never reads `range_traced`'s credit) | same, naming the birds left; `build` asserts before its first DELETE (`content.ts:185-186`), so nothing changes |
+| 3 loaded, not built | same | only a checkout older than the merge |
+| Built | the Red List caption | nothing |
+| Built before the deploy | no caption: the old app lacks the new entries | nothing. Only the item's step 1 (`version.txt`) prevents it |
+
+- A load is one transaction per bird; a refused one leaves the old row. Expect `replaced 1 row(s) with 1`, then `Extant (resident): 773390 km², 4772 points` (Kori 3524912, 2264; woodpecker 2534038, 4273).
+- The refresh changes nothing: the views read geometry and presence only. The Brief lists it, so it stays in the item; skipping it breaks nothing. On dev it proves the maps didn't move.
+- Dev runs ahead of `main` until the merge: CI on another branch plays these rows without the new entries, so the three captions are missing there. No check reads them.
+- **Rollback, dev or live:** load the three kept `…-close.geojson`, then `build` from `bb3e4e35`. No refresh. The deployed app still renders the DataZone caption, because its entries are kept. On dev, `content-hash.sql` must then equal `baseline-content-hash.txt`: the build rewrites `species` and `content_sources` with the same rows.
+
+**Follow-up, in the live item's "After your reply (agents)":** check live read-only (dev = live on `credit-state.sql` and `content-hash.sql`; no `datazone` in the live pool), then one small PR deletes the three `…#range-map` entries and makes `rangeCredit.test.ts:148` use `citedPages` directly. No deploy needed: the entries are unused by then.
+
+### 6 · Tests
+
+Refusals and an untouched geometry aren't visible in the game, so `creditRedList` gets isolated checks in `tests/trace/load.test.ts` (it covers `traceFile.ts`), written and seen red before the code:
+- **RC1** the geometry, or a property other than `citation`, `legend`, `redlist_url` (`traced_on`, `map_file`, `fit`, codes), changes; or the input object is mutated.
+- **RC2** the output doesn't load, or its key isn't `iucn_range_traced`.
+- **RC3** another bird's map, or another assessment of the same bird, is accepted.
+- **RC4** a Red List trace, or a file already credited, is accepted.
+- **RC5** a sidecar whose legend has no extant, native, resident class (only `Possibly Extinct`, or an unknown label) is accepted.
+
+`parseSidecar` already covers a blank citation. The CLI isn't unit-tested: its three runs and two refusals (another bird's PNG; the `-redlist` file as input) go into `$M`.
+
+**Main proof, on dev:**
+- E2E seeds 78 (North America), 77 (Africa), 72 (Asia): each bird dealt and found.
+- `$M/dev.sh node $M/tools/journal-shot.mjs <out> "Sage Grouse" "Kori Bustard" "Great Slaty Woodpecker" "Great Hornbill"`: the three captions of §2, the hornbill's and the general line as in Baseline, with screenshots.
+- The served `/api/clue-game/pool/` holds no `datazone` (any case). No profile cites a `birdlife` page for a clue or fact, so 0 is the right count; this covers every screen at once.
+
+### Rejected alternatives
+
+- **`screenshot --credit`** (re-trace with the Red List credit): Finding 2; more code for the same polygons.
+- **A `load --credit` option:** no relabelled file to keep or compare, and the owner would pass the credit by hand on live.
+- **Change the screenshot sidecars or their format:** destroys the record of the true source.
+- **`rangeKeyOf` maps the DataZone legend to `iucn_range_traced`:** loosens the check for every later trace.
+- **Name the files `distribution-map-T…A….geojson`:** fits the old load-list rule, but claims the PNG was traced.
+- **A provenance property in the new files:** `map_file` already is one.
+- **Delete the DataZone entries now:** Finding 1.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -151,8 +313,12 @@ The other 36 rows: md5 `7d2628b808da66cca6b45928b653f121`. One row per bird, cod
 
 ## Decisions
 
+- **The three DataZone `citations.json` entries are removed after the owner's live build, not in this PR** (2026-12-12; timing differs from the Brief's Scope, outcome doesn't). The deploy ships `citations.json` before his build; with the entries gone, live would show those three maps with no credit until he builds (`pool.ts:92`, `JournalSheet.tsx:72`; `docs/CONTENT_SOURCES.md` Release order 3 forbids it). Unused entries never reach a player. The live item's pickup deletes them; tell the owner in the Summary and that item.
+- **Relabel the built files (`trace -- credit`), don't trace again**: a new trace moves `traced_on`, and the Brief allows only `legend` and `citation` to change.
+
 ## Log
 
 - 2026-12-12 21:23 UTC · Baseline: every check exit 0; E2E 1502/1502 (seed 7); pool 117/5398/748; dev = live; `.env.local` points at live, so guards set up in `$M`.
+- 2026-12-12 21:31 UTC · Architecture: `creditRedList` relabel mode, dates 12-06/12-07/12-07, doc inventory, order and rollback. Lead checked the caption path, `traced_on`, sidecar citations and Red List URLs against code and data; plan file only, no code run on a DB.
 
 ## Summary
