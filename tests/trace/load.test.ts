@@ -8,12 +8,17 @@
 // F11e. A code that isn't kept (presence 3; origin 3; seasonal 2), or a label whose vocabulary codes differ from the
 //       feature's codes (a relabelled class).
 // F11f. A geometry that isn't a Polygon or MultiPolygon; a traced_on that isn't YYYY-MM-DD.
+// K1 (plan 2026-12-12-cc-birds-listed-ranges, The kind). The DataZone legend loads with codes other than 1/1/1, or doesn't
+//     with them; a file mixing it with a Red List legend loads (either order, codes that differ); an unknown legend gets a
+//     source key; a Red List sidecar may use that legend.
 // Also: a well-formed file (two kept classes) gives one row per feature, in file order, with its geometry as text.
 // The database side of F11 (a --target other than current_database(), or the wrong role) is checked on dev by the
 // S11 CLI runs, whose output is in the mission's artifacts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTraceFile } from '../../scripts/trace/traceFile';
+import { parseTraceFile, rangeKeyOf } from '../../scripts/trace/traceFile';
+import { VOCABULARY } from '../../scripts/trace/legend';
+import { BIRDLIFE_RANGE_KEY, BIRDLIFE_RANGE_LEGEND, TRACED_RANGE_KEY } from '@/clueGame/profiles';
 
 const SQUARE = { type: 'MultiPolygon', coordinates: [[[[142, -5], [143, -5], [143, -6], [142, -6], [142, -5]]]] };
 
@@ -83,4 +88,28 @@ test('F11f: polygon geometry and a date', () => {
   refuses(file(feature({}, { type: 'LineString', coordinates: [[0, 0], [1, 1]] })), /geometry/);
   refuses(file(feature({}, null)), /geometry/);
   refuses(file(feature({ traced_on: '6 Dec 2026' })), /traced_on/);
+});
+
+test('K1: the DataZone legend loads with codes 1/1/1 only', () => {
+  const [row] = parseTraceFile(file(feature({ legend: BIRDLIFE_RANGE_LEGEND })));
+  assert.deepEqual([row.legend, row.presence, row.origin, row.seasonal], [BIRDLIFE_RANGE_LEGEND, 1, 1, 1]);
+  refuses(file(feature({ legend: BIRDLIFE_RANGE_LEGEND, presence: 2 })), /codes differ/);
+  refuses(file(feature({ legend: BIRDLIFE_RANGE_LEGEND, origin: 2 })), /codes differ/);
+  refuses(file(feature({ legend: BIRDLIFE_RANGE_LEGEND, presence: 3 })), /kept/);
+});
+
+test('K1: a file never mixes a DataZone map with a Red List one', () => {
+  const datazone = feature({ legend: BIRDLIFE_RANGE_LEGEND });
+  for (const redList of [feature(), feature({ legend: 'Probably Extant (resident)', presence: 2 })]) {
+    refuses(file(datazone, redList), /mixed map kinds/);
+    refuses(file(redList, datazone), /mixed map kinds/);
+  }
+});
+
+test('K1: the source key follows from the legend, and an unknown legend has none', () => {
+  assert.equal(rangeKeyOf(BIRDLIFE_RANGE_LEGEND), BIRDLIFE_RANGE_KEY);
+  for (const label of Object.keys(VOCABULARY)) assert.equal(rangeKeyOf(label), TRACED_RANGE_KEY, label);
+  for (const unknown of ['', 'Not a label', 'constructor', BIRDLIFE_RANGE_LEGEND.toLowerCase()]) assert.equal(rangeKeyOf(unknown), null, unknown);
+  // checkLegend reads a Red List sidecar's labels against VOCABULARY, so the DataZone legend must stay out of it.
+  assert.ok(!Object.hasOwn(VOCABULARY, BIRDLIFE_RANGE_LEGEND));
 });

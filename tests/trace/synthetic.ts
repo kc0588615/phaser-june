@@ -181,7 +181,7 @@ export function unmerc([X, Y]: [number, number]): LonLat {
 
 const F = FRAME.size;
 
-function project(fit: Fit, p: LonLat): [number, number] {
+export function project(fit: Fit, p: LonLat): [number, number] {
   const [X, Y] = merc(p);
   return [fit.x0 + fit.s * X, fit.y0 - fit.s * Y];
 }
@@ -214,7 +214,7 @@ function crossings(edges: number[][], yc: number, xs: number[]): number[] {
 }
 
 /** Pixel centres inside the rings (even-odd), by scanline. */
-export function fillShape(shape: Ring[], fit: Fit, size = F): Mask {
+export function fillShape(shape: Ring[], fit: Fit, size: number = F): Mask {
   const mask = newMask(size, size);
   const edges = shapeEdges(shape, fit);
   const xs: number[] = [];
@@ -233,7 +233,7 @@ export function fillShape(shape: Ring[], fit: Fit, size = F): Mask {
  * Each pixel's area inside the rings (0–1), as an anti-aliasing renderer covers it: exact across x, `sub` scanlines
  * per pixel row (S23: the page's partial-cover edge ring, which `fillShape`'s hard edge never draws).
  */
-export function coverShape(shape: Ring[], fit: Fit, size = F, sub = 4): Float64Array {
+export function coverShape(shape: Ring[], fit: Fit, size: number = F, sub = 4): Float64Array {
   const cover = new Float64Array(size * size);
   const edges = shapeEdges(shape, fit);
   const xs: number[] = [];
@@ -273,7 +273,7 @@ function strokePath(path: LonLat[], fit: Fit, width: number): Mask {
   return mask;
 }
 
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -299,16 +299,16 @@ function labelInk(chars: number, seed: number): Mask {
   return m;
 }
 
-type Canvas = { width: number; height: number; data: Uint8Array };
+export type Canvas = { width: number; height: number; data: Uint8Array };
 
-function setPx(c: Canvas, x: number, y: number, [r, g, b]: Color): void {
+export function setPx(c: Canvas, x: number, y: number, [r, g, b]: Color): void {
   const i = (y * c.width + x) * 3;
   c.data[i] = r;
   c.data[i + 1] = g;
   c.data[i + 2] = b;
 }
 
-function blendPx(c: Canvas, x: number, y: number, [r, g, b]: Color, a: number): void {
+export function blendPx(c: Canvas, x: number, y: number, [r, g, b]: Color, a: number): void {
   const i = (y * c.width + x) * 3;
   c.data[i] = Math.round(a * r + (1 - a) * c.data[i]);
   c.data[i + 1] = Math.round(a * g + (1 - a) * c.data[i + 1]);
@@ -324,7 +324,7 @@ function paintMask(c: Canvas, m: Mask, color: Color, alpha = 1): void {
 }
 
 /** Ink (with a 2 px halo painted first) at a point, in frame pixels. */
-function drawLabel(c: Canvas, at: [number, number], chars: number, seed: number): void {
+export function drawLabel(c: Canvas, at: [number, number], chars: number, seed: number): void {
   const ink = labelInk(chars, seed);
   const pad = 3;
   const box = newMask(ink.width + 2 * pad, ink.height + 2 * pad);

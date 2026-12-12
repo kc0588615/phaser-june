@@ -26,9 +26,9 @@ export interface Citation {
 
 /**
  * Sources whose citation must be complete (no fallback): licences or terms requiring attribution (BirdLife's data
- * terms, clause 6), and the traced range map's own citation.
+ * terms, clause 6), and a traced range map's own citation.
  */
-export const FULL_CITATION_KEYS: readonly string[] = ['amphibiaweb', 'wikipedia', 'iucn_range_traced', 'birdlife'];
+export const FULL_CITATION_KEYS: readonly string[] = ['amphibiaweb', 'wikipedia', 'iucn_range_traced', 'birdlife_range', 'birdlife'];
 
 const FALLBACK = '{name}. Accessed {accessed}.';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

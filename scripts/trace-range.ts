@@ -1,13 +1,17 @@
-// The range tracer's CLI (plan Goal 2): an IUCN Red List distribution-map PNG + its sidecar → range polygons.
+// The range tracer's CLI (plan Goal 2): an IUCN Red List distribution-map PNG, or a BirdLife DataZone map screenshot,
+// + its sidecar → range polygons.
 //   npm run trace -- legend <png>                               print the swatch column (no database)
 //   npm run trace -- trace <png> --out <dir> [--center lon,lat] trace it (reads Natural Earth, writes nothing);
 //                                                               --center overrides the inset's red box as the first guess
+//   npm run trace -- screenshot <png|jpg> --out <dir>           trace a DataZone screenshot by its sidecar's city dots
+//                                                               (reads Natural Earth, writes nothing)
 //   npm run trace -- load <geojson> --target phaser_june_dev|phaser_june   replace that id's range_traced rows (D15)
 //   npm run trace -- measure <geojson> --png <png>               a trace against the id's real iucn polygons (Goal 3;
 //                                                               read-only, D6): <base>.measure.txt and .measure.jpg
 //                                                               beside the GeoJSON
-// The sidecar is <png base>.json beside the PNG (plan Goal 2, Sidecar). Outputs go to --out, never the repo:
-// <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt (exit 1) when the tracer refuses.
+// The sidecar is <image base>.json beside the image (plan Goal 2, Sidecar; a screenshot's: trace/datazone.ts).
+// Outputs go to --out, never the repo: <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt
+// (exit 1) when the tracer refuses.
 // The pure core is scripts/trace/; this file does the I/O, the reference query and the PostGIS finishing.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,29 +19,36 @@ import sharp from 'sharp';
 import type postgres from 'postgres';
 import { connect, run } from './connect';
 import { COUNTRY_SHAPES_CTE } from './countryShapes';
-import { firstGuess, referenceWindow, traceMap, TraceRefusal, type LonLat, type Metrics, type TraceResult } from './trace/index';
-import { parseMapFileName, parseSidecar, readSwatches, type MapId, type Sidecar } from './trace/legend';
+import {
+  cropFit, fitPoints, MAP_AREA, parseScreenshotName, parseScreenshotSidecar, residentMask, screenshotReport, traceResident,
+  type Box, type ControlPoint,
+} from './trace/datazone';
+import { firstGuess, referenceWindow, traceMap, TraceRefusal, type LonLat, type Metrics, type TracedClass } from './trace/index';
+import { parseMapFileName, parseSidecar, readSwatches } from './trace/legend';
 import { checkTemplate, cropFrame, FRAME } from './trace/template';
-import { mercatorToPixel, pixelToMercator, toMercator, type Fit } from './trace/mercator';
+import { fromMercator, mercatorToPixel, pixelToMercator, toMercator, type Fit } from './trace/mercator';
 import { parseTraceFile } from './trace/traceFile';
 import type { Rgb } from './trace/raster';
 
 const USAGE = 'Usage: npm run trace -- legend <png> | trace <png> --out <dir> [--center lon,lat]'
-  + ' | load <geojson> --target phaser_june_dev|phaser_june | measure <geojson> --png <png>';
+  + ' | screenshot <png|jpg> --out <dir> | load <geojson> --target phaser_june_dev|phaser_june | measure <geojson> --png <png>';
 
-async function decodePng(file: string): Promise<Rgb> {
-  const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+/** The image's pixels, or only a box of them. */
+async function decodeImage(file: string, box?: Box): Promise<Rgb> {
+  const image = sharp(file).removeAlpha();
+  if (box) image.extract({ left: box[0], top: box[1], width: box[2], height: box[3] });
+  const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
   if (info.channels !== 3) throw new Error(`${file}: expected 3 channels after removing alpha, got ${info.channels}.`);
   return { width: info.width, height: info.height, data: new Uint8Array(data.buffer, data.byteOffset, data.length) };
 }
 
-function baseOf(png: string): string {
-  return path.basename(png, '.png');
+function baseOf(image: string): string {
+  return path.basename(image, path.extname(image));
 }
 
-async function readSidecar(png: string): Promise<Sidecar> {
-  const file = path.join(path.dirname(png), `${baseOf(png)}.json`);
-  return parseSidecar(JSON.parse(await readFile(file, 'utf8')));
+/** The sidecar's JSON, for its mode's parser. */
+async function readSidecar(image: string): Promise<unknown> {
+  return JSON.parse(await readFile(path.join(path.dirname(image), `${baseOf(image)}.json`), 'utf8'));
 }
 
 function parseCenter(arg: string | undefined): LonLat | undefined {
@@ -57,7 +68,7 @@ function metricLines(metrics: Metrics): string {
 
 async function legend(png: string): Promise<void> {
   const id = parseMapFileName(path.basename(png));
-  const page = await decodePng(png);
+  const page = await decodeImage(png);
   checkTemplate(page);
   console.log(`id_no=${id.idNo} assessment_id=${id.assessmentId} ${id.redlistUrl}`);
   readSwatches(page).forEach((s, k) => console.log(`row ${k + 1}: ${s.hex}${s.hatched ? ' hatched' : ''}`));
@@ -99,8 +110,7 @@ interface FinishRow {
   km2: number | null;
 }
 
-interface Finished {
-  legend: string;
+interface Finished extends Pick<TracedClass, 'legend' | 'codes'> {
   geometry: { type: 'MultiPolygon'; coordinates: LonLat[][][] };
   areaKm2: number;
   parts: number;
@@ -111,55 +121,61 @@ interface Finished {
  * Plan Goal 2 step 7: the rings (EPSG:3857, even-odd nesting) → a valid 4326 MultiPolygon, simplified by half a
  * pixel. Refuses unless the result is valid, a MULTIPOLYGON and not empty.
  */
-async function finish(tx: postgres.TransactionSql, result: TraceResult): Promise<Finished[]> {
-  const tolerance = 0.5 / result.fit.s;
+async function finish(tx: postgres.TransactionSql, fit: Fit, classes: TracedClass[]): Promise<Finished[]> {
+  const tolerance = 0.5 / fit.s;
   const finished: Finished[] = [];
-  for (const k of result.classes) {
+  for (const k of classes) {
     const lines = JSON.stringify({ type: 'MultiLineString', coordinates: k.rings });
     const [row] = await tx.unsafe<FinishRow[]>(FINISH_SQL, [lines, tolerance]);
     if (!row?.g || !row.valid || row.type !== 'MULTIPOLYGON' || !row.parts) {
       throw new TraceRefusal('postgis: not a valid multipolygon', { legend: k.legend, valid: row?.valid ?? false, type: row?.type ?? 'none', parts: row?.parts ?? 0 });
     }
-    finished.push({ legend: k.legend, geometry: JSON.parse(row.g), areaKm2: row.km2 ?? 0, parts: row.parts, points: row.points ?? 0 });
+    finished.push({ legend: k.legend, codes: k.codes, geometry: JSON.parse(row.g), areaKm2: row.km2 ?? 0, parts: row.parts, points: row.points ?? 0 });
   }
   return finished;
 }
 
-function featureCollection(id: MapId, png: string, sidecar: Sidecar, result: TraceResult, finished: Finished[]) {
-  const r = result.report;
+/** What every feature of a trace file says about its map. */
+interface MapSource {
+  idNo: number;
+  assessmentId: number;
+  /** The assessment page, when the map's own name gives it (a Red List map's). */
+  redlistUrl?: string;
+  citation: string;
+  mapFile: string;
+  fit: Fit & Metrics;
+}
+
+function featureCollection(map: MapSource, finished: Finished[]) {
   return {
     type: 'FeatureCollection',
-    features: finished.map((f, i) => {
-      const { presence, origin, seasonal } = result.classes[i].codes;
-      return {
-        type: 'Feature',
-        properties: {
-          traced: true,
-          id_no: id.idNo,
-          assessment_id: id.assessmentId,
-          redlist_url: id.redlistUrl,
-          citation: sidecar.citation,
-          legend: f.legend,
-          presence,
-          origin,
-          seasonal,
-          map_file: path.basename(png),
-          traced_on: new Date().toISOString().slice(0, 10),
-          fit: { s: result.fit.s, x0: result.fit.x0, y0: result.fit.y0, inliers: r.inliers, rms_px: r.rmsPx, km_per_px: r.kmPerPx },
-        },
-        geometry: f.geometry,
-      };
-    }),
+    features: finished.map((f) => ({
+      type: 'Feature',
+      properties: {
+        traced: true,
+        id_no: map.idNo,
+        assessment_id: map.assessmentId,
+        redlist_url: map.redlistUrl,
+        citation: map.citation,
+        legend: f.legend,
+        presence: f.codes.presence,
+        origin: f.codes.origin,
+        seasonal: f.codes.seasonal,
+        map_file: map.mapFile,
+        traced_on: new Date().toISOString().slice(0, 10),
+        fit: map.fit,
+      },
+      geometry: f.geometry,
+    })),
   };
 }
 
-/** SVG path data for lon/lat lines through the fit, in frame pixels; lines wholly off the frame are dropped. */
-function pathData(fit: Fit, lines: LonLat[][]): string {
-  const size = FRAME.size;
+/** SVG path data for lon/lat lines through the fit, in the image's pixels; lines wholly off it are dropped. */
+function pathData({ width, height }: Rgb, fit: Fit, lines: LonLat[][]): string {
   const out: string[] = [];
   for (const line of lines) {
     const pts = line.map(([lon, lat]) => mercatorToPixel(fit, ...toMercator(lon, lat)));
-    if (!pts.some(([x, y]) => x >= -10 && y >= -10 && x <= size + 10 && y <= size + 10)) continue;
+    if (!pts.some(([x, y]) => x >= -10 && y >= -10 && x <= width + 10 && y <= height + 10)) continue;
     out.push(`M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`);
   }
   return out.join('');
@@ -171,12 +187,12 @@ interface OverlayLayer {
   width: number;
 }
 
-/** The frame with lon/lat lines drawn over it through the fit, first layer at the bottom. */
-async function writeOverlay(file: string, frame: Rgb, fit: Fit, layers: OverlayLayer[]): Promise<void> {
-  const size = FRAME.size;
-  const paths = layers.map((l) => `<path d="${pathData(fit, l.lines)}" fill="none" stroke="${l.color}" stroke-width="${l.width}"/>`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${paths.join('')}</svg>`;
-  await sharp(Buffer.from(frame.data), { raw: { width: size, height: size, channels: 3 } })
+/** The image with lon/lat lines drawn over it through its fit, first layer at the bottom. */
+async function writeOverlay(file: string, image: Rgb, fit: Fit, layers: OverlayLayer[]): Promise<void> {
+  const { width, height } = image;
+  const paths = layers.map((l) => `<path d="${pathData(image, fit, l.lines)}" fill="none" stroke="${l.color}" stroke-width="${l.width}"/>`);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paths.join('')}</svg>`;
+  await sharp(Buffer.from(image.data), { raw: { width, height, channels: 3 } })
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
     .jpeg({ quality: 85 })
     .toFile(file);
@@ -191,33 +207,44 @@ function runStats(started: number): { elapsedS: number; maxRssMb: number } {
   return { elapsedS: Number(((Date.now() - started) / 1000).toFixed(1)), maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024) };
 }
 
-async function trace(png: string, out: string, center: LonLat | undefined): Promise<void> {
+/** Read-only: a mode's reference, trace and finishing run in one transaction that can't write. */
+async function readOnly<T>(work: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  const sql = connect();
+  try {
+    return await sql.begin('read only', work) as T;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** One map, traced: what its output files are made of. */
+interface Traced {
+  source: MapSource;
+  finished: Finished[];
+  report: Metrics;
+  /** The map without its page, with the fit in its own pixels. */
+  overlay: { image: Rgb; fit: Fit };
+  reference: LonLat[][];
+  /** Lines drawn over the reference and the trace. */
+  marks: LonLat[][];
+}
+
+/** Runs one map's trace and writes its outputs to `out`: the GeoJSON, overlay and report, or the refusal. */
+async function writeTrace(image: string, out: string, work: () => Promise<Traced>): Promise<void> {
   const started = Date.now();
-  const base = baseOf(png);
+  const base = baseOf(image);
   await mkdir(out, { recursive: true });
   // A run's outputs replace the last run's: a refused retry must not leave an earlier, loadable .geojson.
   await Promise.all(['geojson', 'overlay.jpg', 'report.txt', 'refused.txt']
     .map((ext) => rm(path.join(out, `${base}.${ext}`), { force: true })));
-  const sql = connect();
   try {
-    const id = parseMapFileName(path.basename(png));
-    const sidecar = await readSidecar(png);
-    const page = await decodePng(png);
-    // Read-only: the reference, the trace and the finishing in one transaction that can't write.
-    const done = await sql.begin('read only', async (tx) => {
-      checkTemplate(page);
-      const frame = cropFrame(page);
-      const window = referenceWindow(frame, firstGuess(page, frame, sidecar.scaleBarKm, center));
-      const reference = await fetchReference(tx, window);
-      const result = traceMap(page, sidecar, reference, { center });
-      return { frame, reference, result, finished: await finish(tx, result) };
-    });
-    const { frame, reference, result, finished } = done;
-    await writeFile(path.join(out, `${base}.geojson`), `${JSON.stringify(featureCollection(id, png, sidecar, result, finished))}\n`);
-    // Natural Earth in 1 px yellow (the fit check), the trace's outline in 2 px magenta.
-    await writeOverlay(path.join(out, `${base}.overlay.jpg`), frame, result.fit, [
+    const { source, finished, report: metrics, overlay, reference, marks } = await work();
+    await writeFile(path.join(out, `${base}.geojson`), `${JSON.stringify(featureCollection(source, finished))}\n`);
+    // Natural Earth in 1 px yellow (the fit check), the trace's outline in 2 px magenta, a screenshot's points in cyan.
+    await writeOverlay(path.join(out, `${base}.overlay.jpg`), overlay.image, overlay.fit, [
       { lines: reference, color: '#FFFF00', width: 1 },
       { lines: finished.flatMap((f) => ringsOf(f.geometry)), color: '#FF00FF', width: 2 },
+      { lines: marks, color: '#00FFFF', width: 2 },
     ]);
     const areas: Metrics = {};
     finished.forEach((f, i) => {
@@ -226,17 +253,67 @@ async function trace(png: string, out: string, center: LonLat | undefined): Prom
       areas[`polygons${i + 1}`] = f.parts;
       areas[`points${i + 1}`] = f.points;
     });
-    const report = { map: path.basename(png), ...result.report, ...areas, ...runStats(started) };
+    const report = { map: path.basename(image), ...metrics, ...areas, ...runStats(started) };
     await writeFile(path.join(out, `${base}.report.txt`), `${metricLines(report)}\n`);
     console.log(`traced ${base}: ${finished.map((f) => `${f.legend} ${f.areaKm2} km² in ${f.parts} part(s)`).join('; ')} (${report.elapsedS} s, ${report.maxRssMb} MB)`);
   } catch (error) {
     if (!(error instanceof TraceRefusal)) throw error;
-    const stats: Metrics = { map: path.basename(png), ...runStats(started) };
+    const stats: Metrics = { map: path.basename(image), ...runStats(started) };
     await writeFile(path.join(out, `${base}.refused.txt`), `reason=${error.reason}\n${metricLines({ ...error.metrics, ...stats })}\n`);
     throw error;
-  } finally {
-    await sql.end();
   }
+}
+
+async function trace(png: string, center: LonLat | undefined): Promise<Traced> {
+  const id = parseMapFileName(path.basename(png));
+  const sidecar = parseSidecar(await readSidecar(png));
+  const page = await decodeImage(png);
+  return readOnly(async (tx) => {
+    checkTemplate(page);
+    const frame = cropFrame(page);
+    const window = referenceWindow(frame, firstGuess(page, frame, sidecar.scaleBarKm, center));
+    const reference = await fetchReference(tx, window);
+    const { fit, classes, report } = traceMap(page, sidecar, reference, { center });
+    return {
+      source: {
+        ...id, citation: sidecar.citation, mapFile: path.basename(png),
+        fit: { s: fit.s, x0: fit.x0, y0: fit.y0, inliers: report.inliers, rms_px: report.rmsPx, km_per_px: report.kmPerPx },
+      },
+      finished: await finish(tx, fit, classes), report, overlay: { image: frame, fit }, reference, marks: [],
+    };
+  });
+}
+
+// ── screenshot ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A cross where the fit puts each city: it must sit on the basemap's dot. */
+function crosses(points: ControlPoint[], fit: Fit): LonLat[][] {
+  const arm = 8 / fit.s;
+  return points.flatMap(({ lon, lat }) => {
+    const [X, Y] = toMercator(lon, lat);
+    return [[fromMercator(X - arm, Y), fromMercator(X + arm, Y)], [fromMercator(X, Y - arm), fromMercator(X, Y + arm)]];
+  });
+}
+
+async function screenshot(file: string): Promise<Traced> {
+  const idNo = parseScreenshotName(path.basename(file));
+  const { assessmentId, citation, points } = parseScreenshotSidecar(await readSidecar(file));
+  const { fit, residuals } = fitPoints(points);
+  const mask = residentMask(await decodeImage(file));
+  const resident = traceResident(mask, fit);
+  const report = screenshotReport(mask, points, fit, residuals);
+  // The map area only: the browser bar shows the owner's tabs.
+  const overlay = { image: await decodeImage(file, MAP_AREA), fit: cropFit(fit, MAP_AREA[0], MAP_AREA[1]) };
+  const { width, height } = overlay.image;
+  const window = [...fromMercator(...pixelToMercator(overlay.fit, 0, height)), ...fromMercator(...pixelToMercator(overlay.fit, width, 0))];
+  return readOnly(async (tx) => ({
+    source: {
+      idNo, assessmentId, citation, mapFile: path.basename(file),
+      fit: { ...fit, points: points.length, rms_px: report.rmsPx, km_per_px: report.kmPerPx },
+    },
+    finished: await finish(tx, fit, [resident]),
+    report, overlay, reference: await fetchReference(tx, window), marks: crosses(points, fit),
+  }));
 }
 
 // ── load ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -359,7 +436,7 @@ async function measure(file: string, png: string): Promise<void> {
   const rows = parseTraceFile(json);
   const { fit, mapFile } = fitOf(json);
   if (path.basename(png) !== mapFile) throw new Error(`--png must be the traced map ${mapFile} (got ${path.basename(png)}).`);
-  const page = await decodePng(png);
+  const page = await decodeImage(png);
   checkTemplate(page);
   const frame = cropFrame(page);
   const [X0, Y1] = pixelToMercator(fit, 0, 0);
@@ -435,12 +512,15 @@ run(async () => {
     if (!input?.endsWith('.geojson') || !target) throw new Error(USAGE);
     return load(input, target);
   }
-  if (!input || !input.endsWith('.png')) throw new Error(USAGE);
+  const image = /\.(png|jpg)$/.exec(input ?? '')?.[1];
+  if (!input || !image || (mode !== 'screenshot' && image !== 'png')) throw new Error(USAGE);
   if (mode === 'legend') return legend(input);
-  if (mode === 'trace') {
+  if (mode === 'trace' || mode === 'screenshot') {
     const out = option(rest, '--out');
     if (!out) throw new Error(USAGE);
-    return trace(input, out, parseCenter(option(rest, '--center')));
+    if (mode === 'screenshot') return writeTrace(input, out, () => screenshot(input));
+    const center = parseCenter(option(rest, '--center'));
+    return writeTrace(input, out, () => trace(input, center));
   }
   throw new Error(USAGE);
 });

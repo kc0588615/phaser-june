@@ -4,9 +4,9 @@ The live `phaser_june` as it was on 2026-11-26, plus cc-schema-apply's five chan
 
 - a query in cc-schema-map's log (`/srv/critter-ai/agent-state/missions/cc-schema-map/queries/`), cited by its number, e.g. [08];
 - a query in cc-schema-apply's log (`/srv/critter-ai/agent-state/missions/cc-schema-apply/queries/`), cited with an `a`, e.g. [a25];
-- the code at `file:line` on `origin/main` `62c63c32`, except `deploy/db/`, whose lines are as cc-schema-apply left them.
+- the code at `file:line` on `origin/main` `62c63c32`, except `deploy/db/`, whose lines are as cc-schema-apply left them, and `scripts/content.ts`, `scripts/trace-range.ts` and `src/clueGame/profiles.ts`, whose lines are as cc-birds-listed-ranges left them (2026-12-12).
 
-**Traced ranges (proposal 06).** cc-birds-foundations' `db/proposals/06-traced-ranges.sql` adds the table `range_traced`, the view `range_polygons`, the function `range_id_in_one_table()` with two triggers, and moves both materialized views onto `range_polygons`. It ran on the dev copy and, as H27, on live on 2026-12-06. Their facts come from the dev copy's schema check (`db/analysis/schema-check.sql`, 2026-12-06) and the code on branch `agent/cc-birds-foundations`. `range_traced` holds what each database's `trace -- load` put there: on dev, the first birds' 7 traces (cc-birds-north-america, 2026-12-06); on live, nothing until the owner loads them.
+**Traced ranges (proposal 06).** cc-birds-foundations' `db/proposals/06-traced-ranges.sql` adds the table `range_traced`, the view `range_polygons`, the function `range_id_in_one_table()` with two triggers, and moves both materialized views onto `range_polygons`. It ran on the dev copy and, as H27, on live on 2026-12-06. Their facts come from the dev copy's schema check (`db/analysis/schema-check.sql`, 2026-12-06) and the code on branch `agent/cc-birds-foundations`. `range_traced` holds what each database's `trace -- load` put there: on 2026-12-12, 36 birds on live (all from Red List maps) and 39 on dev (those and cc-birds-listed-ranges' 3, from BirdLife DataZone maps).
 
 `db/schema.sql` is the hand-kept baseline of the objects the app defines. This page maps everything the game and its scripts depend on. `db/analysis/schema-check.sql` reprints the live definitions so both can be checked (see [Schema check](#schema-check)). Connection routes and credentials: `docs/DATABASE_ACCESS.md`.
 
@@ -24,26 +24,26 @@ Three schemas: `public`, `oneearth` and `natural_earth`. They hold 11 tables and
 | `content_sources` | table | 16 | 96 kB | content build | the game's pool |
 | `habitat_colormap` | table | 82 | 32 kB | nothing (kept by the owner) | nothing |
 | `iucn` | table | 207 | 71 MB | `npm run iucn -- import` | `range_polygons` (which both views, `content -- ranges` and the practice SQL read), `trace -- measure` |
-| `range_traced` | table | 7 on dev, 0 on live until the owner loads the first birds | small | `npm run trace -- load` | `range_polygons`, `content -- ranges` and `build` (`tracedRangeProblems`) |
-| `range_polygons` | view | `iucn` + `range_traced` (214 on dev, 207 on live) | none (a view) | nothing (a view) | both materialized views, `content -- ranges`, practice SQL `04` and `06` |
+| `range_traced` | table | 36 on live, 39 on dev (2026-12-12) | small | `npm run trace -- load` | `range_polygons`, `content -- ranges` and `build` (`tracedRangeProblems`) |
+| `range_polygons` | view | `iucn` + `range_traced` (243 on live, 246 on dev, 2026-12-12) | none (a view) | nothing (a view) | both materialized views, `content -- ranges`, practice SQL `04` and `06` |
 | `clue_match_ranges` | materialized view | 76 | 296 kB | `REFRESH` by hand | `/api/clue-game/range`, `/api/clue-game/ranges` |
 | `clue_match_places` | materialized view | 5 | 432 kB | `REFRESH` by hand | `/api/places`, `/api/places/outline` |
 | `natural_earth.countries` | table | 258 | 7.9 MB | `scripts/import-natural-earth.mjs` | `clue_match_places`, `content -- ranges`, `clue:world-map`, `trace -- trace` and `measure` |
 | `oneearth.oneearth_bioregion` | table | 827 | 66 MB | an import outside the repo | `content -- ranges`, practice SQL |
 | `oneearth.eco_sym_colors` | table | 118 | 24 kB | nothing (kept by the owner) | nothing |
 
-The whole database is 167 MB [01]. Each serial column owns its sequence: `species_id_seq`, `species_deduction_clues_id_seq`, `species_facts_id_seq`, `content_sources_id_seq` and `iucn_ogc_fid_seq`. Each sequence's `last_value` equals its table's `max(id)` (`max(ogc_fid)` for `iucn`) [08]. The content build resets the four content tables' sequences after loading them (`scripts/content.ts:36`, called at 213-216). `iucn_ogc_fid_seq` advances through its column default: `npm run iucn -- import` inserts without `ogc_fid` (`scripts/iucn.ts:135`).
+The whole database is 167 MB [01]. Each serial column owns its sequence: `species_id_seq`, `species_deduction_clues_id_seq`, `species_facts_id_seq`, `content_sources_id_seq` and `iucn_ogc_fid_seq`. Each sequence's `last_value` equals its table's `max(id)` (`max(ogc_fid)` for `iucn`) [08]. The content build resets the four content tables' sequences after loading them (`scripts/content.ts:38`, called at 189-192). `iucn_ogc_fid_seq` advances through its column default: `npm run iucn -- import` inserts without `ogc_fid` (`scripts/iucn.ts:135`).
 
 The nightly backup, `pg_dump` (`deploy/backup/pg-backup.sh:20`), reads every table once a night at 03:15 UTC. The two kept tables' latest scans are that dump's. `oneearth.eco_sym_colors` was last read through its index on 2026-09-25, and `habitat_colormap` never has been [02].
 
 ## Content tables (`public`)
 
-`npm run content -- build` writes these from `db/content/` in one transaction (`scripts/content.ts:209-217`):
+`npm run content -- build` writes these from `db/content/` in one transaction (`scripts/content.ts:181-193`):
 
-1. It deletes every clue and fact (`:210-211`).
-2. It upserts `content_sources`, `species`, the clues and the facts by `id` (`load`, `:28-37`).
+1. It deletes every clue and fact (`:186-187`).
+2. It upserts `content_sources`, `species`, the clues and the facts by `id` (`load`, `:30-40`).
 
-Ids are stable: a clue's or fact's id is its species id × 100 plus its position in the profile (`src/clueGame/profiles.ts:430`, `:442`). Every row follows that rule today [22].
+Ids are stable: a clue's or fact's id is its species id × 100 plus its position in the profile (`src/clueGame/profiles.ts:504`, `:516`). Every row follows that rule today [22].
 
 ### `species`
 
@@ -66,7 +66,7 @@ One row per animal. 76 rows, and every one is playable: each has clues and a ran
   - `src/lib/places.ts:21-23` (the place card's names);
   - the `ranges` step of both views in `db/schema.sql`;
   - practice SQL `db/analysis/clue-match/01`–`06`.
-- **Written by:** `scripts/content.ts:214`. Its two timestamp columns, which the build never set and nothing read, were dropped by P03 [a44] (finding F3, done 2026-11-28).
+- **Written by:** `scripts/content.ts:190`. Its two timestamp columns, which the build never set and nothing read, were dropped by P03 [a44] (finding F3, done 2026-11-28).
 
 ### `species_deduction_clues`
 
@@ -97,7 +97,7 @@ That is the table's physical column order [03], and `db/schema.sql` lists the co
   - `src/lib/cluePool.ts:17-19`;
   - the `playable` step of both views in `db/schema.sql`;
   - practice SQL `01`–`06`.
-- **Written by:** `scripts/content.ts:211` (delete) and `:215` (insert). The most clues one animal has is 79 [22]: the id rule allows 100 (finding F2, open).
+- **Written by:** `scripts/content.ts:187` (delete) and `:191` (insert). The most clues one animal has is 79 [22]: the id rule allows 100 (finding F2, open).
 
 ### `species_facts`
 
@@ -117,10 +117,10 @@ The fun facts the field guide shows: 491 rows.
   - `species_facts_species_id_category_sort_order_key` UNIQUE (`species_id, category, sort_order`);
   - `species_facts_species_id_fkey` FOREIGN KEY (`species_id`) REFERENCES `species(id)` ON DELETE CASCADE;
   - `species_facts_source_key_fkey` FOREIGN KEY (`source_key`) REFERENCES `content_sources(key)`.
-- **`category`:** no CHECK. The build only accepts `key_fact`, `behavior`, `diet_prey`, `diet_flora`, `life_description` and `threat` (`src/clueGame/profiles.ts:318`), and those six are the only values [08].
+- **`category`:** no CHECK. The build only accepts `key_fact`, `behavior`, `diet_prey`, `diet_flora`, `life_description` and `threat` (`src/clueGame/profiles.ts:341`), and those six are the only values [08].
 - **Indexes:** the keys' only. The unique key also serves per-species lookups [a39] and the cascade from `species`, in place of the two prefix indexes P02 dropped (finding F4, done 2026-11-28).
 - **Read by:** `src/lib/cluePool.ts:20-22`; practice SQL `01` and `05`.
-- **Written by:** `scripts/content.ts:210` and `:216`. The most facts one animal has is 14 [22].
+- **Written by:** `scripts/content.ts:186` and `:192`. The most facts one animal has is 14 [22].
 
 ### `content_sources`
 
@@ -137,7 +137,7 @@ Where facts come from, tier 1 (the IUCN Red List) first. 16 rows: 2 in tier 1, 7
 - **Keys:** `content_sources_pkey` PRIMARY KEY (`id`); `content_sources_key_key` UNIQUE (`key`), which the clues' and facts' foreign keys reference; `content_sources_tier_check` CHECK (`tier` between 1 and 4).
 - **References:** 13 keys are referenced. `asw`, `mdd` and `reptile_db` are in the registry (`db/content/sources.json`) but no clue or fact cites them yet [08].
 - **Read by:** `src/lib/cluePool.ts:18-22` (LEFT JOIN, for the source link).
-- **Written by:** `scripts/content.ts:213`.
+- **Written by:** `scripts/content.ts:189`.
 
 ### `habitat_colormap`
 
@@ -161,7 +161,7 @@ Both are materialized views owned by `postgres`. Their definitions match `db/sch
 
 ### `clue_match_ranges`
 
-One row per playable species: its range (IUCN's polygons, or with proposal 06 a range traced from a Red List map) as an SVG path and GeoJSON, a marker point and its area. 76 rows.
+One row per playable species: its range (IUCN's polygons, or with proposal 06 a range traced from a Red List or BirdLife DataZone map) as an SVG path and GeoJSON, a marker point and its area. 76 rows.
 
 - **Columns:**
   - `species_id` integer;
@@ -190,11 +190,11 @@ One row per continent where at least two playable animals live. 5 rows: Africa, 
 
 ## Traced ranges (`public`)
 
-Proposal 06's objects: on the dev copy and live since 2026-12-06 (live as H27). Bird ranges are traced from IUCN Red List distribution-map PNGs (`npm run trace`; how to: `docs/SHAPEFILE_BEST_PRACTICES.md`), because IUCN publishes no polygons for birds. `range_polygons` puts them beside `iucn`'s, so every range reader reads one relation.
+Proposal 06's objects: on the dev copy and live since 2026-12-06 (live as H27). Bird ranges are traced from IUCN Red List distribution-map PNGs or BirdLife DataZone map screenshots (`npm run trace`; how to: `docs/SHAPEFILE_BEST_PRACTICES.md`), because IUCN publishes no polygons for birds. `range_polygons` puts them beside `iucn`'s, so every range reader reads one relation.
 
 ### `range_traced`
 
-One row per kept legend class of a traced map. 0 rows on dev: the Cassowary's rehearsal load was deleted again (plan D12).
+One row per kept legend class of a traced map; today one row per bird.
 
 | Column | Type | Null | Default |
 |---|---|---|---|
@@ -207,14 +207,22 @@ One row per kept legend class of a traced map. 0 rows on dev: the Cassowary's re
 | `traced_on` | date | not null | |
 | `wkb_geometry` | geometry(MultiPolygon,4326) | not null | |
 
+- **`legend` says which kind of map the row was traced from**, and so which source credits it (`rangeKeyOf`, `scripts/trace/traceFile.ts`). One id's rows are all one kind: the loader refuses a mixed file, and replaces all of an id's rows.
+
+  | `legend` | Map | Source key |
+  |---|---|---|
+  | a Red List label (`VOCABULARY`, `scripts/trace/legend.ts`); every row so far `Extant (resident)` | Red List distribution map | `iucn_range_traced` |
+  | `BirdLife DataZone map (resident)`, codes 1/1/1 | BirdLife DataZone map, from a screenshot | `birdlife_range` |
+
+- **`assessment_id`:** on a Red List trace, the assessment whose map was traced (it's in the PNG's name). A DataZone map prints none, so there it is the assessment the profile cites, current when the screenshot was taken (the rule: `docs/CONTENT_SOURCES.md#research-access`). `redlist_url` follows it: the assessment's page, not the traced map's. `citation` is the traced map's own.
 - **Keys:** `range_traced_pkey` PRIMARY KEY (`id_no, presence, origin, seasonal`).
 - **Checks:** `presence` in 1, 2 and `origin` in 1, 2 (kept classes only); `seasonal = 1` (resident); `citation <> ''`; `wkb_geometry` valid and not empty.
 - **Indexes:** the key's only. No GiST: every reader takes an id's few rows by `id_no`.
 - **Links:** `id_no` joins `species.iucn_id`, with no foreign key, as `iucn.id_no` does. An id is never in both `range_traced` and `iucn` (the triggers below).
 - **Read by:**
   - `range_polygons`;
-  - `scripts/content.ts:105` (`tracedRangeProblems`' rows: `content -- ranges` always, `build` whenever the table exists or a profile credits a trace).
-- **Written by:** `scripts/trace-range.ts:265` (DELETE an id's rows) and `:245` (INSERT one row per class), in one transaction that first asserts the database and role (`npm run trace -- load`).
+  - `scripts/content.ts:106` (`tracedRangeProblems`' rows: `content -- ranges` always, `build` whenever the table exists or a profile credits a trace).
+- **Written by:** `scripts/trace-range.ts:348` (DELETE an id's rows) and `:325` (INSERT one row per class), in one transaction that first asserts the database and role (`npm run trace -- load`).
 
 ### `range_polygons`
 
@@ -224,7 +232,7 @@ A plain view: every row of `iucn` and of `range_traced`, with `iucn`'s column na
 - **Definition:** `SELECT id_no, presence, wkb_geometry, false AS traced FROM iucn UNION ALL SELECT id_no::numeric, presence::numeric, wkb_geometry::geometry(Geometry, 4326), true FROM range_traced`. The cast keeps the geometry column typed, so `geometry_columns` reports SRID 4326.
 - **Read by:**
   - both materialized views (their `ranges` step in `db/schema.sql`);
-  - `scripts/content.ts:51` (`RANGES_SQL`, `content -- ranges`);
+  - `scripts/content.ts:48` (`RANGES_SQL`, `content -- ranges`);
   - practice SQL `04` and `06`.
 
 ### The one-source trigger
@@ -261,11 +269,11 @@ The IUCN Red List range polygons of the game's animals only: 202 polygons for 76
 - **Indexes:** `ix_iucn_wkb_geometry` GiST (`wkb_geometry`). There is no index on `id_no`. The views' join compares `id_no` with `species.iucn_id::numeric`, a hash join over 202 rows [10].
 - **Read by:**
   - both views;
-  - `scripts/content.ts:55` (`content -- ranges`);
+  - `scripts/content.ts:52` (`content -- ranges`, through `range_polygons`);
   - `scripts/iucn.ts:133-138`, which reads `information_schema.columns` and the ids already present;
   - practice SQL `04` and `06`.
 
-  Since proposal 06, the views, `content -- ranges` and the practice SQL read it through `range_polygons` instead, and `npm run trace -- measure` reads an id's polygons as the truth a trace is measured against (`scripts/trace-range.ts:290`).
+  Since proposal 06, the views, `content -- ranges` and the practice SQL read it through `range_polygons` instead, and `npm run trace -- measure` reads an id's polygons as the truth a trace is measured against (`scripts/trace-range.ts:373`).
 - **Written by:** `scripts/iucn.ts:144-147` (`ST_Multi(ST_SetSRID(..., 4326))`).
 - **Trigger** (proposal 06): `iucn_one_source` refuses an `id_no` that `range_traced` has ([The one-source trigger](#the-one-source-trigger)). It guards the table; it adds no column.
 
@@ -284,8 +292,8 @@ Natural Earth countries: 258 rows, every `adm0_a3` distinct and none null [08].
 - **Indexes:** `natural_earth_countries_geom_idx` GiST (`geom`).
 - **Read by:**
   - `clue_match_places` (its `country_parts` step in `db/schema.sql`);
-  - `scripts/content.ts:71-99` (the same country parts, by rule); on this branch `scripts/countryShapes.ts` (`COUNTRY_SHAPES_CTE`), shared by `content -- ranges` and `trace -- measure`;
-  - `scripts/trace-range.ts:69` (`trace -- trace`'s reference coasts and borders);
+  - `scripts/countryShapes.ts` (`COUNTRY_SHAPES_CTE`: the same country parts, by rule), shared by `content -- ranges` and `trace -- measure`;
+  - `scripts/trace-range.ts:80` (reference coasts and borders: `trace -- trace`'s fit, and the yellow lines on every overlay);
   - `scripts/clue-world-map.ts:19-23` and `:31-35`;
   - the query in the comment at `src/clueGame/regions.ts:5`.
 - **Written by:** `scripts/import-natural-earth.mjs:62` (TRUNCATE) and `:70-89`.
@@ -305,7 +313,7 @@ One Earth bioregions: 827 rows in 8 realms (Palearctic 197, Neotropics 181, Near
 - **Keys:** `oneearth_bioregion_pkey` PRIMARY KEY (`ogc_fid`); `uq_oneearth_bioregion_bioregion` UNIQUE (`bioregion`).
 - **Indexes:** `ix_oneearth_bioregion_wkb_geometry` GiST, which also serves the `<->` nearest-realm search; `ix_oneearth_bioregion_eco_sym` (`eco_sym`).
 - **Links:** `eco_sym` matches `oneearth.eco_sym_colors.eco_sym` for every row, with no foreign key [08].
-- **Read by:** `scripts/content.ts:64` and `:69` (`realm`, `wkb_geometry`); practice SQL `04`.
+- **Read by:** `scripts/content.ts:61` and `:66` (`realm`, `wkb_geometry`); practice SQL `04`.
 
 ### `oneearth.eco_sym_colors`
 
@@ -326,7 +334,7 @@ For the diagrams. "Enforced" means a foreign key. "Logical" means a join the cod
 | `species_deduction_clues.source_key` | `content_sources.key` | many to one, optional | FK | |
 | `species_facts.source_key` | `content_sources.key` | many to one, optional | FK | |
 | `iucn.id_no` | `species.iucn_id` | many to one, optional | logical | `id_no` is nullable and has no FK. No NULLs today: 202 polygons, 76 species, no orphans either way [08] |
-| `range_traced.id_no` | `species.iucn_id` | many to one, optional | logical | proposal 06. Not null, no FK; 7 ids on dev, 0 on live until the owner loads. `tracedRangeProblems` checks each traced id against its profile's credit |
+| `range_traced.id_no` | `species.iucn_id` | many to one, optional | logical | proposal 06. Not null, no FK; 36 ids on live, 39 on dev (2026-12-12). `tracedRangeProblems` checks each traced id against its profile's credit |
 | `range_polygons` | `iucn` | one to zero or one | logical (view, UNION ALL) | proposal 06. Every `iucn` row is one `range_polygons` row |
 | `range_polygons` | `range_traced` | one to zero or one | logical (view, UNION ALL) | proposal 06. Every `range_traced` row is one `range_polygons` row |
 | `clue_match_ranges.species_id` | `species.id` | zero or one to one | logical (view) | built from `species`, clues, `iucn` (`range_polygons` with proposal 06); every species has a row today |
@@ -399,7 +407,7 @@ cc-schema-map's findings (`plans/2026-11-26-cc-schema-map.md`, Data model) and w
 
 CI's e2e job reads the dev copy, so it must keep up with live. The same queries ran on it as `critter_dev`: [11]–[19], [21], [23]. Its schema check differs from live's only in owners, the database grants, and `critter_reader`'s grants and role line ([25] vs [26]; the reader's since 2026-11-28, as [a10] expects).
 
-- **Proposal 06** (2026-12-06, dev first, then live as H27 the same day): both have `range_traced`, `range_polygons`, `range_id_in_one_table()` and both triggers, and both materialized views read `range_polygons`, so the schema-check diff no longer shows those objects. `range_traced`'s rows differ until the owner loads on live what dev holds (dev 7 traces, live 0; the inputs check in `docs/SHAPEFILE_BEST_PRACTICES.md#checks` compares them). The proposal granted `critter_reader` `SELECT` on the two materialized views, `range_traced` and `range_polygons` on the copy too, so the copy now has those 4 reader grant lines; the reader still can't connect there. `docs/SHAPEFILE_BEST_PRACTICES.md`'s inputs check, which diffs the copy against live as `critter_reader`, works on live since H27.
+- **Proposal 06** (2026-12-06, dev first, then live as H27 the same day): both have `range_traced`, `range_polygons`, `range_id_in_one_table()` and both triggers, and both materialized views read `range_polygons`, so the schema-check diff no longer shows those objects. `range_traced`'s rows differ until the owner loads on live what dev holds (2026-12-12: dev 39 traces, live 36; the inputs check in `docs/SHAPEFILE_BEST_PRACTICES.md#checks` compares them). The proposal granted `critter_reader` `SELECT` on the two materialized views, `range_traced` and `range_polygons` on the copy too, so the copy now has those 4 reader grant lines; the reader still can't connect there. `docs/SHAPEFILE_BEST_PRACTICES.md`'s inputs check, which diffs the copy against live as `critter_reader`, works on live since H27.
 - **Same as live** (P02–P04 ran on both [a50][a52]; less proposal 06's objects, above):
   - every table, view, column (name, type, order, nullability, default), constraint, index and sequence;
   - both view definitions (`md5(pg_get_viewdef)` is equal) [13]–[15];

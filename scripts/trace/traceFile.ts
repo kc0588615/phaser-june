@@ -1,5 +1,6 @@
 // The loader's file check (plan Goal 6, Loader; F11): a `trace` GeoJSON → the rows `trace -- load` inserts into
 // range_traced. Pure; throws on anything the table mustn't get. The database's CHECKs and trigger stay the final guard.
+import { BIRDLIFE_RANGE_KEY, BIRDLIFE_RANGE_LEGEND, TRACED_RANGE_KEY } from '../../src/clueGame/profiles';
 import { isKept, VOCABULARY } from './legend';
 
 export interface TracedRow {
@@ -13,6 +14,15 @@ export interface TracedRow {
   tracedOn: string;
   /** The feature's geometry as GeoJSON text, for ST_GeomFromGeoJSON. */
   geometry: string;
+}
+
+/** A DataZone map's one class: native, extant, resident. Its legend isn't in VOCABULARY, which Red List sidecars use. */
+export const BIRDLIFE_RANGE_CODES = { presence: 1, origin: 1, seasonal: 1 } as const;
+
+/** The source key a traced row's legend is credited to (the map it was traced from); null for a legend of no known map. */
+export function rangeKeyOf(legend: string): string | null {
+  if (legend === BIRDLIFE_RANGE_LEGEND) return BIRDLIFE_RANGE_KEY;
+  return Object.hasOwn(VOCABULARY, legend) ? TRACED_RANGE_KEY : null;
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -33,10 +43,10 @@ function parseFeature(f: unknown, k: number): TracedRow {
   if (!isId(p.id_no)) fail(`${at}: id_no must be a positive integer`);
   if (!isId(p.assessment_id)) fail(`${at}: assessment_id must be a positive integer`);
   if (typeof p.citation !== 'string' || !p.citation.trim()) fail(`${at}: no citation`);
-  if (typeof p.legend !== 'string' || !Object.hasOwn(VOCABULARY, p.legend)) fail(`${at}: legend not in the vocabulary`);
+  if (typeof p.legend !== 'string' || rangeKeyOf(p.legend) === null) fail(`${at}: legend of no known map`);
   // Cast for reading only: isKept accepts nothing but the kept integers.
   const codes = { presence: p.presence, origin: p.origin, seasonal: p.seasonal } as { presence: number; origin: number; seasonal: number };
-  const label = VOCABULARY[p.legend];
+  const label = p.legend === BIRDLIFE_RANGE_LEGEND ? BIRDLIFE_RANGE_CODES : VOCABULARY[p.legend];
   if (!isKept(codes)) fail(`${at}: codes ${codes.presence}/${codes.origin}/${codes.seasonal} aren't kept`);
   if (label.presence !== codes.presence || label.origin !== codes.origin || label.seasonal !== codes.seasonal) {
     fail(`${at}: codes differ from the legend's ('${p.legend}')`);
@@ -50,7 +60,7 @@ function parseFeature(f: unknown, k: number): TracedRow {
   };
 }
 
-/** One row per feature, in file order. Every row shares one id_no, assessment and citation: one map per species. */
+/** One row per feature, in file order. Every row shares one id_no, assessment, citation and map kind: one map per species. */
 export function parseTraceFile(json: unknown): TracedRow[] {
   if (!isObject(json) || json.type !== 'FeatureCollection' || !Array.isArray(json.features)) fail('not a FeatureCollection');
   if (json.features.length === 0) fail('no features');
@@ -60,5 +70,6 @@ export function parseTraceFile(json: unknown): TracedRow[] {
   for (const [key, name] of shared) {
     if (rows.some((r) => r[key] !== first[key])) fail(`mixed ${name} across features`);
   }
+  if (rows.some((r) => rangeKeyOf(r.legend) !== rangeKeyOf(first.legend))) fail('mixed map kinds across features');
   return rows;
 }
