@@ -2,7 +2,7 @@
 mission: cc-birds-listed-ranges
 project: critter-connect
 branch: agent/cc-birds-listed-ranges
-status: active
+status: done
 started: 2026-12-12 06:40 UTC
 ---
 
@@ -844,5 +844,69 @@ All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a
 - 2026-12-12 14:06 UTC · **S17**: Kori Bustard's "heaviest birds" clue ends at "a big male weighs up to 19 kg"; the female comparison is gone (ADW's 5.5 to 5.7 kg wins, and the `size` note gives it). Bird file's row and `$M/ranges-diff.patch` match; no other draft had the wording. Preview 0 `PROBLEM` / `cite warn`; `npm test` 365 pass + 1 todo, typecheck, lint exit 0. Text only, no sign or trait changed, so S12's runs stand. No database write. Next: S18.
 - 2026-12-12 14:21 UTC · **S18**: the cleanup opens with a 21 px disc (`OPEN_R` 2.5), so stripes up to 4 px across go at every slant; `discOffsets` takes a non-integer radius. S4b written first and red (`$M/s18-tests-red.txt`), then green; S5–S8 unchanged, S9's 85° case corrected (Decisions). `npm test` 366 pass + 1 todo, typecheck, lint exit 0. 47 maps `same=129 diff=0`. Close-ups in `$RE/s18/`, overlays looked at, hatching out, Palawan and the Himalayan strip in: SG 773,390 km² (was 773,884), KB 3,524,912 (3,525,826), GSW 2,534,038 (2,539,951); pixels −0.06, −0.03, −0.23 %, parts the same. `$RE/s18/rl-compare.txt`: same countries over the line as before; ZMB 7,052 km², BRN 5,203, PHL 3,302 (under, was 4,325); IoU 0.953, 0.976, 0.947. `built/` still holds the old files (S19), so `datazone`'s check differs until then. No database write. Next: S19.
 - 2026-12-12 14:32 UTC · **S19**: the three ranges re-made with S18's tool and loaded on dev, each `replaced 1 row(s) with 1` (CI idle; screenshots' sha256 unchanged): SG 773,390 km², KB 3,524,912, GSW 2,534,038. Fresh traces = `built/` (`same=9 diff=0`, `$M/datazone-compare-s19.txt`). Countries over the line, realms, globe keys and points as before; `content -- ranges` rewrites nothing. Old files and outputs in `$RE/pre-s18/`; spots that lost most looked at side by side (`$RE/s19-look/sheet.jpg`). Held-out check again with the new disc: wide vs close-up −2.1, +0.1, −8.7 % (`$M/s3-held-out.md`), same countries as at S3. Numbers moved in the 2 docs, the bird files, `globe-expect.txt`, `h43-draft.md`, `pr-body.md`. Dev 114 species, 39 traced ids. Preview 0 `PROBLEM` / `cite warn`; `npm test` 366 pass + 1 todo, typecheck, lint exit 0. Next: the Final unit (`final-verify.sh final`, Summary).
+- 2026-12-12 15:11 UTC · **Final Verification**: `final-verify.sh final` on `ee6af50f`, every job exit 0. Game E2E **1424/1424**, seed 7, the expected four mysteries (`$M/e2e-final/`, two shots looked at); website 444/444; `npm test` 366 pass + 1 todo; re-trace `same=129 diff=0`, DataZone `same=9 diff=0`; bot, sets, dealer, seeds, bands = S16's. `origin/main` still `67b19c1f`. Summary written, `pr-body.md`'s Verification and Code review filled. No code or content changed; no database write. Next: Release.
 
 ## Summary
+
+`M=/srv/critter-ai/agent-state/missions/cc-birds-listed-ranges`
+
+**Ready to release: 3 birds, all by route 1** (Danby's closer DataZone screenshots), ids 115–117. None left out; routes 2–4 and the caption weren't needed, so not built. No older profile changed; no schema change. **Live keeps 114 animals until Danby runs the live steps** (H43, filed after the post-merge dev build; draft `$M/h43-draft.md`).
+
+**Per bird** (sources and quotes: `$M/birds/<sis>-*.md`; control points: Decisions S6, S8, S10)
+
+| | 115 Sage Grouse | 116 Kori Bustard | 117 Great Slaty Woodpecker |
+|---|---|---|---|
+| Assessment (latest at Crossref, DataCite) | VU 2025, 277362011 | NT 2025, 246077557 | VU 2023, 241500854 |
+| Range | 773,390 km², 11 parts | 3,524,912 km², 5 parts | 2,534,038 km², 17 parts |
+| Against the refused Red List map | ratio 0.960, IoU 0.953 | 0.982, 0.976 | 0.981, 0.947 |
+| Worst control point | 0.023° | 0.044° | 0.039° |
+| Countries | CAN, USA | AGO, BWA, ETH, KEN, MOZ, NAM, SDS, SOL, TZA, ZAF, ZMB, ZWE | BGD, BRN, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM |
+| Realm, place | Nearctic, North America | Afrotropics, Africa | IndoMalay, Asia |
+| Globe point (inside the Red List fill, km from its edge) | −117.57, 42.44 (120) | 21.67, −25.01 (514) | 103.43, 14.80 (288) |
+| Traits | diet mixed, groups, trees no, young few, lifespan medium | size medium, diet mixed, day, trees no, young one, lifespan long | diet insects, day, groups, young few |
+| Left out (no usable source, or sources conflict) | `size`, `activity` | `social` | `size`, `lifespan`, `trees` |
+| Signs | `territorial`, `leaf_eater` | `feather_crest`, `yellow_legs`, `camouflage`, `loud_calls` | `throat_patch`, `often_in_trees`, `climber`, `screecher` |
+| Sources besides IUCN | ADW, All About Birds | ADW, Smithsonian, Sclater 1906, San Diego Zoo | Baker 1927, Blanford 1895, Kumar & Shahabuddin 2012; abstracts only: Lammertink 2004, Kumar 2026 |
+| Own deck | Turkey, Curassow, Quail, Magpie | Crane, Ground-hornbill, Ground Woodpecker, Goshawk | Great Hornbill, Trogon, Malkoha, Green Peafowl |
+
+- **Where ranges differ from the Red List maps:** slightly smaller, because the step that removes hatching also drops real fill 3–4 px wide: slivers by the Tetons (grouse), strips by Kruger (Kori), 825 km² of Assam foothills and Palawan's necks (woodpecker). No country is added. `notPresent` is empty for all three.
+- **Under the 5,000 km² line, so not listed in the game:** Uganda 2,980; Philippines 3,302 (7,984 on the Red List map); Bhutan 1,572. Just over it: Brunei 5,203, Zambia 7,052 (the Kori's anchor).
+- All decks: `$M/decks-dealt.md`.
+
+**The tracer:** a new mode, `npm run trace -- screenshot`; the Red List reader's rules and thresholds are unchanged. Proof the 36 didn't move: all 47 earlier maps traced again, `TOTAL same=129 diff=0` (`$M/retrace-compare-final.txt`). Today's code gives the three loaded files again: `same=9 diff=0`.
+
+**Final Verification** (on `ee6af50f`; `$M/final-status.txt`, every job exit 0, git clean before and after)
+- typecheck, lint, `npm test` (366 pass, 0 fail, 1 todo), `next build`, website build and e2e (444/444). Preview: 0 `PROBLEM`, 0 `cite warn`. `ranges` rewrites nothing.
+- **Game E2E 1424/1424**, seed 7: Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi. Artifact **`$M/e2e-final/`**. Reproduce: `git checkout ee6af50f && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $M/dev.sh npm run e2e:fresh`.
+- **Not covered yet:** no E2E has dealt the new birds, since dev holds `main`'s content until the merge. Release plays a seed per continent (E3, E4).
+- Bot, sets, dealer, seeds and size bands = S16's files byte for byte; deals too, but for a timing line. Dealer 3 PASS of 3; every older animal still in a set; 92/92 and 83/83 decks tell all 5 apart.
+- Diff (`$M/final-diffstat.txt`): 28 files, Scope's and this plan; no image or GeoJSON.
+
+**Balance, before → after** (South America and Oceania = Baseline)
+
+| Place | Animals | Sets | All-bird sets | Careful found | Careful ★★★ | Hasty reader ★★★ |
+|---|---|---|---|---|---|---|
+| Africa | 34 → 35 | 24 → 26 | 4 → 6 | 99 → 99 % | 83 → 82 % | 60 → 61 % |
+| Asia | 24 → 25 | 22 → 22 | 6 → 6 | 100 → 99 % | 82 → 84 % | 63 → 62 % |
+| North America | 20 → 21 | 12 → 15 | 3 → 6 | 99 → 98 % | 87 → 83 % | 61 → 54 % |
+| Anywhere | 114 → 117 | 80 → 83 | 29 → 32 | 98 → 98 % | 78 → 78 % | 55 → 55 % |
+
+**Reviews:** Fable, Astra and Gemini on the architecture: all APPROVE_WITH_CHANGES, 8 MUST-FIX resolved. Content review: 8 mismatches, all fixed (`$M/content-review.md`). Astra's code review: APPROVE_WITH_CHANGES, both MUST-FIX fixed (S17–S19); its four SHOULD-CONSIDER aren't built (below).
+
+**For the owner**
+- **Live steps are needed** (H43, after the release). Deploy comes before the build, or the maps would show no BirdLife credit.
+- **Factsheet pages unconfirmed:** they answer this server 429, so their address and citation wording need your browser (H43's first step).
+- **`Terms.tsx`** names only the Red List and Natural Earth for maps; BirdLife belongs there too. Out of Scope here; H43 asks.
+- **BirdLife's clause 7** asks for a free copy of products using its data: your call.
+- **The website will say 117 animals from the deploy on,** while live plays 114 until your build.
+- **False "no" notes ship under H34 = a:** none on a new bird's own round. Rounds with one on an older animal's: North America 12.4 % (the highest of any bird mission so far), Asia 8.0 %, Africa 6.3 %, Anywhere 2.7 %. The cure is tagging the older birds too.
+- **Astra's SHOULD-CONSIDER, for a later tracer change:** refuse a negative scale (mirrored points); refuse the same place given twice, and points outside the map; a 4 × 4 px hole or islet is lost, against the plan's stale 12 px wording; broken sidecar JSON throws without a refusal report. None touches these three birds.
+- The woodpecker's initials (GSW) aren't measured at 320 px.
+
+**For a later mission**
+- 39 of the 40 listed birds are done; the **Indian Peafowl** is left. Likeliest way in: a DataZone screenshot close on its native range, after checking its introduced class doesn't read as Resident.
+- Take DataZone screenshots close up: the woodpecker's world view lost 8.7 % of its area and Brunei.
+- The Red List tracer's two faults (paler borders, inland frames on aspect) are still open, described in `docs/research/birds-candidates.md`.
+- Seed 7's Africa deal becomes `7 92 50 29` once the content is built.
+
+**Cost** (`mission usage`, before this session): 27 sessions, 456 minutes; list price Opus $69.22, Fable $23.72, Haiku $0.04 (≈ $93).
