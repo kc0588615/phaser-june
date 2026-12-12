@@ -574,7 +574,7 @@ SHOULD-CONSIDER:
   - `size`: the Architecture's rule (left out if a stated sex mass crosses 2 kg). Signs to source: `face_markings`, `throat_patch`, `feeds_on_ground`, maybe `territorial`.
   - `feeds_on_ground` is held, not carried, by the Malleefowl (96): if it lands on this bird's own mystery, drop it.
   - First `birdlife_range` profile: also run `live-files.sh --new HEAD` after the commit (LF2–LF4) and append to `$M/s5-tools-checks.txt`.
-- [ ] S8 · **Kori Bustard: range** (R). Expected 3,525,826 km², 5 parts; 12 countries over the line, `ZMB` 7,179; UGA 3,004 under; Afrotropics; nothing on SOM or SWZ.
+- [x] S8 · **Kori Bustard: range** (R). Expected 3,525,826 km², 5 parts; 12 countries over the line, `ZMB` 7,179; UGA 3,004 under; Afrotropics; nothing on SOM or SWZ.
   - **ZMB under 5,000:** re-read the dots and run the folder check once; still under → the Brief's rule (anchor lost), left out. A stop for the owner isn't allowed here: record and go on.
   - SWZ overlapping at all: `possibly-extinct`, not `uncertain` (its own row).
 - [ ] S9 · **Kori Bustard: profile** (P).
@@ -725,6 +725,21 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
   | Regina | 1441.3, 407.1 | −0.78, 0.57 | −0.017, −0.008 |
 - **S7, Sage Grouse is id 115.** `size` left out (males over 2 kg, females under). Carries `throat_patch` and `leaf_eater`. `face_markings`, `camouflage` and `feeds_on_ground` hold but are dropped by the gate and listed. `territorial` not taken: a lek spot "a few yards across" is what the Umbrellabird was refused on. Photo: a US Fish and Wildlife Service male, as the candidates doc's female is half hidden by stems.
 - **S7, cost of the gate, for S12 and the Summary:** with the three signs held, 12.4 % of North America's rounds (13/105; 1.7 % Anywhere) deal a note on an older bird's round that the Sage Grouse or another holder truly fits but is shown not fitting, mostly the Turkey's and Quail's `face_markings` and `feeds_on_ground`. The highest share so far (Asia's turtle sets: 6.7 %). Carrying them doesn't fix it (9.5–17.1 %) and puts 5–16 on its own rounds (`$M/s7-dealer-alternatives.txt`). Ships by the standing answer (H34); the cure is tagging the older birds too, out of this mission's Scope.
+- **S8, Kori Bustard takes route 1.** Close-up screenshot, sidecar unchanged since S2; `notPresent` empty (13 countries overlapped, all listed; nothing on SOM or SWZ). Anchor ZMB over the line, 7,184 km². Control points (as S6's table):
+
+  | Point | x, y | dx, dy px | dlon, dlat ° |
+  |---|---|---|---|
+  | Conakry | 184.3, 315.5 | −0.29, −0.70 | −0.013, 0.030 |
+  | Accra | 491.1, 406.5 | 0.66, −0.11 | 0.029, 0.005 |
+  | Niamey | 542.85, 223.9 | 0.15, 0.22 | 0.007, −0.010 |
+  | Kinshasa | 841.0, 629.6 | −0.55, −0.75 | −0.024, 0.033 |
+  | Lusaka | 1135.35, 886.7 | 0.20, 1.03 | 0.009, −0.044 |
+  | Pretoria | 1133.35, 1135.5 | 0.35, −0.35 | 0.016, 0.014 |
+  | Maputo | 1232.65, 1141.5 | 0.39, 0.04 | 0.017, −0.002 |
+  | Durban | 1196.95, 1240.9 | −0.83, −0.87 | −0.037, 0.033 |
+  | Mogadishu | 1520.95, 486.4 | −0.32, 0.14 | −0.014, −0.006 |
+  | Dar es Salaam | 1383.8, 687.5 | −0.27, 0.42 | −0.012, −0.019 |
+  | Cape Town | 912.5, 1350.5 | 0.51, 0.92 | 0.023, −0.034 |
 
 ## Log
 
@@ -742,5 +757,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 10:58 UTC · **S5**: mission tools repointed, `journal-shot.mjs` written (`$M/s5-tools-checks.txt`). DC1: `asia 109` output unchanged by the comma list, `africa 109` still fails the six Asia birds. LF1: the 36 as in Asia's list; LF2–LF4 pass on a throwaway commit with a made-up profile (S7 repeats them on the real one). FV1, FV2: no Asia argument left; the new tracer jobs, run from the script's own text, exit 0 on today's code (`same=129 diff=0`, `same=9 diff=0`) and 1 on nothing built, one changed digit or a missing output. The whole block first runs in S16. J1, JS1, JS2: Great Hornbill's credit and the new general line shown (`$M/journal-s5/`, looked at), three birds scroll into view, a missing animal or credit exits 1, nothing left running after a kill. Typecheck, lint exit 0. No repo code; nothing written to a database.
 - 2026-12-12 11:02 UTC · **S6**: Sage Grouse range traced and loaded on dev (`$M/birds/22679503-sage-grouse.md`): 773,884 km², 11 parts, USA 762,375, CAN 11,510, Nearctic, no `notPresent`; max residual 1.21 px / 0.023°; globe point −117.57, 42.44, 120 km inside the Red List fill; IoU 0.953. Assessment still the latest (Crossref, DataCite re-run). Output byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 37 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 - 2026-12-12 11:16 UTC · **S7**: Sage Grouse profile (115), 27 clues, 9 facts, every item quoted in `$M/birds/22679503-sage-grouse.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives CAN, USA, Nearctic and rewrites no older profile. Dealer **PASS** on North America (Turkey, Curassow, Quail, Magpie), 0 false "no"s on its own rounds; 12.4 % of the continent's rounds have one on an older bird's (Decisions). `npm test` 365 pass + 1 todo, typecheck, lint exit 0. LF2–LF4 pass on the real profile; load list 36 + 1. For S14: `leaf_eater` joins the bird-checked signs. No database write.
+- 2026-12-12 11:20 UTC · **S8**: Kori Bustard range traced and loaded on dev (`$M/birds/22691928-kori-bustard.md`): 3,525,826 km², 5 parts, 12 countries over the line, anchor ZMB 7,184, UGA 3,004 under, nothing on SOM or SWZ, Afrotropics, no `notPresent`; max residual 1.20 px / 0.044°; globe point 21.67, −25.01, 514 km inside the Red List fill; IoU 0.976. Assessment still the latest (Crossref, DataCite re-run). GeoJSON byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 38 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 
 ## Summary
