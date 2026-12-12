@@ -360,11 +360,11 @@ Outcome (mission `cc-birds-listed-ranges`, 2026-12-12). The Red List tracer refu
 
 | Id | Bird | Range, km² (parts) | Countries | Trace vs page |
 |---|---|---|---|---|
-| 115 | Sage Grouse | 773,884 (11) | CAN, USA | none |
-| 116 | Kori Bustard | 3,525,826 (5) | AGO, BWA, ETH, KEN, MOZ, NAM, SDS, SOL, TZA, ZAF, ZMB, ZWE | UGA listed, traced 3,004 km², under the line |
-| 117 | Great Slaty Woodpecker | 2,539,951 (17) | BGD, BRN, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM | PHL (4,325 km²) and BTN (1,602) listed, traced under the line; west Java and Natuna filled on both BirdLife maps, not named in the range text |
+| 115 | Sage Grouse | 773,390 (11) | CAN, USA | none |
+| 116 | Kori Bustard | 3,524,912 (5) | AGO, BWA, ETH, KEN, MOZ, NAM, SDS, SOL, TZA, ZAF, ZMB, ZWE | UGA listed, traced 2,980 km², under the line |
+| 117 | Great Slaty Woodpecker | 2,534,038 (17) | BGD, BRN, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM | PHL (3,302 km²) and BTN (1,572) listed, traced under the line; west Java and Natuna filled on both BirdLife maps, not named in the range text |
 
-- **Near the line (5,000 km²):** the Kori's anchor ZMB (7,184 km²) and the woodpecker's BRN (5,217).
+- **Near the line (5,000 km²):** the Kori's anchor ZMB (7,052 km²) and the woodpecker's BRN (5,203).
 - **Left out of the profiles:** `size` for the Sage Grouse (its sexes fall in different bands), `size`, `lifespan` and `trees` for the woodpecker (not stated), `social` for the Kori (ADW has it alone, in small groups and in flocks).
 - **Older animals:** no country changed (`ranges` rewrote only the 3 new profiles), every older animal is still in a set, and South America's and Oceania's sets and balance are unchanged.
 - **Decks dealt** (dealer check on the real profiles, continent round; every bird PASS). All-bird sets: Africa 6 of 26, North America 6 of 15, Asia 6 of 22, Anywhere 32 of 83.

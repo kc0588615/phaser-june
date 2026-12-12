@@ -145,11 +145,11 @@ Leave the bird out only when its placed range is clearly wrong: the wrong countr
 |---|---|---|---|
 | km per pixel | 1.74 | 4.81 | 3.81 |
 | Worst point, px / ° | 1.21 / 0.023 | 1.20 / 0.044 | 1.20 / 0.039 |
-| Area, km² (parts) | 773,884 (11) | 3,525,826 (5) | 2,539,951 (17) |
-| Against the Red List fill: area, IoU | 0.960, 0.953 | 0.983, 0.976 | 0.983, 0.948 |
+| Area, km² (parts) | 773,390 (11) | 3,524,912 (5) | 2,534,038 (17) |
+| Against the Red List fill: area, IoU | 0.960, 0.953 | 0.982, 0.976 | 0.981, 0.947 |
 
-- **Areas run 2–4 % under** the Red List fill: edge pixels, and strips under 5 px wide, which the step that removes hatching drops too. So a country near the line can fall under it: the woodpecker's Philippines is 4,325 km² (Red List fill 7,984).
-- **Held-out check:** three wider screenshots, used for no threshold, gave the same countries and areas within 2 % for the first two (5.23 and 6.39 km per pixel). The woodpecker's, at 13.17, lost 7.9 % of its area, with Brunei, the Philippines and Bhutan falling out or under.
+- **Areas run 2–4 % under** the Red List fill: edge pixels, and narrow strips: the step that removes hatching drops anything up to 4 px across, at any slant, real fill too. So a country near the line can fall under it: the woodpecker's Philippines is 3,302 km² (Red List fill 7,984).
+- **Held-out check:** three wider screenshots, used for no threshold, gave the same countries and areas within 2.1 % for the first two (5.23 and 6.39 km per pixel). The woodpecker's, at 13.17, lost 8.7 % of its area, with Brunei, the Philippines and Bhutan falling out or under.
 
 ### Bird-specific notes
 
