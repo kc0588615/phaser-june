@@ -234,7 +234,7 @@ cropFit(fit, x, y): Fit                           // the same fit in a crop's pi
 - **Fill test** per pixel, S = (51,160,44): `U = 2P − S` within [−8, 263] on every channel, and G−R ≥ 30, and G−B ≥ 30. Thresholds 20–34 and slack 2–16 move areas < 1 %.
 - **Cleanup, in this order:**
   1. Zero everything outside the map area and inside the panels.
-  2. On a copy with a **3 px zero pad** all round: close 2 → open 2 (removes hatching) → drop parts < 12 px → fill holes < 12 px. `raster.ts`'s `erode` counts outside the array as mask, so without a pad of close radius + 1 a 3–4 px stripe or corner bit at the image edge survives (a 2 px pad keeps even 1 px ones); with it the edge behaves as open map does, and real fill still reaches it. `raster.ts` stays untouched.
+  2. On a copy with a **3 px zero pad** all round: close 2 → open 2 (removes hatching). (The design also dropped parts and holes < 12 px; S1 found that can never fire, see Decisions.) `raster.ts`'s `erode` counts outside the array as mask, so without a pad of close radius + 1 a 3–4 px stripe or corner bit at the image edge survives (a 2 px pad keeps even 1 px ones); with it the edge behaves as open map does, and real fill still reaches it. `raster.ts` stays untouched.
   3. Crop the pad and zero the panels again: closing can put up to 3 px into a panel's corner.
   4. Then the edge test: any pixel left on the map area's outermost row or column, or side by side with a panel.
 
@@ -533,7 +533,7 @@ SHOULD-CONSIDER:
 
 **Tool**
 
-- [ ] S1 · **`scripts/trace/datazone.ts`, tests first** (The tool; failures S1–S10).
+- [x] S1 · **`scripts/trace/datazone.ts`, tests first** (The tool; failures S1–S10).
   - `tests/trace/datazone.test.ts`, with its synthetic 2560 × 1440 page in the same file or `tests/trace/datazonePage.ts` (reuse `tests/trace/synthetic.ts` helpers where they fit). Test names start `S1 ` … `S10 `.
   - Add only `export const BIRDLIFE_RANGE_LEGEND = 'BirdLife DataZone map (resident)'` to `src/clueGame/profiles.ts`; the rest of the kind is S4.
   - Then the module: `parseScreenshotName`, `parseScreenshotSidecar`, `fitPoints`, `residentMask`, `cropFit`. Pinned algorithm to start from: `$RE/proto-3/mask3.ts` and `fit.ts`. `raster.ts`, `classify.ts`, `georef.ts`, `template.ts`, `legend.ts` untouched.
@@ -701,6 +701,9 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 
 ## Decisions
 
+- **S1, speck filters left out.** The design's "drop parts < 12 px, fill holes < 12 px" never does anything: what survives open 2 holds a 13 px disc, and no hole under 13 px turned up in 6,000 random masks or on the six screenshots (`$M/s1-real.txt`: same masks with and without). Dead code, so not built; failure S7's check stays.
+- **S1, one function more than the design's five:** `traceResident(mask, fit)` gives the class (`BIRDLIFE_RANGE_LEGEND`, codes 1/1/1, rings in EPSG:3857) in `TracedClass`'s shape, for S2's `finish`, and holds the ±180°/±85° refusal, which needs both mask and fit. `tests/trace/synthetic.ts` exports a few drawing helpers (no behaviour change).
+
 ## Log
 
 - 2026-12-12 07:17 UTC · **Baseline**: all checks exit 0 (340 unit, e2e 1424/1424, bot/deals/sets = Asia mission's final); 47-map re-trace: 41 GeoJSON byte-equal; dev = live (114 species, 36 traced ids). Helpers in `$M/tools`.
@@ -710,5 +713,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 08:03 UTC · **Gemini review**: APPROVE_WITH_CHANGES, 2 MUST-FIX, for Revision. Lead's checks, against code: (1) real: `pathData`/`writeOverlay` draw `fit` at the image's own origin, no offset, so a cropped overlay with a full-page fit sits 182 px low; pin one frame, and have S1 cover the overlay. (2) real but overstated, and its fix is too small: run through `raster.ts`, 1–2 px stripes die at the edge as elsewhere; only 3–4 px stripes parallel to it, and corner bits, survive. A 2 px pad still keeps them (outside the pad counts as mask); **pad ≥ 3 px** removes them and real fill still reaches the edge, so the edge refusal holds. SHOULD items: 3 real (`JournalSheet.tsx:102` says "Range maps: IUCN Red List", in Scope; `Terms.tsx` isn't, so for the Summary); 4 real (`rangeCredit` gives null without a citation); 1 not checked. No code changed.
 - 2026-12-12 08:14 UTC · **Revision**: all 8 MUST-FIX resolved in the Architecture (Revision notes), no bird off route 1. Kori re-read by hand: max residual 1.20 px, 3,525,826 km², ZMB 7,179. Lead's checks: own refit of the 11 Kori points (rms 0.79, max 1.20 px, 0.053°); Conakry, Maputo, Mogadishu, Cape Town reads sit on their ring centres at 20×; new overlay looked at (crosses on dots, hatching and pink out); raw Crossref/DataCite answers give the three cited assessments as latest; marginal habitats only in the Kori's record; all 36 dev rows `Extant (resident)`; Baseline and reviews untouched. Next: Steps. No code changed.
 - 2026-12-12 08:27 UTC · **Steps**: 16 steps, Verification (block, post-merge, rollback), Failure modes for mission tools. Lead's checks: only empty sections filled; cited files, helpers, e2e env vars, `cdp.mjs` exports, journal key, seed/dealer flags and evidence files exist; source id 20 and H43 free; photo-less/wide-initial ids in `SKIP` are the Asia mission's. Birds' own e2e can only run after the merge (dev keeps `main`'s content while CI plays it). Next: S1. No code changed.
+- 2026-12-12 09:00 UTC · **S1**: `scripts/trace/datazone.ts` + 18 tests (failures S1–S10; red first, `$M/s1-tests-red.txt`). `npm test` 357 pass + 1 todo, typecheck, lint exit 0; in `scripts` only `datazone.ts` new. Masks on the three close-ups = the prototype's to the pixel (246,556 / 167,825 / 183,625 px; 11 / 5 / 17 parts); the three wide ones read too, no refusal. 24 planted defects (`$M/tools/s1-mutate.py`): 23 caught; the last, skipping the second panel zeroing, can't show, as the edge test refuses those cases. For S2/S3: `$M/tools/ts.sh` can't bundle `sharp` (use `--external:sharp`, as `proto-3/b.sh`).
 
 ## Summary

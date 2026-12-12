@@ -246,6 +246,8 @@ type ClueDraft = { category: SpeciesClueCategory; text: string; tags: string[]; 
 /** Source key of a range traced from the Red List map (scripts/trace-range.ts). A profile credits its trace by setting
  * `sources[TRACED_RANGE_KEY]` to its Red List page + `#geographic-range`; its range clues then cite that page. */
 export const TRACED_RANGE_KEY = 'iucn_range_traced';
+/** `range_traced.legend` of a range traced from a BirdLife DataZone screenshot (scripts/trace/datazone.ts). */
+export const BIRDLIFE_RANGE_LEGEND = 'BirdLife DataZone map (resident)';
 /** The page a traced range credits: the assessment page's range section, a citations.json key of its own. */
 const tracedRangePage = (profile: Pick<AnimalProfile, 'redList'>) => `${profile.redList.url}#geographic-range`;
 
