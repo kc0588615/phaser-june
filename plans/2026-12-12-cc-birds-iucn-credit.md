@@ -2,7 +2,7 @@
 mission: cc-birds-iucn-credit
 project: critter-connect
 branch: agent/cc-birds-iucn-credit
-status: active
+status: done
 started: 2026-12-12 21:00 UTC
 ---
 
@@ -637,10 +637,44 @@ SHOULD-CONSIDER:
 - 2026-12-12 22:20 UTC · S3: `$M/tools/` has the snapshot and restore pair, `state-diff.sh`, `state-check.sh`, `seed-check.sh`, `final-verify.sh`; `journal-shot.mjs` counts `datazone` in the pool; H44, issue and PR drafts in `$M`. Proofs in `s3-tools.txt`: restore refuses without a snapshot, a changed md5 digit is caught, the seed rule passes last mission's 3 good runs and fails its 2 badge-stuck ones, live still shows the 3 old captions (`pool: 21 datazone`). `final-verify.sh s3`: typecheck, lint, test (371 pass, 0 fail, 1 todo), preview, relabel, site-build, build all exit 0. The snapshot, the restore itself and the dev jobs first run in S4. No DB touched.
 - 2026-12-12 22:25 UTC · S4: **dev holds this branch's three credits since 22:21 UTC; `$M/tools/restore.sh` undoes it** (snapshot taken and restore rehearsed 22:20 UTC, hash and state = Baseline after it). Gate and CI guard empty. 3 loads `replaced 1 row(s) with 1`, same km² and points; `ranges` = Baseline; `build` 20/117/5398/748, 0 citation warnings; both views refreshed; `check` pool line unchanged, 0 errors, 0 warnings. Only `species_deduction_clues` and `range_traced` md5s moved; `state-check.sh` silent: geometry, km², views and the other 36 rows equal, only `legend` and `citation` differ, 0 clues cite DataZone. Browser: the three Red List captions, `pool: 0 datazone`, maps as in Baseline (`journal-s4/`). Item 5 as one script, `$M/tools/dev-load.sh`. Typecheck, lint exit 0. Live not touched.
 - 2026-12-12 22:28 UTC · Astra code review (116eb7a8 vs origin/main bb3e4e35): APPROVE, 0 MUST-FIX, so no step added. 3 SHOULD-CONSIDER: 1 real but narrow, in the Summary; 2 is the final Verification, next; 3 checked: fetched, branch 0 behind. Brief asks for no Gemini code review. Plan file only, no DB.
+- 2026-12-12 23:32 UTC · Final Verification on `63a7629f` (base `bb3e4e35`): all 17 jobs of `final-verify.sh final` exit 0 (`$M/final-status.txt`). Typecheck, lint, `npm test` (371 pass, 0 fail, 1 todo), pool line unchanged, 0 errors, 0 warnings; dev's hash and state as built in S4. Each bird found in its seed: 78 1525/1525, 77 1478/1481, 72 1525/1528; the 6 failures are known test-script gaps, the same checks as last mission on 77 and 72. Journal: the three Red List captions, `pool: 0 datazone`, shots looked at. Artifact `$M/e2e-final/`; `journal-s4/` deleted. Summary written. Dev read only; live not touched.
 
 ## Summary
 
-*(The rest is written after the final Verification.)*
+Sage Grouse, Kori Bustard and Great Slaty Woodpecker now credit their ranges to their IUCN Red List maps, like the other 36 traced birds. This is proven on the dev copy. **It isn't live yet:** live keeps the old captions until you run the live steps (H44, filed at the release).
+
+**Captions in the Field Journal**
+
+| Bird | Before | After |
+|---|---|---|
+| Sage Grouse | Range traced from the BirdLife DataZone map (BirdLife International (2026) Species factsheet: Centrocercus urophasianus). Accessed 12 Dec 2026. datazone.birdlife.org. | Range traced from the IUCN Red List map (BirdLife International and Handbook of the Birds of the World 2025). Accessed 6 Dec 2026. iucnredlist.org. |
+| Kori Bustard | the same, "… Ardeotis kori). …" | the same, "… 2023). Accessed 7 Dec 2026. …" |
+| Great Slaty Woodpecker | the same, "… Mulleripicus pulverulentus). …" | the same, "… 2007). Accessed 7 Dec 2026. …" |
+
+**The shapes didn't move** (dev; md5 of the polygon, the same before and after)
+
+| Bird | md5 | km² |
+|---|---|---|
+| Sage Grouse | `1349f686b769335f4e33698f3edb2e8e` | 773390 |
+| Kori Bustard | `4240457268b7d8eccb9148d2e368700f` | 3524912 |
+| Great Slaty Woodpecker | `c313fb8f7dadf34d9b0a582b1518111f` | 2534038 |
+
+Only `legend` and `citation` changed on these three rows; the other 36 birds' rows are identical.
+
+**Counts, unchanged:** `Pool: 117 playable of 117 species, 5398 clues (3988 deductive), 748 facts.` 0 errors, 0 warnings. Six clues (two per bird) changed source, with the same text.
+
+**DataZone:** these three profiles cited it only for the range (6 clues, 0 facts), so on dev nothing in the game's data cites it now. The journal's general line, "Range maps: IUCN Red List and BirdLife International.", stays: it's an acknowledgement, not a factsheet citation.
+
+**Different from the brief:** the three DataZone entries are still in `citations.json`. Deleting them in this PR would leave the three live maps with no credit between the deploy and your build. Players never see an unused entry. A follow-up issue, filed at the release, deletes them once H44 is closed.
+
+**E2E:** every bird was found in its seed. North America 78: 1525/1525. Africa 77: 1478/1481. Asia 72: 1525/1528. The six failures (five hint checks, one Field Guide paging check) are the test script's known gaps: the same checks failed on these two deals in the last mission, before this change. Next's dev badge was off during the seeds, because it covers a board cell and stops the bot.
+
+- Artifact: `/srv/critter-ai/agent-state/missions/cc-birds-iucn-credit/e2e-final/` (a `report.json` and screenshots per seed, and `journal/` with the captions).
+- Repeat it all: `$M/tools/final-verify.sh final` (`$M` is that mission folder; it overwrites the artifact). One seed: `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:africa E2E_SEED=77 $M/dev.sh npm run e2e:fresh`.
+
+**For you**
+- **H44**, after the release: three loads, then the content build, from WSL. Loads come first; a build in between refuses, which is harmless.
+- **Question:** should a bird traced from a DataZone screenshot in the future get the Red List credit too? The docs now treat these three as an exception, so a new one would be credited to BirdLife.
 
 **Code review, SHOULD-CONSIDER:**
 - `scripts/trace-range.ts`: a DataZone screenshot whose own name ends in `-redlist` (`datazone-<id>-x-redlist.png`; the name rule allows it) would have its trace overwritten by `credit`, or deleted by a new trace, of `datazone-<id>-x.png`. No screenshot is named so. Not changed; fix if wanted: `parseScreenshotName` refuses that ending.
