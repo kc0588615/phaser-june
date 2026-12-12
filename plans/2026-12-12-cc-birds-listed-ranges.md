@@ -108,7 +108,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -336,6 +336,27 @@ Kind, in the existing files:
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Checked myself: all three close screenshots and overlays opened; 21 of 30 control dots read at 16–20× zoom; fits redone; the Kori's country areas recomputed on the dev copy (read-only, `$M/dev.sh`): plan's numbers reproduce exactly (3,532,733 km², ZMB 6,354). Mask crops (hatch, Himalaya strip, Palawan, Zambia knob), fill pixels, legend swatches, the cited code lines and the three bird records read. Findings 1–7 are real. Route 1 holds; SG and GSW dots are right (6 of 10 each by eye, residuals ≤ 1.2 px).
+
+MUST-FIX:
+1. **Three of the Kori's ten "starting pixels" are misread by 3–4 px, and the plan's rule won't catch them.** Ring centres read at zoom: Conakry x ≈ 183.5 (plan 187.2), Maputo y ≈ 1141.4 (plan 1138.4), Mogadishu y ≈ 486.2 (plan 483.1). Cause: `proto-1/dots.ts` tries ring radii 2.5–4.5 px, but capital dots are ~6 px rings, so at r 2.5 it locks onto an inner white arc (8 of the 24 KB dots in `dots.json` have r 2.5 and a ~3 px offset; so the "22-dot fit" shares the bias and isn't an independent check). Their residuals (1.6, 2.0, 2.8 px) sit under the "re-read over 3 px" rule. With the three corrected: rms 1.50 → 0.79 px, max 2.77 → 1.24 px (0.055°); the trace moves ~1 px north; ZMB 6,354 → 7,142 km², total 3,526,129, no country crosses the line or appears. Fix: replace the three; drop the 3 px rule for "every point read by hand at ≥ 16× from the ring's outer edge (capital ring ~13 px, town ring ~7 px), its zoom tile kept in `built/`"; redo the KB evidence row from the hand-read points before any area is looked at. The auto dot-finder is not a hand read (Brief: "place it by hand … record every point").
+2. **Kori habitats leave out forest.** `docs/CONTENT_SOURCES.md:29`: marginal classes are included. The record's Appendix has `1.5 Forest – Subtropical/Tropical Dry` (non-breeding, marginal); the plan's row and the list draft omit it (the Southern Ground-hornbill, 87, carries its marginal `forest:tropical_dry`). Fix: add `forest`, `forest:tropical_dry`; re-run the dealer check with them (a "habitat forest" question would otherwise give a false "no").
+3. **"Accept at IoU ≥ 0.90" is a new refusal threshold; the Brief loosened them.** Brief: refuse only for wrong countries/continent, a realm the Red List fill doesn't reach, or an overlay off by more than 0.5°; "use them if at all possible". Fix: IoU, area ratio and the country diff are recorded for information; under 0.90 means stop and look at the overlay, not refuse. Refusal grounds are the Brief's three, word for word.
+
+MISSED:
+1. **The trace-vs-page rule names only `iucn_range_traced`** (`docs/CONTENT_SOURCES.md:26`, H29: a country the trace overlaps at all but the list doesn't name goes to `notPresent` as `uncertain`). The design's doc list doesn't extend it to `birdlife_range`. Decide `notPresent` from the real trace's any-overlap list, not the prototype's: Eswatini (`possibly-extinct`, 6 holders), Singapore (vagrant) and `SOM` are 0 km² today but sit beside the fill.
+2. **The swatch check as worded fails both JPEGs.** Rect 2008–2023 × 1177–1190: KB PNG is flat (43,134,37), but SG ranges (32,68,28)–(68,143,69) and GSW (34,115,25)–(70,141,72); SG's legend rows also sit 1 px lower. Means pass (45,128,41; 46,133,42). Specify the mean (or median) of the rect inset 2 px, and put a JPEG-noised, 1 px-shifted swatch in S9.
+3. **`km_per_px` gets a second meaning.** The Red List tracer's is ground km at the frame centre (`scripts/trace/georef.ts:577`, × cos lat); the plan's 2.43 / 4.92 / 3.88 are at the equator (SG ≈ 1.7 at 45° N). Use the existing definition at the map area's centre.
+
+SHOULD-CONSIDER:
+1. **Risk 3 (citation):** `BirdLife International (2026) Species factsheet: …` is built by rule (the `birdlife` form, `CONTENT_SOURCES.md:152`, with the screenshot's year), not read off the page; say so in the doc, and give H43 a first line asking Danby to compare the three factsheets' "Recommended citation" lines and URLs before `content -- build` (one-line fix if they differ; nothing waits on it).
+2. **Risk 4 (thresholds chosen on their own images):** the three wide screenshots have the same window layout: run the mode on them as a held-out check (areas within a few % of the close-ups, same countries over the line). Information only.
+3. **Bracket the range, not the map:** KB's fill runs to y 1341, its points to y 1241. Swap a far-west point (Conakry) for Cape Town; report how far the fill's box extends past the points' box.
+4. **`fitPoints` report:** print dx, dy per point in px as well as degrees, so a one-axis offset like item 1's shows.
+5. **Other open risks:** 1 (Zambia) fine after item 1, margin 2,142 km², direction set by the dots, not the area; 2 (Brunei), 5 (1.5–4 % under), 6 (`#range-map`), 7 (one window size), 8 (thin traits) accepted as written. No darker outline on the fill (edge pixels checked): the folder README is wrong there, the plan right.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -357,5 +378,6 @@ Kind, in the existing files:
 
 - 2026-12-12 07:17 UTC · **Baseline**: all checks exit 0 (340 unit, e2e 1424/1424, bot/deals/sets = Asia mission's final); 47-map re-trace: 41 GeoJSON byte-equal; dev = live (114 species, 36 traced ids). Helpers in `$M/tools`.
 - 2026-12-12 07:38 UTC · **Architecture**: written; route 1 holds for all three birds on Danby's closer screenshots (IoU 0.95–0.97 with the refused Red List fills), routes 2–4 and caption not built. Lead's checks: fit redone from the 10 points per bird (`$M/range-evidence/refit.py`: max 0.019°, 0.130°, 0.042°); overlays looked at (fill followed, hatching and pink out); Arunachal forest beside the woodpecker's Himalayan strip is basemap, not fill (pixels). No code changed.
+- 2026-12-12 07:51 UTC · **Fable review**: APPROVE_WITH_CHANGES, 3 MUST-FIX (3 Kori control pixels misread ~3 px; Kori marginal forest missing; IoU ≥ 0.90 must not refuse), for Revision. Lead's checks: the 3 dots at 20× confirm it (ring centres Conakry x ≈ 184.2, Maputo y ≈ 1141.5, Mogadishu y ≈ 486.0; Conakry 0.7 px off Fable's read, so re-read by hand); forest 1.5 marginal is in the record. No code changed.
 
 ## Summary
