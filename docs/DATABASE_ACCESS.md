@@ -49,7 +49,7 @@ server-session affinity matters.
 |---|---|---|
 | Live app (container) | critter_app → db:5432 (deploy/app.env) | No |
 | Dev server, e2e, npm run content/iucn | DATABASE_URL → port 6432 | No |
-| `npm run trace` (bird ranges: `legend` uses no database; `trace` and `measure` read only; `load --target phaser_june_dev\|phaser_june` writes `range_traced`, after asserting the database and role, `critter_dev` or `postgres`) | DATABASE_URL → port 6432 | No |
+| `npm run trace` (bird ranges: `legend` uses no database; `trace`, `screenshot` and `measure` read only; `load --target phaser_june_dev\|phaser_june` writes `range_traced`, after asserting the database and role, `critter_dev` or `postgres`) | DATABASE_URL → port 6432 | No |
 | Bird reference data (`ref`, dev copy only): `scripts/bird-ref.ts load` rebuilds its four tables, after refusing anything but `phaser_june_dev` as `critter_dev` ([Reference data](#reference-data-ref)) | dev-copy DATABASE_URL → port 6432 | No |
 | Human `psql`, PgBouncer-compatible SQL | `./scripts/db` → port 6432 | No |
 | Codex/other WSL agents | `127.0.0.1:55432` → raw PostgreSQL | Yes |

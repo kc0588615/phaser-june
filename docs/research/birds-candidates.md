@@ -81,7 +81,7 @@ Each set took its alternate as a fourth bird (owner, 2026-12-06). 7 of the 8 are
 | 90 | Cuckoo Roller | yes | MDG | none (COM traced, 1,421 km², under the line; Mayotte's FRA covered by its row) |
 | 91 | Shoebill | yes (after a tracer fix) | COD, RWA, SDS, TZA, UGA, ZMB | KEN 104,087 km², ETH 68,271 (vagrant row), BDI 9,690 → `notPresent` uncertain; CAF (drawn non-breeding) and SDN listed, not traced |
 | 92 | Pale Chanting-goshawk | yes | AGO, BWA, NAM, ZAF, ZWE | none |
-| — | Kori Bustard | **refused** (`georef: not placed`, inlierFraction 0.177) | left out | — |
+| — | Kori Bustard | **refused** (`georef: not placed`, inlierFraction 0.177) | left out, [added later](#the-three-refused-birds) | — |
 
 - **Kori Bustard:** its page draws borders paler than the tracer reads as border, so only coasts placed it, too few. Its ZMB anchor would likely have failed too (only `Possibly Extant` reaches Zambia). Unblocked by a per-map border-tint calibration and an approved substitute anchor.
 - **Shoebill:** the tracer first painted its non-breeding patch resident; fixed in `scripts/trace/classify.ts` (`docs/SHAPEFILE_BEST_PRACTICES.md`, Bird-specific notes), every earlier map re-traced identically.
@@ -144,7 +144,7 @@ Each set took its alternate as a fourth bird (owner, 2026-12-06). 6 of the 8 are
 | 113 | Sirkeer Malkoha | yes | IND, LKA, NPL, PAK | BTN 2,484 km² (label and relief specks) → `notPresent` `uncertain` |
 | 114 | Green Peafowl | yes (hatched Possibly Extinct not kept) | CHN, IDN, KHM, LAO, MMR, THA, VNM | BTN 231 km² (label), TWN 69 (a speck) → `notPresent` `uncertain`; its extinct BGD, IND, MYS rows not traced |
 | — | Indian Peafowl | **refused** (`unknown layout: frame left edge`) | left out | — |
-| — | Great Slaty Woodpecker | **refused** (`georef: not placed`, inlierFraction 0.353) | left out | — |
+| — | Great Slaty Woodpecker | **refused** (`georef: not placed`, inlierFraction 0.353) | left out, [added later](#the-three-refused-birds) | — |
 
 - **Indian Peafowl:** its introduced populations (Australia, Florida, Hawaii) make its page a world map, about 19.8 km per pixel, which the template refuses by design (`docs/SHAPEFILE_BEST_PRACTICES.md`, Bird-specific notes). AS1 ships three birds. Unblocked by real range polygons (BirdLife's spatial data, on request: the owner's call) or a world-page tracer mode with its own accuracy run.
 - **Great Slaty Woodpecker:** the Kori Bustard's case: its page's borders are paler than the tracer reads as border, on a frame mostly sea, so too few features placed it, though the fit looked right. AS2 ships three birds. Unblocked by a per-page border-tint calibration that re-traces every shipped map and compares, or by BirdLife's spatial data.
@@ -212,7 +212,7 @@ Each set took its alternate as a fourth bird (owner, 2026-12-06). 7 of the 8 are
 | 83 | Yellow-billed Magpie | yes | USA | none |
 | 84 | Yellow-naped Amazon | yes | CRI, GTM, HND, MEX, NIC, SLV | none |
 | 85 | Keel-billed Toucan | yes | BLZ, COL, CRI, GTM, HND, MEX, NIC, PAN, VEN | DOM (93 km² of relief specks) → `notPresent` uncertain |
-| — | Sage Grouse | **refused** (`georef: not placed`, aspect check) | left out | — |
+| — | Sage Grouse | **refused** (`georef: not placed`, aspect check) | left out, [added later](#the-three-refused-birds) | — |
 
 - **Sage Grouse:** its map's frame is inland, so the Pacific coasts fall off it and only the straight 49° N border is left to place it by; the fit slid ~160 px east and the aspect check refused it, as designed. Unblocked by IUCN polygons, or a tracer that scores reference points pushed off the frame.
 - **Decks dealt** (dealer check on the real profiles, continent round; every bird PASS). North America now holds 7 birds among its 20 animals, so each bird's set is mostly birds:
@@ -354,6 +354,26 @@ Each set took its alternate as a fourth bird (owner, 2026-12-06). All 8 are in t
 - **Size:** Oceania's band split rose from 0.500 to 0.604 (tiny 0 → 1, small 1 → 7, no `size` 1 → 2: the Malleefowl has no readable tier 1–3 mass, and its published adult weights, about 1.8–2.2 kg (an *Oryx* viability study, via Astra's code review), straddle the 2 kg small/medium edge, so `size` stays out; the native-hen's 1,292.5 g is from Gaspar et al. 2020's appendix, after Astra's code review). No Oceania bird deck deals the size question.
 - **False "no"s** (`docs/CONTENT_SOURCES.md#birds`, signs; shipped under H34 = a): 0 on Oceania. 11 listed on Anywhere only (`feeds_on_ground`, held not carried by the Malleefowl and lyrebird, on the Ocellated Turkey's, Gambel's Quail's and Yellow-billed Magpie's notes), 2.2% of Anywhere rounds; 12 universal in Asia (the hornbill shown not fitting the turtles' `toothless` and `eggs_on_land`), 6.7% of Asia's rounds. The native-hen and the lyrebird dropped `feeds_on_ground`, since their own notes showed other ground birds as not fitting.
 
+## The three refused birds
+
+Outcome (mission `cc-birds-listed-ranges`, 2026-12-12). The Red List tracer refused these three birds' maps. The owner took screenshots of their BirdLife DataZone maps, and all three ranges were traced from those (`docs/SHAPEFILE_BEST_PRACTICES.md#from-a-datazone-screenshot`), credited `birdlife_range`. Every anchor holds, and `notPresent` is empty for all three: each country a trace overlaps is listed as native, extant and resident.
+
+| Id | Bird | Range, km² (parts) | Countries | Trace vs page |
+|---|---|---|---|---|
+| 115 | Sage Grouse | 773,884 (11) | CAN, USA | none |
+| 116 | Kori Bustard | 3,525,826 (5) | AGO, BWA, ETH, KEN, MOZ, NAM, SDS, SOL, TZA, ZAF, ZMB, ZWE | UGA listed, traced 3,004 km², under the line |
+| 117 | Great Slaty Woodpecker | 2,539,951 (17) | BGD, BRN, CHN, IDN, IND, KHM, LAO, MMR, MYS, NPL, THA, VNM | PHL (4,325 km²) and BTN (1,602) listed, traced under the line; west Java and Natuna filled on both BirdLife maps, not named in the range text |
+
+- **Near the line (5,000 km²):** the Kori's anchor ZMB (7,184 km²) and the woodpecker's BRN (5,217).
+- **Left out of the profiles:** `size` for the Sage Grouse (its sexes fall in different bands), `size`, `lifespan` and `trees` for the woodpecker (not stated), `social` for the Kori (ADW has it alone, in small groups and in flocks).
+- **Older animals:** no country changed (`ranges` rewrote only the 3 new profiles), every older animal is still in a set, and South America's and Oceania's sets and balance are unchanged.
+- **Decks dealt** (dealer check on the real profiles, continent round; every bird PASS). All-bird sets: Africa 6 of 26, North America 6 of 15, Asia 6 of 22, Anywhere 32 of 83.
+  - Sage Grouse: turkey, curassow, quail, magpie, Sage Grouse; deck habitat shrubland, region usa-canada, young many, young one; no note (Anywhere: `territorial`);
+  - Kori Bustard: crane, ground-hornbill, woodpecker, goshawk, Kori Bustard; deck diet mixed, system fresh water, habitat desert, region central-africa; notes `feather_crest`, `loud_calls`;
+  - Great Slaty Woodpecker: Great Hornbill, trogon, malkoha, Green Peafowl, Great Slaty Woodpecker; deck habitat savanna, habitat shrubland, region southeast-asia, young few; note `often_in_trees`.
+- **Look-alikes:** on Anywhere the Kori meets the Great Indian Bustard, and region (and, in one of their two sets, forest) parts them.
+- **False "no"s** (`docs/CONTENT_SOURCES.md#birds`, signs; shipped under H34): listed ones in 12.4% of North America's rounds, 8.0% of Asia's, 6.3% of Africa's and 2.7% of Anywhere's, none on a new bird's own mystery.
+
 ## Size-band finding
 
 Bands: tiny < 100 g, small ≤ 2 kg, medium ≤ 30 kg, large ≤ 300 kg, huge above (`profiles.ts`). Most birds are tiny or small, so the bands split birds about half as often as they split the 78. "Split" below is 1 − Σp², the chance two random animals differ in band; "with 30 g / 500 g edges" adds those two cuts inside tiny and small, for comparison only.
@@ -373,24 +393,24 @@ Bands: tiny < 100 g, small ≤ 2 kg, medium ≤ 30 kg, large ≤ 300 kg, huge ab
 
 ## Next
 
-The list is done (mission `cc-birds-asia`, 2026-12-09, the last of the five bird missions): **36 of the 40 birds are in the game**, ids 79–114, each with a traced range. Each set took its alternate as a fourth bird (owner, 2026-12-06).
+The list is done (the five bird missions, the last `cc-birds-asia`, 2026-12-09, then `cc-birds-listed-ranges`, 2026-12-12): **39 of the 40 birds are in the game**, ids 79–117, each with a traced range. Each set took its alternate as a fourth bird (owner, 2026-12-06).
 
 | Continent | In the game (ids) | Left out |
 |---|---|---|
-| North America | 7: California Condor 79, Ocellated Turkey 80, Great Curassow 81, Gambel's Quail 82, Yellow-billed Magpie 83, Yellow-naped Amazon 84, Keel-billed Toucan 85 | Sage Grouse |
-| Africa | 7: Grey Crowned Crane 86, Southern Ground-hornbill 87, Ground Woodpecker 88, Southern Yellow-billed Hornbill 89, Cuckoo Roller 90, Shoebill 91, Pale Chanting-goshawk 92 | Kori Bustard |
+| North America | 8: California Condor 79, Ocellated Turkey 80, Great Curassow 81, Gambel's Quail 82, Yellow-billed Magpie 83, Yellow-naped Amazon 84, Keel-billed Toucan 85, Sage Grouse 115 | none |
+| Africa | 8: Grey Crowned Crane 86, Southern Ground-hornbill 87, Ground Woodpecker 88, Southern Yellow-billed Hornbill 89, Cuckoo Roller 90, Shoebill 91, Pale Chanting-goshawk 92, Kori Bustard 116 | none |
 | Oceania | 8: Papuan Hornbill 93, Pesquet's Parrot 94, Raggiana Bird-of-paradise 95, Malleefowl 96, Tasmanian Native-hen 97, Superb Lyrebird 98, Palm Cockatoo 99, Plains-wanderer 100 | none |
 | South America | 8: Hyacinth Macaw 101, Andean Cock-of-the-rock 102, Grey-breasted Mountain-toucan 103, Northern Screamer 104, Giant Coot 105, Salvin's Curassow 106, Long-wattled Umbrellabird 107, Andean Guan 108 | none |
-| Asia | 6: Great Hornbill 109, Great Indian Bustard 110, Red-headed Trogon 111, Blue-bearded Bee-eater 112, Sirkeer Malkoha 113, Green Peafowl 114 | Indian Peafowl, Great Slaty Woodpecker |
+| Asia | 7: Great Hornbill 109, Great Indian Bustard 110, Red-headed Trogon 111, Blue-bearded Bee-eater 112, Sirkeer Malkoha 113, Green Peafowl 114, Great Slaty Woodpecker 117 | Indian Peafowl |
 
-Every bird left out was left out because the tracer refused its map; a refusal stands, and none was hand-edited. What would unblock each:
-- **Sage Grouse** (`georef: not placed`, aspect check: an inland frame whose Pacific coasts fall off it): IUCN or BirdLife polygons, or a tracer that scores reference points pushed off the frame.
-- **Kori Bustard** (`georef: not placed`, inlierFraction 0.177: borders paler than `isBorder` accepts): a per-page border-tint calibration that re-traces every shipped map and compares, plus an approved substitute anchor (only `Possibly Extant` reaches its ZMB anchor).
-- **Great Slaty Woodpecker** (`georef: not placed`, inlierFraction 0.353: the Kori case, on a sea-heavy frame): the same calibration, or polygons.
-- **Indian Peafowl** (`unknown layout: frame left edge`: a world map, about 19.8 km per pixel, drawn for its introduced populations): polygons, or a world-page tracer mode with its own accuracy run.
+The **Indian Peafowl** is left out because the tracer refused its Red List map (`unknown layout: frame left edge`: a world map, about 19.8 km per pixel, drawn for its introduced populations). The likeliest way in is the one that worked for the other three: a DataZone screenshot close on its native range. First check that the map's introduced class doesn't read as Resident. Else BirdLife's polygons, on request under its data terms (the owner's call), or a world-page tracer mode with its own accuracy run.
 
-Polygons would come from BirdLife's spatial data, on request under its data terms (the owner's call). Open questions the bird missions left for the owner:
-- **The dealer:** birds fill sets of their own. All-bird sets per continent: South America 7 of 18, Oceania 6 of 11, Asia 6 of 22, Africa 4 of 24, North America 3 of 12; on Anywhere 29 of 80. Where birds mix, it is with amphibians and reptiles; a mammal shares a bird's set only in a set another class seeded (Africa's Addax, South America's Giant Armadillo), and no mammal-seeded set takes a bird.
+Two faults in the Red List tracer stay unfixed, since no bird now needs them. A mission that fixes either re-traces every placed map and compares, with the accuracy thresholds unchanged:
+- **Pale borders** (the Kori Bustard's and the woodpecker's pages): `isBorder` (`scripts/trace/georef.ts:156`) wants a stronger mauve than those pages draw, so only coasts place them. Fix: read each page's own border tint.
+- **Ranking** (the Sage Grouse's page): placements are ranked by mean distance alone (`scripts/trace/georef.ts:636`), so a slid one beat the true one, which passes the aspect, inlier and rms checks. Fix: rank by support too. This corrects the outcome above, which blamed the inland frame.
+
+Open questions the bird missions left for the owner:
+- **The dealer:** birds fill sets of their own. All-bird sets per continent: South America 7 of 18, Oceania 6 of 11, Asia 6 of 22, Africa 6 of 26, North America 6 of 15; on Anywhere 32 of 83. Where birds mix, it is with amphibians and reptiles; a mammal shares a bird's set only in a set another class seeded (Africa's Addax, South America's Giant Armadillo), and no mammal-seeded set takes a bird.
 - **Flightless swimmers** (the Giant Coot holds `swimmer`, not carried) and **migrants** (the game has no seasonal range; every list bird is resident).
 - **A class rule for birds** (`docs/CONTENT_SOURCES.md#birds`, class-wide signs): every bird holds `toothless`, `eggs_on_land`, `stands_on_hind_legs`, `walks_upright` and `wings`, which would end the universal false "no"s.
 - **BirdLife's data terms** (clause 7) ask for a copy of products published using its data.

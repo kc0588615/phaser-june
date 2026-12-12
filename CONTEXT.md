@@ -141,7 +141,7 @@ The player's record of the animals they've found or named, kept on the device on
 _Avoid_: collection, log, album
 
 **Traced range**:
-An animal's range traced from the picture of its map on its Red List page, for animals IUCN publishes no range polygons for (birds). Players see it credited as "Range traced from the IUCN Red List map" with the map's own citation, under the Field Journal's range map; otherwise it plays like any range.
+An animal's range traced from a picture of its map, for animals IUCN publishes no range polygons for (birds): the map on its Red List page, or BirdLife's DataZone map where that one can't be traced. Players see it credited as "Range traced from the IUCN Red List map" or "Range traced from the BirdLife DataZone map", with the map's own citation, under the Field Journal's range map; otherwise it plays like any range.
 _Avoid_: drawn range, estimated range
 
 **Source**:

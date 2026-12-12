@@ -16,8 +16,8 @@ How to tell an item's source: every trait, clue and fact in a profile (`db/conte
 | Items sourced `adw` (Animal Diversity Web, CC BY-NC-SA 3.0, which allows a later version: https://creativecommons.org/licenses/by-nc-sa/3.0/) | CC BY-NC-SA 4.0 |
 | Items sourced `wikipedia` | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/, as share-alike requires. Not NC-SA: the two licences don't mix. |
 | Items sourced `amphibiaweb` | The terms of CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) apply. Offered under CC BY-NC-SA 4.0, which keeps those terms. |
-| IUCN-derived: each profile's `taxonomy`, `redList`, `systems`, `habitats`, `elevation` and `range`, and items sourced `iucn`, `iucn_range` or `iucn_range_traced` | No Creative Commons licence. Offered only under the IUCN Red List Terms of Use (below), which forbid reposting or redistribution. |
-| Items sourced `birdlife` | No Creative Commons licence. Used by BirdLife International's permission to the owner (email, 2026-12-06), under BirdLife's Data Terms of Use (below). |
+| IUCN-derived: each profile's `taxonomy`, `redList`, `systems`, `habitats`, `elevation` and `range` (unless the next row covers it), and items sourced `iucn`, `iucn_range` or `iucn_range_traced` | No Creative Commons licence. Offered only under the IUCN Red List Terms of Use (below), which forbid reposting or redistribution. |
+| Items sourced `birdlife` or `birdlife_range`, and the `range` of a profile that credits `birdlife_range` | No Creative Commons licence. Used by BirdLife International's permission to the owner (email, 2026-12-06), under BirdLife's Data Terms of Use (below). |
 | Each profile's `photo` | The licence its `photo.license` records, credited to `photo.credit`, page `photo.page`. |
 
 A `citations.json` entry's `license`, where it has one, records the licence its page states ([`docs/CONTENT_SOURCES.md#citations`](docs/CONTENT_SOURCES.md#citations)).
@@ -30,7 +30,7 @@ Section 4: "You may not repost, or redistribute to any third party, IUCN Red Lis
 
 ### BirdLife International Data Terms of Use
 
-https://datazone.birdlife.org/terms-and-conditions#data-terms-of-use (read 2026-12-06). BirdLife gave the owner permission by email (2026-12-06) to use its data in the game; these terms still apply. Clause 6: "You will provide a full and appropriate acknowledgement and citation (which includes reference to the version of the Data used) in any materials or publications derived in part or in whole from the Data", so every `birdlife` item shows its factsheet's full citation, with its version year. Clause 7: "You are required to send, free of charge, an electronic or paper copy of all products published using the Data to BirdLife International". Clause 9: "Use or reproduction of the Data or Derived Products … for commercial purposes is prohibited". Clause 11: "You will not publish, repost, sub-license, resell, redistribute or communicate to any third party or the public the Data in their original format, either whole or in part, alone or combined with other data".
+https://datazone.birdlife.org/terms-and-conditions#data-terms-of-use (read 2026-12-06). BirdLife gave the owner permission by email (2026-12-06) to use its data in the game; these terms still apply. Clause 6: "You will provide a full and appropriate acknowledgement and citation (which includes reference to the version of the Data used) in any materials or publications derived in part or in whole from the Data", so every `birdlife` item, and every range traced from a DataZone map, shows its factsheet's full citation, with its version year. Clause 7: "You are required to send, free of charge, an electronic or paper copy of all products published using the Data to BirdLife International". Clause 9: "Use or reproduction of the Data or Derived Products … for commercial purposes is prohibited". Clause 11: "You will not publish, repost, sub-license, resell, redistribute or communicate to any third party or the public the Data in their original format, either whole or in part, alone or combined with other data".
 
 ## Map data
 
@@ -40,6 +40,7 @@ The game's realm and country clues and its maps also use these tables in the dat
   One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org
 - **Natural Earth** (countries, basemaps), public domain, https://www.naturalearthdata.com/about/terms-of-use/: its data "are in the public domain" (as read 2026-11-10).
 - **IUCN range maps** (each animal's range), under the IUCN Red List Terms of Use above. Where IUCN offers no spatial data, the range is traced from the species' Red List distribution map (`iucn_range_traced`) and credited with that map's own citation; the same terms apply.
+- **BirdLife DataZone range maps** (`birdlife_range`: a bird whose Red List map can't be traced), by BirdLife's permission and under its Data Terms of Use above. The range is traced from a screenshot of the species' DataZone map and credited with its factsheet's citation. The screenshots and the traced polygons are never published.
 
 ## Money
 
