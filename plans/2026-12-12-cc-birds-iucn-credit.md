@@ -601,6 +601,14 @@ One line per finished item in `$M/release-state.txt` (`<UTC> <item> <detail>`); 
 
 ## Code review (Astra)
 
+VERDICT: APPROVE
+
+MUST-FIX: none
+
+SHOULD-CONSIDER:
+1. `scripts/trace-range.ts:246–247,333–334` — Reserve the `-redlist` suffix for generated copies. Valid screenshot names ending in that suffix can otherwise have their original traces deleted or overwritten.
+2. Complete the planned final E2E verification for seeds 78, 77 and 72 before release. All 26 focused tests passed. All three generated files match their originals except for credit.
+3. Verify branch freshness before opening the PR. The read-only filesystem blocked `git fetch`. Reviewed `116eb7a8` against local `origin/main` `bb3e4e35`.
 
 ## Release
 
@@ -628,5 +636,11 @@ One line per finished item in `$M/release-state.txt` (`<UTC> <item> <detail>`); 
 - 2026-12-12 22:13 UTC · S2: 115–117 credit `iucn_range_traced`, +3 citation entries (cite = sidecar, checked by script), 3 DataZone entries kept; every §4 doc row, `trace-range.ts` refs now `:87`, `:345`, `:368`, `:393`; H44 reserved in the handoff file (comment line only). Preview = Baseline (0 PROBLEM, 0 cite warn), numstat 12/0 and 1/1 ×3, no `src` diff; typecheck, lint, `npm test` exit 0 (371 pass, 0 fail, 1 todo). No DB touched; `ranges` and `build` refuse on this branch until S4, by design.
 - 2026-12-12 22:20 UTC · S3: `$M/tools/` has the snapshot and restore pair, `state-diff.sh`, `state-check.sh`, `seed-check.sh`, `final-verify.sh`; `journal-shot.mjs` counts `datazone` in the pool; H44, issue and PR drafts in `$M`. Proofs in `s3-tools.txt`: restore refuses without a snapshot, a changed md5 digit is caught, the seed rule passes last mission's 3 good runs and fails its 2 badge-stuck ones, live still shows the 3 old captions (`pool: 21 datazone`). `final-verify.sh s3`: typecheck, lint, test (371 pass, 0 fail, 1 todo), preview, relabel, site-build, build all exit 0. The snapshot, the restore itself and the dev jobs first run in S4. No DB touched.
 - 2026-12-12 22:25 UTC · S4: **dev holds this branch's three credits since 22:21 UTC; `$M/tools/restore.sh` undoes it** (snapshot taken and restore rehearsed 22:20 UTC, hash and state = Baseline after it). Gate and CI guard empty. 3 loads `replaced 1 row(s) with 1`, same km² and points; `ranges` = Baseline; `build` 20/117/5398/748, 0 citation warnings; both views refreshed; `check` pool line unchanged, 0 errors, 0 warnings. Only `species_deduction_clues` and `range_traced` md5s moved; `state-check.sh` silent: geometry, km², views and the other 36 rows equal, only `legend` and `citation` differ, 0 clues cite DataZone. Browser: the three Red List captions, `pool: 0 datazone`, maps as in Baseline (`journal-s4/`). Item 5 as one script, `$M/tools/dev-load.sh`. Typecheck, lint exit 0. Live not touched.
+- 2026-12-12 22:28 UTC · Astra code review (116eb7a8 vs origin/main bb3e4e35): APPROVE, 0 MUST-FIX, so no step added. 3 SHOULD-CONSIDER: 1 real but narrow, in the Summary; 2 is the final Verification, next; 3 checked: fetched, branch 0 behind. Brief asks for no Gemini code review. Plan file only, no DB.
 
 ## Summary
+
+*(The rest is written after the final Verification.)*
+
+**Code review, SHOULD-CONSIDER:**
+- `scripts/trace-range.ts`: a DataZone screenshot whose own name ends in `-redlist` (`datazone-<id>-x-redlist.png`; the name rule allows it) would have its trace overwritten by `credit`, or deleted by a new trace, of `datazone-<id>-x.png`. No screenshot is named so. Not changed; fix if wanted: `parseScreenshotName` refuses that ending.
