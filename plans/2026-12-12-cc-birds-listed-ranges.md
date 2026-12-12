@@ -109,7 +109,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -359,6 +359,19 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. Geographic overlap cannot establish assessment identity. Require the provenance evidence specified in `docs/CONTENT_SOURCES.md:200` before crediting a DataZone range. A manually supplied assessment ID cannot independently verify it.
+2. Reject mixed BirdLife and Red List features before `trace -- load` replaces existing rows. The proposed build-time check runs after the database transaction commits.
+3. Remove IoU ≥ 0.90 as a refusal gate. It contradicts the owner's explicit screenshot acceptance rules.
+
+SHOULD-CONSIDER:
+1. Reject unknown legends instead of defaulting them to Red List provenance.
+2. Apply the existing any-overlap `notPresent` rule explicitly to BirdLife traces.
+3. Derive release counts and load lists from shipped profiles, accounting for excluded birds.
+4. Preserve the existing ground-distance definition of `km_per_px`.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -379,5 +392,6 @@ SHOULD-CONSIDER:
 - 2026-12-12 07:17 UTC · **Baseline**: all checks exit 0 (340 unit, e2e 1424/1424, bot/deals/sets = Asia mission's final); 47-map re-trace: 41 GeoJSON byte-equal; dev = live (114 species, 36 traced ids). Helpers in `$M/tools`.
 - 2026-12-12 07:38 UTC · **Architecture**: written; route 1 holds for all three birds on Danby's closer screenshots (IoU 0.95–0.97 with the refused Red List fills), routes 2–4 and caption not built. Lead's checks: fit redone from the 10 points per bird (`$M/range-evidence/refit.py`: max 0.019°, 0.130°, 0.042°); overlays looked at (fill followed, hatching and pink out); Arunachal forest beside the woodpecker's Himalayan strip is basemap, not fill (pixels). No code changed.
 - 2026-12-12 07:51 UTC · **Fable review**: APPROVE_WITH_CHANGES, 3 MUST-FIX (3 Kori control pixels misread ~3 px; Kori marginal forest missing; IoU ≥ 0.90 must not refuse), for Revision. Lead's checks: the 3 dots at 20× confirm it (ring centres Conakry x ≈ 184.2, Maputo y ≈ 1141.5, Mogadishu y ≈ 486.0; Conakry 0.7 px off Fable's read, so re-read by hand); forest 1.5 marginal is in the record. No code changed.
+- 2026-12-12 07:53 UTC · **Astra review**: APPROVE_WITH_CHANGES, 3 MUST-FIX, for Revision. Lead's checks, against code and docs: (1) `CONTENT_SOURCES.md:200` does ask more than a matching map: printed assessment id, or latest history row + capture date + no later assessment at Crossref/DataCite; the design leans on overlap alone. Settle it with that evidence, not by refusing Danby's screenshots. (2) real: `load` commits DELETE + INSERT in its own transaction (`trace-range.ts:263-279`), the one-credit check only runs in `content`; refuse mixed kinds in `parseTraceFile`. (3) = Fable's MUST-FIX 3. No code changed.
 
 ## Summary
