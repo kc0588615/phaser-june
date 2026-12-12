@@ -731,6 +731,32 @@ All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a
 
 ## Release
 
+`M=/srv/critter-ai/agent-state/missions/cc-birds-listed-ranges`; every sub-step's line: `$M/release-state.txt`.
+
+- **Before the merge:** no rebase needed (base = `origin/main` 67b19c1f). `final-verify.sh rel`: every job exit 0; bot, sets, dealer, seeds = the final run (deals differ in a timing line). Game E2E 1424/1424, site 444/444.
+- **Merge and deploy:** PR #102 (https://github.com/kc0588615/phaser-june/pull/102), CI run 48993855085: `check` pass, `e2e` pass. Merge commit `bb3e4e3532a88a35ff0ceb993d4c7b5f77d61c08`; its push CI 48995351225 success. Deploy's last line: `deploy critter-connect: live at https://critterconnect.org` (`$M/postmerge-deploy.txt`).
+- **Live smoke** (`$M/postmerge-smoke.txt`): `version.txt` = the merge; critterconnect.org, play., `/explore/`, `/api/places/`, `/api/clue-game/pool/` all 200; the site says 117 animals, 39 birds; the live pool still has 114; the Great Hornbill's journal card keeps its Red List credit, and the new general line shows (`$M/journal-live/`).
+- **Dev build from the merge, in place:** `snapshot ok … (species 114)`; restore dry run `restore verified`; 3/3 loads `replaced 1 row(s) with 1`; both refreshes; `Pool: 117 playable of 117 species, 5398 clues (3988 deductive), 748 facts.` `0 errors, 0 warnings.`
+- **Globe** (`$M/postmerge-globe.txt`, `-globe-points.txt`): keys = `globe-expect.txt`; each point inside the Red List fill, 120, 514 and 288 km from its edge. Dealer check = `dealer-check-final.txt`.
+- **E3, seed 7:** strict, exit 0, **1502/1502**: Hairy Frog, Pale Chanting-goshawk (escaped), Addax, Okapi, as predicted → `$M/e2e-postmerge/seed7/`.
+- **E4, each bird dealt and found, every check of its round passed** (sources resolve, no console error). No run was fully green; every failure is a test-script gap, below.
+
+| Seed | Bird | Checks | Failed |
+|---|---|---|---|
+| North America 78 | Sage Grouse, round 3 | 1524/1525 | invariant (e) |
+| Africa 77 (badge off) | Kori Bustard, round 3 | 1478/1481 | invariant (e), compare hint, sign paging (coverage: this deck never moves a whole group) |
+| Asia 72 (badge off) | Great Slaty Woodpecker, round 4 | 1525/1528 | invariant (e), compare hint, scout hint |
+
+- **J2** (`$M/journal-postmerge/`): three maps in the right places, each with its exact DataZone credit; looked at.
+- **Handoff:** H43 (three loads and the content build on live).
+
+**Test-script gaps met** (all from PR #101's e2e changes or older; Danby's standing answer: carry on):
+- **Next's dev badge covers a board cell.** At 390 × 844 it spans 20–56 × 788–824 px, over cell [0,6]'s centre (36, 790), on every place, seed 7's included (`$M/tools/badge-probe.mjs`). The bot sticks when it picks a swipe from there: first runs of Africa 77 (round 4) and Asia 72 (round 1), reports in `*-try1/`. Re-run with a temporary `devIndicators: false`, reverted, never committed. Production has no badge.
+- **`ux2 hints` limits are too tight.** The right hints do show, just late, because queued fact lines go first: compare at 20.1 and 20.5 s (limit 20), scout at 30.2 s (limit 30). It's round 1, with no new bird in the deck. Invariant (e) (16 s) also fails on South America 2, a place this mission doesn't change.
+- **South America controls** (`control-*`): `ACOTR` (Andean Cock-of-the-rock) doesn't fit at 320 px; seed 1 ends on a script `TypeError` in round 1.
+
+Result: done
+
 ## Decisions
 
 - **S1, speck filters left out.** The design's "drop parts < 12 px, fill holes < 12 px" never does anything: what survives open 2 holds a 13 px disc, and no hole under 13 px turned up in 6,000 random masks or on the six screenshots (`$M/s1-real.txt`: same masks with and without). Dead code, so not built; failure S7's check stays.
@@ -845,12 +871,13 @@ All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a
 - 2026-12-12 14:21 UTC · **S18**: the cleanup opens with a 21 px disc (`OPEN_R` 2.5), so stripes up to 4 px across go at every slant; `discOffsets` takes a non-integer radius. S4b written first and red (`$M/s18-tests-red.txt`), then green; S5–S8 unchanged, S9's 85° case corrected (Decisions). `npm test` 366 pass + 1 todo, typecheck, lint exit 0. 47 maps `same=129 diff=0`. Close-ups in `$RE/s18/`, overlays looked at, hatching out, Palawan and the Himalayan strip in: SG 773,390 km² (was 773,884), KB 3,524,912 (3,525,826), GSW 2,534,038 (2,539,951); pixels −0.06, −0.03, −0.23 %, parts the same. `$RE/s18/rl-compare.txt`: same countries over the line as before; ZMB 7,052 km², BRN 5,203, PHL 3,302 (under, was 4,325); IoU 0.953, 0.976, 0.947. `built/` still holds the old files (S19), so `datazone`'s check differs until then. No database write. Next: S19.
 - 2026-12-12 14:32 UTC · **S19**: the three ranges re-made with S18's tool and loaded on dev, each `replaced 1 row(s) with 1` (CI idle; screenshots' sha256 unchanged): SG 773,390 km², KB 3,524,912, GSW 2,534,038. Fresh traces = `built/` (`same=9 diff=0`, `$M/datazone-compare-s19.txt`). Countries over the line, realms, globe keys and points as before; `content -- ranges` rewrites nothing. Old files and outputs in `$RE/pre-s18/`; spots that lost most looked at side by side (`$RE/s19-look/sheet.jpg`). Held-out check again with the new disc: wide vs close-up −2.1, +0.1, −8.7 % (`$M/s3-held-out.md`), same countries as at S3. Numbers moved in the 2 docs, the bird files, `globe-expect.txt`, `h43-draft.md`, `pr-body.md`. Dev 114 species, 39 traced ids. Preview 0 `PROBLEM` / `cite warn`; `npm test` 366 pass + 1 todo, typecheck, lint exit 0. Next: the Final unit (`final-verify.sh final`, Summary).
 - 2026-12-12 15:11 UTC · **Final Verification**: `final-verify.sh final` on `ee6af50f`, every job exit 0. Game E2E **1424/1424**, seed 7, the expected four mysteries (`$M/e2e-final/`, two shots looked at); website 444/444; `npm test` 366 pass + 1 todo; re-trace `same=129 diff=0`, DataZone `same=9 diff=0`; bot, sets, dealer, seeds, bands = S16's. `origin/main` still `67b19c1f`. Summary written, `pr-body.md`'s Verification and Code review filled. No code or content changed; no database write. Next: Release.
+- 2026-12-12 18:22 UTC · **Release**: PR #102 merged (`bb3e4e35`), deployed, live smoke green. Dev built from it: 117 playable, 0 errors, 0 warnings; seed 7 1502/1502; each new bird dealt and found on its continent (failures there are test-script gaps, see Release). H43 filed.
 
 ## Summary
 
 `M=/srv/critter-ai/agent-state/missions/cc-birds-listed-ranges`
 
-**Ready to release: 3 birds, all by route 1** (Danby's closer DataZone screenshots), ids 115–117. None left out; routes 2–4 and the caption weren't needed, so not built. No older profile changed; no schema change. **Live keeps 114 animals until Danby runs the live steps** (H43, filed after the post-merge dev build; draft `$M/h43-draft.md`).
+**Released 2026-12-12: 3 birds, all by route 1** (Danby's closer DataZone screenshots), ids 115–117; PR #102, merge `bb3e4e35`, deployed, live smoke passed (Release). None left out; routes 2–4 and the caption weren't needed, so not built. No older profile changed; no schema change. **Live keeps 114 animals until Danby runs the live steps** (H43, filed).
 
 **Per bird** (sources and quotes: `$M/birds/<sis>-*.md`; control points: Decisions S6, S8, S10)
 
@@ -878,7 +905,7 @@ All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a
 **Final Verification** (on `ee6af50f`; `$M/final-status.txt`, every job exit 0, git clean before and after)
 - typecheck, lint, `npm test` (366 pass, 0 fail, 1 todo), `next build`, website build and e2e (444/444). Preview: 0 `PROBLEM`, 0 `cite warn`. `ranges` rewrites nothing.
 - **Game E2E 1424/1424**, seed 7: Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi. Artifact **`$M/e2e-final/`**. Reproduce: `git checkout ee6af50f && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $M/dev.sh npm run e2e:fresh`.
-- **Not covered yet:** no E2E has dealt the new birds, since dev holds `main`'s content until the merge. Release plays a seed per continent (E3, E4).
+- **The new birds' own rounds** were played after the merge, on dev with the merge's content: each dealt and found. Those three runs weren't fully green; the failures are test-script gaps (Release).
 - Bot, sets, dealer, seeds and size bands = S16's files byte for byte; deals too, but for a timing line. Dealer 3 PASS of 3; every older animal still in a set; 92/92 and 83/83 decks tell all 5 apart.
 - Diff (`$M/final-diffstat.txt`): 28 files, Scope's and this plan; no image or GeoJSON.
 
@@ -894,7 +921,7 @@ All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a
 **Reviews:** Fable, Astra and Gemini on the architecture: all APPROVE_WITH_CHANGES, 8 MUST-FIX resolved. Content review: 8 mismatches, all fixed (`$M/content-review.md`). Astra's code review: APPROVE_WITH_CHANGES, both MUST-FIX fixed (S17–S19); its four SHOULD-CONSIDER aren't built (below).
 
 **For the owner**
-- **Live steps are needed** (H43, after the release). Deploy comes before the build, or the maps would show no BirdLife credit.
+- **Live steps are needed** (H43). Deploy comes before the build, or the maps would show no BirdLife credit.
 - **Factsheet pages unconfirmed:** they answer this server 429, so their address and citation wording need your browser (H43's first step).
 - **`Terms.tsx`** names only the Red List and Natural Earth for maps; BirdLife belongs there too. Out of Scope here; H43 asks.
 - **BirdLife's clause 7** asks for a free copy of products using its data: your call.
@@ -904,9 +931,11 @@ All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a
 - The woodpecker's initials (GSW) aren't measured at 320 px.
 
 **For a later mission**
+- **Fix the e2e script first:** turn Next's dev badge off in `e2e:fresh` (it covers a board cell and can stick the bot), and give the `ux2 hints` waits more room. Until then seeds other than 7 often fail for no game reason.
+- At 320 px the Andean Cock-of-the-rock's initials (ACOTR) don't fit (older than this mission).
 - 39 of the 40 listed birds are done; the **Indian Peafowl** is left. Likeliest way in: a DataZone screenshot close on its native range, after checking its introduced class doesn't read as Resident.
 - Take DataZone screenshots close up: the woodpecker's world view lost 8.7 % of its area and Brunei.
 - The Red List tracer's two faults (paler borders, inland frames on aspect) are still open, described in `docs/research/birds-candidates.md`.
-- Seed 7's Africa deal becomes `7 92 50 29` once the content is built.
+- Seed 7's Africa deal is now `7 92 50 29` on dev, so in CI too; on live after H43.
 
 **Cost** (`mission usage`, before this session): 27 sessions, 456 minutes; list price Opus $69.22, Fable $23.72, Haiku $0.04 (≈ $93).
