@@ -83,7 +83,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -328,6 +328,16 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE
+
+MUST-FIX: none (no additional blocking issues beyond the pre-merge dev snapshot/restore item already raised by Fable and Astra)
+
+SHOULD-CONSIDER:
+1. Clear `<base>-redlist.geojson` in `writeTrace`'s pre-run cleanup ([trace-range.ts:237-239](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/scripts/trace-range.ts#L237-L239)). Because `credit` writes `<base>-redlist.geojson` alongside `<base>.geojson` in `built/`, a future re-run or refused retry of `trace -- screenshot` would remove `<base>.geojson` while silently leaving a stale, loadable `-redlist.geojson` behind.
+2. In `creditRedList`, refuse a matched 1/1/1 sidecar legend row with `hatched: true` and a `citation` containing `Accessed` (plus safe `Object.hasOwn(VOCABULARY, ...)` lookup). `credit` bypasses `checkLegend` ([legend.ts:192-193](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/scripts/trace/legend.ts#L192-L193)), and `parseSidecar` ([legend.ts:65](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/scripts/trace/legend.ts#L65)) omits the `Accessed` guard that `parseScreenshotSidecar` ([datazone.ts:85](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/scripts/trace/datazone.ts#L85)) and `renderCitation` ([citations.ts:76](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/src/clueGame/citations.ts#L76)) enforce.
+3. Update the `range_polygons` row count in [DATABASE_SCHEMA.md:28](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/docs/DATABASE_SCHEMA.md#L28) (`243 on live, 246 on dev, 2026-12-12`) alongside the other stale live/dev counts.
+4. In the Follow-up PR (keeping `src/` untouched here), extend `validatePool` ([validatePool.ts:47-56](file:///srv/critter-ai/worktrees/cc-birds-iucn-credit/src/clueGame/validatePool.ts#L47-L56)) to require a rendered `pool.citations[url]` entry for traced-range clues so `content -- check` automatically catches Finding 3 (missing range captions after a mis-ordered deploy/build).
+
 ## Revision notes
 
 ## Steps
@@ -350,5 +360,6 @@ SHOULD-CONSIDER:
 - 2026-12-12 21:31 UTC · Architecture: `creditRedList` relabel mode, dates 12-06/12-07/12-07, doc inventory, order and rollback. Lead checked the caption path, `traced_on`, sidecar citations and Red List URLs against code and data; plan file only, no code run on a DB.
 - 2026-12-12 21:41 UTC · Fable review: APPROVE_WITH_CHANGES, 1 MUST-FIX (snapshot + tested restore before the pre-merge dev build, `SHAPEFILE_BEST_PRACTICES.md:67`), 3 missed doc spots, 5 SHOULD-CONSIDER; keeping the DataZone entries until the live build confirmed right. Lead checked the MUST-FIX and the doc lines against the repo: real. Left for the Revision stage. Plan file only, no DB.
 - 2026-12-12 21:41 UTC · Astra review: APPROVE_WITH_CHANGES, 1 MUST-FIX (same as Fable's: snapshot + tested restore before the first dev load; adds that the restore must cover both materialized views), 4 SHOULD-CONSIDER. Left for the Revision stage. Plan file only, no DB.
+- 2026-12-12 21:47 UTC · Gemini review: APPROVE, no MUST-FIX beyond the shared snapshot + restore item; 4 SHOULD-CONSIDER (a refused re-trace leaves a stale `-redlist` file; `credit` skips the hatched and `Accessed` guards; `DATABASE_SCHEMA.md:28` counts; a caption check in the Follow-up). Lead checked all four against the repo: real. Left for the Revision stage. Plan file only, no DB.
 
 ## Summary
