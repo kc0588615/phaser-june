@@ -582,7 +582,7 @@ SHOULD-CONSIDER:
   - Habitats include the marginal `forest`, `forest:tropical_dry`; `artificial` skipped. The earlier dealer pass was without them: this run decides.
   - Signs to source: `feeds_on_ground`, `yellow_legs`, `feather_crest`, `loud_calls`. Anywhere: see what parts it from the Great Indian Bustard (110).
   - Africa is the default e2e and CI place: `$M/tools/sets.sh replay africa 7` and `seeds.ts africa 115 40 7 --amphibia` → `$M/s9-seed7.txt`. If seed 7's deal changes (Baseline `7 90 55 29`), record the new one under Decisions; it's what CI plays once dev is built.
-- [ ] S10 · **Great Slaty Woodpecker: range** (R). Expected 2,540,061 km², 17 parts; 12 countries over the line, `KHM` 179,779, `BRN` 5,204 (either side is fine: record it); PHL, BTN under; IndoMalay, no Palearctic; nothing on SGP.
+- [x] S10 · **Great Slaty Woodpecker: range** (R). Expected 2,540,061 km², 17 parts; 12 countries over the line, `KHM` 179,779, `BRN` 5,204 (either side is fine: record it); PHL, BTN under; IndoMalay, no Palearctic; nothing on SGP.
 - [ ] S11 · **Great Slaty Woodpecker: profile** (P).
   - The assessment has the prose (clutch, groups, diet); BirdLife copies pass the same-assessment test, but `iucn` first. ADW has no account; Baker 1927 vol. IV p. 86 is a lead.
   - A `birdlife` fact, if any, cites its own page (`…/text`), not the range's.
@@ -744,6 +744,20 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - **S9, `face_markings` carried, not held:** either way none on its own rounds, but holding it gives 6.3 % of Africa's rounds and 2.8 % Anywhere a false "no"; carrying it, 3.4 % and 1.7 %. The 3.4 % is two tortoise sets' `feeds_on_ground` (6/175), the same rounds that have the universal ones. Ships by the standing answer (H34), for S12 and the Summary.
 - **S9, seed 7's Africa deal changes** from `7 90 55 29` to **`7 92 50 29`** (Hairy Frog, Pale Chanting-goshawk, Addax, Okapi), the Kori a suspect in round 2. CI and E3 play it once dev is built; the paging thresholds and the AmphibiaWeb probe (round 1's Hairy Frog) are still met.
 - **S9, one test fixed:** K3 took "no entry" from the real `citations.json`, which now has the Kori's page; the test removes that entry itself. Same check.
+- **S10, Great Slaty Woodpecker takes route 1.** Close-up screenshot, sidecar unchanged since S2; `notPresent` empty (14 countries overlapped, all listed; nothing on SGP). BRN over the line by 217 km²; PHL under (4,325), as the opening drops Palawan's necks, so the game won't list the Philippines (a missing country, not a false one). Both BirdLife maps fill west Java and Natuna, which the range text doesn't name: no clue says "Java". Control points (as S6's table):
+
+  | Point | x, y | dx, dy px | dlon, dlat ° |
+  |---|---|---|---|
+  | Karachi | 164.9, 394.7 | -0.04, 0.75 | -0.001, -0.024 |
+  | New Delhi | 457.1, 273.9 | -0.14, 0.45 | -0.005, -0.014 |
+  | Kathmandu | 689.7, 302.8 | 0.00, -0.04 | 0.000, 0.001 |
+  | Chennai | 545.2, 752.0 | 0.09, 0.34 | 0.003, -0.012 |
+  | Hanoi | 1278.2, 512.9 | 0.11, -1.20 | 0.004, 0.039 |
+  | Bangkok | 1124.7, 731.8 | 0.11, -0.12 | 0.004, 0.004 |
+  | Manila | 1711.7, 706.5 | 0.07, -0.49 | 0.002, 0.017 |
+  | Singapore | 1220.2, 1093.8 | -0.09, 0.68 | -0.003, -0.024 |
+  | Jakarta | 1305.8, 1307.9 | -0.38, 0.54 | -0.013, -0.019 |
+  | Kupang | 1787.3, 1422.0 | 0.28, -0.92 | 0.010, 0.032 |
 
 ## Log
 
@@ -763,5 +777,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 11:16 UTC · **S7**: Sage Grouse profile (115), 27 clues, 9 facts, every item quoted in `$M/birds/22679503-sage-grouse.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives CAN, USA, Nearctic and rewrites no older profile. Dealer **PASS** on North America (Turkey, Curassow, Quail, Magpie), 0 false "no"s on its own rounds; 12.4 % of the continent's rounds have one on an older bird's (Decisions). `npm test` 365 pass + 1 todo, typecheck, lint exit 0. LF2–LF4 pass on the real profile; load list 36 + 1. For S14: `leaf_eater` joins the bird-checked signs. No database write.
 - 2026-12-12 11:20 UTC · **S8**: Kori Bustard range traced and loaded on dev (`$M/birds/22691928-kori-bustard.md`): 3,525,826 km², 5 parts, 12 countries over the line, anchor ZMB 7,184, UGA 3,004 under, nothing on SOM or SWZ, Afrotropics, no `notPresent`; max residual 1.20 px / 0.044°; globe point 21.67, −25.01, 514 km inside the Red List fill; IoU 0.976. Assessment still the latest (Crossref, DataCite re-run). GeoJSON byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 38 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 - 2026-12-12 11:35 UTC · **S9**: Kori Bustard profile (116), 32 clues, 8 facts, every item quoted in `$M/birds/22691928-kori-bustard.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives 12 countries, Afrotropics, and rewrites no older profile. Dealer **PASS** on Africa (Crane, Ground-hornbill, Woodpecker, Goshawk) and dealt with the Great Indian Bustard Anywhere, parted by region and forest; 0 false "no"s on its own rounds. Every older Africa animal still in a set. Seed 7's deal changes (Decisions). `npm test` 365 pass + 1 todo, typecheck, lint exit 0. For S14: `yellow_legs`, `camouflage` now carried by another bird; `yellow_legs` first carried by a bird. No database write.
+- 2026-12-12 11:41 UTC · **S10**: Great Slaty Woodpecker range traced and loaded on dev (`$M/birds/22681585-great-slaty-woodpecker.md`): 2,539,951 km², 17 parts, 12 countries over the line, anchor KHM 179,789, BRN 5,217 over, PHL and BTN under, nothing on SGP, IndoMalay, no `notPresent`; max residual 1.20 px / 0.039°; globe point 103.43, 14.80, 288 km inside the Red List fill; IoU 0.948. Assessment still the latest (Crossref, DataCite re-run). GeoJSON byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 39 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 
 ## Summary
