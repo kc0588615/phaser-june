@@ -107,7 +107,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -150,6 +150,190 @@ State (read-only queries, `$M/tools/state.sql`):
 
 ## Architecture
 
+**Verdict: route 1 holds for all three birds.** Measured with throwaway prototypes of the design below (kept in `$M/range-evidence/proto-1`, `proto-2`; dev copy read only, nothing written). Routes 2–4 and the journal caption aren't built ([triggers](#routes-not-built)).
+
+### Evidence
+
+Danby's `*-close.*` screenshots, 10 hand-checkable city dots per bird (coordinates from Wikipedia), one scale + offset:
+
+| | Sage Grouse | Kori Bustard | Great Slaty Woodpecker |
+|---|---|---|---|
+| File | `…22679503-sage-grouse-close.jpg` | `…22691928-kori-bustard-close.png` | `…22681585-great-slaty-woodpecker-close.jpg` |
+| km per px (equator) | 2.43 | 4.92 | 3.88 |
+| Residual rms / max px | 0.67 / 1.21 | 1.49 / 2.72 | 0.67 / 1.22 |
+| Residual max ° (limit 0.5) | 0.023 | 0.120 | 0.040 |
+| Worst map corner vs a 22–46-dot fit | 0.24 px | 1.08 px | 0.25 px |
+| x/y scale ratio (information) | 1.0005 | 0.9993 | 1.0002 |
+| Area km², parts | 773,826, 11 | 3,532,733, 5 | 2,540,061, 17 |
+| Refused Red List map's resident fill, km² | 805,823 | 3,587,943 | 2,584,038 |
+| IoU with that fill | 0.953 | 0.974 | 0.948 |
+| Realm (both sources) | Nearctic 1.0 | Afrotropics 1.0 | IndoMalay 1.0 (Palearctic 0.000) |
+| Globe point (22–46-dot trace), distance inside the Red List fill | −117.57, 42.44, 120 km | 21.67, −25.06, 512 km | 103.43, 14.82, 290 km |
+| Nearest UI panel to the fill | 482 px | 553 px | 316 px |
+
+Countries, km² (line 5,000):
+- **SG** USA 762,322, CAN 11,504.
+- **KB** ZAF 768,978, NAM 733,562, BWA 579,025, KEN 414,919, ETH 366,478, ZWE 254,229, TZA 218,607, AGO 96,396, MOZ 47,613, SOL 26,758, SDS 14,580, **ZMB 6,354** (its list anchor); under: UGA 3,086. SOM and SWZ 0.
+- **GSW** THA 502,847, IDN 479,496, MMR 475,644, MYS 253,041, VNM 180,445, KHM 179,779 (anchor), LAO 179,768, IND 135,991, CHN 55,933, BGD 43,488, NPL 32,970, **BRN 5,204**; under: PHL 4,329, BTN 1,619. SGP 0. The only country the two sources put on different sides of the line is PHL (Red List 7,984); no effect, as no other animal holds it.
+
+Every one is `Native, Extant (resident)` in its assessment (Somalia = SOM + SOL), so no `uncertain` `notPresent` entry is expected. Natural Earth coasts sit a median 1.4 px from the basemap's; all three overlays looked at: outline follows the fill, no basemap green in.
+
+**What the pixels are:** resident fill is `#33A02C` at α 0.5 over the basemap, drawn *above* labels, borders and dots. So unblending (`U = 2P − S`) gives back a legal basemap colour under fill and an illegal one off it: forests, parks, water and Extinct pink (`#FB9A99`, same α) all fail. Only thin pale roads leave gaps; hatching passes the colour test but is 2–3 px stripes, ~10 px apart.
+
+**Corrections to the Brief and Baseline** (none changes scope):
+- Closer crops now exist for all three (added 06:46; Baseline says none). Two are `.jpg`.
+- 1.58M and 8.71M km² are the assessments' *extent of occurrence*, not mapped range (0.81M and 3.59M).
+- Labels leave no holes; no darker outline on the fill. The 1° world-view margin isn't needed.
+- The Sage Grouse refusal isn't an inland-frame limit but a ranking bug (finding 7).
+- The Kori record expected Zambia under the line; both sources put it over.
+
+### Findings
+
+1. **A range credit is one hard-coded key** (`src/clueGame/profiles.ts:248,278,345,405,442`; `scripts/content.ts:105,183`; `scripts/trace/traceFile.ts:36`). A DataZone row is refused by the loader ("legend not in the vocabulary"); if loaded, the build says the profile "doesn't credit" it. Nothing compares the credited source with what was traced, because `legend` isn't selected. Fix: the key follows from the row's legend ([The kind](#the-kind)).
+2. **The Red List reader can't read a screenshot, and shouldn't learn to.** `classify.ts` refuses without an Esri scale bar; `georef.ts`, `template.ts` and the overlay assume the 2048 px frame. Fix: a separate pure module. These files stay untouched, so the 36 + 6 maps can't move.
+3. **The CLI's finishing is tied to that frame** (`scripts/trace-range.ts:114,128,158,176`: whole `TraceResult`, `FRAME.size`; `:34` and the mode switch: `.png` only), and `trace()` mixes the job with output clearing and refusal writing. Fix: widen those helpers, don't copy them (DRY). This is the only shared code touched; the byte-equal re-trace covers it.
+4. **Citations are keyed by URL alone, first one wins** (`src/clueGame/pool.ts:86-92`). If a profile cites `birdlife` facts and its range on the same factsheet URL, one credit replaces the other. Fix: the range page gets its own fragment, as the Red List's `#geographic-range` does.
+5. **`tests/clueGame/rangeCredit.test.ts:24`** takes "no `iucn_range_traced`" to mean shapefile-mapped, so F7a/F7b would fail on the new birds. Fix: exclude both keys.
+6. **Mission helpers know one kind and one folder:** `$M/tools/live-files.sh` (inputs check, H43) skips `birdlife_range` profiles; `$M/tools/retrace.sh:9` takes its shipped list from `traces/*.geojson`. Fix: teach the first; never write DataZone output into `traces/`.
+7. **Red List tracer ranks placements wrongly (real bug, not fixed here):** `georef.ts:636` sorts refined basins by mean truncated distance, so a slid fit that pushes hard-to-match coasts off the frame wins. Sage Grouse: winner 0.325 on 2,796 points, ~1.8° off, aspect 1.236; the true fit scores 1.804 on 7,759 points and passes aspect (1.0004), inlierFraction (0.694) and rms (0.72). Route 3 material.
+
+**Fine as is:** `range_traced`'s DDL (codes 1/1/1, free-text `legend`; `redlist_url` is generated from ids, so it stays the assessment page), `load`, `rangeCredit`, `cluePool.ts`, `JournalSheet.tsx`, `questionMatchContent.ts` (special-cases only `iucn_range`), `renderCitation`, the range API, both views, order/family names.
+
+### Target design
+
+**Flow:** screenshot + sidecar → `trace -- screenshot` → `<base>.geojson` / overlay / report → eye check and Red List comparison → `trace -- load` → `range_traced` → profile credits `birdlife_range` → `content -- ranges` / `build`. Nothing after `load` knows a screenshot was involved except the credit.
+
+#### The tool
+
+`npm run trace -- screenshot <png|jpg> --out <dir>`: a mode of `scripts/trace-range.ts`, on one new pure module `scripts/trace/datazone.ts`:
+
+```ts
+interface ControlPoint { name: string; lon: number; lat: number; x: number; y: number }
+interface ScreenshotSidecar { assessmentId: number; citation: string; points: ControlPoint[] }
+parseScreenshotName(file): number                 // SIS id from datazone-<SIS>-<name>.(png|jpg)
+parseScreenshotSidecar(json): ScreenshotSidecar   // unknown keys refuse, as parseSidecar
+fitPoints(points): { fit: Fit; residuals }        // refuses a bad fit
+residentMask(page: Rgb): Mask                     // layout check, unblend, masks, cleanup
+```
+
+- **Reuses** `raster.ts`, `vectorize.ts`, `mercator.ts`, `refusal.ts`, `color.ts`, and in the CLI `fetchReference`, `finish`, `writeOverlay`, `load`. Sharp already reads JPEG. Not `classify`, `georef`, `template`, `legend`.
+- **Shared CLI changes:** `finish` takes `{ fit, classes: { legend, rings }[] }`; `featureCollection` takes plain values (property order unchanged); `writeOverlay`/`pathData` take width and height from the image; output clearing + refusal writing become one helper both modes call.
+- **Control points: by hand, in the sidecar** `<base>.json` beside the screenshot (agent-state, like Red List sidecars). 10 labelled city dots around the range, pixel read at zoom, coordinates from Wikipedia. Pixel origin is the image corner (a pixel's centre is +0.5), as `mercator.ts` and `vectorize.ts` use. `report.txt` echoes every point with its residual in px and degrees; the same table goes in this plan (public: OSM dots and city coordinates, no BirdLife data). Starting pixels, each to be re-read by hand:
+  - SG: Calgary 1009.8,363.9; Winnipeg 1783.6,446.6; Vancouver 595.3,490.9; Sacramento 669.9,1172.2; Las Vegas 959.6,1311.3; Albuquerque 1347.9,1372.9; Denver 1424.3,1103.8; Omaha 1839.0,1012.1; Milwaukee 2205.3,902.8; Regina 1441.3,407.1
+  - KB: Conakry 187.2,315.6; Accra 491.0,406.8; Niamey 542.7,223.8; Kinshasa 841.0,629.9; Lusaka 1135.2,886.8; Pretoria 1133.2,1135.5; Maputo 1232.8,1138.4; Durban 1196.8,1240.7; Mogadishu 1521.1,483.1; Dar es Salaam 1383.7,687.5
+  - GSW: Karachi 164.9,394.7; New Delhi 457.1,273.9; Kathmandu 689.7,302.8; Chennai 545.2,752.0; Hanoi 1278.2,512.9; Bangkok 1124.7,731.8; Manila 1711.7,706.5; Singapore 1220.2,1093.8; Jakarta 1305.8,1307.9; Kupang 1787.3,1422.0
+- **Fit:** least squares for one scale and an offset. Refuses: under 8 points; points spanning under half the map area's width or height; any residual over 0.5° (names the point). Working rule, not code: a residual over 3 px means re-read that dot, before looking at any area.
+- **Layout (constants, x,y,w,h):** image 2560 × 1440; map area 0,182,2538,1258; masks: legend 1989,981,525,358; MINIMISE 2361,206,153,36; zoom 2478,776,36,72; download/share 2264,1352,250,41; attribution 2232,1411,306,29. Refuses another size, or a Resident legend swatch (2008–2023, 1177–1190) not within 12 per channel of (43,134,37).
+- **Fill test** per pixel, S = (51,160,44): `U = 2P − S` within [−8, 263] on every channel, and G−R ≥ 30, and G−B ≥ 30. Then close 2 → open 2 (removes hatching) → drop parts < 12 px → fill holes < 12 px. Thresholds 20–34 and slack 2–16 move areas < 1 %; `open` 1 leaves hatch specks, 3 loses Palawan and the Himalayan strip. Refuses no fill, or fill touching a mask or the map edge (the range may continue under it).
+- **Not clipped to land, not dilated:** Red List traces aren't clipped either, and countries and realms intersect land shapes anyway. A 1 px dilation would win back the ~2–4 % edge loss but adds false countries (Somalia 54 km², Singapore 16 km²).
+- **Output** to `/srv/critter-ai/agent-state/data/birds/birdlife-ranges/built/`: `<base>.geojson`, `.report.txt`, `.overlay.jpg` or `.refused.txt`. The overlay is **cropped to the map area** (the browser bar shows Danby's tabs): Natural Earth yellow, trace magenta, control points cyan. `fit` in the GeoJSON carries `s, x0, y0, rms_px, km_per_px` and the point count.
+- **Red List comparison:** a mission check, not a mode (one use): `$M/tools/`, from the prototypes. The refused map is placed by its report's fit, except the Sage Grouse's (wrong fit): s 0.00077048, x0 10588.43, y0 5309.13. Accept at IoU ≥ 0.90, the same realms, every country that only one source puts over the line explained, and the overlay looked at. This also answers the same-assessment rule: the DataZone polygons match the map of the assessment the profile cites.
+- **Better screenshots:** re-check the folder before each bird's step; switch only if the new one has fewer km per pixel and the same window layout.
+
+#### The kind
+
+| | Red List map | DataZone |
+|---|---|---|
+| Profile `sources` key | `iucn_range_traced` | `birdlife_range` |
+| `range_traced.legend` | a kept `VOCABULARY` label | `BirdLife DataZone map (resident)`, codes 1/1/1 |
+| Page | `<redList.url>#geographic-range` | `https://datazone.birdlife.org/species/factsheet/<common-name>-<genus>-<species>#range-map` |
+| `cite` (= the row's `citation`) | the map's citation | `BirdLife International (2026) Species factsheet: <Scientific name>` |
+
+Credit line: "Range traced from the BirdLife DataZone map (BirdLife International (2026) Species factsheet: Ardeotis kori). Accessed 12 Dec 2026."
+
+- **`src/clueGame/profiles.ts`** owns it: `BIRDLIFE_RANGE_KEY`, `BIRDLIFE_RANGE_LEGEND`, the legend → key rule (that legend is BirdLife's, any other a Red List map's), and one `rangeCreditKey(profile)` that replaces the five direct `TRACED_RANGE_KEY` lookups.
+  - `checkProfile`: at most one range credit; the DataZone page must match the pattern above and end in the profile's own scientific name (catches a pasted wrong bird).
+  - `tracedRangeProblems`: `TracedRangeRow` gains `legend`. New rule: the credited key is the legend's key. The one-credit-per-id rule compares the key too. The Red List URL rule stays: `assessment_id` is the profile's assessment, so a superseded one still fails.
+- **`scripts/trace/traceFile.ts`**: accepts `BIRDLIFE_RANGE_LEGEND` with exactly 1/1/1. **Not added to `VOCABULARY`**: `checkLegend` reads that for Red List sidecars, and L9 (`tracer.test.ts:231`) pins its keys.
+- **`scripts/content.ts`**: select `legend`; the build gate uses `rangeCreditKey`.
+- **`db/content/sources.json`**: id 20, `birdlife_range`, tier 1, "BirdLife DataZone map (traced)", `https://datazone.birdlife.org`, citeAs `Range traced from the BirdLife DataZone map ({cite}). Accessed {accessed}.`
+- **`src/clueGame/citations.ts:31`**: key joins `FULL_CITATION_KEYS`. **`db/content/citations.json`**: 3 entries, `accessed` 2026-12-12.
+- **Comments only:** `pool.ts:136-139`, `JournalSheet.tsx:48`, the CLI's header and usage.
+- **Docs:** `CONTENT_SOURCES.md` (tier table, Birds, Citations), `SHAPEFILE_BEST_PRACTICES.md` (a short "From a DataZone screenshot" part; inputs check and live load cover both folders), `DATABASE_SCHEMA.md` (`range_traced`: legend, what `assessment_id` means here), `DATABASE_ACCESS.md:52`, `CONTENT_LICENSE.md` (items row, Map data), `CONTEXT.md:143`, `AGENTS.md:57-58`, `docs/research/birds-candidates.md` (outcome; finding 7 for a later mission).
+- **No schema change, no API change, no UI change.**
+
+**Live before Danby's build:** no live row uses the key, so nothing changes. Loaded rows with no species row are invisible. The deploy must precede the build: an older app would show the source's name and link but no full citation.
+
+#### The birds
+
+Ids in finishing order from 115. Start from the mission records, re-check each assessment at DataCite/Crossref first.
+
+| | Sage Grouse | Kori Bustard | Great Slaty Woodpecker |
+|---|---|---|---|
+| Assessment | A277362011, 2025, VU, decreasing | A246077557, 2025, NT, decreasing | A241500854, 2023, VU, decreasing |
+| Habitats, elevation | shrubland 3.4; 900–2,900 m | dry savanna, shrubland, grassland, hot desert; 0–2,490 m | forest 1.6–1.9, savanna 2.2 (as recorded); 0–600 m |
+| `size` | only if no stated sex mass crosses 2 kg (precedent: Green Peafowl, left out) | medium (ADW: ♂ 10–19 kg, ♀ ~5.5 kg) | left out unless a tier 1–2 source states a mass |
+| Signs to source | face_markings, throat_patch, feeds_on_ground | feeds_on_ground, yellow_legs, feather_crest, loud_calls | often_in_trees; insects, groups of 3–6, clutch 2–4 from the assessment |
+| BirdLife facts (same-assessment test) | no (copy shows 2016) | no | yes, but `iucn` first |
+| Earlier dealer check | pass with 80–83 | pass with 86–89 | pass |
+
+- **No new sign, order, family or glossary entry expected;** no witness sentence names these birds. `src/clueGame` changes are the kind only.
+- **Older decks:** every above-line country already has two holders, so `ranges` should rewrite only the 3 new profiles; any other diff is stopped on and explained. Watch `feeds_on_ground` (the Malleefowl, 96, fits but doesn't carry it: use `$M/birds/held-not-carried.json`; drop the sign if it makes a false "no") and, on Anywhere, the Kori beside the Great Indian Bustard (110).
+- **Dealer check** on the real profiles per continent and `world`, with deals, sets and bands against the Baseline. South America and Oceania must be equal.
+
+### Failure list (written before code)
+
+`tests/trace/datazone.test.ts`, on a synthetic 2560 × 1440 Web Mercator page (land, water, forest, scrub, labels, a road, the legend swatch, polygons of known lon/lat blended at α 0.5, fractional zoom, 25–55° N so a degrees-for-Mercator mix-up shows):
+- **S1** placement: points with ±1 px noise don't give the known fit within 1 px at the map's corners, or a traced edge is > 1.5 px off the truth (covers y flipped and the half-pixel origin).
+- **S2** bare forest, park green or water is kept.
+- **S3** Extinct pink is kept, or moves a shared edge by > 1 px.
+- **S4** hatched Possibly extant is kept.
+- **S5** fill over a label, border, road, forest, scrub or water has a hole or notch.
+- **S6** ±8 noise per channel (JPEG) changes the area by > 1 %.
+- **S7** a real hole or islet of ≥ 12 px is lost, or a smaller speck survives.
+- **S8** something fill-coloured in the browser bar or a panel becomes range.
+- **S9** doesn't refuse: wrong size; swatch missing or recoloured; < 8 points; clustered points; one point > 0.5° off (message must name it); no fill; fill touching a panel or the map edge.
+- **S10** a bad sidecar passes: unknown or missing key, non-finite number, lon/lat out of range, duplicate point name, empty citation or one containing "Accessed"; or a file name without a SIS id.
+
+Kind, in the existing files:
+- **K1** (`load.test.ts`) the DataZone legend with other codes than 1/1/1 loads, or with them doesn't; a Red List sidecar may use that legend.
+- **K2** (`rangeCredit.test.ts`) a DataZone profile's range clues aren't `birdlife_range` at its page, or its credit isn't the exact text above.
+- **K3** no `citations.json` entry or no `cite` passes `checkCitations`.
+- **K4** `checkProfile` passes another bird's slug, a missing fragment, or both range keys at once.
+- **K5** `tracedRangeProblems` misses a key that isn't the legend's (both directions), or an id with rows of both kinds; a staged id is still ignored.
+- **K6** a `birdlife` fact citing the same factsheet changes the range credit (finding 4).
+
+**Re-trace proof:** `$M/tools/retrace.sh` then `compare.sh <out> $M/retrace-base`: all `same`.
+
+**E2E:** before the merge, the standard run on dev (no new animal there yet) proves nothing else moved. After the dev build: seed 7, plus one seed per continent (North America, Africa, Asia) that deals the new bird **as the mystery and finds it**, with the round-end card's sources resolving and the journal screenshot showing its map and credit line. No new invariant: no UI code changes.
+
+### Routes not built
+
+| Route | Comes back when | Start from |
+|---|---|---|
+| 2, BirdLife data | route 1 refuses a bird in its real run **and** the folder holds range data for it | a builder keeping presence 1, origin 1, seasonal 1 → the same GeoJSON; second legend `BirdLife range polygons` under `birdlife_range` |
+| 3, Red List tracer | route 1 refuses a bird with no such file | Kori and woodpecker: borders are R−G 3–7, `isBorder` (`georef.ts:156`) wants ≥ 8, so only coasts are features; calibrate the tint per page. Sage Grouse: rank basins by score *and* support (finding 7). Thresholds frozen, all 47 maps re-traced |
+| 4, listed places + caption | routes 1–3 all fail for a bird | the Brief's route 4; revise this section first |
+
+### Rejected alternatives
+
+- **Automatic fit to the basemap's coasts:** new feature classes for OSM colours; 10 dots already land within 3 px.
+- **Separate script:** would copy decode, finishing, overlay and refusal handling.
+- **Reusing `classify.ts`/`georef.ts`:** puts the 36 shipped traces at risk for nothing gained.
+- **Nearest-colour match to the fill:** its colour varies with the basemap under it (147,199,138 on land, 112,184,101 on forest); unblending is exact.
+- **The wide screenshots, or averaging both:** coarser, no new information.
+- **A `method` column, or the new legend in `VOCABULARY`:** the first is a schema change, the second loosens Red List sidecars.
+- **Fixing finding 7 now:** unused by any bird here; needs its own accuracy run.
+
+### Order and release
+
+1. Prototypes already copied to `$M/range-evidence/`.
+2. Tests, then `datazone.ts` + the mode, then the re-trace proof. Then the kind with its tests. Then one bird at a time: sidecar, trace, overlay, comparison, dev load, profile, `ranges`, preview, dealer check.
+3. Dev writes only with no CI run in progress and not 03:00–04:00 UTC. Before the merge only `load` writes to dev: no view refresh, no `content -- build` (CI plays dev). Each load precedes that bird's `ranges`.
+4. Release order: merge → deploy → live smoke → dev snapshot → `main` built into dev → both refreshes → `content -- check` (expect 117 of 117) → e2e.
+5. **H43** (H42's form; live already has the 36): load **only the 3 new files**, from `birdlife-ranges/built/`, each printing `replaced 0 row(s) with 1` and the report's km²; then build, both refreshes, check, three seeds. Guard `git diff --stat <merge> HEAD -- db/content src/clueGame scripts/content.ts` must be empty. Inputs check afterwards: 39 ids. Remind Danby of BirdLife's clause 7 (a free copy of the product), already his call.
+
+### Open risks for the reviewers
+
+1. **Zambia (Kori's anchor)** is 1,354 km² over the line. Shifting the 22-dot trace ±1 px keeps it at 5,549–7,000; 2 px south drops it (4,995). The fit's standard error is ~0.3 px. Dots are read and residuals settled **before** any area is computed, so the fit can't be tuned to Zambia. If the real trace still puts it under, the Brief's rule applies (anchor lost: bird left out).
+2. **Brunei (woodpecker)** is 204 km² over the line, so it may flip. Either result is true to the assessment; a flip must only not be read as a regression.
+3. **DataZone's range version isn't shown on the screenshots**, and the site answers this server 429, so it wasn't read. The evidence that it is the cited assessment's range is IoU 0.95–0.97. The factsheet slugs come from the December 2026 records; the screenshots show only `datazone.birdlife.org/species/f…`.
+4. **Colour thresholds were chosen on the three images they're used on.** No held-out image exists; the support is the blend model, the flat sensitivity and the Red List comparison.
+5. **Areas run 1.5–4 % under the Red List's fill** (edge anti-aliasing, thin parts). Accepted; only Zambia, Brunei and the Philippines sit near the line.
+6. **`#range-map` isn't a real anchor** on DataZone's page; it opens the top. It exists to keep the citation separate.
+7. **Layout constants fit one browser window.** A screenshot from another window size refuses and needs new constants.
+8. **Thin traits:** the Sage Grouse and woodpecker may both ship without `size`; whether their decks still split is known only from the real profiles' dealer check.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -172,5 +356,6 @@ State (read-only queries, `$M/tools/state.sql`):
 ## Log
 
 - 2026-12-12 07:17 UTC · **Baseline**: all checks exit 0 (340 unit, e2e 1424/1424, bot/deals/sets = Asia mission's final); 47-map re-trace: 41 GeoJSON byte-equal; dev = live (114 species, 36 traced ids). Helpers in `$M/tools`.
+- 2026-12-12 07:38 UTC · **Architecture**: written; route 1 holds for all three birds on Danby's closer screenshots (IoU 0.95–0.97 with the refused Red List fills), routes 2–4 and caption not built. Lead's checks: fit redone from the 10 points per bird (`$M/range-evidence/refit.py`: max 0.019°, 0.130°, 0.042°); overlays looked at (fill followed, hatching and pink out); Arunachal forest beside the woodpecker's Himalayan strip is basemap, not fill (pixels). No code changed.
 
 ## Summary
