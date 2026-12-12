@@ -145,7 +145,8 @@ test('K2: a DataZone profile credits its factsheet\'s map', () => {
 test('K3: a DataZone page with no citations.json entry, or no cite, is a checkCitations error', () => {
   const profile = datazone();
   assert.deepEqual(checkCitations(profile, sources, datazonePages).errors, []);
-  assert.ok(checkCitations(profile, sources, citedPages).errors.some(error => error.includes(DATAZONE_PAGE)));
+  const noEntry = Object.fromEntries(Object.entries(citedPages).filter(([url]) => url !== DATAZONE_PAGE)); // the Kori's (116) real entry
+  assert.ok(checkCitations(profile, sources, noEntry).errors.some(error => error.includes(DATAZONE_PAGE)));
   const noCite = checkCitations(profile, sources, { ...citedPages, [DATAZONE_PAGE]: { accessed: '2026-12-12' } }).errors;
   assert.ok(noCite.some(error => error.includes(DATAZONE_PAGE) && error.includes('cite')), noCite.join('\n'));
 });

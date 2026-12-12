@@ -577,7 +577,7 @@ SHOULD-CONSIDER:
 - [x] S8 · **Kori Bustard: range** (R). Expected 3,525,826 km², 5 parts; 12 countries over the line, `ZMB` 7,179; UGA 3,004 under; Afrotropics; nothing on SOM or SWZ.
   - **ZMB under 5,000:** re-read the dots and run the folder check once; still under → the Brief's rule (anchor lost), left out. A stop for the owner isn't allowed here: record and go on.
   - SWZ overlapping at all: `possibly-extinct`, not `uncertain` (its own row).
-- [ ] S9 · **Kori Bustard: profile** (P).
+- [x] S9 · **Kori Bustard: profile** (P).
   - ADW has a full account; the assessment has range and ecology prose. No `birdlife` fact (copies show 2016).
   - Habitats include the marginal `forest`, `forest:tropical_dry`; `artificial` skipped. The earlier dealer pass was without them: this run decides.
   - Signs to source: `feeds_on_ground`, `yellow_legs`, `feather_crest`, `loud_calls`. Anywhere: see what parts it from the Great Indian Bustard (110).
@@ -740,6 +740,10 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
   | Mogadishu | 1520.95, 486.4 | −0.32, 0.14 | −0.014, −0.006 |
   | Dar es Salaam | 1383.8, 687.5 | −0.27, 0.42 | −0.012, −0.019 |
   | Cape Town | 912.5, 1350.5 | 0.51, 0.92 | 0.023, −0.034 |
+- **S9, Kori Bustard is id 116.** `size` medium (ADW: both sexes in the band). `social` left out (ADW: alone, small groups and flocks). Carries `feather_crest`, `face_markings`, `yellow_legs`, `camouflage`, `loud_calls`. `feeds_on_ground` holds but is dropped by the gate (its own Anywhere round) and listed. `breast_band` not taken (Sclater: "more or less complete"; not across on the photo). Two sources beyond the records: Sclater 1906 (`literature`, archive.org) and a San Diego Zoo article (`sdzwa`), the only tier 1–3 page saying its boom carries far.
+- **S9, `face_markings` carried, not held:** either way none on its own rounds, but holding it gives 6.3 % of Africa's rounds and 2.8 % Anywhere a false "no"; carrying it, 3.4 % and 1.7 %. The 3.4 % is two tortoise sets' `feeds_on_ground` (6/175), the same rounds that have the universal ones. Ships by the standing answer (H34), for S12 and the Summary.
+- **S9, seed 7's Africa deal changes** from `7 90 55 29` to **`7 92 50 29`** (Hairy Frog, Pale Chanting-goshawk, Addax, Okapi), the Kori a suspect in round 2. CI and E3 play it once dev is built; the paging thresholds and the AmphibiaWeb probe (round 1's Hairy Frog) are still met.
+- **S9, one test fixed:** K3 took "no entry" from the real `citations.json`, which now has the Kori's page; the test removes that entry itself. Same check.
 
 ## Log
 
@@ -758,5 +762,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 11:02 UTC · **S6**: Sage Grouse range traced and loaded on dev (`$M/birds/22679503-sage-grouse.md`): 773,884 km², 11 parts, USA 762,375, CAN 11,510, Nearctic, no `notPresent`; max residual 1.21 px / 0.023°; globe point −117.57, 42.44, 120 km inside the Red List fill; IoU 0.953. Assessment still the latest (Crossref, DataCite re-run). Output byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 37 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 - 2026-12-12 11:16 UTC · **S7**: Sage Grouse profile (115), 27 clues, 9 facts, every item quoted in `$M/birds/22679503-sage-grouse.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives CAN, USA, Nearctic and rewrites no older profile. Dealer **PASS** on North America (Turkey, Curassow, Quail, Magpie), 0 false "no"s on its own rounds; 12.4 % of the continent's rounds have one on an older bird's (Decisions). `npm test` 365 pass + 1 todo, typecheck, lint exit 0. LF2–LF4 pass on the real profile; load list 36 + 1. For S14: `leaf_eater` joins the bird-checked signs. No database write.
 - 2026-12-12 11:20 UTC · **S8**: Kori Bustard range traced and loaded on dev (`$M/birds/22691928-kori-bustard.md`): 3,525,826 km², 5 parts, 12 countries over the line, anchor ZMB 7,184, UGA 3,004 under, nothing on SOM or SWZ, Afrotropics, no `notPresent`; max residual 1.20 px / 0.044°; globe point 21.67, −25.01, 514 km inside the Red List fill; IoU 0.976. Assessment still the latest (Crossref, DataCite re-run). GeoJSON byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 38 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
+- 2026-12-12 11:35 UTC · **S9**: Kori Bustard profile (116), 32 clues, 8 facts, every item quoted in `$M/birds/22691928-kori-bustard.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives 12 countries, Afrotropics, and rewrites no older profile. Dealer **PASS** on Africa (Crane, Ground-hornbill, Woodpecker, Goshawk) and dealt with the Great Indian Bustard Anywhere, parted by region and forest; 0 false "no"s on its own rounds. Every older Africa animal still in a set. Seed 7's deal changes (Decisions). `npm test` 365 pass + 1 todo, typecheck, lint exit 0. For S14: `yellow_legs`, `camouflage` now carried by another bird; `yellow_legs` first carried by a bird. No database write.
 
 ## Summary

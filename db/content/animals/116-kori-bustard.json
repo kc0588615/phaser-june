@@ -1,0 +1,369 @@
+{
+  "id": 116,
+  "commonName": "Kori Bustard",
+  "scientificName": "Ardeotis kori",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Otidiformes",
+    "family": "Otididae",
+    "genus": "Ardeotis"
+  },
+  "iucnId": 22691928,
+  "redList": {
+    "category": "NT",
+    "year": 2025,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22691928/246077557"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "desert",
+    "desert:hot",
+    "forest",
+    "forest:tropical_dry",
+    "grassland",
+    "grassland:tropical_dry",
+    "savanna",
+    "savanna:dry",
+    "shrubland",
+    "shrubland:tropical_dry"
+  ],
+  "elevation": [
+    0,
+    2490
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "adw"
+    },
+    "size": {
+      "value": "medium",
+      "note": "Males weigh 10 to 19 kg, and females about 5.5 kg.",
+      "source": "adw"
+    },
+    "diet": {
+      "value": "mixed",
+      "note": "It eats insects, lizards, mice, seeds, berries and roots.",
+      "source": "adw"
+    },
+    "activity": {
+      "value": "day",
+      "source": "iucn"
+    },
+    "trees": {
+      "value": "no",
+      "note": "It has no back toe, and stays on the ground.",
+      "source": "adw"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "adw"
+    },
+    "young": {
+      "value": "one",
+      "note": "It lays one or two eggs.",
+      "source": "adw"
+    },
+    "lifespan": {
+      "value": "long",
+      "note": "It can live as long as 26 years in captivity.",
+      "source": "adw"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in flat, dry, mostly open country, such as grassland, scrubland and savanna.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It also uses wheat fields, and strips of land cleared to stop fires.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It keeps near light tree cover, where it shelters from the heat of the day, but stays out of thick woods.",
+      "source": "adw"
+    },
+    {
+      "category": "habitat",
+      "text": "In some places it moves into woodland in the dry season.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "Some stay in one area all year, while others wander up to 130 km.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "It is one of the heaviest birds that can fly: a big male weighs up to 19 kg, and a female about half as much.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a grayish-brown back, a whitish belly, and a thick gray neck covered in fine wavy lines.",
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "Long black feathers on top of its head form a crest that is easy to see.",
+      "tags": [
+        "feather_crest"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/cu31924051794786"
+    },
+    {
+      "category": "morphology",
+      "text": "It has a white eyebrow with thin dark bands, just below its black crown.",
+      "tags": [
+        "face_markings"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/cu31924051794786"
+    },
+    {
+      "category": "morphology",
+      "text": "Its legs, feet, bill and eyes are all yellowish.",
+      "tags": [
+        "yellow_legs"
+      ],
+      "source": "adw"
+    },
+    {
+      "category": "morphology",
+      "text": "It has only three toes on each foot, all pointing forward, which suit it for running.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "morphology",
+      "text": "Its back is finely barred in buff, gray and black, which helps it blend in with the land around it.",
+      "tags": [
+        "camouflage"
+      ],
+      "source": "smithsonian"
+    },
+    {
+      "category": "morphology",
+      "text": "It stands almost 1.5 m tall, and its wings can spread up to 2.7 m.",
+      "source": "sdzwa",
+      "url": "https://stories.sdzwa.org/story-hub/zoonooz/big-bird"
+    },
+    {
+      "category": "behavior",
+      "text": "A male makes a deep booming call that carries a long way.",
+      "tags": [
+        "loud_calls"
+      ],
+      "source": "sdzwa",
+      "url": "https://stories.sdzwa.org/story-hub/zoonooz/big-bird"
+    },
+    {
+      "category": "behavior",
+      "text": "To impress females, a male blows up his throat to as much as four times its usual size and fans his tail to show the white feathers under it.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It would rather walk than fly, and strides along quickly on foot.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It is a quiet bird, but barks when surprised, and growls when its chicks are in danger.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "When alarmed, it bends forward and spreads its wings and tail to look bigger.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "It keeps its feathers clean with dust baths and a fine powder that its own feathers make.",
+      "source": "adw"
+    },
+    {
+      "category": "behavior",
+      "text": "Small birds called carmine bee-eaters ride on its back and catch the insects it stirs up.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It looks for food on the ground, and insects make up a large part of what it eats.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It also eats lizards, mice and other small animals, along with seeds, berries and roots.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It goes to bush fires to eat the insects killed by the flames.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It eats the sweet gum that oozes from acacia trees.",
+      "source": "adw"
+    },
+    {
+      "category": "diet",
+      "text": "It sucks up water, while most birds scoop it.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It lays one or two eggs in a shallow scrape in the ground, usually near a clump of grass.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "The female sits on the eggs alone for about 23 days.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "Chicks can fly at 4 to 5 weeks old, but stay with their mother until the next year.",
+      "source": "adw"
+    },
+    {
+      "category": "reproduction",
+      "text": "It breeds far less in years when little rain falls.",
+      "source": "adw"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Near Threatened: about 20,000 to 50,000 are thought to be left.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Many die flying into power lines, and more lines are being built where it lives.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "People hunt it for meat, and more of its land is being fenced and farmed.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "In Namibia alone, about 2,000 of these birds may die each year by hitting power lines and telephone lines.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "Scientists hung markers on power lines to help birds see them, but just as many bustards hit the wires.",
+      "source": "iucn"
+    },
+    {
+      "category": "key_fact",
+      "text": "A male's courtship display can be seen from up to 1 km away.",
+      "source": "adw"
+    },
+    {
+      "category": "life_description",
+      "text": "Settlers called it \"gom-paauw\", which means gum peacock, because it feeds on the gum of trees.",
+      "source": "literature",
+      "url": "https://archive.org/details/cu31924051794786"
+    },
+    {
+      "category": "life_description",
+      "text": "One study found that 82% of chicks die before they are a year old.",
+      "source": "sdzwa",
+      "url": "https://stories.sdzwa.org/story-hub/zoonooz/big-bird"
+    },
+    {
+      "category": "life_description",
+      "text": "Zoos collect the feathers these birds drop and give them to people who tie fishing flies, so fewer wild birds are killed for them.",
+      "source": "sdzwa",
+      "url": "https://stories.sdzwa.org/story-hub/zoonooz/big-bird"
+    },
+    {
+      "category": "life_description",
+      "text": "At the National Zoo in Washington, DC, the first chick hatched in October 1997.",
+      "source": "smithsonian"
+    },
+    {
+      "category": "life_description",
+      "text": "It died out in Eswatini in the 1950s.",
+      "source": "iucn"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22691928/246077557",
+    "birdlife_range": "https://datazone.birdlife.org/species/factsheet/kori-bustard-ardeotis-kori#range-map",
+    "adw": "https://animaldiversity.org/accounts/Ardeotis_kori/",
+    "smithsonian": "https://nationalzoo.si.edu/animals/kori-bustard"
+  },
+  "photo": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Ardeotis_kori_Etosha.JPG/500px-Ardeotis_kori_Etosha.JPG",
+    "credit": "Winfried Bruenken (Amrum)",
+    "license": "CC BY-SA 2.5",
+    "page": "https://commons.wikimedia.org/wiki/File:Ardeotis_kori_Etosha.JPG"
+  },
+  "range": {
+    "realms": [
+      "realm:afrotropical"
+    ],
+    "countries": [
+      {
+        "code": "AGO",
+        "name": "Angola"
+      },
+      {
+        "code": "BWA",
+        "name": "Botswana"
+      },
+      {
+        "code": "ETH",
+        "name": "Ethiopia"
+      },
+      {
+        "code": "KEN",
+        "name": "Kenya"
+      },
+      {
+        "code": "MOZ",
+        "name": "Mozambique"
+      },
+      {
+        "code": "NAM",
+        "name": "Namibia"
+      },
+      {
+        "code": "SOL",
+        "name": "Somaliland"
+      },
+      {
+        "code": "ZAF",
+        "name": "South Africa"
+      },
+      {
+        "code": "SDS",
+        "name": "S. Sudan"
+      },
+      {
+        "code": "TZA",
+        "name": "Tanzania"
+      },
+      {
+        "code": "ZMB",
+        "name": "Zambia"
+      },
+      {
+        "code": "ZWE",
+        "name": "Zimbabwe"
+      }
+    ]
+  }
+}
