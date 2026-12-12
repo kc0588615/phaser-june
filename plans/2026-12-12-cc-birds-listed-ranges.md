@@ -112,7 +112,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -477,7 +477,222 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+**Order:** the Architecture's "Order and release". Tool, kind, mission tools, then one bird at a time (range step, profile step), then whole-set checks, review, docs, release prep, pre-PR run. Ids follow the order profiles land (115, 116, 117 if none is left out).
+
+**Conventions (every step)**
+- **Start:** `git fetch origin --prune`; `git status` (finish or revert an interrupted step); the handoff file. `origin/main` is `67b19c1f` at planning: if it moved, read what its diff does to the files the step touches. Read the Architecture part the step names. Run everything from the worktree root.
+- **Names:**
+  - `WT=/srv/critter-ai/worktrees/cc-birds-listed-ranges`, `M=/srv/critter-ai/agent-state/missions/cc-birds-listed-ranges`, `RE=$M/range-evidence`
+  - `DZ=/srv/critter-ai/agent-state/data/birds/birdlife-ranges` (`screenshots/`, `built/`)
+  - `CH=$HOME/.local/bin/chrome-nosandbox`
+  - `U=toothless,eggs_on_land,stands_on_hind_legs,walks_upright,wings`; `AUDN=$(seq -s, 79 <highest profile id>)`
+  - `SKIP=18,19,32,34,47,112` (round 1 only: initials that don't fit or weren't measured at 320 px, and photo-less animals)
+  - `n` = birds shipped, counted from the profiles, never assumed 3.
+  - The Architecture's S1–S10 and K1–K6 are **failure modes**, not steps. Here they're written "failure S1".
+- **Birds:**
+
+  | | Sage Grouse (SG) | Kori Bustard (KB) | Great Slaty Woodpecker (GSW) |
+  |---|---|---|---|
+  | sis, assessment | 22679503, 277362011 | 22691928, 246077557 | 22681585, 241500854 |
+  | Place, anchor | north-america, USA | africa, ZMB | asia, KHM |
+  | Screenshot `<base>` in `$DZ/screenshots/` | `datazone-22679503-sage-grouse-close` (.jpg) | `datazone-22691928-kori-bustard-close` (.png) | `datazone-22681585-great-slaty-woodpecker-close` (.jpg) |
+  | Factsheet slug | `sage-grouse-centrocercus-urophasianus` | `kori-bustard-ardeotis-kori` | `great-slaty-woodpecker-mulleripicus-pulverulentus` |
+  | Record `<rec>` (`.md`, `-iucn.txt`, `-birdlife.txt`) | `cc-birds-north-america/birds/22679503-sage-grouse` | `cc-birds-africa/birds/22691928-kori-bustard` | `cc-birds-asia/birds/22681585-great-slaty-woodpecker` |
+
+  Records are under `/srv/critter-ai/agent-state/missions/`; drafts (leads only) in `cc-birds-list/birds-draft.json`.
+- **Database:** every DB command is `$M/dev.sh <cmd>`, e2e and `trace` included (`.env.local` is LIVE). Live reads: `$M/live-ro.sh` only. **No step writes live.** Never print an env file or a URL.
+- **Dev writes:** before the merge only `trace -- load` (and a leave-out's DELETE). Not 03:00–04:00 UTC, and the **CI guard** prints nothing first: `gh run list -R kc0588615/phaser-june --json databaseId,status --jq '.[] | select(.status != "completed")'`. No `content -- build`, no view refresh: CI plays dev.
+- **Base checks:** `npm run typecheck > $M/sN-typecheck.txt 2>&1`, `npm run lint > $M/sN-lint.txt 2>&1`; if code or content changed, also `npm test > $M/sN-test.txt 2>&1`. All exit 0: **no step leaves a red test** (a profile, its `citations.json` entries and its `ranges` land in one commit). Heavy jobs one at a time; `df -h /` ≥ 1 GB before E2E, build or re-trace.
+- **Tests first:** the Architecture's Failure list is the test list. Write the step's tests, see them fail on their own assertions (stubs, not missing imports) → `$M/sN-tests-red.txt`, then the code. A bug found later: its failure goes under `## Failure modes` first, then the test, then the fix. No test for code already written.
+- **Any edit under `scripts/trace*` after S2** repeats S2's re-trace proof in the same step.
+- **Never commit** a screenshot, PNG, sidecar, GeoJSON, overlay, page extract or BirdLife/AVONET row. Check `git status --short` before each commit; only Scope's files.
+- **Leave-out** (Decision rules' reasons only; a tool refusal isn't one): why + what would unblock it, in the bird file and Decisions; its remaining steps checked off as `left out: <why>`; profile, its `citations.json` entries and its `$M/birds/held-not-carried.json` entry deleted; later birds renumbered down (file name, `id`, clue/fact ids are derived); dev row removed under the dev-write rules (`$M/dev.sh ./scripts/db -1 -c "DELETE FROM range_traced WHERE id_no = <sis>"`); its files moved from `$DZ/built/` to `$RE/left-out/`; `ranges`, then every check already run on the set. Route 1 refused on the Brief's grounds: stop the bird, insert steps from the Architecture's "Routes not built".
+- **Close:** check off, one Log line (UTC, what, checks), commit code + plan, push.
+
+**Range step (R), per bird**
+1. **Folder:** `ls -l --time-style=full-iso $DZ $DZ/screenshots`; `sha256sum` of the screenshot = `$RE/provenance.md`. A newer screenshot: use it only under "Better screenshots". A range data file changes nothing while route 1 holds (note it).
+2. **Currency:** re-run `provenance.md`'s Crossref and DataCite queries for the taxon, answers in `$RE/provenance/`, one line added to `provenance.md`. The table's assessment is still the latest. If not: read the newer one (`docs/CONTENT_SOURCES.md`, Research access); readable, and the screenshot is later than it → the sidecar and profile move to it; unreadable → leave-out.
+3. **Trace:** `$M/dev.sh npm run trace -- screenshot $DZ/screenshots/<file> --out $DZ/built > $M/trace-<sis>.txt 2>&1`. The sidecar is S2's, unchanged unless a dot was re-read (record old and new pixel). A refusal: the Architecture's "What refuses" table says what to do.
+4. **Look** at `<base>.overlay.jpg`, whole and in crops (`NODE_PATH=$WT/node_modules node $M/tools/crop.cjs <overlay> <out.jpg> <x> <y> <w> <h> [scale]`): crosses on their dots, outline on the fill, hatching and pink out, yellow borders on the basemap's.
+5. **Compare:** `rl-compare.ts` (S3) → `$M/rl-compare-<sis>.txt`. Expected: the Architecture's Evidence numbers within 1 %; IoU under 0.90 = stop, look, explain. Never a refusal by itself.
+6. **Load** (dev-write rules): `$M/dev.sh npm run trace -- load $DZ/built/<base>.geojson --target phaser_june_dev > $M/load-<sis>.txt 2>&1` → `replaced 0 row(s) with 1`, the report's km².
+7. **Countries, realm, globe point** (read only): `$M/dev.sh ./scripts/db -v iucn=<sis> -f $M/tools/overlap.sql > $M/overlap-<sis>.txt` (any overlap: the `notPresent` list) and the same with `overlap-game.sql` → `$M/overlap-game-<sis>.txt` (over the line, expected globe keys). Every overlapping country is `Native, Extant (resident)` in `<rec>.md`, else it goes to `notPresent` as `uncertain`. Anchor over the line; realm = the Architecture's.
+8. **Record** `$M/birds/<sis>-<slug>.md`: route and why, screenshot + sha, currency, points with dx, dy (px, °), rms/max, fill box past the points' box, `km_per_px`, area, parts, realm, countries both ways, `notPresent`, globe point vs the Red List fill, where it differs from the Red List map. The points' table also goes under this plan's **Decisions** (city names, pixels, residuals: no BirdLife data).
+9. Plan-only commit; base checks (typecheck, lint).
+
+**Profile step (P), per bird**
+1. **Sources:** copy `<rec>*` facts into the bird file, then read each page cited (routes: `docs/CONTENT_SOURCES.md`, Research access and Birds; ADW ≥ 8 s apart, BirdLife ≥ 5 s and copies first). Extracts stay in `$M/birds/`. Every trait, clue and fact keeps its quote in the bird file. A trait no source states is left out; `size` only as the Birds table says, never AVONET.
+2. **Profile** `db/content/animals/<id>-<slug>.json`, shape as `110-great-indian-bustard.json`: `redList` and `habitats` from the Architecture's bird table checked against `<rec>-iucn.txt`; `sources.birdlife_range` = `https://datazone.birdlife.org/species/factsheet/<slug>#range-map`; no `iucn_range_traced`; its own clues and facts; existing signs only, each matching `SIGNS[tag].meaning`; no class-wide sign (Birds rule).
+3. **`db/content/citations.json`**, same commit: one entry per cited page, and the range page: `cite` exactly the sidecar's citation, `accessed` 2026-12-12.
+4. **Photo:** the Commons file in `docs/research/birds-candidates.md`, opened and looked at; `photo` by hand if `npm run content -- photos` picks another.
+5. **Held signs:** a sign it holds but doesn't carry → `$M/birds/held-not-carried.json` under its sis, with the quote.
+6. `npm run content -- preview "<name>" > $M/sN-preview.txt`: no `PROBLEM`, no `cite warn`.
+7. `$M/dev.sh npm run content -- ranges > $M/sN-ranges.txt 2>&1`; `git status --short db/content` shows the new profile and `citations.json` only. Any older profile rewritten: stop, find the cause, record it (allowed only with its `notPresent` checked). Realms and countries = the range step's; the country list minus `notPresent` keeps the anchor.
+8. `npm test` green; base checks.
+9. **Deals:** `$M/tools/ts.sh $M/tools/dealer-check.ts north-america,africa,asia 115 --universal $U --audit $AUDN > $M/sN-dealer.txt`; `$M/tools/sets.sh sets <place> world > $M/sN-sets.txt`. The bird: PASS, gate (false "no" on its own mystery) 0, else drop that sign and list it as held. A FAIL first gets a sourced trait; still failing, it's carried to S12, not left out here.
+
+**Tool**
+
+- [ ] S1 · **`scripts/trace/datazone.ts`, tests first** (The tool; failures S1–S10).
+  - `tests/trace/datazone.test.ts`, with its synthetic 2560 × 1440 page in the same file or `tests/trace/datazonePage.ts` (reuse `tests/trace/synthetic.ts` helpers where they fit). Test names start `S1 ` … `S10 `.
+  - Add only `export const BIRDLIFE_RANGE_LEGEND = 'BirdLife DataZone map (resident)'` to `src/clueGame/profiles.ts`; the rest of the kind is S4.
+  - Then the module: `parseScreenshotName`, `parseScreenshotSidecar`, `fitPoints`, `residentMask`, `cropFit`. Pinned algorithm to start from: `$RE/proto-3/mask3.ts` and `fit.ts`. `raster.ts`, `classify.ts`, `georef.ts`, `template.ts`, `legend.ts` untouched.
+  - **Done:** `$M/s1-tests-red.txt` shows failures S1–S10 red; then `npm test` green (339 pass + 1 todo + the new ones); `git diff --stat origin/main -- scripts` shows `datazone.ts` only; base checks.
+- [ ] S2 · **`trace -- screenshot` and the re-trace proof** (Shared CLI changes; finding 3).
+  - `scripts/trace-range.ts`: the mode, `baseOf` and the file check for `.png|.jpg`; `finish`, `featureCollection`, `pathData`/`writeOverlay` widened; output clearing + refusal writing in one helper both modes call; usage and header comment. `fetchReference`'s window = the map area through the fit. Nothing copied.
+  - **Re-trace proof:** `$M/tools/retrace.sh $WT $M/retrace-s2 > $M/retrace-s2.txt`, `$M/tools/compare.sh $M/retrace-s2 $M/retrace-base > $M/retrace-s2-compare.txt`: last line `TOTAL same=129 diff=0`, and `retrace-s2.txt` = `retrace-base.txt`. Then delete `retrace-s2/`. Any diff: fix the widening; never accept it.
+  - **The three close-up sidecars** `$DZ/screenshots/<base>.json`: pixels from the Architecture, lon/lat from `$RE/proto-1/cities.json`, `citation` `BirdLife International (2026) Species factsheet: <Scientific name>`. Open the `$RE/hand-read/` tiles once more before writing them; final before any area.
+  - **Smoke:** the mode on the three, `--out $RE/smoke` (not `built/`) → `$M/s2-smoke.txt`: areas and parts = the Architecture's table within 1 % (same algorithm, so expect equal; explain any gap), overlays looked at.
+  - **Done:** the above, and the mode on a copy of a screenshot cropped 10 px exits 1 with `<base>.refused.txt` and no `.geojson`; `npm test`; base checks.
+- [ ] S3 · **Comparison tool and held-out check** (Red List comparison; Held-out check). No repo code.
+  - `$M/tools/rl-compare.ts <geojson> <sg|kb|wp>` from `$RE/proto-3/{q3,diff,p3}.ts`, against `$RE/proto-3/rl-<key>.geojson`: areas, ratio, IoU, realms, every overlapping country on each side with the 5,000 km² line marked, countries over it on one side only, pieces > 20 km² after growing 3 px, globe point and its distance inside the Red List fill. Run: `NODE_PATH=$WT/node_modules $M/dev.sh $M/tools/ts.sh $M/tools/rl-compare.ts …` (read-only transactions). On `$RE/smoke/` it must give `q3.txt`, `diff.txt`, `p3.txt`'s numbers → `$M/s3-rl-compare.txt`.
+  - **Held-out:** the wide `datazone-<sis>-<name>.png` ×3, own sidecars beside them, 8+ points each read at ≥ 16× with `$RE/proto-3/tile.cjs` (tiles `$RE/hand-read/wide-*.png`). SG and KB: city dots. GSW has none: coast corners, coordinates from `natural_earth.countries`. `--out $RE/wide`, then `rl-compare.ts` → `$M/s3-held-out.md`: area vs close-up, countries over the line. Information only: a refusal after one re-read is recorded as "not run: why"; **no constant or threshold changes because of it**.
+  - **Done:** both files; `$DZ/built/` still absent; base checks.
+
+**The kind**
+
+- [ ] S4 · **`birdlife_range` from loader to journal, tests first** (The kind; failures K1–K6; findings 1, 4, 5, 8, 9).
+  - **Red** → `$M/s4-tests-red.txt`: K1 in `tests/trace/load.test.ts`; K2–K6 in `tests/clueGame/rangeCredit.test.ts` (its line-24 filter excludes both keys; F7f's fixtures gain `creditKey`). Fixtures only: no profile credits the key yet.
+  - **Code:** `src/clueGame/profiles.ts` (`BIRDLIFE_RANGE_KEY`, `rangeCreditKey`, `checkProfile`, `TracedRangeRow.creditKey`, `tracedRangeProblems`), `scripts/trace/traceFile.ts` (`rangeKeyOf`, `parseTraceFile`), `scripts/content.ts` (`assertTracedRangesTrue` selects `legend`; build gate), `db/content/sources.json` id 20, `src/clueGame/citations.ts` (`FULL_CITATION_KEYS`), `JournalSheet.tsx:102`, comments in `pool.ts`, `JournalSheet.tsx`. **No `citations.json` entry here**: each lands with its bird. A source row with no page is checked by nothing.
+  - **Dev, read only:** `$M/dev.sh npm run content -- ranges` leaves `git status --short db/content` at `sources.json` only: the 36 shipped birds still pass the new rules.
+  - **E2E** (src changed): `CHROME_PATH=$CH $M/dev.sh npm run e2e:fresh > $M/s4-e2e.txt 2>&1` → `1424/1424`, seed 7, the Baseline's four mysteries; copy the run to `$M/e2e-s4/`, keep `e2e-baseline/report.json` as `$M/e2e-baseline-report.json` and delete `e2e-baseline/`.
+  - **Done:** the above; `npm test`; preview with no `PROBLEM`; `trace*` touched, so the re-trace proof again (`$M/retrace-s4-compare.txt`); base checks.
+- [ ] S5 · **Mission tools repointed, journal helper** (finding 6; `## Failure modes` FV, DC, LF, JS). No repo code.
+  - `dealer-check.ts`: the first argument may be a comma list; a bird must be on at least one of them.
+  - `live-files.sh`: also `birdlife_range` profiles → exactly one `datazone-<iucnId>-*.geojson` in `$DZ/built/` (`DZB=<dir>` overrides), else fail naming it; `--new` before the commit lists those only.
+  - `final-verify.sh`: usage `s16 | final | rel`; `SKIP` above; `dealer` → `north-america,africa,asia 115`; `seed7-pred` → `africa 115 40 7 --amphibia`; `seeds-as` and `bands` → one run per place (`seeds-<place>-$P.txt`, `sizeband-<place>-$P.txt`; `seeds.ts <place> 115 2000 --skip-round1 $SKIP`, `sets.sh bands <place> 115`); new jobs: `ranges` (then `git status --short db/content` into the status file), `retrace` + `compare` against `$M/retrace-base` (`retrace-compare-$P.txt`, outputs in `/tmp/ccblr-retrace`, deleted), `datazone` (every `$DZ/built/*.geojson`'s screenshot re-traced to `/tmp/ccblr-dz`, `compare.sh /tmp/ccblr-dz $DZ/built` → `datazone-compare-$P.txt`).
+  - **`$M/tools/journal-shot.mjs [--base <url>] <out dir> <common name>…`**, on `scripts/cdp.mjs` (`startBrowser`, `openPage`). Why: the standard run's `05-journal.png` isn't scrolled and the journal lists by id, so a new bird's card and the general line are never in it. Without `--base` it starts `node_modules/.bin/next dev` on a free port with `NEXT_DIST_DIR=.next-e2e`, as `scripts/e2e-fresh.mjs` does, and stops it. It seeds `localStorage` `clue-match:journal:v1` for the named animals (scientific names from `/api/clue-game/pool/`), opens `/explore/` → Menu → "Field journal" at 390 × 844, and per animal scrolls its card into view, waits for its map, prints its credit line, and shoots; then the list's last line. Exit 1 if a card, map, credit or line is missing.
+  - Proof on an existing bird: `CHROME_PATH=$CH $M/dev.sh node $M/tools/journal-shot.mjs $M/journal-s5 "Great Hornbill" > $M/s5-journal.txt` prints its Red List credit and `Range maps: IUCN Red List and BirdLife International.`; both shots looked at.
+  - `region-cols.ts` takes its place as an argument: no change. `snapshot.sh`, `restore.sh`, `refresh.sql`, `dev-*.sql`: already on this mission's paths (read in S15).
+  - **Done:** every FV/DC/LF/JS check in `$M/s5-tools-checks.txt`; `git status` clean but the plan; base checks.
+
+**Birds**
+
+- [ ] S6 · **Sage Grouse: range** (R). Expected 773,826 km², 11 parts; USA 762,322, CAN 11,504; Nearctic; no `notPresent`.
+- [ ] S7 · **Sage Grouse: profile** (P), next free id (115).
+  - Sources that carried facts in the records: assessment, ADW, All About Birds (Wayback), Wikipedia. BirdLife copies show 2016: no `birdlife` fact.
+  - `size`: the Architecture's rule (left out if a stated sex mass crosses 2 kg). Signs to source: `face_markings`, `throat_patch`, `feeds_on_ground`, maybe `territorial`.
+  - `feeds_on_ground` is held, not carried, by the Malleefowl (96): if it lands on this bird's own mystery, drop it.
+  - First `birdlife_range` profile: also run `live-files.sh --new HEAD` after the commit (LF2–LF4) and append to `$M/s5-tools-checks.txt`.
+- [ ] S8 · **Kori Bustard: range** (R). Expected 3,525,826 km², 5 parts; 12 countries over the line, `ZMB` 7,179; UGA 3,004 under; Afrotropics; nothing on SOM or SWZ.
+  - **ZMB under 5,000:** re-read the dots and run the folder check once; still under → the Brief's rule (anchor lost), left out. A stop for the owner isn't allowed here: record and go on.
+  - SWZ overlapping at all: `possibly-extinct`, not `uncertain` (its own row).
+- [ ] S9 · **Kori Bustard: profile** (P).
+  - ADW has a full account; the assessment has range and ecology prose. No `birdlife` fact (copies show 2016).
+  - Habitats include the marginal `forest`, `forest:tropical_dry`; `artificial` skipped. The earlier dealer pass was without them: this run decides.
+  - Signs to source: `feeds_on_ground`, `yellow_legs`, `feather_crest`, `loud_calls`. Anywhere: see what parts it from the Great Indian Bustard (110).
+  - Africa is the default e2e and CI place: `$M/tools/sets.sh replay africa 7` and `seeds.ts africa 115 40 7 --amphibia` → `$M/s9-seed7.txt`. If seed 7's deal changes (Baseline `7 90 55 29`), record the new one under Decisions; it's what CI plays once dev is built.
+- [ ] S10 · **Great Slaty Woodpecker: range** (R). Expected 2,540,061 km², 17 parts; 12 countries over the line, `KHM` 179,779, `BRN` 5,204 (either side is fine: record it); PHL, BTN under; IndoMalay, no Palearctic; nothing on SGP.
+- [ ] S11 · **Great Slaty Woodpecker: profile** (P).
+  - The assessment has the prose (clutch, groups, diet); BirdLife copies pass the same-assessment test, but `iucn` first. ADW has no account; Baker 1927 vol. IV p. 86 is a lead.
+  - A `birdlife` fact, if any, cites its own page (`…/text`), not the range's.
+  - `size` left out unless a tier 1–2 source states a mass. Too few traits to deal a round on Asia after P9: try one more sourced trait, then carry to S12.
+
+**Whole set**
+
+- [ ] S12 · **Final profiles, whole-set checks** (Older decks; Dealer check).
+  - One at a time: dealer check with all three places → `$M/dealer-check.txt`; the bot, `--deals`, `sets.sh sets/check`, `bands` per place, seed 7 replay and prediction, `seeds.ts` per place → `$M/{balance,deals,sets,…}-after*.txt` (the command lines are `final-verify.sh`'s); `$M/dev.sh ./scripts/db -v iucn=<sis,…> -f $M/tools/overlap-game.sql > $M/globe-expect.txt`.
+  - `git diff origin/main -- db/content > $M/ranges-diff.patch` (the `ranges` artifact).
+  - `$M/decks-dealt.md` (form: `cc-birds-asia/decks-dealt.md`; rows from `deck-rows.ts`): per bird its set and deck on its place and on Anywhere, look-alikes (Kori with 110; Sage Grouse with the Galliformes) and what parts them, all-bird sets per place before → after.
+  - **Must show:** Verification's Bot, Deals, Sets, Dealer, Seeds rows.
+  - **Handling:** a FAIL or an older animal in no set → a sourced profile fix, re-run; else leave out the last finished bird in the failing set, re-run. South America or Oceania changed with no bird there → a bug: find it. A bird mystery in round 1, 3 or 4 must exist among each place's tiers (round 2 is always lost); list 4 candidate seeds per place in `$M/seeds-picked.md`.
+  - **Done:** the above; `npm test`; preview; base checks.
+- [ ] S13 · **Content review** (Definition of done, Reviews).
+  - An `architecture-reviewer` subagent, read only, writes `$M/content-review.md`: per bird ≥ 2 traits against the extracts and ≥ 1 on the live or archive page; every sign against its meaning; `citations.json` entries; `notPresent` against the assessment; ≥ 4 control points per bird on the tiles; the three overlays; `rl-compare-*.txt`; the tracer diff against `retrace-s4-compare.txt`; every dealt note and AUDIT pair touching a new bird.
+  - Fix every real mismatch here (or split into steps before S14). A content fix re-runs P6–P9 for that bird and S12's runs.
+  - **Done:** each item fixed or rejected with a reason; base checks; `npm test`.
+- [ ] S14 · **Docs** (The kind, Docs). Scope's docs only, short.
+  - `docs/CONTENT_SOURCES.md`: tier table (`birdlife_range`), the countries rule (H29 covers it), the DataZone-range rule word for word beside the same-assessment rule, Citations, Birds (what the three taught: routes, sexed mass, held signs).
+  - `docs/SHAPEFILE_BEST_PRACTICES.md`: "From a DataZone screenshot" under the bird ranges section (window layout, read rule, refusals and next steps, one file per id in `built/`, km per px of the three, held-out result); H29 rule; the inputs check and live load cover both folders.
+  - `docs/DATABASE_SCHEMA.md` (`range_traced`: both legends, `assessment_id`'s meaning, the line refs that moved), `docs/DATABASE_ACCESS.md:52`, `CONTENT_LICENSE.md` (items row, Map data), `CONTEXT.md` "Traced range", `AGENTS.md` (Content line: the new mode; Birds line: ids 115–<114+n> and their places), `docs/research/birds-candidates.md` (outcome per bird; `## Next`: 36 + n of 40, Indian Peafowl left; finding 7 and the paler borders for a later mission).
+  - **Done:** `git diff --stat` docs only; every path, line ref and number in them re-checked; base checks.
+- [ ] S15 · **Release prep** (Order and release, 4).
+  - `live-files.sh HEAD > $M/s15-live-files.txt` (36 + n lines), `live-files.sh --new HEAD` (n lines).
+  - **`$M/h43-draft.md`** in H42's form (`/srv/critter-ai/handoff/critter-connect.md`, H42; H43 is the next free number, re-check), with placeholders for merge, check line, seeds, globe. In order: **first line** the factsheet check (each "Recommended citation" and URL vs `citations.json`; a one-line fix if they differ); `version.txt` shows the merge or later (**deploy before build**, with the reason); fresh dump; checkout, `npm ci`, the empty `git diff --stat <merge> HEAD -- db/content src/clueGame scripts/content.ts`; load only the n new files from `critter-vps:$DZ/built/` (spelled out) through `/tmp`, each `replaced 0 row(s) with 1` and its km²; `npm run content -- build`; both refreshes in one `-1` with `SET LOCAL statement_timeout = 0`; `content -- check` with the exact line; a seed per place; stop at the first refusal. "After your reply (agents)": inputs check live vs dev for the 36 + n ids, read-only counts, close. Also: BirdLife clause 7 (a free copy), `Terms.tsx` names only the Red List.
+  - **`$M/pr-body.md`** (form: `cc-birds-asia/pr-body.md`): what changed, per bird route/range/countries/left-out traits, the proof the 36 didn't move, false-"no" counts, seed 7's deal, what isn't live yet, the PR attribution line.
+  - **Read, don't run:** `snapshot.sh`, `restore.sh`, `dev-snapshot.sql`, `dev-restore.sql`, `dev-content-hash.sql`, `refresh.sql`.
+  - **Done:** `bash -n` on every `.sh` in `$M` and `$M/tools`; `$M/snapshot` and `$M/release-state.txt` don't exist; dev still holds `main`'s content (`$M/dev.sh ./scripts/db -f $M/tools/state.sql > $M/s15-state.txt`: 114 species, 36 + n traced); base checks.
+- [ ] S16 · **Pre-PR run:** `$M/tools/final-verify.sh s16`. Every must-show below holds; `e2e-s16/` written, `e2e-s4/` deleted. A failure is fixed in its own inserted step (S16a…), then this one re-runs.
+
+**After S16** (the runner's units, not steps): Astra code review (accepted MUST-FIX become S17…, then S16's run again if code or content changed) → the Final unit (`final-verify.sh final`, Summary, `status: done`) → Release, below. No Gemini code review.
+
+**Planner's calls and risks**
+- Range and profile are separate steps: either can fail alone, and only the first writes dev.
+- The birds' own E2E can't run before the merge: dev must keep `main`'s content while CI plays it. Offline proof until then: tests, preview, dealer, deals, sets.
+- Biggest risks: Zambia's margin (S8), thin traits (S7, S11), seed 7's deal once the Kori is in Africa (S9).
+
 ## Verification
+
+**E2E first.** One command, same seed = same run: `cd $WT && CHROME_PATH=$HOME/.local/bin/chrome-nosandbox [E2E_PLACE=continent:<place>] [E2E_SEED=<s>] $M/dev.sh npm run e2e:fresh`; each run leaves `e2e-artifacts/<run>/report.json` and screenshots.
+
+| | When | Scenario | Must show | Kept in `$M` |
+|---|---|---|---|---|
+| E1 | S4, S16 | seed 7 on dev (`main`'s content, branch code) | exit 0, `1424/1424`, Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi | `e2e-s4/`, then `e2e-s16/` |
+| E2 | Final unit | as E1; plus `npm run e2e:site` | as E1; site exit 0 | **`e2e-final/`: the named artifact**; `final-e2e-site-report.json` |
+| E3 | after the merge | seed 7 on the new dev build | exit 0, every check; mysteries = the prediction | `e2e-postmerge/seed7/` |
+| E4 | after the merge | per shipped bird, a seed on its place | the bird is a mystery **and found**, its round-end card's sources resolve | `e2e-postmerge/<place>-seed<s>/` |
+| J1 | S5 | `journal-shot.mjs`, Great Hornbill | Red List credit, new general line | `journal-s5/` |
+| J2 | after the merge | `journal-shot.mjs`, each shipped bird | its map, its exact DataZone credit, the general line | `journal-postmerge/` |
+
+**The block:** `$M/tools/final-verify.sh <P>`, `P` = `s16`, `final`, `rel`; one job at a time, exit codes in `$M/$P-status.txt`, outputs `$M/$P-*.txt` or `$M/*-$P.txt`. Must show, by Definition of done line:
+
+| Line | Command in the block | Must show |
+|---|---|---|
+| Typecheck, lint, unit | `npm run typecheck`, `npm run lint`, `npm test` | exit 0; 339 pass + 1 todo + the new tests, 0 fail |
+| Game E2E | `npm run e2e:fresh` through `dev.sh` | E1 |
+| Website | `npm run site:build`, `npm run e2e:site` | exit 0, 114 + n animals |
+| Build | `npm run build` with a dummy `DATABASE_URL` | exit 0 |
+| Preview | `npm run content -- preview` | 0 lines of `PROBLEM` or `cite warn`, all 114 + n |
+| `ranges` idempotent | `$M/dev.sh npm run content -- ranges` | exit 0 (credits true to dev's rows); `git status --short db/content` empty |
+| Older animals | `git diff --stat origin/main -- db/content/animals` | n new files; any older one has its reason in Decisions |
+| Bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania`, and `--places world` | south-america and oceania rows equal `balance-before.txt`; others 34/24/20 → +1 per shipped bird, world 114 + n; careful found and ★★★ recorded beside the Baseline's |
+| Deals | the same with `--deals` | every deck tells all 5 apart (`k of k`), new fingerprints recorded |
+| Sets | `sets.sh sets …`, `sets.sh check` ×2 | `RESULT PASS` twice: every older animal still in a set; all-bird sets before → after |
+| Dealer | `dealer-check.ts north-america,africa,asia 115 --universal $U --audit $AUDN` | `birds: n PASS of n`, anchors present, gate (mystery ≥ 115) 0; listed and universal entries with shares (ship under H34 = a) |
+| Seeds, bands | `replay africa 7`, `seeds.ts …`, `bands …` | the values S12 recorded; ≥ 1 seed per place with the bird in round 1, 3 or 4 |
+| Tracer unmoved | `retrace.sh`, `compare.sh … $M/retrace-base` | `TOTAL same=129 diff=0` |
+| Loaded = final code | `datazone` job | `same=<3n> diff=0`: today's code gives `built/`'s files |
+| Scope | `git diff --stat origin/main` | only Scope's files and this plan; no image, GeoJSON or sidecar: `git diff --name-only origin/main \| grep -Ei '\.(png\|jpe?g\|geojson)$'` prints nothing |
+
+The block doesn't cover: each bird's range proof (`trace-`, `rl-compare-`, `overlap-`, `load-<sis>.txt`, the overlay, `birds/<sis>-*.md`), the held-out check (`s3-held-out.md`), the review (`content-review.md`). The Summary points to them and lists what the Definition of done asks, plus `Terms.tsx` and the website's live counts (114 + n while live plays 114).
+
+**Only after the merge** (the runner's Release unit; may span sessions). `D` = the deployed commit. Each finished sub-step gets a line `<UTC> <sub-step> <detail>` in `$M/release-state.txt`; a resumed session starts at the first one missing. CI guard and the 03:00 rule before every dev write.
+
+0. **Preconditions:** code review recorded, its steps checked; `final-status.txt` all exit 0; handoff read; `$M/live-ro.sh ./scripts/db -f $M/tools/state.sql > $M/rel-live-state.txt`: 114 species, 36 traced.
+1. **Merge and deploy:** rebase on `origin/main`; if another mission took id 115 or touched the same files, renumber and re-run S12 first. `final-verify.sh rel`; push; `gh pr create --base main --body-file $M/pr-body.md`; CI as `~/.claude/CLAUDE.md` says (`check` must pass, `e2e` is advice); `gh pr merge <n> --merge`; `deploy critter-connect > $M/postmerge-deploy.txt 2>&1`.
+   - **Smoke** → `$M/postmerge-smoke.txt`: `version.txt` = `D`, the merge is its ancestor; `https://critterconnect.org/`, `https://play.critterconnect.org/`, `/explore/`, `/api/places/`, `/api/clue-game/pool/` 200; the site says 114 + n real animals, 36 + n birds; the live pool still has 114; `journal-shot.mjs --base https://play.critterconnect.org $M/journal-live "Great Hornbill"` shows the credit and the new line (live reads only).
+   - Failed deploy or smoke: revert as `~/.claude/CLAUDE.md` says.
+2. **Dev build from `D`:**
+   1. The merge push's CI run has ended, whatever its result.
+   2. `$M/tools/snapshot.sh <merge> > $M/postmerge-snapshot.txt 2>&1` → `snapshot ok … (species 114)`. `$M/snapshot/` already there = this release's: go on.
+   3. Dry run: `$M/tools/restore.sh > $M/postmerge-restore-dryrun.txt 2>&1` → `restore verified`.
+   4. `git diff --quiet $D HEAD -- db src scripts` → build in place. Otherwise `git worktree add --detach /tmp/ccblr-D $D`, link `node_modules`, never an `.env.local` there, `export CC_WT=/tmp/ccblr-D`, every DB command through `$M/dev.sh`; removed at the end.
+   5. Load the n files `live-files.sh --new $D` lists: `replaced 1 row(s) with 1` (staged before) → `$M/postmerge-loads.txt`. Then `$M/dev.sh npm run content -- build > $M/postmerge-build.txt 2>&1 && $M/dev.sh ./scripts/db -1 -f $M/tools/refresh.sql > $M/postmerge-refresh.txt 2>&1`.
+   6. `$M/dev.sh npm run content -- check > $M/postmerge-check.txt 2>&1` → `Pool: <114 + n> playable of <114 + n> species, …`, `0 errors, 0 warnings.`
+   7. Globe: `gk1-view-keys.sql` with the shipped sis = `globe-expect.txt`'s keys → `$M/postmerge-globe.txt`; `clue_match_ranges` lon/lat per bird vs the Red List fill (Architecture's points ± 0.1°) → `$M/postmerge-globe-points.txt`; the dealer check on `D` = `dealer-check-final.txt`.
+   8. **E3.** One re-run only for board timing. A paging check missed only because the Kori changed seed 7's deal (S9's prediction said so) is a coverage gap: record, carry on.
+   9. **E4**, per shipped bird: seeds from `seeds-<place>-final.txt`, tier b then a, the bird (`*`) in round 3, 4 or 1. The first run where it's found and every other failure is a known coverage miss counts. Skip a seed only on the signatures in `cc-birds-asia`'s plan, Release 2.9 (`git show origin/agent/cc-birds-asia:plans/2026-12-08-cc-birds-asia.md`). At most 4 runs per place; none counts → keep the build, record "not run: seeds tried, why".
+   10. **J2**, then the shots looked at.
+3. **Rollback.** A real failure in 2.5–2.10 that the commit before the birds passes: CI guard, `$M/tools/restore.sh > $M/postmerge-restore.txt 2>&1` → `restore verified` (114 species; the n staged `range_traced` rows stay: no species, so invisible), a handoff item with the output, no H43, `Result: failed: <what>`, `MISSION_BLOCKED`. A test-script gap or pre-existing bug: record, skip that seed, carry on. Live needs no rollback: nothing there uses the key until Danby builds.
+4. **H43:** fill `h43-draft.md` (merge, `D`, check line, seed per place and what it deals, globe, km²), re-check the number, file it. `Blocks: the n birds in the live game (live keeps 114 animals until this runs; nothing is broken meanwhile)`.
+5. Record under `## Release` (merge, deploy's last line, smoke, snapshot, check line, globe, seeds), `Result: done`, a line in the PR and the Summary.
+
+**Disk:** screenshots only in the latest intermediate E2E folder and `e2e-final/`; `e2e-postmerge/` is the release's one folder: per run `report.json` and the PNGs of the new bird's rounds, the rest deleted. `rel`: `report.json` only. After copying, delete `e2e-artifacts/<run>/`; `.next/` after each build.
+
+## Failure modes
+
+The repo code's list is the Architecture's (failures S1–S10, K1–K6). This adds only the mission tools of steps S3 and S5, written before they are: what could go wrong → the recorded check.
+
+- **RC1 · `rl-compare` measures something else than the design did** → on `$RE/smoke/` it reproduces `q3.txt`, `diff.txt`, `p3.txt` (within 1 %).
+- **RC2 · it compares a bird with another's Red List fill** → the file's `id_no` must match the key, else exit 1; tried once with a wrong key.
+- **DC1 · the comma list loosens the dealer check** → `asia 109 --universal $U --audit $(seq -s, 79 114)` gives the same output before and after the edit, and `cc-birds-asia/dealer-check-final.txt`'s bar the two file paths (true today). `africa 109` still FAILs the six Asia birds.
+- **LF1 · the 36 change or move** → `live-files.sh HEAD` = `cc-birds-asia/s19-live-files.txt` (true today).
+- **LF2–LF4 · a credited bird's file missing, doubled, or superseded passes** → after S7's commit: an empty `DZB` exits 1 naming the sis; a temp folder with two `datazone-22679503-*.geojson` exits 1; `--new` prints exactly one line.
+- **FV1 · `final-verify.sh` still judges Asia or an old id** → `grep -nE 'asia 109|africa 109|seeds-as-|bands asia 109' $M/tools/final-verify.sh` prints nothing; `bash -n` passes.
+- **FV2 · a new job fails without showing** → every job goes through `r`, so `$P-status.txt` has its exit code; the `compare` lines are read for `diff=0`, since `compare.sh` exits 0 on a diff.
+- **JS1 · a missing card or credit still exits 0** → run once with a name that isn't in the pool: exit 1.
+- **JS2 · the server or Chrome outlives the run** → after it, `pgrep -f 'next dev'` shows nothing it started.
+- **JS3 · it touches live data** → it only GETs; the journal is the throwaway Chrome profile's `localStorage`.
 
 ## Code review (Astra)
 
@@ -494,5 +709,6 @@ SHOULD-CONSIDER:
 - 2026-12-12 07:53 UTC · **Astra review**: APPROVE_WITH_CHANGES, 3 MUST-FIX, for Revision. Lead's checks, against code and docs: (1) `CONTENT_SOURCES.md:200` does ask more than a matching map: printed assessment id, or latest history row + capture date + no later assessment at Crossref/DataCite; the design leans on overlap alone. Settle it with that evidence, not by refusing Danby's screenshots. (2) real: `load` commits DELETE + INSERT in its own transaction (`trace-range.ts:263-279`), the one-credit check only runs in `content`; refuse mixed kinds in `parseTraceFile`. (3) = Fable's MUST-FIX 3. No code changed.
 - 2026-12-12 08:03 UTC · **Gemini review**: APPROVE_WITH_CHANGES, 2 MUST-FIX, for Revision. Lead's checks, against code: (1) real: `pathData`/`writeOverlay` draw `fit` at the image's own origin, no offset, so a cropped overlay with a full-page fit sits 182 px low; pin one frame, and have S1 cover the overlay. (2) real but overstated, and its fix is too small: run through `raster.ts`, 1–2 px stripes die at the edge as elsewhere; only 3–4 px stripes parallel to it, and corner bits, survive. A 2 px pad still keeps them (outside the pad counts as mask); **pad ≥ 3 px** removes them and real fill still reaches the edge, so the edge refusal holds. SHOULD items: 3 real (`JournalSheet.tsx:102` says "Range maps: IUCN Red List", in Scope; `Terms.tsx` isn't, so for the Summary); 4 real (`rangeCredit` gives null without a citation); 1 not checked. No code changed.
 - 2026-12-12 08:14 UTC · **Revision**: all 8 MUST-FIX resolved in the Architecture (Revision notes), no bird off route 1. Kori re-read by hand: max residual 1.20 px, 3,525,826 km², ZMB 7,179. Lead's checks: own refit of the 11 Kori points (rms 0.79, max 1.20 px, 0.053°); Conakry, Maputo, Mogadishu, Cape Town reads sit on their ring centres at 20×; new overlay looked at (crosses on dots, hatching and pink out); raw Crossref/DataCite answers give the three cited assessments as latest; marginal habitats only in the Kori's record; all 36 dev rows `Extant (resident)`; Baseline and reviews untouched. Next: Steps. No code changed.
+- 2026-12-12 08:27 UTC · **Steps**: 16 steps, Verification (block, post-merge, rollback), Failure modes for mission tools. Lead's checks: only empty sections filled; cited files, helpers, e2e env vars, `cdp.mjs` exports, journal key, seed/dealer flags and evidence files exist; source id 20 and H43 free; photo-less/wide-initial ids in `SKIP` are the Asia mission's. Birds' own e2e can only run after the merge (dev keeps `main`'s content while CI plays it). Next: S1. No code changed.
 
 ## Summary
