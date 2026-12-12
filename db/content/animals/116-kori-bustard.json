@@ -46,7 +46,7 @@
     },
     "diet": {
       "value": "mixed",
-      "note": "It eats insects, lizards, mice, seeds, berries and roots.",
+      "note": "It eats insects, reptiles, small rodents, seeds, berries and roots.",
       "source": "adw"
     },
     "activity": {
@@ -121,9 +121,6 @@
     {
       "category": "morphology",
       "text": "It has a white eyebrow with thin dark bands, just below its black crown.",
-      "tags": [
-        "face_markings"
-      ],
       "source": "literature",
       "url": "https://archive.org/details/cu31924051794786"
     },
@@ -175,7 +172,7 @@
     },
     {
       "category": "behavior",
-      "text": "It is a quiet bird, but barks when surprised, and growls when its chicks are in danger.",
+      "text": "It is usually quiet, but barks when surprised, and growls when its chicks are in danger.",
       "source": "adw"
     },
     {
@@ -200,7 +197,7 @@
     },
     {
       "category": "diet",
-      "text": "It also eats lizards, mice and other small animals, along with seeds, berries and roots.",
+      "text": "It also eats reptiles, small rodents and other birds, along with seeds, berries and roots.",
       "source": "adw"
     },
     {
@@ -210,7 +207,7 @@
     },
     {
       "category": "diet",
-      "text": "It eats the sweet gum that oozes from acacia trees.",
+      "text": "It eats the gum that oozes from acacia trees.",
       "source": "adw"
     },
     {
@@ -290,7 +287,7 @@
     },
     {
       "category": "life_description",
-      "text": "At the National Zoo in Washington, DC, the first chick hatched in October 1997.",
+      "text": "The National Zoo in Washington, DC, first bred these birds in October 1997.",
       "source": "smithsonian"
     },
     {

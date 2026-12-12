@@ -75,7 +75,7 @@
     },
     {
       "category": "habitat",
-      "text": "It nests where the shrubs grow thickly, but shows off for mates on open ground, such as a ridgetop or a dry lakebed.",
+      "text": "It usually nests where the shrubs grow thickly, but shows off for mates on open ground, such as a ridgetop or a dry lakebed.",
       "source": "allaboutbirds"
     },
     {
@@ -93,9 +93,6 @@
     {
       "category": "morphology",
       "text": "Males have a black head and throat, above a fluffy white ruff on the breast.",
-      "tags": [
-        "throat_patch"
-      ],
       "source": "allaboutbirds",
       "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/id"
     },
@@ -123,12 +120,15 @@
     },
     {
       "category": "behavior",
-      "text": "A showing-off male fans his tail, gulps air, and makes popping sounds with two yellow air pouches on his chest.",
+      "text": "A showing-off male fans his tail, gulps air, and makes popping sounds with yellow air pouches on his chest.",
       "source": "allaboutbirds"
     },
     {
       "category": "behavior",
-      "text": "On the display ground, each male guards a patch just a few metres wide.",
+      "text": "On the display ground, each male defends a patch of his own, just a few metres wide.",
+      "tags": [
+        "territorial"
+      ],
       "source": "allaboutbirds"
     },
     {
@@ -221,7 +221,7 @@
     },
     {
       "category": "key_fact",
-      "text": "The booming sound of a male's display is loudest to his left and right, so he often stands sideways to a female.",
+      "text": "The booming sound of a male's display is loudest to his left and right, so he may stand sideways to a female.",
       "source": "allaboutbirds",
       "url": "https://www.allaboutbirds.org/guide/Greater_Sage-Grouse/overview"
     },
