@@ -1,0 +1,333 @@
+{
+  "id": 117,
+  "commonName": "Great Slaty Woodpecker",
+  "scientificName": "Mulleripicus pulverulentus",
+  "taxonomy": {
+    "class": "Aves",
+    "order": "Piciformes",
+    "family": "Picidae",
+    "genus": "Mulleripicus"
+  },
+  "iucnId": 22681585,
+  "redList": {
+    "category": "VU",
+    "year": 2023,
+    "trend": "decreasing",
+    "url": "https://www.iucnredlist.org/species/22681585/241500854"
+  },
+  "systems": [
+    "terrestrial"
+  ],
+  "habitats": [
+    "forest",
+    "forest:mangrove",
+    "forest:tropical_moist_lowland",
+    "forest:tropical_moist_montane",
+    "forest:tropical_swamp",
+    "savanna",
+    "savanna:moist"
+  ],
+  "elevation": [
+    0,
+    600
+  ],
+  "traits": {
+    "covering": {
+      "value": "feathers",
+      "source": "iucn"
+    },
+    "diet": {
+      "value": "insects",
+      "note": "It eats mostly ants, termites and stingless bees, and sometimes small fruit.",
+      "source": "iucn"
+    },
+    "activity": {
+      "value": "day",
+      "note": "It leaves its sleeping hole around dawn and goes back in at dusk.",
+      "source": "literature",
+      "url": "https://doi.org/10.17087/000077"
+    },
+    "social": {
+      "value": "groups",
+      "note": "It looks for food in noisy groups of three to six.",
+      "source": "iucn"
+    },
+    "birth": {
+      "value": "eggs",
+      "source": "iucn"
+    },
+    "young": {
+      "value": "few",
+      "note": "It lays two to four eggs.",
+      "source": "iucn"
+    }
+  },
+  "clues": [
+    {
+      "category": "habitat",
+      "text": "It lives in old, partly open tropical forest, both the kind that drops its leaves and the evergreen kind.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It also uses swamp forest, tall mangroves, and clearings with a few tall trees left standing.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It is most common in lowlands and low hills below 600 m, but now and then goes up to 2,000 m.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It depends on old forest, where it can find trees thick enough to nest in.",
+      "source": "iucn"
+    },
+    {
+      "category": "habitat",
+      "text": "It doesn't migrate, but where the seasons differ a lot, its home area seems to grow in winter.",
+      "source": "iucn"
+    },
+    {
+      "category": "morphology",
+      "text": "Almost all of it is ashy gray. Its head is the palest part, with a tiny, paler spot at the tip of each feather.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "Its chin, throat and the front of its neck are buff yellow, unlike the gray around them.",
+      "tags": [
+        "throat_patch"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "A male has a crimson patch on each cheek, below the eye. A female has none.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its bill is big and straight with a tip like a chisel, and small feathers cover its nostrils.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "morphology",
+      "text": "Its tail feathers are long and very stiff.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "morphology",
+      "text": "It is about 50 cm long, and has no crest on its head.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "It is usually seen high up on the trunks and top branches of trees.",
+      "tags": [
+        "often_in_trees"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207302"
+    },
+    {
+      "category": "behavior",
+      "text": "Each group lives across a large area.",
+      "source": "iucn"
+    },
+    {
+      "category": "behavior",
+      "text": "In a feeding group, females spend more time climbing and searching, while males do more hammering and pecking.",
+      "tags": [
+        "climber"
+      ],
+      "source": "literature",
+      "url": "https://doi.org/10.1093/condor/106.2.309"
+    },
+    {
+      "category": "behavior",
+      "text": "A group follows one another from the top of one tall tree to the next, screaming with loud, harsh cries.",
+      "tags": [
+        "screecher"
+      ],
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "Its flight is heavy and dipping, high above the treetops, and its wings make a lot of noise.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "When it taps on wood, the beats start slow, then get faster and faster and end in a long roll.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "behavior",
+      "text": "At dusk its group gathers near its sleeping trees, calling a lot, then each bird goes into a hole of its own.",
+      "source": "literature",
+      "url": "https://doi.org/10.17087/000077"
+    },
+    {
+      "category": "diet",
+      "text": "It raids the nests of ants, termites and stingless bees, often in the trunks and branches of big old trees.",
+      "source": "iucn"
+    },
+    {
+      "category": "diet",
+      "text": "Two to five members of a group often feed at the same insect nest at once.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/condor/106.2.309"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its eggs are about 36 mm long and 29 mm wide.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Both parents dig the nest hole, sit on the eggs and raise the chicks, and at some nests other adults help.",
+      "source": "iucn"
+    },
+    {
+      "category": "reproduction",
+      "text": "The doorway of its nest hole is about 10 cm wide, and is often very high up in a tree.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "reproduction",
+      "text": "Its eggs hatch after only 12 or 13 days, and the chicks leave the nest when they are five or six weeks old.",
+      "source": "literature",
+      "url": "https://doi.org/10.3161/00016454ao2025.60.1.007"
+    },
+    {
+      "category": "conservation",
+      "text": "It is rated Vulnerable: about 10,000 to 70,000 adults are thought to be left.",
+      "source": "iucn"
+    },
+    {
+      "category": "conservation",
+      "text": "Loggers cut the big, hollow trees it needs, and forest is cleared to grow oil palms and rubber trees.",
+      "source": "iucn"
+    }
+  ],
+  "facts": [
+    {
+      "category": "key_fact",
+      "text": "It is the largest woodpecker in Asia, and may be the largest one still alive anywhere.",
+      "source": "literature",
+      "url": "https://doi.org/10.17087/000077"
+    },
+    {
+      "category": "key_fact",
+      "text": "Its numbers may have dropped by as much as 90% in 100 years, mostly because forests were logged.",
+      "source": "literature",
+      "url": "https://doi.org/10.17087/000077"
+    },
+    {
+      "category": "key_fact",
+      "text": "It used to nest in Singapore, but after 1949 nobody recorded one there until 2018.",
+      "source": "iucn"
+    },
+    {
+      "category": "life_description",
+      "text": "The first nest ever found was in a huge fallen tree that people used as a bridge over a stream.",
+      "source": "literature",
+      "url": "https://archive.org/details/in.ernet.dli.2015.207296"
+    },
+    {
+      "category": "life_description",
+      "text": "Its groups sometimes join White-bellied Woodpeckers for a while, but the two kinds eat from different places.",
+      "source": "literature",
+      "url": "https://doi.org/10.1093/condor/106.2.309"
+    },
+    {
+      "category": "life_description",
+      "text": "Scientists who watched its nests found that Bengal monitor lizards and yellow-throated martens hunt its chicks.",
+      "source": "literature",
+      "url": "https://doi.org/10.3161/00016454ao2025.60.1.007"
+    },
+    {
+      "category": "life_description",
+      "text": "In the foothills of the Himalaya, groups of up to 12 have been seen.",
+      "source": "literature",
+      "url": "https://doi.org/10.17087/000077"
+    }
+  ],
+  "sources": {
+    "iucn": "https://www.iucnredlist.org/species/22681585/241500854",
+    "birdlife_range": "https://datazone.birdlife.org/species/factsheet/great-slaty-woodpecker-mulleripicus-pulverulentus#range-map"
+  },
+  "photo": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Great_Slaty_Woodpecker_Kaladhungi_Nainital_Uttarakhand_India_07.10.2014.jpg",
+    "credit": "Dibyendu Ash",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Great_Slaty_Woodpecker_Kaladhungi_Nainital_Uttarakhand_India_07.10.2014.jpg"
+  },
+  "range": {
+    "realms": [
+      "realm:indomalayan"
+    ],
+    "countries": [
+      {
+        "code": "BGD",
+        "name": "Bangladesh"
+      },
+      {
+        "code": "BRN",
+        "name": "Brunei"
+      },
+      {
+        "code": "KHM",
+        "name": "Cambodia"
+      },
+      {
+        "code": "CHN",
+        "name": "China"
+      },
+      {
+        "code": "IND",
+        "name": "India"
+      },
+      {
+        "code": "IDN",
+        "name": "Indonesia"
+      },
+      {
+        "code": "LAO",
+        "name": "Laos"
+      },
+      {
+        "code": "MYS",
+        "name": "Malaysia"
+      },
+      {
+        "code": "MMR",
+        "name": "Myanmar"
+      },
+      {
+        "code": "NPL",
+        "name": "Nepal"
+      },
+      {
+        "code": "THA",
+        "name": "Thailand"
+      },
+      {
+        "code": "VNM",
+        "name": "Vietnam"
+      }
+    ]
+  }
+}

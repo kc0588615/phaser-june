@@ -583,7 +583,7 @@ SHOULD-CONSIDER:
   - Signs to source: `feeds_on_ground`, `yellow_legs`, `feather_crest`, `loud_calls`. Anywhere: see what parts it from the Great Indian Bustard (110).
   - Africa is the default e2e and CI place: `$M/tools/sets.sh replay africa 7` and `seeds.ts africa 115 40 7 --amphibia` → `$M/s9-seed7.txt`. If seed 7's deal changes (Baseline `7 90 55 29`), record the new one under Decisions; it's what CI plays once dev is built.
 - [x] S10 · **Great Slaty Woodpecker: range** (R). Expected 2,540,061 km², 17 parts; 12 countries over the line, `KHM` 179,779, `BRN` 5,204 (either side is fine: record it); PHL, BTN under; IndoMalay, no Palearctic; nothing on SGP.
-- [ ] S11 · **Great Slaty Woodpecker: profile** (P).
+- [x] S11 · **Great Slaty Woodpecker: profile** (P).
   - The assessment has the prose (clutch, groups, diet); BirdLife copies pass the same-assessment test, but `iucn` first. ADW has no account; Baker 1927 vol. IV p. 86 is a lead.
   - A `birdlife` fact, if any, cites its own page (`…/text`), not the range's.
   - `size` left out unless a tier 1–2 source states a mass. Too few traits to deal a round on Asia after P9: try one more sourced trait, then carry to S12.
@@ -758,6 +758,9 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
   | Singapore | 1220.2, 1093.8 | -0.09, 0.68 | -0.003, -0.024 |
   | Jakarta | 1305.8, 1307.9 | -0.38, 0.54 | -0.013, -0.019 |
   | Kupang | 1787.3, 1422.0 | 0.28, -0.92 | 0.010, 0.032 |
+- **S11, Great Slaty Woodpecker is id 117.** `size` and `lifespan` left out (no tier 1–3 source read gives them), `trees` too ("comes down rarely" not stated). Carries `throat_patch`, `often_in_trees`, `climber`, `screecher`. `face_markings` and `shares_food` hold but are dropped by the gate (its own Anywhere round, with the Keel-billed Toucan) and listed. `territorial` not taken ("occupy" isn't "defend", as the Ground Woodpecker).
+- **S11, sources beyond the records:** Baker 1927 and Blanford 1895 (already cited volumes, pages widened), Kumar & Shahabuddin 2012 (full), Lammertink 2004 and Kumar et al. 2026 by their abstracts only (full texts not readable here). For S13: check those two abstracts' items.
+- **S11, audit of older birds:** the Keel-billed Toucan may hold `shares_food` (ADW: "throw fruit into each other's mouths"); listed as held, its profile untouched.
 
 ## Log
 
@@ -778,5 +781,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 11:20 UTC · **S8**: Kori Bustard range traced and loaded on dev (`$M/birds/22691928-kori-bustard.md`): 3,525,826 km², 5 parts, 12 countries over the line, anchor ZMB 7,184, UGA 3,004 under, nothing on SOM or SWZ, Afrotropics, no `notPresent`; max residual 1.20 px / 0.044°; globe point 21.67, −25.01, 514 km inside the Red List fill; IoU 0.976. Assessment still the latest (Crossref, DataCite re-run). GeoJSON byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 38 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 - 2026-12-12 11:35 UTC · **S9**: Kori Bustard profile (116), 32 clues, 8 facts, every item quoted in `$M/birds/22691928-kori-bustard.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives 12 countries, Afrotropics, and rewrites no older profile. Dealer **PASS** on Africa (Crane, Ground-hornbill, Woodpecker, Goshawk) and dealt with the Great Indian Bustard Anywhere, parted by region and forest; 0 false "no"s on its own rounds. Every older Africa animal still in a set. Seed 7's deal changes (Decisions). `npm test` 365 pass + 1 todo, typecheck, lint exit 0. For S14: `yellow_legs`, `camouflage` now carried by another bird; `yellow_legs` first carried by a bird. No database write.
 - 2026-12-12 11:41 UTC · **S10**: Great Slaty Woodpecker range traced and loaded on dev (`$M/birds/22681585-great-slaty-woodpecker.md`): 2,539,951 km², 17 parts, 12 countries over the line, anchor KHM 179,789, BRN 5,217 over, PHL and BTN under, nothing on SGP, IndoMalay, no `notPresent`; max residual 1.20 px / 0.039°; globe point 103.43, 14.80, 288 km inside the Red List fill; IoU 0.948. Assessment still the latest (Crossref, DataCite re-run). GeoJSON byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 39 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
+- 2026-12-12 12:04 UTC · **S11**: Great Slaty Woodpecker profile (117), 26 clues, 7 facts, every item quoted in `$M/birds/22681585-great-slaty-woodpecker.md`. Preview no `PROBLEM`, no `cite warn`; `ranges` gives 12 countries, IndoMalay, and rewrites no older profile. Dealer **PASS** on Asia (Great Hornbill, Trogon, Malkoha, Green Peafowl), 0 false "no"s on its own rounds; listed shares Asia 0 %, Africa 3.4 %, North America 12.4 %, Anywhere 1.7 %. `npm test` 365 pass + 1 todo, typecheck, lint exit 0. For S14: `climber` and `screecher` are first carried by a bird. All three birds now have profiles. No database write.
 
 ## Summary
