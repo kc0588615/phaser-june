@@ -568,7 +568,7 @@ SHOULD-CONSIDER:
 
 **Birds**
 
-- [ ] S6 · **Sage Grouse: range** (R). Expected 773,826 km², 11 parts; USA 762,322, CAN 11,504; Nearctic; no `notPresent`.
+- [x] S6 · **Sage Grouse: range** (R). Expected 773,826 km², 11 parts; USA 762,322, CAN 11,504; Nearctic; no `notPresent`.
 - [ ] S7 · **Sage Grouse: profile** (P), next free id (115).
   - Sources that carried facts in the records: assessment, ADW, All About Birds (Wayback), Wikipedia. BirdLife copies show 2016: no `birdlife` fact.
   - `size`: the Architecture's rule (left out if a stated sex mass crosses 2 kg). Signs to source: `face_markings`, `throat_patch`, `feeds_on_ground`, maybe `territorial`.
@@ -709,6 +709,20 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - **S3, held-out result (information; no constant changed):** Sage Grouse and Kori wide traces agree with the close-ups (−1.8 %, +0.2 %; same countries; ZMB 6,834 over the line from a second screenshot with its own points). Woodpecker −7.9 %, IoU 0.876 with the Red List fill, under the 0.90 "stop and look" line: looked at, placement right, but at 13 km/px the cleaning drops parts under 65 km wide (Himalayan strip, Palawan), so BRN falls under. The close-up is the one to use. Its control points are 10 capes (Natural Earth's extreme points), as that page has no dots.
 - **S4, small choices:** the class's codes 1/1/1 live once, as `BIRDLIFE_RANGE_CODES` in `traceFile.ts`; `datazone.ts` uses them (one-line change there, so the three close-ups were re-traced too). A credited id whose `range_traced` legend is unknown gives that one problem and no follow-ups. The factsheet rule checks the slug's end (the scientific name); the common name in front only has to be there, as BirdLife's can differ from ours.
 - **S5, tools a little stricter than the step:** `live-files.sh` also refuses a DataZone file whose rows aren't the profile's id and assessment (its name, unlike a Red List file's, carries no assessment), and a profile with both credits. `dealer-check.ts` refuses an unknown continent, so a typo in the comma list can't pass unseen. In `final-verify.sh` the tracer jobs fail by themselves unless `compare.sh`'s last line is exactly the expected total, since it exits 0 on a diff and doesn't see a missing output. `journal-shot.mjs` refuses to start its own server without `DATABASE_URL`: Next would fall back to `.env.local`, which is live.
+- **S6, Sage Grouse takes route 1.** Close-up screenshot, sidecar unchanged since S2; `notPresent` empty (trace overlaps USA and CAN only, both listed). Control points (px on the 2560 × 1440 image; dots are OSM's, coordinates Wikipedia's):
+
+  | Point | x, y | dx, dy px | dlon, dlat ° |
+  |---|---|---|---|
+  | Calgary | 1009.8, 363.9 | 0.40, 0.24 | 0.009, −0.003 |
+  | Winnipeg | 1783.6, 446.6 | −0.21, 0.12 | −0.004, −0.002 |
+  | Vancouver | 595.3, 490.9 | 0.08, −0.38 | 0.002, 0.005 |
+  | Sacramento | 669.9, 1172.2 | 0.55, −0.35 | 0.012, 0.006 |
+  | Las Vegas | 959.6, 1311.3 | −0.47, −0.16 | −0.010, 0.003 |
+  | Albuquerque | 1347.9, 1372.9 | −0.61, 0.38 | −0.013, −0.007 |
+  | Denver | 1424.3, 1103.8 | −0.24, −0.36 | −0.005, 0.006 |
+  | Omaha | 1839.0, 1012.1 | 0.23, −0.67 | 0.005, 0.011 |
+  | Milwaukee | 2205.3, 902.8 | 1.04, 0.61 | 0.023, −0.010 |
+  | Regina | 1441.3, 407.1 | −0.78, 0.57 | −0.017, −0.008 |
 
 ## Log
 
@@ -724,5 +738,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 10:13 UTC · **S3**: `$M/tools/rl-compare.sh <geojson> <sg|kb|wp>` (runs `rl-compare.ts` on dev, read only). On `$RE/smoke/` it gives the prototype's areas, IoU, countries and globe points within 1 % (`$M/s3-rl-compare.txt`; slivers of 20–160 km² move by up to 20 km², and the woodpecker lists 40 pieces where the prototype stopped at 25); wrong key exits 1 (RC1, RC2). Held-out check on the three wide screenshots: `$M/s3-held-out.md`, no refusal, overlays looked at. `$DZ/built/` absent. No repo code; typecheck, lint exit 0.
 - 2026-12-12 10:46 UTC · **S4**: `birdlife_range` from loader to journal (source id 20, `rangeKeyOf`, `rangeCreditKey`, mixed-kind refusal, journal's general line). K1–K6: 8 tests, red first (`$M/s4-tests-red.txt`). `npm test` 365 pass + 1 todo, typecheck, lint exit 0; preview no `PROBLEM`; `content -- ranges` on dev changes no profile, so the 36 birds pass the new rules. Re-trace: 47 maps `TOTAL same=129 diff=0`; three close-ups `same=9 diff=0` vs S2. Loader check reads 37 kept Red List traces and the 3 DataZone ones (`$M/s4-parse.txt`). E2E **1424/1424**, seed 7, Baseline's four mysteries (`$M/e2e-s4/`; `e2e-baseline/` deleted, its report kept). Journal's new line isn't in any e2e shot: S5's helper shows it. Nothing written to a database.
 - 2026-12-12 10:58 UTC · **S5**: mission tools repointed, `journal-shot.mjs` written (`$M/s5-tools-checks.txt`). DC1: `asia 109` output unchanged by the comma list, `africa 109` still fails the six Asia birds. LF1: the 36 as in Asia's list; LF2–LF4 pass on a throwaway commit with a made-up profile (S7 repeats them on the real one). FV1, FV2: no Asia argument left; the new tracer jobs, run from the script's own text, exit 0 on today's code (`same=129 diff=0`, `same=9 diff=0`) and 1 on nothing built, one changed digit or a missing output. The whole block first runs in S16. J1, JS1, JS2: Great Hornbill's credit and the new general line shown (`$M/journal-s5/`, looked at), three birds scroll into view, a missing animal or credit exits 1, nothing left running after a kill. Typecheck, lint exit 0. No repo code; nothing written to a database.
+- 2026-12-12 11:02 UTC · **S6**: Sage Grouse range traced and loaded on dev (`$M/birds/22679503-sage-grouse.md`): 773,884 km², 11 parts, USA 762,375, CAN 11,510, Nearctic, no `notPresent`; max residual 1.21 px / 0.023°; globe point −117.57, 42.44, 120 km inside the Red List fill; IoU 0.953. Assessment still the latest (Crossref, DataCite re-run). Output byte-equal to S2's smoke; overlay looked at. `replaced 0 row(s) with 1`; dev 114 species, 37 traced ids. `content -- ranges` with the extra row changes no profile; typecheck, lint exit 0. No code changed.
 
 ## Summary
