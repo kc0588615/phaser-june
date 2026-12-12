@@ -450,7 +450,7 @@ Four steps: code, content and docs, tools and drafts, dev. §n = the Architectur
 
 **Checklist**
 
-- [ ] S1. **`trace -- credit`, tests first** (§1, §6). Files: `tests/trace/load.test.ts`, `scripts/trace/traceFile.ts`, `scripts/trace-range.ts`.
+- [x] S1. **`trace -- credit`, tests first** (§1, §6). Files: `tests/trace/load.test.ts`, `scripts/trace/traceFile.ts`, `scripts/trace-range.ts`.
   1. **Red first.** Add RC1–RC5 to the test file's header comment, then their tests. Stub `creditRedList` to add `redlist_url` to its input and return that same object: then all five fail on their own assertions, not on a missing import. `npm test -- --test-name-pattern='RC[1-5]' > $M/s1-tests-red.txt 2>&1` → exit 1, RC1 to RC5 each failed.
   2. **Code:** `creditRedList`, the `credit` command, its place in `main`, `USAGE` and the header comment, `writeTrace`'s cleanup, `rangeKeyOf`'s comment.
   3. **The three files:** `sha256sum $DZ/built/*-close.* > $M/s1-originals.sha256`, then per row of §1's table, all into `$M/s1-credit.txt`:
@@ -623,5 +623,6 @@ One line per finished item in `$M/release-state.txt` (`<UTC> <item> <detail>`); 
 - 2026-12-12 21:47 UTC · Gemini review: APPROVE, no MUST-FIX beyond the shared snapshot + restore item; 4 SHOULD-CONSIDER (a refused re-trace leaves a stale `-redlist` file; `credit` skips the hatched and `Accessed` guards; `DATABASE_SCHEMA.md:28` counts; a caption check in the Follow-up). Lead checked all four against the repo: real. Left for the Revision stage. Plan file only, no DB.
 - 2026-12-12 21:55 UTC · Revision: `architect` resolved the shared MUST-FIX (§5: snapshot, rehearsed restore, CI guard, who restores when); 15 review items accepted, 3 rejected (Gemini 2b, 2c, 4). Lead checked the tools, guard, baseline hash, sidecar legends and code refs against the files: they hold; one wording fixed. Plan file only, no DB.
 - 2026-12-12 22:06 UTC · Steps: `planner` wrote S1–S4, Verification and this release's additions. Lead checked them against the repo's scripts, the tools, the handoff reader in `mission` and last mission's logs: the e2e filter passes its three good seed runs and catches its badge-stuck one; `state-diff`'s normaliser prints nothing on dev vs live. Plan file only, no DB.
+- 2026-12-12 22:09 UTC · S1: `trace -- credit` (`creditRedList`), RC1–RC5 red first, then green; three `-redlist.geojson` files in `built/`, geometry text identical, only `citation` and `legend` differ, originals' sha256 unchanged; both refusals exit 1; re-trace `same=9 diff=0` (cleanup works). Typecheck, lint, `npm test` exit 0 (372: 371 pass, 0 fail, 1 todo). No DB write.
 
 ## Summary

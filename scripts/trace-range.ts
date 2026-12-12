@@ -9,6 +9,9 @@
 //   npm run trace -- measure <geojson> --png <png>               a trace against the id's real iucn polygons (Goal 3;
 //                                                               read-only, D6): <base>.measure.txt and .measure.jpg
 //                                                               beside the GeoJSON
+//   npm run trace -- credit <geojson> --png <png>                a DataZone trace credited to its Red List map (the
+//                                                               PNG's name and sidecar; no database):
+//                                                               <base>-redlist.geojson beside the GeoJSON
 // The sidecar is <image base>.json beside the image (plan Goal 2, Sidecar; a screenshot's: trace/datazone.ts).
 // Outputs go to --out, never the repo: <base>.geojson, <base>.overlay.jpg, <base>.report.txt, or <base>.refused.txt
 // (exit 1) when the tracer refuses.
@@ -27,11 +30,12 @@ import { firstGuess, referenceWindow, traceMap, TraceRefusal, type LonLat, type 
 import { parseMapFileName, parseSidecar, readSwatches } from './trace/legend';
 import { checkTemplate, cropFrame, FRAME } from './trace/template';
 import { fromMercator, mercatorToPixel, pixelToMercator, toMercator, type Fit } from './trace/mercator';
-import { parseTraceFile } from './trace/traceFile';
+import { creditRedList, parseTraceFile } from './trace/traceFile';
 import type { Rgb } from './trace/raster';
 
 const USAGE = 'Usage: npm run trace -- legend <png> | trace <png> --out <dir> [--center lon,lat]'
-  + ' | screenshot <png|jpg> --out <dir> | load <geojson> --target phaser_june_dev|phaser_june | measure <geojson> --png <png>';
+  + ' | screenshot <png|jpg> --out <dir> | load <geojson> --target phaser_june_dev|phaser_june | measure <geojson> --png <png>'
+  + ' | credit <geojson> --png <png>';
 
 /** The image's pixels, or only a box of them. */
 async function decodeImage(file: string, box?: Box): Promise<Rgb> {
@@ -50,6 +54,9 @@ function baseOf(image: string): string {
 async function readSidecar(image: string): Promise<unknown> {
   return JSON.parse(await readFile(path.join(path.dirname(image), `${baseOf(image)}.json`), 'utf8'));
 }
+
+/** `credit`'s output: the trace's base name plus this. */
+const REDLIST_SUFFIX = '-redlist.geojson';
 
 function parseCenter(arg: string | undefined): LonLat | undefined {
   if (arg === undefined) return undefined;
@@ -234,9 +241,10 @@ async function writeTrace(image: string, out: string, work: () => Promise<Traced
   const started = Date.now();
   const base = baseOf(image);
   await mkdir(out, { recursive: true });
-  // A run's outputs replace the last run's: a refused retry must not leave an earlier, loadable .geojson.
-  await Promise.all(['geojson', 'overlay.jpg', 'report.txt', 'refused.txt']
-    .map((ext) => rm(path.join(out, `${base}.${ext}`), { force: true })));
+  // A run's outputs replace the last run's: a refused retry must not leave an earlier, loadable .geojson, nor a new
+  // trace its old one's `credit` copy.
+  await Promise.all(['.geojson', '.overlay.jpg', '.report.txt', '.refused.txt', REDLIST_SUFFIX]
+    .map((suffix) => rm(path.join(out, `${base}${suffix}`), { force: true })));
   try {
     const { source, finished, report: metrics, overlay, reference, marks } = await work();
     await writeFile(path.join(out, `${base}.geojson`), `${JSON.stringify(featureCollection(source, finished))}\n`);
@@ -314,6 +322,18 @@ async function screenshot(file: string): Promise<Traced> {
     finished: await finish(tx, fit, [resident]),
     report, overlay, reference: await fetchReference(tx, window), marks: crosses(points, fit),
   }));
+}
+
+// ── credit ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Writes the trace with its Red List map's credit beside it; the trace itself stays as it is. */
+async function credit(file: string, png: string): Promise<void> {
+  const json: unknown = JSON.parse(await readFile(file, 'utf8'));
+  const credited = creditRedList(json, parseMapFileName(path.basename(png)), parseSidecar(await readSidecar(png)));
+  const out = path.join(path.dirname(file), `${path.basename(file, '.geojson')}${REDLIST_SUFFIX}`);
+  await writeFile(out, `${JSON.stringify(credited)}\n`);
+  const [{ idNo, legend, citation }] = parseTraceFile(credited);
+  console.log(`credited id_no=${idNo}: ${legend}, "${citation}"\n  ${out}`);
 }
 
 // ── load ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -502,10 +522,10 @@ function option(args: string[], name: string): string | undefined {
 
 run(async () => {
   const [mode, input, ...rest] = process.argv.slice(2);
-  if (mode === 'measure') {
+  if (mode === 'measure' || mode === 'credit') {
     const png = option(rest, '--png');
     if (!input?.endsWith('.geojson') || !png) throw new Error(USAGE);
-    return measure(input, png);
+    return mode === 'measure' ? measure(input, png) : credit(input, png);
   }
   if (mode === 'load') {
     const target = option(rest, '--target');
