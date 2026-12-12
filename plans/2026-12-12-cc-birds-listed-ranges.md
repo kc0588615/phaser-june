@@ -614,7 +614,23 @@ SHOULD-CONSIDER:
   - **Done:** `bash -n` on every `.sh` in `$M` and `$M/tools`; `$M/snapshot` and `$M/release-state.txt` don't exist; dev still holds `main`'s content (`$M/dev.sh ./scripts/db -f $M/tools/state.sql > $M/s15-state.txt`: 114 species, 36 + n traced); base checks.
 - [x] S16 · **Pre-PR run:** `$M/tools/final-verify.sh s16`. Every must-show below holds; `e2e-s16/` written, `e2e-s4/` deleted. A failure is fixed in its own inserted step (S16a…), then this one re-runs.
 
-**After S16** (the runner's units, not steps): Astra code review (accepted MUST-FIX become S17…, then S16's run again if code or content changed) → the Final unit (`final-verify.sh final`, Summary, `status: done`) → Release, below. No Gemini code review.
+**From Astra's code review** (both MUST-FIX reproduced; evidence under Decisions)
+
+- [ ] S17 · **Kori Bustard clue: female mass** (MUST-FIX 2). `db/content/animals/116-kori-bustard.json`, the "heaviest birds that can fly" clue: drop ", and a female about half as much". ADW (tier 2, females 5.5 to 5.7 kg) wins over Smithsonian's "roughly half"; the `size` note already gives ADW's figure. Bird file's "heaviest" row and any copy in `$M` drafts to match.
+  - **Done:** preview no `PROBLEM`, no `cite warn`; `npm test`, typecheck, lint exit 0.
+- [ ] S18 · **Diagonal hatching, tests first** (MUST-FIX 1; failure S4b under `## Failure modes`).
+  - Test: stripes 2, 3, 3.5 and 4 px wide **measured across the stripe**, at 0, 15, 30, 45, 60, 90 and 135°, 10 px apart, inside the map and on its left and bottom edges → nothing kept, resident box intact. Red first → `$M/s18-tests-red.txt`.
+  - Fix: open with the disc dx² + dy² ≤ 5 (closing stays at 2). `raster.ts`'s `discOffsets` must then take a non-integer radius (loop to its floor; same result for whole ones). No other constant moves. S5–S9 stay green unchanged; if one can't, stop and re-think rather than loosen it.
+  - Proof: 47 maps `TOTAL same=129 diff=0`. The three close-ups traced to `$RE/s18/`, not `built/`; overlays looked at; `rl-compare.sh` on each. Prototype's pixel change: SG −0.06 %, KB −0.03 %, GSW −0.23 %, parts the same.
+  - **Done:** `npm test`, typecheck, lint exit 0.
+- [ ] S19 · **The three ranges re-made with S18's tool** (after S18).
+  - `$DZ/built/` files to `$RE/pre-s18/`, S18's in their place; load each on dev (dev-write rules): `replaced 1 row(s) with 1`. Then the range step's 7 per bird, and `content -- ranges`.
+  - **Watch:** BRN is only 217 km² over the line (GSW), ZMB 2,184 (KB, its anchor). Either side is fine for BRN (the Architecture says so): let `ranges` write it. ZMB under = leave-out rule.
+  - Numbers that moved: `docs/SHAPEFILE_BEST_PRACTICES.md` (From a DataZone screenshot), `docs/research/birds-candidates.md` (the outcome table and "Near the line"), the bird files, `$M/h43-draft.md`, `$M/pr-body.md`. The docs' hatching sentence says what width is removed.
+  - If a profile's countries changed: S12's runs again (`$M/tools/s12.sh`).
+  - **Done:** `datazone` job's check `same=9 diff=0` against the new `built/`; preview clean; `npm test`, typecheck, lint exit 0.
+
+**After S16** (the runner's units, not steps): Astra code review (accepted MUST-FIX are S17–S19; the Final unit's run covers them, see Decisions) → the Final unit (`final-verify.sh final`, Summary, `status: done`) → Release, below. No Gemini code review.
 
 **Planner's calls and risks**
 - Range and profile are separate steps: either can fail alone, and only the first writes dev.
@@ -694,7 +710,23 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - **JS2 · the server or Chrome outlives the run** → after it, `pgrep -f 'next dev'` shows nothing it started.
 - **JS3 · it touches live data** → it only GETs; the journal is the throwaway Chrome profile's `localStorage`.
 
+- **S4b (added after the code review, before its fix) · diagonal hatching is kept:** stripes 3–4 px wide, measured across the stripe, at 45° (also 3.5–4 px at 30° and 60°, 4 px at 15°). S4's test measured width along a row, where 4 px at 45° is only 2.8 px across. → S18's test.
+
 ## Code review (Astra)
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `scripts/trace/datazone.ts:260` — Diagonal hatching can become resident range. Reproduced 3,402 false resident pixels in a 100×100 synthetic patch with 3 px diagonal stripes. `tests/trace/datazone.test.ts:199–200` measures stripe width horizontally, missing this case.
+2. `db/content/animals/116-kori-bustard.json:104` — Female mass implied as roughly 9.5 kg contradicts the higher-tier ADW estimate of 5.5 kg at line 44. Remove the misleading comparison.
+
+SHOULD-CONSIDER:
+1. `scripts/trace/datazone.ts:160` — Reject nonpositive scales. Reversed control points produced a valid-looking negative scale.
+2. `scripts/trace/datazone.ts:74–89` — Require eight distinct control locations within the visible map.
+3. `tests/trace/datazone.test.ts:254` — Cover 4×4 holes and islets. Both disappear despite the plan’s 12-pixel preservation requirement.
+4. `scripts/trace-range.ts:51` — Convert malformed sidecar JSON into `TraceRefusal` so the refusal report survives.
+
+All 39 targeted tests passed. Reviewed `agent/cc-birds-listed-ranges` at `068f3a78` against local `67b19c1f`. Fetch blocked by read-only filesystem. Remote freshness unverified.
 
 
 ## Release
@@ -773,6 +805,12 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - **S15, the factsheet check in H43 isn't a one-line fix** (as Order and release 4 says): `tracedRangeProblems` refuses a build whose `citations.json` `cite` isn't `range_traced`'s citation, so a different wording needs the sidecar, the traced file, dev's row and `citations.json` changed together. The draft asks Danby to paste the difference and go on; agents change it in one PR and a reload of that bird.
 - **S15, H43 loads only the 3 new files;** its guard, inputs check and counts come from the merge commit (36 + n). It also asks whether to name BirdLife on the Terms page (finding 9).
 
+- **Astra's code review: both MUST-FIX accepted** (S17, S18, S19).
+  - *Diagonal hatching:* real. My sweep keeps 529 px of a 100 × 100 patch at 45°, 3 px wide, 10 px apart, and up to 4,800 px at 4 px. **The shipped ranges aren't wrong:** of the six screenshots only the Kori's two show hatching (45°), 2–3 px along a row, about 2 px across, and nothing removed there comes near holding the cleaning disc. The margin is about 1 px, too thin for the next screenshot. Fix prototyped: opening with dx² + dy² ≤ 5 removes stripes up to 4 px at every angle tried (`$M/code-review-probes/`).
+  - *Kori female mass:* real. "About half as much" as 19 kg reads as 9.5 kg, against ADW's 5.5 to 5.7; the content rule is that the higher tier wins.
+- **Astra's SHOULD-CONSIDER, each checked; for the Summary, not built:** (1) points mirrored both ways do fit with a negative scale, no refusal; (2) two places given four times each under different names do pass as eight points (the second half, points outside the visible map, not tested: the sidecar only checks the image's size); (3) a 4 × 4 px hole or islet does go, though 16 px is over failure S7's "≥ 12 px": S1 settled on "holds a 13 px disc" and S7's wording is the stale part; (4) `readSidecar` does throw a plain `SyntaxError` on broken JSON, read from the code, not run. None touches the three birds: their points are distinct, their scales positive, their sidecars parse.
+- **No separate re-run of S16 after S19:** the Final unit runs the same block on the same commit, so S16's second run would only repeat it.
+
 ## Log
 
 - 2026-12-12 07:17 UTC · **Baseline**: all checks exit 0 (340 unit, e2e 1424/1424, bot/deals/sets = Asia mission's final); 47-map re-trace: 41 GeoJSON byte-equal; dev = live (114 species, 36 traced ids). Helpers in `$M/tools`.
@@ -798,5 +836,6 @@ The repo code's list is the Architecture's (failures S1–S10, K1–K6). This ad
 - 2026-12-12 13:13 UTC · **S14**: docs, 8 files, no code. New: "From a DataZone screenshot" (how to, refusals, the three birds' numbers), the DataZone-range rule word for word, the kind's two legends and `assessment_id`'s meaning, the three birds' outcome; 39 of 40 birds, Indian Peafowl left; the Red List tracer's two open faults for a later mission. Checks: every link and anchor in the 8 files resolves; numbers re-read from the reports and `dealer-check.txt`; row counts queried (live 36, dev 39 traced); `DATABASE_SCHEMA.md`'s line refs into the 3 code files this branch changed re-read and moved (several were already stale). Typecheck, lint exit 0. Not touched: the ERD and `db/schema.sql`'s comment, which still name Red List maps only (no schema change here). No database write.
 - 2026-12-12 13:17 UTC · **S15**: release prep. `$M/h43-draft.md` (placeholders for merge, check line, seeds, globe) and `$M/pr-body.md` (Verification and code review to fill) written; numbers re-read from the load logs, `rl-compare-*`, `dealer-check.txt`, the bot and the profiles. `live-files.sh HEAD` 39 lines, `--new` the three close-ups, as in the draft's loop. `bash -n` passes on all 14 scripts; snapshot and restore scripts read, not run; `$M/snapshot` and `$M/release-state.txt` don't exist. Dev still holds `main`'s content: 114 species, 39 traced ids (36 + 3). `origin/main` still `67b19c1f`, live too; handoff has no open item, H43 free. Typecheck, lint exit 0. No code or content changed; no database write.
 - 2026-12-12 13:57 UTC · **S16**: pre-PR run (`$M/s16-status.txt`, every job exit 0, on `cc7a7dc2`). E2E **1424/1424**, seed 7, Hairy Frog, Cuckoo Roller (escaped), Giant Pangolin, Okapi (`$M/e2e-s16/`, shots looked at; `e2e-s4/` deleted); website e2e 444/444 with 117 animals; build. `npm test` 365 pass + 1 todo (its known-limit assertion prints at the end, as in the Baseline). Preview 0 `PROBLEM` / `cite warn`; `ranges` rewrites nothing. Bot, sets, dealer (3 PASS of 3), seeds, size bands = S13's files byte for byte, deals too but for their timing line; 92 of 92 and 83 of 83 decks tell all 5 apart; south-america and oceania rows = Baseline. Re-trace `same=129 diff=0`, DataZone `same=9 diff=0`. Diff against `origin/main` (`67b19c1f`): Scope's files only, three new profiles, no older one, no image or GeoJSON. Globe counts on dev (Africa 35, Asia 26, North America 21) aren't the bot's Baseline 34/24/20, but live shows the same ones, and the view joins built species only: the three staged range rows don't leak in. No code or content changed; no database write. Next: Astra code review.
+- 2026-12-12 14:03 UTC · **Code review (Astra)**: APPROVE_WITH_CHANGES, 2 MUST-FIX, 4 SHOULD-CONSIDER, on `068f3a78` against `67b19c1f` (its fetch was blocked; mine shows `origin/main` still there). Both MUST-FIX reproduced and accepted as S17–S19; SHOULD items checked (Decisions). No code or content changed; no database write. Next: S17.
 
 ## Summary
