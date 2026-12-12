@@ -106,7 +106,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -115,6 +115,38 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+From `60d1fd21` (= `origin/main` `67b19c1f` + mission start; live `version.txt` = `67b19c1f`), 2026-12-12 06:44–07:17 UTC. `node_modules` installed by runner; no migrations (schema baseline `db/schema.sql`). `M=/srv/critter-ai/agent-state/missions/cc-birds-listed-ranges/`. Two earlier sessions (06:31, 06:34) were stopped by owner before finishing: their helpers were reviewed and kept, every check re-run from scratch.
+
+Guards: every DB command through `$M/dev.sh` (`critter_dev/phaser_june_dev`), live reads through `$M/live-ro.sh` (`critter_reader/phaser_june`). **The worktree's `.env.local` points at live `phaser_june`: never run a DB script or the e2e without `$M/dev.sh`.** Runner `$M/baseline.sh`, statuses `$M/baseline-status.txt` (all exit 0).
+
+| Check | Command | Result | Output in `$M` |
+|---|---|---|---|
+| Typecheck | `npm run typecheck` | exit 0 | `baseline-typecheck.txt` |
+| Lint | `npm run lint` | exit 0 (eslint + theme) | `baseline-lint.txt` |
+| Unit | `npm test` | exit 0, 340 tests: 339 pass + 1 todo (C9, known tracer limit), 79 s | `baseline-test.txt` |
+| Balance bot | `node scripts/run-typescript.mjs scripts/balance-044.ts --places africa,asia,north-america,south-america,oceania` | exit 0, 8 m. careful found / ★★★: africa (34 animals, 24 sets) 99/83%; asia (24, 22) 100/82%; north-america (20, 12) 99/87%; south-america (26, 18) 99/82%; oceania (15, 11) 99/83%. Identical to Asia mission's final | `balance-before.txt` |
+| Balance, world | `… --places world` | world (114, 80) 98/78%; identical to Asia's final | `balance-before-world.txt` |
+| Deals | `… --deals --places …` | 87/87 decks tell all 5 apart, fingerprint `d2c30f36`; world `0265ed9b`. = Asia's final (timing line aside) | `deals-before.txt`, `deals-before-world.txt` |
+| Sets | `$M/tools/sets.sh sets <places>` | = Asia's final. All-bird sets: AF 4/24, AS 6/22, NA 3/12, SA 7/18, OC 6/11, world 29/80 | `sets-before.txt`, `sets-before-world.txt` |
+| Size bands | `$M/tools/sets.sh bands <place> 115` | split AF 0.743, AS 0.713, NA 0.722 | `sizeband-before-*.txt` |
+| Tracer re-run | `$M/tools/retrace.sh <tree> <out>`, `$M/tools/compare.sh <out> [refdir]` | 47 maps (6 test, 36 shipped, superseded 2019 Ground Woodpecker, 4 refused): 41 GeoJSON **byte-equal** to kept ones (`traced_on` aside), their overlays and reports too; same 6 refusals (2 test, 4 birds). 128 same, 1 diff, explained below | `retrace-base/`, `retrace-base-compare.txt` |
+| E2E | `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox $M/dev.sh npm run e2e:fresh` | exit 0, **1424/1424**, seed 7, 15 m 53 s (Hairy Frog, Cuckoo Roller escaped, Giant Pangolin, Okapi); Anywhere load median 1446 ms (×1), 5002 ms (×4) | `baseline-e2e-full.txt`, artifact `$M/e2e-baseline/` |
+
+- **The one re-trace diff:** Kori refusal report (`coarseScore` 5.606 → 5.608, `coarseSupport`, `inFrame` 53300 → 53298; same refusal, same fit). Kept file was written 2026-12-07 06:27, before the last tracer commit (`9ffed958`, 06:56); today's tracer repeats itself exactly. **After a tracer change compare with `$M/retrace-base/`** (`compare.sh <out> $M/retrace-base`): everything must be `same` but the refused birds route 3 is about.
+- **No `PROBLEM` in `main`:** nothing broken found.
+
+State (read-only queries, `$M/tools/state.sql`):
+- Dev = live: 114 species (max id 114, next free **115**), 78 `iucn` ids, 36 `range_traced` ids / 36 rows, `clue_match_ranges` 114, `clue_match_places` 5; `range_traced` content md5 equal on both (`e1c0529a…`). None of the three birds has a row in `iucn` or `range_traced`.
+- Handoff: no open item, nothing to pick up; H42 closed (last number used: **H42**).
+- `birdlife-ranges/` holds only the three 2560 × 1440 screenshots: no closer crop, no range data file yet (route 2 empty). Check the folder again before each bird's range step.
+- Screenshots, first look (by eye, for the architect): map area ≈ y 182–1440, x 0–2538; legend panel bottom right, `MINIMISE` top right, zoom and download buttons, attribution. None of these covers a range. Fill is translucent, so labels and borders show through it (Kori: Namibia, Botswana, Kenya, South Africa labels; woodpecker: Myanmar, Thailand, Việt Nam, Malaysia, Indonesia labels) and tints vary with what's under (lakes, borders).
+  - Sage Grouse: resident green + extinct pink (the dropped class) share edges; labelled dots for control: Los Angeles, Phoenix, Ottawa, Toronto, New York, Washington, Ciudad de México, La Habana. No label on the fill.
+  - Kori: resident green, hatched possibly extant (N Namibia/S Angola, NE Somalia, a sliver in W Tanzania), small pink spots (Somalia, Uganda, KwaZulu-Natal). Hatch lines are the same green as resident: a colour test alone would keep them. Many capital dots for control.
+  - Woodpecker: resident green only, no city dots (world view labels countries): control points must be coasts. Thin parts (Himalayan foothill strip, Palawan) are a few px wide. The dateline copy of the Americas is right of x ≈ 1830.
+- Refused Red List pages' legends: Sage Grouse `Extant (resident)` + `Possibly Extinct`; Kori `Extant (resident)`, `Possibly Extant (resident)`, `Possibly Extinct`; woodpecker `Extant (resident)`.
+- `$M/birds/held-not-carried.json`, `universal-except.json`, `$M/paging-thresholds.txt` copied from Asia's final; the three birds add their own. Still Asia-specific, to repoint when used: `tools/final-verify.sh`, `region-cols.ts`.
+- No `gdal` installed; disk 9.2 GB free.
 
 ## Architecture
 
@@ -138,5 +170,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-12 07:25 UTC · **Baseline**: all checks exit 0 (340 unit, e2e 1424/1424, bot/deals/sets = Asia mission's final); 47-map re-trace: 41 GeoJSON byte-equal; dev = live (114 species, 36 traced ids). Helpers in `$M/tools`.
 
 ## Summary
