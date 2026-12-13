@@ -11,13 +11,21 @@
 // K1 (plan 2026-12-12-cc-birds-listed-ranges, The kind). The DataZone legend loads with codes other than 1/1/1, or doesn't
 //     with them; a file mixing it with a Red List legend loads (either order, codes that differ); an unknown legend gets a
 //     source key; a Red List sidecar may use that legend.
+// RC (plan 2026-12-12-cc-birds-iucn-credit, §6): `trace -- credit` gives a DataZone trace its Red List map's credit.
+// RC1. The geometry, or any property other than citation and legend, changes, is added or goes; or the input is mutated.
+// RC2. The citation isn't exactly the sidecar's, or the legend isn't 'Extant (resident)'; or the output doesn't load
+//      under iucn_range_traced.
+// RC3. Another bird's map, or another assessment of the same bird, is accepted.
+// RC4. A Red List trace, or a file already credited, is accepted.
+// RC5. A sidecar with no extant, native, resident class (only other classes, or unknown labels) is accepted, or crashes
+//      instead of being refused by name; or an unknown label beside 'Extant (resident)' stops a good one.
 // Also: a well-formed file (two kept classes) gives one row per feature, in file order, with its geometry as text.
 // The database side of F11 (a --target other than current_database(), or the wrong role) is checked on dev by the
 // S11 CLI runs, whose output is in the mission's artifacts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTraceFile, rangeKeyOf } from '../../scripts/trace/traceFile';
-import { VOCABULARY } from '../../scripts/trace/legend';
+import { creditRedList, parseTraceFile, rangeKeyOf } from '../../scripts/trace/traceFile';
+import { parseMapFileName, VOCABULARY, type Sidecar } from '../../scripts/trace/legend';
 import { BIRDLIFE_RANGE_KEY, BIRDLIFE_RANGE_LEGEND, TRACED_RANGE_KEY } from '@/clueGame/profiles';
 
 const SQUARE = { type: 'MultiPolygon', coordinates: [[[[142, -5], [143, -5], [143, -6], [142, -6], [142, -5]]]] };
@@ -112,4 +120,56 @@ test('K1: the source key follows from the legend, and an unknown legend has none
   for (const unknown of ['', 'Not a label', 'constructor', BIRDLIFE_RANGE_LEGEND.toLowerCase()]) assert.equal(rangeKeyOf(unknown), null, unknown);
   // checkLegend reads a Red List sidecar's labels against VOCABULARY, so the DataZone legend must stay out of it.
   assert.ok(!Object.hasOwn(VOCABULARY, BIRDLIFE_RANGE_LEGEND));
+});
+
+const RED_LIST_MAP = parseMapFileName('distribution-map-T22678111A264122517.png');
+const RED_LIST_CITATION = 'BirdLife International and Handbook of the Birds of the World 2025';
+
+const datazoneFeature = (props: Record<string, unknown> = {}, geometry?: unknown) => feature({
+  citation: 'BirdLife International (2026) Species factsheet: Casuarius casuarius', legend: BIRDLIFE_RANGE_LEGEND,
+  map_file: 'datazone-22678111-cassowary-close.png', fit: { s: 0.00041105329561212385, x0: 6228.69810108305 }, ...props,
+}, geometry);
+
+const sidecar = (...labels: string[]): Sidecar => ({
+  legend: labels.map((label) => ({ label, color: '#D48D00' })), citation: RED_LIST_CITATION, scaleBarKm: 200,
+});
+const RESIDENT = sidecar('Extant (resident)');
+
+test('RC1: credit changes citation and legend, and nothing else', () => {
+  const other = { type: 'Polygon', coordinates: [[[10.123456, 5], [11, 5], [11, 4], [10.123456, 5]]] };
+  const input = file(datazoneFeature(), datazoneFeature({}, other));
+  const before = JSON.stringify(input);
+  const credit = { citation: RED_LIST_CITATION, legend: 'Extant (resident)' };
+  const expected = file(datazoneFeature(credit), datazoneFeature(credit, other));
+  // As text: the written file's key order and numbers count too.
+  assert.equal(JSON.stringify(creditRedList(input, RED_LIST_MAP, RESIDENT)), JSON.stringify(expected));
+  assert.equal(JSON.stringify(input), before);
+});
+
+test("RC2: the output loads as a Red List trace with the sidecar's citation", () => {
+  const labels = ['Possibly Extinct', 'Probably Extant (resident)', 'Extant (resident)'];
+  const [row] = parseTraceFile(creditRedList(file(datazoneFeature()), RED_LIST_MAP, sidecar(...labels)));
+  assert.equal(row.citation, RED_LIST_CITATION);
+  assert.equal(row.legend, 'Extant (resident)');
+  assert.equal(rangeKeyOf(row.legend), TRACED_RANGE_KEY);
+});
+
+test("RC3: only the trace's own bird and assessment", () => {
+  for (const name of ['distribution-map-T22678112A264122517.png', 'distribution-map-T22678111A264122518.png']) {
+    assert.throws(() => creditRedList(file(datazoneFeature()), parseMapFileName(name), RESIDENT), /another map/, name);
+  }
+});
+
+test('RC4: only a DataZone trace', () => {
+  assert.throws(() => creditRedList(file(feature()), RED_LIST_MAP, RESIDENT), /not a DataZone trace/);
+  const credited = creditRedList(file(datazoneFeature()), RED_LIST_MAP, RESIDENT);
+  assert.throws(() => creditRedList(credited, RED_LIST_MAP, RESIDENT), /not a DataZone trace/);
+});
+
+test('RC5: the sidecar needs an extant, native, resident class; unknown labels are skipped', () => {
+  for (const labels of [['Possibly Extinct'], ['Probably Extant (resident)'], ['Not a label'], ['constructor']]) {
+    assert.throws(() => creditRedList(file(datazoneFeature()), RED_LIST_MAP, sidecar(...labels)), /no extant, native, resident class/, labels[0]);
+  }
+  const credited = creditRedList(file(datazoneFeature()), RED_LIST_MAP, sidecar('Not a label', 'constructor', 'Extant (resident)'));
+  assert.equal(parseTraceFile(credited)[0].legend, 'Extant (resident)');
 });

@@ -141,7 +141,7 @@ The player's record of the animals they've found or named, kept on the device on
 _Avoid_: collection, log, album
 
 **Traced range**:
-An animal's range traced from a picture of its map, for animals IUCN publishes no range polygons for (birds): the map on its Red List page, or BirdLife's DataZone map where that one can't be traced. Players see it credited as "Range traced from the IUCN Red List map" or "Range traced from the BirdLife DataZone map", with the map's own citation, under the Field Journal's range map; otherwise it plays like any range.
+An animal's range traced from a picture of its map, for animals IUCN publishes no range polygons for (birds): the map on its Red List page, or BirdLife's DataZone map where that one can't be traced. Players see it credited as "Range traced from the IUCN Red List map", with that map's own citation, under the Field Journal's range map; otherwise it plays like any range. All 39 traced birds carry that credit, by the owner's decision also the three traced from DataZone's map (Sage Grouse, Kori Bustard, Great Slaty Woodpecker). A "Range traced from the BirdLife DataZone map" credit stays possible; no animal uses it today.
 _Avoid_: drawn range, estimated range
 
 **Source**:
