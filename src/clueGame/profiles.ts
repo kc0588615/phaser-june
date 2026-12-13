@@ -246,7 +246,9 @@ type ClueDraft = { category: SpeciesClueCategory; text: string; tags: string[]; 
 /** Source key of a range traced from the Red List map (scripts/trace-range.ts). A profile credits its trace by setting
  * `sources[TRACED_RANGE_KEY]` to its Red List page + `#geographic-range`; its range clues then cite that page. */
 export const TRACED_RANGE_KEY = 'iucn_range_traced';
-/** Source key of a range traced from a BirdLife DataZone map, credited the same way to the bird's factsheet + `#range-map`. */
+/** Source key of a range credited to a BirdLife DataZone map, the same way, to the bird's factsheet + `#range-map`. A key
+ * names the map a range is credited to, not always the one it was traced from: 115–117 were traced from DataZone
+ * screenshots and are credited to their Red List maps (owner, 2026-12-12). No profile uses this key now. */
 export const BIRDLIFE_RANGE_KEY = 'birdlife_range';
 /** `range_traced.legend` of a range traced from a BirdLife DataZone screenshot (scripts/trace/datazone.ts). */
 export const BIRDLIFE_RANGE_LEGEND = 'BirdLife DataZone map (resident)';
@@ -446,7 +448,7 @@ export function checkCitations(profile: AnimalProfile, registry: readonly Citati
 }
 
 /** One id's credit in range_traced: its Red List page, the map's citation, verbatim from the sidecar, and the source key
- * of the map it was traced from (its legend's, scripts/trace/traceFile.ts `rangeKeyOf`; null when the legend is unknown). */
+ * of the map it is credited to (its legend's, scripts/trace/traceFile.ts `rangeKeyOf`; null when the legend is unknown). */
 export interface TracedRangeRow { idNo: number; redlistUrl: string; citation: string; creditKey: string | null }
 
 /**
