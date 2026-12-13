@@ -612,6 +612,16 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **Base:** `origin/main` `bb3e4e35`, unmoved since the branch was cut, so nothing to rebase and no second dev build.
+- **Verification again** on `c225433d`: all 17 jobs exit 0 (`$M/rel-status.txt`). Each bird found: 78 1524/1525, 77 1478/1481, 72 1525/1528. The 7 failures are the known test-script gaps (6 hint checks, 1 Field Guide paging check); 78's one, hints invariant (e), passed in the `final` run and is timing.
+- **PR:** https://github.com/kc0588615/phaser-june/pull/103. CI `check` and `e2e` both pass (run 49046007780).
+- **Merge commit:** `a3cf7efa1208846cb223d14bf32b9894c6d427e1`.
+- **Deploy:** exit 0, every `deploy/check.sh` line OK; last line `deploy critter-connect: live at https://critterconnect.org`. Log `$M/deploy.txt`.
+- **Smoke** (`$M/rel-smoke.txt`): `version.txt` = the merge; `/`, `/explore/`, `/api/places/`, `/api/clue-game/pool/` and the website 200; 3 Red List entries deployed, 3 DataZone ones kept. The three live captions still read DataZone, the hornbill's and the general line as before: right until H44. Live's range rows and views = Baseline.
+- **Follow-up:** https://github.com/kc0588615/phaser-june/issues/104 (after H44). **H44 filed**, waiting on the owner. Dev now equals `main`; its restore is retired.
+
+Result: done
+
 ## Decisions
 
 - **The three DataZone `citations.json` entries are removed after the owner's live build, not in this PR** (2026-12-12; timing differs from the Brief's Scope, outcome doesn't). The deploy ships `citations.json` before his build; with the entries gone, live would show those three maps with no credit until he builds (`pool.ts:92`, `JournalSheet.tsx:72`; `docs/CONTENT_SOURCES.md` Release order 3 forbids it). Unused entries never reach a player. The live item's pickup deletes them; tell the owner in the Summary and that item.
@@ -638,10 +648,11 @@ SHOULD-CONSIDER:
 - 2026-12-12 22:25 UTC · S4: **dev holds this branch's three credits since 22:21 UTC; `$M/tools/restore.sh` undoes it** (snapshot taken and restore rehearsed 22:20 UTC, hash and state = Baseline after it). Gate and CI guard empty. 3 loads `replaced 1 row(s) with 1`, same km² and points; `ranges` = Baseline; `build` 20/117/5398/748, 0 citation warnings; both views refreshed; `check` pool line unchanged, 0 errors, 0 warnings. Only `species_deduction_clues` and `range_traced` md5s moved; `state-check.sh` silent: geometry, km², views and the other 36 rows equal, only `legend` and `citation` differ, 0 clues cite DataZone. Browser: the three Red List captions, `pool: 0 datazone`, maps as in Baseline (`journal-s4/`). Item 5 as one script, `$M/tools/dev-load.sh`. Typecheck, lint exit 0. Live not touched.
 - 2026-12-12 22:28 UTC · Astra code review (116eb7a8 vs origin/main bb3e4e35): APPROVE, 0 MUST-FIX, so no step added. 3 SHOULD-CONSIDER: 1 real but narrow, in the Summary; 2 is the final Verification, next; 3 checked: fetched, branch 0 behind. Brief asks for no Gemini code review. Plan file only, no DB.
 - 2026-12-12 23:32 UTC · Final Verification on `63a7629f` (base `bb3e4e35`): all 17 jobs of `final-verify.sh final` exit 0 (`$M/final-status.txt`). Typecheck, lint, `npm test` (371 pass, 0 fail, 1 todo), pool line unchanged, 0 errors, 0 warnings; dev's hash and state as built in S4. Each bird found in its seed: 78 1525/1525, 77 1478/1481, 72 1525/1528; the 6 failures are known test-script gaps, the same checks as last mission on 77 and 72. Journal: the three Red List captions, `pool: 0 datazone`, shots looked at. Artifact `$M/e2e-final/`; `journal-s4/` deleted. Summary written. Dev read only; live not touched.
+- 2026-12-13 00:46 UTC · Release: Verification 17/17 again, PR #103, CI `check` and `e2e` green, merged `a3cf7efa`, deployed, smoke passed (old captions on live, as expected). Issue #104 and H44 filed. Live database not written.
 
 ## Summary
 
-Sage Grouse, Kori Bustard and Great Slaty Woodpecker now credit their ranges to their IUCN Red List maps, like the other 36 traced birds. This is proven on the dev copy. **It isn't live yet:** live keeps the old captions until you run the live steps (H44, filed at the release).
+Sage Grouse, Kori Bustard and Great Slaty Woodpecker now credit their ranges to their IUCN Red List maps, like the other 36 traced birds. This is proven on the dev copy. **Released 2026-12-13** (PR #103, merge `a3cf7efa`, deployed, smoke passed). **The new captions aren't live yet:** live keeps the old ones until you run H44.
 
 **Captions in the Field Journal**
 
@@ -665,15 +676,15 @@ Only `legend` and `citation` changed on these three rows; the other 36 birds' ro
 
 **DataZone:** these three profiles cited it only for the range (6 clues, 0 facts), so on dev nothing in the game's data cites it now. The journal's general line, "Range maps: IUCN Red List and BirdLife International.", stays: it's an acknowledgement, not a factsheet citation.
 
-**Different from the brief:** the three DataZone entries are still in `citations.json`. Deleting them in this PR would leave the three live maps with no credit between the deploy and your build. Players never see an unused entry. A follow-up issue, filed at the release, deletes them once H44 is closed.
+**Different from the brief:** the three DataZone entries are still in `citations.json`. Deleting them in this PR would leave the three live maps with no credit between the deploy and your build. Players never see an unused entry. Issue #104 deletes them once H44 is closed.
 
-**E2E:** every bird was found in its seed. North America 78: 1525/1525. Africa 77: 1478/1481. Asia 72: 1525/1528. The six failures (five hint checks, one Field Guide paging check) are the test script's known gaps: the same checks failed on these two deals in the last mission, before this change. Next's dev badge was off during the seeds, because it covers a board cell and stops the bot.
+**E2E:** every bird was found in its seed. North America 78: 1525/1525. Africa 77: 1478/1481. Asia 72: 1525/1528. The six failures (five hint checks, one Field Guide paging check) are the test script's known gaps: the same checks failed on these two deals in the last mission, before this change. Next's dev badge was off during the seeds, because it covers a board cell and stops the bot. The release's second run found the birds again, with one more hint failure (78: 1524/1525), a timing check; CI's e2e passed.
 
 - Artifact: `/srv/critter-ai/agent-state/missions/cc-birds-iucn-credit/e2e-final/` (a `report.json` and screenshots per seed, and `journal/` with the captions).
 - Repeat it all: `$M/tools/final-verify.sh final` (`$M` is that mission folder; it overwrites the artifact). One seed: `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_PLACE=continent:africa E2E_SEED=77 $M/dev.sh npm run e2e:fresh`.
 
 **For you**
-- **H44**, after the release: three loads, then the content build, from WSL. Loads come first; a build in between refuses, which is harmless.
+- **H44**, in the handoff file: three loads, then the content build, from WSL. Loads come first; a build in between refuses, which is harmless.
 - **Question:** should a bird traced from a DataZone screenshot in the future get the Red List credit too? The docs now treat these three as an exception, so a new one would be credited to BirdLife.
 
 **Code review, SHOULD-CONSIDER:**
