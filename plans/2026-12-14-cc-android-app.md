@@ -269,7 +269,7 @@ P=$W/plans/2026-12-14-cc-android-app.md; R=$W/docs/research/2026-12-13-android-a
   ```
 
   Exit 0: check and save. Exit 3: `rm` the `.part`, log `Astra out of usage, waiting`, commit, push, end with `MISSION_WAIT_ASTRA`; it doesn't count as the retry. Exit 4: add a handoff item (`codex login --device-auth`; `Blocks: Astra's answer`), check off as `unavailable` and go on; if the owner answers before S4 starts, run S2 then. Exit 5: a failed run.
-- [ ] S3. Neon's answer: in one Bash call, timeout **3720000 ms**:
+- [x] S3. Neon's answer: in one Bash call, timeout **3720000 ms**:
 
   ```bash
   ( cd "$S" && timeout --kill-after=60 3600 agy -p "$(cat research/prompt.md)" --output-format json --model gemini-4-neon-high \
@@ -374,5 +374,6 @@ Skipped: research mission, no code
 - 2026-12-14 06:09 UTC · Steps: S1–S6 and Verification written, with no position on any option; reviews recorded as skipped, by the brief. `run.sh` tried with a dummy patch (47 s, port freed, copy deleted); wrapper flags and exit codes checked, no model run.
 - 2026-12-14 06:20 UTC · S1: Claude's answer saved, complete.
 - 2026-12-14 06:34 UTC · S2: Astra's answer saved, complete.
+- 2026-12-14 06:48 UTC · S3: Neon's answer saved, complete.
 
 ## Summary
