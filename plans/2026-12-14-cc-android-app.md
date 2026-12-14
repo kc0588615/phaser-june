@@ -105,7 +105,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -114,6 +114,17 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-14, branch = `origin/main` `ca5a9e5e` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-android-app`.
+
+- **Not run, by the brief** (Markdown-only branch): typecheck on its own, lint, unit, E2E. No migration: no DB work in this mission. `.env.local` points at the dev copy, not live.
+- **Scratch check is possible here:** `npm run build` (typecheck + `next build`) exit 0 in 35 s; `next start -p 3100` serves `/` and `/explore/` 200, `/manifest.webmanifest` 404. Log `$S/check/baseline-build.log`. `.next` deleted after.
+- **Manifest probe, before any change:** `node $S/check/manifest-probe.mjs <url>...` prints Chrome's own `Page.getAppManifest`, `Page.getInstallabilityErrors`, `Page.getAppId` (Chromium 145, headless). Local `/`, local `/explore/` and live `/` all report `no-manifest`, so a later pass means something. Output `$S/check/baseline-probe.txt`. Reuse it for the scratch copy.
+- **Brief's facts rechecked, all hold:** live `a3cf7efa`; `/manifest.json`, `/manifest.webmanifest`, `/sw.js` 404 live (so is `/.well-known/assetlinks.json`); the menu switch (`AnimalSheets.tsx:513-520`) is the only full-screen code; `_app.tsx:13-15` sets `viewport-fit=cover` and both `theme-color` tags; Caddy proxies all of play. to the app.
+- **Deploy would ship beyond this branch:** PR #105 only (`citations.json`, `profiles.ts`, one test).
+- **Code pointers for question 3** (no conclusions here): `next.config.mjs` (`trailingSlash`, redirects `/clue-match`, `/login`); saved state: `src/components/animalBoard/savedGame.ts`, `src/components/clueGame/useJournal.ts`, `useWordsLearned.ts`, `autoRuleOut.ts`, `src/game/sfx.ts`, `src/lib/theme.ts`; outside links: `FactsWithSources.tsx`, `JournalSheet.tsx`, `SpeciesPortrait.tsx` (all in `src/components/clueGame/`); heights and safe areas: `globals.css:87-105`, `AnimalGame.tsx:586`.
+- **Icon art:** the brief's list of `public/` misses that `docs/brand/logo/` also has art: `app-icon-512.png` (512×512 RGBA), `master-symbol.svg`, `master-symbol-small.svg`. `sharp` is in `node_modules` (no ImageMagick or rsvg here).
+- **Tools:** `astra-review` logged in, no cooldown; `agy` 1.5.30 lists `gemini-4-neon-high`. Disk 8.7 GB free.
 
 ## Architecture
 
@@ -136,6 +147,10 @@ Out:
 
 ## Decisions
 
+- Baseline = what this mission depends on (scratch build, manifest probe, the brief's facts), not the code checks: the brief says a Markdown-only change doesn't need them.
+
 ## Log
+
+- 2026-12-14 05:54 UTC · Baseline: brief's facts hold; scratch build and serve work; manifest probe written, reports `no-manifest` locally and live. Port 3100 freed, `.next` removed.
 
 ## Summary
