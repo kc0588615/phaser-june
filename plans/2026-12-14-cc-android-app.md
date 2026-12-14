@@ -391,6 +391,14 @@ Decisions:
 
 ## Release
 
+- Before the merge: nothing new on `origin/main`, so no rebase needed. Full Verification passes again (1-9; `run.sh` 47/47). Two Chromium source links first gave 503 (throttled), 200 on retry.
+- PR #106 (https://github.com/kc0588615/phaser-june/pull/106), four `.md` files, so no CI. Merge commit `5113b11faecd2c2120c411f8a0972075ec0ad265`.
+- `deploy critter-connect`: exit 0, last line `deploy critter-connect: live at https://critterconnect.org`. `deploy/check.sh` all OK, board drawn on live. Shipped PR #105 too.
+- Smoke (Verification 10): `version.txt` = merge commit; `/` and `/explore/` 200; `/manifest.webmanifest` 404, as expected. For #105: `/api/clue-game/pool/` 200, birds 115-117 in it.
+- Log: `/srv/critter-ai/agent-state/missions/cc-android-app/deploy.log`.
+
+Result: done
+
 ## Decisions
 
 - Baseline = what this mission depends on (scratch build, manifest probe, the brief's facts), not the code checks: the brief says a Markdown-only change doesn't need them.
@@ -422,6 +430,7 @@ Decisions:
 - 2026-12-14 06:55 UTC · S4: 64 claims judged against sources opened here (Chromium at both served release tags, Android 17, issue threads, docs; copies in `$S/sources/`), ranking written. No verdict empty; every cited link answers 200.
 - 2026-12-14 07:11 UTC · S5: change built in a scratch copy (deleted after), `run.sh` 47/47, no manifest or install errors; report (1,553 words), two doc links, draft brief, `fallback.patch` (typecheck and lint pass). Verification 2, 3, 4, 6, 8 and 9 pass; 5 passed with today's patch.
 - 2026-12-14 07:36 UTC · S6: Fable APPROVE_WITH_CHANGES, 9 items, all fixed. Full Verification passes: 1 (checked again after the commit), 2 (1,670 words), 3 (every link 200, none unopened or undated), 4, 5 (`run.sh` 47/47, no manifest or install errors), 6, 7, 8, 9. 10 belongs to the release.
+- 2026-12-14 07:38 UTC · Release: Verification passes again; PR #106 merged (`5113b11f`), deployed, live smoke passes.
 
 ## Summary
 
@@ -443,3 +452,5 @@ Decisions:
 **Fable's review:** APPROVE_WITH_CHANGES, 2 MUST-FIX, 2 MISSED, 5 SHOULD-CONSIDER; all nine fixed. The pick didn't change.
 
 **Artifact:** `/srv/critter-ai/agent-state/missions/cc-android-app/check/` (patch, logs, `probe.txt`, `scratch-check.json`, screenshots): 47/47 checks in headless Chromium 145. Repeat: `bash /srv/critter-ai/agent-state/missions/cc-android-app/check/run.sh`. It can't show how a real phone's bars behave. Typecheck, lint and E2E weren't run on this branch (Markdown only).
+
+**Released:** PR #106 merged (`5113b11f`) and deployed; the live smoke passes. The game itself is unchanged. No production content build needed.
