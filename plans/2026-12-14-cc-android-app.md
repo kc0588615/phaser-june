@@ -2,7 +2,7 @@
 mission: cc-android-app
 project: critter-connect
 branch: agent/cc-android-app
-status: active
+status: done
 started: 2026-12-14 05:51 UTC
 ---
 
@@ -308,7 +308,7 @@ P=$W/plans/2026-12-14-cc-android-app.md; R=$W/docs/research/2026-12-13-android-a
   3. **Report** `$R`, as in Report, with headings `## 1. …` to `## 10. …`. Cite inline as `[n](url)`. Section 6 is the patch's text; for an image, the exact command that makes it. Section 10 is a list, not a table: `- [n] title, URL, page date (YYYY-MM-DD, YYYY-MM or "no date shown"), versions`. The table in section 2 stays the only one.
   4. **Doc links** and **draft brief**, as in Docs and draft brief.
   - Done when Verification 1–6, 8 and 9 pass.
-- [ ] S6. Fable's review, decisions, Verification, Summary:
+- [x] S6. Fable's review, decisions, Verification, Summary:
   1. Run the `architecture-reviewer` subagent with this prompt: "Review a finished research report, not an architecture. Report: `$R`. Evidence: `$S/research/claims.md`, the three answers beside it, `$S/check/`. Brief and rules: this plan (`$P`). Check: (a) each claim the recommendation rests on: open its source yourself (you have only Bash: use the plan's Opening pages commands) and say if it doesn't support the verdict, describes an old version, or should be unknown; (b) the ranking follows the plan's Ranking rules and doesn't favour Claude's own answer; (c) facts about this repo's code; (d) section 6 matches `change.patch` and is complete enough to hand over; (e) every Definition of done bullet, and whether a non-programmer can follow section 1. Write your review under `## Report review (Fable)`, not under Architecture review, in your usual VERDICT / MUST-FIX / MISSED / SHOULD-CONSIDER form. Edit only the plan." (Fill in the paths.) If it can't run, log that and retry next session; after a second failure write `Skipped: <reason>` there and say so in the report and Summary.
   2. Below the review add `Decisions:`, one line per item: fixed (where) or rejected (why). Fix the report; keep `claims.md` and the draft brief in step. If the change's text changes, update `change.patch`.
   3. Run the full Verification, put its results in the Log, write the **Summary** (Verification 7), set `status: done`, and end with `MISSION_CONTINUE`: the release is next.
@@ -357,6 +357,38 @@ Skipped: research mission, no code
 
 ## Report review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+
+1. **Section 7 can't tell the cases apart once a strip appears.** The strip survives Home and a relaunch from the icon "until the Chrome process is killed" ([8] #186), and steps 6, 7 and 8 pass "as step 4". After a strip at step 4 they fail whatever the phone does, so section 9's unknowns for steps 6 and 7 stay unknown, and step 10's "repeat the failed step" names no single step. Add one sentence above step 1 (not an eleventh step): if a strip appears, write the step down, force-stop Chrome (Settings, Apps, Chrome, Force stop), open the game again and go on; step 10 then repeats every step written down. Keep the draft brief's handoff copy in step.
+2. **Section 2, TWA column, "How full: whole screen · src [3]".** [3] hides the bars; it says nothing about where the page draws. The report's own [10] says otherwise for Android 15 and later: with `enable_twa` off, the layout "continues to consume system bar and display cutout insets and pad the root" even in immersive mode (#1), and on stable 156 "viewport-fit=cover stays fitted" (#15). Write: bars hidden; the page stops short of the camera area on Android 15+ · src [10]. It supports the ranking (a TWA is less full than the pick today), so section 3's TWA paragraph can say it too. Same row, the pick's cell: add user [8] (#175, #186: the page is the screen's full height at a cold launch with the fix off), since [2] also only hides bars.
+
+MISSED:
+
+3. **With the fix on, the hidden bars' heights come back as blank bands.** Chrome then reports those heights to the page as safe areas: [34] reads them "ignoring visibility" (same lines at 159), and [10] #2 measured 51 and 48 px on a Pixel 6a with the bars hidden. The game's existing bottom padding leaves a band where the navigation bar was (48 px with three buttons), and on a phone with no camera cutout the new top padding leaves one too. `scratch-check.json` already has the cost: board 227 px with those insets against 299 without on 360 × 640, and 321 against 360 on 360 × 740. Section 4 says only "never smaller than in the tab", so the owner isn't told that after Google's fix the board gets back the address bar's height and no more. Say it in section 4's Board item; add to step 3 "note any blank band under the board, and whether the phone uses three buttons or gestures"; name the follow-up (no bottom padding in the installed app, where swiped-in bars lie over the page) as the owner's call after the phone check. By the same code, with the fix off only the camera cutout is reported, so today's phones gain more.
+4. **A cold start loses the round, and the report doesn't say so.** `start_url` is `/`, and the globe clears the saved round as it opens (`GlobeScreen.tsx:26`). So when Android has closed the app in the background, the icon opens the globe and the round is gone, unless Chrome restores the app's last page, which no source here shows. Section 4 covers Back and the warm relaunch ([35] [36]) only; claims row 65 has the cold case as unknown, and section 9 doesn't list it. Add a sentence to "Back in a round" and a line to section 9, saying it can't be tried in five minutes. A follow-up like Back, not part of this change.
+
+SHOULD-CONSIDER:
+
+5. The fallback, as written, acts on every phone: after each launch and each return, the first tap puts the page in its own full screen, phones with the fix included. Back then ends that full screen first ([13]), and the menu switch can't be turned off. [8] #186 gives the test for a short page: `innerHeight < screen.height` while `(display-mode: fullscreen)` matches. Ask only then, in section 6 and `fallback.patch`; it also covers a launch that wasn't full screen (#181).
+6. Phone check, before step 1: in the Chrome tab, find one animal (so the journal has something to carry over) and take a screenshot of a round. Step 3 then compares with a screenshot in the app; "at least as big as in the tab" can't be judged by eye.
+7. `next-brief.md` says the change "does nothing to players who don't install". Not so, for the better: with `viewport-fit=cover`, Chrome lets a page in its own full screen draw under the camera ([34], `computeDisplayCutoutMode`), so today's menu switch in a tab puts the top row there, and the new padding fixes that. Reword it, and have the E2E cover a tab with a top inset.
+8. Section 10 labels: [7], [9] and [34] carry the cited lines at 159.0.8154.80 too (saved copies checked). Say "159 and 160", since 159 is what most phones run. Section 3 says the reports cover Android 14 to 17; [8]'s entry says 10 to 17.
+9. `.dockerignore` has `*.png`. Docker applies that to the context's root only (docs.docker.com/build/concepts/context: files "under subdirectories are still included"), so `public/icons/` ships. But these are the first PNGs under `public/`, and Docker isn't on this server, so the draft brief's "icons return 200 after the deploy" is the only check. Add a line to its Notes.
+
+Decisions:
+
+1. Fixed: section 7's opening (write the step down, force-stop Chrome, go on) and step 10 ("each step you wrote down"; the strip is brought back before the switch is tried). Draft brief copies section 7 with its opening.
+2. Fixed: TWA cell and section 3's TWA paragraph, on [10]; user [8] added to the pick's cell. `claims.md` row 29.
+3. Fixed, code and thread opened: section 4 Board gives both sizes, fix off (camera only, now measured by `scratch-check.mjs`: 360 and 275 px) and fix on (321 and 227); steps 3 and 10 note the band; dropping the bottom gap is named as the owner's call. `claims.md` row 52.
+4. Fixed: section 4 "Back in a round" and section 9; a follow-up in the draft brief's Notes. `claims.md` row 65.
+5. Fixed: the fallback asks only while `innerHeight < screen.height`, in section 6, the table and `fallback.patch` (typecheck and lint pass); the check now also shows that nothing happens while the page fills the screen. `claims.md` row 38.
+6. Fixed: section 7's opening and step 3.
+7. Fixed in the draft brief, with the E2E covering a tab with a top inset.
+8. Fixed: labels of [7], [9], [34]. Section 3 now says Android 10 to 17: the thread has reports from 10 and 13 too.
+9. Fixed: a line in the draft brief's Notes.
+
 ## Release
 
 ## Decisions
@@ -376,6 +408,8 @@ Skipped: research mission, no code
 - One more file than the models listed (S5): How to play, with its tips open, reached 11 px under a 51 px camera inset. Change is 4 new + 7 changed files.
 - Found in Chromium source (S5, claim 65): tapping the icon while the game is open doesn't load the globe, so the round stays. The phone check confirms it.
 - The check compares with the live site (one page load per size, no writes) to show that the tab layout doesn't move.
+- The report is 1,670 words against "about 1,500" (S6): Fable's fixes added about 200, trims took back about 80. Cutting more would drop an answer the brief asks for.
+- Starting the implementation mission is the owner's call, so it's handoff item H45.
 
 ## Log
 
@@ -387,5 +421,25 @@ Skipped: research mission, no code
 - 2026-12-14 06:48 UTC · S3: Neon's answer saved, complete.
 - 2026-12-14 06:55 UTC · S4: 64 claims judged against sources opened here (Chromium at both served release tags, Android 17, issue threads, docs; copies in `$S/sources/`), ranking written. No verdict empty; every cited link answers 200.
 - 2026-12-14 07:11 UTC · S5: change built in a scratch copy (deleted after), `run.sh` 47/47, no manifest or install errors; report (1,553 words), two doc links, draft brief, `fallback.patch` (typecheck and lint pass). Verification 2, 3, 4, 6, 8 and 9 pass; 5 passed with today's patch.
+- 2026-12-14 07:36 UTC · S6: Fable APPROVE_WITH_CHANGES, 9 items, all fixed. Full Verification passes: 1 (checked again after the commit), 2 (1,670 words), 3 (every link 200, none unopened or undated), 4, 5 (`run.sh` 47/47, no manifest or install errors), 6, 7, 8, 9. 10 belongs to the release.
 
 ## Summary
+
+**Recommendation:** make the game installable from Chrome's menu with a web app manifest, `display: fullscreen`. It gets its own icon, opens with no bars, and Chrome hides them again after each return. No store, account, key, service worker or upkeep. **Fallback:** the same app, plus a few lines that ask for full screen at the next tap while the page is shorter than the screen (`check/fallback.patch`).
+
+**Report:** `docs/research/2026-12-13-android-app.md`. Claude, Astra and Neon all answered, and all three picked this.
+
+**Size:** 4 new files (manifest, 3 icons) and 7 changed; 25 lines added, 9 removed.
+
+**Unknown until tried on a phone:**
+- whether the phone has Google's fix for the blank strip that can stay after switching apps;
+- lock and unlock, and whether every launch is full screen;
+- the real camera and bar heights. Google's fix takes back some of the board's gain (360 x 740: 265 px in the tab, 360 before the fix, 321 after), never below the tab;
+- whether the journal carries over from Chrome, whether the icon keeps the round, and whether a round survives Android closing the app (probably not);
+- whether the fallback clears the strip.
+
+**Next:** draft brief `/srv/critter-ai/agent-state/missions/cc-android-app/next-brief.md`, not started (H45). It ends with the ten-step phone check.
+
+**Fable's review:** APPROVE_WITH_CHANGES, 2 MUST-FIX, 2 MISSED, 5 SHOULD-CONSIDER; all nine fixed. The pick didn't change.
+
+**Artifact:** `/srv/critter-ai/agent-state/missions/cc-android-app/check/` (patch, logs, `probe.txt`, `scratch-check.json`, screenshots): 47/47 checks in headless Chromium 145. Repeat: `bash /srv/critter-ai/agent-state/missions/cc-android-app/check/run.sh`. It can't show how a real phone's bars behave. Typecheck, lint and E2E weren't run on this branch (Markdown only).
