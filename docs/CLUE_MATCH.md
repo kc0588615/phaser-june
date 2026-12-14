@@ -14,6 +14,7 @@ The app has two screens. (The game was called Clue Match until plan 041; code an
     - an answer shown: "👀 Compare each column with On camera. No match? Drag its photo right to rule it out." (Auto rule-out on: "…Animals that don't match are ruled out for you.")
     - the first time a witness gem is on the board in a session: "See the glowing purple gem? Match next to it for a note about the camera's animal."
   - **The grid's columns** ask their question ("In the sea?", "Mostly bugs?"; `COLUMN_LABEL` in `questionMatch.ts`), and each On camera cell is a pill that fills in its gem's color ("3 of 20 gems"). At `lg` the grid uses the wider sidebar: 48px photos, 64px columns, one text step up; on a short window the rows shrink so the witness notes under them keep a whole note, and under 508px tall the notes are a drawer again.
+- **On an Android phone** it runs in the browser. How to make it an app with its own icon that stays in full screen (not built yet): [`docs/research/2026-12-13-android-app.md`](research/2026-12-13-android-app.md).
 
 There are no accounts and no round is saved: the game only reads from the server. The Field Journal lives on the device. `?seed=N` replays a session exactly (same mysteries, same boards).
 
