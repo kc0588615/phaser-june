@@ -106,7 +106,7 @@ Out:
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -122,11 +122,99 @@ Out:
 - **Manifest probe, before any change:** `node $S/check/manifest-probe.mjs <url>...` prints Chrome's own `Page.getAppManifest`, `Page.getInstallabilityErrors`, `Page.getAppId` (Chromium 145, headless). Local `/`, local `/explore/` and live `/` all report `no-manifest`, so a later pass means something. Output `$S/check/baseline-probe.txt`. Reuse it for the scratch copy.
 - **Brief's facts rechecked, all hold:** live `a3cf7efa`; `/manifest.json`, `/manifest.webmanifest`, `/sw.js` 404 live (so is `/.well-known/assetlinks.json`); the menu switch (`AnimalSheets.tsx:513-520`) is the only full-screen code; `_app.tsx:13-15` sets `viewport-fit=cover` and both `theme-color` tags; Caddy proxies all of play. to the app.
 - **Deploy would ship beyond this branch:** PR #105 only (`citations.json`, `profiles.ts`, one test).
-- **Code pointers for question 3** (no conclusions here): `next.config.mjs` (`trailingSlash`, redirects `/clue-match`, `/login`); saved state: `src/components/animalBoard/savedGame.ts`, `src/components/clueGame/useJournal.ts`, `useWordsLearned.ts`, `autoRuleOut.ts`, `src/game/sfx.ts`, `src/lib/theme.ts`; outside links: `FactsWithSources.tsx`, `JournalSheet.tsx`, `SpeciesPortrait.tsx` (all in `src/components/clueGame/`); heights and safe areas: `globals.css:87-105`, `AnimalGame.tsx:586`.
+- **Code pointers for question 3** (no conclusions here): `next.config.mjs` (`trailingSlash`, redirects `/clue-match`, `/login`); saved state: `src/components/animalBoard/savedGame.ts`, `src/components/clueGame/useJournal.ts`, `useWordsLearned.ts`, `src/components/animalBoard/autoRuleOut.ts`, `src/game/sfx.ts`, `src/lib/theme.ts`; outside links: `FactsWithSources.tsx`, `JournalSheet.tsx`, `SpeciesPortrait.tsx` (all in `src/components/clueGame/`); heights and safe areas: `globals.css:87-105`, `AnimalGame.tsx:586`.
 - **Icon art:** the brief's list of `public/` misses that `docs/brand/logo/` also has art: `app-icon-512.png` (512×512 RGBA), `master-symbol.svg`, `master-symbol-small.svg`. `sharp` is in `node_modules` (no ImageMagick or rsvg here).
 - **Tools:** `astra-review` logged in, no cooldown; `agy` 1.5.30 lists `gemini-4-neon-high`. Disk 8.7 GB free.
 
 ## Architecture
+
+A research method, not a code design. It takes no position on questions 1–6. The one prompt all three models get is `$S/research/prompt.md`.
+
+### Findings
+
+**Code facts** are in the prompt, each opened on 2026-12-14. Those questions 2 and 3 turn on:
+- Client-side navigation joins the two pages (`GlobeScreen.tsx:59,79`, `AnimalSheets.tsx:534`).
+- The round in progress is in `sessionStorage`, cleared when the globe opens (`GlobeScreen.tsx:26`). Nothing handles browser history.
+- `theme-color` follows the system, not the menu's pick (`_app.tsx:14-15`, `theme.ts:17-20`).
+
+**Risks, and what handles each:**
+
+| Risk | Handling |
+|---|---|
+| Answers leak through Log, Decisions, commits, the runner's `.log` and `.events` (copies of each final message and `SUMMARY:`), and `$S`, where Astra and Neon start | Independence rule, below |
+| `astra-review --task` adds two lines that tell Astra to read this plan | No position here; the prompt allows only Brief and Baseline |
+| Astra's wrapper discards answers containing "bwrap" or "sandbox … fail/denied"; a timeout returns nothing | The prompt bans those words; question 2 first, writing from minute 40 |
+| Links cited but never opened | Opus opens every link the report uses |
+| Agreement resting on one source; stale pages | Count original sources, not models; record version and page date |
+| Opus is both a researcher and the judge | A verdict rests on an opened source, never on who said it; Fable checks |
+| Headless is desktop Chromium 145 | It proves manifest parsing and layout, never Android's bars |
+
+### Method
+
+1. **Claude**: its session answers the prompt itself.
+2. **Astra**, from `$S`: `astra-review --task research/prompt.md <absolute plan path>` (a repo-relative path fails there).
+3. **Neon**, from `$S`: the brief's command; `.status` must be `SUCCESS`; keep `.response`.
+
+Write to `research/<model>.part`; rename to `<model>.md` once complete: exit 0, all 11 headings, a grid with cases A–G, a filled section 10. Never edit or fill in an answer; the report names any gap. `git status --short` must match before and after each run.
+
+**If a run fails.** Astra: exit 3, `MISSION_WAIT_ASTRA`; exit 4, a handoff item, then go on; exit 5, one retry next session. Neon: one retry next session. After that, go on with two and say so.
+
+**Independence rule.** Until all three are saved, Log, Decisions, commits, `SUMMARY:` and the session's final message say only "`<model>`'s answer saved, complete". Each saved file gets `chmod 000` until the comparison.
+
+### Comparison
+
+`$S/research/claims.md`, one row per claim: claim · question or option × case · Claude · Astra · Neon · original sources · label · what Opus opened (URL, page date, quote) · verdict (stands, corrected, dropped, unknown until tried on a phone).
+
+- Open first: disagreements, then every cell that decides the ranking, then claims only one model made.
+- **Settling:** for what Chrome does now, source at a release tag or a dated bug comment beats documentation, and newer beats older. A specification says what should happen, not what does. Blogs only when nothing else exists.
+- Still conflicting, or only for old versions: **unknown until tried on a phone**, even if all three agree.
+
+### Ranking
+
+Only after every verdict is filled in:
+
+1. **Gate:** own icon, and full screen on a cold launch. A settled failure rules an option out.
+2. Order the rest from simplest to most complex: files + accounts and keys + recurring chores. Store terms, content licence and rules for kids count here.
+3. Start with the simplest. Move to a more complex one only if it has fewer `stuck` cases (the prompt's cell states), on cells settled for both. `unknown` is neither pass nor failure.
+4. **Fallback:** the best remaining option that doesn't depend on the same mechanism in the winner's `unknown` or `stuck` cells.
+5. If an unknown could change the winner, say so and test it first in the phone check.
+
+### Report
+
+Word budgets in brackets; sections 6 and 10 aren't counted.
+
+1. Recommendation and fallback, at most 5 plain sentences (100)
+2. The one table. Columns: options. Rows: install, how full, cases A–G, files, accounts, upkeep, how a deploy arrives. Cells labelled and linked (notes 50)
+3. Full screen by case, winner and fallback; Samsung Internet, Firefox (250)
+4. What the game needs (300)
+5. What isn't needed (160)
+6. Files to change, exact text
+7. Phone check, at most 10 steps; iPhone (260)
+8. Where the models agreed and disagreed, how settled (200)
+9. Checked here, not provable here, still unknown (160)
+10. Sources with dates
+
+### Scratch check
+
+- **Copy:** `$S/scratch`, from `git archive HEAD`, `cp -al` of `node_modules` (hard links, so no `npm install` there) and `.env.local`. Tried: builds in 40 s, 94 MB, serves on 3100. One build at a time.
+- **Whichever option wins:** added files return 200 with the right type; both pages load without console errors, light and dark; board and grid heights with and without the bars' height and with insets (`Emulation.setSafeAreaInsetsOverride` works here; emulating `display-mode` doesn't); what survives back mid-round and a fresh tab.
+- **A manifest:** `manifest-probe.mjs` on `/` and `/explore/`, against `baseline-probe.txt`; explain every remaining error.
+- **Not a manifest:** check its web-side files and game changes as above. An app package isn't built; the report says so.
+- **Keep** the patch, output, screenshots and commands in `$S/check/`. Then free 3100 and delete the copy.
+
+### Docs and draft brief
+
+One line each in `docs/CLUE_MATCH.md` (the game) and `AGENTS.md` (Docs Map). `$S/next-brief.md` follows the template: section 6 is its scope, the phone check an owner handoff item. Don't start it.
+
+### Sessions (10)
+
+Baseline · Architecture · Steps, with the skipped reviews · Claude · Astra · Neon · Comparison and ranking · Scratch check, report, doc links, draft brief · Fable's review, decisions, Verification and Summary (one step) · Release. Each retry adds one.
+
+### Rejected alternatives
+
+- **Majority vote:** three models can repeat one wrong page.
+- **Weighted scores:** weights can be fitted to a favourite; the brief's rule is already a procedure.
+- **Building a test app package:** keys are out of scope, and nothing here can run it.
 
 ## Architecture review (Fable)
 
@@ -148,9 +236,12 @@ Out:
 ## Decisions
 
 - Baseline = what this mission depends on (scratch build, manifest probe, the brief's facts), not the code checks: the brief says a Markdown-only change doesn't need them.
+- If Astra's research run ends in exit 5 (error), one retry next session, like Neon's; exit 4 (login) becomes a handoff item and the mission goes on with two. The brief only covers exit 3, and the general "don't retry" rule is for reviews; here three independent answers are the point.
+- Each saved answer gets `chmod 000` until the comparison, so a later model can't read it by accident.
 
 ## Log
 
 - 2026-12-14 05:54 UTC · Baseline: brief's facts hold; scratch build and serve work; manifest probe written, reports `no-manifest` locally and live. Port 3100 freed, `.next` removed.
+- 2026-12-14 06:02 UTC · Architecture: research method, comparison rules and report outline written, no position on any option; shared prompt saved at `$S/research/prompt.md`, its code pointers spot-checked. Fixed Baseline's path for `autoRuleOut.ts`.
 
 ## Summary
