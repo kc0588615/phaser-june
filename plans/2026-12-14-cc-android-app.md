@@ -284,7 +284,7 @@ P=$W/plans/2026-12-14-cc-android-app.md; R=$W/docs/research/2026-12-13-android-a
   - A page that won't open: official mirror, then web.archive.org, then another original source. If none opens, the claim is dropped, or `unknown until tried on a phone`.
   - Then `## Ranking` in the same file: the gate, the order with its counts, the pick, the fallback, and any unknown that could change the pick. Record pick and fallback under **Decisions**; the independence rule ends here.
   - Done when `awk -F'|' '/^\|/ && $(NF-1) ~ /^ *$/' $S/research/claims.md` prints nothing, and every row the ranking uses has a URL, date and quote.
-- [ ] S5. Scratch check, report, doc links, draft brief: in this order; if the check fills the session, commit and split off the rest as S5b.
+- [x] S5. Scratch check, report, doc links, draft brief: in this order; if the check fills the session, commit and split off the rest as S5b.
   1. **Change:** make the scratch copy as in `run.sh` below, then `git add -A && git commit -qm base` in it (it's its own repo; `.env.local`, `node_modules` and `.next` are ignored). Make the recommended change there. `git add -A && git diff --cached --binary >$S/check/change.patch`.
   2. **Check:** write `$S/check/scratch-check.mjs` for the Scratch check list, on `startBrowser` and `openPage` from `$W/scripts/cdp.mjs`. It prints each check and `N/N checks passed`, exits 1 on a failure, and writes `scratch-check.json` and screenshots to `$S/check/`. Then `$S/check/run.sh`, which repeats everything from a clean copy (Bash timeout 600000 ms; the part up to the probe was tried here with a dummy patch: 47 s, 3100 freed, copy gone):
 
@@ -372,6 +372,10 @@ Skipped: research mission, no code
 - O7, a page-side repair of that strip with no tap (claim 40), came from a source, not a model. Report mentions it only for "the strip is all that fails"; not in the change, since it rests on one developer's tablets.
 - Where the three changes differ (claims 48-53): dark launch colour, no `color_scheme_dark` (Chrome doesn't read it), maskable icon = existing icon with corners filled, menu switch left alone for now, top and side insets on both screens **and the full-height journal**, no `apple-touch-icon`.
 - The brief's fact on `theme-color` is wrong in effect: Next drops the light tag, live too (claim 55). Today's small bug, fixed by two `key`s; S5 decides whether the change carries it.
+- The change carries the two `theme-color` keys (S5): with a manifest, the missing light tag would give light mode the manifest's dark bar colour, so today's small bug would become visible.
+- One more file than the models listed (S5): How to play, with its tips open, reached 11 px under a 51 px camera inset. Change is 4 new + 7 changed files.
+- Found in Chromium source (S5, claim 65): tapping the icon while the game is open doesn't load the globe, so the round stays. The phone check confirms it.
+- The check compares with the live site (one page load per size, no writes) to show that the tab layout doesn't move.
 
 ## Log
 
@@ -382,5 +386,6 @@ Skipped: research mission, no code
 - 2026-12-14 06:34 UTC · S2: Astra's answer saved, complete.
 - 2026-12-14 06:48 UTC · S3: Neon's answer saved, complete.
 - 2026-12-14 06:55 UTC · S4: 64 claims judged against sources opened here (Chromium at both served release tags, Android 17, issue threads, docs; copies in `$S/sources/`), ranking written. No verdict empty; every cited link answers 200.
+- 2026-12-14 07:11 UTC · S5: change built in a scratch copy (deleted after), `run.sh` 47/47, no manifest or install errors; report (1,553 words), two doc links, draft brief, `fallback.patch` (typecheck and lint pass). Verification 2, 3, 4, 6, 8 and 9 pass; 5 passed with today's patch.
 
 ## Summary
