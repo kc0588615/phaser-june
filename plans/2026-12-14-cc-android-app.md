@@ -262,7 +262,7 @@ P=$W/plans/2026-12-14-cc-android-app.md; R=$W/docs/research/2026-12-13-android-a
 **Opening pages (S1, S4, S6).** Search with `WebSearch` (load it with ToolSearch). Fetch tools paraphrase, so take quotes and dates from the page itself: `curl -sL --max-time 20 <url>`. Pages built by scripts, such as issues.chromium.org: `timeout 60 ~/.local/bin/chrome-nosandbox --headless=new --virtual-time-budget=15000 --dump-dom <url>`. Chromium source at a release: `curl -sL 'https://chromium.googlesource.com/chromium/src/+/refs/tags/<version>/<path>?format=TEXT' | base64 -d`. (All three tried here.)
 
 - [x] S1. Claude's answer: follow `$S/research/prompt.md` yourself, in full, under its own rules (what to read, time plan, format, banned words). No subagents: it's one researcher's answer, like the other two. You are also the caller, so write the answer to `$S/research/claude.part`, section by section, and nowhere else: no notes, no memory files. Then check and save.
-- [ ] S2. Astra's answer: in one Bash call, timeout **7260000 ms**:
+- [x] S2. Astra's answer: in one Bash call, timeout **7260000 ms**:
 
   ```bash
   ( cd "$S" && astra-review --task research/prompt.md "$P" >research/astra.part ); echo "exit $?"
@@ -373,5 +373,6 @@ Skipped: research mission, no code
 - 2026-12-14 06:02 UTC · Architecture: research method, comparison rules and report outline written, no position on any option; shared prompt saved at `$S/research/prompt.md`, its code pointers spot-checked. Fixed Baseline's path for `autoRuleOut.ts`.
 - 2026-12-14 06:09 UTC · Steps: S1–S6 and Verification written, with no position on any option; reviews recorded as skipped, by the brief. `run.sh` tried with a dummy patch (47 s, port freed, copy deleted); wrapper flags and exit codes checked, no model run.
 - 2026-12-14 06:20 UTC · S1: Claude's answer saved, complete.
+- 2026-12-14 06:34 UTC · S2: Astra's answer saved, complete.
 
 ## Summary
