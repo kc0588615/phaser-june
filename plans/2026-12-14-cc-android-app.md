@@ -278,7 +278,7 @@ P=$W/plans/2026-12-14-cc-android-app.md; R=$W/docs/research/2026-12-13-android-a
   ```
 
   Exit 0 and `SUCCESS`: check, save, `rm` the `.json`. Anything else, usage limit and login included: a failed run (treat the `.json` like the `.part`). For an expired login, also add a handoff item (as critter-ai: `agy`, then the browser link and code).
-- [ ] S4. Comparison and ranking: `chmod 644 $S/research/{claude,astra,neon}.md`, then do Comparison and Ranking.
+- [x] S4. Comparison and ranking: `chmod 644 $S/research/{claude,astra,neon}.md`, then do Comparison and Ranking.
   - `$S/research/claims.md` starts with `| # | Claim | Question or option × case | Claude | Astra | Neon | Original sources | Label | Opened: URL, page date, quote | Verdict |`. Rows: every section 8 claim, every grid cell (an option that can't have its own icon needs only the row that says so), and every disagreement in sections 3–6. Merge duplicates.
   - Fill in a row's verdict as soon as its source is open, so a stopped session can resume at the first empty one. If it's too much for one session, commit and split off S4b.
   - A page that won't open: official mirror, then web.archive.org, then another original source. If none opens, the claim is dropped, or `unknown until tried on a phone`.
@@ -367,6 +367,12 @@ Skipped: research mission, no code
 - Ranking counts `stuck` cases in two groups: A, B, C, F (every session, the player does nothing unusual) before D, E, G (the player's own swipe, back or outside link). Set before any answer existed, so it can't be fitted to one.
 - S5 may split (S5b) rather than be rushed: one session over the brief's 8–10 is fine.
 
+- **Pick: O3-fullscreen** (manifest, `display: fullscreen`), as all three models. **Fallback: O6** (the same app, asking for full screen again at the next tap). Why: `$S/research/claims.md`, Ranking. Astra and Neon named O4-fullscreen-sticky as fallback; rejected, because it hides the bars with the same Chrome class as O3, and the part that fixes the known fault is off for it by a second switch (claims 27, 29).
+- The known fault, for the report: until Google's fix (`WebAppShortEdgesCutoutMode`, rollout begun by 2026-12-11) reaches a phone, returning from another app can leave a blank strip as high as the status bar (claims 6, 7, 17, 18). Phone check tests this first.
+- O7, a page-side repair of that strip with no tap (claim 40), came from a source, not a model. Report mentions it only for "the strip is all that fails"; not in the change, since it rests on one developer's tablets.
+- Where the three changes differ (claims 48-53): dark launch colour, no `color_scheme_dark` (Chrome doesn't read it), maskable icon = existing icon with corners filled, menu switch left alone for now, top and side insets on both screens **and the full-height journal**, no `apple-touch-icon`.
+- The brief's fact on `theme-color` is wrong in effect: Next drops the light tag, live too (claim 55). Today's small bug, fixed by two `key`s; S5 decides whether the change carries it.
+
 ## Log
 
 - 2026-12-14 05:54 UTC · Baseline: brief's facts hold; scratch build and serve work; manifest probe written, reports `no-manifest` locally and live. Port 3100 freed, `.next` removed.
@@ -375,5 +381,6 @@ Skipped: research mission, no code
 - 2026-12-14 06:20 UTC · S1: Claude's answer saved, complete.
 - 2026-12-14 06:34 UTC · S2: Astra's answer saved, complete.
 - 2026-12-14 06:48 UTC · S3: Neon's answer saved, complete.
+- 2026-12-14 06:55 UTC · S4: 64 claims judged against sources opened here (Chromium at both served release tags, Android 17, issue threads, docs; copies in `$S/sources/`), ranking written. No verdict empty; every cited link answers 200.
 
 ## Summary
