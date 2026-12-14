@@ -107,11 +107,11 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Fable review: `architecture-reviewer`
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -175,7 +175,7 @@ Only after every verdict is filled in:
 
 1. **Gate:** own icon, and full screen on a cold launch. A settled failure rules an option out.
 2. Order the rest from simplest to most complex: files + accounts and keys + recurring chores. Store terms, content licence and rules for kids count here.
-3. Start with the simplest. Move to a more complex one only if it has fewer `stuck` cases (the prompt's cell states), on cells settled for both. `unknown` is neither pass nor failure.
+3. Start with the simplest. Move to a more complex one only if it has fewer `stuck` cases (the prompt's cell states), on cells settled for both. Count A, B, C and F first (ordinary play); D, E and G only break a tie there. `unknown` is neither pass nor failure.
 4. **Fallback:** the best remaining option that doesn't depend on the same mechanism in the winner's `unknown` or `stuck` cells.
 5. If an unknown could change the winner, say so and test it first in the phone check.
 
@@ -218,18 +218,144 @@ Baseline · Architecture · Steps, with the skipped reviews · Claude · Astra �
 
 ## Architecture review (Fable)
 
+Skipped: research mission, by the brief
+
 ## Architecture review (Astra)
+
+Skipped: research mission, by the brief
 
 ## Architecture review (Gemini)
 
+Skipped: research mission, by the brief
+
 ## Revision notes
+
+None needed: no reviews.
 
 ## Steps
 
+One item per session, in order. Shell state doesn't carry over, so start each Bash call with:
+
+```bash
+S=/srv/critter-ai/agent-state/missions/cc-android-app; W=/srv/critter-ai/worktrees/cc-android-app
+P=$W/plans/2026-12-14-cc-android-app.md; R=$W/docs/research/2026-12-13-android-app.md
+```
+
+**Rules for S1–S3** (besides Method and its independence rule)
+
+- **Check** an answer without reading it: `answer_ok $S/research/<model>.part`.
+
+  ```bash
+  answer_ok() { awk -F'|' '
+    /^## [0-9]+\./ {s=$0; sub(/^## /,"",s); s+=0; h[s]=1; next}
+    s==2 && /^\|/ {r=$0; gsub(/[ *`]/,"",r); if (r ~ /\|A[^|]*\|B[^|]*\|C[^|]*\|D[^|]*\|E[^|]*\|F[^|]*\|G/) g=1; if (r ~ /^\|O[0-9]/) {o++; if (NF<9) x++}}
+    s==10 && /https?:/ {u++}
+    END {for (i=1;i<=11;i++) if (!h[i]) print "missing section " i
+      printf "grid A-G: %s, option rows: %d (%d short), source lines: %d\n", g?"yes":"NO", o, x, u}' "$1"; }
+  ```
+
+  Complete: no `missing section`, `grid A-G: yes`, 0 short rows, some option rows and source lines. If it complains, look at that line only: odd formatting isn't a gap.
+- **Save:** `mv $S/research/<model>.part $S/research/<model>.md && chmod 000 $S/research/<model>.md`. Log, commit and `SUMMARY:` all say `<model>'s answer saved, complete`, or `saved, incomplete: section <n>`.
+- **Failed run** (bad exit, or no grid or no sources): `mv` the `.part` to `<model>.failed-<n>`, `chmod 000` it, leave the step unchecked, log `<model>: run <n> failed, exit <code>`, commit, push, `MISSION_CONTINUE`. The next session is the one retry. After a second failure, check the step off as `unavailable` and go on. Never print or quote a failed run's output beyond its first line: the script adds the end of the model's own session.
+- **Done when:** `stat -c '%a %n' $S/research/*.md` shows 0 for the answer, and `git status --short` in `$W` is the same before and after the run.
+
+**Opening pages (S1, S4, S6).** Search with `WebSearch` (load it with ToolSearch). Fetch tools paraphrase, so take quotes and dates from the page itself: `curl -sL --max-time 20 <url>`. Pages built by scripts, such as issues.chromium.org: `timeout 60 ~/.local/bin/chrome-nosandbox --headless=new --virtual-time-budget=15000 --dump-dom <url>`. Chromium source at a release: `curl -sL 'https://chromium.googlesource.com/chromium/src/+/refs/tags/<version>/<path>?format=TEXT' | base64 -d`. (All three tried here.)
+
+- [ ] S1. Claude's answer: follow `$S/research/prompt.md` yourself, in full, under its own rules (what to read, time plan, format, banned words). No subagents: it's one researcher's answer, like the other two. You are also the caller, so write the answer to `$S/research/claude.part`, section by section, and nowhere else: no notes, no memory files. Then check and save.
+- [ ] S2. Astra's answer: in one Bash call, timeout **7260000 ms**:
+
+  ```bash
+  ( cd "$S" && astra-review --task research/prompt.md "$P" >research/astra.part ); echo "exit $?"
+  ```
+
+  Exit 0: check and save. Exit 3: `rm` the `.part`, log `Astra out of usage, waiting`, commit, push, end with `MISSION_WAIT_ASTRA`; it doesn't count as the retry. Exit 4: add a handoff item (`codex login --device-auth`; `Blocks: Astra's answer`), check off as `unavailable` and go on; if the owner answers before S4 starts, run S2 then. Exit 5: a failed run.
+- [ ] S3. Neon's answer: in one Bash call, timeout **3720000 ms**:
+
+  ```bash
+  ( cd "$S" && timeout --kill-after=60 3600 agy -p "$(cat research/prompt.md)" --output-format json --model gemini-4-neon-high \
+      --mode plan --dangerously-skip-permissions </dev/null >research/neon.json ); echo "exit $?"
+  jq -r .status "$S/research/neon.json"; jq -r '.response // empty' "$S/research/neon.json" >"$S/research/neon.part"
+  ```
+
+  Exit 0 and `SUCCESS`: check, save, `rm` the `.json`. Anything else, usage limit and login included: a failed run (treat the `.json` like the `.part`). For an expired login, also add a handoff item (as critter-ai: `agy`, then the browser link and code).
+- [ ] S4. Comparison and ranking: `chmod 644 $S/research/{claude,astra,neon}.md`, then do Comparison and Ranking.
+  - `$S/research/claims.md` starts with `| # | Claim | Question or option × case | Claude | Astra | Neon | Original sources | Label | Opened: URL, page date, quote | Verdict |`. Rows: every section 8 claim, every grid cell (an option that can't have its own icon needs only the row that says so), and every disagreement in sections 3–6. Merge duplicates.
+  - Fill in a row's verdict as soon as its source is open, so a stopped session can resume at the first empty one. If it's too much for one session, commit and split off S4b.
+  - A page that won't open: official mirror, then web.archive.org, then another original source. If none opens, the claim is dropped, or `unknown until tried on a phone`.
+  - Then `## Ranking` in the same file: the gate, the order with its counts, the pick, the fallback, and any unknown that could change the pick. Record pick and fallback under **Decisions**; the independence rule ends here.
+  - Done when `awk -F'|' '/^\|/ && $(NF-1) ~ /^ *$/' $S/research/claims.md` prints nothing, and every row the ranking uses has a URL, date and quote.
+- [ ] S5. Scratch check, report, doc links, draft brief: in this order; if the check fills the session, commit and split off the rest as S5b.
+  1. **Change:** make the scratch copy as in `run.sh` below, then `git add -A && git commit -qm base` in it (it's its own repo; `.env.local`, `node_modules` and `.next` are ignored). Make the recommended change there. `git add -A && git diff --cached --binary >$S/check/change.patch`.
+  2. **Check:** write `$S/check/scratch-check.mjs` for the Scratch check list, on `startBrowser` and `openPage` from `$W/scripts/cdp.mjs`. It prints each check and `N/N checks passed`, exits 1 on a failure, and writes `scratch-check.json` and screenshots to `$S/check/`. Then `$S/check/run.sh`, which repeats everything from a clean copy (Bash timeout 600000 ms; the part up to the probe was tried here with a dummy patch: 47 s, 3100 freed, copy gone):
+
+     ```bash
+     #!/bin/bash
+     set -euo pipefail
+     S=/srv/critter-ai/agent-state/missions/cc-android-app; W=/srv/critter-ai/worktrees/cc-android-app; C=$S/check; X=$S/scratch
+     ! ss -ltn | grep -q ':3100 ' || { echo 'port 3100 is busy' >&2; exit 1; }
+     trap 'fuser -sk 3100/tcp || true; rm -rf "$X"' EXIT
+     rm -rf "$X"; mkdir "$X"; git -C "$W" archive HEAD | tar -x -C "$X"
+     cp -al "$W/node_modules" "$X/"; cp "$W/.env.local" "$X/"
+     cd "$X"; git init -q; git apply "$C/change.patch"
+     npm run build >"$C/build.log" 2>&1
+     npx next start -p 3100 >"$C/serve.log" 2>&1 &
+     timeout 30 bash -c 'until curl -sfo /dev/null http://localhost:3100/; do sleep 1; done'
+     node "$C/manifest-probe.mjs" http://localhost:3100/ http://localhost:3100/explore/ >"$C/probe.txt"
+     CHROME_PATH=$HOME/.local/bin/chrome-nosandbox node "$C/scratch-check.mjs"
+     ```
+
+     Port busy: find whose it is (`ss -ltnp`) and wait; never kill another mission's server. A failed check: fix the patch and run again. If the change itself can't work, go back to Ranking with that as a settled failure, and record it under **Decisions**.
+  3. **Report** `$R`, as in Report, with headings `## 1. …` to `## 10. …`. Cite inline as `[n](url)`. Section 6 is the patch's text; for an image, the exact command that makes it. Section 10 is a list, not a table: `- [n] title, URL, page date (YYYY-MM-DD, YYYY-MM or "no date shown"), versions`. The table in section 2 stays the only one.
+  4. **Doc links** and **draft brief**, as in Docs and draft brief.
+  - Done when Verification 1–6, 8 and 9 pass.
+- [ ] S6. Fable's review, decisions, Verification, Summary:
+  1. Run the `architecture-reviewer` subagent with this prompt: "Review a finished research report, not an architecture. Report: `$R`. Evidence: `$S/research/claims.md`, the three answers beside it, `$S/check/`. Brief and rules: this plan (`$P`). Check: (a) each claim the recommendation rests on: open its source yourself (you have only Bash: use the plan's Opening pages commands) and say if it doesn't support the verdict, describes an old version, or should be unknown; (b) the ranking follows the plan's Ranking rules and doesn't favour Claude's own answer; (c) facts about this repo's code; (d) section 6 matches `change.patch` and is complete enough to hand over; (e) every Definition of done bullet, and whether a non-programmer can follow section 1. Write your review under `## Report review (Fable)`, not under Architecture review, in your usual VERDICT / MUST-FIX / MISSED / SHOULD-CONSIDER form. Edit only the plan." (Fill in the paths.) If it can't run, log that and retry next session; after a second failure write `Skipped: <reason>` there and say so in the report and Summary.
+  2. Below the review add `Decisions:`, one line per item: fixed (where) or rejected (why). Fix the report; keep `claims.md` and the draft brief in step. If the change's text changes, update `change.patch`.
+  3. Run the full Verification, put its results in the Log, write the **Summary** (Verification 7), set `status: done`, and end with `MISSION_CONTINUE`: the release is next.
+
 ## Verification
+
+Run all of it in S6, after the fixes, with the variables from Steps and these helpers. Nothing here needs typecheck, lint or the game's E2E (Markdown only).
+
+```bash
+cd "$W" && git fetch -q origin
+u() { grep -oE 'https?://[^] )>"`|]+' | sed 's/[.,;:]*$//' | sort -u; }      # URLs in stdin
+sec() { awk -v n="$1" '/^## /{s=$2+0} s==n' "$R"; }                             # one report section
+```
+
+1. **Only Markdown.** `git diff --name-only origin/main...HEAD` lists exactly `AGENTS.md`, `docs/CLUE_MATCH.md`, the report and this plan. `git diff origin/main...HEAD --stat -- AGENTS.md docs/CLUE_MATCH.md`: one line added to each. `git status --short`: empty after the commit.
+2. **Report.** Headings 1–10 in order (`grep -n '^## ' $R`). Section 1 is at most 5 sentences. One table: `grep -cE '^\|[ :|-]+\|$' $R` prints 1. Words, without tables, sections 6 and 10 and link addresses, at most about 1,500:
+   ```bash
+   awk '/^## /{n=$2+0; skip=(n==6||n==10)} /^```/{f=!f; next} !skip && !f && !/^\|/' "$R" | sed -E 's/\]\([^)]*\)/]/g' | wc -w
+   ```
+   Questions 1–6, the iPhone paragraph and the licence and kids point are each answered (read it against the Brief).
+3. **Links and dates.** Each prints nothing, or only what's explained in the Log:
+   ```bash
+   comm -23 <(awk '/^## /{s=$2+0} s!=6' "$R" | u | grep -v critterconnect.org) <(sec 10 | u)             # cited, not in Sources
+   comm -23 <(sec 10 | u) <(u <"$S/research/claims.md")                                                  # never opened by Opus
+   sec 10 | grep -E 'https?:' | grep -vE '20[0-9]{2}-[01][0-9]|no date shown'                            # undated
+   sec 10 | u | while read -r x; do echo "$(curl -sLo /dev/null --max-time 20 -w '%{http_code}' "$x") $x"; done | grep -v ^200
+   for f in AGENTS.md docs/CLUE_MATCH.md "${R#$W/}"; do grep -oE '\]\([^)#: ]+[)#]' "$f" | sed -E 's/^\]\(//; s/[)#]$//' \
+     | while read -r l; do [ -e "$(dirname "$f")/$l" ] || echo "$f: $l"; done; done                     # broken repo links
+   ```
+   A site that refuses `curl` counts if it opens in headless Chrome.
+4. **Three answers.** `wc -w $S/research/{claude,astra,neon}.md` and `answer_ok` on each: complete, or the report's section 8 names the gap or the missing model. Section 8 says where they agreed, disagreed, and how each disagreement was settled. S4's `awk` check on `claims.md` still prints nothing.
+5. **Scratch check, run again.** `bash $S/check/run.sh` (Bash timeout 600000 ms) ends with `N/N checks passed`. `git apply --check $S/check/change.patch` exits 0. For a manifest, this shows `parse: []` and `install: []` for both pages (Baseline: `no-manifest`), or section 9 explains each error as headless or localhost only:
+   ```bash
+   jq -sc '.[1:][] | {url, parse: .manifest.errors, install: [.installabilityErrors[].errorId], appId: .appId.appId}' "$S/check/probe.txt"
+   ```
+   Section 9 says this can't prove how the bars behave on a real phone. Artifact: `$S/check/` (patch, logs, `probe.txt`, `scratch-check.json`, screenshots); repeat with the same command.
+6. **Cleaned up.** `test ! -e $S/scratch && ! ss -ltn | grep ':3100 '` exits 0.
+7. **Review and Summary.** `## Report review (Fable)` has a verdict and a decision per MUST-FIX, MISSED and SHOULD-CONSIDER item. The Summary gives the recommendation and fallback, its size (`git apply --stat $S/check/change.patch`), what's unknown until tried on a phone, the draft brief's path, Fable's verdict, any model that was unavailable, and the artifact with its command.
+8. **Phone check.** Section 7 has at most 10 steps, covers cases A–G, and each says what a pass looks like. Every `unknown` in section 9 is in it.
+9. **Draft brief.** `grep '^## ' $S/next-brief.md` gives the template's six headings (Goal, Why, Scope, Definition of done, Decision rules, Notes); its scope is section 6, and the phone check is a handoff item. Not started: `mission status` doesn't list it.
+10. **Release smoke** (the release unit, after `deploy critter-connect`): `https://play.critterconnect.org/version.txt` is the merge commit, `/` and `/explore/` return 200, `/manifest.webmanifest` is still 404. The deploy also ships PR #105, as the Brief says.
 
 ## Code review (Astra)
 
+Skipped: research mission, no code
+
+## Report review (Fable)
 
 ## Release
 
@@ -238,10 +364,13 @@ Baseline · Architecture · Steps, with the skipped reviews · Claude · Astra �
 - Baseline = what this mission depends on (scratch build, manifest probe, the brief's facts), not the code checks: the brief says a Markdown-only change doesn't need them.
 - If Astra's research run ends in exit 5 (error), one retry next session, like Neon's; exit 4 (login) becomes a handoff item and the mission goes on with two. The brief only covers exit 3, and the general "don't retry" rule is for reviews; here three independent answers are the point.
 - Each saved answer gets `chmod 000` until the comparison, so a later model can't read it by accident.
+- Ranking counts `stuck` cases in two groups: A, B, C, F (every session, the player does nothing unusual) before D, E, G (the player's own swipe, back or outside link). Set before any answer existed, so it can't be fitted to one.
+- S5 may split (S5b) rather than be rushed: one session over the brief's 8–10 is fine.
 
 ## Log
 
 - 2026-12-14 05:54 UTC · Baseline: brief's facts hold; scratch build and serve work; manifest probe written, reports `no-manifest` locally and live. Port 3100 freed, `.next` removed.
 - 2026-12-14 06:02 UTC · Architecture: research method, comparison rules and report outline written, no position on any option; shared prompt saved at `$S/research/prompt.md`, its code pointers spot-checked. Fixed Baseline's path for `autoRuleOut.ts`.
+- 2026-12-14 06:09 UTC · Steps: S1–S6 and Verification written, with no position on any option; reviews recorded as skipped, by the brief. `run.sh` tried with a dummy patch (47 s, port freed, copy deleted); wrapper flags and exit codes checked, no model run.
 
 ## Summary
