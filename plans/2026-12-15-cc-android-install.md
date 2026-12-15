@@ -73,7 +73,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -199,6 +199,17 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Stale-document and unloaded-globe race when M1 navigates to `/`.** Architecture reuses `goto` for the `/` manifest/installability and globe inset checks ([plans/2026-12-15-cc-android-install.md:117-121](file:///srv/critter-ai/worktrees/cc-android-install/plans/2026-12-15-cc-android-install.md#L117-L121)), but `goto` only waits for `document.readyState === 'complete'` ([scripts/e2e.mjs:396-399](file:///srv/critter-ai/worktrees/cc-android-install/scripts/e2e.mjs#L396-L399)). As [scripts/e2e.mjs:3440](file:///srv/critter-ai/worktrees/cc-android-install/scripts/e2e.mjs#L3440) documents, `Page.navigate` resolves before the previous document unloads, and `GlobeScreen` hydrates `/api/places/` and MapLibre asynchronously ([src/components/globe/GlobeScreen.tsx:28-37](file:///srv/critter-ai/worktrees/cc-android-install/src/components/globe/GlobeScreen.tsx#L28-L37), [src/components/globe/GlobeScreen.tsx:70](file:///srv/critter-ai/worktrees/cc-android-install/src/components/globe/GlobeScreen.tsx#L70)). Navigating from `/explore/?seed=…` to `/` with bare `goto` can check `/explore/` twice or inspect the `"Loading places…"` placeholder instead of the rendered globe, violating the brief's `/` and globe DoD ([plans/2026-12-15-cc-android-install.md:46-47](file:///srv/critter-ai/worktrees/cc-android-install/plans/2026-12-15-cc-android-install.md#L46-L47)) and `AGENTS.md` fail-loud. Fix: require an explicit route/sentinel check (`location.pathname === '/'`) plus rendered continent buttons and globe canvas (as in [scripts/e2e.mjs:3433](file:///srv/critter-ai/worktrees/cc-android-install/scripts/e2e.mjs#L3433)) before running M1(b)–(c) on `/`.
+
+SHOULD-CONSIDER:
+1. **Assert the required icon set in M1(a)** ([plans/2026-12-15-cc-android-install.md:118](file:///srv/critter-ai/worktrees/cc-android-install/plans/2026-12-15-cc-android-install.md#L118)): explicitly require 192×192, 512×512, and a `purpose: "maskable"` entry in `manifest.icons`; `Page.getInstallabilityErrors` passes even if the maskable icon is dropped.
+2. **Measure board size as `Math.min(width, height)` in M1(c)** ([plans/2026-12-15-cc-android-install.md:117](file:///srv/critter-ai/worktrees/cc-android-install/plans/2026-12-15-cc-android-install.md#L117)): `ux7` ([scripts/e2e.mjs:1034-1055](file:///srv/critter-ai/worktrees/cc-android-install/scripts/e2e.mjs#L1034-L1055)) reads only `height` because it is portrait-only; landscape's two-column `md:` grid ([src/components/animalBoard/AnimalGame.tsx:586](file:///srv/critter-ai/worktrees/cc-android-install/src/components/animalBoard/AnimalGame.tsx#L586)) can be constrained by either axis.
+3. **Keep `finally` cleanup from masking `try` failures in M1** ([plans/2026-12-15-cc-android-install.md:117](file:///srv/critter-ai/worktrees/cc-android-install/plans/2026-12-15-cc-android-install.md#L117), [plans/2026-12-15-cc-android-install.md:129](file:///srv/critter-ai/worktrees/cc-android-install/plans/2026-12-15-cc-android-install.md#L129)): fail loud on CDP calls inside `try`, but guard or gate the `finally` inset/viewport restore so cleanup doesn't overwrite an earlier error from `try`.
+4. **Add live manifest/icon assertions to `deploy/check.sh` in a follow-up** ([deploy/check.sh:90-92](file:///srv/critter-ai/worktrees/cc-android-install/deploy/check.sh#L90-L92)): `deploy/` is out of scope here, but post-deploy verification currently relies on an out-of-repo script (`manifest-probe.mjs`), leaving future deploys unguarded against Docker/Caddy regressions.
+
 ## Revision notes
 
 ## Steps
@@ -218,5 +229,6 @@ SHOULD-CONSIDER:
 - 2026-12-15 04:47 UTC: Architecture. Architect: apply `$C/change.patch` as is; M1 e2e block in `scripts/e2e.mjs`, M2 manifest colours vs `THEME_COLORS.dark`; S1 `--safe-y`, S2 sideways case, S3 icon label in phone check. Plan only, no code.
 - 2026-12-15 04:55 UTC: Fable review. APPROVE WITH CHANGES, 3 MUST-FIX: CI e2e timeout 15→20 + bound the block; `underInsets` must throw on no element; drop S1. Plan only.
 - 2026-12-15 04:57 UTC: Astra review. APPROVE_WITH_CHANGES, 1 MUST-FIX: M1 must require each layer visible with measurable elements before accepting no violations (overlaps Fable's `underInsets` throw). SHOULD: drop S1, fold S2 into M1, CI timeout, data-independent baseline, gem dims. Plan only.
+- 2026-12-15 05:04 UTC: Gemini review. APPROVE_WITH_CHANGES, 1 MUST-FIX: M1 on `/` must wait for pathname `/` + continent buttons + globe canvas before manifest/inset checks (goto race). SHOULD: assert 192/512/maskable icons, board min(w,h), finally must not mask try errors, live manifest check in deploy/check.sh later. Plan only.
 
 ## Summary
