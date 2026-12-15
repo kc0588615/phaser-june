@@ -395,6 +395,13 @@ No MUST-FIX, so no fix steps. The four SHOULD-CONSIDER items go to the Summary f
 
 ## Release
 
+- 2026-12-15 07:12 UTC. Rebase: no-op (`origin/main` still `5113b11f`). Full Verification re-run on `3da04db0` (code same as `1ab5aac9`): (Q) 0/0/371 pass (1 todo); (B) build ok, probe `/` `/explore/` errors `[]`, installability `[]`; (E) 1547/1547, `app:` 45/45, block 39 s, run 16.4 min; (K) `[]`; (L) same (run deleted after compare, artifact stays `$S/final-e2e/`). CI on head: `check` 3m39s, `e2e` 14m19s, both pass (https://github.com/kc0588615/phaser-june/actions/runs/49481993888).
+- Merge: PR #107 → `77ba1f2b5efbe1591a3d8e09f514db2438713ead`.
+- Deploy: `deploy critter-connect: live at https://critterconnect.org` (log `/srv/critter-ai/agent-state/missions/cc-android-install/deploy.log`).
+- Smoke (Live): `version.txt` = `77ba1f2b`; `/manifest.webmanifest` 200 `application/manifest+json`; 3 icons 200 `image/png`; 1 manifest link + 2 `theme-color` metas; probe `/` and `/explore/`: manifest `https://play.critterconnect.org/manifest.webmanifest`, errors `[]`, installability `[]`, appId `https://play.critterconnect.org/` (`$S/probe-live.txt`).
+
+Result: done
+
 ## Decisions
 
 - 2026-12-15 (revision): raise CI's e2e `timeout-minutes` 15 → 20 in this PR, though `.github/workflows/ci.yml` is in neither the brief's In nor Out list. The brief requires the e2e checks and CI runs them; recent e2e jobs already took up to 14m34s, so the new block would get the job cancelled on every PR. The push token has the `workflow` scope (checked).
@@ -415,6 +422,7 @@ No MUST-FIX, so no fix steps. The four SHOULD-CONSIDER items go to the Summary f
 - 2026-12-15 06:22 UTC: S4. PR #107 opened. (CI) run https://github.com/kc0588615/phaser-june/actions/runs/49476613758: `check` pass 3m28s, `e2e` pass 14m19s (limit 20); report 1547/1547, `app:` 45/45, block 31 s, run 13.1 min. CI's Google Chrome takes the inset override and `getInstallabilityErrors`.
 - 2026-12-15 06:24 UTC: Code review (Astra) on `origin/main...HEAD`: APPROVE_WITH_CHANGES, MUST-FIX none; 4 SHOULD-CONSIDER (e2e.mjs: strict 200/MIME, `howTo(true)` errors, CQS in inset measure, tab heights from `STANDING`) for the Summary. No Gemini code review (brief doesn't ask). Plan only.
 - 2026-12-15 06:47 UTC: Final Verification (rule 7) on `1ab5aac9`. (Q) 0/0/371 pass (1 todo). (B) build ok; probe `/` and `/explore/`: manifest errors `[]`, installability `[]`, appId `http://localhost:3100/`; 1 manifest link, 2 theme-color metas. (E) 1547/1547, `app:` 45/45, block 39 s, run 16.6 min (baseline 16); (K) `[]`; (L) same. Artifact `$S/final-e2e/` (4 `12-app-*.png`). (CI) on head: `check` 3m48s, `e2e` 14m24s, both pass (https://github.com/kc0588615/phaser-june/actions/runs/49479103694). Summary written, status done.
+- 2026-12-15 07:12 UTC: Release. Rebase no-op; Verification re-run green (1547/1547, `app:` 45/45, (K) `[]`, (L) same); CI green; PR #107 merged `77ba1f2b`, deployed; live smoke passes (manifest/icons 200, installability `[]`).
 
 ## Summary
 
@@ -439,3 +447,5 @@ Critter Connect now installs on Android from Chrome's menu: the PWA manifest, bl
 4. Derive the portrait tab heights from `STANDING`.
 
 **Production content build:** not needed (no content change).
+
+**Release:** merged (PR #107, `77ba1f2b`) and deployed 2026-12-15; live smoke passes (manifest + icons 200, installability `[]` on `/` and `/explore/`). H46 can start now.
