@@ -69,7 +69,7 @@ Out:
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -78,6 +78,15 @@ Out:
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-15, branch `agent/cc-android-install` = `origin/main` `5113b11f` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-android-install`, `$C` = `/srv/critter-ai/agent-state/missions/cc-android-app/check`.
+
+- `npm install`: up to date. No migration: the mission has no DB work. `.env.local` points at live `phaser_june` (read only here).
+- `npm run typecheck` exit 0; `npm run lint` exit 0; `npm test` 371 pass, 0 fail, 1 todo (tracer C9, known limit). Logs `$S/baseline-{typecheck,lint,test}.log`.
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`: 1502/1502 checks, 16 min (seed 7; Anywhere load median 2394 ms, 4981 ms at cpu x4). Artifact `$S/baseline-e2e/`, log `$S/baseline-e2e.log`.
+- **Code since the report:** `git diff ca5a9e5e origin/main` touches none of the scope's code files (only one line each in `AGENTS.md` and `docs/CLUE_MATCH.md`, the "not built yet" links). `$C/change.patch` applies cleanly to HEAD (`git apply --check`).
+- **Live before the change:** `version.txt` = `5113b11f` (= `origin/main`); `/manifest.webmanifest` and `/icons/app-192.png` 404; `$C/manifest-probe.mjs` on live `/` reports `no-manifest`.
+- Disk 8.6 GB free.
 
 ## Architecture
 
@@ -101,5 +110,7 @@ Out:
 ## Decisions
 
 ## Log
+
+- 2026-12-15 04:40 UTC: Baseline. Typecheck, lint, unit (371/0) and E2E (1502/1502) pass on `5113b11f`; the report's patch still applies.
 
 ## Summary
