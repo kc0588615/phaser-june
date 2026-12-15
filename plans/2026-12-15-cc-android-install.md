@@ -72,7 +72,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -185,6 +185,18 @@ Checked and found fine:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. M1 can falsely pass when an overlay fails to open. Require each expected layer to be visible and contain measurable elements before accepting an empty inset-violation result. Otherwise verification violates AGENTS.md’s fail-loud rule.
+
+SHOULD-CONSIDER:
+1. Drop S1. It expands desktop layout scope without addressing the corresponding `WIDE` breakpoint or testing desktop insets.
+2. Include S2 in M1 and cover the journal’s right inset in landscape.
+3. Increase CI’s 15-minute timeout to accommodate the expanded E2E suite.
+4. Compare baseline layout dimensions independently of changing animal data.
+5. Verify actual gem dimensions alongside board bounds to catch Phaser resizing regressions.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -205,5 +217,6 @@ Checked and found fine:
 - 2026-12-15 04:40 UTC: Baseline. Typecheck, lint, unit (371/0) and E2E (1502/1502) pass on `5113b11f`; the report's patch still applies.
 - 2026-12-15 04:47 UTC: Architecture. Architect: apply `$C/change.patch` as is; M1 e2e block in `scripts/e2e.mjs`, M2 manifest colours vs `THEME_COLORS.dark`; S1 `--safe-y`, S2 sideways case, S3 icon label in phone check. Plan only, no code.
 - 2026-12-15 04:55 UTC: Fable review. APPROVE WITH CHANGES, 3 MUST-FIX: CI e2e timeout 15→20 + bound the block; `underInsets` must throw on no element; drop S1. Plan only.
+- 2026-12-15 05:20 UTC: Astra review. APPROVE_WITH_CHANGES, 1 MUST-FIX: M1 must require each layer visible with measurable elements before accepting no violations (overlaps Fable's `underInsets` throw). SHOULD: drop S1, fold S2 into M1, CI timeout, data-independent baseline, gem dims. Plan only.
 
 ## Summary
