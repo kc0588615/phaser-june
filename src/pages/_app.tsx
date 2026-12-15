@@ -11,8 +11,9 @@ export default function App({ Component, pageProps }: AppProps) {
     <>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content={THEME_COLORS.light} />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={THEME_COLORS.dark} />
+        {/* Keys: next/head keeps only the last of two metas with the same name. */}
+        <meta key="theme-light" name="theme-color" media="(prefers-color-scheme: light)" content={THEME_COLORS.light} />
+        <meta key="theme-dark" name="theme-color" media="(prefers-color-scheme: dark)" content={THEME_COLORS.dark} />
       </Head>
       {/* "user": with reduced motion on, motion/react skips movement and keeps fades. */}
       <MotionConfig reducedMotion="user">

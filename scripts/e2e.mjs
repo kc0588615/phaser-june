@@ -130,6 +130,23 @@ const headerMisfits = labels => {
     label.text.nodeValue = original;
   }
 };
+/** In the page (plan 2026-12-15-cc-android-install): the visible controls, text and pictures inside `root` that reach above
+ * the top inset or past a side inset (0.5 px slack). Throws when `root` matches nothing or shows nothing measurable, so a
+ * layer that didn't open fails instead of passing empty. */
+const underInsets = (root, insets) => {
+  const box = document.querySelector(root);
+  if (!box) throw new Error(`no ${root}`);
+  const shown = [...box.querySelectorAll('button, a, h1, h2, h3, p, img, canvas, td, th')].filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.width >= 2 && r.height >= 2 && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  });
+  if (shown.length === 0) throw new Error(`${root} shows nothing measurable`);
+  return shown.flatMap(el => {
+    const r = el.getBoundingClientRect();
+    const out = r.top < insets.top - 0.5 || r.left < insets.left - 0.5 || r.right > innerWidth - insets.right + 0.5;
+    return out ? [{ tag: el.tagName, text: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24), rect: [r.left, r.top, r.right, r.bottom].map(Math.round) }] : [];
+  });
+};
 
 /** Keeps the newest KEEP_RUNS runs in e2e-artifacts/ (run names sort by time). */
 function pruneArtifacts() {
@@ -930,7 +947,8 @@ async function main() {
     check(`a stored 'on' starts on after a reload`, storedOn.storedBefore === 'on' && storedOn.before === 'true', JSON.stringify(storedOn));
     // ux1: How to play is three steps with "Let's play" in view and the rest in a closed "More tips", which keeps every rule.
     // Step 3 says how to rule out by hand, and with Auto rule-out on also that it's done for you.
-    const howTo = () => evaluate(async () => {
+    // `keepOpen` leaves the sheet open (the app: block measures it), else "Let's play" closes it.
+    const howTo = (keepOpen = false) => evaluate(async keepOpen => {
       const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       document.querySelector('button[aria-label="Menu"]')?.click();
       await wait(250);
@@ -949,10 +967,12 @@ async function main() {
         step3: sheet.querySelectorAll('ol[data-how-steps] > li')[2]?.textContent ?? null,
         text: sheet.textContent.replace(/\u2019/g, '\''),
       };
-      play?.click();
-      await wait(400);
+      if (!keepOpen) {
+        play?.click();
+        await wait(400);
+      }
       return result;
-    }).catch(() => null);
+    }, keepOpen).catch(() => null);
     const howToChecks = (viewport, auto, seen) => {
       check(`ux1 how-to: at ${viewport}, 3 steps, "Let's play" in view without scrolling and More tips closed`, seen?.steps === 3 && seen.playInView && seen.bodyScrolls === false && seen.tipsOpen === false, JSON.stringify({ ...seen, text: undefined, step3: undefined }));
       const step3 = seen?.step3 ?? '';
@@ -3462,6 +3482,142 @@ async function main() {
         } finally {
           await page('Emulation.setCPUThrottlingRate', { rate: 1 });
         }
+      }
+    }
+
+    // Plan 2026-12-15-cc-android-install: Chrome can install the game as a full-screen app (the manifest, its icons, the head
+    // tags), and under a camera inset nothing sits under the camera while the board stays as big as in a tab. Headless Chrome
+    // can't emulate display-mode, so insets on an ordinary page stand in for the installed app and the tab's Full screen
+    // switch. Runs on the Anywhere game the block above leaves, then one globe load; sizes change in place.
+    {
+      const t0 = Date.now();
+      const sizes = {}, globe = {};
+      const NO_INSETS = { top: 0, left: 0, bottom: 0, right: 0 };
+      const setInsets = ({ top, left, bottom, right }) => page('Emulation.setSafeAreaInsetsOverride', { insets: { top, left, bottom, right, topMax: top, leftMax: left, bottomMax: bottom, rightMax: right } });
+      // Each change: the insets, then the size, then Phaser's refit (as the gem-floor loop waits).
+      const sizeTo = async (width, height, insets) => { await setInsets(insets); await setViewport(width, height); await sleep(800); };
+      const TOOLBAR = 56; // Chrome's address bar in a tab, CSS px
+      const STANDING = { top: 51, left: 0, bottom: 48, right: 0 }; // camera and three-button bar (Pixel 6a, Chrome issue 407420295)
+      const APP_SIZES = [
+        { name: '411x914', w: 411, h: 914, insets: STANDING, tab: [411, 914 - 51 - TOOLBAR - 48], overlays: true, shots: true },
+        { name: '390x844', w: 390, h: 844, insets: STANDING, tab: [390, 844 - 51 - TOOLBAR - 48] },
+        { name: '360x640', w: 360, h: 640, insets: STANDING, tab: [360, 640 - 51 - TOOLBAR - 48], overlays: true },
+        // On its side: the camera on the left, the buttons on the right; only the journal pads a side among the layers.
+        { name: '914x411 on its side', w: 914, h: 411, insets: { top: 24, left: 51, bottom: 0, right: 48 }, tab: [914 - 48, 411 - 24 - TOOLBAR], journalOnly: true },
+      ];
+      const closed = async what => { await waitFor(() => !document.querySelector('[role=dialog]'), what, 5000); await sleep(400); };
+      const noneUnder = async (what, root, size) => {
+        const under = await evaluate(underInsets, root, size.insets);
+        check(`app: at ${size.name} nothing in ${what} sits under the insets`, under.length === 0, JSON.stringify(under.slice(0, 3)));
+        return under;
+      };
+      const measure = () => evaluate(() => {
+        const board = document.querySelector('section[aria-label="Game board"]').getBoundingClientRect();
+        const [left, right] = [window.__cc.cellCenter(0, 0), window.__cc.cellCenter(1, 0)];
+        const round = n => Math.round(n * 10) / 10;
+        return { board: round(Math.min(board.width, board.height)), bottom: round(board.bottom), gem: round(right.x - left.x), padTop: getComputedStyle(document.querySelector('main')).paddingTop };
+      });
+      // (b) What Chrome says about installing the page, and the head tags it reads.
+      const installable = async (where, THEME) => {
+        const manifest = await page('Page.getAppManifest');
+        check(`app: on ${where} Chrome reads /manifest.webmanifest without errors`, manifest.url === `${BASE}/manifest.webmanifest` && manifest.errors.length === 0, JSON.stringify({ url: manifest.url, errors: manifest.errors }));
+        const { installabilityErrors } = await page('Page.getInstallabilityErrors');
+        check(`app: on ${where} Chrome finds the page installable`, installabilityErrors.length === 0, JSON.stringify(installabilityErrors));
+        const head = await evaluate(() => ({
+          manifests: [...document.querySelectorAll('link[rel="manifest"]')].map(link => link.getAttribute('href')),
+          colors: [...document.querySelectorAll('meta[name="theme-color"]')].map(meta => ({ media: meta.getAttribute('media'), content: meta.getAttribute('content') })),
+          viewport: document.querySelector('meta[name="viewport"]')?.content ?? null,
+        }));
+        check(`app: on ${where} one manifest link`, head.manifests.length === 1 && head.manifests[0] === '/manifest.webmanifest', JSON.stringify(head.manifests));
+        check(`app: on ${where} two theme-color metas, light and dark, from THEME_COLORS`, Boolean(THEME) && head.colors.length === 2 && ['light', 'dark'].every(mode => head.colors.some(color => color.media === `(prefers-color-scheme: ${mode})` && color.content === THEME[mode])), JSON.stringify(head.colors));
+        check(`app: on ${where} the viewport covers the screen (viewport-fit=cover)`, /viewport-fit=cover/.test(head.viewport ?? ''), String(head.viewport));
+      };
+      try {
+        // (a) From Node: the manifest and its icons. A missing file fails its own check and the block goes on.
+        const THEME = (await importSrc('lib/theme.ts'))?.THEME_COLORS ?? null;
+        const res = await fetch(`${BASE}/manifest.webmanifest`);
+        const type = res.headers.get('content-type') ?? '';
+        check('app: /manifest.webmanifest answers 200 as application/manifest+json', res.ok && /^application\/manifest\+json/.test(type), `${res.status} ${type}`);
+        const manifest = res.ok ? await res.json() : null;
+        check('app: the manifest opens in full screen, with id, start_url and scope /', manifest?.display === 'fullscreen' && [manifest.id, manifest.start_url, manifest.scope].every(value => value === '/'), JSON.stringify(manifest && { display: manifest.display, id: manifest.id, start_url: manifest.start_url, scope: manifest.scope }));
+        check('app: the manifest\'s theme and background colours are THEME_COLORS.dark', Boolean(THEME) && manifest?.theme_color === THEME.dark && manifest?.background_color === THEME.dark, JSON.stringify({ dark: THEME?.dark ?? null, theme_color: manifest?.theme_color, background_color: manifest?.background_color }));
+        const ICONS = [['/icons/app-192.png', '192x192', null], ['/icons/app-512.png', '512x512', null], ['/icons/app-maskable-512.png', '512x512', 'maskable']];
+        check('app: the manifest lists exactly the 192, 512 and maskable 512 icons', JSON.stringify(manifest?.icons?.map(icon => [icon.src, icon.sizes, icon.type, icon.purpose ?? null])) === JSON.stringify(ICONS.map(([src, size, purpose]) => [src, size, 'image/png', purpose])), JSON.stringify(manifest?.icons ?? null));
+        for (const [src, size, purpose] of ICONS) {
+          const icon = await fetch(`${BASE}${src}`);
+          const iconType = icon.headers.get('content-type');
+          // Decoded in the page only when it's there, so a missing icon adds no failed request to the page's list.
+          const seen = icon.ok ? await evaluate(async src => {
+            const bitmap = await createImageBitmap(await (await fetch(src)).blob());
+            const canvas = new OffscreenCanvas(bitmap.width, bitmap.height), context = canvas.getContext('2d');
+            context.drawImage(bitmap, 0, 0);
+            const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+            let clear = 0;
+            for (let i = 3; i < data.length; i += 4) if (data[i] < 255) clear++;
+            return { size: `${bitmap.width}x${bitmap.height}`, clear };
+          }, src) : null;
+          check(`app: ${src} answers 200 as image/png and decodes at ${size}${purpose ? ' with no transparent pixel' : ''}`, icon.ok && iconType === 'image/png' && seen?.size === size && (!purpose || seen.clear === 0), JSON.stringify({ status: icon.status, type: iconType, ...seen }));
+        }
+
+        // The game: the Anywhere block's page, checked so a change there fails here rather than measuring something else.
+        await waitFor(() => location.pathname === '/explore/' && window.__cc?.state().ready && window.__cc.state().pins.length === 5 && Boolean(document.querySelector('section[aria-label="Game board"]')), 'the Anywhere game for the app: block', 30_000);
+        await installable('/explore/', THEME);
+        // (c) Per size: the board in a tab (no insets, the bars' height off the screen), then in the app (the insets, the
+        // whole screen). The tab's main must pad nothing, or a leftover inset would shrink the tab and "app >= tab" pass on nothing.
+        for (const size of APP_SIZES) {
+          await sizeTo(...size.tab, NO_INSETS);
+          const tab = await measure();
+          await sizeTo(size.w, size.h, size.insets);
+          const app = await measure();
+          sizes[size.name] = { insets: size.insets, tab: { viewport: size.tab, ...tab }, app };
+          check(`app: at ${size.name} the game's main pads the top inset (${size.insets.top} px)`, app.padTop === `${size.insets.top}px`, app.padTop);
+          sizes[size.name].underMain = await noneUnder('the game', 'main', size);
+          check(`app: at ${size.name} the board ends above the bottom inset`, app.bottom <= size.h - size.insets.bottom + 0.5, `${app.bottom} <= ${size.h - size.insets.bottom}`);
+          check(`app: at ${size.name} the board and its gems are no smaller than in a ${size.tab.join('x')} tab`, tab.padTop === '0px' && app.board >= tab.board - 0.5 && app.gem >= tab.gem - 0.5, JSON.stringify({ tab, app }));
+          if (size.shots) await screenshot('12-app-game.png');
+          // The layers that reach the top edge, each opened as a player does; a layer that didn't open throws (no [role=dialog]).
+          if (size.overlays) {
+            await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
+            await sleep(500); // past the drawer's 280 ms motion
+            await noneUnder('the menu', '[role=dialog]:has(nav[aria-label="Go to"])', size);
+            await evaluate(() => [...document.querySelectorAll('[role=dialog] button')].find(button => button.getAttribute('aria-label') === 'Close').click());
+            await closed('the menu to close');
+          }
+          if (size.overlays || size.journalOnly) {
+            await fieldJournalText();
+            await noneUnder('the journal', '[role=dialog][aria-labelledby="journal-title"]', size);
+            if (size.shots) await screenshot('12-app-journal.png');
+            await evaluate(() => document.querySelector('button[aria-label="Close journal"]').click());
+            await closed('the journal to close');
+          }
+          if (size.overlays) {
+            await howTo(true);
+            await evaluate(() => { document.querySelector('[aria-labelledby="animal-how-title"] details[data-more-tips]').open = true; }); // its tallest
+            await sleep(300);
+            await noneUnder('How to play', '[role=dialog][aria-labelledby="animal-how-title"]', size);
+            if (size.shots) await screenshot('12-app-howto.png');
+            await evaluate(() => [...document.querySelectorAll('[aria-labelledby="animal-how-title"] button')].find(button => button.textContent.trim() === 'Let\'s play').click());
+            await closed('How to play to close');
+          }
+        }
+
+        // The globe: goto can return on the old document, and the globe renders after hydration.
+        await goto(`${BASE}/`);
+        await waitFor(() => location.pathname === '/' && document.querySelectorAll('ul button').length > 0 && Boolean(document.querySelector('canvas')), 'the globe for the app: block', 30_000);
+        await installable('/', THEME);
+        for (const size of APP_SIZES) {
+          await sizeTo(size.w, size.h, size.insets);
+          globe[size.name] = await noneUnder('the globe', 'main', size);
+          if (size.shots) await screenshot('12-app-globe.png');
+        }
+        check('app: the install and inset checks ran to the end', true);
+      } catch (error) {
+        check('app: the install and inset checks ran to the end', false, error.message);
+      } finally {
+        report.app = { sizes, globe, seconds: Math.round((Date.now() - t0) / 1000) };
+        console.log(`app block: ${report.app.seconds} s`);
+        await setInsets(NO_INSETS);
+        await setViewport(390, 844);
       }
     }
 
