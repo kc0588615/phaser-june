@@ -280,7 +280,7 @@ From the final architecture (`## Architecture` as revised; where it and `## Revi
   - **Verify:** run (Q), then (B) (it must show what Verification lists), then (E) saved as `e2e-latest` (replacing S1's), then (S), (K) and (L). It must show 0 failed checks, every `app:` check passing, and layout sizes equal to the baseline's. Log the block's seconds and the total.
   - An `app:` failure here belongs to the patch. Fix it in the scope's files and keep the report's meaning (decision rule), with the change recorded under Decisions.
 
-- [ ] S3 · Docs and the owner's phone check. Files: `AGENTS.md:66`, `docs/CLUE_MATCH.md:17`, and `/srv/critter-ai/handoff/critter-connect.md` (outside git).
+- [x] S3 · Docs and the owner's phone check. Files: `AGENTS.md:66`, `docs/CLUE_MATCH.md:17`, and `/srv/critter-ai/handoff/critter-connect.md` (outside git).
   - `AGENTS.md:66`: replace "(not built yet)" with "(built: `public/manifest.webmanifest`, `public/icons/`; the owner's phone check is pending)".
   - `docs/CLUE_MATCH.md:17`: one line. Chrome's menu installs the game as an app that opens in full screen (`public/manifest.webmanifest`, icons in `public/icons/`), and the phone check is pending. Also the rule: a screen pads its `<main>` by the safe-area insets, and a fixed layer that reaches the top edge pads `env(safe-area-inset-top)` itself. Keep the research link.
   - **Handoff H46.** H45 is the highest number today; re-check with `grep -o '^### H[0-9]*'` and take the next free one. It goes under `## Open`, in `~/AGENTS.md`'s format:
@@ -400,5 +400,6 @@ From the repo root, `/srv/critter-ai/worktrees/cc-android-install`, with `S=/srv
 - 2026-12-15 05:19 UTC: Steps. Planner: S1 e2e `app:` block + CI 15→20 (fail-first on today's code), S2 apply patch (all `app:` pass, layout = baseline), S3 docs + handoff phone check, S4 PR + CI; Verification (Q)(B)(E)(A)(S)(K)(L)(CI)(Live). Plan only.
 - 2026-12-15 05:45 UTC: S1. `app:` block in `scripts/e2e.mjs` (`underInsets`, `howTo(keepOpen)`), CI e2e limit 15→20. (Q) 0/0/371 pass. Fail-first (E) on today's code: 1547 checks, 32 failed, all `app:` (45 total), exactly the plan's fail list; guards pass (viewport-fit, menu, board bottom, app ≥ tab); ran to the end; (K) `[]`. Block 44 s, run 16.5 min (baseline 16). Artifact `$S/e2e-latest/`. Check names no longer embed the dev server's port.
 - 2026-12-15 06:03 UTC: S2. Applied `$C/change.patch` as is (4 new, 7 changed). (Q) 0/0/371 pass. (B) build ok; probe on `/` and `/explore/`: manifest errors `[]`, installability `[]`, appId `http://localhost:3100/`; 1 manifest link, 2 theme-color metas (`$S/probe-local.txt`). (E) 1547/1547, `app:` 45/45; (K) `[]`; (L) same. Block 39 s, run 16.4 min. Artifact `$S/e2e-latest/`.
+- 2026-12-15 06:16 UTC: S3. `AGENTS.md` and `docs/CLUE_MATCH.md`: one line each (built, phone check pending, safe-area rule). Handoff H46 added under Open: report §7 word for word (citations as links), 10 steps, 14 reply lines, no value in title. (Q) 0/0/371 pass (1 todo). Markdown only, no E2E.
 
 ## Summary

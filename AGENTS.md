@@ -63,7 +63,7 @@ The app is two screens: a globe to pick a continent (`/`) and the game (`/explor
 - `docs/DEPLOY.md`: serving the app from the VPS (`npm run deploy`, Dockerfile, `deploy/`), the `critter_app` role, backups, hardening.
 - `docs/DATABASE_SCHEMA.md`: the live database's objects, readers, roles, grants and dev-copy drift; ERD `docs/schema/`; check `db/analysis/schema-check.sql`.
 - `docs/DATABASE_ACCESS.md`: connection routes, tunnel troubleshooting. `docs/SHAPEFILE_BEST_PRACTICES.md`: importing IUCN ranges, `iucn` table gotchas, tracing bird ranges (`range_traced`). `docs/DRIZZLE_ORM_GUIDE.md`: Drizzle.
-- `docs/research/2026-12-13-android-app.md`: how to make the game an installable full-screen app on Android (not built yet), with its phone check.
+- `docs/research/2026-12-13-android-app.md`: how to make the game an installable full-screen app on Android (built: `public/manifest.webmanifest`, `public/icons/`; the owner's phone check is pending), with its phone check.
 - `README.md`: start here.
 - `CODING_STANDARDS.md`: judgement rules for review (mechanical ones are in `npm run lint` and CI).
 
