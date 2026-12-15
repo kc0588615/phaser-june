@@ -2,7 +2,7 @@
 mission: cc-android-install
 project: critter-connect
 branch: agent/cc-android-install
-status: active
+status: done
 started: 2026-12-15 04:18 UTC
 ---
 
@@ -414,5 +414,28 @@ No MUST-FIX, so no fix steps. The four SHOULD-CONSIDER items go to the Summary f
 - 2026-12-15 06:06 UTC: S3. `AGENTS.md` and `docs/CLUE_MATCH.md`: one line each (built, phone check pending, safe-area rule). Handoff H46 added under Open: report §7 word for word (citations as links), 10 steps, 14 reply lines, no value in title. (Q) 0/0/371 pass (1 todo). Markdown only, no E2E.
 - 2026-12-15 06:22 UTC: S4. PR #107 opened. (CI) run https://github.com/kc0588615/phaser-june/actions/runs/49476613758: `check` pass 3m28s, `e2e` pass 14m19s (limit 20); report 1547/1547, `app:` 45/45, block 31 s, run 13.1 min. CI's Google Chrome takes the inset override and `getInstallabilityErrors`.
 - 2026-12-15 06:24 UTC: Code review (Astra) on `origin/main...HEAD`: APPROVE_WITH_CHANGES, MUST-FIX none; 4 SHOULD-CONSIDER (e2e.mjs: strict 200/MIME, `howTo(true)` errors, CQS in inset measure, tab heights from `STANDING`) for the Summary. No Gemini code review (brief doesn't ask). Plan only.
+- 2026-12-15 06:47 UTC: Final Verification (rule 7) on `1ab5aac9`. (Q) 0/0/371 pass (1 todo). (B) build ok; probe `/` and `/explore/`: manifest errors `[]`, installability `[]`, appId `http://localhost:3100/`; 1 manifest link, 2 theme-color metas. (E) 1547/1547, `app:` 45/45, block 39 s, run 16.6 min (baseline 16); (K) `[]`; (L) same. Artifact `$S/final-e2e/` (4 `12-app-*.png`). (CI) on head: `check` 3m48s, `e2e` 14m24s, both pass (https://github.com/kc0588615/phaser-june/actions/runs/49479103694). Summary written, status done.
 
 ## Summary
+
+Critter Connect now installs on Android from Chrome's menu: the PWA manifest, blue globe icons (192, 512, maskable 512), and room for the camera (safe-area padding) at the top and sides of the game, globe, menu, journal and How to play. In a tab nothing changes at zero insets: the board and evidence rows keep their baseline sizes and the gem floors hold. The light bar colour works again (each `theme-color` tag now has a key). PR #107.
+
+**Verification (final commit `1ab5aac9`):** typecheck, lint, `npm test` (371 pass, 0 fail, 1 todo) and build pass. Chrome's `Page.getAppManifest` and `Page.getInstallabilityErrors` show no errors on `/` and `/explore/` (`probe-local.txt`). `npm run e2e:fresh`: 1547/1547 checks, including the 45 new `app:` checks (manifest, head tags, nothing under a 51 px top / 48 px bottom inset, in the app and in a tab). App block 39 s, run 16.6 min against the baseline's 16. CI: both jobs pass, e2e 14m24s (its limit went from 15 to 20 min, see Decisions). Artifact: `/srv/critter-ai/agent-state/missions/cc-android-install/final-e2e/` (report.json, screenshots incl. `12-app-*.png`, run.log). To repeat it: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7). The live check runs at the release.
+
+**Reviews:** architecture: Fable, Astra and Gemini all APPROVE_WITH_CHANGES, every MUST-FIX resolved in Revision. Code review (Astra): APPROVE_WITH_CHANGES, no MUST-FIX. No Gemini code review (the brief doesn't ask for one).
+
+**What the phone check (H46) decides:** it is waiting on the owner. All passes: done. A strip appears, but `chrome://flags/#web-app-short-edges-cutout-mode` clears it: waiting for Google's fix, nothing to build. The strip stays with the flag on: build the fallback (a later mission, with `check/fallback.patch` as its start). Step 3's "blank band under the board" answer settles the owner's other call: whether to drop the bottom gap in the installed app (report §4).
+
+**Chromium issue 407420295** ("Edge-to-Edge not working for fullscreen PWAs"), read 2026-12-15: still open. The latest update (about September 2026) says the display cutout and inset changes have landed, but testing isn't verified yet. Some PWAs with `viewport-fit=cover` broke in manual checks, so the team proposed separate feature params for standalone and fullscreen. No fix version or rollout is announced. I read it through a summarizing fetch, so this isn't verbatim.
+
+**Known limits:** finding 6 (`--ev-reserve` covers the top and sides only; `WIDE` is unchanged). The journal list and How to play don't pad the bottom inset.
+
+**Follow-ups:** a live manifest check in `deploy/check.sh`; a `short_name` if H46 step 1's label is cut off; a round in progress is lost when Android closes the app in the background.
+
+**Astra's SHOULD-CONSIDER items** (test script only, no app behavior), for the owner:
+1. `scripts/e2e.mjs`: require exactly 200 and the exact MIME type for the manifest and icons.
+2. Propagate `howTo(true)` errors.
+3. Split the inset measurement from its reporting (CQS).
+4. Derive the portrait tab heights from `STANDING`.
+
+**Production content build:** not needed (no content change).
