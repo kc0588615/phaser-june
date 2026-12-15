@@ -254,7 +254,7 @@ SHOULD-CONSIDER:
 
 From the final architecture (`## Architecture` as revised; where it and `## Revision notes` differ, the notes win). `$S`, `$C` as in Baseline; (Q), (B), (E), (A), (S), (K), (L), (CI) are under Verification. Every step ends with (Q) exit 0, a Log line, and one commit of code and plan, pushed. E2E first: S1 writes the checks and runs them on today's code, S2 applies the change they check.
 
-- [ ] S1 · E2E first: the `app:` block (M1, M2) and CI's limit (M3). Files: `scripts/e2e.mjs`, `.github/workflows/ci.yml`. No app code.
+- [x] S1 · E2E first: the `app:` block (M1, M2) and CI's limit (M3). Files: `scripts/e2e.mjs`, `.github/workflows/ci.yml`. No app code.
   - **`underInsets(root, insets)`**, module-level beside `headerMisfits` (`:111`), passed to `evaluate` the same way. It lists the visible `button, a, h1, h2, h3, p, img, canvas, td, th` inside `document.querySelector(root)` (at least 2 px, `checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })`) whose box reaches above `insets.top`, left of `insets.left` or right of `innerWidth − insets.right`, with 0.5 px slack, as `{ tag, text, rect }`. **Throws** when `root` matches nothing or holds no visible measured element.
   - **`howTo(keepOpen = false)`** (`:933`): `keepOpen` skips the closing "Let's play" click and its wait. Its three calls don't change.
   - **The block**: one `{ … }` after the Anywhere block (ends `:3465`), before `no console errors`. Shape, reuse, roots, sizes and checks (a) to (c) exactly as Target design › E2E. Get these right:
@@ -398,5 +398,6 @@ From the repo root, `/srv/critter-ai/worktrees/cc-android-install`, with `S=/srv
 - 2026-12-15 05:04 UTC: Gemini review. APPROVE_WITH_CHANGES, 1 MUST-FIX: M1 on `/` must wait for pathname `/` + continent buttons + globe canvas before manifest/inset checks (goto race). SHOULD: assert 192/512/maskable icons, board min(w,h), finally must not mask try errors, live manifest check in deploy/check.sh later. Plan only.
 - 2026-12-15 05:11 UTC: Revision. Architect resolved all 4 MUST-FIX (M3 CI timeout 15→20, `underInsets` throws + `[role=dialog]` roots, S1 dropped, `/` waits for pathname/continents/canvas); SHOULD items adopted except `deploy/check.sh` (Out). Plan only.
 - 2026-12-15 05:19 UTC: Steps. Planner: S1 e2e `app:` block + CI 15→20 (fail-first on today's code), S2 apply patch (all `app:` pass, layout = baseline), S3 docs + handoff phone check, S4 PR + CI; Verification (Q)(B)(E)(A)(S)(K)(L)(CI)(Live). Plan only.
+- 2026-12-15 05:45 UTC: S1. `app:` block in `scripts/e2e.mjs` (`underInsets`, `howTo(keepOpen)`), CI e2e limit 15→20. (Q) 0/0/371 pass. Fail-first (E) on today's code: 1547 checks, 32 failed, all `app:` (45 total), exactly the plan's fail list; guards pass (viewport-fit, menu, board bottom, app ≥ tab); ran to the end; (K) `[]`. Block 44 s, run 16.5 min (baseline 16). Artifact `$S/e2e-latest/`. Check names no longer embed the dev server's port.
 
 ## Summary
