@@ -818,7 +818,7 @@ export function AnimalHowToPlay({ rules, autoRuleOut, onClose }: { rules: Animal
     <>{rules.moves} moves a round, {rules.trailRounds} rounds a trail, {rules.hearts} hearts. A lost round costs a heart.</>,
   ];
   return (
-    <div className="fixed inset-0 z-[8100] grid place-items-center p-m" {...presence} aria-labelledby="animal-how-title">
+    <div className="fixed inset-0 z-[8100] grid place-items-center p-m pt-[max(var(--space-m),env(safe-area-inset-top))]" {...presence} aria-labelledby="animal-how-title">
       <motion.div className="absolute inset-0 bg-neutral-10-transparent" aria-hidden="true" {...backdropMotion} />
       {/* min-h-0: a grid item's auto min-height is its content, which beats max-h-full on short phones (360x640). */}
       <motion.div className="relative flex max-h-full min-h-0 w-full max-w-md flex-col gap-m rounded-m bg-neutral-1 p-l text-s text-neutral-10 shadow-m" {...dialogMotion}>

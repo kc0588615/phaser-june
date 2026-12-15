@@ -6,6 +6,7 @@ export default function Document() {
         <Html lang="en">
             <Head>
                 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+                <link rel="manifest" href="/manifest.webmanifest" />
                 {/* Light/dark before first paint (src/lib/theme.ts). */}
                 <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
             </Head>

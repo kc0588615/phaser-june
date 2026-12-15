@@ -26,7 +26,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
   return (
     <div className="fixed inset-0 z-[8300] flex justify-end" {...presence} aria-labelledby="journal-title" onClick={onClose}>
       <motion.div className="absolute inset-0 bg-neutral-10-transparent" aria-hidden="true" {...backdropMotion} />
-      <motion.div className="relative flex h-full w-full max-w-md flex-col bg-neutral-1 text-s text-neutral-10 shadow-m" onClick={event => event.stopPropagation()} {...drawerSideMotion}>
+      <motion.div className="relative flex h-full w-full max-w-md flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] bg-neutral-1 text-s text-neutral-10 shadow-m" onClick={event => event.stopPropagation()} {...drawerSideMotion}>
         <header className="flex items-center gap-xs px-l py-s">
           <div>
             <h2 id="journal-title" className="m-0 text-m font-medium">Field Journal</h2>
