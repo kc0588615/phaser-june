@@ -75,7 +75,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -252,7 +252,132 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+From the final architecture (`## Architecture` as revised; where it and `## Revision notes` differ, the notes win). `$S`, `$C` as in Baseline; (Q), (B), (E), (A), (S), (K), (L), (CI) are under Verification. Every step ends with (Q) exit 0, a Log line, and one commit of code and plan, pushed. E2E first: S1 writes the checks and runs them on today's code, S2 applies the change they check.
+
+- [ ] S1 · E2E first: the `app:` block (M1, M2) and CI's limit (M3). Files: `scripts/e2e.mjs`, `.github/workflows/ci.yml`. No app code.
+  - **`underInsets(root, insets)`**, module-level beside `headerMisfits` (`:111`), passed to `evaluate` the same way. It lists the visible `button, a, h1, h2, h3, p, img, canvas, td, th` inside `document.querySelector(root)` (at least 2 px, `checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })`) whose box reaches above `insets.top`, left of `insets.left` or right of `innerWidth − insets.right`, with 0.5 px slack, as `{ tag, text, rect }`. **Throws** when `root` matches nothing or holds no visible measured element.
+  - **`howTo(keepOpen = false)`** (`:933`): `keepOpen` skips the closing "Let's play" click and its wait. Its three calls don't change.
+  - **The block**: one `{ … }` after the Anywhere block (ends `:3465`), before `no console errors`. Shape, reuse, roots, sizes and checks (a) to (c) exactly as Target design › E2E. Get these right:
+    - Insets: `page('Emulation.setSafeAreaInsetsOverride', { insets: { top, left, bottom, right, topMax: top, leftMax: left, bottomMax: bottom, rightMax: right } })` (the shape from `$C/scratch-check.mjs:41`). Each change: insets, `setViewport`, `sleep(800)`. No `.catch` on a CDP call inside the `try`.
+    - `try { … } catch (error) { check('app: the install and inset checks ran to the end', false, error.message) } finally { zero insets; setViewport(390, 844) }`. The catch records before the `finally` runs.
+    - (a) from Node: a missing manifest or icon fails its own checks and the block goes on (read a body only when `res.ok`), so on today's code the block still reaches (c). Colours (M2) through `importSrc('lib/theme.ts')`; a null import fails the check.
+    - Game, first the `waitFor`: `location.pathname === '/explore/'` and the board is ready.
+    - Board measure: `min(width, height)` of `section[aria-label="Game board"]`, its bottom, and the gem pitch `__cc.cellCenter(1, 0).x − __cc.cellCenter(0, 0).x`. App ≥ tab, each with 0.5 px slack.
+    - The tab and app measures also read `<main>`'s computed `padding-top` (`0px` in the tab, the top inset in the app), inside the same check. That proves the override took both ways: a leftover inset would shrink the tab board, and "app ≥ tab" would then pass on nothing.
+    - Overlay roots (`[role=dialog]`, so a layer that didn't open throws): menu `[role=dialog]:has(nav[aria-label="Go to"])`, journal `[role=dialog][aria-labelledby="journal-title"]`, How to play `[role=dialog][aria-labelledby="animal-how-title"]`. Check them at 411x914 and 360x640. On its side (914x411), check the journal only.
+    - `/`: ``goto(`${BASE}/`)``, then `waitFor` pathname `/`, a `ul button` and a `canvas`. Then run (b) for `/`, then `underInsets('main')` at the four app sizes.
+    - `report.app` holds each size's measures and `seconds` (the block's wall time). Print `app block: N s`. Screenshots at 411x914 with insets: `12-app-game.png`, `12-app-journal.png`, `12-app-howto.png`, `12-app-globe.png`.
+  - **M3:** in `.github/workflows/ci.yml`, change the e2e job's `timeout-minutes: 15` to `20` (Decisions, 2026-12-15).
+  - **Verify (fail-first, on today's app code):** run (Q), then (E), saved with (A) as `e2e-latest`, then (S) and (K). It must show:
+    - no check outside `app:` fails, and (K) lists nothing. The block moves no earlier check.
+    - `app: … ran to the end` passes: the block reaches the globe half on today's code.
+    - **Fail today:** every manifest and icon check (404); `getAppManifest`, installability and the manifest link on both pages; the two `theme-color` metas (only the dark one reaches the page); the app's `padding-top`; `underInsets` on the game and globe `main`s, the journal (both sizes and on its side) and How to play.
+    - **Pass today (guards):** `viewport-fit=cover`; the menu (a `Sheet`, at most 85dvh); the board's bottom; app ≥ tab (no top padding yet).
+    - If any `app:` result differs from this list, find out why before S2. A harness bug gets fixed here. A real layout fact goes under Decisions.
+    - The block takes at most 90 s. If it's over, cut waits before S2. Log the block's seconds and the run's minutes.
+
+- [ ] S2 · Apply the change: `git apply --check "$C/change.patch" && git apply "$C/change.patch"` (report §6). Files: `public/manifest.webmanifest`, `public/icons/app-{192,512,maskable-512}.png`, `src/pages/_document.tsx`, `src/pages/_app.tsx`, `src/components/animalBoard/AnimalGame.tsx`, `src/components/globe/GlobeScreen.tsx`, `src/components/clueGame/JournalSheet.tsx`, `src/components/animalBoard/AnimalSheets.tsx`, `src/styles/globals.css`. Nothing beyond the patch: `git diff --stat` shows 4 new files and 7 changed.
+  - **Verify:** run (Q), then (B) (it must show what Verification lists), then (E) saved as `e2e-latest` (replacing S1's), then (S), (K) and (L). It must show 0 failed checks, every `app:` check passing, and layout sizes equal to the baseline's. Log the block's seconds and the total.
+  - An `app:` failure here belongs to the patch. Fix it in the scope's files and keep the report's meaning (decision rule), with the change recorded under Decisions.
+
+- [ ] S3 · Docs and the owner's phone check. Files: `AGENTS.md:66`, `docs/CLUE_MATCH.md:17`, and `/srv/critter-ai/handoff/critter-connect.md` (outside git).
+  - `AGENTS.md:66`: replace "(not built yet)" with "(built: `public/manifest.webmanifest`, `public/icons/`; the owner's phone check is pending)".
+  - `docs/CLUE_MATCH.md:17`: one line. Chrome's menu installs the game as an app that opens in full screen (`public/manifest.webmanifest`, icons in `public/icons/`), and the phone check is pending. Also the rule: a screen pads its `<main>` by the safe-area insets, and a fixed layer that reaches the top edge pads `env(safe-area-inset-top)` itself. Keep the research link.
+  - **Handoff H46.** H45 is the highest number today; re-check with `grep -o '^### H[0-9]*'` and take the next free one. It goes under `## Open`, in `~/AGENTS.md`'s format:
+    - Title: `Phone check: install Critter Connect as an Android app` (no values).
+    - `Status: waiting on you` · `From: cc-android-install · <date>` · `Blocks: the call on the fallback and on the bottom gap (later missions); nothing in this mission waits`.
+    - **Why:** the game now installs from Chrome's menu and opens in full screen, and only a phone can show whether full screen lasts. The answers decide: done, waiting for Google's fix (https://issues.chromium.org/issues/407420295), or build the fallback.
+    - **Steps:** start with one line: "Start once https://play.critterconnect.org/manifest.webmanifest opens as text, not a 404 page; until then the change isn't live." Then copy section 7 of `docs/research/2026-12-13-android-app.md` in full: its opening paragraph and steps 1 to 10, word for word, with the citations [41] and [43] replaced by their links from section 10. Leave out the iPhone paragraph.
+    - **Your reply**, one line each: `Phone model:`, `Android version (Settings, About phone):`, `Chrome version (Chrome, ⋮, Settings, About Chrome):`, `Step 1 (pass/fail, and the label under the icon):`, `Step 2:`, `Step 3 (pass/fail; any blank band under the board; three buttons or gestures):`, `Step 4:` through `Step 9:`, `Step 10 (only after a strip: did Full screen clear it, what did Back do; with the flag on: strip gone? board smaller?):`, `Steps where a strip appeared:`.
+  - **Verify:** run (Q). `git diff --stat` shows only the two Markdown lines; it's Markdown, so no E2E. The item has the exact `Status:` line, ten numbered steps, 14 reply lines and no value in its title.
+
+- [ ] S4 · Pre-PR Verification: push, open the PR, read CI (the part of Verification only GitHub can run; rule 7 runs the rest after the code review).
+  - `git fetch origin --prune`, push, then `gh pr create --base main --head agent/cc-android-install`. Title: `cc-android-install: Android install as a full-screen app`. The body says what changed, gives the plan path and says the mission merges and deploys it at its end, and ends with the attribution line. Don't rebase here; the release does.
+  - Run (CI). It must show: `check` passes; `e2e` passes within 20 minutes; every `app:` check in its report passes. Log the job's minutes, the block's seconds and the run link.
+  - A failing `e2e` timing step that isn't `app:` is advice (release rule): `gh run rerun <id> --failed` once, then record it. An `app:` failure that is ours, or a job over 20 minutes, gets a fix step (S4a, …) added after this one, to do next; its push re-runs CI, and that step reads (CI) again.
+
 ## Verification
+
+E2E first: S1's run proves the `app:` checks fail where the change is missing, and S2 makes them pass. No unit tests are written or changed, and there is no Failure modes section: nothing is tested in isolation. Rule 7 runs this whole list on the final commit, after the code review. The release runs (Live).
+
+From the repo root, `/srv/critter-ai/worktrees/cc-android-install`, with `S=/srv/critter-ai/agent-state/missions/cc-android-install` and `C=/srv/critter-ai/agent-state/missions/cc-android-app/check`. Run one heavy job at a time: (B), (E) and the probes.
+
+- **(Q)** `npm run typecheck`, `npm run lint`, `npm test`. All exit 0; the tests show 371 pass, 0 fail, 1 todo, as in Baseline.
+- **(B) Build and the local probe.** Port 3100 is kept for E2E, so never run this beside (E).
+  ```
+  ss -ltn | grep -q ':3100 ' && echo 'port 3100 busy'
+  npm run build > /tmp/cc-android-build.log 2>&1; echo "build exit $?"
+  (setsid npx next start -p 3100 > /tmp/cc-android-serve.log 2>&1 &)
+  timeout 60 bash -c 'until curl -sfo /dev/null http://localhost:3100/; do sleep 1; done'
+  node "$C/manifest-probe.mjs" http://localhost:3100/ http://localhost:3100/explore/ > "$S/probe-local.txt"; cat "$S/probe-local.txt"
+  curl -s http://localhost:3100/ | grep -o '<link rel="manifest"[^>]*>\|<meta[^>]*theme-color[^>]*>'
+  fuser -sk 3100/tcp
+  ```
+  It must show, on `/` and `/explore/`: `manifest.url` `http://localhost:3100/manifest.webmanifest`, `manifest.errors` `[]`, `installabilityErrors` `[]`, and `appId.appId` `http://localhost:3100/`. The HTML has 1 manifest link and 2 `theme-color` metas, one with a light media query and one with a dark one.
+- **(E) E2E.** Use a Bash timeout of 1 800 000 ms. The DB comes from `.env.local`, as in Baseline, read only.
+  ```
+  CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh > /tmp/cc-android-e2e.log 2>&1; echo "exit $?"; tail -12 /tmp/cc-android-e2e.log
+  ```
+  Exit 1 with no "checks passed" line means the server failed: `tail .next-e2e/server.log`. To repeat a run, use the same command; the default seed is 7.
+- **(A) Save the artifact** as `name`. Steps use `e2e-latest`; rule 7 uses `final-e2e` and then deletes `e2e-latest`. Disk rule: at most two folders in `$S` at a time, `baseline-e2e` (kept for (K) and (L)) plus one more. Never delete `baseline-e2e` or `final-e2e`.
+  ```
+  name=e2e-latest; run=$(ls -1d e2e-artifacts/*/ | tail -1)
+  rm -rf "$S/$name" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/cc-android-e2e.log "$S/$name/run.log"
+  ls -1d e2e-artifacts/*/ | xargs -r rm -rf
+  ```
+- **(S) Counts, failures and time:**
+  ```
+  node -e 'const r=require(process.argv[1]);const f=r.checks.filter(c=>!c.ok),a=r.checks.filter(c=>c.name.startsWith("app:"));console.log(`${r.checks.length} checks, ${f.length} failed; app: ${a.length}, ${a.filter(c=>!c.ok).length} failed; block ${r.app?.seconds} s; run ${((new Date(r.finishedAt)-new Date(r.startedAt))/60000).toFixed(1)} min`);for(const c of f)console.log("  FAIL "+c.name.slice(0,140))' "$S/$name/report.json"
+  ```
+- **(K) Baseline check kinds a run lacks.** It must print `[]`. Compare kinds, not counts: per-round and live-data checks can change in number.
+  ```
+  node -e 'const k=n=>n.replace(/\d+/g,"N");const [a,b]=process.argv.slice(1).map(f=>new Set(require(f).checks.map(c=>k(c.name))));console.log([...a].filter(x=>!b.has(x)))' "$S/baseline-e2e/report.json" "$S/$name/report.json"
+  ```
+- **(L) Zero-inset proof.** `report.layout`'s size fields must equal the baseline's. Leave out `narrow.initials`: it holds live animal names.
+  ```
+  node -e 'const p=f=>{const l=require(f).layout;return JSON.stringify({phone:l.phone,small:l.small,sizes:l.sizes,order:l.order,rows:l.narrow.rows,board:l.narrow.board})};const [a,b]=process.argv.slice(1).map(p);console.log(a===b?"layout sizes: same":`layout sizes DIFFER\nbase ${a}\nrun  ${b}`);process.exit(a===b?0:1)' "$S/baseline-e2e/report.json" "$S/$name/report.json"
+  ```
+- **(CI) The PR's jobs.** This is the first time Google Chrome answers the inset override and `Page.getInstallabilityErrors`.
+  ```
+  n=$(gh pr view agent/cc-android-install --json number -q .number)
+  gh pr checks "$n" --watch   # "no checks reported": wait 30 s and run it again, up to 5 times
+  id=$(gh run list --branch agent/cc-android-install --workflow CI -L 1 --json databaseId -q '.[0].databaseId')
+  gh run view "$id" --json jobs -q '.jobs[] | "\(.name) \(.conclusion) \(.startedAt) \(.completedAt)"'
+  rm -rf /tmp/cc-android-ci && gh run download "$id" -n e2e -D /tmp/cc-android-ci
+  # run (S)'s node script on /tmp/cc-android-ci/e2e-artifacts/*/report.json
+  rm -rf /tmp/cc-android-ci
+  ```
+  It must show: `check` succeeds; `e2e` succeeds in under 20 minutes; 0 failed `app:` checks. Record the run link, the job's minutes and the block's seconds in the Log, and any failure in the PR, the Summary and `## Release`.
+- **(Live) Release smoke**, after `deploy critter-connect`. Record it under `## Release`.
+  ```
+  P=https://play.critterconnect.org
+  curl -s $P/version.txt
+  for u in /manifest.webmanifest /icons/app-192.png /icons/app-512.png /icons/app-maskable-512.png; do curl -s -o /dev/null -w "%{http_code} %{content_type} $u\n" "$P$u"; done
+  curl -s $P/ | grep -o '<link rel="manifest"[^>]*>\|<meta[^>]*theme-color[^>]*>'
+  node "$C/manifest-probe.mjs" $P/ $P/explore/ > "$S/probe-live.txt"; cat "$S/probe-live.txt"
+  ```
+  It must show:
+  - `version.txt` is the merge commit;
+  - `200 application/manifest+json` (a `; charset` suffix is fine) and `200 image/png` three times;
+  - 1 manifest link and 2 `theme-color` metas;
+  - the probe as in (B), with `https://play.critterconnect.org/manifest.webmanifest` and appId `https://play.critterconnect.org/` on both pages.
+
+  If any of it fails, follow rule 8's revert path.
+
+**Final run (rule 7) must show:** (Q) and (B) as above. (E) has 0 failed checks, every `app:` check passing, (K) `[]` and (L) "same". The block's seconds and the run's minutes are in the Log, against Baseline's 16 min. The artifact is `$S/final-e2e/` (`report.json`, the screenshots including `12-app-*.png`, `run.log`); repeat it with (E). (CI) is green on the pushed final commit.
+
+**Summary inputs (rule 7):**
+- What H46's answers decide: done, waiting for Google's fix, or build the fallback (a later mission).
+- News on https://issues.chromium.org/issues/407420295, read before writing the Summary.
+- Known limits: finding 6; the bottom inset in the journal list and How to play.
+- Follow-ups: a live manifest check in `deploy/check.sh`; a `short_name` if H46's step 1 label is cut off; a round lost when Android closes the app.
+
+## Risks
+
+- **CI's Chrome and the experimental override.** If Google Chrome rejects `Emulation.setSafeAreaInsetsOverride` or answers `getInstallabilityErrors` differently, S4 shows it. Fix it in a new step that fits that Chrome's protocol. Never skip the block on CI.
+- **CI time.** The baseline job ran 13.5 to 14.6 min, so the block's 90 s budget keeps it near 16 min against the new 20. If a CI run goes over, cut the block's waits; don't raise the limit again.
+- **The fail-first list may differ from S1's expectations**, for example a guard that fails on today's code. Explain each difference before S2. A layer the patch doesn't pad that reaches the top edge is in scope ("room for the camera"): pad it in S2 and record it.
+- **The H number can be taken** by another mission between planning and S3: take the next free one.
 
 ## Code review (Astra)
 
@@ -272,5 +397,6 @@ SHOULD-CONSIDER:
 - 2026-12-15 04:57 UTC: Astra review. APPROVE_WITH_CHANGES, 1 MUST-FIX: M1 must require each layer visible with measurable elements before accepting no violations (overlaps Fable's `underInsets` throw). SHOULD: drop S1, fold S2 into M1, CI timeout, data-independent baseline, gem dims. Plan only.
 - 2026-12-15 05:04 UTC: Gemini review. APPROVE_WITH_CHANGES, 1 MUST-FIX: M1 on `/` must wait for pathname `/` + continent buttons + globe canvas before manifest/inset checks (goto race). SHOULD: assert 192/512/maskable icons, board min(w,h), finally must not mask try errors, live manifest check in deploy/check.sh later. Plan only.
 - 2026-12-15 05:11 UTC: Revision. Architect resolved all 4 MUST-FIX (M3 CI timeout 15→20, `underInsets` throws + `[role=dialog]` roots, S1 dropped, `/` waits for pathname/continents/canvas); SHOULD items adopted except `deploy/check.sh` (Out). Plan only.
+- 2026-12-15 05:19 UTC: Steps. Planner: S1 e2e `app:` block + CI 15→20 (fail-first on today's code), S2 apply patch (all `app:` pass, layout = baseline), S3 docs + handoff phone check, S4 PR + CI; Verification (Q)(B)(E)(A)(S)(K)(L)(CI)(Live). Plan only.
 
 ## Summary
