@@ -381,6 +381,17 @@ From the repo root, `/srv/critter-ai/worktrees/cc-android-install`, with `S=/srv
 
 ## Code review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX: none
+
+SHOULD-CONSIDER:
+1. `scripts/e2e.mjs:3540,3559` — Require HTTP 200 explicitly, reject redirects, and match the exact MIME type. Current checks accept other successful responses.
+2. `scripts/e2e.mjs:975,3594` — Propagate `howTo(true)` evaluation errors. The caller ignores the swallowed failure.
+3. `scripts/e2e.mjs:3509–3512` — Separate inset measurement from reporting to satisfy AGENTS.md’s command–query separation rule.
+4. `scripts/e2e.mjs:3502–3504` — Derive portrait tab heights from `STANDING` to prevent inset values drifting apart.
+
+No MUST-FIX, so no fix steps. The four SHOULD-CONSIDER items go to the Summary for the owner (test-script hardening, no app behavior).
 
 ## Release
 
@@ -402,5 +413,6 @@ From the repo root, `/srv/critter-ai/worktrees/cc-android-install`, with `S=/srv
 - 2026-12-15 06:03 UTC: S2. Applied `$C/change.patch` as is (4 new, 7 changed). (Q) 0/0/371 pass. (B) build ok; probe on `/` and `/explore/`: manifest errors `[]`, installability `[]`, appId `http://localhost:3100/`; 1 manifest link, 2 theme-color metas (`$S/probe-local.txt`). (E) 1547/1547, `app:` 45/45; (K) `[]`; (L) same. Block 39 s, run 16.4 min. Artifact `$S/e2e-latest/`.
 - 2026-12-15 06:06 UTC: S3. `AGENTS.md` and `docs/CLUE_MATCH.md`: one line each (built, phone check pending, safe-area rule). Handoff H46 added under Open: report §7 word for word (citations as links), 10 steps, 14 reply lines, no value in title. (Q) 0/0/371 pass (1 todo). Markdown only, no E2E.
 - 2026-12-15 06:22 UTC: S4. PR #107 opened. (CI) run https://github.com/kc0588615/phaser-june/actions/runs/49476613758: `check` pass 3m28s, `e2e` pass 14m19s (limit 20); report 1547/1547, `app:` 45/45, block 31 s, run 13.1 min. CI's Google Chrome takes the inset override and `getInstallabilityErrors`.
+- 2026-12-15 06:24 UTC: Code review (Astra) on `origin/main...HEAD`: APPROVE_WITH_CHANGES, MUST-FIX none; 4 SHOULD-CONSIDER (e2e.mjs: strict 200/MIME, `howTo(true)` errors, CQS in inset measure, tab heights from `STANDING`) for the Summary. No Gemini code review (brief doesn't ask). Plan only.
 
 ## Summary
