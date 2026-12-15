@@ -71,7 +71,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -151,6 +151,38 @@ Out:
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+The patch is right and the findings are real (checked against the code, below). The changes are all in the E2E design and S1.
+
+MUST-FIX:
+1. **CI's e2e job has no room for the new block.** `.github/workflows/ci.yml:64` is `timeout-minutes: 15`. The last six runs (12 and 13 Dec, `gh run view`): the `e2e:fresh` step took 12m05s to 13m23s, the whole job 13m33s to 14m35s. M1 plus S2 add loads, a dozen resizes at `sleep(800)` and three overlays per size, so the job gets cancelled on this PR and on every later one. The release rules treat `e2e` as advice, so it would merge with CI red from then on. Fix: raise the timeout to 20 in this PR (record it under Decisions: the file is in neither the brief's In nor Out list; `gh` here has the `workflow` scope). And bound the block: no page load per viewport. Run (b) and the game half of (c) on one `/explore/?seed=` load (the Anywhere block already leaves one), the globe half on one `goto('/')`, resizing in place; the scratch did that (`game.size`), and Phaser refits through its ResizeObserver (`src/components/clueGame/PhaserGame.tsx:13`). The planner puts the measured extra seconds in Verification.
+2. **`underInsets` can pass on nothing.** The scratch's `hidden` (`$C/scratch-check.mjs:60`) returns `[]` when `root` matches no element. The e2e's own openers click with `?.` and fixed waits (`scripts/e2e.mjs:935-937`, `:2902-2904`), so a menu, journal or How to play that didn't open reads as "nothing under the inset". Fix: `underInsets` throws when `root` has no visible measured element, as `headerMisfits` does (`scripts/e2e.mjs:112`), so each overlay check proves its layer was open.
+3. **Drop S1.** The brief's rule is "use the report's text unless the code has moved", and Baseline says it hasn't. S1 rewrites both tested `--ev-reserve` lines and adds `globals.css:112`, which is outside the scope's "two `--ev-reserve` lines". No check in (c) runs at `lg` with insets, so it would ship untested. It also only half-fixes finding 6: `WIDE` (`src/components/animalBoard/AnimalGame.tsx:72`, `min-height: 508px`) is blind to insets in the same way. The case needs a screen at least 1024 CSS px wide and 508 to 616 tall with insets; phones on their side are narrower. Fix: apply the patch's two lines as they are, and name finding 6 in the Summary as a known limit.
+
+MISSED:
+- The CI time limit (MUST-FIX 1) and the empty-root pass (MUST-FIX 2).
+- The board figures in "Checked and fine" (407→411, 265→321, 227→227) are the scratch's, at status bars of 51, 30 and 24 px (`$C/scratch-check.mjs:13-15`). (c) uses 51/48 at 390x844 and 360x640, which nobody measured. By the layout's arithmetic (grid 285 px at 34 px rows, status line 56) they give about 348→390 and 200→200: still never smaller, but an exact tie at 360x640.
+- `$C/scratch-check.mjs:5` imports `cdp.mjs` from the worktree `cc-android-app`, which is gone, so the brief's `run.sh` repeat no longer runs. The e2e block is the only repeatable proof, which is one more reason for M1.
+- The journal's list (`JournalSheet.tsx:43`, `p-m`) and How to play (`AnimalSheets.tsx:821`, `p-m`) still ignore the bottom inset, so with 51/48 their last 48 px sit where `<main>` leaves a gap. It is outside the definition of done (top only) and nothing covers that strip while the bars are hidden. Put it in the Summary beside the owner's later call on the bottom gap.
+
+SHOULD-CONSIDER:
+1. Make S2 part of M1. Without it the `pl`/`pr` classes on both `<main>`s and the journal's `pr` are lines no check reads.
+2. Compare "board in the app ≥ in a tab" with 0.5 px of slack, as ux7 does (`e2e.mjs:1055`): 360x640 is a tie.
+3. Check the menu, journal and How to play at two sizes (411x914 and 360x640), the board at all three, and open them with the existing `howTo()` (`e2e.mjs:933`) and `fieldJournalText()` (`:2901`) rather than new press helpers. That saves time against MUST-FIX 1.
+4. In Verification, diff the size fields of `report.layout` (`phone`, `small`, `sizes`, `order`, `narrow.rows` and `.board`), not the whole object: `narrow.initials` holds animal names from the live database, which can change between the two runs.
+5. CI's Chrome can't be checked from here. `Emulation.setSafeAreaInsetsOverride` is in this server's Chromium 145, and the runner ships current stable. Fail loud is right; read the PR's `e2e` job before the release, because it is the first time Google Chrome answers the inset override and `Page.getInstallabilityErrors`.
+
+Checked and found fine:
+- **Patch:** `git apply --check` passes on HEAD; every hunk matches the lines the plan cites (`AnimalGame.tsx:586`, `GlobeScreen.tsx:51`, `JournalSheet.tsx:29`, `AnimalSheets.tsx:821`, `globals.css:97,102`, `_app.tsx:14-15`, `_document.tsx:8`). `p-m` with `pt-[max(…)]` follows `AnimalSheets.tsx:556`.
+- **next/head (16.4.6):** `unique()` skips the name dedupe for a keyed `name` meta. The live HTML today has only the dark `theme-color`.
+- **Other layers:** `Sheet` stops at 85dvh and Out of moves at 92dvh (clear of a 51 px inset from 638 px tall); the field guide and round-end card hang from the board or status line (`AnimalGame.tsx:320-333`), inside the padded `<main>`. The globe's panel already pads its own bottom.
+- **E2E fit:** `goto`, `setViewport`, `screenshot`, `loadBoard` and `importSrc` are in `main()`'s scope at the insertion point; a block after `e2e.mjs:3466` moves no earlier check, count or the Anywhere timing. The only reader of `requests` (`:3316-3321`) filters to `/api/`, so manifest and icon fetches don't touch it. `lib/theme.ts` bundles for Node (M2).
+- **Serving:** Next's `send` maps `.webmanifest` to `application/manifest+json`, and dev and `next start` share `serveStatic`. `Dockerfile:31` copies `public/`; `.dockerignore`'s `*.png` is root only; Caddy proxies the whole play. host.
+- **Insets on a loaded page:** the scratch changed them in place and across a navigation, and `env()` followed.
+- **Docs:** `AGENTS.md:66` and `docs/CLUE_MATCH.md:17` are the right lines.
+- No effect on data, access control or security: static files, no service worker, no database.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -172,5 +204,6 @@ Out:
 
 - 2026-12-15 04:40 UTC: Baseline. Typecheck, lint, unit (371/0) and E2E (1502/1502) pass on `5113b11f`; the report's patch still applies.
 - 2026-12-15 04:47 UTC: Architecture. Architect: apply `$C/change.patch` as is; M1 e2e block in `scripts/e2e.mjs`, M2 manifest colours vs `THEME_COLORS.dark`; S1 `--safe-y`, S2 sideways case, S3 icon label in phone check. Plan only, no code.
+- 2026-12-15 05:00 UTC: Fable review. APPROVE WITH CHANGES, 3 MUST-FIX: CI e2e timeout 15→20 + bound the block; `underInsets` must throw on no element; drop S1. Plan only.
 
 ## Summary
