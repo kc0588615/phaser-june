@@ -1,6 +1,6 @@
 ---
 name: playtest
-description: Play Critter Connect (the globe and the game at /explore) in the real browser build and report what breaks. Use to verify a gameplay or UI change by playing it, to reproduce a board bug, or to launch and drive the app.
+description: Play Critter Connect (the globe, the game at /explore and a chapter's review at /review) in the real browser build and report what breaks. Use to verify a gameplay or UI change by playing it, to reproduce a board bug, or to launch and drive the app.
 ---
 
 # Playtest
@@ -37,7 +37,14 @@ Invariants to check each move (`npm run e2e` checks these too, except the last o
 
 Content problems (a field note that still names its animal, a trait with no record) come from the profiles in `db/content/`: `npm run content -- preview <name>`, then `npm run content -- check` on the live pool.
 
-## 4. Report
+## 4. A chapter (`/explore/?chapter=turtles`)
+
+- The same game with the chapter's 11 animals only; every round asks "Does it live in fresh water?". The round-end card has one more line: what was found or got away, and "n of 11 found". The trail's last card says **Read the review**, won or lost.
+- `/review/?chapter=turtles` opens by itself too: *Read* (three points, chart, closed Sources, "n of 11 found"), then three questions, then the end. A reload keeps the step and the answers (`sessionStorage['cc:review']`); finished chapters are in `localStorage['critter-connect:chapters-done:v1']` and show as "Done" on *Read*.
+- To judge: is each line clear to a grade 6 reader, is each question fair from what the photos and *Read* show, does a wrong answer teach something.
+- "Turtles and tortoises is being updated" means the content no longer proves a claim: the console lists which; `npm run content -- check` says the same.
+
+## 5. Report
 
 Write `docs/playtests/YYYY-MM-DD-<topic>.md`: what you played (seed, place), then one entry per finding: severity (blocker / bug / UX / copy / balance), observed vs expected, repro (URL with seed and place, moves), evidence (console or network excerpt, screenshot). Hunt for failed requests (`/api/places`, `/api/clue-game/*`), console errors, clipped or overlapping text, words outside the grades 6–12 register, and rounds that are too easy or too hard.
 

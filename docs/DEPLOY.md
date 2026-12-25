@@ -64,7 +64,7 @@ critterconnect.org is a static site (plan 051): `src/site/` rendered to HTML by 
   | Host | Serves |
   |---|---|
   | `APP_DOMAIN` (`play.critterconnect.org`) | the game only; no website pages, so its old `/privacy/` and `/terms/` are the game's 404 |
-  | `critterconnect.org` | the site's pages, `/site/*` (hashed, cached for a year), the 404 page; the game's old paths (`/explore*`, `/login*`, `/clue-match*`, `/api/*`) 308 to `APP_DOMAIN` |
+  | `critterconnect.org` | the site's pages, `/site/*` (hashed, cached for a year), the 404 page; the game's paths (`/explore*`, `/review*`, `/login*`, `/clue-match*`, `/api/*`) 308 to `APP_DOMAIN` |
   | `www.critterconnect.org` | 308 to the apex |
 
 - **DNS** (Namecheap): `@` A and `www` (CNAME to the apex, or A) point at this VPS, like `play`. Caddy gets each host's certificate once its DNS points here.

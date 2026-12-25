@@ -20,6 +20,7 @@ npm run typecheck && npm run lint
 
 - `src/pages/index.tsx` → `src/components/globe/`: the globe and place picker.
 - `src/pages/explore.tsx` → `src/components/animalBoard/`: the game screen (rules in `src/clueGame/animalBoard.ts`, `animalSession.ts` and `questionMatch.ts`); pieces it shares with the journal are in `src/components/clueGame/`.
+- `src/pages/review.tsx` → `src/components/chapter/`: a chapter's review and quiz (its data in `src/clueGame/chapters.ts`; play it at `/explore/?chapter=turtles`).
 - `src/clueGame/`: the game's rules as pure, tested TypeScript.
 - `src/game/`: the Phaser board (model, view, input), talking to React only through `EventBus.ts`.
 - `src/app/api/`: `places`, `places/outline`, `clue-game/pool`, `clue-game/ranges`.

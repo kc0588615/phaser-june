@@ -15,7 +15,7 @@
 # The website: static files built into the caddy image (Dockerfile, stage caddy).
 critterconnect.org {
 	import common
-	@game path /explore /explore/* /login /login/* /clue-match /clue-match/* /api/*
+	@game path /explore /explore/* /review /review/* /login /login/* /clue-match /clue-match/* /api/*
 	redir @game https://{$APP_DOMAIN}{uri} 308
 	root * /srv/site
 	header /site/* Cache-Control "public, max-age=31536000, immutable"
