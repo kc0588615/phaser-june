@@ -108,7 +108,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -136,221 +136,286 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 
 ## Architecture
 
-`$S` = `/srv/critter-ai/agent-state/missions/cc-turtle-badge`. Paths are from the repo root. Source sentences below were read in the saved copies from the clue audits (`cc-clue-verify/sources`, `sign-audit/sources`, `cc-clue-design/sources`), not reopened live today.
+`$S` = `/srv/critter-ai/agent-state/missions/cc-turtle-badge`. Paths are from the repo root. Source sentences were read in the saved copies from the clue audits (`cc-clue-verify/sources`, `sign-audit/sources`, `cc-clue-design/sources`), not reopened live. Revised once, after the three reviews (Revision notes).
 
 ### Fairness: the mission can continue
 
-**Bar.** (1) All five suspects have a record for the question. (2) Every yes and every no comes from a cited page; a no only from a complete or exclusive trait, never from a missing sign. (3) No page the game itself cites contradicts a shown answer. (4) The four answers leave one animal, whichever of the five is the mystery.
+**Bar.** (1) All five suspects have a record for the question. (2) Every yes and every no rests on a page that says it; a no only from a complete or exclusive trait, never from a missing sign. (3) No page the game itself cites contradicts a shown answer. (4) The four answers leave one animal, whichever of the five is the mystery.
 
-| Board | Verdict | Deck (authored) | Clean decks found |
+| Board | Verdict | Deck (authored) | Clean decks |
 |---|---|---|---|
-| 1 Pancake, Spurred, Radiated, Floreana, Spiny Hill | Fair, as briefed | `system:freshwater`, `habitat:marine`, `region:east-africa`, `region:west-africa` | 21 of 518 |
-| 2 Blanding's, Big-headed, Pig-nosed, Softshell, Spiny Hill | Fair, as briefed | `habitat:grassland`, `region:usa-canada`, `region:southeast-asia`, `region:east-asia` | 11 of 87 |
-| 3 Yangtze, Pig-nosed, Softshell, Spiny Hill, Pancake | **Not fair as briefed: swap Spiny Hill for Blanding's** | `system:freshwater`, `diet:insects`, `habitat:grassland`, `region:melanesia` | 0 of 176; after the swap 142 of 451 |
+| 1 Pancake, Spurred, Radiated, Floreana, **Yangtze** | **Yangtze replaces Spiny Hill** | `system:freshwater`, `size:small`, `region:west-africa`, `region:south-america` | brief's board 0 of 518; this one 21 of 1423 |
+| 2 Blanding's, Big-headed, Pig-nosed, Softshell, Spiny Hill | Fair, as briefed | `habitat:grassland`, `region:usa-canada`, `region:australia-nz`, `region:east-asia` | 11 of 87 |
+| 3 Yangtze, **Radiated**, Softshell, Spiny Hill, Pancake | **Radiated replaces Pig-nosed** | `system:freshwater`, `young:one`, `region:southeast-asia`, `region:usa-canada` | brief's board 0 of 176; this one 74 of 941 |
 
 Y = yes, – = no, in deck order:
 
-| Round 1 | water, coast, E Africa, W Africa | Round 2 | grass, USA/Canada, SE Asia, E Asia | Round 3 | water, bugs, grass, New Guinea |
+| Round 1 | water, small, W Africa, S America | Round 2 | grass, USA/Canada, Australia, E Asia | Round 3 | water, 1–2 eggs, SE Asia, USA/Canada |
 |---|---|---|---|---|---|
-| Pancake | – – Y – | Blanding's | Y Y – – | Yangtze | Y – – – |
-| Spurred | – – Y Y | Softshell | – Y – – | Pig-nosed | Y – – Y |
-| Radiated | – Y Y – | Big-headed | – – Y Y | Softshell | Y Y – – |
-| Floreana | – – – – | Spiny Hill | – – Y – | Blanding's | Y Y Y – |
-| Spiny Hill | Y – – – | Pig-nosed | – – – – | Pancake | – – Y – |
+| Pancake | – Y – – | Blanding's | Y Y – – | Yangtze | Y – Y – |
+| Spurred | – – Y – | Softshell | – Y – – | Radiated | – – – – |
+| Radiated | – – – – | Pig-nosed | – – Y – | Softshell | Y – – Y |
+| Floreana | – – – Y | Big-headed | – – – Y | Spiny Hill | Y Y Y – |
+| Yangtze | Y – – – | Spiny Hill | – – – – | Pancake | – Y – – |
 
-- **Proof:** `node $S/scripts/run.mjs $S/scripts/fair-final.ts` (no database) → `$S/fair-final.log`: every deck, the 18 contradicted or doubtful answers with their sentences, each animal's row and page behind each yes and no, and who is left for each of the 15 mysteries (always one). `$S/fair-probe.log` has the same for every question that splits a board.
-- **Why round 3 needs the swap.** Two questions separate Spiny Hill from Yangtze, and our own sources contradict both:
-  - Forests: Pancake's recorded no, against CRM 5.107 "on gently sloping Brachystegia forested hillsides"; Pig-nosed's no, against CRM 5.009 "the delta and its flooded forests".
-  - East Asia: Yangtze's no, against the Red List "Native, Possibly Extinct: China" (and its name).
-  - Blanding's keeps the round's point (a domed, closing shell among flat, soft ones) and shares North America and spots with Softshell. All 11 are still met: Yangtze in round 3, Pinta as Floreana's twin.
-- **Radiated and the coast** (yes) is odd but true: Red List, habitat 13.3 Coastal Sand Dunes (marginal), "also on the sandy dunes close to the coast". It is the only clean way to part Radiated from Pancake: rocks fail on CRM 6 (*Pyxis* "do not tend to utilize rocky areas like A. radiata does"), diet on "known to ingest animal matter". Review 1 explains it in one line.
-- **Map answers** agree with the countries on each animal's Red List page. Madagascar counts as East Africa and Indonesian New Guinea as Oceania, as everywhere in the game (`regions.ts`).
-- **Not checked:** bar 3 covers the pages saved by the audits (all 11 Red List pages, the ADW, monograph, zoo and Wikipedia pages quoted here). Some papers the profiles cite have no saved copy, such as Butler and Graham 1995, Nambinina 2022 and COSEWIC on Softshell, so an objection there would be missed.
-- **Shell, nose, neck and legs:** accepted as is. A deck asks where and how the five live; the looks come from the primer, and the witness notes and field guides use the same signs (star lines, flat shell, yellow legs, pig nose). A sign question can't be fair, because a missing sign never means no.
+- **Proof** (`node $S/scripts/run.mjs $S/scripts/<name>.ts`, no database; logs `$S/<name>.log`):
+  - `fair-revised`: every clean deck, the 30 disputed answers with their sentences, the row and page behind each yes and no, and who is left for each of the 15 mysteries (always one).
+  - `maps-quotes`: map answers against the Red List country lists; 62 quotes found word for word in saved pages.
+  - `signatures-revised`: signatures, look-alikes and the other answers, by `proofOf`.
+- **Why round 1 changes.** Only `habitat:marine` parted Radiated from Pancake, and a page Floreana's own profile cites disputes its no: Galápagos females walk "to reach nesting areas of dry, sandy coast" (Wikipedia). Size parts them too, but Spiny Hill has none on record. Yangtze is the only swap that keeps all four tortoises: a flat-shelled giant that isn't one. It is the easy round: each question picks out one turtle.
+- **Why round 3 changes.**
+  - Only forest parts Spiny Hill from Yangtze, and two noes are disputed (Pancake, CRM 5.107 "Brachystegia forested hillsides"; Pig-nosed, CRM 5.009 "the delta and its flooded forests"). Clutch size parts them, but Pig-nosed has none on record.
+  - With Radiated the round keeps flat shells, spines and star lines, and draws on both earlier rounds. It loses the pig-nose pair; round 2 has the snorkel noses.
+  - The first draft's swap, Blanding's for Spiny Hill (59 clean decks), keeps the noses but loses spines and star lines. Blanding's for Yangtze keeps every theme, but repeats four of board 2's five.
+- **All 11 are met** by the end of round 2 (Pinta as Floreana's twin).
+- **Also out:** diet for Blanding's (ADW "omnivores, but half of their diet consists of crustaceans") and Softshell (Red List "omnivorous, but tends towards carnivory"), and Yangtze as "large" (93 kg on one cited page, "an average weight of 25 kg" on another). "Small? no" holds on all of them.
+- **Map answers.** `country:` rows aren't complete (finding 2), so they prove no no. Each turtle's whole list, copied by hand from its Red List page into the chapter, does:
+
+  | Turtle (Red List id) | Countries the page lists |
+  |---|---|
+  | Pancake (12696) | Kenya, Tanzania, Zambia |
+  | Spurred (163423) | Burkina Faso, Central African Republic, Chad, Eritrea, Ethiopia, Mali, Mauritania, Niger, Nigeria, Senegal, Sudan; possibly Benin, Cameroon; possibly extinct Togo; uncertain Algeria, Djibouti, Saudi Arabia, Somalia, Yemen |
+  | Radiated (9014) | Madagascar |
+  | Floreana (9023), Pinta (9017) | Ecuador (Galápagos), extinct |
+  | Blanding's (7709) | Canada, United States |
+  | Softshell (163451) | Canada, Mexico, United States |
+  | Spiny Hill (9942) | Brunei, Indonesia (Kalimantan, Sumatera), Malaysia, Myanmar, Philippines, Singapore, Thailand |
+  | Big-headed (17585) | Cambodia, China, Laos, Myanmar, Thailand, Viet Nam |
+  | Pig-nosed (3898) | Australia, Indonesia (Papua), Papua New Guinea |
+  | Yangtze (39621) | Viet Nam; possibly extinct China |
+
+  Code proves that list, record and authored answer agree; that the list is copied right rests on reading. The decks avoid the answers that would jar (Yangtze and East Asia, Pig-nosed and Southeast Asia). Review 1 explains the one that needs a word: the Galápagos are part of Ecuador, so Floreana is in South America.
+- **Two answers need a named page.** "Small? no" for Floreana: its record cites a Britannica page whose saved copy gives no weight (clue audit N6-024), so the chapter names the San Diego Zoo page: "females average about 250 pounds (113 kilograms)", said of Galápagos tortoises as a group. For Yangtze: its record's page has no citation, so the chapter names Wikipedia: "weights ranging from 70–100 kg". The game already cites both.
+- **Noes a strict reader might test:** Pig-nosed and grassland (Red List "grassy lagoons": water); Softshell and grassland ("flat marshy grassland" lies between its ponds and nests); Radiated and "just 1 or 2" ("1–5 eggs per clutch", on average "four eggs each").
+- **Not checked:** papers with no saved copy (Butler and Graham 1995, Nambinina 2022, COSEWIC on Softshell).
+- **The brief's own boards need two records:** a size for Spiny Hill (Wikipedia "1.5 kg to 2.0 kg"; our content rules want a second source that close to the 2 kg edge) and a clutch size for Pig-nosed (Red List average from 10 to 21 eggs). Then they have 103 and 112 clean decks. That takes profile edits and the owner's content build, so it is a handoff item that blocks nothing. Boards are data: swapping them later touches `chapters.ts` and its copy.
+- **Shell, nose, neck and legs** stay out of the decks: a missing sign never means no. The looks come from the primer, witness notes and field guides.
 
 ### Findings
 
-1. **Today's dealer deals contradicted answers** (`animalBoard.ts:165`, called at `:402`). It ranks decks by variety and can't know about the sentences above. For the three boards it deals `diet:mixed`, `habitat:marine`, `region:north-africa`; `habitat:forest`; `system:marine`. Fix: authored decks, checked.
-2. **`proofOf` can't prove a map question** (`chapterRules.ts:27-47`). `region:` is derived from `country:` rows, whose source has no url, so it returns null and the check would close the chapter. Fix: in `proofOf` only, a `region:` or `country:` tag is proved from the animal's `country:` rows (a complete list), credited to its Red List page, which has a citation for all 11.
-3. **Rounds, trail and hearts are welded together for a chapter** (`useAnimalSession.ts:105-111,290-296`; `AnimalSheets.tsx:602,711-716,758-773,837`; `AnimalGame.tsx:556-562,588-589`). A chapter round needs a given board, no hearts and no next round. Fix: the game takes an optional ready-made board and knows nothing else about chapters (SRP).
-4. **The resume guard would take a wrong board** (`useAnimalSession.ts:130-131`, `animalBoard.ts:275`). It compares rows, never which questions were dealt. Fix: a chapter save resumes only with the same seed, suspects, mystery and question tags.
-5. **The journal can't hold an animal that was met but not found** (`journal.ts:87-91` drops `timesSolved <= 0`; `JournalSheet.tsx:87` prints `×n / best n moves`). Fix below.
-6. **Two owner signatures aren't exclusive** and three aren't visible: see Signatures.
-7. **Floreana has no photo** (`19-floreana-giant-tortoise.json`). Its cards need a no-photo state.
-8. **Copy is spread over data and four components** (`chapters.ts`, `ReviewScreen.tsx`, `QuizQuestion.tsx`, `chapterRules.ts:207-211`, `ChapterNotice.tsx`), so Gemini couldn't swap it whole.
-9. **Correction to the brief's premise:** a new row in `db/content/citations.json` needs no content build; the server bundles the file (`docs/CONTENT_SOURCES.md:7,180`). None is needed here anyway: every page used below has its citation (`$S/signatures-probe.log`).
+1. **Today's dealer deals contradicted answers** (`animalBoard.ts:165`, called at `:402`). It ranks decks by variety and can't know the sentences above. Fix: authored decks, checked.
+2. **A region no can't be proved from the records.** `scripts/content.ts:79` keeps a country only when two or more animals share it, above an area floor, and `profiles.ts:233` drops `redList.notPresent`. Fix: the country lists above. `proofOf` isn't extended to regions.
+3. **Trail, score and hearts are welded into a chapter's round** (`useAnimalSession.ts:50-57,105-111,185`; `AnimalGame.tsx:406,552-562,588-589,648-651`; `AnimalSheets.tsx:562,602,714,758-773,837`). `?seed=` turns saving off, and a win writes continent personal bests. Fix: the game takes an optional ready-made board and knows nothing else about chapters (SRP).
+4. **One board slot serves everything, and the globe clears it** (`savedGame.ts`, `GlobeScreen.tsx:27`). The resume guard compares rows, never which questions were dealt (`useAnimalSession.ts:130-131`). Fix: a slot and a guard of its own.
+5. **`sessionStorage` failures are swallowed with no fallback** (`savedGame.ts`), unlike `deviceStorage.ts`. Fix: `tabStorage`.
+6. **Every journal entry counts as found** (`GlobeScreen.tsx:41,47`, `PlaceCard.tsx:37`, `PlaceList.tsx:36`), and `journal.ts:90` drops one with no finds. Fix: met turtles get their own list.
+7. **The round-end card asks Wikimedia for the mystery's 330 px photo, and a field guide for its animal's** (`AnimalSheets.tsx:687,211`). Fix: in a chapter both draw photos already asked for.
+8. **Six owner signatures** aren't exclusive or argue with the photo: see Signatures.
+9. **Floreana has no photo.** Its cards say so.
+10. **Copy is spread over data and four components,** so Gemini couldn't swap it whole.
 
-Fine as they are: `pictures.ts` and the M29 rule, `getJson`, `deviceStorage`, `StepHeading`, `SourceList`, `PhotoCredit`, `lineSources`, the session reducer, the board, `ANIMAL_RULES` (no version bump, so continent saves survive).
+Fine as they are: `pictures.ts`, `getJson`, `deviceStorage`, `StepHeading`, `SourceList`, `PhotoCredit`, `lineSources`, `Journal` and its merges, the session reducer, the board, `ANIMAL_RULES` (no version bump, so continent saves survive). No new citation is needed: every page used has one.
 
 ### Signatures
 
-One signature per animal, used in the primer, the review and the match, so a player meets the same trait three times. All 11 are provable by a record tag plus a page.
+One signature per animal, used in the primer, the review and the match, so a player meets the same trait three times. Each names one **own** sign, proved by a cited row, that no other animal on any of its boards or on its match screen holds.
 
-| Animal | Verdict | Trait (facts, not final words) | Rests on | Photo shows it? |
+| Animal | Verdict | Trait (facts, not final words) | Own sign; page | Photo shows it? |
 |---|---|---|---|---|
-| Pancake | keep | flat, bendy shell; squeezes into rock cracks | `flat_shell`, `crevice_hider`; Red List "a flat and pliable shell"; "utilize rock crevice microhabitats" | low, broad shells beside rocks; not the bend |
-| Spurred | **adjust**: drop mud | spurs on its back legs | `leg_spurs`; ADW *Geochelone sulcata* "On the rear legs, there are spurs" | no: spurs can't be made out |
-| Radiated | **replace** the head | wild only in Madagascar | `country:mdg`, `spiny_forest`; ADW "only occur naturally in the extreme southern and southwestern part of the island of Madagascar" | place, so no. The head looks mostly black here (ADW: yellow with "a variably sized black patch"), so "yellow head" would seem wrong |
+| Pancake | keep | flat, bendy shell; squeezes into rock cracks | `crevice_hider`; Red List "a flat and pliable shell"; "utilize rock crevice microhabitats" | low, broad shells beside rocks; not the bend |
+| Spurred | **adjust**: drop mud | spurs on its back legs | `leg_spurs`; ADW "On the rear legs, there are spurs" | no |
+| Radiated | **replace** the head | wild only in Madagascar | `spiny_forest`; ADW "only occur naturally in the extreme southern and southwestern part of the island of Madagascar" | a place, so no. The head looks mostly black here, so "yellow head" would seem wrong |
 | Floreana | keep | first Galápagos tortoise driven extinct; Floreana Island | `floreana_island`; galapagos.org "the first Galápagos tortoise species driven to extinction" | no photo. Don't say no tortoise lives there now: descendants were released in February 2026 |
-| Pinta | keep | the last one was Lonesome George; Pinta Island | `pinta_island`; Red List "the last known Pinta Tortoise, Lonesome George … on 24 June 2012" | yes: it is him |
-| Blanding's | **adjust** | bright yellow throat; bottom shell shuts tight | `throat_patch`, `hinged_shell`; ADW "bright yellow color on the ventral portion of their throats"; "plastrons can close completely" | throat yes; belly and hinge no |
-| Softshell | **adjust**: drop stripes | small spines on the front of a soft shell | `shell_spines`; MDC "small bumps or spines on the front of the upper shell"; ADW "soft, flat, rounded carapaces" | no: soft shell, spots and tube nose show |
-| Spiny Hill | **adjust**: drop the tail | spikes all round the shell's edge, clearest when young | `spiky_shell`; Wikipedia "its spiky-edged carapace", juveniles' serrations "decrease in size"; NParks "become worn and obscured" | no: an adult |
-| Big-headed | keep | head too big to pull in; very long tail | `huge_head`, `long_tail`; ADW "cannot be withdrawn into its shell" | both |
+| Pinta | keep | the last one was Lonesome George; Pinta Island | `pinta_island`; Red List "the last known Pinta Tortoise, Lonesome George" | yes: it is him |
+| Blanding's | **adjust** | bright yellow throat; bottom shell shuts tight | `hinged_shell`; ADW "bright yellow color on the ventral portion of their throats"; "plastrons can close completely" | throat yes; hinge no |
+| Softshell | **adjust**: drop stripes | small spines on the front of a soft shell | `shell_spines`; MDC, on small bumps or spines, "on the front of the carapace (top shell)"; ADW "soft, flat, rounded carapaces" | no: soft shell, spots and tube nose show |
+| Spiny Hill | **adjust**: drop the tail | spikes all round the shell's edge, clearest when young | `spiky_shell`; Wikipedia "its spiky-edged carapace"; NParks "become worn and obscured" | no: an adult |
+| Big-headed | keep | head too big to pull in; very long tail | `huge_head`; ADW "cannot be withdrawn into its shell" | both |
 | Pig-nosed | keep | front flippers like a sea turtle's | `flippers`; ADW "similar appearance to those of sea turtles" | yes |
 | Yangtze | **adjust** | one of the **world's** largest freshwater turtles | `giant_turtle`; Turtle Conservancy "one of the largest species of freshwater turtle in the world" | size can't be judged |
 
-**Cross pairs** on each match screen (tags checked by probe; words by reading):
+**Cross pairs** (tags by probe, words by reading):
 
-- Mud: the San Diego Zoo page cited for both Galápagos tortoises has "mud wallows" too. Dropped.
-- Hinge: Wikipedia on Spiny Hill, "a hinge forms in the female turtle's plastron". So a hinge alone fits two; "shuts tight" and the yellow throat fit one.
-- Spines: Softshell and Spiny Hill both have them. Both lines must keep the difference (soft and front; all round and hard).
-- Short tail: ADW gives Pig-nosed "short tails". Dropped. Stripes: young Spiny Hill has a "black striped" underside. Dropped.
-- Size: Wikipedia calls Softshell one of the largest "in North America", so Yangtze's line must say the world.
-- Star lines fit Pancake, Radiated and Spiny Hill; yellow legs fit Spurred and Radiated. Never signatures, only look-alike lines.
-- **Unverified:** no page says that no other animal here has leg spurs or shell spines; the records just hold none. Acceptable, since the match asks which animal the trait belongs to and never states a no.
+- Dropped because another animal has it too: mud (Galápagos tortoises, San Diego Zoo "mud wallows"), short tail (Pig-nosed, ADW "short tails"), stripes (young Spiny Hill, "black striped" underside).
+- Flat shell: Yangtze and Softshell have it too, so Pancake's line must keep the bend or the cracks.
+- Hinge: Wikipedia on Spiny Hill, "a hinge forms in the female turtle's plastron". "Shuts tight" and the yellow throat fit one animal.
+- Spines: Softshell and Spiny Hill both have them. Both lines keep the difference (soft and front; all round and hard). ADW says only some Softshell subspecies have the front spines, so the line mustn't say all.
+- Size: Wikipedia calls Softshell one of the largest "in North America", so Yangtze's line says the world.
+- **Unverified:** no page says that no other animal here has leg spurs or shell spines; the records just hold none. That is enough, since the match never states a no.
 
 **Look-alikes** (review): each card names one animal and the sign they share, proved yes of both, then its own signature.
 
-- Round 1: Pancake–Radiated and Radiated–Pancake (`star_pattern`), Spurred–Radiated (`yellow_legs`), Spiny Hill–Radiated (`star_pattern`), Floreana–Pinta (`giant_tortoise`, `one_island`).
+- Round 1: Pancake–Radiated and back (`star_pattern`), Spurred–Radiated (`yellow_legs`), Yangtze–Pancake (`flat_shell`), Floreana–Pinta (`giant_tortoise`, `saddleback_shell`).
 - Round 2: Blanding's–Softshell (`spots`), Big-headed–Spiny Hill and back (`forest_streams`), Pig-nosed–Softshell and back (`snorkel_nose`).
-- Round 3: Yangtze–Pig-nosed and back (`pig_nose`), Softshell–Yangtze (`flat_shell`), Blanding's–Softshell (`spots`), Pancake–Softshell (`flat_shell`).
+- Round 3: Yangtze–Softshell and back, Pancake–Softshell (`flat_shell`), Radiated–Spiny Hill and back (`star_pattern`).
 
 ### Target design
 
 #### Flow and state
 
 ```
-/explore/?chapter=turtles          /review/?chapter=turtles
- primer 1 → board 1 ─(won or lost)→ review 1 ─┐
- primer 2 ←───────────────────────────────────┘ … review 3 → match 1 → match 2 → badge (home)
-                                                                ↑__________retake_______|
+/explore/?chapter=turtles   primer 1 → board 1 → review 1 → primer 2 → … → review 3 ──tap──┐
+/review/?chapter=turtles    home (best badge, the three reviews) ⇄ final match (2 screens) ←┘ → result, on the home
 ```
 
-- **Who hosts what.** `/explore/` hosts primer and board: the primer introduces the board and shares its address. `/review/` hosts reviews, match and badge, as the brief says.
-- **One record**, `sessionStorage['cc:chapter']`, written by `savedRun.ts`:
-  ```ts
-  interface ChapterRun { v: 1; chapter: string; seed: number; at: number; match: Match | null }
-  ```
-  `at` counts finished steps: `3 * round + 0 | 1 | 2` is primer, board, review; `3 * rounds` means the rounds are over. Everything else is worked out: the mystery from `seed` and round, the score from `match`.
-- **Where truth lives:** step and match in the run; the board mid-round in the existing `cc:explore:game` slot; best score in `localStorage`; journal as today.
-- **Moving on.** One pure `advance(run)` moves `at` by one. A button that changes page writes the run, then `router.replace`s. So nothing is requested before the tap, Back leaves the chapter instead of replaying a step, and the link or Forward returns to the saved step.
-- **Wrong page for the step:** `/explore/`, when the run is at a review or past the rounds, replaces itself with `/review/`. `/review/` never redirects: at a primer or board step, or with no run, it shows the badge home with "Back to round n" or "Play". One-way, so no loop.
-- **Reload** reads the same step. A reload mid-board restores the board; on the round-end card it restores the card (`recordedRound` already stops a second journal entry).
-- **Continent game in the same tab** overwrites the board slot: the chapter deals the same round again from its seed, with no primer. No error.
-- **Second tab:** its own run; journal and best score merge on write.
-- **`?seed=N` with a chapter** names a run: the tab's run continues if it has that seed, else a new one starts with it. It must be saved now, because a run spans two pages. `?place=` and `?seed=` without a chapter don't change.
-- **Old saves:** the old review and done-list keys (`cc:review`, `critter-connect:chapters-done:v1`) are never read again. An old five-round board fails the guard in finding 4 and is dropped quietly. A run that doesn't fit (`fitRun`: version, chapter, whole numbers, range, match shape) starts at primer 1.
+A whole run stays on `/explore/`: nothing redirects and no step is a navigation. `/review/` is the chapter's home: the reviews to study again, the match and the badge.
+
+| Record | Kept in | Holds | Ends |
+|---|---|---|---|
+| Run | tab, `cc:chapter:run` | `{ v: 1, chapter, seed, at }`; `at` 0–8 = 3 × round + primer, board or review | review 3's button |
+| Board | tab, `cc:chapter:board` | today's `SavedGame` | when its review opens; a new run |
+| Match | tab, `cc:chapter:match` | `{ v: 1, chapter, seed, placed, handedIn }` | "Stop"; a new match |
+| Badge | device, `critter-connect:badge:v1:turtles:<level>` | that it was earned | never |
+| Met | device, `critter-connect:met:v1` | scientific names | never |
+
+- **Everything else is worked out.** The three mysteries come from the run's seed and are always different animals. The score comes from the match.
+- **Tab storage:** `src/lib/tabStorage.ts` (read, write, clear) keeps a value in a module map when `sessionStorage` throws, as `deviceStorage` does. No step reloads the page and the tap to `/review/` is a client navigation, so run and match survive for the visit.
+- **Moving on:** `advance(run)` (pure) adds one to `at`. Leaving the board writes the run, then clears the board. Review 3's button opens the match, clears the run and goes to `/review/` (`replace`).
+- **Reload** returns to the same step; mid-board to the same board; on the round-end card to the card (`recordedRound` already stops a second journal entry).
+- **Back** leaves the chapter; Forward or the link returns to the saved step. Steps make no history entries. A second tab has its own run and match, and shares badges and met turtles.
+- **Interrupted round:** neither the globe nor a continent game touches the board slot, so the round resumes where it was. The home says "Back to round n" during a run, else "Play the rounds", which starts a new one.
+- **One rule opens a match,** from review 3 or the home: an open one continues, otherwise a new one starts. "Stop" drops it, unscored. It needs no run, and a run doesn't change it. `/review/` shows an open match directly, else the home, with the last result if there is one.
+- **Addresses:** `?chapter=`, even empty, wins over `?place=`. `?chapter=turtles&seed=N` names a run: a saved run with that seed continues, otherwise a new one starts from it. Without a chapter, `?place=` and `?seed=` work as today.
+- **Old saves:** `cc:review` and `critter-connect:chapters-done:v1` are never read again. A save in `cc:explore:game` that names a chapter is dropped quietly. A run or match that doesn't fit its shape starts afresh.
 
 #### Board
 
-- `newAnimalRound` takes optional `questions`; with them it builds the deck by tag (`clueFor`, shared with `questionGroups`) and throws if a suspect has no record. `dealClues` stays for continents.
-- `AnimalGame` and `useAnimalSession` take an optional `ChapterBoard`: save key, seed, `{ suspects, mysteryId, questions }`, round n of m, its few texts and `onReview`. With it: no hearts, no trail box, no "You lost a heart", "Round 1 of 3" where the trail count is, and one button to the review, won or lost. How to play leaves out the hearts line.
+`AnimalGame` and `useAnimalSession` take an optional `ChapterBoard`; without it they are today's continent game:
+
+```ts
+interface ChapterBoard {
+  saveKey: string; seed: number; suspects: number[]; mysteryId: number; questions: string[];
+  title: string; progress: string /* "Round 1 of 3" */; replayPath: string;
+  text: { lost: string; outOfMoves: string; next: string }; onDone: () => void;
+}
+```
+
+- With it the hook never reads `?seed=` or `?place=`, always saves, and resumes only the same seed, suspects, mystery and questions.
+- Nothing shows hearts, trail, score or points: not the corner, menu, out-of-moves sheet, round-end card, announcement or how to play. The corner and menu show `progress`; the menu's replay line is `/explore/?chapter=turtles&seed=N`.
+- `record(species, moves, trail | null, sharp)`: null leaves the continent personal bests alone. A find goes into the journal as today.
+- `newAnimalRound` takes optional `questions`, builds the deck by tag (`clueFor`, shared with `questionGroups`) and throws if a suspect has no record. `dealClues` stays for continents.
+- `ChapterPlay` gives each round its own `key`, so a new board never inherits state. The board's size doesn't change.
+
+#### Primer, review, credits
+
+- **Primer:** the five photos with name and signature, then one button. In round 1 Floreana and Pinta sit side by side as one framed pair, Pinta marked "not on this board"; nothing hints at the mystery.
+- **Review:** on top, the mystery's card beside its look-alike's; below, the round's other cards. Each animal shows once. When Floreana is the mystery the pair on top is the twins, so there is no second twins row.
+- **Home:** each round's review as a closed `<details>`, without a mystery, drawn when opened.
+- **Credits:** primer, review, match and result each end in one closed "Photos and sources" line (`ChapterCredits`: a `PhotoCredit` per photo, then the pages). It costs one line, so the match can fit 390×844. Field guide and round-end card keep theirs.
 
 #### Match and badge (`chapterMatch.ts`, pure)
 
 ```ts
-interface Match { seed: number; placed: Record<string, string>[]; handedIn: number }  // per screen: animal → whose trait
+interface Match { v: 1; chapter: string; seed: number; placed: Record<string, string>[]; handedIn: number }  // per screen: animal → whose trait
 newMatch, matchOrder(chapter, match, screen), place(match, screen, trait | null, animal), isFull, handIn, score, misses, badgeFor
 ```
 
-- **Placing:** tap a trait, then tap its turtle. Tapping a filled turtle with nothing picked takes its trait back; a trait placed again moves. All are real buttons in reading order, so Tab and Enter do everything and nothing needs dragging. A live line says what was placed and how many are left. The picked trait shows by more than colour and isn't saved.
-- **390×844:** photos three across above the trait list; each filled turtle shows its trait's number. It should fit without scrolling; the E2E measures it. Smaller screens scroll, with the submit button in a fixed footer.
-- **Submit** is enabled when the screen is full and can't be undone. Misses show once, after screen 2: photo, name, its own trait, and what the player chose.
-- **Scores that can happen:** each trait is used once, so one slip costs two, and 10 is impossible. Silver is 9 exactly; the copy says "2 more for Gold", never "1 more".
-- **Badge:** thresholds are chapter data (7, 9, 11). On the last hand-in the page first writes `max(stored, unsaved, this score)` to `localStorage['critter-connect:chapter-best:v1']` (`{ turtles: 9 }`), then the run. It stores the score, not the level, so it can only rise. A crash between the two writes leaves the last screen ready to submit again.
-- **Retake** makes a new match seed, so both orders reshuffle. It is offered at the badge home at any time, even without playing the rounds.
+- **Placing:** tap a trait, then its turtle. Tapping a filled turtle with nothing picked takes its trait back; a trait placed again moves. All are real buttons in reading order. A live line says what was placed and how many are left. The picked trait shows by more than colour and isn't saved.
+- **390×844:** photos three across above the traits; each filled turtle shows its trait's number. The E2E measures the fit. Smaller screens scroll, with the submit button in a fixed footer.
+- **Submit** works when the screen is full and can't be undone. Misses show after screen 2: photo, name, its own trait, and what the player chose.
+- **Scores that can happen:** each trait is used once, so one slip costs two and 10 is impossible. Silver is 9 exactly; the copy says "2 more for Gold", never "1 more".
+- **Badge:** thresholds are chapter data (7, 9, 11). The last hand-in sets the earned level's own key, then writes the match. No key is read, changed and written back, so two tabs can't lose a gold. The best badge is the highest key present (`readDevice` or `readUnsaved`).
+- **Retake:** "Try again" makes a new seed, so both orders reshuffle.
 
-#### Journal and leaks
+#### Journal
 
-- When a review shows, `useJournal.meet(species[])` adds its five, plus Pinta in round 1, if absent: `{ timesSolved: 0, bestMoves: null }`. Zero finds goes only with a null best; `toEntry` drops any other mix, so the existing test holds. Merging treats null as "no best", and a later find fills it in. A find still records at the board's end, as today.
-- The sheet's row reads "Met in a chapter", and its header "n of m animals in your journal". The globe counts them too, since they are in the journal.
-- **Leaks:** both pages ask for all the chapter's photos at one size (330 px), in chapter order, on load, whatever the step. Cards only draw them. Moving from board to review looks the same to the server won or lost. The match, badge and journal ask for nothing.
+- When a round's review shows, in a run or opened on the home, its five turtles, plus Pinta in round 1, join the met list (`useMet`, a union on write like today's `useChaptersDone`).
+- `JournalSheet` lists turtles met but not found among the finds, as "Met in a chapter". Its count, the globe and the place cards still count finds only. Older code ignores the key, so a revert loses nothing.
+
+#### What the servers see
+
+**The rule (M29):** no request tells what a player found: won or lost, which animal, score, badge, met list or journal. **A step isn't a find:** opening a board is the player's own tap, and its photos have to be asked for, as in the continent game. So requests may show that a board of round n is open, and nothing else. `requests.mjs` holds this contract, for our server and the Wikimedia stub:
+
+| Moment | Asked for | The same for |
+|---|---|---|
+| `/review/` loads | page, pool, the 10 photos at 330 px in chapter order | nothing saved; open match; last result; gold; full journal and met list; open run |
+| `/explore/` loads, no board | the same list for that page | primer or review of any round, and all of the above |
+| `/explore/` loads with a board, or Play is tapped | also the gem SVGs and the five suspects' 120 px photos | any mystery; still playing, won or lost (after a reload); empty or full journal; any badge |
+| from the board to its review and the next primer | no new address | won or lost; field guides opened or not |
+| match, submit, result, retry, journal | nothing that depends on them | all |
+
+- Both pages ask for the photos through `loadPictures` once the pool is in. Cards, field guide and round-end card only draw them (`SuspectPhoto` gets a `loaded` prop that never asks).
+- A reload mid-board may ask for its five photos in another order, as in the continent game.
+- `ExploreScreen` imports the game with the primer, so no step loads its own script. Every chapter `Link` has `prefetch={false}`. Next prefetches only in production builds, so the release smoke checks that.
 
 #### Copy
 
-- **`src/clueGame/turtles.copy.json`**: flat `id → text`, every player-facing line of the chapter (about 75): signatures, look-alikes, photo descriptions, titles, buttons, badge and notice lines. No text elsewhere in chapter code.
-- **`chapterCopy.ts`**: for each id its place, character limit and slots (`{name}`, `{n}`); for a factual line also its facts, from the chapter. `copyLines(chapter)` lists them all; `copyProblems` checks them. Limits: signature 60, look-alike 110, button 24, title 40, photo description 120.
-- **Gemini step** (mission scripts in `$S/scripts/`, not the repo): `copy-prompt.ts` prints id, current text, place, limit, slots and the quoted sentences from `copyLines`. `copy-apply.ts` takes the JSON reply, runs `copyProblems`, writes the file and prints the before/after table. A failing id goes back with its reason; nobody edits the text.
-- **What the check still proves afterwards:** every id present and none extra, within its limit, slots intact, plain text, and each factual line contains one of its key words (`head`, `flipper`…), which catches swapped lines. The facts live in `chapters.ts` and are proved as before. Whether the wording says more than its quote needs a reader: the step reads each factual line against its quote, and both code reviews get the table.
+- **`src/clueGame/turtles.copy.json`**: flat `id → text`, every player-facing line of the chapter (about 80), the `ChapterBoard` texts included. Outside it stay the notice for an unknown chapter (it has no copy) and `POOL_LOAD_ERROR` (shared with the continent game).
+- **`chapterCopy.ts`**: for each id its place, character limit and slots (`{name}`, `{n}`); for a factual line also its facts, from the chapter. `copyLines(chapter)` lists them; `copyProblems` checks them in `npm test`, not on every load, since the file is static. Limits: signature 60, look-alike 110, button 24, title 40, photo description 120.
+- **Gemini step** (scripts in `$S/scripts/`): `copy-prompt.ts` prints id, current text, place, limit, slots and the quoted sentences. Gemini can't see the photos, so a description's source is the chapter's plain list of what the photo shows (`photo.shows`, written by looking at it), and each description that comes back is read against the photo. `copy-apply.ts` takes the reply, runs `copyProblems`, writes the file and prints the before/after table. A failing id goes back with its reason; nobody edits the text.
+- **What the check still proves afterwards:** every id once, within its limit, slots intact, plain text, and one of its key words in each factual line, which catches swapped lines. Whether a line says more than its quote needs a reader: the step does that, and both code reviews get the table.
 
 #### Chapter data and check
 
 ```ts
 interface Facts { claims: Claim[]; pages: string[]; words: string[] }
-interface ChapterAnimal { species: string; signature: Facts; photo: { page: string; shows: string } | null }
-interface Round { animals: string[]; questions: { tag: string; yes: string[] }[]; twins?: [string, string];
-                  lookAlikes: Record<string, { like: string; shared: string[] }>; note?: Facts }
+interface ChapterAnimal { species: string; own: string; signature: Facts; lands: string[] /* country codes, from its Red List page */;
+                          photo: { page: string; shows: string[] } | null }
+interface Question { tag: string; yes: string[]; pages?: Record<string, string> /* animal → the page that says it */ }
+interface Round { animals: string[]; questions: Question[]; twins?: [string, string]; lookAlikes: Record<string, { like: string; shared: string[] }>; note?: Facts }
 interface Chapter { key; animals: Record<string, ChapterAnimal>; rounds: Round[]; match: string[][];
                     badges: { level: 'bronze' | 'silver' | 'gold'; least: number }[]; apart: [string, string][]; sources; copy }
 ```
 
-`checkChapter(chapter, pool, book)` returns problems; any problem shows "being updated" on both pages, as today. It fails when:
+`checkChapter(chapter, pool, book)` returns problems; any problem shows "being updated" on both pages, as today. It deals nothing. It fails when:
 
-- a round hasn't the rules' number of suspects and questions, repeats one, or two questions share a face;
-- `proofOf` doesn't prove every answer, or an answer differs from the authored `yes` list. This pin closes the chapter if a content change flips an answer nobody has checked against the sources;
+- a round hasn't the rules' number of suspects and questions, repeats one, two questions share a face, or a question can't be shown (`PREFIX_CATEGORY`, `COLUMN_LABEL`, `neverAsked`);
+- a record's answer differs from the authored `yes`, or `yes` names an animal off the board. This pin closes the chapter if a content change flips an answer nobody has checked;
+- an answer has no proof: for a region, `lands` gives the same answer; for anything else `proofOf`, or the named page;
 - the four questions don't tell the five apart;
 - an `apart` pair (Floreana, Pinta) shares a board, or `twins` isn't one on the board and one off it;
-- a signature or shared sign isn't proved, or another animal on the same match screen holds a signature's sign;
+- a signature, note or shared sign isn't proved, another animal on one of its boards or its match screen holds its `own` sign, or a board animal has no look-alike on the board or as its twin;
 - the rounds with twins, or the match screens, don't cover every animal exactly as listed; badge thresholds don't rise or gold isn't the total;
-- a page lacks a citation or quote; a photo isn't the one described or lacks credit, licence or page; `copyProblems` isn't empty.
+- a page lacks a citation or quote; a photo isn't the one described, lacks credit, licence or page, or exists on only one side (chapter or pool).
 
 #### Files
 
 | | File | Job |
 |---|---|---|
-| Add | `src/clueGame/turtles.copy.json`, `chapterCopy.ts` | the words; their rules |
-| Add | `src/clueGame/chapterRun.ts`, `chapterMatch.ts` | steps and mystery; match, score, badge (pure) |
-| Add | `src/components/ExploreScreen.tsx` | `?chapter=` → `ChapterPlay`, else `AnimalGame` |
-| Add | `src/components/chapter/`: `ChapterPlay`, `Primer`, `RoundReview`, `FinalMatch`, `BadgeHome`, `ChapterCard` | one screen or card each |
-| Add | `src/components/chapter/`: `useChapter.ts`, `savedRun.ts`, `useBestScore.ts` | load, check and photos; the run; the best score |
-| Change | `chapters.ts`, `chapterRules.ts`, `animalBoard.ts`, `journal.ts` | data; proof and check; `questions`; `met` |
-| Change | `useAnimalSession.ts`, `AnimalGame.tsx`, `AnimalSheets.tsx`, `savedGame.ts` | `ChapterBoard` in, chapter code out |
-| Change | `useJournal.ts`, `JournalSheet.tsx`, `ReviewScreen.tsx`, `ChapterNotice.tsx`, `pages/explore.tsx` | `meet`; met row; picks the step's screen; copy; screen |
-| Change | `scripts/content.ts`, `Privacy.tsx`, `CONTEXT.md`, `AGENTS.md`, `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md`, playtest skill | same facts, new flow; terms Primer, Signature, Final match, Badge |
+| Add | `src/lib/tabStorage.ts`; `src/components/ExploreScreen.tsx` | tab storage that survives a refusal; `?chapter=` → `ChapterPlay`, else `AnimalGame` |
+| Add | `src/clueGame/`: `turtles.copy.json`, `chapterCopy.ts`, `chapterRun.ts`, `chapterMatch.ts` | the words; their rules; steps and mysteries; match, score, badge (pure) |
+| Add | `src/components/chapter/`: `ChapterPlay`, `Primer`, `RoundReview`, `ChapterHome`, `FinalMatch`, `ChapterCard`, `ChapterCredits` | one screen or part each |
+| Add | `src/components/chapter/`: `useChapter.ts`, `savedChapter.ts`, `useBadges.ts`; `src/components/clueGame/useMet.ts` | load, check and photos; run and match; badges; met list |
+| Change | `chapters.ts`, `chapterRules.ts`, `animalBoard.ts` | data; check; `questions` |
+| Change | `useAnimalSession.ts`, `AnimalGame.tsx`, `AnimalSheets.tsx`, `AnimalCard.tsx`, `savedGame.ts` | `ChapterBoard` in, chapter code out; `loaded`; a key per slot, on `tabStorage` |
+| Change | `useJournal.ts`, `JournalSheet.tsx`, `ReviewScreen.tsx`, `ChapterNotice.tsx`, `pages/explore.tsx` | `record` without a trail; met rows; home or match; copy; screen |
+| Change | `scripts/content.ts`, `Privacy.tsx`, `CONTEXT.md`, `AGENTS.md`, `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md`, playtest skill | same facts, new flow; terms Primer, Signature, Final match, Badge, Met |
 | Delete | `QuizQuestion.tsx`, `savedReview.ts`, `useChaptersDone.ts`, `openChapter.ts` | |
-| Delete in place | `chapterSets`, `CHAPTER_DEAL`, `chartCell`, `readSources`, `questionSources`, `quizAnimals`, `questionOrder`, `optionsOf`, `foundIn`, `roundLine`, `Decider`, `QuizQuestion`, `lesson`, `points`, `chart`, `quiz`, `groupNoes`, `hasOpenRun`; four citation entries nothing cites any more (ADW Testudinidae and Emydidae, San Diego Zoo turtle-and-tortoise, Indiana DNR) | |
+| Delete in place | `chapterSets`, `CHAPTER_DEAL`, `chartCell`, `readSources`, `questionSources`, `quizAnimals`, `questionOrder`, `optionsOf`, `foundIn`, `roundLine`, `Decider`, `QuizQuestion`, `lesson`, `points`, `chart`, `quiz`, `groupNoes`, `hasOpenRun`; the citation entries nothing cites any more (ADW Testudinidae and Emydidae, San Diego Zoo turtle-and-tortoise, Indiana DNR) | |
+
+`GlobeScreen`, `journal.ts` and `pictures.ts` don't change.
 
 #### Tests
 
-- **Unit** (`chapters.test.ts` rewritten, `journal.test.ts` extended). Failure list first, then the tests, then code: the check's list above, `fitRun` on corrupt input, `advance` never skipping, `place` moving a trait, badge at 6, 7, 8, 9 and 11, best score never falling, journal merges with `met`.
-- **E2E**, `scripts/e2e/chapter.mjs` rewritten, within today's 213 s for the block. Boards end fast by naming the mystery (right for a win, wrong for a loss); real gem play stays covered by the continent game.
+- **Unit** (`chapters.test.ts` rewritten). Failure list first, then the tests, then code: the check's list above, `copyProblems`, run and match shapes on corrupt input, `advance` never skipping, three different mysteries for any seed, `place` moving a trait, badge at 6, 7, 8, 9 and 11, the best badge from any mix of keys.
+- **E2E**, `scripts/e2e/chapter.mjs` rewritten, within today's 213 s for the block. Boards end by naming the mystery (right for a win, wrong for a loss); the continent game covers gem play. Texts are read from `turtles.copy.json` by id, so Gemini's rewrite breaks no test.
 
   | Definition of done | How |
   |---|---|
-  | Primer first; reload neither repeats nor skips | one full run at 390×844, reloading at every step kind; axe on each new screen |
-  | Won and lost both reach review | round 1 lost, rounds 2 and 3 won; journal holds 6, 10, then 11 |
-  | Match by keyboard and at 390×844 | first match by Tab and Enter only; later ones by touch, with a no-scroll check |
-  | Each badge and none; better replaces, worse doesn't | attempts scoring 6, 7, 9, 8, 11, 9, checking stored and shown best; the order changes |
-  | Old links | `?place=`, `?seed=`, and `?chapter=turtles&seed=` |
-  | Old and corrupt saves | an old five-round save, `cc:review`, done list, broken `cc:chapter` and best score: no console error |
-  | No leak | `requests.mjs`: same request list and order for won and lost, no badge and gold, each step |
+  | Primer first; reload neither repeats nor skips | one full run at 390×844, reloading at every step kind and on the round-end card; axe on each new screen |
+  | Won and lost both reach review | round 1 lost, rounds 2 and 3 won; met 6, then 11, while the globe counts 2 finds |
+  | Leaving and coming back | mid-board to the globe and a continent game, then back to the same board; Play again after review 3; a match with no run and one mid-run, each kept |
+  | Match by keyboard and at 390×844 | first match by Tab and Enter only; later ones by touch; no scroll; credits open on every new screen |
+  | Each badge and none; better replaces, worse doesn't | attempts scoring 6, 7, 9, 8, 11, 9, checking the shown best; the order changes; a second tab's silver leaves gold |
+  | Old links | `?place=`, `?seed=`, `?place=` with `?chapter=turtles`, `?chapter=`; `?chapter=turtles&seed=` reloaded mid-board |
+  | Nothing of the trail in a chapter | no hearts, score or trail words in corner, menu, out-of-moves, end card; continent bests unchanged |
+  | Storage refused | `sessionStorage` and `localStorage` throw: primer to badge in one visit |
+  | Old and corrupt saves | an old five-round save, `cc:review`, done list, broken run, match and badge keys: no console error |
+  | No leak | the contract above, in `requests.mjs` |
   | Unfair deck can't open | a pool with one answer flipped shows the notice on both pages |
 
+- **CI plays on `phaser_june_dev`:** before the PR, confirm that copy gives the same answers for the 11 turtles, or the chapter shows "being updated" there.
 - **Parts switch:** `E2E_PARTS=game,chapter,requests` (default all; unknown part throws; `report.json` records it). Always one at a time, since loads are timed. Final Verification and CI run all.
-- **Release smoke:** copy the old `live-run.mjs` to `$S/live-run.mjs` and rewrite it: both addresses 200, primer names the five, then the whole flow to a badge in a fresh profile.
+- **Release smoke:** copy the old `live-run.mjs` to `$S/live-run.mjs` and rewrite it: both addresses 200, the primer names the five, then the whole flow to a badge in a fresh profile, on a production build, with no request for the other page before its link is tapped.
 
 ### Rejected alternatives
 
-- Constrain the dealer to a proven list: a content change could quietly pick another deck; fixed decks are simpler to read, check and test.
-- Ask about shells or noses: open signs can't give a no.
-- Keep Spiny Hill in round 3 with the forest question: shows two answers our sources contradict.
-- `habitat:rocky` in round 1: fits Pancake nicely, but Radiated's no is contradicted.
-- A "Madagascar?" question: clean, but needs a new question type in shared game code.
-- Everything on one page: simpler state, but the brief gives reviews, match and badge to `/review/`.
+- Constrain the dealer to a proven list: a content change could quietly pick another deck.
+- Reviews on `/review/` during the run: two pages sharing one run need redirects, history rules and a leak exception per step.
+- `size:large` in round 1: a stronger split, but a cited page puts Yangtze's average at 25 kg.
+- Let `proofOf` read `country:` rows: they leave countries out.
 - `localStorage` for the run: outlives the sitting and lets two tabs fight over a step.
-- Native selects for the match: least code, but hides the traits a player must compare.
-- Misses after each screen: another state for little gain.
-- Storing the badge level: a score merges with `max` and survives a threshold change.
+- Native selects for the match: hides the traits a player must compare.
 
 ### Decisions the owner may revisit
 
-1. Blanding's instead of Spiny Hill in round 3.
+1. Board 1 has Yangtze instead of Spiny Hill; board 3 has Radiated instead of Pig-nosed. Two new records would allow his own boards (handoff item).
 2. Signatures changed for Spurred, Radiated, Blanding's, Softshell, Spiny Hill and Yangtze.
-3. Round 2 has three map questions: every deck with fewer shows a contradicted answer.
+3. Round 2 has three map questions: every deck with fewer shows a disputed answer.
 4. The match is open without playing the rounds first.
-5. Met turtles count in the journal and on the globe, marked "Met in a chapter".
-6. Floreana's cards say there is no photo, beside Pinta's.
+5. Met turtles show in the journal as "Met in a chapter" and never count as found.
+6. A chapter round shows no score.
+7. Floreana's cards say there is no photo, beside Pinta's.
 
 ## Architecture review (Fable)
 
@@ -419,6 +484,53 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+2026-12-25. Each claim was checked in code or in the saved pages. Nothing was reopened live.
+
+**Fable, MUST-FIX**
+1. Done, and it reaches further. ADW does dispute Blanding's diet; the Red List disputes Softshell's the same way, so diet is out for both. A search for the same kind of objection also ended round 1's old deck (Floreana and the coast) and Yangtze as "large". Boards 1 and 3 have new decks and one swap each.
+2. Done as proposed: met turtles have their own device list. `Journal`, the globe and the merges stay untouched.
+3. Done: review 3's button clears the run, so "Play the rounds" starts a new one. Run and match are separate records, and one rule opens a match. In the E2E table.
+
+**Fable, MISSED**
+1. Done, stricter: `proofOf` isn't extended at all. Each turtle's whole Red List country list is in the chapter, and list, record and authored answer must agree. One correction: only the PDF copy of Softshell's page has an empty list; the saved details page names Canada, Mexico and the United States.
+2. Done: one closed "Photos and sources" line on every new screen, checked in the E2E.
+3. Done: each signature names an `own` sign that nobody on its boards or match screen holds.
+4. Done: `photo.shows` is Gemini's source, and each description is read against the photo.
+5. Done: right on both counts (only forest separates the two). Round 3 now keeps Spiny Hill, spines and star lines; the trade-off is recorded.
+
+**Fable, SHOULD-CONSIDER**
+1. Taken: the decks no longer ask about Madagascar or Papua. Review 1 explains the Galápagos and South America.
+2. Taken: `copyProblems` runs in `npm test`; `maps-quotes.ts` finds the quotes in the saved pages; the MDC quote is corrected.
+3. Taken: the chapter's board has its own key.
+4. Taken: three different mysteries.
+5. Taken: a check before the PR, under Tests. Not done here (no database access).
+
+**Astra, MUST-FIX**
+1. Done: see Fable MISSED 1. Each map no rests on the Red List page's own country list, not on our filtered rows.
+2. Done: see Fable MUST-FIX 2.
+3. Done: restart, standalone match and interrupted round are each defined under Flow and state.
+4. Done: `tabStorage` keeps run, match and board in memory when storage throws, and the run no longer changes page.
+5. Done: one key per badge level, only ever set.
+6. Done: `cc:chapter:board`, which the globe doesn't clear.
+
+**Astra, SHOULD-CONSIDER**
+1. Taken: field guide and round-end card draw photos already asked for. The board's five 120 px photos are in the contract.
+2. Taken: see Fable MISSED 2.
+3. Taken: see Fable MISSED 3.
+4. Taken: see Fable SHOULD 4.
+5. Taken: see Fable SHOULD 5.
+
+**Gemini, MUST-FIX**
+1. Done: `ChapterBoard` now covers seed, place, saving, menu, out-of-moves line and personal bests, each in the E2E table.
+2. Done by removing the cause: no redirect, because the run stays on `/explore/`. The per-page contract is written out. A mounted board does load more than a primer; that can't be hidden and tells nothing about a find, so the contract says so instead of promising "every step alike".
+
+**Gemini, SHOULD-CONSIDER**
+1. Half taken: `?chapter=` is tested against null, as today, so an empty one shows the notice. Rejected: a key on `router.asPath`. No link in the app goes from a page to the same page with another query, and Next's own guide warns that `asPath` can differ until the router is ready on static pages (`node_modules/next/dist/docs/02-pages/04-api-reference/03-functions/use-router.md:51`), so the key could remount a game that has just started.
+2. Taken: the home has the three reviews.
+3. Taken: all of it is in the check.
+4. Taken: both lines are named under Copy.
+5. Taken: primer 1 and review 1 are laid out, and each animal shows once.
+
 ## Steps
 
 ## Verification
@@ -432,6 +544,8 @@ SHOULD-CONSIDER:
 
 - 2026-12-25, Architecture: the "Prove first" test passes, no blocking handoff item. Round 3 swaps Spiny Hill for Blanding's (the brief allows a swap for fairness): with Spiny Hill, all 176 decks show an answer our own sources contradict. Subject to the reviews.
 - 2026-12-25, Architecture: six signatures changed from the brief's list, because another animal could claim them or the photo argues against them (table under Signatures). Which trait it is stays the chapter's; the words are Gemini's.
+- 2026-12-25, Revision: replaces the first entry. Round 1 has Yangtze instead of Spiny Hill, round 3 has Radiated instead of Pig-nosed (Spiny Hill stays, Blanding's isn't in it). The first round 1 and round 3 decks both showed an answer one of our own cited pages disputes. All three new decks are clean and leave one animal for each of the 15 mysteries. Still no blocking handoff item; one that blocks nothing (H49): a size for Spiny Hill, a clutch size for Pig-nosed and a better page for the Galápagos tortoises' weight would make the brief's own boards fair.
+- 2026-12-25, Revision: a run stays on `/explore/` (primer, board and review); `/review/` has the reviews to study, the match and the badge. One page needs no redirect, no shared state and no leak exception. Steps may show in requests, finds never.
 
 ## Log
 
@@ -440,5 +554,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 20:34 UTC, Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision (round 3 deck shows an answer ADW disputes; met turtles count as found on the home page; a finished run has no "Play again"). Boards 1 and 2 and the round 3 swap held up. Lead confirmed the home-page lines count every journal entry; no code changed, so no checks run. Next: Astra review.
 - 2026-12-25 20:36 UTC, Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX for the Revision. Three repeat Fable's (map proof, met counted as found, no restart). New: run kept in memory when `sessionStorage` fails; two tabs can lose a gold; the board needs its own slot (Fable's SHOULD 3). Lead confirmed the slot (`GlobeScreen.tsx:27` clears it) and the country filter (`content.ts:79`) in code; the two-tab race not tested. Astra couldn't reach GitHub, but this session's fetch did: `origin/main` has nothing new. No code changed, so no checks run. Next: Gemini review.
 - 2026-12-25 20:43 UTC, Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision, both new: `ChapterBoard` must also cover `?seed=` saving, `?place=`, the menu, the out-of-moves line and the continent records; and `/explore/`'s own redirect to `/review/` plus board-only loads show the server which step a player is at, so the leak rule and its E2E need an exact per-page contract. Lead read the main cited lines in code (seed/save, hearts line, menu stats and replay link, records write, gem SVGs, 120 px pins) and they are as described; the SHOULD-CONSIDER lines not checked. No code changed, so no checks run. Next: Revision, with all three reviews (11 MUST-FIX, some repeated).
+- 2026-12-25 21:12 UTC, Revision: all 11 MUST-FIX resolved, every other review item decided (one half rejected, `router.asPath`). Boards 1 and 3 now swap one turtle each; a run stays on `/explore/`; badge, met list and board have their own storage. Lead re-ran the three proof scripts (same output as their logs, 15 of 15 mysteries leave one animal, 62 of 62 quotes found) and read all 11 Red List country lists in the saved pages: they match. Handoff H49 added, blocks nothing. No code changed, so no checks run. Next: Steps.
 
 ## Summary
