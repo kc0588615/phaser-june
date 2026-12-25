@@ -109,7 +109,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -533,7 +533,260 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+Before a step, read the brief, its Architecture headings and its own text. Letters in brackets, like (Q) and (E), are commands listed under Verification. Every step ends with (Q) green, its box ticked, a Log line, and one commit of code and plan, pushed. An E2E run is saved with (A), which replaces the run before it.
+
+**How the order keeps the app working.** The old chapter moves into files named `old…` and stays playable and tested at `?chapter=turtles`. The new one is built beside it under its final file names, at a preview address, `?chapter=turtles-new`. S11 is the switch: it takes the real key and deletes the old files. Nothing links to the preview address, and nothing is released before S11.
+
+- [ ] **S1 · Run the E2E in parts, and move the old chapter aside.** No change a player can see.
+  - `scripts/e2e.mjs`: `E2E_PARTS`, a comma list of `game`, `old-chapter`, `requests` (S7 adds `chapter`); empty means all; an unknown name stops with an error before Chrome starts; `report.json` gets `parts`. Put the game's part, from the `// Sources (plan 2026-11-07` comment (`:465`) to just before `// Blocks in files of their own` (`:3631`), in one function; what stands above it is shared. The checks after the blocks (console errors, `/login/`, `idn`) always run. `git diff -w` on this file must show little more than the wrapper.
+  - `git mv`: `src/clueGame/chapters.ts` and `chapterRules.ts` to `oldChapters.ts` and `oldChapterRules.ts`; `src/components/chapter/ReviewScreen.tsx` to `OldReviewScreen.tsx`; `tests/clueGame/chapters.test.ts` to `oldChapters.test.ts`; `scripts/e2e/chapter.mjs` to `old-chapter.mjs`. Fix the imports in `useAnimalSession.ts`, `AnimalGame.tsx`, `openChapter.ts`, `savedReview.ts`, `QuizQuestion.tsx`, `ChapterNotice.tsx`, `pages/review.tsx`, `contentCitations.ts`, `scripts/content.ts` and both E2E blocks.
+  - The old block's results go in `report.oldChapter`, and its check names start with `old `. It and `requests.mjs` keep running unchanged until S11, as proof that the old chapter still works.
+  - Keep the baseline: `cp $S/baseline-e2e/report.json $S/baseline-report.json`. (A) then deletes `baseline-e2e/`.
+  - Check: `E2E_PARTS=nope` exits 1 at once. Then **the full (E)**: 1827/1827 as in Baseline, (K) `[]`, (L) and (R) same. Log each part's minutes.
+
+- [ ] **S2 · The new chapter's data, and a look at each photo.** Architecture: Fairness, Signatures, Chapter data and check.
+  - `src/clueGame/chapters.ts` (new): the types and the turtle chapter, key `turtles-new` until S11. Rounds, questions with their `yes`, `lands`, signatures, look-alikes, twins, `apart`, match screens, badge thresholds, the note on the Galápagos, sources. The facts and pages are in the Architecture's tables and in `$S/fair-revised.log`, `signatures-revised.log` and `maps-quotes.log`.
+  - Photos: fetch the ten in `$S/photos/list.tsv` with `curl -A 'critter-connect-check/1.0'`, open each picture, and write `photo.shows`: short plain facts, only what can be seen. Compare with the column "Photo shows it?". Delete the pictures afterwards. Floreana has `photo: null`.
+  - `says` holds the page's own words. Copy `maps-quotes.ts` to `$S/scripts/says-check.ts` and make it look up every quote in `sources` in the saved pages. Read each quote against the line it supports.
+  - `src/lib/contentCitations.ts`: `extra` takes the pages of both chapter files until S11.
+  - Check: (Q); `node $S/scripts/run.mjs $S/scripts/says-check.ts` finds every quote.
+
+- [ ] **S3 · The check that closes an unproved chapter.** Tests first. Architecture: Chapter data and check.
+  - `tests/clueGame/chapters.test.ts` (new), `src/clueGame/chapterRules.ts` (new: `proofOf`, `lineSources`, `checkChapter`), `scripts/content.ts` (one more line for the new chapter: animals, rounds, problems; exit 1 on any problem).
+  - Order: list C under Failure modes goes in as the test file's opening comment; then the tests, with functions that only throw (`run-tests.mjs` bundles all tests together, so a missing file breaks them all); see each new test fail; then the code. `proofOf` and `lineSources` start as copies of the old ones, without `groupNoes`.
+  - Check: (Q); (C) shows 0 problems for both chapters. Then **(D)**, the same check on CI's database copy `phaser_june_dev`: also 0 problems for the new chapter. If the copy differs, log which answers, add a handoff item asking for a refresh of the copy (`docs/DATABASE_ACCESS.md`, Runbook; `Blocks: nothing yet`), and go on.
+
+- [ ] **S4 · Steps, match and badge as plain functions.** Tests first. Architecture: Flow and state, Match and badge.
+  - `src/clueGame/chapterRun.ts` (new, start, `advance`, the three mysteries, does a saved run fit), `chapterMatch.ts` (the functions the design names, does a saved match fit, best badge from the keys present). Lists R and M go into `chapters.test.ts` first, then tests that fail, then the code.
+  - No storage and no React here. Check: (Q).
+
+- [ ] **S5 · Every word in one file.** Tests first. Architecture: Copy.
+  - `src/clueGame/turtles.copy.json` (working draft of all lines, about 80), `src/clueGame/chapterCopy.ts` (place, limit, slots and facts per id; `copyLines`, `copyProblems`, and the one function screens use to read a line). List W goes into `chapters.test.ts` first.
+  - Write down every line the screens will need: primers, cards, signatures, look-alikes, the Galápagos note, the `ChapterBoard` texts, home, match with its spoken messages, results, badges and no badge, photo descriptions, Floreana's "no photo", loading, "being updated", page titles, and the journal's "Met in a chapter". S7 to S10 may add or drop ids, always in both files.
+  - Signatures follow the "Trait" column and Cross pairs: Yangtze's says the world, Softshell's doesn't say all, Floreana's doesn't say that no tortoise lives there now.
+  - Check: (Q), `copyProblems` empty.
+
+- [ ] **S6 · The game takes a ready-made board.** Architecture: Board.
+  - `src/lib/tabStorage.ts` (new); `savedGame.ts` (a key per slot, on `tabStorage`; the globe's `clearSavedGame()` still clears only the continent's); `animalBoard.ts` (`questions`; list A first, in `tests/clueGame/animalBoard.test.ts`); `useAnimalSession.ts` and `AnimalGame.tsx` (optional `ChapterBoard`); `useJournal.ts` (`record` with null); `AnimalCard.tsx` (`loaded`, which draws with `usePicture` and never asks).
+  - `AnimalSheets.tsx`: with a `ChapterBoard`, no heart, trail, score or points anywhere. Today's places: `:155` (the field guide's "One try only" line: drop its bonus part), `:562`, `:601-602`, `:661-675`, `:699`, `:713-714`, `:757-773`, `:835-837`. Only cut words from these lines; any new word goes in the copy file. Stars and Sharp eye stay.
+  - The old chapter's code stays in the hook and the sheets, beside this, until S11.
+  - Check: (E) with `E2E_PARTS=game,old-chapter` (about 20 min): 0 failed, (K) `[]`, (L) and (R) same. S7 plays the new path.
+
+- [ ] **S7 · Primer, board and review on `/explore/`: a run from start to end.** Architecture: Flow and state, Primer, review, credits, What the servers see.
+  - New: `src/components/ExploreScreen.tsx`; in `src/components/chapter/`: `ChapterPlay`, `Primer`, `RoundReview`, `ChapterCard`, `useChapter.ts`, `savedChapter.ts`; `scripts/e2e/chapter.mjs`, part `chapter`. Changed: `pages/explore.tsx`, `ChapterNotice.tsx` (it gets a name and its words, so old and new chapter both use it), `scripts/e2e.mjs`.
+  - Before writing: `GUI.md`, the `graphical-ui` skill, and Next's pages on `Link` and `useRouter` under `node_modules/next/dist/docs/`. `ExploreScreen` knows only the new chapter; any other address goes to `AnimalGame` as today. Each screen's heading takes focus (`StepHeading`).
+  - Review 3's button starts the match record and goes to `/review/`, which says "no chapter by that name" for the preview key until S9.
+  - E2E, on a run named by its seed at 390×844: each primer comes before its board; round 1 lost, 2 and 3 won, by naming; a reload at a primer, mid-board, on the round-end card and at a review keeps the step; a second Play after review 3 is a new run; three different mysteries; Floreana and Pinta side by side in primer 1; each animal once in a review, and the twins on top when Floreana is the mystery (pick a seed for it); no trail words in corner, menu, out-of-moves, card and how to play, and the continent bests unchanged (for out-of-moves, change the saved board in the tab and reload).
+  - Check: (E) with `E2E_PARTS=chapter,old-chapter`: 0 failed. Look at the new screenshots.
+
+- [ ] **S8 · Credits, met turtles, and leaving in the middle.** Architecture: Primer, review, credits; Journal; Flow and state.
+  - New: `src/components/chapter/ChapterCredits.tsx` (on primer and review), `src/components/clueGame/useMet.ts`. Changed: `Primer.tsx`, `RoundReview.tsx`, `JournalSheet.tsx` (met but not found listed as "Met in a chapter"; its count stays finds only).
+  - E2E, screens: credits open on primer and review, a credit for each photo; nothing past the side at 320 and 390 px, targets of 44 px; axe, the accessibility checker, in light and dark.
+  - E2E, met: 6 met after round 1 with Pinta among them, 11 after round 2, lost round included; the journal lists them; the globe and place cards count 2 finds after two wins; another tab's met turtles are kept; mid-board to the globe, one continent round, and back to the same board; the browser's Back leaves the chapter in one go and Forward returns to the step; a second tab has a run of its own.
+  - Check: (E) with `E2E_PARTS=chapter`: 0 failed.
+
+- [ ] **S9 · The chapter's home on `/review/`.** Architecture: Primer, review, credits (Home); Flow and state.
+  - New: `ChapterHome.tsx`, `ReviewScreen.tsx` (the new chapter here, any other key to `OldReviewScreen`), `useBadges.ts`. Changed: `pages/review.tsx`, `savedChapter.ts`. A badge is told by its word, never by colour alone, and uses the theme's colours (`npm run lint` refuses others).
+  - E2E: no badge and each best badge, from the device's keys; the three reviews closed, and opening one makes its turtles met; credits open; "Play the rounds" starts a new run, "Back to round n" resumes the open one; axe and both themes. On both pages: an unknown and an empty key, a pool that fails to load, and a pool with one answer flipped, which shows "being updated".
+  - The button to the match comes in S10. Check: (E) with `E2E_PARTS=chapter,old-chapter`: 0 failed.
+
+- [ ] **S10 · The final match and the badge.** Architecture: Match and badge, Flow and state (one rule opens a match).
+  - New: `FinalMatch.tsx`, with the credits line on both screens and the result. Changed: `ReviewScreen.tsx`, `ChapterHome.tsx` (match button, last result with the misses), `savedChapter.ts`, `useBadges.ts`.
+  - E2E: the first match by Tab and Enter only, later ones by touch; at 390×844 each screen fits without scrolling, and on a smaller phone the submit button stays in view; submit works only when full; a reload mid-match, between the screens and at the result keeps it; attempts of 6, 7, 9, 8, 11 and 9 right show no badge, bronze, silver, silver, gold, gold; the order changes on a retake; a second tab's silver leaves gold; Stop saves no score; credits open; axe in light and dark; a match with no run, and one mid-run, leave the other as it was.
+  - Storage refused: with `sessionStorage` and `localStorage` both throwing, primer to badge in one visit. How to play opens by itself on each board then, so the test closes it.
+  - Check: (E) with `E2E_PARTS=chapter`: 0 failed. Log its seconds: at most 213.
+
+- [ ] **S11 · The switch: the new chapter takes `turtles`, the old one goes.** Bigger than the others, because these parts only work together; it is mostly deleting.
+  - Key `turtles` in `chapters.ts` and `chapter.mjs`. `ExploreScreen` and `ReviewScreen` show the notice for any other key, empty included.
+  - Delete `oldChapters.ts`, `oldChapterRules.ts`, `OldReviewScreen.tsx`, `QuizQuestion.tsx`, `savedReview.ts`, `useChaptersDone.ts`, `openChapter.ts`, `oldChapters.test.ts`, `old-chapter.mjs` and its part.
+  - Take the old chapter out of `useAnimalSession.ts`, `AnimalGame.tsx`, `AnimalSheets.tsx` (`ChapterEnd`), `savedGame.ts` (`hasOpenRun`; a save that names a chapter is dropped quietly), `contentCitations.ts`, `content.ts`, and the comments at `journal.ts:117` and `explorePath.ts:11`. Out of `db/content/citations.json`: ADW Testudinidae and Emydidae, San Diego Zoo turtle-and-tortoise, Indiana DNR. A file only: no profile edit, no build.
+  - `requests.mjs`: take out its review part (its last page and the last two cases). S12 writes the new one.
+  - E2E: `?place=`, `?seed=`, `?place=` with `?chapter=turtles`, `?chapter=`, and `?chapter=turtles&seed=` reloaded mid-board; an old five-round save, `cc:review`, the done list, and broken run, match, met and badge values give no console error and start afresh. Times, in the shape (T) reads: load to board with a run saved at board 1 (the baseline's measure, since a chapter now opens on a primer), load to primer, and `checkChapter` alone. Clear the chapter's board slot before each load.
+  - Check: `git grep -nE "turtles-new|[oO]ldChapter|OldReview|old-chapter|chapterSets|hasOpenRun|quizAnimals|groupNoes" -- src scripts tests` finds nothing; (C) 0 problems; `npm run build` 0. Then **the full (E)**: 0 failed, (K) `[]`, (L) and (R) same, (T) within its limits.
+
+- [ ] **S12 · No request tells what a player found.** Architecture: What the servers see.
+  - `scripts/e2e/requests.mjs`: each row of the table is a set of cases, compared with the first one, for our server and the Wikimedia stub, fonts included. The globe and journal cases stay as they are.
+  - See it fail once: take `loaded` out of the field guide for one run, watch the check go red, and put it back. If a real difference shows up, fix the app, not the check. Only a difference that tells which step is open, and nothing about a find, may be allowed, with a line in the check and one under Decisions.
+  - Check: (E) with `E2E_PARTS=requests`, 0 failed, at most about 130 s; `E2E_PARTS=chapter` too if app code changed.
+
+- [ ] **S13 · The production build, and the pull request.** Architecture: Tests (Release smoke).
+  - Copy `/srv/critter-ai/agent-state/missions/cc-chapter-turtles/live-run.mjs` to `$S/live-run.mjs`, import `cdp.mjs` from this worktree, and rewrite its steps: fresh profile at phone size; both addresses 200; primer 1 names the five and Pinta; three rounds to their reviews, one lost; the match to Gold; the badge still there after a reload; old links; the notice for an unknown key; no `chapter=` link on the globe; no request for the other page, and no prefetch, before its link is tapped; no failed request or script error. A production build has no `window.__cc`: the mystery is in the tab's `cc:chapter:board`. Texts come from `turtles.copy.json` by id, so S16 breaks nothing.
+  - Check: (B), every line `OK`. Then open the pull request as a **draft** (`gh pr create --draft --base main`), so nobody merges it with Claude's text still in it (CI runs on drafts too). The body names this plan, says the mission merges it at its end, and ends with the attribution line). From here CI plays every push: (CI). Its `e2e` job runs on the copy checked in S3.
+
+- [ ] **S14 · Play it and look at it.** `GUI.md`, WCAG 2.2 AA, the `playtest` skill.
+  - `$S/scripts/shots.mjs` (on `scripts/cdp.mjs`, against (B)'s server or a dev server on 3100): every screen at 390×844 and 1280×800, light and dark, into `$S/shots/`: three primers; a board with menu, how to play, out of moves and both round ends; three reviews, round 1 with and without Floreana as the mystery; the home with no badge and with each; both match screens empty and full; results with misses and with none; the notice; the journal. **Open and look at every picture.**
+  - Judge: cut or crowded text, does each photo fit its line, is a primer read in about 10 seconds, is the next tap obvious. For WCAG: contrast, focus always visible and not under the fixed footer, targets, nothing told by colour alone, 320 px width and 200% text, reduced motion.
+  - Play the three rounds once with real swipes (`window.__cc.validMoves()`, `drag`), not by naming: each can be won and each answer shows as in the design's table.
+  - Report in `docs/playtests/` (the skill's form). Fix what it finds here; a big one becomes a new step above S16. Check: (E) with `E2E_PARTS=chapter`, and `game` too if a file of the game changed: 0 failed.
+
+- [ ] **S15 · Docs and the privacy page.**
+  - `CONTEXT.md` (Trail no longer mentions chapters; Chapter and Chapter review rewritten; new: Primer, Signature, Final match, Badge, Met), `AGENTS.md` (the three screens, Chapters, E2E and `E2E_PARTS`), `README.md:23`, `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md#writing-a-chapter` (authored questions, `lands`, `own`, `photo.shows`, the copy file and who words it), `.claude/skills/playtest/SKILL.md` section 4, the comments in `scripts/check-live-board.mjs:2,14` and `deploy/check.sh:105`. Don't quote lines that Gemini is about to change.
+  - `src/site/pages/Privacy.tsx`: badges and the turtles met instead of "the chapters you've finished", twice, and the date.
+  - Check: (Q), (W). `git grep -niE "quiz|five rounds|chapters you" -- '*.md' src/site ':!plans' ':!docs/research' ':!docs/playtests'` shows nothing that describes the old chapter.
+
+- [ ] **S16 · Gemini writes the words.** Brief: Text copy by Gemini. Architecture: Copy (Gemini step). Only once S1 to S15 are ticked.
+  - `mkdir -p $S/copy; cp src/clueGame/turtles.copy.json $S/copy/before.json`. `$S/scripts/copy-prompt.ts` prints the whole prompt to `$S/copy/prompt-1.txt`, under 120 KB (one argument can't be longer than 128 KB): what the game is and who reads it (grades 6 to 12), then per line its id, current text, place, limit, slots and quoted sentences, `photo.shows` for a photo description, and what a line mustn't say (Signatures, Cross pairs, "2 more for Gold"). Reply wanted: one JSON object, id to text, nothing else.
+  - From the state folder, exactly:
+    ```
+    cd $S && agy -p "$(cat copy/prompt-1.txt)" --output-format json --model gemini-4-neon-high --mode plan </dev/null > copy/reply-1.json; echo "exit $?"; jq -r .status copy/reply-1.json
+    ```
+  - `$S/scripts/copy-apply.ts` takes `.response`, runs `copyProblems`, and writes the lines **as Gemini wrote them**, plus the before/after table to `$S/copy/table.md`. Then read every factual line against its quotes, and every photo description against the photo itself.
+  - A line that says more than its source, fails the check, breaks a test of meaning or is too long goes back to Gemini with its id and the reason, asking for three choices; take the first that passes. Save each round as `prompt-2.txt`, `reply-2.json` and so on. **Claude never writes or edits a line.** Another trait than the design's only if a page says it: then `signature` and `own` change in `chapters.ts`, and (Q) and (C) must pass; otherwise it goes back.
+  - Gemini unavailable (exit not 0, or status not `SUCCESS`): change nothing, leave this box open, log the reason, end with `MISSION_CONTINUE`. If the Log's last line already says so, add a handoff item instead and end with `MISSION_BLOCKED`. Never go on with Claude's text.
+  - Check: (Q), (C). Log how many lines changed, and how many rounds it took.
+
+- [ ] **S17 · Does the new text fit and still say what it should?**
+  - (E) with `E2E_PARTS=chapter`: 0 failed, above all the match at 390×844 without scrolling. Run `shots.mjs` again and look at every picture in both sizes and themes: cut words, lines that wrap badly, buttons that grow, a photo line that no longer fits its photo.
+  - Read all lines once in the order a player meets them: is each primer still about 10 seconds, do thresholds and "of 11" still say the right numbers, is a spoken message clear without the picture?
+  - What fails goes back to Gemini as in S16, with the reason, and is checked again. Then copy `$S/copy/table.md` into this plan's Summary.
+  - Check: (Q), (E) as above on the final text, (B) all `OK`. Then `gh pr ready <n>`: a draft can't be merged at the release.
+
+After S17 come the two code reviews, by the mission's own rules: Astra's, then Gemini's (Brief, Outside reviews). A fix they ask for becomes a new step here. One that touches a player's words goes through Gemini as in S16.
+
+## Failure modes
+
+Written before the code (S3 to S6). Each is a test in `tests/clueGame/chapters.test.ts`, list A in `animalBoard.test.ts`; a test breaks the committed chapter or a saved value in one way and expects it reported or refused. The committed chapter itself must give no problem. What needs a browser (storage, requests, screens) is in the E2E instead.
+
+**C. The chapter's check** (S3)
+
+1. A round has four or six animals, three or five questions, or one of them twice.
+2. Two questions of a round show the same picture on their gems.
+3. A question the grid can't show: no category, no column label, or one the game never asks.
+4. A record's answer differs from the authored one, in either direction.
+5. `yes` names an animal that isn't on the board.
+6. An animal has no record for a question, and the blank passes as a no.
+7. A map answer the turtle's own country list contradicts; an empty list; a country code the game's map doesn't know.
+8. An answer with no proof: no cited row and no named page, or a missing sign taken as a no.
+9. The four questions leave two animals alike.
+10. Floreana and Pinta share a board; or the twins are both on it, or both off it.
+11. A signature, a note or a shared look-alike sign that isn't proved, or only by a row without a citation.
+12. An animal's `own` sign is also held by another one on one of its boards or on its match screen, directly or because another sign implies it.
+13. A board animal without a look-alike; or one that is itself, or neither on the board nor its twin.
+14. The rounds with twins leave an animal out or add one; the match screens miss or repeat one.
+15. Badge thresholds that don't rise, or gold that isn't all 11.
+16. A page that isn't in `sources`, has no quote, or has no citation in the pool.
+17. A photo that isn't the one described; without credit, licence or page (the file's own address counts as no page); or there on one side only, as if Floreana's got one.
+18. An animal is gone from the pool. It must be reported, not throw: a crash would show nothing instead of "being updated".
+19. A misspelt or retired sign counts as proved, or as proved missing.
+20. A proof names a page that doesn't show it, names one twice, or names one without a citation.
+21. `chapterByKey('constructor')` or `('')` finds a chapter.
+22. A chapter page has no citation in the pool although its entry exists, or an unknown source breaks the pool.
+
+**A. The authored board** (S6)
+
+1. A question for which a suspect has no record is dealt as a no; it must throw.
+2. The questions come in another order, or an answer lands on the wrong animal once the suspects are sorted.
+3. Without `questions`, a continent's set gets another deck than before.
+
+**R. Steps and mysteries** (S4)
+
+1. A saved run of another version, chapter or shape is taken; or a step below 0, above 8 or not whole; or a seed that is no whole number.
+2. `advance` skips a step, repeats one, or goes past review 3.
+3. Two rounds have the same mystery, or one that isn't on its board, for any of many seeds; or an animal that can never come up.
+4. The same seed gives other mysteries after a reload.
+
+**M. Match and badge** (S4)
+
+1. A saved match of another version, chapter or shape is taken: an unknown animal, a trait twice, screen 2 begun before screen 1 is handed in, `handedIn` not 0 to 2, or a screen handed in with gaps.
+2. A trait placed again stays in both places; a trait pushed off a turtle is lost; taking one back does nothing.
+3. A screen that isn't full can be handed in, or one that was can still be changed.
+4. An order changes on reload, stays the same on a retake, or puts traits and photos in the same order, which gives the answers away.
+5. The score counts a screen that isn't handed in, or the misses name the wrong pair.
+6. The badge is wrong at 6, 7, 8, 9 or 11, or its thresholds sit in the code instead of the chapter.
+7. The best badge is wrong for some mix of keys: bronze earned after gold, gold alone, or an unknown value.
+
+**W. The words** (S5)
+
+1. An id is missing, unknown, or written twice in the file (JSON quietly keeps the last one).
+2. A line is empty or over its limit, also with its longest name filled in.
+3. A slot is missing, added or misspelt.
+4. A line holds markup, a line break or a link.
+5. A factual line has none of its key words, as when two signatures are swapped.
+6. A factual line has no quoted source; a photo description has no `photo.shows`, or belongs to an animal without a photo.
+
 ## Verification
+
+Run after S17, both code reviews and any fix steps, on the final commit. E2E first. No unit test is written after its code. One heavy job at a time. All commands run from the repo root with:
+
+```
+S=/srv/critter-ai/agent-state/missions/cc-turtle-badge; export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+```
+
+- **(E) E2E.** Bash timeout 2 700 000 ms. All parts take 22 to 26 min: `game` about 17, `chapter` at most 4, `requests` about 2. The final run has no `E2E_PARTS`. Seed 7 is the default, so the same command repeats the run. Needs 1 GB free (`df -h /`).
+  ```
+  E2E_PARTS=chapter npm run e2e:fresh > /tmp/ctb-e2e.log 2>&1; echo "exit $?"; tail -20 /tmp/ctb-e2e.log
+  ```
+  Good is exit 0 and "n/n checks passed". Without that line the server failed: `tail .next-e2e/server.log`.
+- **(A) Save the run.** `scripts/e2e.mjs` always writes to `e2e-artifacts/<run>/`, so copy it. Steps use `e2e-step`, the final run `e2e-final`; never more than these two folders.
+  ```
+  name=e2e-step; run=$(ls -1d e2e-artifacts/*/ | tail -1)
+  rm -rf "${S:?}/${name:?}" "${S:?}/baseline-e2e" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/ctb-e2e.log "$S/$name/run.log"
+  ls -1d e2e-artifacts/*/ | xargs -r rm -rf
+  ```
+  After the final run, also `rm -rf "$S/e2e-step" "$S/shots"`.
+- **(K) Checks the continent game lost since Baseline:** must print `[]`.
+  ```
+  node -e 'const k=n=>n.replace(/\d+/g,"N"),own=/^(old )?(chapter|review|requests)\b/;const [a,b]=process.argv.slice(1).map(f=>new Set(require(f).checks.map(c=>k(c.name)).filter(n=>!own.test(n))));console.log([...a].filter(x=>!b.has(x)))' "$S/baseline-report.json" "$S/$name/report.json"
+  ```
+- **(L) The continent board's sizes** and **(R) its rounds:** must print `same` twice. If a content build went live since Baseline, compare with a run of `origin/main` instead.
+  ```
+  node -e 'const l=r=>{const x=r.layout;return {phone:x.phone,small:x.small,sizes:x.sizes,order:x.order,rows:x.narrow.rows,board:x.narrow.board}},d=r=>r.rounds.map(x=>[x.mystery,x.suspects]);const [a,b]=process.argv.slice(1).map(f=>require(f));for(const [n,f] of [["sizes",l],["rounds",d]])console.log(n,JSON.stringify(f(a))===JSON.stringify(f(b))?"same":"DIFFER")' "$S/baseline-report.json" "$S/$name/report.json"
+  ```
+- **(T) Load times, medians of 3,** at normal speed and with the CPU slowed 4 times. Baseline: load 1226 / 3841 ms, `checkChapter` 85 / 308 ms.
+  ```
+  node -e 'const m=f=>{const c=require(f).chapter;return {load:[c.load.median,c.load.throttled.median],checkChapter:[c.checkChapter.x1.median,c.checkChapter.x4.median]}};const [a,b]=process.argv.slice(1).map(m);console.log({baseline:a,now:b})' "$S/baseline-report.json" "$S/$name/report.json"
+  ```
+  Limits: load 1600 / 4800 ms, `checkChapter` no slower than Baseline. Over it: run `E2E_PARTS=chapter` again alone; if it stays over, find the cause before going on. Both go in the Summary, with "a real phone is the owner's check".
+- **(Q)** `npm run typecheck && npm run lint && npm test -- --test-concurrency=2`: exit 0, 0 failed (1 known `todo`).
+- **(C)** `npm run content -- check`: exit 0, 0 errors, the chapter with 11 animals, 3 rounds, 0 problems. It only reads, but from the live database: never run `build`.
+- **(D) The same on CI's database copy.** Never print the settings file or an address, never call `psql` with an address, never use `set -x`. The guard stops unless it really is the copy:
+  ```
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy >/dev/null 2>&1 || exit 1; set +a
+    [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()' 2>/dev/null)" = critter_dev/phaser_june_dev ] || { echo 'not the copy: stopped'; exit 1; }
+    npm run content -- check 2>&1 | sed -E 's#[a-z]+://[^[:space:]]+#(address hidden)#g' | grep -E '^Chapter|^  ERROR|errors,' )
+  ```
+- **(B) Production build, played.** Port 3100.
+  ```
+  ss -ltn | grep -q ':3100 ' && echo 'port 3100 busy'
+  npm run build > /tmp/ctb-build.log 2>&1; echo "build exit $?"
+  (setsid npx next start -p 3100 > /tmp/ctb-serve.log 2>&1 &)
+  timeout 60 bash -c 'until curl -sfo /dev/null http://localhost:3100/api/places/; do sleep 1; done'
+  node "$S/live-run.mjs" http://localhost:3100; echo "exit $?"
+  fuser -sk 3100/tcp
+  ```
+  Build exit 0, every `live-run` line `OK`, exit 0.
+- **(W) The website,** because its privacy page changed: `npm run site:build`; `npm run site:serve` in the background (port 3101); `npm run e2e:site` exit 0; `fuser -sk 3101/tcp`; delete its `*-site` folder from `e2e-artifacts/`.
+- **(CI) The pull request's jobs:** `gh pr checks <n> --watch` ("no checks reported": wait 30 s, try again, up to 5 times). `check` must pass; `e2e` is advice, as the mission's rules say, but a failed chapter check there is ours.
+
+**Order of the final run:** (E) in full, (A) with `name=e2e-final`, (K), (L), (R), (T); then (Q), (C), (D), (B), (W); push, (CI).
+
+**It must show:**
+
+| Definition of done | Shown by |
+|---|---|
+| Typecheck, lint, tests, build, E2E; artifact in the state folder | (Q), (B), (E) 0 failed; `$S/e2e-final/` with `report.json` (all parts listed), screenshots and `run.log` |
+| Primer first, reload keeps the step, won and lost reach the review, match by keyboard and at 390×844, each badge and none, better and worse retakes, old links, old saves | `chapter:` checks (S7 to S11); (R) for `?place=` and `?seed=` |
+| No leak of what a player found | `requests:` checks (S12); `live-run` for prefetch |
+| Every line sourced and Gemini's own | (C); `$S/copy/`; the table in the Summary |
+
+**The Summary has:** results and artifact path; both load medians; what differs from the brief (Decisions the owner may revisit, with H49; the signatures changed and why); both code review verdicts and what was left as advice; the before/after table.
+
+**Release smoke,** after `deploy critter-connect`, for `## Release`:
+
+```
+P=https://play.critterconnect.org
+curl -s $P/version.txt
+for u in "/explore/?chapter=turtles" "/review/?chapter=turtles" "/explore/?place=continent:africa" "/explore/?seed=7"; do curl -s -o /dev/null -w "%{http_code} $u\n" "$P$u"; done
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://critterconnect.org/review/?chapter=turtles"
+curl -s https://critterconnect.org/privacy/ | grep -oE 'badges[^<]*|December [0-9]+, 2026' | head
+node scripts/check-live-board.mjs "$P/explore/?place=continent:africa"
+node "$S/live-run.mjs" $P
+```
+
+- `version.txt` is the merge commit; four times 200; then `308` to play.; the privacy page's new words and date; both scripts all `OK`. The 200s prove little by themselves, since both pages are empty shells: `live-run` is the proof, from primer to Gold.
+- `deploy/check.sh`, which the deploy runs, printed no `BAD`. A browser that already had the old data may read "being updated" for up to 11 minutes after the deploy; `live-run` starts fresh, so there it is a failure.
+- A failure: the revert path in the mission's rules.
+- **Only once all of it passes,** add the owner's item to `/srv/critter-ai/handoff/critter-connect.md`, under Open, in `~/AGENTS.md`'s form. It goes to his phone at once, so not earlier. Its number is the highest `### H` in the whole file, Closed included, plus one (`grep -oE '^### H[0-9]+' … | sort -V | tail -1`; H49 on 2026-12-25). Title: `Play the new turtle chapter on your phone`. `Blocks: nothing yet`. Steps: open `https://play.critterconnect.org/explore/?chapter=turtles`; play the three rounds, losing one on purpose; do the final match, hand it in, try again once; open `https://play.critterconnect.org/review/?chapter=turtles` later and see the badge still there. Your reply, a line each: `Phone, and seconds until the first screen:`, `Could you read a primer in about 10 seconds:`, `Did the review help in the match:`, `Is the match easy to use on the phone:`, `Do Gemini's words sound right:`.
 
 ## Code review (Astra)
 
@@ -555,5 +808,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 20:36 UTC, Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX for the Revision. Three repeat Fable's (map proof, met counted as found, no restart). New: run kept in memory when `sessionStorage` fails; two tabs can lose a gold; the board needs its own slot (Fable's SHOULD 3). Lead confirmed the slot (`GlobeScreen.tsx:27` clears it) and the country filter (`content.ts:79`) in code; the two-tab race not tested. Astra couldn't reach GitHub, but this session's fetch did: `origin/main` has nothing new. No code changed, so no checks run. Next: Gemini review.
 - 2026-12-25 20:43 UTC, Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision, both new: `ChapterBoard` must also cover `?seed=` saving, `?place=`, the menu, the out-of-moves line and the continent records; and `/explore/`'s own redirect to `/review/` plus board-only loads show the server which step a player is at, so the leak rule and its E2E need an exact per-page contract. Lead read the main cited lines in code (seed/save, hearts line, menu stats and replay link, records write, gem SVGs, 120 px pins) and they are as described; the SHOULD-CONSIDER lines not checked. No code changed, so no checks run. Next: Revision, with all three reviews (11 MUST-FIX, some repeated).
 - 2026-12-25 21:12 UTC, Revision: all 11 MUST-FIX resolved, every other review item decided (one half rejected, `router.asPath`). Boards 1 and 3 now swap one turtle each; a run stays on `/explore/`; badge, met list and board have their own storage. Lead re-ran the three proof scripts (same output as their logs, 15 of 15 mysteries leave one animal, 62 of 62 quotes found) and read all 11 Red List country lists in the saved pages: they match. Handoff H49 added, blocks nothing. No code changed, so no checks run. Next: Steps.
+- 2026-12-25 21:25 UTC, Steps: 17 steps, 42 failure cases, Verification and release smoke written. The new chapter is built beside the old one at a preview address; S11 switches. Lead ran (D)'s guard and check on `phaser_june_dev` with today's chapter (it is the copy, 0 problems) and checked the cited code lines and `agy`'s reply shape; the other commands not run. Lead's change: the PR stays a draft until Gemini's text is in. No code changed, so no checks run. Next: S1.
 
 ## Summary
