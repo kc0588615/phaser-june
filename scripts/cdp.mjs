@@ -86,9 +86,9 @@ export async function startBrowser() {
   return { browser, close };
 }
 
-/** A new tab: `page(method, params)` sends to it; `evaluate(fn, ...args)` runs `fn` in it and returns its JSON value; `waitFor` polls `evaluate`. */
-export async function openPage(browser) {
-  const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
+/** A new tab (in `browserContextId`, a context made with Target.createBrowserContext, when given): `page(method, params)` sends to it; `evaluate(fn, ...args)` runs `fn` in it and returns its JSON value; `waitFor` polls `evaluate`. */
+export async function openPage(browser, browserContextId) {
+  const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
   const page = (method, params) => browser.send(method, params, sessionId);
   const evaluate = async (fn, ...args) => {

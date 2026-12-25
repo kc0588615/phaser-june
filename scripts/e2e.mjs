@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
+import { checkRequests } from './e2e/requests.mjs';
 
 const BASE = (process.env.E2E_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 const SEED = Number(process.env.E2E_SEED ?? 7);
@@ -419,12 +420,12 @@ async function main() {
       await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
       await waitFor((w, h) => innerWidth === w && innerHeight === h && new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), `a ${width}x${height} viewport`, 10_000, width, height);
     };
-    const screenshot = async name => {
+    const screenshot = async (name, tab = { page, evaluate }) => {
       // The dev build's Next badge isn't the game: hide it for the shot (the site uses these, plan 051 §9).
       // Next re-adds a removed <nextjs-portal>, so a style hides it, and goes after the shot.
-      await evaluate(() => document.head.insertAdjacentHTML('beforeend', '<style id="e2e-no-badge">nextjs-portal { display: none !important; }</style>'));
-      const { data } = await page('Page.captureScreenshot', { format: 'png' });
-      await evaluate(() => document.getElementById('e2e-no-badge')?.remove());
+      await tab.evaluate(() => document.head.insertAdjacentHTML('beforeend', '<style id="e2e-no-badge">nextjs-portal { display: none !important; }</style>'));
+      const { data } = await tab.page('Page.captureScreenshot', { format: 'png' });
+      await tab.evaluate(() => document.getElementById('e2e-no-badge')?.remove());
       writeFileSync(path.join(outDir, name), Buffer.from(data, 'base64'));
       report.screenshots.push(name);
     };
@@ -3620,6 +3621,9 @@ async function main() {
         await setViewport(390, 844);
       }
     }
+
+    // Blocks in files of their own, each in browser contexts of its own.
+    await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));
     check('no failed requests', report.failedRequests.length === 0, report.failedRequests.slice(0, 3).join(' | '));
