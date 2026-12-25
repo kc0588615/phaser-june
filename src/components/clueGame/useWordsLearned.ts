@@ -1,7 +1,7 @@
 // Glossary words the player has opened, shared by every GlossaryText and the
 // journal. A small store over localStorage; storage can be unavailable.
 import { useSyncExternalStore } from 'react';
-import { WORDS_STORAGE_KEY, parseWords } from '@/clueGame/journal';
+import { WORDS_STORAGE_KEY, parseStringList } from '@/clueGame/journal';
 
 const NONE: string[] = [];
 let words: string[] | null = null;
@@ -10,7 +10,7 @@ const listeners = new Set<() => void>();
 function read(): string[] {
   if (words) return words;
   try {
-    words = parseWords(window.localStorage.getItem(WORDS_STORAGE_KEY));
+    words = parseStringList(window.localStorage.getItem(WORDS_STORAGE_KEY));
   } catch {
     words = [];
   }

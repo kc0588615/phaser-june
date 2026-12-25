@@ -3,23 +3,7 @@ import {
   JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, parseJournal, parseRecords, saveRecords, saveSolve,
   type Journal, type Records,
 } from '@/clueGame/journal';
-
-/** What storage holds under `key` now, or null when it can't be read (the tab's copy then stands alone). */
-function stored(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Not persisted this time; the in-memory state still updates.
-  }
-}
+import { readDevice, writeDevice } from '@/lib/deviceStorage';
 
 /**
  * The Field Journal and personal bests in localStorage. Storage can be
@@ -37,8 +21,8 @@ export function useJournal() {
   const showRecords = useCallback((next: Records) => { recordsRef.current = next; setRecords(next); }, []);
 
   useEffect(() => {
-    showJournal(parseJournal(stored(JOURNAL_STORAGE_KEY)));
-    showRecords(parseRecords(stored(RECORDS_STORAGE_KEY)));
+    showJournal(parseJournal(readDevice(JOURNAL_STORAGE_KEY)));
+    showRecords(parseRecords(readDevice(RECORDS_STORAGE_KEY)));
   }, [showJournal, showRecords]);
 
   const record = useCallback((
@@ -47,11 +31,11 @@ export function useJournal() {
     session: { score: number; streak: number },
     sharp = false,
   ) => {
-    const nextJournal = saveSolve(parseJournal(stored(JOURNAL_STORAGE_KEY)), journalRef.current, species, moves, new Date().toISOString(), sharp);
-    save(JOURNAL_STORAGE_KEY, nextJournal);
+    const nextJournal = saveSolve(parseJournal(readDevice(JOURNAL_STORAGE_KEY)), journalRef.current, species, moves, new Date().toISOString(), sharp);
+    writeDevice(JOURNAL_STORAGE_KEY, nextJournal);
     showJournal(nextJournal);
-    const nextRecords = saveRecords(parseRecords(stored(RECORDS_STORAGE_KEY)), recordsRef.current, session);
-    save(RECORDS_STORAGE_KEY, nextRecords);
+    const nextRecords = saveRecords(parseRecords(readDevice(RECORDS_STORAGE_KEY)), recordsRef.current, session);
+    writeDevice(RECORDS_STORAGE_KEY, nextRecords);
     showRecords(nextRecords);
   }, [showJournal, showRecords]);
 

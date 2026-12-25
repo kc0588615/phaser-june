@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NO_RECORDS, mergeJournals, parseJournal, parseRecords, parseWords, recordSolve, saveRecords, saveSolve,
+  NO_RECORDS, mergeJournals, parseJournal, parseRecords, parseStringList, recordSolve, saveRecords, saveSolve,
   type Journal, type JournalEntry,
 } from '@/clueGame/journal';
 
@@ -164,10 +164,10 @@ test('saveRecords: a higher best stored by another tab is kept against a lower t
   assert.deepEqual(saveRecords(NO_RECORDS, { bestScore: 10, bestStreak: 4 }, { score: 50, streak: 1 }), { bestScore: 50, bestStreak: 4 });
 });
 
-test('bad or missing words storage is an empty list', () => {
-  assert.deepEqual(parseWords(null), []);
-  assert.deepEqual(parseWords('{oops'), []);
-  assert.deepEqual(parseWords('{"a":1}'), []);
+test('a bad or missing stored list is an empty list', () => {
+  assert.deepEqual(parseStringList(null), []);
+  assert.deepEqual(parseStringList('{oops'), []);
+  assert.deepEqual(parseStringList('{"a":1}'), []);
 });
 
 test('stored records round-trip; junk becomes zero', () => {

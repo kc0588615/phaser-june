@@ -19,21 +19,29 @@
 //  F15 miss an animal, or have it in fewer than 3.
 //  F16 don't ask the lesson, or ask two map questions.
 //  F17 count only the first tag of a two-tag lesson; or a chapter that can't reach the goal gives a short list, not null.
-// The rest (F18-F20, the saved review, come with its code):
+// The saved review (savedReview.ts); what doesn't fit starts at *Read*:
+//  F18 a review of another chapter, version or shape is taken.
+//  F19 a step out of range, or not a whole number, is taken.
+//  F20 picks that don't match the step are taken: one missing, one too many, an option of another question, an unknown
+//      reason, a reason where none is asked, an earlier question without its reason.
+// The rest:
 //  F21 chapterByKey('constructor') or ('') finds a chapter.
 //  F22 the round's line has the wrong count or word when new, again or lost, or counts animals outside the chapter.
 //  F23 a misspelt or retired sign "proved" missing, because signProblems complains about it for another reason.
 //  F24 a proof credits a page that doesn't show it: a row without the tag, a page listed twice, or one with no citation.
 //  F25 a chapter's page has no citation in the pool though its entry exists, or an unknown source key breaks the pool.
+//  F26 a reload shows an attempt's options or reasons in another order, loses one, or the right one has a fixed place.
+//  F27 a question's Sources leave out a page behind its premise, answer or reasons, or list one without a citation.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMAL_RULES, dealClues } from '@/clueGame/animalBoard';
 import { CHAPTERS, chapterByKey, type Chapter, type Line, type QuizQuestion } from '@/clueGame/chapters';
-import { chapterSets, chartCell, checkChapter, foundIn, lineSources, proofOf, roundLine } from '@/clueGame/chapterRules';
+import { chapterSets, chartCell, checkChapter, foundIn, lineSources, proofOf, questionOrder, questionSources, roundLine } from '@/clueGame/chapterRules';
 import { recordSolve, type Journal } from '@/clueGame/journal';
 import { poolFromRows, type CluePool, type ContentRows } from '@/clueGame/pool';
 import { makeBook } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
+import { fitReview, type Review } from '@/components/chapter/savedReview';
 import { citedPages, contentPool, sources } from './contentPool';
 
 const turtles = CHAPTERS.find(chapter => chapter.key === 'turtles')!;
@@ -241,4 +249,71 @@ test("F25: the pool cites a chapter's pages; one it can't cite is left out", () 
   const { citations } = poolFromRows(rows, { registry: sources, pages: citedPages, extra });
   assert.deepEqual(Object.keys(citations), [ADW_TORTOISES]);
   assert.match(citations[ADW_TORTOISES].text, /^Pecor, K\. 2003\. "Testudinidae" \(On-line\), Animal Diversity Web\. Accessed 25 Dec 2026\.$/);
+});
+
+// ---- The saved review ----
+
+const TORTOISE = turtles.quiz[0].reasons!.right.tag;
+const PICKS: Review['picks'] = [{ option: PIG_NOSED, reason: TORTOISE }, { option: HILL }, { option: BIG_HEADED }];
+const saved = (step: number, picks: Review['picks'] = PICKS.slice(0, step), change: object = {}) => ({ v: 1, chapter: 'turtles', seed: 7, step, picks, ...change });
+const refused = (review: unknown, why: string) => assert.equal(fitReview(review, turtles), null, why);
+
+test('a saved review that fits comes back as it was', () => {
+  for (const review of [
+    saved(0), saved(1, []), saved(1, [{ option: SPURRED }]), saved(1), saved(2, PICKS.slice(0, 1)), saved(2),
+    saved(3, PICKS.slice(0, 2)), saved(3), saved(4),
+  ]) assert.deepEqual(fitReview(review, turtles), review, `step ${review.step}, ${review.picks.length} picks`);
+});
+
+test('F18: a review of another chapter, version or shape', () => {
+  for (const [why, review] of Object.entries({
+    nothing: null, 'a text': 'turtles', 'a list': [], 'an empty object': {},
+    'another chapter': saved(1, [], { chapter: 'frogs' }), 'another version': saved(1, [], { v: 2 }),
+    'no seed': saved(1, [], { seed: undefined }), 'a text for a seed': saved(1, [], { seed: '7' }), 'no picks': saved(1, [], { picks: undefined }),
+    'a pick that is null': saved(1, [], { picks: [null] }), 'a pick that is a name': saved(1, [], { picks: [SPURRED] }),
+  })) refused(review, why);
+});
+
+test('F19: a step that is out of range or not a whole number', () => {
+  for (const step of [-1, 5, 1.5, '1', null, undefined, NaN]) {
+    refused(saved(1, [], { step }), `step ${step}, no picks`);
+    refused(saved(1, PICKS, { step }), `step ${step}, all picks`);
+  }
+});
+
+test("F20: picks that don't match the step", () => {
+  refused(saved(0, PICKS.slice(0, 1)), 'a pick at Read');
+  refused(saved(2, []), 'an earlier question unanswered');
+  refused(saved(4, PICKS.slice(0, 2)), 'the end with a question unanswered');
+  refused(saved(1, PICKS.slice(0, 2)), 'a later question answered');
+  refused(saved(4, [...PICKS, PICKS[2]]), 'more picks than questions');
+  refused(saved(1, [{ option: HILL }]), "another question's option");
+  refused(saved(1, [{ option: SPURRED, reason: 'webbed_feet' }]), 'an unknown reason');
+  refused(saved(2, [{ option: PIG_NOSED }]), 'an earlier question without its reason');
+  refused(saved(2, [PICKS[0], { option: HILL, reason: TORTOISE }]), 'a reason where none is asked');
+});
+
+test('F26: an attempt keeps its orders, and the right one has no fixed place', () => {
+  turtles.quiz.forEach((question, i) => {
+    const seeds = Array.from({ length: 60 }, (_, seed) => seed);
+    const orders = seeds.map(seed => questionOrder(question, seed, i));
+    assert.deepEqual(seeds.map(seed => questionOrder(question, seed, i)), orders);
+    const options = [question.right, ...question.wrong];
+    for (const order of orders) assert.deepEqual([...order.options].sort(), [...options].sort());
+    assert.equal(new Set(orders.map(order => order.options.indexOf(question.right))).size, options.length, `question ${i + 1}: the right option takes every place`);
+    const reasons = question.reasons ? [question.reasons.right, ...question.reasons.wrong] : [];
+    for (const order of orders) assert.deepEqual(order.reasons.map(reason => reason.text).sort(), reasons.map(reason => reason.text).sort());
+    if (question.reasons) assert.equal(new Set(orders.map(order => order.reasons.findIndex(reason => reason.tag === question.reasons!.right.tag))).size, reasons.length, `question ${i + 1}: the right reason takes every place`);
+  });
+});
+
+test('F27: a question lists the pages behind all it says, each cited', () => {
+  for (const question of turtles.quiz) {
+    const urls = questionSources(turtles, contentPool, question).map(source => source.url!);
+    assert.ok(urls.every(url => contentPool.citations[url]) && new Set(urls).size === urls.length, urls.join(' '));
+    for (const url of question.why.pages) assert.ok(urls.includes(url), url);
+    for (const option of [question.right, ...question.wrong]) for (const tag of [question.answer.tag, ...question.premise, ...(question.reasons?.wrong.map(reason => reason.tag) ?? [])]) {
+      for (const { url } of proofOf(turtles, contentPool, option, tag)!.sources) assert.ok(urls.includes(url!), `${option} ${tag} ${url}`);
+    }
+  }
 });

@@ -1,6 +1,7 @@
 // A chapter as a run (plan 2026-12-25-cc-chapter-turtles): /explore/?chapter=turtles deals the chapter's animals only and
 // always asks its lesson, its round and a continent's are never taken for each other, and a chapter that can't open says so.
-// Its review, /review/?chapter=turtles: the *Read* page as a phone, a keyboard and axe see it, and the way back to a run.
+// Its review, /review/?chapter=turtles: the *Read* page as a phone, a keyboard and axe see it, and the way back to a run;
+// then the quiz, once by touch with wrong answers and once by keyboard with right ones, and what it keeps.
 // Each part has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
@@ -23,6 +24,25 @@ const CHART = {
   ],
 };
 const READ_SOURCES = 32;
+/** The quiz, as the plan has it (Target 7), options and reasons with the right one first. `alts`: Q1's, which must not name an animal. */
+const QUIZ = [
+  {
+    ask: 'Which of these is a tortoise, and how can you tell?',
+    options: ['African Spurred Tortoise', 'Pig-nosed Turtle', 'Spiny Softshell Turtle'],
+    alts: [
+      'On grass, seen from the side: a high, sandy brown shell and thick, scaly legs.',
+      'Swimming: a smooth, dark shell, a pale underside, and wide, flat paddles for legs.',
+      'Seen from above: a smooth, olive shell with dark spots, a long neck, and small, striped feet.',
+    ],
+    reasons: ['Its back legs are thick, like an elephant\'s.', 'It has a shell.', 'It lays its eggs on land.'],
+    why: 'A shell and eggs on land are true of all three. Thick back legs suit life on land. The other two have webbed feet, for swimming.',
+  },
+  { ask: 'Which of these also lives in fresh water?', options: ['Spiny Hill Turtle', 'Radiated Tortoise', 'African Spurred Tortoise'], why: 'The other two are tortoises, and all tortoises live on land.' },
+  { ask: 'All three have flat shells. Which one lives only on land?', options: ['Pancake Tortoise', 'Big-headed Turtle', 'Spiny Softshell Turtle'], why: 'It\'s a tortoise, and all tortoises live on land.' },
+];
+const DONE_KEY = 'critter-connect:chapters-done:v1';
+const REVIEW_KEY = 'cc:review';
+const MIN_PHOTO_PX = 200;
 const PHONES = [[390, 844], [375, 548]];
 const MIN_TARGET_PX = 44;
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -40,7 +60,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   const handlers = new Map();
   browser.on(({ sessionId, method, params }) => handlers.get(sessionId)?.(method, params));
 
-  /** Runs `run(tab)` on a new tab in a context of its own. `watched`: its console errors count. */
+  /** Runs `run(tab, browserContextId)` on a new tab in a context of its own. `watched`: its console errors count. */
   const inContext = async (run, { watched = true } = {}) => {
     const { browserContextId } = await browser.send('Target.createBrowserContext');
     let tab;
@@ -48,7 +68,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       tab = await openPage(browser, browserContextId);
       if (watched) watch(tab.sessionId);
       await setUpPage(tab.page);
-      return await run(tab);
+      return await run(tab, browserContextId);
     } finally {
       handlers.delete(tab?.sessionId);
       await browser.send('Target.disposeBrowserContext', { browserContextId });
@@ -97,10 +117,13 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     return alert && { text: alert.textContent.trim(), link: document.querySelector('main a')?.getAttribute('href') ?? null, board: Boolean(document.querySelector('canvas')) };
   }, 'an alert', 20_000).catch(() => null);
 
-  /** Runs `run(theme)` in light and in dark. */
+  /** Runs `run(theme)` in light and in dark, each once its colors have settled. */
   const inBothThemes = async ({ evaluate }, run) => {
     for (const theme of ['light', 'dark']) {
-      await evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+      await evaluate(async theme => {
+        document.documentElement.dataset.theme = theme;
+        await Promise.allSettled(document.getAnimations().filter(motion => motion instanceof CSSTransition).map(motion => motion.finished));
+      }, theme);
       await run(theme);
     }
   };
@@ -381,7 +404,227 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     await runLinks();
     lap('review');
 
-    // 6. Times, recorded only: page load to board, and `checkChapter` by itself, which the load time hides.
+    // 6. The quiz.
+    const sorted = list => [...list].sort();
+    const sameSet = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+    /** All a step shows: `spoken` is its text and every alt and label; `marks` by option or reason; a photo's `width` is the picture's, not its box's. */
+    const stepOn = ({ evaluate }) => evaluate(min => {
+      const main = document.querySelector('main');
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const box = el => el.getBoundingClientRect();
+      const shown = el => { const { top, bottom } = box(el); return top >= 0 && bottom <= innerHeight; };
+      const markOf = el => { const mark = el.querySelector('[data-mark]'); return mark && words(mark); };
+      const choice = el => ({ text: words(el), mark: markOf(el), off: el.getAttribute('aria-disabled') === 'true' });
+      const results = [...main.querySelectorAll('[data-result]')];
+      const group = main.querySelector('[data-options]');
+      return {
+        step: Number(main.querySelector('[data-step]').dataset.step), title: document.title, heading: words(main.querySelector('h1')),
+        focus: document.activeElement === main.querySelector('h1') ? 'heading' : results.includes(document.activeElement) ? `result ${results.indexOf(document.activeElement) + 1}` : document.activeElement.tagName,
+        scrolled: Math.round(main.scrollTop), groupName: group && words(document.getElementById(group.getAttribute('aria-labelledby'))),
+        spoken: [document.title, main.innerText, ...[...main.querySelectorAll('[alt], [aria-label]')].flatMap(el => [el.getAttribute('alt'), el.getAttribute('aria-label')])].filter(Boolean).join(' | '),
+        options: [...main.querySelectorAll('[data-option]')].map(el => {
+          const img = el.querySelector('img');
+          return { ...choice(el), key: el.dataset.option, alt: img?.alt ?? null, blob: Boolean(img?.src.startsWith('blob:') && img.naturalWidth), width: img?.naturalWidth ? Math.round(Math.min(box(img).width, box(img).height * img.naturalWidth / img.naturalHeight)) : 0 };
+        }),
+        credits: [...main.querySelectorAll('[data-options] a')].map(link => ({ text: words(link), inButton: Boolean(link.closest('button')) })),
+        reasons: [...main.querySelectorAll('[data-reason]')].map(el => ({ ...choice(el), key: el.dataset.reason })),
+        results: results.map(el => ({ text: words(el), shown: shown(el) })),
+        why: words(main.querySelector('[data-why]')) || null, next: words(main.querySelector('[data-next]')) || null, score: words(main.querySelector('[data-score]')) || null,
+        progress: words(main.querySelector('[data-progress]')) || null,
+        sources: [...main.querySelectorAll('[data-source-entry]')].map(entry => ({ text: entry.textContent, links: [...entry.querySelectorAll('a')].map(link => link.getAttribute('href')) })),
+        sideways: main.scrollWidth > main.clientWidth || [...main.querySelectorAll('*')].some(el => el.checkVisibility() && box(el).right > innerWidth + 0.5),
+        small: [...main.querySelectorAll('button, summary, a.btn')].filter(el => el.checkVisibility() && (box(el).height < min || box(el).width < min)).map(el => words(el)),
+      };
+    }, MIN_TARGET_PX);
+    const waitForStep = async (tab, step) => {
+      await tab.waitFor(step => document.querySelector(`main [data-step="${step}"]`) && !document.querySelector('main [role="status"]'), `step ${step}`, 30_000, step);
+      return stepOn(tab);
+    };
+    const photosIn = tab => tab.waitFor(() => { const all = [...document.querySelectorAll('[data-option] img')]; return all.length === 3 && all.every(img => img.complete && img.naturalWidth); }, 'the photos', 20_000).catch(() => null);
+    const savedReview = ({ evaluate }) => evaluate(key => JSON.parse(sessionStorage.getItem(key)), REVIEW_KEY);
+    const storedDone = ({ evaluate }) => evaluate(key => JSON.parse(localStorage.getItem(key)), DONE_KEY);
+    const keysOf = list => list.map(item => item.key).join();
+    /** A choice's selector by its words, once they show; Q1's options by their photo. */
+    const optionSelector = (seen, q, i) => `[data-option="${seen.options.find(option => (QUIZ[q].alts && !option.off ? option.alt === QUIZ[q].alts[i] : option.text.startsWith(QUIZ[q].options[i])))?.key}"]`;
+    const reasonSelector = (seen, i) => `[data-reason="${seen.reasons.find(reason => reason.text === QUIZ[0].reasons[i])?.key}"]`;
+    /** What a question must show once it's answered: `picked` counts from 0, the right one. */
+    const checkMarks = (label, choices, texts, picked) => check(`${label}: words and signs mark the right one and the player's`, choices.length === texts.length && choices.every(choice => choice.off && choice.mark === (choice.text.startsWith(texts[0]) ? '✓ Right answer' : choice.text.startsWith(texts[picked]) ? '✗ Your answer' : null)), JSON.stringify(choices.map(({ text, off }) => ({ text, off }))));
+    const checkWhy = (label, seen, q) => {
+      const uncitedHere = seen.sources.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
+      check(`${label}: explains, and lists its 4 to 10 pages with their citations`, seen.why === QUIZ[q].why && seen.sources.length >= 4 && seen.sources.length <= 10 && uncitedHere.length === 0, JSON.stringify({ why: seen.why, sources: seen.sources.length, uncited: uncitedHere.slice(0, 2) }));
+    };
+    const checkFits = (label, seen) => check(`${label}: nothing past the side, every control at least ${MIN_TARGET_PX} px`, !seen.sideways && seen.small.length === 0, JSON.stringify({ sideways: seen.sideways, small: seen.small }));
+
+    /** One question, answered through `press(tab, selector)` with the given option and reason (0 is right). Q1 stops before its reason: `reason(seen)` goes on. */
+    const takeQuestion = async (tab, press, label, q, [option, reason]) => {
+      const { evaluate, waitFor } = tab;
+      const { ask, options, reasons } = QUIZ[q];
+      const fresh = await waitForStep(tab, q + 1);
+      check(`${label}: starts at its top, with focus on its heading, and the group is named by the question`, fresh.scrolled === 0 && fresh.focus === 'heading' && fresh.heading === `${chapter.name} · Question ${q + 1} of ${QUIZ.length} ${ask}` && fresh.groupName === ask, JSON.stringify({ scrolled: fresh.scrolled, focus: fresh.focus, heading: fresh.heading, group: fresh.groupName }));
+      check(`${label}: three options, each with its credit outside the button, and no answer yet`, fresh.options.length === 3 && fresh.credits.length === 3 && fresh.credits.every(credit => credit.text.startsWith('Photo: ') && !credit.inButton) && fresh.options.every(choice => !choice.mark && !choice.off) && !fresh.why && !fresh.next && fresh.sources.length === 0, JSON.stringify({ options: fresh.options, credits: fresh.credits }));
+      await photosIn(tab);
+      const seen = await stepOn(tab);
+      await press(tab, optionSelector(seen, q, option));
+      await waitFor(() => Boolean(document.querySelector('[data-result]')), `${label}'s result`, 5000);
+      const answered = await stepOn(tab);
+      const said = option === 0 ? `Right: that's the ${options[0]}.` : `That's the ${options[option]}. The right answer is the ${options[0]}.`;
+      check(`${label}: the result takes focus, in view, and says the answer`, answered.results[0].text === said && answered.focus === 'result 1' && answered.results[0].shown, JSON.stringify({ results: answered.results, focus: answered.focus }));
+      check(`${label}: every option keeps its place and shows its name`, keysOf(answered.options) === keysOf(seen.options) && options.every(name => answered.options.some(choice => choice.text.startsWith(name))), JSON.stringify(answered.options.map(choice => choice.text)));
+      checkMarks(label, answered.options, options, option);
+      if (!reasons) { checkWhy(label, answered, q); checkFits(label, answered); return { seen, answered }; }
+      check(`${label}: asks how you can tell before it explains`, sameSet(answered.reasons.map(choice => choice.text), reasons) && !answered.why && !answered.next, JSON.stringify(answered.reasons));
+      // No undo: the same button again, and another one.
+      await evaluate(() => document.querySelectorAll('[data-option]').forEach(button => button.click()));
+      const again = await stepOn(tab);
+      check(`${label}: a second answer changes nothing`, JSON.stringify(again.options) === JSON.stringify(answered.options), JSON.stringify(again.options.map(choice => choice.mark)));
+      return { seen, answered, reason: async from => {
+        await press(tab, reasonSelector(from, reason));
+        await waitFor(() => document.querySelectorAll('[data-result]').length === 2, `${label}'s second result`, 5000);
+        const told = await stepOn(tab);
+        check(`${label}: the reason's result takes focus, in view`, told.results[1].text === (reason === 0 ? 'Right.' : 'True, but of every animal here.') && told.focus === 'result 2' && told.results[1].shown, JSON.stringify({ results: told.results, focus: told.focus }));
+        checkMarks(`${label}: reasons`, told.reasons, reasons, reason);
+        checkWhy(label, told, q);
+        checkFits(label, told);
+        return told;
+      } };
+    };
+
+    const phoneTab = ({ page }, [width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+    const shotsAndAxe = (tab, name, label) => inBothThemes(tab, async theme => {
+      await screenshot(`16-quiz-${name}-${theme}.png`, tab);
+      await checkAxe(tab, `${label}, ${theme}`);
+    });
+
+    /** One finger, wrong answers, and a reload wherever a player may leave. */
+    const quizByTouch = () => inContext(async tab => {
+      const { evaluate, page } = tab;
+      const label = 'review: quiz by touch';
+      const tap = async ({ page, evaluate }, selector) => {
+        const point = await evaluate(selector => {
+          const target = document.querySelector(selector);
+          target.scrollIntoView({ block: 'center' });
+          const { left, top, width, height } = target.getBoundingClientRect();
+          return { x: left + width / 2, y: top + height / 2 };
+        }, selector);
+        await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] });
+        await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await phoneTab(tab, PHONES[0]);
+      await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await open(tab, REVIEW_PATH);
+      const read = await waitForStep(tab, 0);
+      const { seed: firstSeed } = await savedReview(tab);
+      check(`${label}: *Read* says nothing of "Done" yet`, read.progress === `0 of ${chapter.animals.length} found`, read.progress);
+      await reload(tab);
+      await waitForStep(tab, 0);
+      check(`${label}: a reload at *Read* keeps the attempt`, (await savedReview(tab)).seed === firstSeed);
+
+      await tap(tab, '[data-start]');
+      await waitForStep(tab, 1);
+      await photosIn(tab);
+      const first = await stepOn(tab);
+      const names = species.filter(animal => members.has(animal.id)).flatMap(animal => [animal.commonName, animal.scientificName]);
+      check(`${label}: question 1 names no animal before the answer, in text, title or description`, names.every(name => !first.spoken.includes(name)), names.filter(name => first.spoken.includes(name)).join());
+      check(`${label}: question 1's photos are loaded, at least ${MIN_PHOTO_PX} px wide, each described`, first.options.every(option => option.blob && option.width >= MIN_PHOTO_PX) && sameSet(first.options.map(option => option.alt), QUIZ[0].alts), JSON.stringify(first.options));
+      await shotsAndAxe(tab, 'question', `${label}: question 1`);
+      await reload(tab);
+      const reloaded = await waitForStep(tab, 1);
+      check(`${label}: a reload before the answer keeps the question and its order`, keysOf(reloaded.options) === keysOf(first.options) && !reloaded.results.length, keysOf(reloaded.options));
+
+      const one = await takeQuestion(tab, tap, `${label}: question 1`, 0, [1, 1]);
+      await reload(tab);
+      const half = await waitForStep(tab, 1);
+      check(`${label}: a reload before the reason keeps the answer and both orders, with focus on the heading`, half.focus === 'heading' && keysOf(half.options) === keysOf(one.answered.options) && keysOf(half.reasons) === keysOf(one.answered.reasons) && JSON.stringify(half.options.map(option => option.mark)) === JSON.stringify(one.answered.options.map(option => option.mark)), JSON.stringify({ focus: half.focus, options: keysOf(half.options), reasons: keysOf(half.reasons) }));
+      await one.reason(half);
+      await shotsAndAxe(tab, 'answered', `${label}: question 1 answered`);
+      await tap(tab, '[data-next]');
+      await takeQuestion(tab, tap, `${label}: question 2`, 1, [2]);
+      await tap(tab, '[data-next]');
+      check(`${label}: not done before the last answer`, await storedDone(tab) === null);
+      await takeQuestion(tab, tap, `${label}: question 3`, 2, [0]);
+      check(`${label}: the last answer makes the chapter done, with two of three wrong`, JSON.stringify(await storedDone(tab)) === JSON.stringify([CHAPTER]), JSON.stringify(await storedDone(tab)));
+      await tap(tab, '[data-next]');
+      const end = await waitForStep(tab, QUIZ.length + 1);
+      check(`${label}: the end counts one of three, with focus on its heading`, end.score === 'You found the right animal in 1 of 3 questions.' && end.focus === 'heading' && end.scrolled === 0, JSON.stringify({ score: end.score, focus: end.focus }));
+      checkFits(`${label}: the end`, end);
+      await shotsAndAxe(tab, 'end', `${label}: the end`);
+      await reload(tab);
+      check(`${label}: a reload keeps the end`, (await waitForStep(tab, QUIZ.length + 1)).score === end.score);
+
+      await tap(tab, '[data-read-again]');
+      const readAgain = await waitForStep(tab, 0);
+      const again = await savedReview(tab);
+      check(`${label}: "Read it again" opens *Read*, done, for a new attempt`, readAgain.progress === `0 of ${chapter.animals.length} found · ✓ Done` && again.seed !== firstSeed && again.picks.length === 0 && readAgain.focus === 'heading', JSON.stringify({ progress: readAgain.progress, seeds: [firstSeed, again.seed], focus: readAgain.focus }));
+      await screenshot('16-quiz-read-done.png', tab);
+
+      // A save that fits opens where it says; one that doesn't starts at *Read*.
+      const openWith = async (review, step) => {
+        await evaluate((key, review) => sessionStorage.setItem(key, JSON.stringify(review)), REVIEW_KEY, review);
+        await reload(tab);
+        return (await waitForStep(tab, step).catch(() => stepOn(tab))).step;
+      };
+      const fits = { ...again, step: 2, picks: [{ option: chapter.quiz[0].wrong[0], reason: chapter.quiz[0].reasons.right.tag }] };
+      check(`${label}: a saved step that fits opens`, await openWith(fits, 2) === 2);
+      check(`${label}: a saved answer from another question starts at *Read*`, await openWith({ ...fits, picks: [{ ...fits.picks[0], option: chapter.quiz[2].right }] }, 0) === 0);
+    });
+
+    /** Keys only, right answers, on the short phone; a second tab saves another chapter meanwhile. */
+    const quizByKeyboard = () => inContext(async (tab, browserContextId) => {
+      const { evaluate, page } = tab;
+      const label = 'review: quiz by keyboard';
+      const KEYS = { Tab: ['Tab', 9], Enter: ['Enter', 13, '\r'], ' ': ['Space', 32, ' '] };
+      const key = async name => {
+        const [code, windowsVirtualKeyCode, text] = KEYS[name];
+        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code, windowsVirtualKeyCode, ...(text ? { text } : {}) });
+        await page('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode });
+      };
+      let presses = 0;
+      /** Tab until the control has focus, in view, then Enter and Space in turn. */
+      const press = async (_tab, selector) => {
+        for (let i = 0; i < 25; i++) {
+          if (await evaluate(selector => document.activeElement === document.querySelector(selector), selector)) {
+            const ring = await evaluate(() => { const { top, bottom } = document.activeElement.getBoundingClientRect(); return { shown: bottom > 0 && top < innerHeight, outline: getComputedStyle(document.activeElement).outlineStyle }; });
+            check(`${label}: the control in focus is in view with a ring (press ${presses + 1})`, ring.shown && ring.outline !== 'none', JSON.stringify(ring));
+            return key(presses++ % 2 ? ' ' : 'Enter');
+          }
+          await key('Tab');
+        }
+        throw new Error(`Tab never reached ${selector}`);
+      };
+      await phoneTab(tab, PHONES[1]);
+      await open(tab, REVIEW_PATH);
+      await waitForStep(tab, 0);
+      await press(tab, '[data-start]');
+      const one = await takeQuestion(tab, press, `${label}: question 1`, 0, [0, 0]);
+      await one.reason(one.answered);
+      await press(tab, '[data-next]');
+      await takeQuestion(tab, press, `${label}: question 2`, 1, [0]);
+      await press(tab, '[data-next]');
+
+      const other = await openPage(browser, browserContextId);
+      watch(other.sessionId);
+      await setUpPage(other.page);
+      await open(other, REVIEW_PATH);
+      const visit = await waitForStep(other, 0);
+      check(`${label}: another tab starts at *Read*, not done`, visit.progress === `0 of ${chapter.animals.length} found`, visit.progress);
+      await other.evaluate(key => localStorage.setItem(key, JSON.stringify(['frogs'])), DONE_KEY);
+
+      await takeQuestion(tab, press, `${label}: question 3`, 2, [0]);
+      check(`${label}: "done" keeps the chapter another tab saved`, sameSet(await storedDone(tab) ?? [], ['frogs', CHAPTER]), JSON.stringify(await storedDone(tab)));
+      await press(tab, '[data-next]');
+      const end = await waitForStep(tab, QUIZ.length + 1);
+      check(`${label}: the end counts three of three`, end.score === 'You found the right animal in 3 of 3 questions.', end.score);
+      await open(other, REVIEW_PATH);
+      const later = await waitForStep(other, 0);
+      check(`${label}: a new visit shows "Done"`, later.progress === `0 of ${chapter.animals.length} found · ✓ Done`, later.progress);
+      await press(tab, '[data-run]');
+      const round = await roundOn(tab);
+      check(`${label}: the end's button deals the chapter`, strangers(round).length === 0 && round.corner === chapter.shortName, JSON.stringify(round.suspects));
+    });
+    await Promise.all([quizByTouch(), quizByKeyboard()]);
+    lap('quiz');
+
+    // 7. Times, recorded only: page load to board, and `checkChapter` by itself, which the load time hides.
     await inContext(async tab => {
       const { page, evaluate } = tab;
       const url = `${base}/explore/?chapter=${CHAPTER}&seed=${seed}`;

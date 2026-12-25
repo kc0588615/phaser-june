@@ -54,7 +54,8 @@
 /* Open Runde's two files hold only what `font-data` draws: the space, digits, + . / ? × and the minus sign, and the
    letters of "Clue", "of", "best", "moves" and "animals". A new character in `font-data` needs both files cut again
    from the full ones (git 9f72f360, public/fonts/open-runde/) with the pyftsubset command in
-   plans/2026-11-15-screens-cleanup.md (O1), and both unicode-ranges below updated to match. */
+   plans/2026-11-15-screens-cleanup.md (O1), and both unicode-ranges below updated to match. Browsers keep a font for a
+   week (next.config.mjs), so give the new files new names. */
 @font-face {
   font-family: "Open Runde";
   src: url("/fonts/open-runde/OpenRunde-Regular.woff2") format("woff2");

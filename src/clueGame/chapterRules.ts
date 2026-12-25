@@ -8,7 +8,7 @@ import type { CluePool } from '@/clueGame/pool';
 import type { Book, Source } from '@/clueGame/questionMatch';
 import { SIGNS, heldSigns, isKnownSign, signProblems } from '@/clueGame/signs';
 import { clueTags, prefixOf } from '@/clueGame/traits';
-import { hash32, mulberry32 } from '@/lib/seededRng';
+import { hash32, mulberry32, shuffled } from '@/lib/seededRng';
 
 /** `sources`: the cited pages that show it, one entry per row. */
 export interface Proof { is: 'yes' | 'no'; sources: Source[] }
@@ -52,7 +52,8 @@ const pageSource = (chapter: Chapter, url: string): Source => ({ name: chapter.s
 // ---- The check ----
 
 const claimOf = (of: readonly string[], { tag, is }: Decider): Claim => (is === 'yes' ? { of, yes: [tag] } : { of, no: [tag] });
-const optionsOf = (question: QuizQuestion): string[] => [question.right, ...question.wrong];
+/** Every option, the right one first: for proofs. Screens use questionOrder. */
+export const optionsOf = (question: QuizQuestion): string[] => [question.right, ...question.wrong];
 
 /** All a question says or implies, as lines to prove. */
 function questionLines(question: QuizQuestion): Array<Pick<Line, 'claims' | 'pages'> & { what: string }> {
@@ -170,6 +171,25 @@ export function readSources(chapter: Chapter, pool: CluePool): Source[] {
     return cell === 'no' ? { of: animals, no: [tag] } : { of: cell === 'yes' ? animals : cell ?? [], yes: [tag] };
   }));
   return lineSources(chapter, pool, [...chapter.points.flatMap(point => point.claims), ...cellClaims], chapter.points.flatMap(point => point.pages));
+}
+
+/** The sources of a question: behind what it asks, its answer, its reasons and its explanation. */
+export function questionSources(chapter: Chapter, pool: CluePool, question: QuizQuestion): Source[] {
+  const lines = questionLines(question);
+  return lineSources(chapter, pool, lines.flatMap(line => line.claims), lines.flatMap(line => line.pages));
+}
+
+/** The animals the quiz shows, in the chapter's order. */
+export function quizAnimals(chapter: Chapter): string[] {
+  const shown = new Set(chapter.quiz.flatMap(optionsOf));
+  return chapter.animals.filter(animal => shown.has(animal));
+}
+
+/** Question `index`'s options and reasons in the order an attempt shows them: always the same for its `seed`, and the right one in no fixed place. */
+export function questionOrder(question: QuizQuestion, seed: number, index: number): { options: string[]; reasons: Array<{ tag: string; text: string }> } {
+  const { reasons } = question;
+  const order = <T>(items: readonly T[], what: string): T[] => shuffled(items, mulberry32(hash32(`${seed}:${index}:${what}`)));
+  return { options: order(optionsOf(question), 'options'), reasons: order(reasons ? [reasons.right, ...reasons.wrong] : [], 'reasons') };
 }
 
 /** How many of the chapter's animals the journal holds, wherever they were found. */
