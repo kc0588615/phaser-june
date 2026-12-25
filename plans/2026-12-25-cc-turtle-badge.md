@@ -564,11 +564,13 @@ Before a step, read the brief, its Architecture headings and its own text. Lette
   - No storage and no React here. Check: (Q).
   - Done, with small differences. `place` and `handIn` take the chapter and always act on the open screen (`handedIn`), so a handed-in one can't be changed; what the rules don't allow returns the same match. `advance` returns null after review 3, where the run ends. `matchOrder` turns the traits by one place if a shuffle gives them the photos' order. Added: `isOver`, `fitRun`, `fitMatch`, `bestBadge`, `stepOf`, `mysteriesOf`. The chapter's key isn't in the seeds, so S11's change of key keeps the mysteries. `isSeed` moved from `useAnimalSession.ts` to `seededRng.ts`, unchanged, for all three to share.
 
-- [ ] **S5 · Every word in one file.** Tests first. Architecture: Copy.
+- [x] **S5 · Every word in one file.** Tests first. Architecture: Copy.
   - `src/clueGame/turtles.copy.json` (working draft of all lines, about 80), `src/clueGame/chapterCopy.ts` (place, limit, slots and facts per id; `copyLines`, `copyProblems`, and the one function screens use to read a line). List W goes into `chapters.test.ts` first.
   - Write down every line the screens will need: primers, cards, signatures, look-alikes, the Galápagos note, the `ChapterBoard` texts, home, match with its spoken messages, results, badges and no badge, photo descriptions, Floreana's "no photo", loading, "being updated", page titles, and the journal's "Met in a chapter". S7 to S10 may add or drop ids, always in both files.
   - Signatures follow the "Trait" column and Cross pairs: Yangtze's says the world, Softshell's doesn't say all, Floreana's doesn't say that no tortoise lives there now.
   - Check: (Q), `copyProblems` empty.
+  - Done, 106 lines, with these additions. The look-alike lines, round titles and photo descriptions are factual too, but the data had no quote or key word for them, so W5 and W6 couldn't hold: the chapter now has `shared` (sign → page per animal, words), each round a `theme` (`Facts`), each photo `words`; 3 more cited pages and 23 more quotes, all found in the saved copies. `checkChapter` checks the themes and those pages. A line's `basis.says` is what S16 shows Gemini. Each badge level has whole lines of its own (`badge:`, `earned:`, `next:`, `kept:`), not a slot. `copyLines` and `copyProblems` also take the pool, for the names; screens read with `textOf(chapter, id, fill)`, which throws on an unknown id or an open slot (W7, added to the list).
+  - Two facts for the words, in S16's prompt as well: the Spiny Hill Turtle's star lines are on the plates **under** its shell (NParks "Plastral scutes with blackish radiating lines"), and its adults live mostly on land beside streams, so round 2's title can't say that all five live in water.
 
 - [ ] **S6 · The game takes a ready-made board.** Architecture: Board.
   - `src/lib/tabStorage.ts` (new); `savedGame.ts` (a key per slot, on `tabStorage`; the globe's `clearSavedGame()` still clears only the continent's); `animalBoard.ts` (`questions`; list A first, in `tests/clueGame/animalBoard.test.ts`); `useAnimalSession.ts` and `AnimalGame.tsx` (optional `ChapterBoard`); `useJournal.ts` (`record` with null); `AnimalCard.tsx` (`loaded`, which draws with `usePicture` and never asks).
@@ -634,7 +636,7 @@ Before a step, read the brief, its Architecture headings and its own text. Lette
     ```
     cd $S && agy -p "$(cat copy/prompt-1.txt)" --output-format json --model gemini-4-neon-high --mode plan </dev/null > copy/reply-1.json; echo "exit $?"; jq -r .status copy/reply-1.json
     ```
-  - `$S/scripts/copy-apply.ts` takes `.response`, runs `copyProblems`, and writes the lines **as Gemini wrote them**, plus the before/after table to `$S/copy/table.md`. Then read every factual line against its quotes, and every photo description against the photo itself.
+  - `$S/scripts/copy-apply.ts` takes `.response`, refuses a reply that names an id twice (`JSON.parse` hides it), runs `copyProblems`, and writes the lines **as Gemini wrote them**, plus the before/after table to `$S/copy/table.md`. Then read every factual line against its quotes, and every photo description against the photo itself.
   - A line that says more than its source, fails the check, breaks a test of meaning or is too long goes back to Gemini with its id and the reason, asking for three choices; take the first that passes. Save each round as `prompt-2.txt`, `reply-2.json` and so on. **Claude never writes or edits a line.** Another trait than the design's only if a page says it: then `signature` and `own` change in `chapters.ts`, and (Q) and (C) must pass; otherwise it goes back.
   - Gemini unavailable (exit not 0, or status not `SUCCESS`): change nothing, leave this box open, log the reason, end with `MISSION_CONTINUE`. If the Log's last line already says so, add a handoff item instead and end with `MISSION_BLOCKED`. Never go on with Claude's text.
   - Check: (Q), (C). Log how many lines changed, and how many rounds it took.
@@ -707,6 +709,7 @@ Written before the code (S3 to S6). Each is a test in `tests/clueGame/chapters.t
 4. A line holds markup, a line break or a link.
 5. A factual line has none of its key words, as when two signatures are swapped.
 6. A factual line has no quoted source; a photo description has no `photo.shows`, or belongs to an animal without a photo.
+7. A screen asks for a line that isn't there, or leaves a slot open: the player would read "{name}".
 
 ## Verification
 
@@ -817,5 +820,6 @@ node "$S/live-run.mjs" $P
 - 2026-12-25 21:58 UTC, S2: `chapters.ts` holds the new chapter's data at key `turtles-new`; no screen reads it yet. All ten photos looked at: each agrees with the "Photo shows it?" column (no spurs, hinge, spines or spikes visible; Spurred's bottom shell juts out under the neck and could pass for a spur, so `shows` says it isn't one). `says-check.ts`: 190 checks, 0 problems (quotes, 11 country lists, proofs, answers, look-alikes, own signs, pages); it reports each of 5 planted mistakes. (Q) 0, 402 tests pass; (C) old chapter 0 problems. No E2E: nothing a player sees changed. Log `$S/says-check.log`. Next: S3.
 - 2026-12-25 22:06 UTC, S3: `checkChapter`, `proofOf` and `lineSources` written after list C and its tests; 21 tests failed on the stubs (C21 and C22 already held through S2's data), all pass now. (Q) 0, 425 pass, 1 known `todo`. (C) and (D): 11 animals, 3 rounds, 0 problems, on live and on CI's copy, so no refresh is needed; old chapter 0 problems on both. The check takes about 20 ms here, the old one 70. No E2E: no screen reads it yet. Next: S4.
 - 2026-12-25 22:12 UTC, S4: `chapterRun.ts` and `chapterMatch.ts` written after lists R and M and their 11 tests, which all failed on the stubs and pass now. (Q) 0, 436 pass, 1 known `todo`. No E2E: no screen uses them yet; the game's only change is where `isSeed` lives. Next: S5.
+- 2026-12-25 22:21 UTC, S5: `turtles.copy.json` (106 draft lines) and `chapterCopy.ts` written after list W and its 8 tests, which failed on the stubs with the two extended C tests, and pass now. (Q) 0, 444 pass, 1 known `todo`; `copyProblems` empty; (C) and (D) 0 problems for both chapters; `says-check.ts` 232 checks, 0 problems. No E2E: no screen reads the words yet. Next: S6.
 
 ## Summary

@@ -56,6 +56,17 @@ export function lineSources(chapter: Chapter, pool: CluePool, claims: readonly C
   return oncePerUrl([...listed, ...proofs]);
 }
 
+/** What a round says of an animal and its look-alike: both hold the signs they share, each on its own page. */
+export function lookAlikeFacts({ shared: signs }: Chapter, { lookAlikes }: Round, animal: string): Facts {
+  const { like, shared } = lookAlikes[animal];
+  const both = [animal, like];
+  return {
+    claims: [{ of: both, yes: shared }],
+    pages: [...new Set(shared.flatMap(sign => both.flatMap(one => signs[sign]?.pages[one] ?? [])))],
+    words: shared.flatMap(sign => signs[sign]?.words ?? []),
+  };
+}
+
 // ---- The check ----
 
 type Answer = 'yes' | 'no';
@@ -148,19 +159,20 @@ function questionProblems(chapter: Chapter, pool: CluePool, book: Book, round: R
   ].map(problem => `${tag}: ${problem}`);
 }
 
-function lookAlikeProblems(pool: CluePool, { animals, twins, lookAlikes }: Round, animal: string): string[] {
+function lookAlikeProblems(chapter: Chapter, pool: CluePool, round: Round, animal: string): string[] {
+  const { animals, twins, lookAlikes } = round;
   if (!Object.hasOwn(lookAlikes, animal)) return [`${animal} has no look-alike`];
   const { like, shared } = lookAlikes[animal];
   const beside = animals.includes(like) || (twins?.[0] === animal && twins[1] === like);
   return [
     ...(like !== animal && beside ? [] : [`${animal} can't be like ${like}`]),
     ...(shared.length ? [] : [`${animal} and ${like} share no sign`]),
-    ...claimProblems(pool, { of: [animal, like], yes: shared }).map(problem => `look-alikes: ${problem}`),
+    ...factProblems(chapter, pool, lookAlikeFacts(chapter, round, animal)).map(problem => `look-alikes: ${problem}`),
   ];
 }
 
 function roundProblems(chapter: Chapter, pool: CluePool, book: Book, round: Round): string[] {
-  const { animals, questions, twins, note } = round;
+  const { animals, theme, questions, twins, note } = round;
   const { suspects, clues } = ANIMAL_RULES;
   const tags = questions.map(question => question.tag);
   const rows = questions.map(({ yes }) => ({ row: animals.map(animal => yes.includes(animal)) }));
@@ -172,7 +184,8 @@ function roundProblems(chapter: Chapter, pool: CluePool, book: Book, round: Roun
     ...questions.flatMap(question => questionProblems(chapter, pool, book, round, question)),
     ...chapter.apart.filter(pair => pair.every(animal => animals.includes(animal))).map(pair => `${pair.join(' and ')} share a board`),
     ...(twins && !(animals.includes(twins[0]) && !animals.includes(twins[1])) ? ['the twins must be one on the board and one off it, in that order'] : []),
-    ...animals.flatMap(animal => lookAlikeProblems(pool, round, animal)),
+    ...animals.flatMap(animal => lookAlikeProblems(chapter, pool, round, animal)),
+    ...factProblems(chapter, pool, theme).map(problem => `theme: ${problem}`),
     ...(note ? factProblems(chapter, pool, note).map(problem => `note: ${problem}`) : []),
   ];
 }

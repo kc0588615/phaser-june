@@ -39,9 +39,19 @@
 //  M5  the score counts a screen that isn't handed in, or the misses name the wrong pair.
 //  M6  the badge is wrong at 6, 7, 8, 9 or 11, or its thresholds sit in the code instead of the chapter.
 //  M7  the best badge is wrong for some mix: bronze earned after gold, gold alone, or an unknown value.
+// The words (chapterCopy.ts, turtles.copy.json):
+//  W1  an id is missing, unknown, or written twice in the file (JSON quietly keeps the last one).
+//  W2  a line is empty or over its limit, also with its longest name filled in.
+//  W3  a slot is missing, added or misspelt.
+//  W4  a line holds markup, a line break or a link.
+//  W5  a factual line has none of its key words, as when two signatures are swapped.
+//  W6  a factual line has no quoted source; a photo description has no `photo.shows`, or belongs to an animal without a photo.
+//  W7  a screen asks for a line that isn't there, or leaves a slot open: the player would read "{name}".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CHAPTERS, chapterByKey, type Chapter, type ChapterAnimal, type Facts, type Question, type Round } from '@/clueGame/chapters';
+import { copyId, copyLines, copyProblems, textOf } from '@/clueGame/chapterCopy';
 import { badgeFor, bestBadge, fitMatch, handIn, isFull, isOver, matchOrder, misses, newMatch, place, score, type Match } from '@/clueGame/chapterMatch';
 import { checkChapter, lineSources, proofOf } from '@/clueGame/chapterRules';
 import { advance, fitRun, mysteriesOf, newRun, stepOf, type Run } from '@/clueGame/chapterRun';
@@ -191,6 +201,7 @@ test('C11: a line that nothing proves', () => {
   onlyReported(problemsOf(withSignature(PANCAKE, { claims: [] })), /signature of Malacochersus tornieri: says nothing about it/);
   onlyReported(problemsOf(withRound(0, { note: { ...turtles.rounds[0].note!, claims: [{ of: [FLOREANA], yes: ['pinta_island'] }] } })), /round 1: note: Chelonoidis niger pinta_island should be yes/);
   onlyReported(problemsOf(withRound(0, { note: { claims: [], pages: [], words: ['Ecuador'] } })), /round 1: note: rests on nothing/);
+  onlyReported(problemsOf(withRound(1, { theme: { ...turtles.rounds[1].theme, claims: [{ of: [HILL], yes: ['system:marine'] }] } })), /round 2: theme: Heosemys spinosa system:marine should be yes/);
   onlyReported(problemsOf(withLookAlike(1, PIG_NOSED, { shared: ['snorkel_nose', 'spots'] })), /round 2: look-alikes: Carettochelys insculpta spots should be yes/);
   onlyReported(problemsOf(withLookAlike(1, PIG_NOSED, { shared: [] })), /round 2: Carettochelys insculpta and Apalone spinifera share no sign/);
   onlyReported(problemsOf(turtles, uncite(SPURRED, 'leg_spurs')), /signature of Centrochelys sulcata: .*leg_spurs should be yes, but cited records say nothing/, /own sign of Centrochelys sulcata: .*leg_spurs should be yes/);
@@ -250,6 +261,9 @@ test('C16: every page used is listed, says something, and has a citation', () =>
   const zoo = turtles.rounds[0].questions[1].pages![FLOREANA];
   onlyReported(problemsOf({ ...turtles, sources: turtles.sources.filter(source => source.url !== zoo) }), /galapagos-giant-tortoise isn't in the chapter's sources/);
   onlyReported(problemsOf(withRound(0, { note: { ...turtles.rounds[0].note!, pages: ['https://example.org/'] } })), /example\.org\/ isn't in the chapter's sources/);
+  // The one behind a sign that look-alikes share.
+  onlyReported(problemsOf({ ...turtles, shared: { ...turtles.shared, spots: { ...turtles.shared.spots, pages: { ...turtles.shared.spots.pages, [SOFTSHELL]: 'https://example.org/' } } } }),
+    /round 2: look-alikes: https:\/\/example\.org\/ isn't in the chapter's sources/);
 });
 
 test('C17: the photo is the one described, with all its licence asks for', () => {
@@ -505,4 +519,111 @@ test('M7: the best badge of any mix', () => {
     [['bronze', 'silver', 'gold'], 'gold'], [['platinum'], null], [['platinum', '', 'bronze'], 'bronze'],
   ];
   for (const [earned, best] of cases) assert.equal(bestBadge(turtles, earned), best, earned.join());
+});
+
+// ---- The words ----
+
+const wordProblems = (chapter: Chapter) => copyProblems(chapter, contentPool);
+const lines = () => copyLines(turtles, contentPool);
+const withCopy = (change: Record<string, string>): Chapter => ({ ...turtles, copy: { ...turtles.copy, ...change } });
+/** The same edit made to one line. */
+const edited = (id: string, edit: (text: string) => string): Chapter => withCopy({ [id]: edit(turtles.copy[id]) });
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+test("the committed words are all there, fit and hold", () => {
+  for (const chapter of CHAPTERS) assert.deepEqual(wordProblems(chapter), [], chapter.key);
+});
+
+test('W1: every id once, and no other', () => {
+  const ids = lines().map(line => line.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids) {
+    const { [id]: _line, ...others } = turtles.copy;
+    onlyReported(wordProblems({ ...turtles, copy: others }), new RegExp(`^${escaped(id)}: missing$`));
+  }
+  onlyReported(wordProblems(withCopy({ 'signature:Orycteropus afer': 'Digs with its claws' })), /^signature:Orycteropus afer: no such line$/);
+  onlyReported(wordProblems(withCopy({ constructor: 'x' })), /^constructor: no such line$/);
+  // An id written twice, which reading the file hides, wouldn't be printed back.
+  const file = readFileSync('src/clueGame/turtles.copy.json', 'utf8');
+  assert.equal(`${JSON.stringify(JSON.parse(file), null, 2)}\n`, file);
+});
+
+test('W2: every line says something and fits, with any name', () => {
+  for (const empty of ['', '  ']) reported(wordProblems(withCopy({ [copyId.signature(HILL)]: empty })), /^signature:Heosemys spinosa: empty$/);
+  for (const { id, limit, slots } of lines()) {
+    const longest = Object.values(slots).reduce((sum, values) => sum + Math.max(...values.map(value => value.length)), 0);
+    const holders = Object.keys(slots).reduce((sum, slot) => sum + slot.length + 2, 0);
+    const padded = (extra: number) => edited(id, text => text.padEnd(limit - longest + holders + extra, 'x'));
+    assert.deepEqual(wordProblems(padded(0)), [], id);
+    onlyReported(wordProblems(padded(1)), new RegExp(`^${escaped(id)}: ${limit + 1} characters, at most ${limit}$`));
+  }
+});
+
+test('W3: the slots stay as they are', () => {
+  const slotted = lines().filter(line => Object.keys(line.slots).length > 0);
+  assert.ok(slotted.length > 0);
+  for (const { id, slots } of slotted) {
+    const [slot] = Object.keys(slots);
+    for (const wrong of ['', slot, `{${slot} }`, `{${slot}s}`, `{{${slot}}}`, `{${slot}} {${slot}}`, `{${slot}`]) {
+      reported(wordProblems(edited(id, text => text.replace(`{${slot}}`, wrong))), new RegExp(`^${escaped(id)}: slots`));
+    }
+  }
+  reported(wordProblems(edited(copyId.signature(HILL), text => `${text} {name}`)), /^signature:Heosemys spinosa: slots/);
+});
+
+test('W4: plain text only', () => {
+  for (const bad of ['<b>x</b>', '**x**', '`x`', '[x](y)', 'a\nb', 'a\tb', 'https://x.org', 'www.x.org', 'x &amp; y', '# x']) {
+    reported(wordProblems(edited(copyId.photo(HILL), text => `${text} ${bad}`)), /^photo:Heosemys spinosa: not plain text$/);
+  }
+  for (const space of [' x', 'x ', 'x  y']) reported(wordProblems(edited('primer.offBoard', () => space)), /^primer\.offBoard: not plain text$/);
+});
+
+test('W5: swapped lines are noticed', () => {
+  const swapped = (one: string, other: string) => wordProblems(withCopy({ [one]: turtles.copy[other], [other]: turtles.copy[one] }));
+  for (const [kind, idOfLine] of [['signature', copyId.signature], ['photo', copyId.photo]] as const) {
+    const animals = Object.keys(turtles.animals).filter(animal => Object.hasOwn(turtles.copy, idOfLine(animal)));
+    animals.forEach((one, i) => animals.slice(i + 1).forEach(other => {
+      onlyReported(swapped(idOfLine(one), idOfLine(other)), new RegExp(`^${kind}:(${one}|${other}): none of its key words`));
+    }));
+  }
+  // Every factual line, whatever it is about.
+  const factual = lines().filter(line => line.basis);
+  for (const { id, slots } of factual) {
+    const text = `Zzz ${Object.keys(slots).map(slot => `{${slot}}`).join(' ')}`.trim();
+    onlyReported(wordProblems(withCopy({ [id]: text })), new RegExp(`^${escaped(id)}: none of its key words`));
+  }
+  // A name filled in is no key word: "Spiny Softshell Turtle" doesn't make a line about flat shells right.
+  const kinds = new Set(factual.map(line => line.id.split(':')[0]));
+  assert.deepEqual([...kinds].sort(), ['look-alike', 'note', 'photo', 'signature', 'theme']);
+});
+
+test('W6: a factual line rests on quoted words, a description on what the photo shows', () => {
+  for (const { id, basis } of lines()) if (basis) assert.ok(basis.says.length > 0 && basis.words.length > 0, id);
+  onlyReported(wordProblems(withSignature(HILL, { pages: [] })), /^signature:Heosemys spinosa: rests on no quote$/);
+  onlyReported(wordProblems(withSignature(HILL, { words: [] })), /^signature:Heosemys spinosa: has no key words$/);
+  const unquoted = turtles.sources.map(source => (source.url === SPURRED_ADW ? { ...source, says: [] } : source));
+  reported(wordProblems({ ...turtles, sources: unquoted }), /^signature:Centrochelys sulcata: rests on no quote$/);
+  onlyReported(wordProblems(withAnimal(HILL, { photo: { ...turtles.animals[HILL].photo!, shows: [] } })), /^photo:Heosemys spinosa: rests on no quote$/);
+  onlyReported(wordProblems(withAnimal(HILL, { photo: null })), /^photo:Heosemys spinosa: no such line$/);
+  onlyReported(wordProblems(withCopy({ [copyId.photo(FLOREANA)]: 'A tortoise' })), /^photo:Chelonoidis niger: no such line$/);
+  // Each of the two needs its own page for the sign they share.
+  const { [SOFTSHELL]: _page, ...pages } = turtles.shared.snorkel_nose.pages;
+  const shared = { ...turtles.shared, snorkel_nose: { ...turtles.shared.snorkel_nose, pages } };
+  onlyReported(wordProblems({ ...turtles, shared }), /^look-alike:2:(Apalone spinifera|Carettochelys insculpta): no page says snorkel_nose of Apalone spinifera$/);
+  onlyReported(wordProblems(withLookAlike(1, PIG_NOSED, { shared: ['webbed_feet'] })), /^look-alike:2:Carettochelys insculpta: /);
+});
+
+test('W7: a screen gets a whole line or an error', () => {
+  assert.equal(textOf(withCopy({ 'primer.start': 'Round {n}!' }), 'primer.start', { n: 2 }), 'Round 2!');
+  assert.equal(textOf(turtles, copyId.signature(HILL)), turtles.copy[copyId.signature(HILL)]);
+  // A filled value is not read as a slot or a pattern again.
+  assert.equal(textOf(withCopy({ 'review.mystery': 'It was {name}' }), 'review.mystery', { name: '$& {name}' }), 'It was $& {name}');
+  assert.throws(() => textOf(turtles, 'no.such.line'), /no\.such\.line/);
+  assert.throws(() => textOf(turtles, 'constructor'), /constructor/);
+  assert.throws(() => textOf(turtles, 'primer.start'), /primer\.start.*n/);
+  assert.throws(() => textOf(turtles, 'primer.start', { round: 2 }), /primer\.start.*n/);
+  for (const { id, slots } of lines()) {
+    const text = textOf(turtles, id, Object.fromEntries(Object.entries(slots).map(([slot, values]) => [slot, values[0]])));
+    assert.doesNotMatch(text, /[{}]/, id);
+  }
 });
