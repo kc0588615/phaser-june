@@ -32,6 +32,12 @@ export function readSavedGame(): SavedGame | null {
   }
 }
 
+/** Whether this tab holds an unfinished run of the chapter, which /explore/ would resume. */
+export function hasOpenRun(chapterKey: string): boolean {
+  const saved = readSavedGame();
+  return saved?.chapter === chapterKey && saved.session?.trail?.over === false;
+}
+
 const kindOf = (value: unknown) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
 
 /** `saved` is an object that holds every key `fresh` holds with a defined value, each of the same JSON kind

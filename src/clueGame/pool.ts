@@ -52,6 +52,10 @@ export interface CluePool {
   citations: Record<string, Citation>;
 }
 
+export const POOL_URL = '/api/clue-game/pool/';
+/** What a screen says when that request fails. */
+export const POOL_LOAD_ERROR = 'Could not load the animals. Check the connection and reload.';
+
 /** The citation data joined into the pool: the source registry, the pages' entries, and pages to cite that no clue or fact does. */
 export interface CitationData { registry: readonly CitationSource[]; pages: Readonly<Record<string, CitedPage>>; extra?: ReadonlyArray<{ source: string; url: string }> }
 

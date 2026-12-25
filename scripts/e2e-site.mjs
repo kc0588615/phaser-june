@@ -12,9 +12,9 @@
 //   npm run e2e:site                           env: E2E_SITE_URL (http://localhost:3101), CHROME_PATH
 import { transform } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runAxe } from './axe.mjs';
 import { openPage, startBrowser } from './cdp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,7 +27,6 @@ const MODES = ['light', 'dark'];
 // The primary fill: the game's --color-1 since its WCAG pass (2026-11-01; white label 5.48:1 light, dark label 7.06:1 dark).
 const PRIMARY_FILL = { light: 'rgb(0, 120, 90)', dark: 'rgb(31, 179, 138)' };
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 // The page list and its words come from the site's own config (plain TS with no imports), so the test
 // can't drift from the build. Every page there is tested.
@@ -177,11 +176,7 @@ async function testPage(browser, page, viewport, mode) {
   });
   check(`${name}: the page scrolls to the footer`, (!scroll.tall || scroll.scrollY > 0) && scroll.footerBottom <= scroll.innerHeight + 1, JSON.stringify(scroll));
 
-  await tab.page('Runtime.evaluate', { expression: AXE_SOURCE });
-  const axe = await tab.evaluate(async tags => {
-    const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
-    return { passes: result.passes.length, violations: result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(node => node.target.join(' ')) })) };
-  }, AXE_TAGS);
+  const axe = await runAxe(tab, AXE_TAGS);
   check(`${name}: axe ${AXE_TAGS.join('/')} finds no violations`, axe.passes > 0 && axe.violations.length === 0, axe.violations.length ? JSON.stringify(axe.violations) : `${axe.passes} rules passed`);
 
   // Every picture loads (lazy ones too, so the full-page shot shows them); a broken one fails here.

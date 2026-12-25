@@ -8,12 +8,11 @@ import {
   ANIMAL_RULES, BOARD_GEMS, PEBBLE_GEM, WITNESS_GEM, doubleOf, headingOf, newAnimalRound, newTrail, pickSuspectSet, roundStillFits, shownMismatch, shownMismatches, tileCells, travelOf,
   type AnimalRound,
 } from '@/clueGame/animalBoard';
-import { checkChapter } from '@/clueGame/chapterRules';
 import { chapterByKey } from '@/clueGame/chapters';
 import { animalDebugSummary, animalSessionReducer, liveHighlights } from '@/clueGame/animalSession';
 import { clueFace } from '@/clueGame/clueFaces';
 import { MIN_PLACE_ANIMALS } from '@/clueGame/places';
-import type { CluePool, PoolSpecies } from '@/clueGame/pool';
+import { POOL_LOAD_ERROR, POOL_URL, type CluePool, type PoolSpecies } from '@/clueGame/pool';
 import { makeBook, poolFor, type Animal, type Book } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
 import { continentOf, type ContinentKey } from '@/clueGame/regions';
@@ -23,12 +22,12 @@ import { EventBus, type BoardPin, type EventPayloads } from '@/game/EventBus';
 import { setDebugClueSource } from '@/game/debugBridge';
 import { getJson } from '@/lib/getJson';
 import { hash32, mulberry32 } from '@/lib/seededRng';
+import { urlParam } from '@/lib/urlParam';
+import { openChapter } from '@/components/chapter/openChapter';
 import { isAutoRuleOutOn, setAutoRuleOutOn } from './autoRuleOut';
 import { clearSavedGame, fitsShape, readSavedGame, writeSavedGame, type SavedBoard, type SavedRowOrder } from './savedGame';
 
 const isSeed = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 0xffff_ffff;
-
-const urlParam = (name: string): string | null => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(name));
 
 /** `?seed=N` replays a session: same trails, same boards (never saved or resumed). */
 function urlSeed(): number | null {
@@ -95,7 +94,7 @@ export function useAnimalSession() {
     (async () => {
       let data: Content, first: Dealt;
       try { // the network and the content; never touches the save
-        const pool = await getJson<CluePool>('/api/clue-game/pool/');
+        const pool = await getJson<CluePool>(POOL_URL);
         const animals = animalsFromPool(pool);
         if (cancelled) return;
         const onContinent = requested ? poolFor(animals, requested) : [];
@@ -104,13 +103,12 @@ export function useAnimalSession() {
         const book = makeBook(animals);
         let sets: number[][];
         if (chapter) {
-          const checked = checkChapter(chapter, pool, book);
-          if (checked.problems.length > 0) {
-            console.error(`[AnimalBoard] The chapter "${chapter.key}" doesn't match the content:\n${checked.problems.join('\n')}`);
+          const opened = openChapter(chapter, pool, book);
+          if (!opened) {
             setBlocked(true);
             return;
           }
-          sets = checked.sets;
+          sets = opened;
         } else {
           sets = ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
         }
@@ -122,7 +120,7 @@ export function useAnimalSession() {
         first = deal(data, 1, []); // once, before the guard: deal advances rng.current, and a dropped save plays this deal
       } catch (error) {
         console.error('[AnimalBoard] Failed to load the animals:', error);
-        if (!cancelled) setLoadError('Could not load the animals. Check the connection and reload.');
+        if (!cancelled) setLoadError(POOL_LOAD_ERROR);
         return;
       }
       setContent(data);

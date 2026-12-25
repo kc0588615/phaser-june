@@ -163,6 +163,15 @@ export function lineSources(chapter: Chapter, pool: CluePool, claims: readonly C
   return all.filter((source, i) => all.findIndex(other => other.url === source.url) === i);
 }
 
+/** The sources of *Read*: behind its points, and behind every cell of its chart. */
+export function readSources(chapter: Chapter, pool: CluePool): Source[] {
+  const cellClaims = chapter.chart.rows.flatMap(({ animals }) => chapter.chart.columns.map(({ tag }): Claim => {
+    const cell = chartCell(chapter, pool, animals, tag);
+    return cell === 'no' ? { of: animals, no: [tag] } : { of: cell === 'yes' ? animals : cell ?? [], yes: [tag] };
+  }));
+  return lineSources(chapter, pool, [...chapter.points.flatMap(point => point.claims), ...cellClaims], chapter.points.flatMap(point => point.pages));
+}
+
 /** How many of the chapter's animals the journal holds, wherever they were found. */
 export function foundIn(chapter: Chapter, journal: Journal): number {
   return chapter.animals.filter(animal => Object.hasOwn(journal, animal)).length;

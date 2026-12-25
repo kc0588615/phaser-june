@@ -9,9 +9,10 @@ import { RANGES_URL, WORLD_LAND_URL, type SpeciesRange, type SpeciesRanges } fro
 import { getJson } from '@/lib/getJson';
 import { LARGE, backdropMotion, drawerSideMotion, useOverlayPresence } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
-import { CitationText, FactsWithSources } from './FactsWithSources';
+import { FactsWithSources } from './FactsWithSources';
 import { GlossaryText } from './GlossaryText';
 import { RangeMap } from './RangeMap';
+import { CitationText } from './SourceList';
 import { PhotoCredit, SpeciesPortrait, portraitUrl } from './SpeciesPortrait';
 import { useEscapeKey } from './useEscapeKey';
 import { useWordsLearned } from './useWordsLearned';
