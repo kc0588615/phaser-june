@@ -106,7 +106,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -377,6 +377,23 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Geographic proof is unsound.** `scripts/content.ts:79` filters countries by area and species count. Missing countries cannot prove absence. Require independently sourced negative answers for map questions.
+2. **Journal entries inflate finds.** `GlobeScreen.tsx:41–47` treats every entry as found. Store chapter encounters separately or consistently distinguish encounters from solves across consumers.
+3. **Run transitions are incomplete.** Define restarting a completed chapter, resuming standalone matches, and returning to interrupted rounds without losing progress.
+4. **Storage failure breaks progression.** Cross-page navigation depends on successful `sessionStorage` writes. Preserve the active run in memory when storage fails, consistent with existing device-storage behavior.
+5. **Best-score writes can lose gold.** Concurrent tabs can read the same previous score and overwrite a higher result. Serialize updates or use independently persisted achievement thresholds.
+6. **Shared board storage loses progress.** Visiting the globe clears the board while retaining the chapter step. Give chapter boards independent storage to prevent replay and duplicate journal credit.
+
+SHOULD-CONSIDER:
+1. Extend the photo-loading privacy guarantee to Phaser pins, field guides and round-end cards.
+2. Specify where every new screen exposes photo credits and factual sources.
+3. Validate signature distinctiveness against both match groups and primer boards.
+4. Require distinct mysteries across the three rounds.
+5. Confirm pinned answers against CI’s development database. Review used `agent/cc-turtle-badge` at `b075cd1b`. Remote freshness unverified because GitHub DNS failed.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -400,5 +417,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 19:58 UTC, Baseline: typecheck, lint, 402 tests, build, content check pass; E2E 1827/1827 (22.2 min). The three boards all deal today. Next: Architecture.
 - 2026-12-25 20:20 UTC, Architecture: design written; three fair boards proved (round 3 with one swap), signatures checked pair by pair. Lead re-read the probe log and found 18 of the key quotes in the saved pages (the other quotes not re-checked); no code changed, so no checks run. Next: Fable review.
 - 2026-12-25 20:34 UTC, Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision (round 3 deck shows an answer ADW disputes; met turtles count as found on the home page; a finished run has no "Play again"). Boards 1 and 2 and the round 3 swap held up. Lead confirmed the home-page lines count every journal entry; no code changed, so no checks run. Next: Astra review.
+- 2026-12-25 20:36 UTC, Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX for the Revision. Three repeat Fable's (map proof, met counted as found, no restart). New: run kept in memory when `sessionStorage` fails; two tabs can lose a gold; the board needs its own slot (Fable's SHOULD 3). Lead confirmed the slot (`GlobeScreen.tsx:27` clears it) and the country filter (`content.ts:79`) in code; the two-tab race not tested. Astra couldn't reach GitHub, but this session's fetch did: `origin/main` has nothing new. No code changed, so no checks run. Next: Gemini review.
 
 ## Summary
