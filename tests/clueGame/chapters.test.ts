@@ -32,6 +32,7 @@
 //  F25 a chapter's page has no citation in the pool though its entry exists, or an unknown source key breaks the pool.
 //  F26 a reload shows an attempt's options or reasons in another order, loses one, or the right one has a fixed place.
 //  F27 a question's Sources leave out a page behind its premise, answer or reasons, or list one without a citation.
+//  F28 "lives only on land" said of an animal whose records add the sea.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMAL_RULES, dealClues } from '@/clueGame/animalBoard';
@@ -316,4 +317,11 @@ test('F27: a question lists the pages behind all it says, each cited', () => {
       for (const { url } of proofOf(turtles, contentPool, option, tag)!.sources) assert.ok(urls.includes(url!), `${option} ${tag} ${url}`);
     }
   }
+});
+
+test('F28: "only on land" rules out the sea too', () => {
+  const { id } = speciesOf(PANCAKE);
+  const atSea = { ...contentPool, clues: contentPool.clues.map(row =>
+    (row.speciesId === id && row.compareTags.includes('system:terrestrial') ? { ...row, compareTags: [...row.compareTags, 'system:marine'] } : row)) };
+  reported(problemsOf(turtles, atSea), /question 3 why: Malacochersus tornieri system:marine should be no/);
 });

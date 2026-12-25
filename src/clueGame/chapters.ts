@@ -153,7 +153,8 @@ const turtles: Chapter = {
       premise: ['flat_shell', 'system:terrestrial'],
       why: {
         text: "It's a tortoise, and all tortoises live on land.",
-        claims: [{ of: [PANCAKE], yes: ['family:testudinidae'] }],
+        // "Only on land" rules out the sea too; `answer` rules out fresh water.
+        claims: [{ of: [PANCAKE], yes: ['family:testudinidae'], no: ['system:marine'] }],
         pages: [ADW_TORTOISES],
       },
     },

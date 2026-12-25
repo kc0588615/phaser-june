@@ -526,7 +526,7 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
 
 *Steps S10 to S13 are the four MUST-FIX items of Astra's code review, all checked and real (Decisions). Each ends with (Q); none needs a full (E), the final Verification has it.*
 
-- [ ] **S10: Q3 proves "only on land"** (code review 1).
+- [x] **S10: Q3 proves "only on land"** (code review 1).
   - Files: `tests/clueGame/chapters.test.ts` (F28, first, seen red), `src/clueGame/chapters.ts:149-160`.
   - Fix: Q3's `why` claim on the Pancake Tortoise also gets `no: ['system:marine']`. No new rule. Its proof is already there: the IUCN row that lists its systems.
   - Verify: (Q); (C) 0 problems, 14 sets.
@@ -724,5 +724,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 11:53 UTC: S8. The website sends `/review` on to the game, `check.sh` checks both, CI's `e2e` limit is 30 min, privacy page and docs say what chapters are and keep. (Q) typecheck, lint 0; 400 pass, 1 todo. `caddy adapt` 0, game paths include `/review` and `/review/*`; `bash -n` 0. `check.sh`'s new lines run before the deploy after all: our Caddyfile in a local Caddy, `CHECK_CONNECT`, a stub for the game: no `BAD`, `/review/?chapter=turtles` 308 with its query, `/reviews/` still 404. (W) 444/444; `/privacy/` shows the new line and date, looked at on a phone's width. No game code changed, full E2E not run.
 - 2026-12-25 12:16 UTC: S9. (B) build 0, routes as listed; `$S/live-run.mjs` on the production build: 24 of 24 OK, 64 s (log `$S/live-run-local.log`, shots `$S/live-run/localhost-3100/`, looked at); no prefetch from the run's last card or the quiz's end, no `species=` in any address. Seen to fail with prefetch put back. PR #108 opened. (CI) run 51781435803 on `19eabcf1`: `check` pass (4.6 min), `e2e` pass, 1801/1801, 17.6 min of the 30; `requests` 35, `chapter` 94, `review` 125, 0 failed. `checkChapter` on CI's runner 39 / 141 ms (x1 / x4). No app code changed, so no local (Q) or (E). Next unit: Astra's code review.
 - 2026-12-25 12:21 UTC: Code review by Astra, on `a3d92988` against `origin/main` `77ba1f2b`: APPROVE_WITH_CHANGES, 4 MUST-FIX. Each checked against the code, two by a throwaway script: all real, now S10 to S13. Plan only, no code; no typecheck, lint or E2E run. Next unit: S10.
+- 2026-12-25 12:24 UTC: S10. Question 3's "lives only on land" now also needs a cited no to the sea. F28 first: red (0 problems with `system:marine` added to the Pancake Tortoise), green after. (Q) typecheck, lint 0; 401 pass, 1 todo. (C) 11 animals, 14 sets, 14 of 14 ask the lesson, 0 problems. Nothing on screen changes: the new proof cites the same rows as the fresh-water one. No E2E run. Next unit: S11.
 
 ## Summary
