@@ -78,7 +78,7 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 - [x] Fable review: `architecture-reviewer` (run on Opus 5.6: see Decisions)
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -95,80 +95,109 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 
 ## Architecture
 
-Checked against `8ebf2989` and the committed content (`tests/clueGame/contentPool.ts`); the live rows get the same check from `npm run content -- check`. Paths are repo-relative; `AGS` = `src/components/animalBoard/useAnimalSession.ts`, `Sheets` = `src/components/animalBoard/AnimalSheets.tsx`.
+Checked against `8ebf2989` and the committed content (`tests/clueGame/contentPool.ts`); the live rows get the same check from `npm run content -- check`. Revised once after the three reviews. Paths are repo-relative; `AGS` = `src/components/animalBoard/useAnimalSession.ts`, `Sheets` = `src/components/animalBoard/AnimalSheets.tsx`.
 
 ### Findings (by impact)
 
 1. **The globe sends the player's finds to our server.** `src/components/globe/Globe.tsx:172-180`: no request at 0 finds, else `/api/clue-game/ranges/?species=<found ids>`. Contradicts "The rounds you play aren't sent to us" (`src/site/pages/Privacy.tsx`). Fix: one request, no parameter, whatever was found (Target 6).
-2. **The journal does too, in four ways; the report names two.** `RangeMap.tsx:15` asks per found animal. `SpeciesPortrait.tsx:17` loads found animals' photos only, `lazy`, so it also shows scrolling. Missed by the report: `RangeMap.tsx:34` loads `world-land.svg` only once something is found, and loading all photos but the found ones *first* still leaks by order. Fix: Target 6.
-3. **Q1 as drafted fails the brief's photo rule.** I looked at every quiz photo, full size and at phone size. Blanding's Turtle's shows claws, no webbing. African Spurred (thick post-like legs, blunt unwebbed feet), Pig-nosed (flippers) and Spiny Softshell (webbed feet, seen from above; needs about 200 px) do show it. Fix: Q1 has three options; Blanding's goes.
-4. **The review's statements about whole groups aren't ready to cite.** The report has no source for the Eastern Box Turtle not being a tortoise, and the four pages these statements need (two of them the report's) have no entry in `db/content/citations.json`, so they would show without a citation. Fix: Target 7.
-5. **The dealer has room for one set per animal.** `AGS:42,73-82,99-103`: `sets: Map<seed id, set>`. Fix: `number[][]`. `[...map.keys()][k]` then `.get()` is the same pick as `[...map.values()][k]`, so continent deals and `?seed=` links don't change.
-6. **A saved round doesn't say which mode dealt it.** `savedGame.ts:16-24`, guard at `AGS:119`: a turtle round (`place: null`) would resume in "Surprise me". Fix: Target 3.
-7. **The menu's replay text is wrong once the address has `?place=`.** `Sheets:545` says "add ?seed=N". Fix: show the whole address, built in one place.
-8. **`critterconnect.org/review/` would be a 404.** `deploy/Caddyfile:18` lists the game's paths. Add `/review /review/*`, and check it in `deploy/check.sh:90,99`.
-9. **`useWordsLearned.ts:20-27` overwrites another tab's words** (saves its cached list without re-reading). Out of scope; don't copy it for "done".
+2. **The journal does too, in five ways; the report names two.** `RangeMap.tsx:15` asks per found animal. `SpeciesPortrait.tsx:17` loads found animals' photos only, `lazy`, so it also shows scrolling. Missed by the report: `RangeMap.tsx:34` loads `world-land.svg` only once something is found; loading all photos but the found ones *first* still leaks by order; and **a visible `<img>` can jump the queue or repeat a failed request even when every photo was asked for first.** Measured in Chrome over HTTP/1.1: with the 81st photo found, the server got it 8th. Fix: rows never ask for anything (Target 6).
+3. **Q1 as drafted asks about toes the photos don't show.** I opened each of these at 250 px (a phone) and at about 1000 px or more, and enlarged the feet of the first three.
+   - African Spurred Tortoise: a thick, column-like back leg and thick, scaly front legs show, also at 250 px. **The toes don't:** they are in the grass or turned away.
+   - Pig-nosed Turtle: front and back legs are wide, flat paddles.
+   - Spiny Softshell Turtle, from above: a long neck and small, striped feet, folded. **No webbing and no toes can be made out,** also not in crops of the 1280 px file.
+   - Blanding's Turtle: scaly legs with claws, no webbing to be seen.
 
-**Fine as is:** the rules (`animalBoard.ts`; no version bump), the trail and hearts, `getJson`, the journal's merge, `heldSigns`/`tagOutcome`, `renderCitation`, the pages router with `ssr: false`. No service worker. The round-end card opens after the journal has the find (`AnimalGame.tsx:394-403` writes on `end`; `:560` waits for the board).
+   So "no webbing between its toes" can't be the reason. Fix: Q1 has three options (Blanding's goes) and asks about the back legs, which do show (Targets 5 and 7). Q2 and Q3 show names, so they rest on no photo.
+4. **The review's statements about whole groups aren't ready to cite.** Four pages they need have no entry in `db/content/citations.json`, so they would show without a citation; the report's points name no source for the Eastern Box Turtle not being a tortoise. Fix: Target 7.
+5. **A clue can look sourced and not be.** `src/lib/cluePool.ts:18` puts the source's home page where a clue has no page, and 185 of 5398 clues render no citation. In this chapter it hits `birth:eggs` of the two extinct tortoises. Fix: only cited rows prove a claim (Target 1).
+6. **The dealer has room for one set per animal.** `AGS:42,73-82,99-103`: `sets: Map<seed id, set>`. Fix: `number[][]`. `[...map.keys()][k]` then `.get()` is the same pick as `[...map.values()][k]`, so continent deals and `?seed=` links don't change.
+7. **A saved round doesn't say which mode dealt it.** `savedGame.ts:16-24`, guard at `AGS:119`: a turtle round (`place: null`) would resume in "Surprise me". Fix: Target 3.
+8. **No page can scroll by itself.** `src/styles/globals.css:417-422` sets `overflow: hidden` on `html`, `body` and `#__next`. Fix: `/review/`'s `<main>` is its own scroller, as the other two screens own theirs; the global rule stays (Target 5).
+9. **The menu's replay text is wrong once the address has `?place=`.** `Sheets:545` says "add ?seed=N". Fix: show the whole address, built in one place.
+10. **`critterconnect.org/review/` would be a 404.** `deploy/Caddyfile:18` lists the game's paths. Add `/review /review/*`, and check it in `deploy/check.sh:90,99`.
+11. **`useWordsLearned.ts:20-27` overwrites another tab's words** (saves its cached list without re-reading). Out of scope; don't copy it for "done".
+
+**Fine as is:** the rules (`animalBoard.ts`; no version bump), the trail and hearts, `getJson`, the journal's merge, `heldSigns`/`tagOutcome`/`signProblems`, `renderCitation`, the pages router with `ssr: false`. No service worker, and no CSP in `deploy/Caddyfile`. The round-end card opens after the journal has the find (`AnimalGame.tsx:394-403` writes on `end`; `:560` waits for the board).
 
 **Corrections to the report:** all 115 journal photos are 1.58 MB on first open (measured in Chrome, no 429s), not 0.8. Dealing a chapter takes 50-70 ms on this server, against about 255 ms for today's "Surprise me", so phone time is not a risk of its own.
 
 ### Target design
 
-**Files.** New: `src/clueGame/chapters.ts` (types and data only), `src/clueGame/chapterRules.ts` (pure functions), `src/pages/review.tsx` (like `explore.tsx`, `ssr: false`), `src/components/chapter/{ReviewScreen,QuizQuestion,ChapterNotice}.tsx`, `src/components/chapter/{savedReview,useChaptersDone}.ts`, `src/components/clueGame/{SourceList,PreloadImages}.tsx`, `tests/clueGame/chapters.test.ts`. Deleted: `src/app/api/clue-game/range/`.
+**Files.** New: `src/clueGame/chapters.ts` (types and data only), `src/clueGame/chapterRules.ts` (pure functions), `src/lib/pictures.ts`, `src/pages/review.tsx` (like `explore.tsx`, `ssr: false`), `src/components/chapter/{ReviewScreen,QuizQuestion,ChapterNotice}.tsx`, `src/components/chapter/{savedReview,useChaptersDone}.ts`, `src/components/clueGame/SourceList.tsx`, `tests/clueGame/chapters.test.ts`. Deleted: `src/app/api/clue-game/range/`.
 
 #### 1. Chapter file and check
 
 ```ts
-// chapters.ts. Animals are scientific names; tags are the records' own.
-export interface ChapterSource { source: string /* registry key */; url: string; says: string /* the words relied on */ }
-/** Stated once; points, chart and quiz refer to it by tag. */
-export interface ChapterFact { tag: string; yes: string[]; no: string[]; noBecause?: { group: string; url: string } }
+// chapters.ts. Animals are scientific names; tags are the records' own; pages are urls in `sources`.
+/** What cited records must prove: every animal in `of` holds the `yes` tags and provably lacks the `no` tags. */
+export interface Claim { of: readonly string[]; yes?: readonly string[]; no?: readonly string[] }
+/** Words on screen with all they rest on: claims, and pages for what no tag says. */
+export interface Line { text: string; claims: readonly Claim[]; pages: readonly string[] }
+/** Proved of the right option, and its opposite proved of every other one. */
+export interface Decider { tag: string; is: 'yes' | 'no' }
 export interface QuizQuestion {
-  ask: string; options: string[]; /* right one first */ answer: { tag: string; is: 'yes' | 'no' };
-  photosOnly?: Record<string, { file: string; alt: string }>;
-  reasons?: { right: { text: string; tag: string; is: 'yes' | 'no' }; wrong: Array<{ text: string; tag: string }> };
-  why: string; sources: string[] /* urls */;
+  ask: string; right: string; wrong: readonly string[]; answer: Decider;
+  /** Proved yes of every option: what `ask` says of them all. */
+  premise: readonly string[];
+  /** Q1's second step. A wrong reason is true of every option (proved). */
+  reasons?: { right: Decider & { text: string; pages: readonly string[] }; wrong: ReadonlyArray<{ tag: string; text: string }> };
+  /** No names before the answer. `page`: the Commons page of the photo that `alt` describes. */
+  photosOnly?: Readonly<Record<string, { page: string; alt: string }>>;
+  why: Line;
 }
 export interface Chapter {
-  key: string; name: string; shortName: string; animals: string[]; lesson: string; facts: ChapterFact[];
-  points: Array<{ text: string; tags: string[]; sources: string[] }>;
-  chart: { columns: Array<{ label: string; tag: string }>; rows: Array<{ label: string; animals: string[] }> };
-  quiz: QuizQuestion[]; sources: ChapterSource[];
+  key: string; name: string; shortName: string; animals: readonly string[];
+  /** Every set asks at least one of these. */
+  lesson: readonly string[];
+  points: readonly Line[];
+  chart: { columns: ReadonlyArray<{ label: string; tag: string }>; rows: ReadonlyArray<{ label: string; animals: readonly string[] }> };
+  quiz: readonly QuizQuestion[];
+  /** A page's word that a whole group lacks a sign. */
+  groupNoes: ReadonlyArray<{ group: string; tag: string; page: string }>;
+  sources: ReadonlyArray<{ source: string /* registry key */; url: string; says: string /* the words relied on */ }>;
 }
 export const CHAPTERS: readonly Chapter[];
 export const chapterByKey = (key: string | null): Chapter | null; // .find, so `constructor` isn't a chapter
 ```
 
-A second chapter is one more object, plus citations for its pages. Build 4's "checked continents" is a field to add then, not now.
+The right option is a field, not a position. Nothing in the file repeats what a record says; it states what the words need, and the records prove it. A second chapter is one more object, plus citations for its pages: `lesson` as "any one of" fits all 11 definitions in the research's `chapters.json` (one tag in seven, two in four), and dealt with it they give the report's result (nine reach the goal, two don't, as there). Build 4's "checked continents" is a field to add then, not now.
 
 ```ts
 // chapterRules.ts
-chapterProblems(chapter, pool, book): string[]        // claims only: cheap, no dealing
-chapterSets(chapter, book): number[][] | null          // null: goal not reached
-checkChapters(pool): Array<{ key; problems; sets; fewest }>  // both, for tests and `content -- check`
-factSources(pool, tags, animals): Source[]             // the clue rows behind a "yes"
+proofOf(chapter, pool, animal, tag): { is: 'yes' | 'no'; sources: Source[] } | null   // null: nothing cited proves either
+checkChapter(chapter, pool, book): { problems: string[]; sets: number[][] }            // everything a chapter needs to open
+chapterSets(chapter, book): number[][] | null                                          // null: goal not reached
+chartCell(chapter, pool, animals, tag): 'yes' | 'no' | string[] | null
+lineSources(chapter, pool, claims, pages): Source[]
+foundIn(chapter, journal): number
 roundLine(chapter, animal, found: boolean, journal): string
 ```
 
-`chapterProblems` fails when:
-- an animal isn't in the pool; a tag used in a point, chart, answer or reason isn't in `facts`; or a question's option is stated neither yes nor no for a tag it is asked about (in the chart, such an animal just isn't named);
-- **yes**: no *sourced* clue of that animal holds the tag (directly or through `heldSigns`);
-- **no**: the record holds the tag, or nothing proves the no. Proof is a conflict from `tagOutcome` (family, system: kinds with a full record), a held sign whose `denies` lists it, or `noBecause`: a family or order all those animals belong to, and a listed source about that group. **A missing sign alone is a problem, never a no.**
-- a question: not exactly one option on the answer's side; the right reason isn't true of the right option alone; a wrong reason isn't true of every option; an option has no photo; a `photosOnly` photo's file is no longer the one described;
-- a source has empty `says` or no rendered citation.
+**`proofOf` is the one answer to "is this true of that animal, and who says so".** The check, the chart and the Sources lists all read it. It counts only clue rows whose page is in `pool.citations`:
+- **yes**: a cited row holds the tag, directly or through `heldSigns`.
+- **no**, never when any row, cited or not, holds the tag:
+  - a trait (`family:`, `system:`…): `tagOutcome` gives a conflict; sources = the cited rows with that prefix;
+  - a sign: adding it to one the animal holds makes `signProblems` report a contradiction (no turtle needs this; two of the other ready chapters do), or a `groupNoes` entry covers a group on the animal's record; sources = that row, and the entry's page.
+- **A missing sign alone gives null, never a no.**
 
-What it can't check: that a page says `says`, and what a photo shows. Those are read and looked at by whoever writes the chapter (add to `docs/CONTENT_SOURCES.md`).
+`checkChapter` reports:
+- an animal that isn't in the pool; a claim, answer, premise, reason or wrong reason that `proofOf` doesn't prove for each animal it is about;
+- options that repeat or aren't in the chapter; two reasons with one tag; an option with no photo; a `photosOnly` photo that is no longer the one described;
+- a chart cell with nothing to show;
+- a page used but not in `sources`, with empty `says`, or without a rendered citation;
+- no sets from `chapterSets`.
 
-**Where it runs:** `npm test` (committed profiles), `npm run content -- check` (live rows; exit 1), and in the browser: `/explore/` runs both functions, `/review/` only the cheap one. Not inside `validatePool`: tests run that on tiny pools. **When it fails live:** `console.error` with the problems and `ChapterNotice`: "Turtles and tortoises is being updated. Try again soon." Unknown or empty key: "There's no chapter by that name." Both `role="alert"`, with a link to the globe, and unknown keys fetch nothing.
+What it can't check: that a page says `says`, that the claims listed are all that the words claim, and what a photo shows. Those are read and looked at by whoever writes the chapter (add to `docs/CONTENT_SOURCES.md`).
 
-**Tried on the committed content:** every yes below already has a cited clue; family and system noes are `exclusive-` and `complete-conflict`; `webbed_feet` is `unknown` for the tortoises, so it needs `noBecause`.
+**Where it runs:** `npm test` (committed profiles), `npm run content -- check` (live rows; exit 1), and on **both** `/explore/` and `/review/`: the same call, so a chapter that can't be played can't be finished either. About 100 ms on this server (claims 30, sets 70). Not inside `validatePool`: tests run that on tiny pools. **Any problem live:** `console.error` with the list and `ChapterNotice`: "Turtles and tortoises is being updated. Try again soon." Unknown or empty key: "There's no chapter by that name." Both `role="alert"`, with a link to the globe, and unknown keys fetch nothing.
+
+**Tried:** this data shape and check, as a scratch script on the committed content: 0 problems, every chart cell as in section 7. Each of these was reported: a premise false of one option, a premise's record gone, the wrong option given as right, two right options, a wrong reason not shared, a missing sign used as a no, `webbed_feet: no` without its group page, an uncited `birth:eggs`, an uncited row that contradicts a no, a page without a citation, a replaced photo, an animal gone.
 
 #### 2. Dealing
 
-`chapterSets` is the report's tested rule, unchanged: members by id; for each, `mulberry32(hash32(`${key}:${id}:${turn}`))` draws `max(6, ceil(60%))` of them with it, `pickSuspectSet(…, null)` picks; keep the set if it is new, `dealClues` asks the lesson, and at most one question is a `region:`. Stop after the pass with 8 sets and every animal in 3; null after 20 passes. Numbers in one `CHAPTER_DEAL` constant. Reproduced: 14 sets, all ask `system:freshwater`, each animal in 4 to 9.
+`chapterSets` is the report's tested rule: members by id; for each, `mulberry32(hash32(`${key}:${id}:${turn}`))` draws `max(6, ceil(60%))` of them with it, `pickSuspectSet(…, null)` picks; keep the set if it is new, `dealClues` asks one of the lesson's tags, and at most one question is a `region:`. Stop after the pass with 8 sets and every animal in 3; null after 20 passes. Numbers in one `CHAPTER_DEAL` constant. Reproduced: 14 sets, all ask `system:freshwater`, each animal in 4 to 9.
 
-`AGS` builds `sets = chapter ? chapterSets(chapter, book) : <today's loop, as an array>`; `deal` indexes the array. Place is null, so region questions work as in "Surprise me". `ANIMAL_RULES.version` stays: no rule changes, and a bump would drop every open save. The deal never reads the journal: no memory across runs (the report's reason: it would give answers away).
+`AGS` builds `sets = chapter ? checkChapter(…).sets : <today's loop, as an array>`; `deal` indexes the array. Place is null, so region questions work as in "Surprise me". `ANIMAL_RULES.version` stays: no rule changes, and a bump would drop every open save. The deal never reads the journal: no memory across runs (the report's reason: it would give answers away).
 
 **Time:** no worker, no new loading state; "Loading animals…" covers it. E2E reuses the Anywhere timing block (`scripts/e2e.mjs`, 3 loads at x1, 3 at x4) for the chapter and records both. **Continent unchanged:** the final run's rounds (mystery, suspects; seed 7) must equal `$S/baseline-e2e/report.json`'s.
 
@@ -181,79 +210,111 @@ What it can't check: that a page says `says`, and what a photo shows. Those are 
 
 #### 4. The round's line and the run's end
 
-In `RoundEndSheet`'s footer, above the button, so it shows without scrolling; also appended to `roundEndAnnouncement`. Report's words:
+In `RoundEndSheet`'s footer, so it shows without scrolling; also appended to `roundEndAnnouncement`. Mid-run it stands above the button; at the run's end it takes the place of "Trail N total" inside the trail box, so the footer grows by a line or two, not by a block. Report's words:
 - New: "New in Turtles and tortoises: Pancake Tortoise. 4 of 11 found."
 - Again: "Pancake Tortoise again. 4 of 11 found."
 - Lost, any way: "The Pancake Tortoise got away. Still 3 of 11 found."
 
 Count = chapter animals in the journal, plus this find. "Again" = `timesSolved > 1`. Both come from the journal, which already has the find when the card opens, so a reload of a finished round gives the same line and nothing new is stored. Continent finds count.
 
-`trail.over` in a chapter, won or lost: the button is a `Link`, "Read the review", to `/review/?chapter=<key>`, and clears the saved review step, so a new run starts at *Read*. The finished round stays saved, so Back returns to its card. A new run starts from the review ("Play a new run": `clearSavedGame()`, then `/explore/?chapter=<key>`, as the globe does). Continent mode keeps "New trail".
+`trail.over` in a chapter, won or lost: the button is a `Link`, "Read the review", to `/review/?chapter=<key>`, and clears the saved review step, so a new run starts at *Read*. The finished round stays saved, so Back returns to its card. Continent mode keeps "New trail" and "Trail N total".
+
+The links between the two pages have `prefetch={false}`: a production `Link` otherwise fetches the other page's script when it scrolls into view, which would tell the server that a run or the quiz ended. It still fetches on hover or touch (`next/dist/client/link.js`): accepted, the player is about to tap and the tap asks the same. The dev server never fetches on view, so E2E can't see a missing `prefetch={false}`.
 
 #### 5. `/review/`
 
-`ReviewScreen` owns the state; `QuizQuestion` is drawn from props. Normal scrolling page, safe-area padding, one column.
+`ReviewScreen` owns the state; `QuizQuestion` is drawn from props. `<main>` is `h-dvh overflow-y-auto` with safe-area padding, one column.
 
-- **State (tab):** `cc:review` in `sessionStorage` = `{ v: 1, chapter, seed, step, picks: Array<{ option: string; reason?: number }> }`; step 0 = *Read*, 1..n = question, n+1 = end. Read once; dropped if it is another chapter's or names an option that no longer exists. `seed` is new per attempt; order = `shuffled(options, mulberry32(hash32(`${seed}:${i}`)))`, so a reload keeps it.
+- **Loading:** "Loading animals…"; if the pool fails, the game's "Could not load the animals. Check the connection and reload." (`role="alert"`). Neither is "being updated", which means the content is wrong.
+- **State (tab):** `cc:review` in `sessionStorage` = `{ v: 1, chapter, seed, step, picks: Array<{ option: string; reason?: string }> }`; step 0 = *Read*, 1..n = question, n+1 = end. An option is stored as its scientific name and a reason as its tag, never as a place on screen.
+- **Order:** `seed` is new per attempt. Options = `shuffled([right, ...wrong], mulberry32(hash32(`${seed}:${i}:options`)))`; reasons the same with `:reasons`. So the right one has no fixed place, and a reload keeps both orders.
+- **Restore:** read once, and used only when it fits today's chapter: same key; a whole step in range; picks = the answered questions before this step, plus maybe this one; each option among that question's; each reason among its reasons, and no earlier question without one it needs. Anything else starts at *Read*.
 - **Done (device):** `critter-connect:chapters-done:v1` = list of keys. `useChaptersDone(): { done, markDone }`. `markDone` re-reads storage, unions, writes; unknown keys kept; never removed. Parser: rename `parseWords` to `parseStringList` and use it for both. Set when the last question is answered, right or wrong.
-- **Flow:** *Read* (points, chart, "Start the quiz") → question → "Next question" → end ("Play a new run", "Read it again", which starts a new attempt). When done, *Read* says "Done" beside the title.
-- **Question:** options are buttons in a `role="group"` named by the question. One tap answers; no undo. Then: names on all, "Right answer" / "Your answer" in words plus ✓/✗ (never color alone), `aria-disabled` (not `disabled`, which drops focus), the result, then `why`. Q1: picking the animal shows names and result, then the reasons; `why` comes after the reason. Wrong animal: "That's the Pig-nosed Turtle. The tortoise is the African Spurred Tortoise."
-- **Q1 before the answer:** image `alt` describes, never names. Tortoise: "Sandy domed shell; thick legs like posts, short blunt feet." Pig-nosed: "Smooth dark shell, pale belly; swimming with wide flat paddles." Softshell: "Flat olive shell with dark spots, seen from above; broad fanned feet with skin between the toes." Photos whole (`object-contain`; the tortoise's back leg is at the edge), at least 200 px wide at 390.
+- **Flow:** *Read* (points, chart, "Start the quiz") → question → "Next question" → end ("Play a new run", "Read it again", which starts a new attempt). *Read* shows "4 of 11 found" (`foundIn`), and "Done" when done.
+- **An unfinished run** of this chapter in the tab (`readSavedGame()`, trail not over): the button is "Back to your run" and clears nothing. Otherwise "Play a new run": `clearSavedGame()`, then `/explore/?chapter=<key>`, as the globe does.
+- **Question:** options are buttons in a `role="group"` named by the question. One tap answers; no undo. Then: names on all, "Right answer" / "Your answer" in words plus ✓/✗ (never color alone), `aria-disabled` (not `disabled`, which drops focus), the result, then `why`. Result, right: "Right: that's the African Spurred Tortoise." Wrong: "That's the Pig-nosed Turtle. The right answer is the African Spurred Tortoise."
+- **Q1's second step** comes after either answer: "How can you tell?" and the reasons as buttons, marked the same way. A wrong reason gets "True, but of every animal here.", then the right one is marked and `why` shows.
+- **Q1 before the answer:** `alt` says what the photo shows, never the name:
+  - Tortoise: "On grass, seen from the side: a high, sandy brown shell and thick, scaly legs."
+  - Pig-nosed: "Swimming: a smooth, dark shell, a pale underside, and wide, flat paddles for legs."
+  - Softshell: "Seen from above: a smooth, olive shell with dark spots, a long neck, and small, striped feet."
+
+  Photos whole (`object-contain`; the tortoise's back leg, which the reason is about, is at the left edge), at least 200 px wide at 390.
 - **Credits** under each photo from the start (`PhotoCredit`), outside the button: a link in a button is invalid. The file address contains the species; accepted, the licence needs the link.
-- **Focus:** to the step's heading on a step change, to the result (`tabIndex=-1`) after an answer; not on first load or reload. No live region as well, or it reads twice.
+- **Focus:** to the step's heading whenever a step shows, first load included, and `<main>` back to its top; to the result (`tabIndex=-1`) after an answer. Tested: with focus on `body`, PageDown doesn't move an inner scroller; with focus on the heading it does. No live region as well, or it reads twice.
 - Targets 44 px or more; chart is a real `<table>` with `scope`; it must not scroll sideways at 390.
 
 #### 6. Same requests, whatever was found
 
+**Rule: a sheet or page asks, its rows only draw.** No component that shows a found animal, an answer or a step can make a request.
+
 | Request that varies today | After |
 |---|---|
-| Globe: `ranges/?species=<found>`, none at 0 | `GET /api/clue-game/ranges/`, no parameter: all 117 maps (about 72 KB compressed), once the globe is ready; client keeps the found ones |
-| Journal: `range/?species=<id>` per find | Same `ranges/` address, asked when the journal opens, found or not. It gains `areaKm2`; `rangePath(geometry)` in `worldMap.ts` draws the path. **Old endpoint deleted** |
-| Journal: `world-land.svg`, only with a find | In the preload block |
-| Journal: found animals' photos, by scroll, found first | Preload block: all 115 at 120 px, eager, in pool order, before the list in the DOM |
-| Review: a photo set per saved step (new) | Preload block: every quiz photo on open, whatever the step. Step and "done" are never in an address |
+| Globe: `ranges/?species=<found>`, none at 0 | `GET /api/clue-game/ranges/`, no parameter: all 117 maps (about 72 KB compressed). One effect asks once the globe is ready; another draws the found ones |
+| Journal: `range/?species=<id>` per find | `JournalSheet` asks for the same `ranges/` address when it opens, found or not, and hands each `RangeMap` its own feature. It gains `areaKm2`; `rangePath(geometry)` in `worldMap.ts` draws `Polygon` and `MultiPolygon`. **Old endpoint deleted** |
+| Journal: `world-land.svg`, only with a find; found animals' photos, by scroll, found first | `JournalSheet` calls `loadPictures([world-land.svg, all 115 photos at 120 px in pool order])` when it opens |
+| Review: a photo set per saved step (new) | `ReviewScreen` calls `loadPictures` with all 7 quiz photos at 500 px (about 430 KB), in chapter order, whatever the step. Step and "done" are never in an address |
 
-`PreloadImages({ urls })` is a `hidden` div of eager `<img alt="">`, used by both. The visible portraits reuse those addresses, so they come from cache.
+```ts
+// src/lib/pictures.ts: the only code that asks for these pictures.
+/** Fetches each address not asked for yet, in the order given, once per page load. */
+export function loadPictures(urls: readonly string[]): void
+/** The picture's `blob:` address; undefined on its way, null if it failed. Never asks. */
+export function usePicture(url: string): string | null | undefined
+```
 
-**Not a leak, unchanged:** the round's five photos and the end card's large one (loaded won or lost), a picked place's outline, links the player taps. The place card marks finds with emoji badges, no photos. The deal doesn't depend on finds. These are all the readers of the journal (`GlobeScreen`, `PlaceCard`, `AnimalGame`, `JournalSheet`).
+- `fetch` to blob, addresses kept for the page's life (1.6 MB), `useSyncExternalStore` for the readers. `SpeciesPortrait` and the quiz photos show a `blob:` address, so showing one can't cause, reorder or repeat a request. Plain `fetch` calls share one priority, so the browser sends them in order.
+- **A failed photo stays failed until the page is reloaded:** the emoji badge in the journal, the `alt` text in the quiz, one `console.warn`. Nothing retries, found or not.
+- **Checked:** both photo hosts (`thumb.` and `upload.wikimedia.org`) send `Access-Control-Allow-Origin: *` with and without `Origin`, and Chrome fetched one from each to a blob, also when an `<img>` had put it in the cache. No CSP to change. `fetch` also stops sending Wikimedia's own cookies with these photos.
+- **Measured** in Chrome against an HTTP/1.1 server (the case that reorders), 115 photos with 0, 1, 5 and 115 found: they arrived in pool order every time, also with 429 and 503 answers. The first design (hidden `<img>`s first) gave the find's place away.
 
-**Proof in E2E:** a fresh browser context (`Target.createBrowserContext`; `openPage` takes an optional id) per case: journal with 0, 1 (a turtle) and all 117; review also with "done" and a saved step. Same path each time: globe with a place picked, game with a fixed seed, journal open and scrolled to the end, review. Record every request to every host (dev-server hot-reload traffic aside), cache hits left out. Sorted lists must be equal, Wikimedia's also in order, with 115 portraits in each. This catches found-only fonts too.
+**Not a leak, unchanged:** the round's five photos and the end card's large one (loaded won or lost), a picked place's outline, links the player taps. The place card marks finds with emoji badges, no photos. The deal doesn't depend on finds. These are all the readers of the journal (`GlobeScreen`, `PlaceCard`, `AnimalGame`, `JournalSheet`), plus `ReviewScreen`'s count.
+
+**Proof in E2E:** a fresh browser context (`Target.createBrowserContext`; `openPage` takes an optional id) per case: journal with 0, 1 (a turtle) and all 117; review also with "done" and a saved step. Same path each time: globe with a place picked, game with a fixed seed, journal opened, scrolled to the end, closed and opened again, review.
+- **Our server:** every request by CDP (dev-server hot-reload traffic aside); sorted lists equal. This catches found-only fonts too.
+- **Wikimedia:** CDP `Fetch.continueRequest({ url })` sends each `*.wikimedia.org` request on to a stub in `e2e.mjs`, so Wikimedia gets none of these. The stub is HTTP/1.1, answers `no-store` with `Access-Control-Allow-Origin: *`, and logs **what it receives**. CDP's own order can't prove this: it showed pool order while the server got the 81st photo 8th.
+- Per case: the same requests, sorted; from the journal's opening on, all 115 photos, each once and within 6 places (Chrome's connections per host) of pool order; every portrait's `src` is `blob:`. The stub answers 429 for three photos, one of them the single find: still asked once, and its badge shows. Use status codes, not dropped connections: Chrome itself repeats those a few times, whatever was found.
 
 Endpoint references to update: `AGENTS.md:55`, `README.md:25`, `docs/CLUE_MATCH.md:29,33,50`, `docs/DATABASE_SCHEMA.md:29,168-175`, `docs/DRIZZLE_ORM_GUIDE.md:18-19`, `src/clueGame/worldMap.ts:12`, `.claude/skills/playtest/SKILL.md:21`. The view's `svg_path` column then has no reader: say so in `DATABASE_SCHEMA.md`, leave the view (no DB change).
 
 #### 7. Words and sources
 
-Changed from the report: Q1's options and its sentence.
+Changed from the report: P1's words, the chart's third heading, Q1's options, reason and explanation.
 
-| On screen | Listed sources |
-|---|---|
-| **P1** All eleven are one order: each has a shell, no teeth, and lays its eggs on land. | SDZ |
-| **P2** Tortoises are one family of land animals with unwebbed feet. The other six here live in or beside fresh water, and their feet are webbed. | ADW-T, SDZ |
-| **P3** A flat shell doesn't make a water turtle: the Pancake Tortoise has one. Living on land doesn't make a tortoise: the Eastern Box Turtle, which isn't in the game, does too. | Smithsonian, IN-DNR, ADW-B |
-| **Chart** Tortoises (5): no, no, Pancake Tortoise. The other six: yes, yes, Big-headed Turtle, Spiny Softshell Turtle, Yangtze Giant Softshell Turtle. | from the records |
-| **Q1** Which of these is a tortoise, and how can you tell? African Spurred Tortoise · Pig-nosed Turtle · Spiny Softshell Turtle. *Thick back legs, and no webbing between its toes.* Wrong: *It has a shell. It lays its eggs on land.* → A shell and eggs on land are true of all three. The feet show who walks and who swims. | ADW-T, SDZ |
-| **Q2** Which of these also lives in fresh water? Spiny Hill Turtle · Radiated Tortoise · African Spurred Tortoise. → The other two are tortoises, and all tortoises live on land. | ADW-T |
-| **Q3** All three have flat shells. Which one lives only on land? Pancake Tortoise · Big-headed Turtle · Spiny Softshell Turtle. → It's a tortoise, and all tortoises live on land. | ADW-T, Smithsonian |
+| On screen | Claims (yes; no) | Listed pages |
+|---|---|---|
+| **P1** All eleven belong to one order: a shell, no teeth, and eggs laid on land. | all 11: `order:testudines`, `covering:shell`, `toothless`, `eggs_on_land` | SDZ |
+| **P2** Tortoises are one family of land animals with unwebbed feet. The other six here live in or beside fresh water, and their feet are webbed. | the 5: `family:testudinidae`, `system:terrestrial`; no `system:freshwater`, `webbed_feet`. The 6: `system:freshwater`, `webbed_feet`; no `family:testudinidae` | ADW-T, SDZ |
+| **P3** A flat shell doesn't make a water turtle: the Pancake Tortoise has one. Living on land doesn't make a tortoise: the Eastern Box Turtle, which isn't in the game, does too. | Pancake: `flat_shell`, `family:testudinidae`; no `system:freshwater` | Smithsonian, IN-DNR, ADW-E |
+| **Chart** Lives in fresh water? · Webbed feet? · Flat shell: for example. Tortoises (5): no · no · Pancake Tortoise. The other six: yes · yes · Spiny Softshell Turtle, Big-headed Turtle, Yangtze Giant Softshell Turtle. | computed | none |
+| **Q1** Which of these is a tortoise, and how can you tell? African Spurred Tortoise · Pig-nosed Turtle · Spiny Softshell Turtle. *Its back legs are thick, like an elephant's.* Wrong: *It has a shell. It lays its eggs on land.* → A shell and eggs on land are true of all three. Thick back legs suit life on land. The other two have webbed feet, for swimming. | answer and right reason `family:testudinidae`; wrong reasons `covering:shell`, `eggs_on_land`; why: the other two `webbed_feet` | ADW-T, SDZ |
+| **Q2** Which of these also lives in fresh water? Spiny Hill Turtle · Radiated Tortoise · African Spurred Tortoise. → The other two are tortoises, and all tortoises live on land. | premise `system:terrestrial`; answer `system:freshwater`; why: the other two `family:testudinidae` | ADW-T |
+| **Q3** All three have flat shells. Which one lives only on land? Pancake Tortoise · Big-headed Turtle · Spiny Softshell Turtle. → It's a tortoise, and all tortoises live on land. | premise `flat_shell`, `system:terrestrial`; answer no `system:freshwater`; why: Pancake `family:testudinidae` | ADW-T |
 
-Chart cells are computed from `facts`: all yes, all no, or the names of the yes animals. So "flat shell" never prints a "no" that nothing proves.
+- **P1** has no tense, because the Floreana and Pinta Island tortoises are extinct, and says "eleven", not "all turtles". It uses `eggs_on_land`, not `birth:eggs`: that one has no citation for those two.
+- **Q1's reason** is what the photo shows and ADW-T says of the family, so its tag is the family's. Webbing is stated only where a record or page carries it (P2, the chart, `why`), never as something to see.
+- **Chart cells** come from `chartCell`: all yes, all no, or the names proved yes; with neither, a problem. A column with any names in it gets ": for example" after its label, so silence about an animal doesn't read as "no".
 
-- **ADW-T** `animaldiversity.org/accounts/Testudinidae/` (new): "All are terrestrial…"; "thick, elephantine rear legs, short, web-less feet". Also `webbed_feet`'s `noBecause`.
-- **SDZ** `animals.sandiegozoo.org/animals/turtle-and-tortoise` (new, key `sdzwa`): turtles "are the only ones that also have a shell"; "don't have teeth"; "All turtles and tortoises lay eggs, which they bury in soil, sand, or vegetation"; "Tortoises do not have webbed feet"; "Turtles tend to have webbed feet for swimming"; "Other turtles live in fresh water".
-- **IN-DNR** `www.in.gov/dnr/…/animals/eastern-box-turtle` (new, key `government`): "terrestrial, spending most its life on land".
-- **ADW-B** `animaldiversity.org/accounts/Terrapene_carolina/` (new): Family Emydidae, so not a tortoise (Testudinidae).
-- **Smithsonian** `nationalzoo.si.edu/animals/african-pancake-tortoise` (has an entry): "a thin, flat shell".
+Sources, each page read again on 2026-12-25:
+- **ADW-T** `animaldiversity.org/accounts/Testudinidae/` (new): "All are terrestrial and inhabit warm areas"; "Adaptations for terrestrial life include thick, elephantine rear legs, short, web-less feet". Also the `groupNoes` page for `webbed_feet`.
+- **SDZ** `animals.sandiegozoo.org/animals/turtle-and-tortoise` (new, key `sdzwa`): "they are in the taxonomic order called Chelonia" (our records say Testudines, and prove the name); "turtles are the only ones that also have a shell"; "Turtles and tortoises don’t have teeth"; "All turtles and tortoises lay eggs, which they bury in soil, sand, or vegetation"; "Tortoises do not have webbed feet"; "Turtles tend to have webbed feet for swimming".
+- **ADW-E** `animaldiversity.org/accounts/Emydidae/` (new): "are terrestrial (Terrapene, except T. coahuila)"; "The Emydidae are most closely related to the tortoises (Testudinidae)", so another family. It replaces the *Terrapene carolina* page, which is titled "Florida Box Turtle".
+- **IN-DNR** `www.in.gov/dnr/fish-and-wildlife/wildlife-resources/animals/eastern-box-turtle` (new, key `government`): "The Eastern box turtle (Terrapene carolina)"; "is terrestrial, spending most its life on land".
+- **Smithsonian** `nationalzoo.si.edu/animals/african-pancake-tortoise` (has an entry): "has a thin, flat shell".
 
-All read on 2026-12-25. New entries go in `citations.json` (`accessed`, `cite`; ADW's as its "To cite this page" says).
+New entries go in `citations.json` (`accessed`, `cite`; ADW's as its "To cite this page" says, the others in the form of that source's entries there).
 
-**How they show:** one closed "Sources (n)" per step: the listed ones, then `factSources` for what that step says about each animal (chart columns; a question's answer and reasons). SDZ only says turtles "tend to" have webbed feet; the six animals' own pages carry that claim. All of those are already cited in the pool. Extract `SourceList` from `FactsWithSources` (same DOM, so today's checks hold). `poolFromRows` also renders the chapters' pages into `pool.citations`, because the registry never reaches the client. No content build needed.
+**How they show:** one closed "Sources (n)" per step (32 on *Read*, 4 to 10 on a question): the listed pages, then the cited pages behind every claim of that step (`lineSources`). SDZ only says turtles "tend to" have webbed feet; the six animals' own pages carry that claim. Extract `SourceList` from `FactsWithSources` (same DOM, so today's checks hold).
+
+**How the pages reach the client:** `CitationData` gains `extra?: ReadonlyArray<{ source: string; url: string }>`, which `poolFromRows` renders into `pool.citations` like any cited page. `contentCitations.ts` exports one `citationData` (registry, pages, the chapters' sources), used by `cluePool.ts` and `tests/clueGame/contentPool.ts`, so `pool.ts` knows nothing of chapters. No content build needed.
 
 #### 8. Tests and docs
 
-`tests/clueGame/chapters.test.ts`: write the ways it can fail first (each bullet of the check, plus: a missing sign accepted as a no; sets that miss an animal, the lesson, or have two map questions), then the code. It runs `checkChapters` on the committed pool, and broken copies of the chapter must each be reported. `content -- check` prints sets and fewest per animal: that is the brief's script.
+`tests/clueGame/chapters.test.ts`: write the ways it can fail first (each case under "Tried" in section 1, plus: sets that miss an animal or the lesson, or have two map questions; a two-tag lesson where only the first tag counts; a saved review that doesn't fit), then the code. It runs `checkChapter` on the committed pool, and broken copies of the chapter must each be reported. `content -- check` prints sets and fewest per animal: that is the brief's script.
 
-`scripts/e2e.mjs`, new blocks: a won run, then a lost run by three wrong names (`__nameIt`), both to the review; every mystery one of the 11 and every round asks the lesson; the line when new, again, lost, and after a reload; the quiz once by keyboard, once by touch at 390×844, with right and wrong answers; reload in a round, at *Read* and mid-question (same order); "done" after a new visit, and with two tabs; unknown key; `?chapter=` with `?place=`; a chapter save not resumed in "Surprise me" and the reverse; the Target 6 proof; both timings; screenshots light and dark. `scripts/e2e-fresh.mjs:61` warms `/review/` and `ranges/`. CI's `e2e` job stops at 20 minutes (`.github/workflows/ci.yml:64`) and its last run took 14 min 43 s: raise the limit to 30.
+`scripts/e2e.mjs`, new blocks: a won run, then a lost run by three wrong names (`__nameIt`), both to the review; every mystery one of the 11 and every round asks the lesson; the line when new, again, lost, and after a reload; the round-end card at 375×548, mid-run and at the run's end (name in view as it opens, line and button whole); the quiz once by keyboard, once by touch at 390×844, with right and wrong answers; the review scrolled to its last control by touch and by PageDown; reload in a round, at *Read*, mid-question and before Q1's reason (same orders, same picks); a saved step that doesn't fit starts at *Read*; "Back to your run" resumes the round; in a context of its own, with the pool changed by CDP `Fetch`: a failed pool shows the load error, and a pool with one claimed record removed shows "being updated", on both pages; "done" after a new visit, and with two tabs; unknown key on both pages; `?chapter=` with `?place=`; a chapter save not resumed in "Surprise me" and the reverse; the Target 6 proof; both timings; screenshots light and dark. `scripts/e2e-fresh.mjs:61` warms `/review/` and `ranges/`. CI's `e2e` job stops at 20 minutes (`.github/workflows/ci.yml:64`) and its last run took 14 min 43 s: raise the limit to 30.
 
-Docs: `CONTEXT.md` gains *Chapter* (a set of related animals with one lesson, played as a trail) and *Chapter review* (*Read*, then the quiz), and *Trail* says "from one place or chapter"; `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md` (writing a chapter), `AGENTS.md` "Where Things Live". `Privacy.tsx`: add "which chapters you've finished" to what stays on the device.
+Docs: `CONTEXT.md` gains *Chapter* (a set of related animals with one lesson, played as a trail) and *Chapter review* (*Read*, then the quiz), *Trail* says "from one place or chapter", and *Source* (`:148`) no longer says "No screen shows a trait's source": the chapter review does; `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md` (writing a chapter), `AGENTS.md` "Where Things Live". `Privacy.tsx`: add "which chapters you've finished" to what stays on the device, and move its `updated` date (`:6`).
 
 Release smoke: `check-live-board.mjs "https://play.critterconnect.org/explore/?chapter=turtles"`, and `/review/` opened in a browser: 200 alone proves nothing, both pages are empty shells.
 
@@ -261,9 +322,12 @@ Release smoke: `check-live-board.mjs "https://play.critterconnect.org/explore/?c
 
 | What | Result |
 |---|---|
-| A content build changes a claimed record or Q1's photo | `npm test` fails first; live, "being updated" on both pages, continent mode unaffected |
-| A photo fails or Wikimedia answers 429 | Q1: the description shows as text, still answerable; journal: badge, as now |
+| A content build changes a claimed record, its citation or Q1's photo | `npm test` fails first; live, "being updated" on both pages, continent mode unaffected |
+| The pool doesn't load | Both pages say so and how to retry; not "being updated" |
+| The browser still has the pool from before the deploy (cached up to 11 minutes) | It lacks the chapter's citations, so "being updated" until a later reload. Only for someone who just played |
+| A photo fails or Wikimedia answers 429 | Q1: the description shows as text, still answerable; journal: badge. Not asked again until a reload, for any player |
 | Storage blocked | Plays and reviews; nothing kept after a reload |
+| A saved quiz no longer fits the chapter | Starts at *Read* |
 | Second run in the same tab | "Read the review" clears the old step, or it would open on the end screen |
 | Finished run, address opened again | Shows the finished card (as now); a new run is one tap further, on the review |
 | Tab open across the deploy | Old globe gets all maps and may draw unfound ones too until a reload; old journal has no maps (404). Both harmless |
@@ -272,14 +336,17 @@ Release smoke: `check-live-board.mjs "https://play.critterconnect.org/explore/?c
 
 - Precomputed sets in a file, or a web worker: 50-70 ms doesn't need one, and a file would go stale after a content build.
 - Keep `range/?species=` and ask for all 117: 117 requests for data one address returns.
-- Proxy photos through our server: moves the leak to us (report agrees).
+- Hidden `<img>`s first, the visible ones from the cache: a visible one can jump the queue or ask again. `fetchPriority="low"` on both kept the order in the first review's test, but only by one browser's rules, and still trusts the cache.
+- Proxy photos through our server: moves the leak to us (report agrees). One sheet of all portraits served by us: no leak, but a build step and 115 licences to carry for it.
 - `loading="lazy"` for all portraits: order and scrolling would still tell.
+- Removing `overflow: hidden` from `globals.css`: changes how the globe and the board behave on phones, for one page that can own its scrolling.
 - The review as a sheet in `/explore/`: it must open by its own address without loading the board.
 - The step in the address: puts progress in server logs.
+- Yes and no lists per tag in the chapter file: a copy of the records; `proofOf` reads them.
 - Citations written into `chapters.ts`: a second home for them; the pool already carries them.
 - The chapter check inside `validatePool`: breaks its small-pool tests.
 - Numbered marks on each point: `FactsWithSources` holds one source per line, and P3 needs three. `says` keeps line-to-source in the data.
-- Our own photos per chapter to keep Blanding's: a second photo and credit per animal for one option.
+- Our own photos per chapter, to keep Blanding's or show the tortoise's toes: a second photo and credit per animal for one question.
 - "Done" with dates or scores: nothing reads them.
 
 ## Architecture review (Fable)
@@ -339,6 +406,42 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+MUST-FIX, all taken:
+- First review 1 (Q1's photos): reason is now "Its back legs are thick, like an elephant's.", which shows and which ADW-T says; new alt texts and explanation; finding 3 corrected (finding 3, Targets 5 and 7).
+- First review 2 (chart's "no" by omission): a column that lists names is headed "Flat shell: for example", set by code, and an empty cell is a problem (Targets 1 and 7).
+- First review 3 (P1): no tense, "eleven" kept, `order:testudines` claimed, SDZ's order sentence quoted (Target 7).
+- Astra 1 (readiness): one `checkChapter` on both pages, in the tests and in `content -- check` (Target 1).
+- Astra 2 (premises, right answer): `right` is a field; `premise`, `answer`, reasons and `why` are all proved through `proofOf`; tried on real content and broken copies (Target 1).
+- Astra 3 (image requests): `loadPictures` owns them, portraits show `blob:` addresses, failures stay failed; E2E reads the order at a stub server (Target 6).
+- Gemini 1 (scrolling): `<main>` is the scroller, `globals.css` untouched; focus goes to the heading on first load too, or the keyboard can't scroll it (finding 8, Target 5).
+- Gemini 2 (uncited clues): only rows with a rendered citation prove or source a claim; P1 uses `eggs_on_land` (finding 5, Targets 1 and 7).
+- Gemini 3 (lesson): `lesson: readonly string[]`, any one of; run on all 11 of the research's chapters (Targets 1 and 2).
+- Gemini 4 (reasons): shuffled from the attempt's seed, stored by tag (Target 5).
+
+First review, MISSED and SHOULD:
+- MISSED 1 (no loading or failure state): taken, with an E2E check (Targets 5 and 8).
+- MISSED 2 and SHOULD 2 (short phones): taken; the line replaces "Trail N total" at the run's end, 375×548 is in E2E (Targets 4 and 8).
+- MISSED 3 (order over HTTP/1.1): taken; confirmed, and the design and its proof changed (Target 6).
+- SHOULD 1 (`fetchPriority="low"`): declined; nothing visible asks any more, so there is no priority to set.
+- SHOULD 3 (Emydidae page): taken (Target 7).
+- SHOULD 4 ("4 of 11 found" on *Read*): taken (Target 5).
+- SHOULD 5 ("Back to your run"): taken; without it the page throws away a run in progress (Target 5).
+
+Astra, SHOULD:
+- 1 (snapshot the round's line): declined; a stored count would be out of date the moment another tab finds one, and the journal's is true when read. Only "again" for a first find can differ, and only if two tabs find the same animal.
+- 2 (validate the saved quiz): taken (Target 5).
+- 3 (load failure apart from bad content): taken (Target 5).
+- 4 (unknown chart values): taken, by the heading and the empty-cell problem (Target 7).
+
+Gemini, SHOULD:
+- 1 (hole fill): `rangePath` handles both geometry types, taken; `evenodd` declined. Measured on the live maps: 13 of 2741 holes would change, the largest 0.2 square pixels, and today's maps draw the same way.
+- 2 (stub Wikimedia): taken, as a stub that receives the requests, because CDP alone reports the wrong order (Target 6).
+- 3 (`pool.ts` apart from chapters): taken, as `extra` (Target 7).
+- 4 (lesson on resume): declined; a round resumes only on one of today's sets, and its questions were dealt from a set that asks the lesson.
+- 5 (`CONTEXT.md:148`, Privacy date): taken (Target 8).
+
+Also new in this revision: `prefetch={false}` on the links between the two pages (Target 4), and the pool cached across the deploy (failure modes).
+
 ## Steps
 
 ## Verification
@@ -359,6 +462,8 @@ SHOULD-CONSIDER:
   (3) `chapters.json` has four chapters whose lesson is any one of two tags (lines 33, 49, 95, 115).
   (4) `reasons` has no order or storage rule in section 5.
   Of its suggestions: `CONTEXT.md:148` and the Privacy date (`Privacy.tsx:6`) are as stated. `evenodd` is harmless but fixes nothing seen: today's `svg_path` comes from the same geometry and is drawn without it.
+- 2026-12-25, Revision: lead re-ran the architect's checks; they reproduce. Check prototype: 0 problems on committed content, all 12 broken cases reported. Lesson list: 9 of 11 researched chapters deal, as in the report. Photo order at a stub HTTP/1.1 server: hidden `<img>`s give a find away (81st photo arrives 7th), `fetch` to blob keeps pool order. Quotes spot-checked in the saved copies of all five pages: there. The three Q1 photos match the new alt texts. Scripts kept in `$S/revision-scripts/` (`node run.mjs check.ts`; `run.mjs` writes to `/tmp/cct-rev/`, create it first).
+- 2026-12-25, Revision: accepted for the owner to judge, in the Summary: 32 entries in *Read*'s closed Sources; for up to 11 minutes after a content or chapter change goes live, someone who just played may see "being updated" (old cached pool).
 
 ## Log
 
@@ -367,5 +472,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 07:31 UTC: Fable review stage, by Opus 5.6 (Fable out of usage): APPROVE_WITH_CHANGES, 3 MUST-FIX (Q1's photos don't show webbing or toes; "Flat shell" column says no by omission; P1's present tense is false for the two extinct tortoises). Plan only; no checks run.
 - 2026-12-25 07:33 UTC: Astra design review: APPROVE_WITH_CHANGES, 3 MUST-FIX (same full check on both pages; quiz premises and first answer tied to facts; one owner for journal image loads). Plan only; no checks run.
 - 2026-12-25 07:42 UTC: Gemini design review: APPROVE_WITH_CHANGES, 4 MUST-FIX (global CSS stops `/review/` scrolling; a "yes" must have a rendered citation; lesson as a list of tags; order and storage of Q1's reasons). Lead checked all four: real. Plan only; no checks run.
+- 2026-12-25 07:59 UTC: Revision: all 10 MUST-FIX items designed in, most suggestions taken, 4 declined with reasons (Revision notes). Lead re-ran the check prototype, the lesson deals and the photo-order test, and looked at Q1's photos: all as stated; corrected one line (`Link` still fetches on hover). Plan only, no app code; no typecheck, lint or E2E run.
 
 ## Summary
