@@ -531,7 +531,7 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
   - Fix: Q3's `why` claim on the Pancake Tortoise also gets `no: ['system:marine']`. No new rule. Its proof is already there: the IUCN row that lists its systems.
   - Verify: (Q); (C) 0 problems, 14 sets.
 
-- [ ] **S11: A photo still loading shows its description** (code review 2).
+- [x] **S11: A photo still loading shows its description** (code review 2).
   - Files: `scripts/e2e/chapter.mjs` first, `src/components/chapter/QuizQuestion.tsx` (`OptionPhoto`).
   - Fix: the description is visible until the picture is there, not only after it failed. Q2 and Q3 show names, so theirs stay empty.
   - E2E: hold one of Q1's photos back (CDP `Fetch`, a context of its own): its description is visible, inside its box, at 390×844 and 375×548, with no name in it; let it go: the picture replaces the text.
@@ -725,5 +725,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 12:16 UTC: S9. (B) build 0, routes as listed; `$S/live-run.mjs` on the production build: 24 of 24 OK, 64 s (log `$S/live-run-local.log`, shots `$S/live-run/localhost-3100/`, looked at); no prefetch from the run's last card or the quiz's end, no `species=` in any address. Seen to fail with prefetch put back. PR #108 opened. (CI) run 51781435803 on `19eabcf1`: `check` pass (4.6 min), `e2e` pass, 1801/1801, 17.6 min of the 30; `requests` 35, `chapter` 94, `review` 125, 0 failed. `checkChapter` on CI's runner 39 / 141 ms (x1 / x4). No app code changed, so no local (Q) or (E). Next unit: Astra's code review.
 - 2026-12-25 12:21 UTC: Code review by Astra, on `a3d92988` against `origin/main` `77ba1f2b`: APPROVE_WITH_CHANGES, 4 MUST-FIX. Each checked against the code, two by a throwaway script: all real, now S10 to S13. Plan only, no code; no typecheck, lint or E2E run. Next unit: S10.
 - 2026-12-25 12:24 UTC: S10. Question 3's "lives only on land" now also needs a cited no to the sea. F28 first: red (0 problems with `system:marine` added to the Pancake Tortoise), green after. (Q) typecheck, lint 0; 401 pass, 1 todo. (C) 11 animals, 14 sets, 14 of 14 ask the lesson, 0 problems. Nothing on screen changes: the new proof cites the same rows as the fresh-water one. No E2E run. Next unit: S11.
+- 2026-12-25 12:35 UTC: S11. Question 1's descriptions show until each photo is there, not only after it failed: an answer is for good. Browser check first, stricter than the step (all three photos held back, not one, so every description is measured): red at 390x844 and 375x548 on the old code (222 of 224, the two meant), then (D) 224/224, shots copied into `$S/e2e-latest/` (`16-quiz-loading-*.png`). Each description is whole, inside its photo's place, names no animal, and the photo replaces it. (Q) typecheck, lint 0; 401 pass, 1 todo. Held-back screenshots looked at. For this run only, the review and quiz parts ran beside the runs' part, to save time. Next unit: S12.
 
 ## Summary

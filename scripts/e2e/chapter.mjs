@@ -1,8 +1,8 @@
 // A chapter as a run (plan 2026-12-25-cc-chapter-turtles): /explore/?chapter=turtles deals the chapter's animals only and
 // always asks its lesson, its round and a continent's are never taken for each other, and a chapter that can't open says so.
 // Its review, /review/?chapter=turtles: the *Read* page as a phone, a keyboard and axe see it, and the way back to a run;
-// then the quiz, once by touch with wrong answers and once by keyboard with right ones, and what it keeps. Then a won run
-// and a lost one, from the line on each round's card to the review.
+// then the quiz, once by touch with wrong answers and once by keyboard with right ones, what it keeps, and what it shows
+// before its photos are there. Then a won run and a lost one, from the line on each round's card to the review.
 // Each part has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
@@ -46,6 +46,8 @@ const ENDS_SEED = 3;
 const DONE_KEY = 'critter-connect:chapters-done:v1';
 const REVIEW_KEY = 'cc:review';
 const MIN_PHOTO_PX = 200;
+/** The width the quiz asks its photos at (QuizQuestion). */
+const QUIZ_PHOTO_PX = 500;
 const PHONES = [[390, 844], [375, 548]];
 const MIN_TARGET_PX = 44;
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -154,6 +156,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
 
   try {
     const chapter = (await importSrc('clueGame/chapters.ts')).chapterByKey(CHAPTER);
+    const { photoAt } = await importSrc('clueGame/speciesInfo.ts');
     const [{ species }, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async route => (await fetch(`${base}${route}`)).json()));
     const members = new Map(species.filter(animal => chapter.animals.includes(animal.scientificName)).map(animal => [animal.id, animal.commonName]));
     const [place] = places.filter(candidate => candidate.kind === 'continent').sort((a, b) => b.speciesIds.length - a.speciesIds.length || a.key.localeCompare(b.key));
@@ -632,7 +635,42 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const round = await roundOn(tab);
       check(`${label}: the end's button deals the chapter`, strangers(round).length === 0 && round.corner === chapter.shortName, JSON.stringify(round.suspects));
     });
-    await Promise.all([quizByTouch(), quizByKeyboard()]);
+    /** Question 1 while its photos are on their way: an answer is for good, so each description has to be there to read. */
+    const quizWhileLoading = () => inContext(async tab => {
+      const { evaluate, page } = tab;
+      const label = 'review: quiz before its photos';
+      const photoOf = name => new URL(photoAt(species.find(animal => animal.scientificName === name).photo.url, QUIZ_PHOTO_PX)).href;
+      const urls = [chapter.quiz[0].right, ...chapter.quiz[0].wrong].map(photoOf);
+      const held = [];
+      handlers.set(tab.sessionId, (method, params) => { if (method === 'Fetch.requestPaused') held.push(params.requestId); });
+      await page('Fetch.enable', { patterns: urls.map(urlPattern => ({ urlPattern })) });
+      await phoneTab(tab, PHONES[0]);
+      await open(tab, REVIEW_PATH);
+      await waitForStep(tab, 0);
+      await evaluate(() => document.querySelector('[data-start]').click());
+      const names = species.filter(animal => members.has(animal.id)).flatMap(animal => [animal.commonName, animal.scientificName]);
+      for (const size of PHONES) {
+        await phoneTab(tab, size);
+        await tab.waitFor((width, height) => innerWidth === width && innerHeight === height, `${size.join('x')}`, 5000, ...size);
+        const { options, spoken, sideways } = await waitForStep(tab, 1);
+        /** Each description, and whether every line of it is inside its own element (not clipped) and the photo's frame. */
+        const described = await evaluate(() => [...document.querySelectorAll('[data-option]')].map(option => {
+          const text = option.firstElementChild.firstElementChild;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const within = box => [...range.getClientRects()].every(line => line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5 && line.left >= box.left - 0.5 && line.right <= box.right + 0.5);
+          return { text: text.textContent, whole: within(text.getBoundingClientRect()), inFrame: within(option.firstElementChild.getBoundingClientRect()) };
+        }));
+        check(`${label}: at ${size.join('x')} each description shows whole, in its photo's place`, held.length === 3 && options.every(option => option.alt === null) && sameSet(described.map(({ text }) => text), QUIZ[0].alts) && described.every(({ whole, inFrame }) => whole && inFrame) && !sideways, JSON.stringify({ held: held.length, described, sideways }));
+        check(`${label}: at ${size.join('x')} no animal is named`, names.every(name => !spoken.includes(name)), names.filter(name => spoken.includes(name)).join());
+        await screenshot(`16-quiz-loading-${size[0]}.png`, tab);
+      }
+      await Promise.all(held.map(requestId => page('Fetch.continueRequest', { requestId })));
+      await photosIn(tab);
+      const { options } = await stepOn(tab);
+      check(`${label}: each photo takes its description's place once it's there`, options.length === 3 && options.every(option => option.blob && option.text === '') && sameSet(options.map(option => option.alt), QUIZ[0].alts), JSON.stringify(options));
+    });
+    await Promise.all([quizByTouch(), quizByKeyboard(), quizWhileLoading()]);
     lap('quiz');
 
     // 7. The line on each round's card, and the run's end on the review.

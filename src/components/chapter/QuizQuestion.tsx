@@ -96,7 +96,7 @@ export function QuizQuestion({ chapter, pool, index, seed, pick, onPick, onNext 
   );
 }
 
-/** Whole, never cropped: what the question asks about may be at its edge. Without the picture its description shows. */
+/** Whole, never cropped: what the question asks about may be at its edge. Until the picture is there its description shows: one tap answers for good. */
 function OptionPhoto({ photo, alt }: { photo: Photo; alt: string }) {
   const picture = usePicture(quizPhotoUrl(photo));
   return (
@@ -104,7 +104,7 @@ function OptionPhoto({ photo, alt }: { photo: Photo; alt: string }) {
       {picture
         // eslint-disable-next-line @next/next/no-img-element -- a blob: address, already loaded
         ? <img src={picture} alt={alt} decoding="async" draggable={false} className="h-full w-full object-contain" />
-        : <span className={picture === null ? 'p-xs text-s' : 'sr-only'}>{alt}</span>}
+        : <span className="p-xs text-s">{alt}</span>}
     </span>
   );
 }
