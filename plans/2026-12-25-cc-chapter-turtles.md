@@ -75,7 +75,7 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer` (run on Opus 5.6: see Decisions)
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -284,6 +284,27 @@ Release smoke: `check-live-board.mjs "https://play.critterconnect.org/explore/?c
 
 ## Architecture review (Fable)
 
+Reviewer: Opus 5.6 in the architecture-reviewer role; Fable 5.2 was out of usage (resets 11:00 UTC).
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Q1 still fails the brief's photo rule, for the reason Blanding's was dropped.** The right reason says "no webbing between its toes". In the African Spurred photo the toes are in the grass or turned away. In the Spiny Softshell photo one front foot is folded and the others are foreshortened; I couldn't make out skin between the toes at 500 px or in crops of the 1280 px file. Its planned `alt` ("skin between the toes") and the tortoise's "unwebbed" in finding 3 state what the photos don't show. Fix: a reason that is both visible and sourced, such as "Thick back legs and short, round feet" (ADW-T: "thick, elephantine rear legs, short, web-less feet"; SDZ: "their feet are round and suited for walking on land"), and `alt` texts that describe only what shows (softshell: feet held out flat, no thick legs). `webbed_feet: no` then no longer states the reason's text, so `reasons.right` needs a check that fits, such as `family:testudinidae` plus the listed source. Webbing stays in P2 and the chart, where the records carry it.
+2. **The chart's "Flat shell" column says "no" by omission.** Beside two columns that read yes/no, a cell with only "Pancake Tortoise" tells the reader the other four aren't flat, and the water row does the same to Blanding's, Spiny Hill and Pig-nosed. Those records are only silent, and the brief says a missing sign never means "no". Not printing the word doesn't fix that. Fix: make the column say it is examples ("Flat shell: for example"), whenever a cell lists names.
+3. **P1 is wrong for two of the eleven, and its order claim has no quote.** The Floreana and Pinta Island tortoises are extinct (Red List EX; their own clues say "had no teeth", "laid its eggs"), so "each … lays its eggs" is false. Don't widen it to "all turtles": keep it to these eleven, without a tense, such as "All eleven belong to one order: a shell, no teeth, and eggs laid on land." Also add `order:testudines` to P1's tags (all 11 have a cited clue) and SDZ's order sentence to `says`; SDZ calls the order Chelonia, so the records must carry the name.
+
+MISSED:
+1. **`/review/` has no loading or load-failure state.** It needs the pool for photos, names and citations, but neither section 5 nor the failure table says what shows when that request fails. Give it the game's "Could not load…" alert, distinct from "being updated", and an E2E check.
+2. **The new line squeezes the round-end card on short phones.** Measured on the live site at 375×548 with a two-line message added to the footer: the scrolling part (photo, name, notes) goes from 221 to 169 px, and from 153 to 101 px at the run's end, where the trail box is there too. Add this size to the E2E and screenshots.
+3. **Photo order can still leak, and the planned proof can't see it.** I loaded 115 hidden eager images plus four visible ones with the same addresses in headless Chrome. Over HTTP/1.1 the four visible ones reached the server 7th to 10th instead of 101st to 115th, while CDP's `requestWillBeSent` still listed them in page order. Over HTTP/2 with 100 streams, which is what Wikimedia offers, order held. So the design is sound for a direct connection, but not behind an HTTP/1.1 proxy, and "Wikimedia's also in order" in E2E proves only the page's order.
+
+SHOULD-CONSIDER:
+1. (Fault, cheap fix) `fetchPriority="low"` on both the preload images and the journal's portraits kept the order in the same HTTP/1.1 test.
+2. (Fault, cheap fix) At the run's end, put the round's line inside the trail box in place of "Trail N total", so the footer grows less.
+3. (Better source) For the box turtle, cite ADW's Emydidae page instead of ADW-B. It says in one place that the family is separate and that *Terrapene* is terrestrial (quoted in the research mission's `evidence/s2.md`). ADW-B is titled "Florida Box Turtle", which would puzzle a reader who opens it. Keep IN-DNR for the common name.
+4. (Better idea) Show "4 of 11 found" on *Read*, beside "Done". It uses the same journal count, makes no request, and gives the visible progress the owner asked for on the page every run ends on.
+5. (Better idea) If the tab holds an unfinished run of this chapter, the review should offer "Back to your run". As designed, someone who opens `/review/` mid-run has only "Play a new run", which clears it. This matters more once build 3 links to the review.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -301,9 +322,13 @@ Release smoke: `check-live-board.mjs "https://play.critterconnect.org/explore/?c
 
 ## Decisions
 
+- 2026-12-25, Fable review stage: **Opus 5.6 did this review, not Fable 5.2.** `architecture-reviewer` failed at once on Fable's usage limit (resets 11:00 UTC). Same role run in a fresh Opus 5.6 subagent, as cc-animal-groups did on 2026-12-24, rather than skip or wait. Weaker check: the architect is Opus 5.6 too. The brief requires only Astra and Gemini, both still to come. Not repeated after the reset; the Summary must not call it a Fable review.
+- 2026-12-25, for the Revision: lead checked MUST-FIX 1 and 3, both real. Photos opened at 500 px: the softshell's shows no clear webbing, the tortoise's toes are in grass; its thick legs do show. Finding 3's photo claims are wrong there. Floreana (19) is `EX` in its profile, with past-tense clues.
+
 ## Log
 
 - 2026-12-25 07:03 UTC: Baseline. Typecheck, lint, unit (371 pass), build, e2e 1547/1547 all green; report's turtle deal reproduced (14 sets).
 - 2026-12-25 07:21 UTC: Architecture written; lead spot-checked dealer, globe request, save guard, Caddy paths, CI limit and citation gaps against the code: all as stated. Differs from the report: Q1 loses Blanding's Turtle (photo shows no webbing), 4 pages need citations, two more leaks found (land map, photo order). Plan only, no code; no checks run.
+- 2026-12-25 07:31 UTC: Fable review stage, by Opus 5.6 (Fable out of usage): APPROVE_WITH_CHANGES, 3 MUST-FIX (Q1's photos don't show webbing or toes; "Flat shell" column says no by omission; P1's present tense is false for the two extinct tortoises). Plan only; no checks run.
 
 ## Summary
