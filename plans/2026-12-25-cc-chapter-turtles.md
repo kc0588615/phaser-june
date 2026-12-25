@@ -79,7 +79,7 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -444,7 +444,192 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
 
 ## Steps
 
+`$S` = `/srv/critter-ai/agent-state/missions/cc-chapter-turtles`, `$R` as in Baseline. "Target n" = Architecture, Target design, section n: it holds the design, the steps don't repeat it. (Q), (C), (D), (B), (E), (A), (S), (K), (L), (R), (W), (CI), (Live) are under Verification. Every step ends with (Q) exit 0, its item checked, a Log line, and one commit of code and plan, pushed.
+
+**How the E2E work is organised.** `scripts/e2e.mjs` has no way to run some blocks only: its env vars are listed at `:14`, and its blocks share one page. So the new checks are functions in files of their own, `scripts/e2e/requests.mjs` and `scripts/e2e/chapter.mjs`, called once each from `main()` after the `app:` block, before `no console errors`. They get what they need as arguments (`browser`, base address, `setUpPage`, `check`, `report`, a screenshot function that takes the tab) and use only browser contexts of their own, so they need nothing from the blocks before. (D) runs one of them alone. Each has a `try/catch/finally` like the `app:` block (`:3535-3621`): a `ran to the end` check, contexts disposed, seconds in the report. Check names start with `requests:`, `chapter:` or `review:`.
+
+- [ ] **S1: Prove the leaks first.** The E2E proof of Target 6 for globe, game and journal, red on today's code. No app code.
+  - Files: `scripts/cdp.mjs` (`openPage(browser, browserContextId)`; every caller today passes one argument and stays as it is), `scripts/e2e/requests.mjs` (new), `scripts/e2e.mjs` (`screenshot` takes a tab; the call).
+  - Cases: nothing found, one turtle found, all 117 found. Path, stub and checks as in Target 6's "Proof in E2E"; the review joins in S6. Start from `$S/revision-scripts/order.mjs` (stub, `Fetch.continueRequest`, contexts).
+  - Seed each case's journal with `Page.addScriptToEvaluateOnNewDocument`, so it's there before the first request. Set `Fetch.enable` before the first page too: the game's own five photos also go to the stub.
+  - The number of portraits must equal the number of finds, or the `blob:` check passes on nothing. Pick a found turtle that isn't in the seeded round, and let the stub answer 429 for its photo.
+  - Add the new tabs to `watched` (`:183`), so their console errors count.
+  - Compare font files too. If one is asked for only when something was found, that's a leak Target 6 doesn't name: write it in the Log for S2.
+  - Verify: (D). **Must fail:** the same requests at our server (the finds show in `ranges/?species=`, `range/?species=` and `world-land.svg`), the same photos at the stub, all 115 photos in pool order, `blob:` portraits. **Must pass:** `ran to the end`. Log each result; the 429 check may go either way today. If another one differs, find out why before S2. The full suite stays red until S2; no PR is open.
+
+- [ ] **S2: Same requests, whatever was found** (Target 6).
+  - Files: `src/lib/pictures.ts` (new), `src/app/api/clue-game/ranges/route.ts`, `src/app/api/clue-game/range/` (deleted), `src/clueGame/worldMap.ts`, `src/components/clueGame/{JournalSheet,RangeMap,SpeciesPortrait}.tsx`, `src/components/globe/Globe.tsx`, `scripts/e2e-fresh.mjs:61` (warm `/api/clue-game/ranges/`: only now, today it answers 400 without a parameter), and the endpoint references listed at the end of Target 6.
+  - Before deleting the old endpoint, with a dev server up: for all 117 animals the numbers in `rangePath(geometry)` equal those in `range/?species=<id>`'s `path`. Both come from one shape at one decimal (`db/schema.sql:186-187`); GeoJSON's y isn't flipped, the path's is. Log the count.
+  - Keep `RangeMap.tsx`'s name: `check-theme.mjs:12` allows literal colours in that file only. `area_km2` is a bigint, so it arrives as text: `Number()`.
+  - `SpeciesPortrait` has one user, `JournalSheet`. The round's photos are `SuspectPhoto` (`AnimalCard.tsx:13`) and stay as they are.
+  - The journal can open before the pool is there: ask for the pictures when it arrives, found or not. Globe and journal must use the same address string, or `getJson` asks twice.
+  - A font found in S1: `JournalSheet` asks for it with `document.fonts.load` when it opens, found or not.
+  - Verify: (D), every `requests:` check passes. Then (E): 0 failed; (K) `[]`, (L) same, (R) same; (A) as `e2e-latest`. `git grep -nE "clue-game/range([^s]|$)" -- src scripts docs README.md AGENTS.md .claude` finds nothing. `npm run build` lists `ƒ /api/clue-game/ranges` and no `range`.
+
+- [ ] **S3: The chapter file, its rules and its check** (Targets 1, 2 and 7). The one part tested in isolation: failure modes first, then tests, then code.
+  - Files: `tests/clueGame/chapters.test.ts`, `src/clueGame/{chapters,chapterRules}.ts` (new), `src/clueGame/pool.ts` (`extra`), `src/lib/contentCitations.ts` (`citationData`), `src/lib/cluePool.ts:24`, `tests/clueGame/contentPool.ts` (keep its exports), `db/content/citations.json`, `scripts/content.ts` (`check` mode, `:145-154`), `docs/CONTENT_SOURCES.md` ("Writing a chapter": what the check can't check).
+  - Order: (1) the list under Failure modes, as the test file's header comment, like `citations.test.ts:1-12`; (2) the tests, with `chapterRules.ts` as stubs that throw. `run-tests.mjs` bundles all tests in one call, so a missing module would break every test; (3) see each new test fail; (4) the code.
+  - Start from `$S/revision-scripts/check.ts` (data, `proofOf`, the check, the broken cases) and `sets.ts` (`chapterSets`). Run them with `mkdir -p /tmp/cct-rev && node $S/revision-scripts/run.mjs $S/revision-scripts/check.ts`. They use older names (`Pick`, `photos`, `file`) and `x` for texts: take types and names from Target 1, words, sources and `says` from Target 7, `alt` texts from Target 5.
+  - Citations: the entry has no "Accessed …" of its own (`renderCitation` throws on one). ADW's lines are `Pecor, K. 2003. "Testudinidae" (On-line), Animal Diversity Web.` and the same for `Emydidae`; the other two follow `sdzwa`'s and `government`'s entries in the file. Check each `says` against its page again.
+  - `content -- check` prints one line per chapter: animals, sets, fewest sets per animal, whether every set asks the lesson, problems. Any problem: exit 1.
+  - Verify: (Q), 371 old tests and the new ones pass. (C) as listed. `npm run build` 0. No screen changes, so no E2E.
+
+- [ ] **S4: Play a chapter** (Targets 2 and 3; `ChapterNotice` from Target 1).
+  - Files: `src/components/animalBoard/{useAnimalSession.ts,savedGame.ts,AnimalGame.tsx,AnimalSheets.tsx}`, `src/components/chapter/ChapterNotice.tsx` (new), `scripts/e2e/chapter.mjs` (new), `scripts/e2e.mjs` (the call; the Anywhere timing helper, `:3464`, takes an address).
+  - The run's end keeps "New trail" until S7: nothing links to `/review/` before it exists.
+  - In `AnimalGame`, `ChapterNotice` returns after every hook. For an unknown key the load effect stops before `getJson`. An empty `?chapter=` is `''`, not null: unknown, not continent mode.
+  - A repeatable run that is saved: `?seed=` games never are, so put a save with `seed: 7` and no `chapter` in `sessionStorage['cc:explore:game']`, then open `?chapter=turtles`. The save is dropped and its seed kept (`useAnimalSession.ts:49-50`; `e2e.mjs:2939-2950` does this for continents).
+  - The changed pool: CDP `Fetch` at the response stage, `Fetch.getResponseBody`, `Fetch.fulfillRequest`. Use a new context each time (the pool is cached for 60 s and more), and don't add those tabs to `watched`: their `console.error` is expected.
+  - E2E: `?chapter=turtles&seed=7`: "Turtles" in the corner; five rounds named right with `__nameIt`, each mystery and suspect one of the 11, each round asks `system:freshwater`; `?chapter=` wins over `?place=`; the menu's address, opened, deals the same round, for the chapter and for `?place=`; unknown and empty key: the alert with a link to the globe, and no `/api/` request; a reload keeps the round; a chapter save isn't resumed in "Surprise me", nor the reverse; a failed pool shows the load error; a pool with one claimed record removed shows "being updated".
+  - Timing, two numbers, at x1 and x4, three runs each, in the report: page load to board, as Anywhere has it, and **`checkChapter` itself**, which the brief asks for and the load time hides. Bundle `chapterRules`, `makeBook` and `animalsFromPool` with esbuild, as `importSrc` does (`:99`), import that `data:` address in the page and time the call on the fetched pool. No app code for it.
+  - Verify: (D). Then (E): 0 failed; (K) `[]`, (L) same, **(R) same**; (A). Log the timings beside Baseline's 1494 and 5239 ms.
+
+- [ ] **S5: `/review/`, the *Read* page** (Target 5 without the quiz; Target 7's points, chart and "How they show").
+  - Files: `src/pages/review.tsx`, `src/components/chapter/ReviewScreen.tsx`, `src/components/clueGame/SourceList.tsx` (new), `FactsWithSources.tsx`, `scripts/e2e-fresh.mjs:61` (warm `/review/`), `scripts/e2e/chapter.mjs`.
+  - Before writing: `node_modules/next/dist/docs/02-pages/02-guides/lazy-loading.md` and `01-app/03-api-reference/02-components/link.md` (the `02-pages` one is a stub), `GUI.md`, the `graphical-ui` skill.
+  - In this step: loading, load error, both notices, points, chart, Sources, "n of 11 found", "Play a new run" / "Back to your run". No quiz button and no "Done" yet, and nothing links here until S7.
+  - No new words in `font-data`: its two files hold only some letters (`globals.css:54-56`; "found" has a `d`, which they lack).
+  - `SourceList` keeps `details[data-sources]` and `data-source-entry`: `checkSources` (`e2e.mjs:483`) reads them on the round-end card and in the journal.
+  - E2E at 390×844 and 375×548: the three points; each chart cell as in Target 7 and "Flat shell: for example"; the count with 0 and 4 found; Sources closed, 32 entries, each with a citation; no sideways scroll; the last control reached by touch and by PageDown; focus on the heading; targets of 44 px or more; "Back to your run" resumes the round, "Play a new run" deals a new one; failed pool, "being updated" and unknown key as in S4. Run axe-core (a dev dependency; `e2e-site.mjs:29-30,180-185` shows how) with `wcag22aa` added to its tags on *Read* and the notice, light and dark: no violations.
+  - Verify: (D). Then (E): 0 failed; (K) `[]`; (A). Look at the light and dark screenshots against `GUI.md`.
+
+- [ ] **S6: The quiz, "done" and the review's requests** (Target 5's quiz, Target 6's review row, Target 7's questions).
+  - Files: `src/components/chapter/{QuizQuestion.tsx,savedReview.ts,useChaptersDone.ts}` (new), `ReviewScreen.tsx`, `src/clueGame/journal.ts:117` (`parseWords` becomes `parseStringList`), `useWordsLearned.ts`, `tests/clueGame/journal.test.ts` (the name), `tests/clueGame/chapters.test.ts`, `scripts/e2e/{chapter,requests}.mjs`.
+  - Test first, as in S3: `savedReview.ts`'s restore (F18 to F20). Then its code, then the screen.
+  - `useChaptersDone` re-reads storage on every save; don't copy `useWordsLearned.ts:20-27` (finding 11).
+  - Only `ReviewScreen` calls `loadPictures`, with all 7 quiz photos through `photoAt(url, 500)`, before the first question shows. `QuizQuestion` only reads.
+  - CDP: Enter needs `text: '\r'` (see `jumpToSource`), PageDown is key code 34.
+  - E2E: the quiz once by keyboard alone and once by touch at 390×844, with right and wrong answers; Q1 shows no name before the answer, in text or `alt`, and photos at least 200 px wide; result and reasons in words and marks; focus as in Target 5; a reload at *Read*, mid-question and before Q1's reason keeps orders and picks; a save that doesn't fit starts at *Read*; "Read it again" has a new order seed; "Done" after a new visit, and kept when a second tab saves another key; axe on a question before and after the answer and on the end.
+  - `requests.mjs`: the path now ends on `/review/`, with two more cases: all found and "done", and nothing found with a saved step. Lists equal to the first case's.
+  - Verify: (Q), (D) for both files: every check passes. No full run: no game screen changes. Look at Q1's photos in the screenshots: the tortoise's back leg shows.
+
+- [ ] **S7: The round's line, and the run ends on the review** (Target 4). From here the chapter is whole.
+  - Files: `AnimalSheets.tsx` (`RoundEndSheet` `:599`, `roundEndAnnouncement` `:588`), `AnimalGame.tsx`, `scripts/e2e/chapter.mjs`.
+  - Continent mode keeps its footer, its announcement and "New trail": `e2e.mjs:2889` and `shots/take.mjs:201` look for that button.
+  - `AnimalGame` works out the line with `roundLine` and passes text down; the sheet knows nothing of the journal.
+  - Links in both directions get `prefetch={false}`. The dev server can't show a missing one; S9 checks it on a production build.
+  - E2E: a run won with five right names and a run lost with three wrong ones, both by the button to *Read*; the line when new, again (journal seeded with all 11), lost, and after a reload on the card; the same words in the announcement; a second run in the tab opens *Read*, not the last step; Back from the review shows the finished card. The card at 375×548, mid-run and at the run's end: name in view as it opens, line and button whole. Screenshots light and dark.
+  - Verify: (D). Then (E): 0 failed; (K) `[]`, (L) same, (R) same; (A). Log both blocks' seconds and the run's minutes: keep `requests` under 3 minutes, `chapter` under 6, the run under 26. If over, cut waits.
+
+- [ ] **S8: The edges: Caddy, live checks, CI, privacy page, docs** (findings 9 and 10, Target 8's docs).
+  - Files: `deploy/Caddyfile:18`; `deploy/check.sh:90` (`/review/`) and `:99` (`expect_redirect` for `/review/?chapter=turtles`); `.github/workflows/ci.yml:64` (20 becomes 30); `src/site/pages/Privacy.tsx` (`:6` date, and the finished chapters); `CONTEXT.md` (*Trail* `:9`, *Source* `:147`, the two new terms); `docs/CLUE_MATCH.md`; `AGENTS.md` ("two screens", "Where Things Live"); `README.md:21-25`; `.claude/skills/playtest/SKILL.md` (the chapter and its review).
+  - Verify: (Q). `APP_DOMAIN=play.critterconnect.org caddy adapt --config deploy/Caddyfile --adapter caddyfile` exits 0 and its game paths include `/review` and `/review/*`. `bash -n deploy/check.sh` (its new lines can only pass after the deploy). (W): 0 failed, and `/privacy/` shows the new line and date.
+
+- [ ] **S9: Production build, PR and CI.**
+  - Write `$S/live-run.mjs <base>` on `scripts/cdp.mjs` (outside the repo, as `cc-android-app` did with its probe). Fresh profile, phone size, one `OK` or `BAD` line per check, exit 1 on any BAD, screenshots in `$S`. The release runs the same script on the live site. It checks:
+    - `/review/?chapter=turtles` shows the three points and the chart; `/review/?chapter=nope` and `/explore/?chapter=nope` show the notice.
+    - A run of five rounds from `/explore/?chapter=turtles`, each named right, ends on *Read* through the button; the quiz answered to the end; "Done" after a reload. Production has no `window.__cc`: read the mystery from `sessionStorage['cc:explore:game']`, `session.round.mysteryId`, and hold and name as `e2e.mjs:241-262` does.
+    - Between the run's last card opening and the tap, no request reaches `<base>`; the same between the quiz's end showing and "Play a new run".
+    - With those finds, the globe and the journal ask for `ranges/` without a parameter; no address holds `species=`.
+  - Run (B), then push and open the PR: `gh pr create --base main --head agent/cc-chapter-turtles`. The body says what changed, gives the plan path, says the mission merges and deploys it at its end, and ends with the attribution line. Don't rebase here; the release does.
+  - Run (CI). Its Chrome isn't ours and its database is `phaser_june_dev`, whose content equals live's (compared 2026-12-25: 5398 clues, same hash). A new check that fails there is ours: add a fix step after this one. An old timing check: `gh run rerun <id> --failed` once, then record it.
+
+- [ ] **Verification:** the whole list below on the final commit, the artifact in `$S/final-e2e/`, the Summary, `status: done`. **Not before both code reviews are in this file:** if `## Code review (Astra)` or `## Code review (Gemini)` is empty or missing, that review is this session's unit instead (rule 6, and the brief's "Outside reviews" for what to do when one is unavailable), and this item stays open. Fix steps from a review go above this item.
+
 ## Verification
+
+E2E first. No unit tests are written after code: S3 and S6 write theirs from the list under Failure modes, before the code. One heavy job at a time: (B), (D), (E), (W). From the repo root, with `S=/srv/critter-ai/agent-state/missions/cc-chapter-turtles`.
+
+- **(Q)** `npm run typecheck`, `npm run lint`, `npm test`: exit 0. Baseline's tests: 371 pass, 1 todo; after S3 and S6 also `chapters.test.ts`'s, 0 fail.
+- **(C) The brief's script:** `npm run content -- check`. Exit 0, 0 errors, and for the chapter: 11 animals, 14 sets, every animal in at least 4, every set asks `system:freshwater`, 0 problems. It reads the live database only: `check` does three SELECTs (`src/lib/cluePool.ts:14-23`) and the rest in memory. Never run `build`.
+- **(D) New checks alone,** 2 to 9 minutes: right after `const screenshot`'s closing line in `main()` (`scripts/e2e.mjs:430`), add the call you're working on and `return;`, for the run only, then (E)'s command. The `finally` still closes Chrome and the report is written as usual. Take both lines out before the full run and the commit.
+- **(B) Production build and `live-run`.** Port 3100 is kept for this; check it's free first.
+  ```
+  ss -ltn | grep -q ':3100 ' && echo 'port 3100 busy'
+  npm run build > /tmp/cct-build.log 2>&1; echo "build exit $?"; tail -22 /tmp/cct-build.log
+  (setsid npx next start -p 3100 > /tmp/cct-serve.log 2>&1 &)
+  timeout 60 bash -c 'until curl -sfo /dev/null http://localhost:3100/api/places/; do sleep 1; done'
+  CHROME_PATH=$HOME/.local/bin/chrome-nosandbox node "$S/live-run.mjs" http://localhost:3100; echo "exit $?"
+  fuser -sk 3100/tcp
+  ```
+  Build exit 0; routes `○ /review`, `ƒ /api/clue-game/ranges`, no `/api/clue-game/range`. Every `live-run` line `OK`.
+- **(E) Full E2E,** about 17 minutes at Baseline, up to 26 with the new blocks: Bash timeout 2 700 000 ms. Database from `.env.local`, read only.
+  ```
+  CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh > /tmp/cct-e2e.log 2>&1; echo "exit $?"; tail -20 /tmp/cct-e2e.log
+  ```
+  Exit 0 and "n/n checks passed". Exit 1 without that line means the server failed: `tail .next-e2e/server.log`. Seed 7 is the default; the same command repeats the run.
+- **(A) Save the artifact.** Steps use `e2e-latest`, the final run `final-e2e`, after which `e2e-latest` goes. At most two folders in `$S`: `baseline-e2e` and one more. `baseline-e2e` is what (K), (L) and (R) compare with, also when the release runs them again after its rebase, so it goes only once `## Release` says `Result: done`. `final-e2e` stays.
+  ```
+  name=e2e-latest; run=$(ls -1d e2e-artifacts/*/ | tail -1)
+  rm -rf "$S/$name" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/cct-e2e.log "$S/$name/run.log"
+  ls -1d e2e-artifacts/*/ | xargs -r rm -rf
+  ```
+- **(S) Counts, failures and time:**
+  ```
+  node -e 'const r=require(process.argv[1]);const f=r.checks.filter(c=>!c.ok);const by=p=>{const a=r.checks.filter(c=>c.name.startsWith(p+":"));return `${p}: ${a.length} (${a.filter(c=>!c.ok).length} failed)`};console.log(`${r.checks.length} checks, ${f.length} failed; ${["requests","chapter","review"].map(by).join("; ")}; run ${((new Date(r.finishedAt)-new Date(r.startedAt))/60000).toFixed(1)} min`);for(const c of f)console.log("  FAIL "+c.name.slice(0,140))' "$S/$name/report.json"
+  ```
+- **(K) Baseline check kinds a run lacks:** must print `[]`.
+  ```
+  node -e 'const k=n=>n.replace(/\d+/g,"N");const [a,b]=process.argv.slice(1).map(f=>new Set(require(f).checks.map(c=>k(c.name))));console.log([...a].filter(x=>!b.has(x)))' "$S/baseline-e2e/report.json" "$S/$name/report.json"
+  ```
+- **(L) The continent game's layout:** must print "same".
+  ```
+  node -e 'const p=f=>{const l=require(f).layout;return JSON.stringify({phone:l.phone,small:l.small,sizes:l.sizes,order:l.order,rows:l.narrow.rows,board:l.narrow.board})};const [a,b]=process.argv.slice(1).map(p);console.log(a===b?"layout sizes: same":`layout sizes DIFFER\nbase ${a}\nrun  ${b}`);process.exit(a===b?0:1)' "$S/baseline-e2e/report.json" "$S/$name/report.json"
+  ```
+- **(R) Continent rounds as before,** mystery and suspects, seed 7: must print "same". If a content build went live since Baseline, both can differ: then compare with a run of `origin/main`.
+  ```
+  node -e 'const p=f=>JSON.stringify(require(f).rounds.map(r=>[r.mystery,r.suspects]));const [a,b]=process.argv.slice(1).map(p);console.log(a===b?"rounds: same":`rounds DIFFER\nbase ${a}\nrun  ${b}`);process.exit(a===b?0:1)' "$S/baseline-e2e/report.json" "$S/$name/report.json"
+  ```
+- **(W) The website:** `npm run site:build`, `npm run site:serve` in the background (port 3101), `CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:site`: exit 0, 0 failed. Then `fuser -sk 3101/tcp`, and take its `*-site` folder out of `e2e-artifacts/` before the next (A).
+- **(CI) The PR's jobs:**
+  ```
+  n=$(gh pr view agent/cc-chapter-turtles --json number -q .number)
+  gh pr checks "$n" --watch   # "no checks reported": wait 30 s and run it again, up to 5 times
+  id=$(gh run list --branch agent/cc-chapter-turtles --workflow CI -L 1 --json databaseId -q '.[0].databaseId')
+  gh run view "$id" --json jobs -q '.jobs[] | "\(.name) \(.conclusion) \(.startedAt) \(.completedAt)"'
+  rm -rf /tmp/cct-ci && gh run download "$id" -n e2e -D /tmp/cct-ci   # then (S)'s script on /tmp/cct-ci/e2e-artifacts/*/report.json
+  ```
+  `check` passes (it also validates the Caddyfile in Docker); `e2e` passes in under 30 minutes, 0 failed `requests:`, `chapter:` and `review:` checks.
+
+**Final run must show,** against the brief's Definition of done:
+
+| Definition of done | Shown by |
+|---|---|
+| Typecheck, lint, tests, build and E2E pass on the final commit; artifact in the state folder | (Q), (B), (E) with (S) 0 failed, `$S/final-e2e/` (`report.json`, screenshots, `run.log`); (CI) green on the pushed commit |
+| Won and lost runs reach the review; quiz by keyboard and at 390×844; reload keeps round, review step and quiz step; "done" on a new visit; old links work; unknown chapter shows an error | `chapter:` and `review:` checks (S4 to S7); old links: (K) `[]`, (L) and (R) same |
+| All 11 dealt, every set asks the lesson | (C); on screen, the `chapter:` round checks |
+| Time to work out the sets, in throttled Chrome | `report.json`: `checkChapter` and load to board at x1 and x4 (S4). Copy both to the Summary, with "a real phone is the owner's check" |
+| Same requests with 0, 1 and all found (Goal 6) | `requests:` checks; (B)'s `live-run` for prefetch |
+| Both addresses 200 and a run played live | (Live), at the release |
+| Handoff item | (Live), last point: written by the release session |
+| Summary: differences from the report, what build 3 should know | This session. Differences: Revision notes and Decisions. Build 3: the menu's "Back to the globe", "checked continents" (Target 1), sets dealt with no memory across runs, 32 entries in *Read*'s Sources, "being updated" for up to 11 minutes after a content change. Say that the first design review was by Opus 5.6, not Fable |
+
+- **(Live) Release smoke** for the Release unit, after `deploy critter-connect`; record it under `## Release`.
+  ```
+  P=https://play.critterconnect.org; export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+  curl -s $P/version.txt
+  for u in "/explore/?chapter=turtles" "/review/?chapter=turtles" /api/clue-game/ranges/ "/api/clue-game/range/?species=1"; do curl -s -o /dev/null -w "%{http_code} $u\n" "$P$u"; done
+  curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://critterconnect.org/review/?chapter=turtles"
+  curl -s https://critterconnect.org/privacy/ | grep -o 'Last updated[^<]*\|chapters you[^<]*'
+  node scripts/check-live-board.mjs "$P/explore/?chapter=turtles"
+  node "$S/live-run.mjs" $P
+  ```
+  - `version.txt` is the merge commit; `deploy/check.sh`, which the deploy runs, printed no `BAD`, and `OK` for `/review/` on play. and its redirect on the apex.
+  - 200, 200, 200, 404; then `308 https://play.critterconnect.org/review/?chapter=turtles`; the privacy page's new date and line.
+  - Both scripts all `OK`: the board drawn in a browser, a run played to the review, the quiz to "Done", no `species=` in any address. The 200s alone prove nothing: both pages are empty shells.
+  - "Being updated" right after the deploy in a browser that had the old pool is expected for up to 11 minutes; `live-run` uses a fresh profile, so there it's a failure.
+  - A failure: rule 8's revert path.
+  - **Then, only when all of it passed, the release session writes the owner's item** in `/srv/critter-ai/handoff/critter-connect.md`, under Open, in `~/AGENTS.md`'s format. The runner pushes it to his phone at once, so not earlier. H46 is the highest today; take the next free number. Title: `Play the first chapter: turtles and tortoises`. `Blocks: nothing yet`. Steps: (1) on the phone, open `https://play.critterconnect.org/explore/?chapter=turtles` and count the seconds until the board shows; (2) play a run of five, or lose three hearts, and tap "Read the review"; (3) read the page, take the quiz, get one answer wrong on purpose; (4) open `https://play.critterconnect.org/review/?chapter=turtles` again and see "Done". Your reply, one line each: `Phone and seconds to start:`, `Is the line after each round useful:`, `Is the review clear:`, `Are the three quiz questions fair (which one isn't, and why):`, `Anything broken or confusing:`. Check it with `grep -n 'Status: waiting on you'`, and add its number to `## Release` and the Summary.
+
+### Failure modes (S3 and S6, written before the code)
+
+Each must be reported, or refused, by a test in `chapters.test.ts`. The committed content must give 0 problems.
+
+- F1 a premise false of one option. F2 a premise's record gone. F3 the wrong option given as right. F4 two right options. F5 a wrong reason that isn't true of every option.
+- F6 a missing sign taken as a no. F7 `webbed_feet: no` without its group page. F8 a claim proved only by an uncited row (`birth:eggs`, ids 19 and 22). F9 an uncited row that contradicts a proved no.
+- F10 a chapter page without a rendered citation, not in `sources`, or with empty `says`. F11 a photo that isn't the one described, or none. F12 an animal gone from the pool.
+- F13 options that repeat or aren't in the chapter; two reasons with one tag. F14 a chart cell with nothing to show.
+- F15 sets that miss an animal, or have it in fewer than 3. F16 a set that doesn't ask the lesson, or has two map questions. F17 a two-tag lesson where only the first tag counts; a chapter that can't reach the goal gives null, not a short list.
+- F18 a saved review of another chapter, version or shape. F19 a step out of range, or not a whole number. F20 picks that don't match the step: one missing, one too many, an option of another question, an unknown reason, an earlier question without its reason. Each starts at *Read*.
+- F21 `chapterByKey('constructor')` or `('')` finds a chapter. F22 the round's line has the wrong count or word when new, again or lost, or counts animals outside the chapter.
+
+### Risks
+
+- **Real Wikimedia limits in the main run.** Every journal the old blocks open now asks for all 115 photos. `<img>` hid a 429, but `fetch` turns one without CORS headers into a failed load, which `no failed requests` counts. If that shows up here or on CI, let that check pass over failed loads from `*.wikimedia.org` only, as it did in effect before, and record it under Decisions. `requests:` proves our part on the stub.
+- **A found-only font.** Target 6 has no row for one; S1's comparison shows it and S2 fixes it.
+- **CI time.** 14 min 43 s before, plus up to 9: under the new 30. If it goes over, cut waits, don't raise it again.
+- **Content changes on `main` meanwhile** can make the chapter "being updated". (Q) fails first; the release re-runs everything after its rebase.
+- **The photo hosts change a file.** The check knows a photo by its Commons page, not its pixels: someone can upload a new version under the same page. Only a look tells; accepted.
 
 ## Code review (Astra)
 
@@ -473,5 +658,6 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
 - 2026-12-25 07:33 UTC: Astra design review: APPROVE_WITH_CHANGES, 3 MUST-FIX (same full check on both pages; quiz premises and first answer tied to facts; one owner for journal image loads). Plan only; no checks run.
 - 2026-12-25 07:42 UTC: Gemini design review: APPROVE_WITH_CHANGES, 4 MUST-FIX (global CSS stops `/review/` scrolling; a "yes" must have a rendered citation; lesson as a list of tags; order and storage of Q1's reasons). Lead checked all four: real. Plan only; no checks run.
 - 2026-12-25 07:59 UTC: Revision: all 10 MUST-FIX items designed in, most suggestions taken, 4 declined with reasons (Revision notes). Lead re-ran the check prototype, the lesson deals and the photo-order test, and looked at Q1's photos: all as stated; corrected one line (`Link` still fetches on hover). Plan only, no app code; no typecheck, lint or E2E run.
+- 2026-12-25 08:09 UTC: Steps: S1 to S9 and Verification written; design needs no change. Lead spot-checked line references, the check prototype and the baseline report's fields against code and files: as stated. S1 commits a red E2E on purpose, S2 turns it green. Plan only; no typecheck, lint or E2E run.
 
 ## Summary
