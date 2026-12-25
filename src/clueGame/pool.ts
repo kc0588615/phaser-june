@@ -52,8 +52,12 @@ export interface CluePool {
   citations: Record<string, Citation>;
 }
 
-/** The citation data joined into the pool: the source registry and the pages' entries. */
-export interface CitationData { registry: readonly CitationSource[]; pages: Readonly<Record<string, CitedPage>> }
+export const POOL_URL = '/api/clue-game/pool/';
+/** What a screen says when that request fails. */
+export const POOL_LOAD_ERROR = 'Could not load the animals. Check the connection and reload.';
+
+/** The citation data joined into the pool: the source registry, the pages' entries, and pages to cite that no clue or fact does. */
+export interface CitationData { registry: readonly CitationSource[]; pages: Readonly<Record<string, CitedPage>>; extra?: ReadonlyArray<{ source: string; url: string }> }
 
 /** Content rows as stored (snake_case columns); extra columns are ignored. */
 export interface ContentRows {
@@ -69,7 +73,7 @@ export interface ContentRows {
 type SourceColumns = { source_key?: string | null; source_name?: string | null; source_url?: string | null };
 
 /** The pool: every species that has clues, with its clues and facts in reveal order, and their pages' citations. */
-export function poolFromRows({ species, clues, facts }: ContentRows, { registry, pages }: CitationData): CluePool {
+export function poolFromRows({ species, clues, facts }: ContentRows, { registry, pages, extra = [] }: CitationData): CluePool {
   const playable = new Set(clues.map(clue => clue.species_id));
   const byOrder = <T>(key: (row: T) => [number, string, number]) => (a: T, b: T) => {
     const [x, y] = [key(a), key(b)];
@@ -81,10 +85,10 @@ export function poolFromRows({ species, clues, facts }: ContentRows, { registry,
     const name = row.source_name ?? (row.source_key ? byKey.get(row.source_key)?.name : undefined);
     return name ? { name, url: row.source_url ?? null } : null;
   };
-  // One citation per distinct clue or fact page that renders one: a full-citation source only when
+  // One citation per distinct clue, fact or extra page that renders one: a full-citation source only when
   // complete, any other with its fallback. A page without one shows as name + link.
   const citations: Record<string, Citation> = {};
-  for (const { source_key: key, source_url: url } of [...clues, ...facts] as SourceColumns[]) {
+  for (const { source_key: key, source_url: url } of [...clues, ...facts, ...extra.map(({ source, url }) => ({ source_key: source, source_url: url }))] as SourceColumns[]) {
     const source = key ? byKey.get(key) : undefined;
     if (!source || !url || url in citations) continue;
     const { citation } = renderCitation(source, url, pages[url]);

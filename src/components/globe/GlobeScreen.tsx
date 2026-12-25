@@ -8,6 +8,7 @@ import { Shuffle } from 'lucide-react';
 import { MIN_PLACE_ANIMALS, classColor, type PlaceAnimal, type PlacesResponse } from '@/clueGame/places';
 import { useJournal } from '@/components/clueGame/useJournal';
 import Wordmark from '@/components/Wordmark';
+import { explorePath } from '@/lib/explorePath';
 import { getJson } from '@/lib/getJson';
 import { clearSavedGame } from '@/components/animalBoard/savedGame';
 import { speciesBadge } from '@/clueGame/speciesInfo';
@@ -76,7 +77,7 @@ export function GlobeScreen() {
               isFound={isFound}
               onBack={() => setSelectedKey(null)}
               minAnimals={MIN_PLACE_ANIMALS}
-              onStart={() => router.push(`/explore/?place=${encodeURIComponent(selected.key)}`)}
+              onStart={() => router.push(explorePath({ place: selected.key }))}
             />
           )}
           {data && !selected && (

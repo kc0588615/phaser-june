@@ -4,9 +4,9 @@
 // stack, so the more found somewhere, the brighter it gets. Tapping a dot picks
 // that place; picking flies there. It spins slowly when idle (`globeSpin.ts`).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
 import type { Place } from '@/clueGame/places';
-import { WORLD_LAND_GEOJSON_URL } from '@/clueGame/worldMap';
+import { RANGES_URL, WORLD_LAND_GEOJSON_URL, type SpeciesRanges } from '@/clueGame/worldMap';
 import { getJson } from '@/lib/getJson';
 import { createGlobeSpin, type GlobeSpin } from './globeSpin';
 
@@ -108,6 +108,7 @@ export function Globe({ places, selected, found, onPick }: {
   // True once the style has loaded, so the data effects below can draw.
   const [ready, setReady] = useState(false);
   const markReady = useCallback(() => setReady(true), []);
+  const [ranges, setRanges] = useState<SpeciesRanges | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -164,39 +165,34 @@ export function Globe({ places, selected, found, onPick }: {
     });
   }, [places, selected, ready]);
 
+  // Every animal's range, whatever was found: a request must not tell which (the next effect draws the found ones).
+  useEffect(() => {
+    if (!ready) return;
+    let current = true;
+    getJson<SpeciesRanges>(RANGES_URL)
+      .then(loaded => { if (current) setRanges(loaded); })
+      .catch(error => console.error('[Globe] Failed to load ranges:', error));
+    return () => { current = false; };
+  }, [ready]);
+
   useEffect(() => {
     const map = mapRef.current;
     const maplibregl = libRef.current;
-    if (!map || !maplibregl || !ready) return;
-    const source = map.getSource<GeoJSONSource>('ranges');
-    if (found.length === 0) {
-      source?.setData(EMPTY);
-      return;
-    }
+    if (!map || !maplibregl || !ranges) return;
     const byId = new Map(found.map(animal => [animal.id, animal]));
-    const ids = [...byId.keys()].sort((a, b) => a - b).join(',');
-    let current = true;
-    const markers: Marker[] = [];
-    getJson<GeoJSON.FeatureCollection>(`/api/clue-game/ranges/?species=${ids}`)
-      .then(ranges => {
-        if (!current) return;
-        source?.setData({
-          ...ranges,
-          features: ranges.features.map(feature => ({ ...feature, properties: { ...feature.properties, color: byId.get(feature.properties?.speciesId)?.color } })),
-        });
-        for (const { properties } of ranges.features) {
-          const animal = byId.get(properties?.speciesId);
-          if (!animal) continue;
-          // Hidden, not dimmed, on the far side of the globe.
-          markers.push(new maplibregl.Marker({ element: markerElement(animal), opacityWhenCovered: '0' }).setLngLat([properties?.lon, properties?.lat]).addTo(map));
-        }
-      })
-      .catch(error => console.error('[Globe] Failed to load ranges:', error));
-    return () => {
-      current = false;
-      markers.forEach(marker => marker.remove());
-    };
-  }, [found, ready]);
+    const drawn = ranges.features.flatMap(feature => {
+      const animal = byId.get(feature.properties.speciesId);
+      return animal ? [{ feature, animal }] : [];
+    });
+    map.getSource<GeoJSONSource>('ranges')?.setData({
+      type: 'FeatureCollection',
+      features: drawn.map(({ feature, animal }) => ({ ...feature, properties: { ...feature.properties, color: animal.color } })),
+    });
+    // Hidden, not dimmed, on the far side of the globe.
+    const markers = drawn.map(({ feature: { properties }, animal }) =>
+      new maplibregl.Marker({ element: markerElement(animal), opacityWhenCovered: '0' }).setLngLat([properties.lon, properties.lat]).addTo(map));
+    return () => markers.forEach(marker => marker.remove());
+  }, [found, ranges]);
 
   // A picked place holds the globe still so its outline stays in view.
   useEffect(() => { spinRef.current?.hold(selected !== null); }, [selected, ready]);

@@ -1,29 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, parseJournal, parseRecords, saveRecords, saveSolve,
+  JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, mergeJournals, parseJournal, parseRecords, saveRecords, saveSolve, updateRecords,
   type Journal, type Records,
 } from '@/clueGame/journal';
+import { readDevice, readUnsaved, writeDevice } from '@/lib/deviceStorage';
 
-/** What storage holds under `key` now, or null when it can't be read (the tab's copy then stands alone). */
-function stored(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Not persisted this time; the in-memory state still updates.
-  }
-}
+const keptJournal = () => mergeJournals(parseJournal(readUnsaved(JOURNAL_STORAGE_KEY)), parseJournal(readDevice(JOURNAL_STORAGE_KEY)));
+const keptRecords = () => {
+  const { bestScore: score, bestStreak: streak } = parseRecords(readUnsaved(RECORDS_STORAGE_KEY));
+  return updateRecords(parseRecords(readDevice(RECORDS_STORAGE_KEY)), { score, streak });
+};
 
 /**
  * The Field Journal and personal bests in localStorage. Storage can be
- * unavailable (private mode); play still works. Every save merges into what
+ * unavailable (private mode); play still works, and finds last the visit, on
+ * every screen (`readUnsaved`). Every save merges into what
  * storage holds at that moment, so another tab's finds and bests are kept
  * (no storage listener: this tab shows them after its own next save).
  */
@@ -37,8 +28,8 @@ export function useJournal() {
   const showRecords = useCallback((next: Records) => { recordsRef.current = next; setRecords(next); }, []);
 
   useEffect(() => {
-    showJournal(parseJournal(stored(JOURNAL_STORAGE_KEY)));
-    showRecords(parseRecords(stored(RECORDS_STORAGE_KEY)));
+    showJournal(keptJournal());
+    showRecords(keptRecords());
   }, [showJournal, showRecords]);
 
   const record = useCallback((
@@ -47,11 +38,11 @@ export function useJournal() {
     session: { score: number; streak: number },
     sharp = false,
   ) => {
-    const nextJournal = saveSolve(parseJournal(stored(JOURNAL_STORAGE_KEY)), journalRef.current, species, moves, new Date().toISOString(), sharp);
-    save(JOURNAL_STORAGE_KEY, nextJournal);
+    const nextJournal = saveSolve(keptJournal(), journalRef.current, species, moves, new Date().toISOString(), sharp);
+    writeDevice(JOURNAL_STORAGE_KEY, nextJournal);
     showJournal(nextJournal);
-    const nextRecords = saveRecords(parseRecords(stored(RECORDS_STORAGE_KEY)), recordsRef.current, session);
-    save(RECORDS_STORAGE_KEY, nextRecords);
+    const nextRecords = saveRecords(keptRecords(), recordsRef.current, session);
+    writeDevice(RECORDS_STORAGE_KEY, nextRecords);
     showRecords(nextRecords);
   }, [showJournal, showRecords]);
 

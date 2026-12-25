@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { poolFromRows, type CluePool, type ContentRows } from '@/clueGame/pool';
-import { citedPages, contentSources } from '@/lib/contentCitations';
+import { citationData } from '@/lib/contentCitations';
 
 // The app singleton or a script's own client.
 type Database = PostgresJsDatabase<Record<string, unknown>>;
@@ -21,5 +21,5 @@ export async function buildCluePool(db: Database): Promise<CluePool> {
       SELECT f.id, f.species_id, f.category, f.fact_text, f.sort_order, f.source_key, s.name AS source_name, coalesce(f.source_url, s.url) AS source_url
       FROM species_facts f LEFT JOIN content_sources s ON s.key = f.source_key`),
   ]);
-  return poolFromRows({ species: [...species], clues: [...clues], facts: [...facts] }, { registry: contentSources, pages: citedPages });
+  return poolFromRows({ species: [...species], clues: [...clues], facts: [...facts] }, citationData);
 }

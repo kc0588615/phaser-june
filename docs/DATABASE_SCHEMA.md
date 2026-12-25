@@ -26,7 +26,7 @@ Three schemas: `public`, `oneearth` and `natural_earth`. They hold 11 tables and
 | `iucn` | table | 207 | 71 MB | `npm run iucn -- import` | `range_polygons` (which both views, `content -- ranges` and the practice SQL read), `trace -- measure` |
 | `range_traced` | table | 39 on live and dev (2026-12-12) | small | `npm run trace -- load` | `range_polygons`, `content -- ranges` and `build` (`tracedRangeProblems`) |
 | `range_polygons` | view | `iucn` + `range_traced` (246 on live and dev, 2026-12-12) | none (a view) | nothing (a view) | both materialized views, `content -- ranges`, practice SQL `04` and `06` |
-| `clue_match_ranges` | materialized view | 76 | 296 kB | `REFRESH` by hand | `/api/clue-game/range`, `/api/clue-game/ranges` |
+| `clue_match_ranges` | materialized view | 76 | 296 kB | `REFRESH` by hand | `/api/clue-game/ranges` |
 | `clue_match_places` | materialized view | 5 | 432 kB | `REFRESH` by hand | `/api/places`, `/api/places/outline` |
 | `natural_earth.countries` | table | 258 | 7.9 MB | `scripts/import-natural-earth.mjs` | `clue_match_places`, `content -- ranges`, `clue:world-map`, `trace -- trace` and `measure` |
 | `oneearth.oneearth_bioregion` | table | 827 | 66 MB | an import outside the repo | `content -- ranges`, practice SQL |
@@ -168,11 +168,11 @@ One row per playable species: its range (IUCN's polygons, or with proposal 06 a 
   - `svg_path`, `geojson` text;
   - `lon`, `lat` double precision;
   - `area_km2` bigint.
-- **Key:** `clue_match_ranges_species_id` UNIQUE (`species_id`). It lets the view refresh `CONCURRENTLY`, and it serves both routes (index scans [10]).
+- **Key:** `clue_match_ranges_species_id` UNIQUE (`species_id`). It lets the view refresh `CONCURRENTLY`, and it served the lookups by species (index scans [10]) until 2026-12-25; the route now reads every row.
 - **Reads:** `species`, `species_deduction_clues`, `iucn` [05]. With proposal 06, `range_polygons` in place of `iucn` (dev and live since 2026-12-06, H27).
 - **Read by:**
-  - `src/app/api/clue-game/range/route.ts:19-20` (one species);
-  - `src/app/api/clue-game/ranges/route.ts:20-22` (up to 500 ids).
+  - `src/app/api/clue-game/ranges/route.ts:16-17` (every row; no species list, so a request never tells what a player has found).
+- **No reader:** `svg_path`, since 2026-12-25 (cc-chapter-turtles). The journal draws its maps from `geojson`; the column stays until the view is next changed.
 
 ### `clue_match_places`
 

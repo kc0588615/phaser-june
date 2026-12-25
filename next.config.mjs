@@ -12,6 +12,15 @@ const nextConfig = {
     // Dev only: open the WSL dev server from Windows by its 172.x address (otherwise Next blocks its live reload and the page keeps reloading).
     allowedDevOrigins: ['172.*.*.*'],
 
+    async headers() {
+        return [
+            // Without this browsers ask again on every page whose stylesheet has left their memory, which happens sooner
+            // after a journal full of pictures: the requests would tell a player with many finds. A font cut anew needs a new
+            // name, or up to a week.
+            { source: '/fonts/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }] },
+        ];
+    },
+
     async redirects() {
         return [
             // The game moved from /clue-match to /explore (plan 041); old links keep their ?place= and ?seed=.

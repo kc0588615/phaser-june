@@ -1,0 +1,14 @@
+// axe-core in a tab, shared by the game's e2e (scripts/e2e/chapter.mjs) and the website's (scripts/e2e-site.mjs).
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+/** Runs axe's rules for `tags` on the tab's page as it stands: how many passed, and the violations. The dev server's own badge isn't the page. */
+export async function runAxe(tab, tags) {
+  await tab.page('Runtime.evaluate', { expression: AXE_SOURCE });
+  return tab.evaluate(async tags => {
+    const result = await window.axe.run({ exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } });
+    return { passes: result.passes.length, violations: result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(node => node.target.join(' ')) })) };
+  }, tags);
+}

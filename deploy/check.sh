@@ -87,16 +87,17 @@ expect_page() {
 }
 
 # play.: the game, and no website pages.
-for path in / /explore/ /api/places/ /api/clue-game/pool/; do expect "https://$PLAY$path" 200; done
+for path in / /explore/ /review/ /api/places/ /api/clue-game/pool/; do expect "https://$PLAY$path" 200; done
 for path in /privacy/ /terms/ /teachers/; do expect "https://$PLAY$path" 404; done
 expect "https://$PLAY/version.txt" 200 "${EXPECT_COMMIT:-}"
 
-# The apex: the website, the 404 page, and the game's old paths sent to play.
+# The apex: the website, the 404 page, and the game's paths sent to play.
 for path in / /teachers/ /privacy/ /terms/; do expect_page "$path"; done
 expect "https://$APEX/robots.txt" 200 "Sitemap: $SITE_URL/sitemap.xml"
 expect "https://$APEX/sitemap.xml" 200 "<loc>$SITE_URL/</loc>"
 expect "https://$APEX/nope/" 404 ">This page isn"
 expect_redirect "https://$APEX/explore/?seed=1" "https://$PLAY/explore/?seed=1"
+expect_redirect "https://$APEX/review/?chapter=turtles" "https://$PLAY/review/?chapter=turtles"
 expect_redirect "https://$APEX/api/places/" "https://$PLAY/api/places/"
 
 expect_redirect "https://$WWW/teachers/" "https://$APEX/teachers/"

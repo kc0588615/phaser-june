@@ -495,12 +495,13 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
 }
 
 /** The menu behind the grid's corner button: the place and trail, then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
-export function GameMenu({ title, stats, seed, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
+export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
   title: string;
   /** Where the trail stands ([label, value]); null while loading. */
   stats: Array<[string, string | number]> | null;
-  /** This trail's seed, to replay the same animals. */
+  /** This session's seed, and the address that deals the same animals again. */
   seed: number;
+  replayPath: string;
   soundOn: boolean; onSound: () => void;
   /** On by default: the game rules out animals whose shown answer doesn't match the camera's. */
   autoRuleOut: boolean; onAutoRuleOut: () => void;
@@ -542,7 +543,7 @@ export function GameMenu({ title, stats, seed, soundOn, onSound, autoRuleOut, on
         <SwitchRow label="Dark mode" on={dark} onToggle={toggleDark} />
         {canFull && <SwitchRow label="Full screen" on={full} onToggle={toggleFull} />}
       </ul>
-      <p className="m-0 mt-s text-center text-xxs text-neutral-7">Seed {seed} · add ?seed={seed} to the address to replay these animals</p>
+      <p className="m-0 mt-s text-center text-xxs text-neutral-7 [overflow-wrap:anywhere]">Seed {seed} · replay these animals at {replayPath}</p>
     </Sheet>
   );
 }
@@ -584,22 +585,33 @@ function endKicker({ round, end }: AnimalSession): string {
   return end?.lostBy === 'escaped' ? 'It escaped!' : end?.lostBy === 'wrong-name' ? 'Wrong animal' : 'Out of moves';
 }
 
+/** What a chapter adds to the round-end card. */
+export interface ChapterEnd {
+  /** What the round did for the chapter: found or not, and how many of its animals are (chapterRules.ts roundLine). */
+  line: string;
+  /** Where the run's end leads, and what to do as the player goes there. */
+  reviewHref: string; onReview: () => void;
+}
+
 /** Read out once as the round-end card opens (AnimalGame's live region, there before the card mounts). */
-export function roundEndAnnouncement(session: AnimalSession, animal: Animal): string {
+export function roundEndAnnouncement(session: AnimalSession, animal: Animal, chapterEnd: ChapterEnd | null): string {
   const { end } = session;
   if (!end) return '';
-  return end.outcome === 'found'
+  const result = end.outcome === 'found'
     ? `${endKicker(session)} ${animal.name}. ${end.stars} of 3 stars, ${end.points} points.`
     : `${endKicker(session)} It was the ${animal.name}. You lost a heart.`;
+  return chapterEnd ? `${result} ${chapterEnd.line}` : result;
 }
 
 /** A grid-key swatch: a cell of the replay grid, small, with the answered cells' edge. */
 const SWATCH = 'h-5 w-7 shrink-0 rounded-xs shadow-[inset_0_0_0_1px_var(--control-edge)]';
 
-export function RoundEndSheet({ session, animal, species, citations, box, nameOf, onNext }: {
+export function RoundEndSheet({ session, animal, species, citations, chapterEnd, box, nameOf, onNext }: {
   session: AnimalSession; animal: Animal; species: PoolSpecies | undefined;
   /** The pool's citations by page URL, for the field notes' Sources. */
   citations: CluePool['citations'];
+  /** Null outside a chapter: its run ends on a new trail. */
+  chapterEnd: ChapterEnd | null;
   /** The board's box (px, viewport): the card covers the board only, so the grid (above, or beside on desktop) shows the replay (plan 052). */
   box: { top: number; left: number; width: number };
   nameOf: (id: number) => string; onNext: () => void;
@@ -614,7 +626,8 @@ export function RoundEndSheet({ session, animal, species, citations, box, nameOf
     const heading = title.current, scroller = details.current;
     if (!heading || !scroller) return;
     heading.focus({ preventScroll: true });
-    const bottom = heading.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    // The scroll padding stands for the footer's fade: the name stops above it.
+    const bottom = heading.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + parseFloat(getComputedStyle(scroller).scrollPaddingBottom);
     if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
   }, []);
   if (!end) return null;
@@ -628,6 +641,7 @@ export function RoundEndSheet({ session, animal, species, citations, box, nameOf
   const called = guesses.filter(Boolean).length;
   const answered = round.orders.some(order => order.answer);
   const notes = animal.notes;
+  const chapterLine = chapterEnd && <span data-chapter-line>{chapterEnd.line}</span>;
   // A find pops the photo in, then fills the stars one by one (MotionConfig turns this off for reduced motion).
   const pop = (delay: number) => (found ? { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, transition: { type: 'spring' as const, stiffness: 420, damping: 18, delay } } : {});
   return (
@@ -739,11 +753,13 @@ export function RoundEndSheet({ session, animal, species, citations, box, nameOf
         <div className="relative flex shrink-0 flex-col gap-s px-l pb-[max(var(--space-l),env(safe-area-inset-bottom))] pt-xs">
           {/* No divider: the notes fade out under the button, so it sits on the card. */}
           <div className="pointer-events-none absolute inset-x-0 bottom-full h-l bg-linear-to-t from-neutral-1 to-transparent" aria-hidden="true" />
+          {/* In the footer, so it shows without scrolling; at the run's end inside the trail's box, where it takes less room. */}
+          {chapterLine && !trail.over && <p className="m-0 text-s text-neutral-8 [text-wrap:balance]">{chapterLine}</p>}
           {trail.over && (
             <div className="flex items-center justify-between gap-s rounded-s bg-color-3-transparent px-s py-xs">
               <div className="flex flex-col">
                 <b className="text-s font-medium">{trail.hearts > 0 ? 'Trail finished!' : 'Out of hearts: the trail is over.'}</b>
-                <span className="text-xs text-neutral-7">Trail {session.trailNo} total</span>
+                <span className="text-xs text-neutral-7 [text-wrap:balance]">{chapterLine ?? `Trail ${session.trailNo} total`}</span>
               </div>
               <dl className="m-0 flex gap-m text-center">
                 <Stat label="finds" value={`${trail.finds}/${trail.rounds}`} />
@@ -751,7 +767,10 @@ export function RoundEndSheet({ session, animal, species, citations, box, nameOf
               </dl>
             </div>
           )}
-          <button type="button" onClick={onNext} className="btn btn-primary min-h-xxl w-full text-m">{trail.over ? 'New trail' : 'Next animal'}</button>
+          {chapterEnd && trail.over
+            // No prefetch: a request before the tap would tell the server that a run ended.
+            ? <Link href={chapterEnd.reviewHref} prefetch={false} onClick={chapterEnd.onReview} className="btn btn-primary min-h-xxl w-full text-m">Read the review</Link>
+            : <button type="button" onClick={onNext} className="btn btn-primary min-h-xxl w-full text-m">{trail.over ? 'New trail' : 'Next animal'}</button>}
         </div>
       </motion.section>
     </div>

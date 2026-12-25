@@ -7,7 +7,7 @@ A learning game about real animals: pick a place on the globe, then find which o
 ### Rounds
 
 **Trail**:
-A run of 5 rounds from one place, with 3 hearts. It ends after the fifth round or the third lost round.
+A run of 5 rounds from one place or chapter, with 3 hearts. It ends after the fifth round or the third lost round.
 _Avoid_: level, campaign, session
 
 **Heart**:
@@ -36,6 +36,14 @@ _Avoid_: location, site, country
 **Region**:
 A part of a continent, such as Eastern Africa or Southern Asia, that range questions ask about.
 _Avoid_: subregion, zone
+
+**Chapter**:
+A set of related animals with one lesson, played as a trail: every suspect is one of them, and every round asks the lesson's question. The first is Turtles and tortoises, whose question is "Does it live in fresh water?".
+_Avoid_: group, level, unit
+
+**Chapter review**:
+Where a chapter's trail ends, won or lost: *Read* (its points and a small chart), then the quiz. Answering the last question marks the chapter done, on the device only, whatever the answers. It opens again any time.
+_Avoid_: summary, test, exam
 
 ### The board
 
@@ -145,5 +153,5 @@ An animal's range traced from a picture of its map, for animals IUCN publishes n
 _Avoid_: drawn range, estimated range
 
 **Source**:
-Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. No screen shows a trait's source.
+Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. A trait's source shows in a chapter review only: *Read*, and each question once answered, list the sources behind what they say.
 _Avoid_: citation, reference

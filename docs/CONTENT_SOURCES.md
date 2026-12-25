@@ -4,7 +4,7 @@ Content lives in git, in `db/content/`:
 
 - `sources.json`: the source registry, ranked in tiers (loaded into `content_sources`).
 - `animals/<id>-<slug>.json`: one profile per animal (`AnimalProfile` in `src/clueGame/profiles.ts`).
-- `citations.json`: one citation entry per page a clue or fact cites (see [Citations](#citations)). Not loaded into Postgres: the server bundles it and joins it to the pool at read time.
+- `citations.json`: one citation entry per page a clue, a fact or a chapter cites (see [Citations](#citations)). Not loaded into Postgres: the server bundles it and joins it to the pool at read time.
 
 `npm run content -- build` turns the profiles into `species`, `species_deduction_clues` and `species_facts` rows. Postgres is a copy; edit the files, not the rows.
 
@@ -175,6 +175,22 @@ Adding or changing an animal, step by step and who runs each: [`docs/SHAPEFILE_B
 
 Copy is for grades 6 to 12: short sentences, no gore, no medical words. Science words stay and get a glossary entry (`src/clueGame/glossary.ts`).
 
+## Writing a chapter
+
+A chapter is a set of related animals with one lesson, a review page and a quiz. It is data in `src/clueGame/chapters.ts`; its new pages get entries in `citations.json`. Nothing goes into Postgres, so no content build.
+
+- Say in `claims` what the words need, and let the records prove it. Only rows with a rendered citation count.
+- A missing tag never means no. A no needs a record that rules the tag out, or a page about the whole group (`groupNoes`).
+- What no tag says needs a page: list it on the line, and in `sources` with the words relied on (`says`, verbatim).
+
+`checkChapter` (`src/clueGame/chapterRules.ts`) proves the claims, the quiz's right and wrong options, the chart, and the quiz photos' page, credit and licence, and deals the sets. It runs in `npm test` on the committed profiles and in `npm run content -- check` on the live rows. A chapter with a problem doesn't open.
+
+**What it can't check, so read and look:**
+
+- that a page says what `says` quotes: open the page again;
+- that `claims` and `pages` cover all the words say: go through each line, word by word;
+- what a photo shows: open it at phone size and enlarge what the question is about. Its `alt` says what shows and never names the animal. Someone can also replace a photo under the same Commons page.
+
 ## Research access
 
 - **IUCN from the Oracle VPS** (mission and chat sessions there have no `parallel-search`; `curl` gets 403 from `www.`, `staging-www.` and `api.iucnredlist.org`). In this order (plan `2026-12-02-cc-add-animal-trial`):
@@ -211,7 +227,7 @@ Copy is for grades 6 to 12: short sentences, no gore, no medical words. Science 
 After a round, each fact line on the round-end card and the Field Journal page ends in a source number; a closed **Sources (n)** list below gives each page one full citation (`FactsWithSources`). The citation is built from two files:
 
 - `sources.json`: each source's `citeAs` template and, when one licence covers all its pages, its default `license`. Placeholders: `{name}` (registry name), `{cite}` (the page's line), `{title}` (the Wikipedia article title from the URL), `{accessed}` (shown `8 Nov 2026`). An unknown placeholder is an error.
-- `citations.json`: `{ "<page url>": { accessed, cite?, archive?, license? } }`, keyed by the exact URL the build writes to `source_url` (`pageUrl` in `profiles.ts`: the item's `url`, else the profile's page for its key). One entry per page that a clue or fact cites; traits and `iucn_range` show no citation and need none (a trait on a full-citation key's page is allowed only where a clue or fact cites that page: [Attribution](#birds)). A traced range is the exception: its profile sets `sources.iucn_range_traced` to `<redList.url>#geographic-range` (`checkProfile` holds it to that), its range clues cite that page, and its entry is `{ accessed: <map download date>, cite: <the map's own citation, verbatim from its sidecar> }` (for birds, BirdLife International). It renders as "Range traced from the IUCN Red List map (<cite>). Accessed <date>." under the Field Journal's range map; `cite` is required (`FULL_CITATION_KEYS`), and `tracedRangeProblems` checks it against `range_traced`'s citation. A range traced from a DataZone map sets `sources.birdlife_range` instead, never both, to `https://datazone.birdlife.org/species/factsheet/<common-name>-<genus>-<species>#range-map` (`checkProfile` checks that the slug ends in the profile's scientific name; the fragment only keeps this entry apart from the factsheet's own, and opens no section), with `{ accessed: <screenshot date>, cite: <the sidecar's citation> }`. It renders as "Range traced from the BirdLife DataZone map (<cite>). Accessed <date>.", under the same checks. No profile sets it today: 115–117, traced from DataZone maps, set `iucn_range_traced` ([the exception](#research-access)).
+- `citations.json`: `{ "<page url>": { accessed, cite?, archive?, license? } }`, keyed by the exact URL the build writes to `source_url` (`pageUrl` in `profiles.ts`: the item's `url`, else the profile's page for its key). One entry per page that a clue, a fact or a chapter cites; traits and `iucn_range` show no citation and need none (a trait on a full-citation key's page is allowed only where a clue or fact cites that page: [Attribution](#birds)). A traced range is the exception: its profile sets `sources.iucn_range_traced` to `<redList.url>#geographic-range` (`checkProfile` holds it to that), its range clues cite that page, and its entry is `{ accessed: <map download date>, cite: <the map's own citation, verbatim from its sidecar> }` (for birds, BirdLife International). It renders as "Range traced from the IUCN Red List map (<cite>). Accessed <date>." under the Field Journal's range map; `cite` is required (`FULL_CITATION_KEYS`), and `tracedRangeProblems` checks it against `range_traced`'s citation. A range traced from a DataZone map sets `sources.birdlife_range` instead, never both, to `https://datazone.birdlife.org/species/factsheet/<common-name>-<genus>-<species>#range-map` (`checkProfile` checks that the slug ends in the profile's scientific name; the fragment only keeps this entry apart from the factsheet's own, and opens no section), with `{ accessed: <screenshot date>, cite: <the sidecar's citation> }`. It renders as "Range traced from the BirdLife DataZone map (<cite>). Accessed <date>.", under the same checks. No profile sets it today: 115–117, traced from DataZone maps, set `iucn_range_traced` ([the exception](#research-access)).
 
 Fields (`CitedPage` in `src/clueGame/citations.ts`):
 
