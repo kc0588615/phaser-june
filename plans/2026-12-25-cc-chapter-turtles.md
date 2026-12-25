@@ -524,6 +524,30 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
   - Run (B), then push and open the PR: `gh pr create --base main --head agent/cc-chapter-turtles`. The body says what changed, gives the plan path, says the mission merges and deploys it at its end, and ends with the attribution line. Don't rebase here; the release does.
   - Run (CI). Its Chrome isn't ours and its database is `phaser_june_dev`, whose content equals live's (compared 2026-12-25: 5398 clues, same hash). A new check that fails there is ours: add a fix step after this one. An old timing check: `gh run rerun <id> --failed` once, then record it.
 
+*Steps S10 to S13 are the four MUST-FIX items of Astra's code review, all checked and real (Decisions). Each ends with (Q); none needs a full (E), the final Verification has it.*
+
+- [ ] **S10: Q3 proves "only on land"** (code review 1).
+  - Files: `tests/clueGame/chapters.test.ts` (F28, first, seen red), `src/clueGame/chapters.ts:149-160`.
+  - Fix: Q3's `why` claim on the Pancake Tortoise also gets `no: ['system:marine']`. No new rule. Its proof is already there: the IUCN row that lists its systems.
+  - Verify: (Q); (C) 0 problems, 14 sets.
+
+- [ ] **S11: A photo still loading shows its description** (code review 2).
+  - Files: `scripts/e2e/chapter.mjs` first, `src/components/chapter/QuizQuestion.tsx` (`OptionPhoto`).
+  - Fix: the description is visible until the picture is there, not only after it failed. Q2 and Q3 show names, so theirs stay empty.
+  - E2E: hold one of Q1's photos back (CDP `Fetch`, a context of its own): its description is visible, inside its box, at 390×844 and 375×548, with no name in it; let it go: the picture replaces the text.
+  - Verify: red before the fix, then (D) for `chapter.mjs` with 0 failed. Look at the held-back screenshot.
+
+- [ ] **S12: Finds and "Done" last the visit when the device can't be written** (code review 3).
+  - Files: `scripts/e2e/chapter.mjs` first, `src/lib/deviceStorage.ts`.
+  - Fix, in that one file, so journal, records and finished chapters all get it: `writeDevice` keeps the text in a module `Map` when `setItem` throws, and drops it when a later write works; `readDevice` returns that text first. `saveSolve` and `saveRecords` merge by max and min, so reading the tab's own copy back counts nothing twice.
+  - E2E: a context where `localStorage.setItem` throws (`sessionStorage` works): find an animal, end the run, "Read the review": "1 of 11 found", not 0; quiz to its end, "Play a new run" and back to the review in the app: still "Done", count kept.
+  - Verify: red before the fix, then (D) for `chapter.mjs` and `requests.mjs`, 0 failed.
+
+- [ ] **S13: A quiz photo without credit, licence or page closes the chapter** (code review 4).
+  - Files: `tests/clueGame/chapters.test.ts` (F29, first, seen red), `src/clueGame/chapterRules.ts:95-99`.
+  - Fix: in `questionProblems`, an option's photo with a blank `credit`, `license` or `page` is a problem that names the animal. `poolFromRows` turns a missing one into `''`, or the page into the file's address (`src/clueGame/pool.ts:102`), so a page equal to `url` counts as missing.
+  - Verify: (Q); (C) 0 problems. Then push and (CI) green; next unit: Gemini's code review.
+
 - [ ] **Verification:** the whole list below on the final commit, the artifact in `$S/final-e2e/`, the Summary, `status: done`. **Not before both code reviews are in this file:** if `## Code review (Astra)` or `## Code review (Gemini)` is empty or missing, that review is this session's unit instead (rule 6, and the brief's "Outside reviews" for what to do when one is unavailable), and this item stays open. Fix steps from a review go above this item.
 
 ## Verification
@@ -623,6 +647,7 @@ Each must be reported, or refused, by a test in `chapters.test.ts`. The committe
 - F18 a saved review of another chapter, version or shape. F19 a step out of range, or not a whole number. F20 picks that don't match the step: one missing, one too many, an option of another question, an unknown reason, an earlier question without its reason. Each starts at *Read*.
 - F21 `chapterByKey('constructor')` or `('')` finds a chapter. F22 the round's line has the wrong count or word when new, again or lost, or counts animals outside the chapter.
 - Added in S3, before its code: F23 a misspelt or retired sign "proved" missing. F24 a proof that credits a page that doesn't show it, twice, or without a citation. F25 a chapter page with an entry but no citation in the pool, or an unknown source key that breaks the pool.
+- From the code review, tests before the fix: F28 (S10) "lives only on land" said of an animal whose records add the sea. F29 (S13) a quiz photo with no credit, licence or page.
 
 ### Risks
 
@@ -633,6 +658,22 @@ Each must be reported, or refused, by a test in `chapters.test.ts`. The committe
 - **The photo hosts change a file.** The check knows a photo by its Commons page, not its pixels: someone can upload a new version under the same page. Only a look tells; accepted.
 
 ## Code review (Astra)
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/clueGame/chapters.ts:149–157` — Q3 proves terrestrial and excludes freshwater, but ignores marine habitat. Adding `system:marine` to the Pancake Tortoise still passes validation with eight sets. Explicitly exclude marine.
+2. `src/components/chapter/QuizQuestion.tsx:57–60,100–107` — Pending photos leave blank, selectable Q1 answers. A stalled request makes an irreversible answer a blind guess. Show descriptions while loading.
+3. `src/components/chapter/ReviewScreen.tsx:98–104` — With localStorage writes blocked, navigating to review loses the run’s in-memory finds. Preserve progress across client-side navigation.
+4. `src/clueGame/chapterRules.ts:95–99` — Missing photo credits and licenses pass validation. Reject incomplete attribution.
+
+SHOULD-CONSIDER:
+1. `src/components/animalBoard/savedGame.ts:36–38` — Share resume validation with gameplay so stale saves never offer an unusable “Back to your run.”
+2. `src/components/animalBoard/useAnimalSession.ts:135` — Reloading changes subsequent deals, contradicting the replay promise. Seed 7 produces round-two mystery 1 after reload versus 21 uninterrupted.
+3. Add regression coverage for the four defects above.
+4. Reviewed `agent/cc-chapter-turtles` at `a3d92988` against cached `77ba1f2b`. Fetch blocked, freshness unverified. All 29 chapter tests passed in memory. Existing E2E artifact reports 1801/1801 passed.
+
+## Code review (Gemini)
 
 
 ## Release
@@ -661,6 +702,8 @@ Each must be reported, or refused, by a test in `chapters.test.ts`. The committe
 - 2026-12-25, S7: four small choices. (1) **The round-end card now scrolls the animal's name clear of the footer's fade, in both modes.** On short phones the name opened half dimmed: the card scrolled it to the edge only. It was so before; the chapter's line made it plain. (2) The lost run is the won one's second run in the same tab, so "opens *Read*, not the last step" is tested as a player meets it. (3) Both end on the longest name (seed 3 of its own), the fullest the last card gets. (4) Back to the finished card and "Read the review" again also starts at *Read*: an unfinished quiz left that way is dropped, "Done" isn't.
 - 2026-12-25, S8: two small additions to the step. (1) The privacy page's "Deleting your data" names the finished chapters too. (2) `docs/DEPLOY.md`'s host table lists `/review*`, which the step didn't name.
 - 2026-12-25, S9: `live-run.mjs` has one check more than the step names. With `prefetch={false}` taken out on purpose, the card's link was caught, but the quiz's end was not: that tab had the game's code already, so a prefetch had nothing left to ask for. It now also loads the quiz's end afresh and looks for Next's `<link rel="prefetch">`; with the props out both go BAD.
+- 2026-12-25, Astra's code review: **all four MUST-FIX items hold; S10 to S13 fix them.** (1) Run on the committed pool with `system:marine` added to the Pancake Tortoise: 0 problems, 8 sets. Its records don't say so today, so no player reads anything false now. (2) `OptionPhoto` hides the description (`sr-only`) while `usePicture` is undefined and shows it only on null. (3) `useJournal` keeps an unwritten find in the component, and the review mounts its own; `useChaptersDone` has the same gap. (4) Run with every credit and licence blank: 0 problems. No photo in the pool lacks one today.
+- 2026-12-25, Astra's code review, suggestions: (3), tests for the four, is part of S10 to S13. **For the Summary, not built:** (1) after a content change that drops a saved run, the review can still say "Back to your run" and a new run starts; (2) after a reload, a resumed run's later rounds differ from the ones its seed deals without the reload. That is how the game was before chapters, in continent mode too (`useAnimalSession.ts`'s comment says so), and `?seed=` games are never resumed. (4) is a note: it reviewed `a3d92988`, and `origin/main` was still `77ba1f2b` when fetched just before.
 
 ## Log
 
@@ -680,5 +723,6 @@ Each must be reported, or refused, by a test in `chapters.test.ts`. The committe
 - 2026-12-25 11:48 UTC: S7. A round in a chapter says what it added (new, again, got away) with the count, on the card and read out; a run, won or lost, ends on "Read the review". Browser checks written first and seen red on S6's app code (21 of 190), then green; the stricter "name clear of the footer's fade" check was red in all 8 rounds at 375x548 before its fix. (Q) typecheck, lint 0; 400 pass, 1 todo. (E) 1801/1801, 21.9 min; (K) `[]`, (L) and (R) same; artifact `$S/e2e-latest/` (`17-card-*.png`). axe WCAG 2.2 AA: no violations on the cards, light and dark. Cards looked at, 375x548 and 1280x800. `chapter` 200 s (new part 79), `requests` 124 s, all under their limits. A missing `prefetch={false}` still only shows on S9's production build.
 - 2026-12-25 11:53 UTC: S8. The website sends `/review` on to the game, `check.sh` checks both, CI's `e2e` limit is 30 min, privacy page and docs say what chapters are and keep. (Q) typecheck, lint 0; 400 pass, 1 todo. `caddy adapt` 0, game paths include `/review` and `/review/*`; `bash -n` 0. `check.sh`'s new lines run before the deploy after all: our Caddyfile in a local Caddy, `CHECK_CONNECT`, a stub for the game: no `BAD`, `/review/?chapter=turtles` 308 with its query, `/reviews/` still 404. (W) 444/444; `/privacy/` shows the new line and date, looked at on a phone's width. No game code changed, full E2E not run.
 - 2026-12-25 12:16 UTC: S9. (B) build 0, routes as listed; `$S/live-run.mjs` on the production build: 24 of 24 OK, 64 s (log `$S/live-run-local.log`, shots `$S/live-run/localhost-3100/`, looked at); no prefetch from the run's last card or the quiz's end, no `species=` in any address. Seen to fail with prefetch put back. PR #108 opened. (CI) run 51781435803 on `19eabcf1`: `check` pass (4.6 min), `e2e` pass, 1801/1801, 17.6 min of the 30; `requests` 35, `chapter` 94, `review` 125, 0 failed. `checkChapter` on CI's runner 39 / 141 ms (x1 / x4). No app code changed, so no local (Q) or (E). Next unit: Astra's code review.
+- 2026-12-25 12:21 UTC: Code review by Astra, on `a3d92988` against `origin/main` `77ba1f2b`: APPROVE_WITH_CHANGES, 4 MUST-FIX. Each checked against the code, two by a throwaway script: all real, now S10 to S13. Plan only, no code; no typecheck, lint or E2E run. Next unit: S10.
 
 ## Summary
