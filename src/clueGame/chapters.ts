@@ -36,6 +36,8 @@ export interface Round {
   note?: Facts;
 }
 
+export type BadgeLevel = 'bronze' | 'silver' | 'gold';
+
 export interface Chapter {
   /** In the address: `?chapter=<key>`. */
   key: string;
@@ -44,7 +46,7 @@ export interface Chapter {
   /** The final match's screens. */
   match: ReadonlyArray<readonly string[]>;
   /** Rising; `least`: how many right in one attempt. */
-  badges: ReadonlyArray<{ level: 'bronze' | 'silver' | 'gold'; least: number }>;
+  badges: ReadonlyArray<{ level: BadgeLevel; least: number }>;
   /** Pairs that never share a board. */
   apart: ReadonlyArray<readonly [string, string]>;
   /** Every page named above. `source`: its key in db/content/sources.json; `says`: the page's own words. */

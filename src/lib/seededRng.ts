@@ -29,3 +29,6 @@ export function shuffled<T>(items: readonly T[], rng: () => number): T[] {
   }
   return copy;
 }
+
+/** A seed worth using, from an address or a save: whole, 1 to 2^32 - 1. */
+export const isSeed = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 0xffff_ffff;

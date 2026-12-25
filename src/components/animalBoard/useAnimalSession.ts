@@ -21,13 +21,11 @@ import { GRID_COLS, GRID_ROWS, type GemType } from '@/game/constants';
 import { EventBus, type BoardPin, type EventPayloads } from '@/game/EventBus';
 import { setDebugClueSource } from '@/game/debugBridge';
 import { getJson } from '@/lib/getJson';
-import { hash32, mulberry32 } from '@/lib/seededRng';
+import { hash32, isSeed, mulberry32 } from '@/lib/seededRng';
 import { urlParam } from '@/lib/urlParam';
 import { openChapter } from '@/components/chapter/openChapter';
 import { isAutoRuleOutOn, setAutoRuleOutOn } from './autoRuleOut';
 import { clearSavedGame, fitsShape, readSavedGame, writeSavedGame, type SavedBoard, type SavedRowOrder } from './savedGame';
-
-const isSeed = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 0xffff_ffff;
 
 /** `?seed=N` replays a session: same trails, same boards (never saved or resumed). */
 function urlSeed(): number | null {

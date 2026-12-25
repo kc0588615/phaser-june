@@ -25,10 +25,26 @@
 // The rest:
 //  C21 chapterByKey('constructor') or ('') finds a chapter.
 //  C22 a chapter page has no citation in the pool though its entry exists, or an unknown source breaks the pool.
+// Steps and mysteries (chapterRun.ts):
+//  R1  a saved run of another version, chapter or shape is taken; or a step below 0, past the last or not whole; or a seed that is no whole number.
+//  R2  `advance` skips a step, repeats one, or goes past the last review.
+//  R3  two rounds with the same mystery, or one that isn't on its board, for any seed; or an animal that can never come up.
+//  R4  the same seed gives other mysteries after a reload.
+// Match and badge (chapterMatch.ts):
+//  M1  a saved match of another version, chapter or shape is taken: an unknown animal, a trait twice, screen 2 begun before
+//      screen 1 is handed in, `handedIn` out of range, or a screen handed in with gaps.
+//  M2  a trait placed again stays in both places; one pushed off a turtle is lost; taking one back does nothing.
+//  M3  a screen that isn't full can be handed in, or one that was can still be changed.
+//  M4  an order changes on reload, stays the same on a retake, or puts traits and photos in the same order (the answers).
+//  M5  the score counts a screen that isn't handed in, or the misses name the wrong pair.
+//  M6  the badge is wrong at 6, 7, 8, 9 or 11, or its thresholds sit in the code instead of the chapter.
+//  M7  the best badge is wrong for some mix: bronze earned after gold, gold alone, or an unknown value.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS, chapterByKey, type Chapter, type ChapterAnimal, type Facts, type Question, type Round } from '@/clueGame/chapters';
+import { badgeFor, bestBadge, fitMatch, handIn, isFull, isOver, matchOrder, misses, newMatch, place, score, type Match } from '@/clueGame/chapterMatch';
 import { checkChapter, lineSources, proofOf } from '@/clueGame/chapterRules';
+import { advance, fitRun, mysteriesOf, newRun, stepOf, type Run } from '@/clueGame/chapterRun';
 import { poolFromRows, type CluePool, type ContentRows, type PoolClue } from '@/clueGame/pool';
 import { contentRowsFromProfiles } from '@/clueGame/profiles';
 import { makeBook } from '@/clueGame/questionMatch';
@@ -314,4 +330,179 @@ test("C22: the pool cites a chapter's pages; one it can't cite is left out", () 
   const extra = [{ source: 'adw', url: SPURRED_ADW }, { source: 'adw', url: 'https://example.org/no-entry' }, { source: 'nope', url: PANCAKE_RED_LIST }];
   const { citations } = poolFromRows(rows, { registry: sources, pages: citedPages, extra });
   assert.deepEqual(Object.keys(citations), [SPURRED_ADW]);
+});
+
+// ---- Steps and mysteries ----
+
+const SEEDS = Array.from({ length: 2000 }, (_, i) => i + 1);
+/** A value as a reload reads it back. */
+const reloaded = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+test('R1: a run that does not fit starts afresh', () => {
+  const run: Run = { v: 1, chapter: turtles.key, seed: 7, at: 4 };
+  assert.deepEqual(newRun(turtles, 7), { ...run, at: 0 });
+  for (const at of [0, 4, 8]) assert.deepEqual(fitRun(reloaded({ ...run, at }), turtles), { ...run, at });
+  assert.deepEqual(fitRun({ ...run, extra: 'left out' }, turtles), run);
+  const bad: unknown[] = [
+    null, undefined, 'run', 7, [], [run], {},
+    { ...run, v: 2 }, { ...run, v: '1' }, { ...run, chapter: 'frogs' }, { ...run, chapter: undefined },
+    ...[-1, 9, 1.5, '4', null, undefined, NaN].map(at => ({ ...run, at })),
+    ...[0, -7, 1.5, '7', null, undefined, 2 ** 32].map(seed => ({ ...run, seed })),
+  ];
+  for (const saved of bad) assert.equal(fitRun(saved, turtles), null, JSON.stringify(saved));
+});
+
+test('R2: advance takes every step once and ends after the last review', () => {
+  const steps: string[] = [];
+  let run: Run | null = newRun(turtles, 7);
+  while (run && steps.length < 20) {
+    const { round, stage } = stepOf(run);
+    steps.push(`${stage} ${round}`);
+    const next: Run | null = advance(run, turtles);
+    if (next) assert.deepEqual({ ...next, at: run.at }, run);
+    run = next;
+  }
+  assert.deepEqual(steps, [0, 1, 2].flatMap(round => ['primer', 'board', 'review'].map(stage => `${stage} ${round}`)));
+});
+
+test('R3: three different mysteries, each on its board, and each animal in turn', () => {
+  const seen = turtles.rounds.map(() => new Set<string>());
+  for (const seed of SEEDS) {
+    const mysteries = mysteriesOf(turtles, seed);
+    assert.equal(mysteries.length, turtles.rounds.length);
+    assert.equal(new Set(mysteries).size, mysteries.length, `seed ${seed}`);
+    mysteries.forEach((animal, i) => { assert.ok(turtles.rounds[i].animals.includes(animal), `seed ${seed}`); seen[i].add(animal); });
+  }
+  turtles.rounds.forEach((round, i) => assert.deepEqual([...seen[i]].sort(), [...round.animals].sort()));
+});
+
+test('R4: a seed keeps its mysteries', () => {
+  for (const seed of SEEDS.slice(0, 50)) {
+    const back = fitRun(reloaded({ ...newRun(turtles, seed), at: 5 }), turtles)!;
+    assert.deepEqual(mysteriesOf(turtles, back.seed), mysteriesOf(turtles, seed));
+  }
+});
+
+// ---- Match and badge ----
+
+const TORTOISES = turtles.match[0];
+/** The current screen filled: all right, but for a ring of `wrong` animals that each get the next one's trait. */
+function filled(match: Match, wrong = 0): Match {
+  const animals = turtles.match[match.handedIn];
+  return animals.reduce((state, animal, i) => place(turtles, state, i < wrong ? animals[(i + 1) % wrong] : animal, animal), match);
+}
+/** A finished attempt with that many wrong on each screen (never 1: every trait is used once). */
+const attempt = (first: number, second: number): Match => handIn(turtles, filled(handIn(turtles, filled(newMatch(turtles, 7), first)), second));
+
+test('M1: a match that does not fit starts afresh', () => {
+  const fresh = newMatch(turtles, 7);
+  const begun = place(turtles, fresh, PINTA, PANCAKE);
+  const second = handIn(turtles, filled(fresh, 2));
+  const good = [fresh, begun, filled(fresh), second, place(turtles, second, HILL, YANGTZE), attempt(0, 0), attempt(2, 3)];
+  for (const match of good) assert.deepEqual(fitMatch(reloaded(match), turtles), match);
+  assert.deepEqual(fitMatch({ ...begun, extra: 'left out' }, turtles), begun);
+
+  const [full] = filled(fresh).placed;
+  const bad: unknown[] = [
+    null, undefined, 'match', [], {},
+    { ...begun, v: 2 }, { ...begun, chapter: 'frogs' }, { ...begun, seed: 1.5 }, { ...begun, seed: '7' }, { ...begun, seed: 0 },
+    ...[-1, 3, 0.5, '0', null, undefined].map(handedIn => ({ ...begun, handedIn })),
+    ...[null, {}, [], [{}], [{}, {}, {}], [null, {}], [[], {}], ['', {}]].map(placed => ({ ...fresh, placed })),
+    ...[{ [AARDVARK]: PANCAKE }, { [PANCAKE]: AARDVARK }, { [PANCAKE]: HILL }, { [HILL]: PANCAKE }, { [PANCAKE]: null }, { [PANCAKE]: [PANCAKE] },
+      { [PANCAKE]: PINTA, [PINTA]: PINTA }].map(first => ({ ...fresh, placed: [first, {}] })),
+    { ...fresh, placed: [{}, { [HILL]: HILL }] },
+    { ...fresh, placed: [full, { [HILL]: HILL }] },
+    { ...begun, handedIn: 1 },
+    { ...second, handedIn: 2 },
+  ];
+  for (const saved of bad) assert.equal(fitMatch(saved, turtles), null, JSON.stringify(saved));
+});
+
+test('M2: a trait is in one place at a time, and never lost', () => {
+  const first = place(turtles, newMatch(turtles, 7), PINTA, PANCAKE);
+  assert.deepEqual(first.placed, [{ [PANCAKE]: PINTA }, {}]);
+  const moved = place(turtles, first, PINTA, SPURRED);
+  assert.deepEqual(moved.placed[0], { [SPURRED]: PINTA });
+  const pushed = place(turtles, moved, RADIATED, SPURRED);
+  assert.deepEqual(pushed.placed[0], { [SPURRED]: RADIATED });
+  assert.deepEqual(place(turtles, pushed, PINTA, PINTA).placed[0], { [SPURRED]: RADIATED, [PINTA]: PINTA });
+  assert.deepEqual(place(turtles, pushed, null, SPURRED).placed[0], {});
+  // Nothing to take back; a turtle or a trait of the other screen.
+  assert.deepEqual(place(turtles, pushed, null, PANCAKE), pushed);
+  assert.deepEqual(place(turtles, pushed, HILL, PANCAKE), pushed);
+  assert.deepEqual(place(turtles, pushed, PANCAKE, HILL), pushed);
+  // The match it was given is left as it was.
+  assert.deepEqual(first.placed, [{ [PANCAKE]: PINTA }, {}]);
+});
+
+test('M3: only a full screen is handed in, and then it is final', () => {
+  const fresh = newMatch(turtles, 7);
+  const gap = place(turtles, filled(fresh), null, PINTA);
+  for (const match of [fresh, gap]) {
+    assert.equal(isFull(turtles, match), false);
+    assert.deepEqual(handIn(turtles, match), match);
+  }
+  assert.equal(isFull(turtles, filled(fresh)), true);
+  const second = handIn(turtles, filled(fresh));
+  assert.equal(second.handedIn, 1);
+  assert.equal(isFull(turtles, second), false);
+  assert.equal(isOver(turtles, second), false);
+  assert.deepEqual(handIn(turtles, second), second);
+  assert.deepEqual(place(turtles, second, null, PANCAKE), second);
+  assert.deepEqual(place(turtles, second, PINTA, PANCAKE), second);
+  const over = attempt(0, 0);
+  assert.equal(isOver(turtles, over), true);
+  assert.equal(isFull(turtles, over), false);
+  assert.deepEqual(handIn(turtles, over), over);
+  assert.deepEqual(place(turtles, over, null, HILL), over);
+});
+
+test('M4: an order lasts for its attempt and gives nothing away', () => {
+  turtles.match.forEach((screen, i) => {
+    const orders = SEEDS.map(seed => matchOrder(turtles, newMatch(turtles, seed), i));
+    for (const { animals, traits } of orders) {
+      assert.deepEqual([...animals].sort(), [...screen].sort());
+      assert.deepEqual([...traits].sort(), [...screen].sort());
+      assert.notDeepEqual(animals, traits);
+    }
+    // Every animal and every trait gets to every place.
+    for (const list of ['animals', 'traits'] as const) {
+      screen.forEach((_, at) => assert.equal(new Set(orders.map(order => order[list][at])).size, screen.length, `${list} ${at}`));
+    }
+    const repeats = orders.filter((order, n) => n > 0 && JSON.stringify(order) === JSON.stringify(orders[n - 1]));
+    assert.equal(repeats.length, 0);
+  });
+  const begun = place(turtles, newMatch(turtles, 7), PINTA, PANCAKE);
+  assert.deepEqual(matchOrder(turtles, fitMatch(reloaded(begun), turtles)!, 0), matchOrder(turtles, newMatch(turtles, 7), 0));
+});
+
+test('M5: only what was handed in counts, and a miss names its pair', () => {
+  const full = filled(newMatch(turtles, 7), 2);
+  assert.equal(score(full), 0);
+  assert.deepEqual(misses(turtles, full), []);
+  const second = handIn(turtles, full);
+  assert.equal(score(second), 3);
+  assert.equal(score(filled(second)), 3);
+  assert.deepEqual(misses(turtles, second), [{ animal: TORTOISES[0], chose: TORTOISES[1] }, { animal: TORTOISES[1], chose: TORTOISES[0] }]);
+  for (const [first, last, right] of [[0, 0, 11], [2, 0, 9], [0, 3, 8], [2, 2, 7], [5, 0, 6], [5, 6, 0]]) {
+    const over = attempt(first, last);
+    assert.equal(score(over), right);
+    assert.equal(misses(turtles, over).length, 11 - right);
+    for (const { animal, chose } of misses(turtles, over)) assert.equal(over.placed.find(placed => Object.hasOwn(placed, animal))![animal], chose);
+  }
+});
+
+test("M6: the badge by the chapter's own thresholds", () => {
+  const levels = (chapter: Chapter) => [0, 6, 7, 8, 9, 11].map(right => badgeFor(chapter, right));
+  assert.deepEqual(levels(turtles), [null, null, 'bronze', 'bronze', 'silver', 'gold']);
+  assert.deepEqual(levels({ ...turtles, badges: [{ level: 'bronze', least: 6 }, { level: 'silver', least: 8 }, { level: 'gold', least: 9 }] }),
+    [null, 'bronze', 'bronze', 'silver', 'gold', 'gold']);
+});
+
+test('M7: the best badge of any mix', () => {
+  const cases: Array<[string[], string | null]> = [
+    [[], null], [['bronze'], 'bronze'], [['gold'], 'gold'], [['gold', 'bronze'], 'gold'], [['silver', 'bronze'], 'silver'],
+    [['bronze', 'silver', 'gold'], 'gold'], [['platinum'], null], [['platinum', '', 'bronze'], 'bronze'],
+  ];
+  for (const [earned, best] of cases) assert.equal(bestBadge(turtles, earned), best, earned.join());
 });
