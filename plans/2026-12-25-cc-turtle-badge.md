@@ -105,7 +105,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -354,6 +354,27 @@ interface Chapter { key; animals: Record<string, ChapterAnimal>; rounds: Round[]
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Round 3's deck shows an answer its own cited page disputes.** `diet:insects` is yes for Blanding's, and that row cites ADW, whose Food Habits opens "Blanding's turtles are omnivores, but half of their diet consists of crustaceans" (saved copy, `cc-clue-verify/sources/adw/`). That is the kind of objection that ruled out Big-headed's diet answers, and it is missing from the 18 in `fair-final.ts`. With Blanding's `diet:insects` and `diet:mixed` added there, 59 of 451 decks stay clean on the swapped board (rerun, no database), all with two or more map questions, for example `system:freshwater, habitat:grassland, region:australia-nz, region:usa-canada`. `region:melanesia` can't sit beside `region:usa-canada`: both show ⬆️. Take one of the 59, or record why this yes stands when Big-headed's no didn't. Update the table, the log, the count (142) and decision 3.
+2. **Met turtles would read as found on the home page.** `GlobeScreen.tsx:41,47` counts every journal entry, so after three reviews a player who found nothing reads "11 of 117 animals found", "You've found n." (`PlaceCard.tsx:37`) and "n found" (`PlaceList.tsx:36`), and the globe draws those ranges as finds. The home page is out of scope, and decision 5's "marked" holds only in the journal sheet. Also, old code still open in a tab, or a reverted deploy, drops zero-find entries on its next save (`journal.ts:90`). Simplest fix: leave `Journal` as it is and keep met animals in their own device list (`parseStringList`, as the words and the done chapters do), shown by `JournalSheet` as "Met in a chapter". The globe, `toEntry`, `mergeJournals` and `bestMoves` then stay untouched, and the brief's "goes into the journal" still holds on screen. Otherwise keep the design and give the globe one shared rule for a find (`timesSolved > 0`), and say that home-page code changes.
+3. **A finished run has no way out.** `at = 3 * rounds` is never reset: in that tab `/explore/?chapter=turtles` then always replaces itself with `/review/`, and the badge home offers "Play" or "Back to round n" only before the rounds are over. A tab's storage lasts as long as the tab, on a phone for weeks. Add "Play again" (new run: new seed, `at` 0). State also that `match` doesn't depend on `at`: where a match started with no run, or in the middle of one, is kept, and what review 3's button opens when `match` is already handed in. Add both to the E2E table.
+
+MISSED:
+- **`country:` rows aren't a complete list**, so finding 2's premise is wrong. `scripts/content.ts:79` keeps a country only when two or more animals share it, above an area floor, and `profiles.ts:233` drops `redList.notPresent`. The Red List pages list Zambia for Pancake, the Philippines and Singapore for Spiny Hill and Cambodia for Big-headed; the records don't. No answer in the three decks changes (all map answers re-read against the saved pages; Zambia is East Africa in `regions.ts`), but `proofOf` would prove a region no from the records alone. Let it prove a `region:` answer and a `country:` yes, never a `country:` no, and say in the code that the map answers were read by hand and are held by the `yes` pin. Softshell's saved Red List page has an empty country list; its answers rest on the range text.
+- **Photo credits and source lists have no place on the new screens** (primer, review, match, misses). Today every large photo carries `PhotoCredit` (field guide, end card, journal, quiz), and most of these photos are CC BY or BY-SA. Six credits compete with "fits 390×844 without scrolling" on the match. Say where both go, and check it in the E2E.
+- **The check proves a signature unique on its match screen, not on its board**, though the primer calls it the animal's "one difference". On board 3, Softshell and Yangtze hold Pancake's `flat_shell`; only `crevice_hider` is its own there. Require one sign of each signature that no other member of the same board holds.
+- **Gemini can't see the photos** (`agy -p` takes text), yet it rewrites the image descriptions. Their "source" in the prompt must be a plain list of what each photo shows, kept in the chapter data, and each returned line is read against the photo.
+- **The swap's reason is misstated and its cost isn't recorded.** Only `habitat:forest` separates Spiny Hill from Yangtze. `region:east-asia` doesn't split board 3 at all: Yangtze's China is dropped by `redList.notPresent`, so all five say no. The result (0 of 176) stands. The swap loses two of the brief's four themes (spines, star lines). The same log shows another way: Radiated or Spurred for Pig-nosed (210 and 282 clean decks) keeps Spiny Hill, spines, star lines and flat shells, loses the pig-nose pair and repeats three of round 1's animals. Blanding's is defensible; put the trade-off in decision 1.
+
+SHOULD-CONSIDER:
+1. The primer says Radiated lives only in Madagascar, then board 1 answers "East Africa? yes" for it; board 2 answers "Southeast Asia? no" for Pig-nosed, whose Red List page says "Indonesia (Papua)". Both are the game's conventions. Name them in the review notes, or for round 2 take the clean deck that avoids it (`habitat:grassland, region:australia-nz, region:central-america, region:east-asia`, weaker splits).
+2. `turtles.copy.json` is static: run `copyProblems` in `npm test`, not in `checkChapter` on every load. Check each `says` against its saved page by script: of 24 quotes re-checked in the saved pages, only MDC's isn't verbatim (the page has "on the front of the carapace (top shell)").
+3. The design names both a "save key" in `ChapterBoard` and the shared `cc:explore:game` slot. A key of its own removes the overwrite and re-deal case, and a second journal count for a replayed round.
+4. Draw the three mysteries from the seed so none repeats: Spiny Hill, Pancake, Pig-nosed, Softshell and Blanding's each sit on two boards.
+5. The pin was checked against `db/content` and, in this review, the live database (same tags for all 11). CI's E2E reads `phaser_june_dev`: confirm that copy gives the same answers before release, or the chapter shows "being updated" there.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -378,5 +399,6 @@ interface Chapter { key; animals: Record<string, ChapterAnimal>; rounds: Round[]
 
 - 2026-12-25 19:58 UTC, Baseline: typecheck, lint, 402 tests, build, content check pass; E2E 1827/1827 (22.2 min). The three boards all deal today. Next: Architecture.
 - 2026-12-25 20:20 UTC, Architecture: design written; three fair boards proved (round 3 with one swap), signatures checked pair by pair. Lead re-read the probe log and found 18 of the key quotes in the saved pages (the other quotes not re-checked); no code changed, so no checks run. Next: Fable review.
+- 2026-12-25 20:34 UTC, Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision (round 3 deck shows an answer ADW disputes; met turtles count as found on the home page; a finished run has no "Play again"). Boards 1 and 2 and the round 3 swap held up. Lead confirmed the home-page lines count every journal entry; no code changed, so no checks run. Next: Astra review.
 
 ## Summary
