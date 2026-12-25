@@ -121,7 +121,7 @@ export function fullTable(book: Book, set: readonly number[], place: ContinentKe
 }
 
 /** Whether these clues give every suspect a different row of answers. */
-export function tellsApart(clues: readonly Clue[], suspects: number): boolean {
+export function tellsApart(clues: ReadonlyArray<Pick<Clue, 'row'>>, suspects: number): boolean {
   return new Set(Array.from({ length: suspects }, (_unused, i) => clues.map(clue => (clue.row[i] ? 1 : 0)).join(''))).size === suspects;
 }
 

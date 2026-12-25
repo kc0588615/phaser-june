@@ -14,8 +14,10 @@ import type postgres from 'postgres';
 import { buildCluePool } from '../src/lib/cluePool';
 import { validatePool } from '../src/clueGame/validatePool';
 import { ANIMAL_RULES, dealClues } from '../src/clueGame/animalBoard';
-import { checkChapter } from '../src/clueGame/oldChapterRules';
-import { CHAPTERS } from '../src/clueGame/oldChapters';
+import { checkChapter } from '../src/clueGame/chapterRules';
+import { CHAPTERS } from '../src/clueGame/chapters';
+import { checkChapter as checkOldChapter } from '../src/clueGame/oldChapterRules';
+import { CHAPTERS as OLD_CHAPTERS } from '../src/clueGame/oldChapters';
 import type { CluePool } from '../src/clueGame/pool';
 import { makeBook } from '../src/clueGame/questionMatch';
 import { checkCitations, checkProfile, contentRowsFromProfiles, rangeCreditKey, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
@@ -118,14 +120,20 @@ async function assertTracedRangesTrue(tx: postgres.TransactionSql, profiles: rea
 function reportChapters(pool: CluePool): number {
   const book = makeBook(animalsFromPool(pool));
   let count = 0;
+  const report = (line: string, problems: readonly string[]) => {
+    console.log(`Chapter ${line}, ${problems.length} problems.`);
+    for (const problem of problems) console.log(`  ERROR ${problem}`);
+    count += problems.length;
+  };
   for (const chapter of CHAPTERS) {
-    const { problems, sets } = checkChapter(chapter, pool, book);
+    report(`${chapter.key}: ${Object.keys(chapter.animals).length} animals, ${chapter.rounds.length} rounds`, checkChapter(chapter, pool, book));
+  }
+  for (const chapter of OLD_CHAPTERS) {
+    const { problems, sets } = checkOldChapter(chapter, pool, book);
     const ids = pool.species.filter(species => chapter.animals.includes(species.scientificName)).map(species => species.id);
     const fewest = Math.min(...ids.map(id => sets.filter(set => set.includes(id)).length));
     const asking = sets.filter(set => dealClues(book, set, null, ANIMAL_RULES.clues)?.some(clue => chapter.lesson.includes(clue.tag))).length;
-    console.log(`Chapter ${chapter.key}: ${ids.length} of ${chapter.animals.length} animals, ${sets.length} sets, each animal in at least ${fewest}, ${asking} of ${sets.length} sets ask ${chapter.lesson.join(' or ')}, ${problems.length} problems.`);
-    for (const problem of problems) console.log(`  ERROR ${problem}`);
-    count += problems.length;
+    report(`${chapter.key}: ${ids.length} of ${chapter.animals.length} animals, ${sets.length} sets, each animal in at least ${fewest}, ${asking} of ${sets.length} sets ask ${chapter.lesson.join(' or ')}`, problems);
   }
   return count;
 }
