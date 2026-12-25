@@ -1,5 +1,8 @@
-// What the app keeps on this device (localStorage). It can be unavailable (private mode): the app then works, and keeps
-// things for the visit only.
+// What the app keeps on this device (localStorage). It can be unavailable (private mode) or full: the app then works, and
+// keeps things for the visit only.
+
+/** By key: the last text storage refused, until a later write works. A module's, so it outlasts the screen that wrote it. */
+const unsaved = new Map<string, string>();
 
 /** What storage holds under `key` now; null when there is nothing, or it can't be read. */
 export function readDevice(key: string): string | null {
@@ -10,10 +13,17 @@ export function readDevice(key: string): string | null {
   }
 }
 
+/** What this visit couldn't write under `key`; null when nothing is waiting. Merge it with `readDevice`: another tab may have saved since. */
+export function readUnsaved(key: string): string | null {
+  return unsaved.get(key) ?? null;
+}
+
 export function writeDevice(key: string, value: unknown): void {
+  const text = JSON.stringify(value);
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    window.localStorage.setItem(key, text);
+    unsaved.delete(key);
   } catch {
-    // Not kept this time; what the tab holds still stands.
+    unsaved.set(key, text);
   }
 }

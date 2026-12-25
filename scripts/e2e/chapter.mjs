@@ -800,7 +800,85 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const card = await cardOn(tab);
       check('chapter: outside a chapter the card and what is read out have no such line', Array.isArray(card.line) && card.line.length === 0 && card.said.length === 1 && / points\.$/.test(card.said[0]), JSON.stringify({ line: card.line, said: card.said }));
     });
-    await Promise.all([runsToReview(), foundBefore()]);
+    /** Storage that refuses every write (full, or blocked): finds and "Done" last the visit, and no save made elsewhere is lost once it works. */
+    const storageRefuses = () => inContext(async (tab, browserContextId) => {
+      const { evaluate, page, waitFor } = tab;
+      const label = 'chapter: the device can\'t be written';
+      const all = chapter.animals.length;
+      const stored = () => evaluate((journal, done) => ({ found: Object.keys(JSON.parse(localStorage.getItem(journal) ?? '{}')), done: JSON.parse(localStorage.getItem(done) ?? '[]') }), JOURNAL_STORAGE_KEY, DONE_KEY);
+      await phoneTab(tab, PHONES[1]);
+      await open(tab, REVIEW_PATH);
+      await putSave(tab, seedOnly(ENDS_SEED));
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: `{
+        const { setItem } = Storage.prototype;
+        Storage.prototype.setItem = function (...args) {
+          if (this === window.localStorage && !window.__storageWorks) throw new DOMException('e2e', 'QuotaExceededError');
+          return setItem.apply(this, args);
+        };
+      }` });
+      await open(tab, EXPLORE_PATH);
+      const { mysteryId: firstFind } = await roundOn(tab);
+      await endRound(tab, `${label}, round 1`, true, name => `New in ${chapter.name}: ${name}. 1 of ${all} found.`, false);
+      for (let n = 2; n <= 4; n++) {
+        await nextAnimal(tab, n);
+        await endRound(tab, `${label}, round ${n}`, false, name => `The ${name} got away. Still 1 of ${all} found.`, n === 4);
+      }
+      const read = await toReview(tab);
+      check(`${label}: the review still counts the run's find`, read.progress === `1 of ${all} found`, read.progress);
+
+      /** From *Read* to the quiz's end, the first choice each time. */
+      const takeQuiz = async () => {
+        await tap(tab, '[data-start]');
+        for (let step = 1; step <= QUIZ.length; step++) {
+          await waitForStep(tab, step);
+          await tap(tab, '[data-option]');
+          await waitFor(() => Boolean(document.querySelector('[data-result]')), 'the result', 5000);
+          if (QUIZ[step - 1].reasons) await tap(tab, '[data-reason]');
+          await waitFor(() => Boolean(document.querySelector('[data-next]')), 'the way on', 5000);
+          await tap(tab, '[data-next]');
+        }
+        await waitForStep(tab, QUIZ.length + 1);
+      };
+      /** From the game back to the review's end, without a page load, then to *Read*. */
+      const backToRead = async () => {
+        await evaluate(() => history.back());
+        await waitForStep(tab, QUIZ.length + 1);
+        await tap(tab, '[data-read-again]');
+        return (await waitForStep(tab, 0)).progress;
+      };
+      await takeQuiz();
+      const kept = await stored();
+      check(`${label}: storage did refuse both`, kept.found.length === 0 && kept.done.length === 0, JSON.stringify(kept));
+      await tap(tab, '[data-run]');
+      await roundOn(tab);
+      const back = await backToRead();
+      check(`${label}: after a new run's start the review still says "Done" and counts the find`, back === `1 of ${all} found · ✓ Done`, back);
+
+      // Another tab, whose storage works, saves a find and a chapter; then this tab's works too.
+      const other = await openPage(browser, browserContextId);
+      watch(other.sessionId);
+      await setUpPage(other.page);
+      await open(other, REVIEW_PATH);
+      const elsewhere = recordSolve({}, stranger, 12, '2026-12-01T08:00:00.000Z', false);
+      await other.evaluate((journal, finds, done) => { localStorage.setItem(journal, JSON.stringify(finds)); localStorage.setItem(done, JSON.stringify(['frogs'])); }, JOURNAL_STORAGE_KEY, elsewhere, DONE_KEY);
+      // Closed, and this tab in front again: a tab behind another one never answers a touch.
+      await browser.send('Target.closeTarget', { targetId: other.targetId });
+      await page('Page.bringToFront');
+      await evaluate(() => { window.__storageWorks = true; });
+      await takeQuiz();
+      await tap(tab, '[data-run]');
+      const { mysteryId: nextFind } = await roundOn(tab);
+      await evaluate(id => window.__nameIt(id), nextFind);
+      await cardOn(tab);
+      const saved = await stored();
+      const nameOf = id => species.find(animal => animal.id === id).scientificName;
+      check(`${label}: once it can, this visit's finds and chapter are saved beside another tab's`, sameSet(saved.found, [...new Set([stranger.scientificName, nameOf(firstFind), nameOf(nextFind)])]) && sameSet(saved.done, ['frogs', CHAPTER]), JSON.stringify(saved));
+      // What storage has taken isn't held any longer: a player who deletes it has deleted it.
+      await evaluate(() => localStorage.clear());
+      const cleared = await backToRead();
+      check(`${label}: data deleted after that doesn't come back`, cleared === `0 of ${all} found`, cleared);
+    });
+    await Promise.all([runsToReview(), foundBefore(), storageRefuses()]);
     lap('runs to the review');
 
     // 8. Times, recorded only: page load to board, and `checkChapter` by itself, which the load time hides.
