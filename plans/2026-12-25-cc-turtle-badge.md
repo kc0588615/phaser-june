@@ -103,7 +103,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -112,6 +112,26 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-25, branch `agent/cc-turtle-badge` `a688c9c4` = `origin/main` `f67de2cd` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-turtle-badge`.
+
+- `npm install` clean. No migration: the repo has none, and the mission does no DB writes. `.env.local` points at live `phaser_june` (read only here).
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 402 pass, 0 fail, 1 todo (tracer, known limit); `npm run build` 0. `npm run content -- check` 0: 117 species, 0 errors; turtles 11 of 11, 14 sets, 0 problems. Logs `$S/baseline-{typecheck,lint,test,build,content-check}.log`.
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`: 1827/1827 checks, seed 7. Artifact `$S/baseline-e2e/` (`report.json`, screenshots, `run.log`).
+- **E2E time:** 22.2 min here, and CI stops the job at 30. Chapter block 213 s, requests block 128 s; the rest is the continent game. New checks replace the old chapter's, so keep them near that. It runs alone: 2 CPUs, and it times loads.
+- **Load, median of 3** (x1 / x4 CPU): Anywhere 2259 / 5250 ms, chapter 1226 / 3841 ms, `checkChapter` 85 / 308 ms.
+- **The brief's three boards with today's dealer** (`node $S/scripts/run.mjs $S/scripts/sets-probe.ts`, 0.3 s, from `db/content/`, no database; log `$S/baseline-sets.log`). All three deal a deck of four that tells the five apart. Whether each question is *fair* is the design stage's to prove, photo and record.
+
+  | Round | Splits | Deck dealt today |
+  |---|---|---|
+  | 1 | 8 | `diet:mixed`, `system:freshwater`, `habitat:marine`, `region:north-africa` |
+  | 2 | 6 | `diet:insects`, `habitat:forest`, `habitat:grassland`, `region:east-asia` |
+  | 3 | 5 | `diet:insects`, `system:marine`, `habitat:forest`, `region:southeast-asia` |
+
+  To check: no deck asks about a shell, nose, neck or leg, because `questionGroups` asks traits only (signs come as witness notes), so the primers' differences aren't what the board asks. `habitat:marine` is yes for Radiated alone; round 3 has 5 splits for 4 clues, and `system:freshwater`/`region:east-africa` there only sets Pancake apart.
+- **Live before the change:** `version.txt` = `f67de2cd`; `/explore/?chapter=turtles` and `/review/?chapter=turtles` 200, so the release smoke must check content, not only status.
+- **To reuse:** `/srv/critter-ai/agent-state/missions/cc-chapter-turtles/live-run.mjs` plays the old flow on a production build; it imports `cdp.mjs` from the `cc-chapter-turtles` worktree, so copy it to `$S`, point it here and rewrite its steps.
+- Disk 4.2 GB free.
 
 ## Architecture
 
@@ -135,5 +155,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 ## Decisions
 
 ## Log
+
+- 2026-12-25 19:58 UTC, Baseline: typecheck, lint, 402 tests, build, content check pass; E2E 1827/1827 (22.2 min). The three boards all deal today. Next: Architecture.
 
 ## Summary
