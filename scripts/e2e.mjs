@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
+import { checkChapters } from './e2e/chapter.mjs';
 import { checkChapters as checkOldChapters } from './e2e/old-chapter.mjs';
 import { PARTS } from './e2e/parts.mjs';
 import { checkRequests } from './e2e/requests.mjs';
@@ -3636,6 +3637,7 @@ async function main() {
 
     // Blocks in files of their own, each in browser contexts of its own. The game's page is done: left running, it slows them.
     await page('Page.navigate', { url: 'about:blank' });
+    if (PARTS.includes('chapter')) await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('old-chapter')) await checkOldChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 

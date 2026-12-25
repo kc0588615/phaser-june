@@ -4,7 +4,7 @@ import { ANIMAL_RULES, tellsApart } from '@/clueGame/animalBoard';
 import type { Chapter, ChapterAnimal, Claim, Facts, Question, Round } from '@/clueGame/chapters';
 import { clueFace } from '@/clueGame/clueFaces';
 import { tagOutcome } from '@/clueGame/deduction';
-import type { CluePool, SpeciesPhoto } from '@/clueGame/pool';
+import { animalNamed, type CluePool, type SpeciesPhoto } from '@/clueGame/pool';
 import { COLUMN_LABEL, PREFIX_CATEGORY, type Book, type Source } from '@/clueGame/questionMatch';
 import { regionOfCountry } from '@/clueGame/regions';
 import { SIGNS, heldSigns, isKnownSign, signProblems } from '@/clueGame/signs';
@@ -21,7 +21,7 @@ const oncePerUrl = (sources: readonly Source[]): Source[] => sources.filter((sou
 
 /** An animal's rows, cited or not: each one's traits and signs, with the broader signs those imply. */
 function rowsOf(pool: CluePool, animal: string): Array<{ tags: string[]; source: Source | null }> {
-  const id = pool.species.find(row => row.scientificName === animal)?.id;
+  const id = animalNamed(pool, animal)?.id;
   return pool.clues.filter(clue => clue.speciesId === id).map(clue => {
     const own = clueTags(clue).filter(tag => isTrait(tag) || isKnownSign(tag));
     return { tags: [...new Set([...own, ...heldSigns(own)])], source: clue.source ?? null };
@@ -66,6 +66,9 @@ export function lookAlikeFacts({ shared: signs }: Chapter, { lookAlikes }: Round
     words: shared.flatMap(sign => signs[sign]?.words ?? []),
   };
 }
+
+/** Every animal a round shows before and after its board: the board's, and the twin beside it. */
+export const metIn = ({ animals, twins }: Round): string[] => [...animals, ...(twins?.slice(1) ?? [])];
 
 // ---- The check ----
 
@@ -116,7 +119,7 @@ function besides(chapter: Chapter, animal: string): string[] {
 }
 
 function animalProblems(chapter: Chapter, pool: CluePool, animal: string): string[] {
-  const species = pool.species.find(row => row.scientificName === animal);
+  const species = animalNamed(pool, animal);
   if (!species) return [`${animal} isn't in the pool`];
   const { signature, own, lands, photo } = chapter.animals[animal];
   return [
@@ -134,7 +137,7 @@ function animalProblems(chapter: Chapter, pool: CluePool, animal: string): strin
 
 /** An authored answer against the record the game plays by, and against its proof: the country list for a region, else cited rows or the page named for it. */
 function answerProblems(chapter: Chapter, pool: CluePool, book: Book, { tag, yes, pages = {} }: Question, animal: string): string[] {
-  const id = pool.species.find(row => row.scientificName === animal)?.id;
+  const id = animalNamed(pool, animal)?.id;
   if (id === undefined || !Object.hasOwn(chapter.animals, animal)) return []; // reported once, not for every answer
   const authored = answer(yes.includes(animal));
   const record = book.traits.get(id)?.get(prefixOf(tag)!);

@@ -11,16 +11,16 @@ import { photoAt, speciesBadge } from '@/clueGame/speciesInfo';
 import { CARD_TILTS } from '@/game/constants';
 import { usePicture } from '@/lib/pictures';
 
-/** `loaded`: draw it only from what the page asked for (`loadPictures`, at the same size), and never ask. */
-export function SuspectPhoto({ species, size = 120, loaded = false }: { species: PoolSpecies | undefined; size?: number; loaded?: boolean }) {
+/** `loaded`: draw it only from what the page asked for (`loadPictures`, at the same size), and never ask. `alt`: what it shows, where no name beside it says enough. */
+export function SuspectPhoto({ species, size = 120, loaded = false, alt = '' }: { species: PoolSpecies | undefined; size?: number; loaded?: boolean; alt?: string }) {
   const [failed, setFailed] = useState(false);
   const url = species?.photo ? photoAt(species.photo.url, size) : '';
   const picture = usePicture(loaded ? url : '');
   const src = loaded ? picture : url;
-  if (!src || failed) return <span className="grid h-full w-full place-items-center text-m" aria-hidden="true">{species ? speciesBadge(species) : '?'}</span>;
+  if (!src || failed) return <span className="grid h-full w-full place-items-center text-m" {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}>{species ? speciesBadge(species) : '?'}</span>;
   // Crop toward the top: in a tall photo the head sits high, and a centre crop cuts it off.
   // eslint-disable-next-line @next/next/no-img-element -- a small remote Commons thumbnail
-  return <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover object-[50%_25%]" />;
+  return <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover object-[50%_25%]" />;
 }
 
 /** `number`: the animal's number this round (also picks its tilt). */

@@ -593,7 +593,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
       progress={progress} placeName={inChapter ? null : chapter?.shortName ?? placeName} movesLeft={round?.movesLeft ?? 0} />
   );
 
-  if (blocked) return <ChapterNotice chapter={chapter} />;
+  if (blocked) return chapter ? <ChapterNotice name={chapter.name} text={`${chapter.name} is being updated. Try again soon.`} /> : <ChapterNotice />;
   return (
     <>
       <Head><title>{placeName ? `${placeName} · Critter Connect` : 'Critter Connect'}</title></Head>

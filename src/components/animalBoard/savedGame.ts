@@ -4,7 +4,7 @@
 import type { AnimalSession } from '@/clueGame/animalSession';
 import type { ContinentKey } from '@/clueGame/regions';
 import type { Grid, Toys } from '@/game/BoardModel';
-import { clearTab, readTab, writeTab } from '@/lib/tabStorage';
+import { clearTab, readTabJson, writeTab } from '@/lib/tabStorage';
 
 /** The continent game's slot, unless a caller names another. */
 const EXPLORE_KEY = 'cc:explore:game';
@@ -27,12 +27,8 @@ export interface SavedGame {
 }
 
 export function readSavedGame(key = EXPLORE_KEY): SavedGame | null {
-  try {
-    const saved = JSON.parse(readTab(key) ?? 'null');
-    return saved?.v === 1 ? saved : null;
-  } catch {
-    return null;
-  }
+  const saved = readTabJson(key) as SavedGame | null;
+  return saved?.v === 1 ? saved : null;
 }
 
 /** Whether this tab holds an unfinished run of the chapter, which /explore/ would resume. */

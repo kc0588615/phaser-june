@@ -5,11 +5,20 @@
 const unsaved = new Map<string, string>();
 
 /** What this tab last wrote under `key`; null when there is nothing. */
-export function readTab(key: string): string | null {
+function readTab(key: string): string | null {
   const kept = unsaved.get(key);
   if (kept !== undefined) return kept;
   try {
     return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** What `writeTab` kept under `key`; null when there is nothing, or it isn't JSON. Any shape: the caller checks it. */
+export function readTabJson(key: string): unknown {
+  try {
+    return JSON.parse(readTab(key) ?? 'null');
   } catch {
     return null;
   }

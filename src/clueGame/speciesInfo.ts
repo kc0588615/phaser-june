@@ -77,6 +77,9 @@ export function redListStatus(code: string | null): RedListStatus | null {
 
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
+/** The width a photo is drawn at in the field guide, on the round-end card and on a chapter's cards: one address for all, so a page that asked for it once serves them all. */
+export const CARD_PHOTO_PX = 330;
+
 /** A Commons thumbnail at a standard width (120, 250, 330, 500...); other URLs as they are. */
 export function photoAt(url: string, width: number): string {
   return url.replace(/\/\d+px-([^/]+)$/, `/${width}px-$1`);

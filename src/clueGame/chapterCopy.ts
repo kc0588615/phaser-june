@@ -3,7 +3,7 @@
 // swapped whole. `textOf` is the one way a screen reads a line. Pure.
 import type { Chapter, Facts } from '@/clueGame/chapters';
 import { lookAlikeFacts } from '@/clueGame/chapterRules';
-import type { CluePool } from '@/clueGame/pool';
+import { animalNamed, type CluePool } from '@/clueGame/pool';
 
 export interface CopyLine {
   id: string;
@@ -63,7 +63,7 @@ function screenLines(chapter: Chapter, names: readonly string[]): CopyLine[] {
     line('title.match', TITLE, 'Browser tab, during the final match'),
     line('title.result', TITLE, 'Browser tab, on the result of the final match'),
 
-    line('round.name', 14, "A round's name: browser tab during its board, and before its title in the list of reviews", { n: round }),
+    line('round.name', 14, "A round's name, before its title in the list of reviews", { n: round }),
     line('round.progress', 14, "Which round it is: above the title before and after a board, and in the board's narrow corner", { n: round, total: [String(rounds.length)] }),
 
     line('primer.intro', SENTENCE, 'Under the title before a board, above its five animals. It must not hint which one is the mystery'),
@@ -129,7 +129,7 @@ function badgeLines({ badges }: Chapter): CopyLine[] {
 
 /** Every line of the chapter, in the order the screens come. The pool gives the animals' names. */
 export function copyLines(chapter: Chapter, pool: CluePool): CopyLine[] {
-  const nameOf = (animal: string): string => pool.species.find(species => species.scientificName === animal)?.commonName ?? animal;
+  const nameOf = (animal: string): string => animalNamed(pool, animal)?.commonName ?? animal;
   const factual = (id: string, limit: number, place: string, { pages, words }: Facts, slots = NO_SLOTS): CopyLine =>
     ({ id, place, limit, slots, basis: { says: chapter.sources.filter(({ url }) => pages.includes(url)).flatMap(({ says }) => says), words } });
   const animals = Object.entries(chapter.animals);

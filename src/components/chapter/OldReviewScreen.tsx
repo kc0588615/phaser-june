@@ -30,7 +30,7 @@ function loadQuizPhotos(chapter: Chapter, pool: CluePool): void {
 
 export function OldReviewScreen() {
   const [chapter] = useState(() => chapterByKey(urlParam('chapter')));
-  return chapter ? <ChapterReview chapter={chapter} /> : <ChapterNotice chapter={null} />;
+  return chapter ? <ChapterReview chapter={chapter} /> : <ChapterNotice />;
 }
 
 function ChapterReview({ chapter }: { chapter: Chapter }) {
@@ -57,7 +57,7 @@ function ChapterReview({ chapter }: { chapter: Chapter }) {
     return () => { cancelled = true; };
   }, [chapter]);
 
-  if (blocked) return <ChapterNotice chapter={chapter} />;
+  if (blocked) return <ChapterNotice name={chapter.name} text={`${chapter.name} is being updated. Try again soon.`} />;
   const { step, picks, seed } = review;
   const { quiz } = chapter;
   const goTo = (next: number) => setReview({ ...review, step: next });

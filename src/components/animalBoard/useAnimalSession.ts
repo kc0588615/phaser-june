@@ -22,8 +22,8 @@ import { GRID_COLS, GRID_ROWS, type GemType } from '@/game/constants';
 import { EventBus, type BoardPin, type EventPayloads } from '@/game/EventBus';
 import { setDebugClueSource } from '@/game/debugBridge';
 import { getJson } from '@/lib/getJson';
-import { hash32, isSeed, mulberry32 } from '@/lib/seededRng';
-import { urlParam } from '@/lib/urlParam';
+import { hash32, isSeed, mulberry32, randomSeed } from '@/lib/seededRng';
+import { urlParam, urlSeed } from '@/lib/urlParam';
 import { openChapter } from '@/components/chapter/openChapter';
 import { isAutoRuleOutOn, setAutoRuleOutOn } from './autoRuleOut';
 import { clearSavedGame, fitsShape, readSavedGame, writeSavedGame, type SavedBoard, type SavedRowOrder } from './savedGame';
@@ -48,12 +48,6 @@ export interface ChapterBoard {
   onDone: () => void;
 }
 
-/** `?seed=N` replays a session: same trails, same boards (never saved or resumed). */
-function urlSeed(): number | null {
-  const fromUrl = Number(urlParam('seed'));
-  return isSeed(fromUrl) ? fromUrl : null;
-}
-
 interface Content {
   pool: CluePool;
   animals: Animal[];
@@ -74,9 +68,10 @@ const isSameDeal = (saved: AnimalRound, dealt: AnimalRound): boolean =>
 export function useAnimalSession(chapterBoard?: ChapterBoard) {
   const [given] = useState(chapterBoard);
   const saveKey = given?.saveKey;
+  // `?seed=N` replays a session: same trails, same boards (never saved or resumed).
   const [replay] = useState(() => (given ? null : urlSeed()));
   const [saved] = useState(() => (replay || typeof window === 'undefined' ? null : readSavedGame(saveKey)));
-  const [seed] = useState(() => given?.seed ?? replay ?? (isSeed(saved?.seed) ? saved.seed : null) ?? Math.floor(Math.random() * 0xffff_fffe) + 1);
+  const [seed] = useState(() => given?.seed ?? replay ?? (isSeed(saved?.seed) ? saved.seed : null) ?? randomSeed());
   // `?chapter=` wins over `?place=`. One that names no chapter, or nothing, is a mistake to show, not a continent game.
   const [chapterKey] = useState(() => (given ? null : urlParam('chapter')));
   const [chapter] = useState(() => chapterByKey(chapterKey));

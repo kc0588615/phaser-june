@@ -13,6 +13,7 @@ import { clueFace } from '@/clueGame/clueFaces';
 import type { CluePool, PoolSpecies } from '@/clueGame/pool';
 import { CATEGORY_LABELS, CHARGE_CATEGORIES, categoryOf, prefixOf, type Animal, type ChargeCategory, type Sign } from '@/clueGame/questionMatch';
 import { signCategory, signPhrase } from '@/clueGame/signs';
+import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
 import { FactsWithSources } from '@/components/clueGame/FactsWithSources';
 import { GlossaryText } from '@/components/clueGame/GlossaryText';
 import { Sheet } from '@/components/clueGame/Sheet';
@@ -211,7 +212,7 @@ export function SuspectSheet({ animal, species, speciesById, round, inChapter, t
         <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
           <span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3">
             <motion.span key={animal.id} className={`block h-full w-full ${marked || released ? 'grayscale' : ''}`} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} transition={SMALL}>
-              <SuspectPhoto species={species} size={330} loaded={inChapter} />
+              <SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded={inChapter} />
             </motion.span>
           </span>
           {species?.photo && <figcaption className="truncate text-xxs"><PhotoCredit photo={species.photo} /></figcaption>}
@@ -417,7 +418,7 @@ function GuideSigns({ signs }: { signs: readonly Sign[] }) {
 function GuidePeek({ species, side, loaded }: { species: PoolSpecies | undefined; side: 'left' | 'right'; loaded: boolean }) {
   return (
     <span className={`pointer-events-none absolute top-0 aspect-[1/9] w-3 overflow-hidden bg-neutral-3 opacity-70 ${side === 'left' ? '-left-6 rounded-r-xs' : '-right-6 rounded-l-xs'}`} aria-hidden="true">
-      <span className={`absolute inset-y-0 w-36 ${side === 'left' ? 'right-0' : 'left-0'}`}><SuspectPhoto species={species} size={loaded ? 330 : 120} loaded={loaded} /></span>
+      <span className={`absolute inset-y-0 w-36 ${side === 'left' ? 'right-0' : 'left-0'}`}><SuspectPhoto species={species} size={loaded ? CARD_PHOTO_PX : 120} loaded={loaded} /></span>
     </span>
   );
 }
@@ -694,7 +695,7 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
           {/* The name drops under the photo when there's no room beside it (320px phones). */}
           <div className="flex flex-wrap items-start gap-m">
             <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
-              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={330} loaded={Boolean(chapterText)} /></motion.span>
+              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded={Boolean(chapterText)} /></motion.span>
               {species?.photo && <figcaption className="text-xs [overflow-wrap:anywhere]"><PhotoCredit photo={species.photo} /></figcaption>}
             </figure>
             <div className="flex min-w-[200px] flex-1 flex-col gap-xxs">

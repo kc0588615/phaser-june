@@ -32,3 +32,6 @@ export function shuffled<T>(items: readonly T[], rng: () => number): T[] {
 
 /** A seed worth using, from an address or a save: whole, 1 to 2^32 - 1. */
 export const isSeed = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 0xffff_ffff;
+
+/** A new seed, for a game nobody has named one for. */
+export const randomSeed = (): number => Math.floor(Math.random() * 0xffff_fffe) + 1;
