@@ -1,13 +1,44 @@
-// /review/: the home of the chapter the address names (`?chapter=`). Any other key goes to the old chapter's screen.
+// /review/: the chapter the address names (`?chapter=`): its open final match, else its home. Any other key goes to the old
+// chapter's screen.
 import { useState } from 'react';
-import { chapterByKey } from '@/clueGame/chapters';
+import { badgeFor, handIn, isOver, score, type Match } from '@/clueGame/chapterMatch';
+import { chapterByKey, type Chapter } from '@/clueGame/chapters';
+import type { CluePool } from '@/clueGame/pool';
 import { urlParam } from '@/lib/urlParam';
 import { ChapterGate } from './ChapterGate';
 import { ChapterHome } from './ChapterHome';
+import { FinalMatch } from './FinalMatch';
 import { OldReviewScreen } from './OldReviewScreen';
+import { addBadge } from './savedBadges';
+import { clearMatch, openMatch, readMatch, writeMatch } from './savedChapter';
 
 export function ReviewScreen() {
   const [chapter] = useState(() => chapterByKey(urlParam('chapter')));
   if (!chapter) return <OldReviewScreen />;
-  return <ChapterGate chapter={chapter}>{pool => <ChapterHome chapter={chapter} pool={pool} />}</ChapterGate>;
+  return <ChapterGate chapter={chapter}>{pool => <MatchOrHome chapter={chapter} pool={pool} />}</ChapterGate>;
+}
+
+function MatchOrHome({ chapter, pool }: { chapter: Chapter; pool: CluePool }) {
+  const [match, setMatch] = useState(() => readMatch(chapter));
+  const keep = (next: Match) => {
+    writeMatch(next);
+    setMatch(next);
+  };
+  const start = () => {
+    openMatch(chapter);
+    setMatch(readMatch(chapter));
+  };
+  const stop = () => {
+    clearMatch();
+    setMatch(null);
+  };
+  if (!match || isOver(chapter, match)) return <ChapterHome chapter={chapter} pool={pool} result={match} onMatch={start} />;
+  const onHandIn = () => {
+    const next = handIn(chapter, match);
+    const level = isOver(chapter, next) ? badgeFor(chapter, score(next)) : null;
+    // The badge first: a match kept as handed in must never be without it.
+    if (level) addBadge(chapter, level);
+    keep(next);
+  };
+  return <FinalMatch key={`${match.seed}:${match.handedIn}`} chapter={chapter} pool={pool} match={match} onChange={keep} onHandIn={onHandIn} onStop={stop} />;
 }

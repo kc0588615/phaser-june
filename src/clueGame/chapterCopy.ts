@@ -51,7 +51,7 @@ function screenLines(chapter: Chapter, names: readonly string[]): CopyLine[] {
   const onScreen = Math.max(...match.map(screen => screen.length));
   const trait = numbers(1, onScreen);
   return [
-    line('chapter.name', TITLE, "The chapter's name: heading of its home page, in the game's menu and in the browser tab"),
+    line('chapter.name', TITLE, "The chapter's name: heading of its home page until a match is handed in, in the game's menu and in the browser tab"),
     line('chapter.loading', TITLE, 'Shown and spoken while the animals load'),
     line('chapter.updating', SENTENCE, 'The whole screen, above a button to the globe, when the chapter is closed because its facts changed'),
     line('nav.globe', BUTTON, 'Link at the top of each screen, to the globe where a player picks a continent'),
@@ -87,17 +87,18 @@ function screenLines(chapter: Chapter, names: readonly string[]): CopyLine[] {
     line('home.play', BUTTON, 'Button that starts the rounds from the first one'),
     line('home.resume', BUTTON, 'The same button while a run is open: back to where it was', { n: round }),
     line('home.match', BUTTON, 'Button that starts the final match'),
-    line('home.lastMatch', TITLE, 'Heading over the result of the last match'),
+    line('home.lastMatch', TITLE, 'Small line over the score of the last match, on the home page'),
 
     line('match.title', TITLE, 'Heading of the final match'),
     line('match.progress', 14, 'Which screen of the match it is, over the heading', { n: numbers(1, match.length), total: [String(match.length)] }),
-    line('match.how', SENTENCE, 'How to play the match, under the heading: tap a trait, then its animal; tap an animal that has a trait to take it back'),
+    line('match.how', SENTENCE, 'How to play the match, under the heading until the first tap: tap a trait, then its animal; tap an animal that has a trait to take it back'),
     line('match.animals', BUTTON, 'Name of the group of photos, for screen readers'),
     line('match.traits', BUTTON, 'Name of the list of traits, for screen readers'),
     line('match.trait', BUTTON, 'Spoken for a filled animal, after its name', { trait }),
     line('match.noTrait', BUTTON, 'Spoken for an animal without a trait, after its name'),
-    line('match.picked', SPOKEN, 'Spoken when a trait is picked', { trait }),
-    line('match.unpicked', SPOKEN, 'Spoken when a picked trait is let go without being placed', { trait }),
+    line('match.goesTo', HEADLINE, 'Spoken for a trait that is placed, after it', { name: names }),
+    line('match.picked', SPOKEN, 'Shown and spoken when a trait is picked', { trait }),
+    line('match.unpicked', SPOKEN, 'Shown and spoken when a picked trait is let go without being placed', { trait }),
     line('match.placed', SPOKEN, 'Shown and spoken when a trait is placed; {left} is how many traits are still to place', { trait, name: names, left: numbers(1, onScreen - 1) }),
     line('match.full', SPOKEN, 'Shown and spoken when the last trait is placed', { trait, name: names }),
     line('match.takenBack', SPOKEN, 'Shown and spoken when a trait is taken back; {left} as above', { trait, name: names, left: numbers(1, onScreen) }),
@@ -105,7 +106,7 @@ function screenLines(chapter: Chapter, names: readonly string[]): CopyLine[] {
     line('match.final', HEADLINE, 'Beside that button: it cannot be undone'),
     line('match.stop', BUTTON, 'Button that leaves the match without a score'),
 
-    line('result.score', TITLE, 'Heading of the result', { right: numbers(0, Number(total[0])), total }),
+    line('result.score', TITLE, 'Heading of the home page after a match', { right: numbers(0, Number(total[0])), total }),
     line('result.noBadge', TITLE, 'Under the score, below the first badge'),
     line('result.allRight', SENTENCE, 'Under the score when every one is right'),
     line('result.misses', TITLE, 'Heading over the animals that got a wrong trait'),

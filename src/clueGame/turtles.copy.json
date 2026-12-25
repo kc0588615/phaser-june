@@ -37,6 +37,7 @@
   "match.traits": "Traits",
   "match.trait": "has trait {trait}",
   "match.noTrait": "no trait yet",
+  "match.goesTo": "goes to the {name}",
   "match.picked": "Trait {trait} picked. Now choose its turtle.",
   "match.unpicked": "Trait {trait} put back.",
   "match.placed": "Trait {trait} goes to the {name}. {left} left to place.",

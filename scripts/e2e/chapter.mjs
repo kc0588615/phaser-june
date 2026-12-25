@@ -1,8 +1,9 @@
 // A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
 // go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
 // It reloads at every kind of step. Then its screens in both widths and themes with the credits open, leaving in the middle,
-// the chapter's home on /review/, and what both pages say when the chapter can't open. The words are read from the chapter's copy file by id, so new words break nothing. Each part has a browser
-// context of its own.
+// the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, and what both pages say
+// when the chapter can't open. The words are read from the chapter's copy file by id, so new words break nothing. Each part
+// has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 
@@ -23,6 +24,15 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MIN_TARGET_PX = 44;
 /** Personal bests no chapter round may touch. */
 const BESTS = { bestScore: 5, bestStreak: 1 };
+/** Attempts at the final match, in this order: how many are right, the lines the result shows (id, then what fills it), and the best badge after it. */
+const ATTEMPTS = [
+  [6, [['result.noBadge'], ['next:bronze', { n: 1 }]], null],
+  [7, [['earned:bronze'], ['next:silver', { n: 2 }]], 'bronze'],
+  [9, [['earned:silver'], ['next:gold', { n: 2 }]], 'silver'],
+  [8, [['kept:silver']], 'silver'],
+  [11, [['earned:gold'], ['result.allRight']], 'gold'],
+  [9, [['kept:gold']], 'gold'],
+];
 
 /** `importSrc` loads a `src/` module; `watch(sessionId)` adds a tab to the run's console checks. */
 export async function checkChapters({ browser, base, seed, setUpPage, watch, importSrc, check, report, screenshot }) {
@@ -118,10 +128,77 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const badge = document.querySelector('[data-badge]');
       return {
         title: document.title, heading: words(heading), focused: document.activeElement === heading, intro: words(heading.nextElementSibling),
-        badge: { level: badge.dataset.badge, text: words(badge) }, next: words(document.querySelector('[data-next]')), inReach: button.top >= 0 && button.bottom <= innerHeight,
+        badge: badge && { level: badge.dataset.badge, text: words(badge) }, next: words(document.querySelector('[data-next]')), inReach: button.top >= 0 && button.bottom <= innerHeight,
         reviews: [...document.querySelectorAll('[data-study]')].map(study => ({ open: study.open, name: words(study.querySelector('summary')), cards: study.querySelectorAll('[data-card]').length })),
       };
     });
+  };
+  /** The open screen of the final match, photos and all, as it stands: `over` is how far it scrolls. */
+  const matchOn = async ({ evaluate, waitFor }, part) => {
+    await waitFor(part => document.querySelector('main [data-screen="match"] h1')?.textContent.startsWith(part) && [...document.querySelectorAll('[data-animal] img')].every(img => img.naturalWidth) && !document.querySelector('[data-animal] [role="img"]'), `the match, ${part}`, 30_000, part);
+    return evaluate(() => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const spoken = (el, by) => el.getAttribute(by).split(' ').map(id => document.getElementById(id)).map(part => part.querySelector('img')?.alt ?? part.textContent).join(' ');
+      const heading = document.querySelector('main h1');
+      const scroller = document.querySelector('[data-scroller]');
+      const handIn = document.querySelector('[data-hand-in]');
+      const { top, bottom } = handIn.getBoundingClientRect();
+      return {
+        title: document.title, heading: words(heading), focused: document.activeElement === heading, news: words(document.querySelector('[data-news][role="status"]')),
+        over: scroller.scrollHeight - scroller.clientHeight, inReach: top >= 0 && bottom <= innerHeight, ready: !handIn.disabled,
+        animals: [...document.querySelectorAll('[data-animal]')].map(el => ({ animal: el.dataset.animal, number: el.querySelector('[data-number]')?.textContent ?? null, says: spoken(el, 'aria-labelledby'), shows: spoken(el, 'aria-describedby') })),
+        traits: [...document.querySelectorAll('[data-trait]')].map(el => ({ trait: el.dataset.trait, text: el.textContent, picked: el.getAttribute('aria-pressed') === 'true' })),
+      };
+    });
+  };
+  /** The home after a match: the score, what it says of it, and each miss. */
+  const resultOn = async tab => {
+    await tab.waitFor(() => Boolean(document.querySelector('[data-result]')), 'the result', 10_000);
+    const home = await homeOn(tab);
+    return { ...home, ...await tab.evaluate(() => ({
+      right: Number(document.querySelector('[data-result]').dataset.result),
+      verdict: [...document.querySelectorAll('[data-verdict]')].map(el => el.textContent),
+      misses: [...document.querySelectorAll('[data-miss]')].map(el => ({ animal: el.dataset.miss, lines: [...el.querySelectorAll('[data-trait-line]')].map(line => line.textContent) })),
+      again: document.querySelector('[data-match]').textContent,
+    })) };
+  };
+  /** Waits, a frame at a time, for something a tap or a key does at once. */
+  const atOnce = async ({ evaluate }, selector) => {
+    const came = await evaluate(async selector => {
+      for (let i = 0; i < 180 && !document.querySelector(selector); i++) await new Promise(resolve => requestAnimationFrame(resolve));
+      return Boolean(document.querySelector(selector));
+    }, selector);
+    if (!came) throw new Error(`Nothing on screen matches ${selector}`);
+  };
+  const key = async ({ page }, name, code, modifiers = 0) => {
+    for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code, modifiers, ...(name === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+  };
+  /** Moves focus to the control by Tab, or Shift+Tab when it comes before, then presses Enter. */
+  const enterOn = async (tab, selector) => {
+    for (let i = 0; i < 60; i++) {
+      const way = await tab.evaluate(selector => {
+        const target = document.querySelector(selector);
+        if (document.activeElement === target) return 'there';
+        return target.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING ? 'back' : 'on';
+      }, selector);
+      if (way === 'there') {
+        await key(tab, 'Enter', 13);
+        return;
+      }
+      await key(tab, 'Tab', 9, way === 'back' ? 8 : 0);
+    }
+    throw new Error(`Tab never reached ${selector}`);
+  };
+  const animalButton = animal => `[data-animal="${animal}"]`;
+  const traitButton = trait => `[data-trait="${trait}"]`;
+  /** Gives each animal a trait, picked and placed with `act(tab, selector)`. */
+  const placeAll = async (tab, pairs, act) => {
+    for (const [animal, trait] of pairs) {
+      await act(tab, traitButton(trait));
+      await atOnce(tab, `${traitButton(trait)}[aria-pressed="true"]`);
+      await act(tab, animalButton(animal));
+      await atOnce(tab, `${animalButton(animal)} [data-number]`);
+    }
   };
   /** What a chapter that can't open says, with its way out. */
   const alertOn = ({ waitFor }) => waitFor(() => {
@@ -301,6 +378,35 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     /** Whom the reviews of the first `n` rounds have shown. */
     const metAfter = n => sorted(new Set(chapter.rounds.slice(0, n).flatMap(metIn)));
     const metOn = async tab => sorted(await onDevice(tab, MET_KEY) ?? []);
+    /** The line over the title of a match's screen, from 0. */
+    const partOf = screen => say('match.progress', { n: screen + 1, total: chapter.match.length });
+    /** Both screens' pairs, animal → trait, with `right` of all correct: the first ones of the second screen have each other's. */
+    const pairsFor = right => {
+      const [first, second] = chapter.match;
+      const wrong = first.length + second.length - right;
+      return [first.map(animal => [animal, animal]), second.map((animal, i) => [animal, i < wrong ? second[(i + 1) % wrong] : animal])];
+    };
+    const orderOf = ({ animals, traits }) => [animals.map(({ animal }) => animal), traits.map(({ trait }) => trait)];
+    /** Plays the open match to its end; gives the orders it showed. */
+    const playMatch = async (tab, right, act = tap) => {
+      const orders = [];
+      for (const [screen, pairs] of pairsFor(right).entries()) {
+        orders.push(orderOf(await matchOn(tab, partOf(screen))));
+        await placeAll(tab, pairs, act);
+        await atOnce(tab, '[data-hand-in]:not(:disabled)');
+        await act(tab, '[data-hand-in]');
+      }
+      return orders;
+    };
+    const checkResult = (label, seen, right, lines, best) => {
+      const missed = pairsFor(right).flat().filter(([animal, trait]) => animal !== trait);
+      const all = Object.keys(chapter.animals).length;
+      check(`${label}: ${right} right, said in its heading, with focus on it`, seen.right === right && seen.heading.endsWith(say('result.score', { right, total: all })) && seen.focused && seen.title.startsWith(say('title.result')), JSON.stringify([seen.right, seen.heading, seen.focused, seen.title]));
+      check(`${label}: says ${lines.map(([id]) => id).join(', ')}`, same(seen.verdict, lines.map(([id, fill]) => say(id, fill))), JSON.stringify(seen.verdict));
+      check(`${label}: the best badge is ${best ?? 'none'}`, same(seen.badge, best && { level: best, text: say(`badge:${best}`) }), JSON.stringify(seen.badge));
+      check(`${label}: each miss with its own trait and the one chosen`, same(seen.misses, missed.map(([animal, trait]) => ({ animal, lines: [`${say('result.own')} ${say(copyId.signature(animal))}`, `${say('result.chose')} ${say(copyId.signature(trait))}`] }))), JSON.stringify(seen.misses));
+    };
+    const badgesOn = tab => tab.evaluate(keys => keys.filter(key => localStorage.getItem(key) !== null), chapter.badges.map(({ level }) => badgeKey(level)));
     const runAt = (at, runSeed = seed) => ({ v: 1, chapter: CHAPTER, seed: runSeed, at });
 
     // 1. A run from start to end, named by its seed.
@@ -404,8 +510,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await waitFor(path => location.pathname + location.search === path, 'the review page', 30_000, REVIEW_PATH);
       const match = await inTab(tab, MATCH_KEY);
       check('chapter: the last review opens the final match and ends the run', match?.chapter === CHAPTER && match.handedIn === 0 && match.placed.every(screen => Object.keys(screen).length === 0) && await inTab(tab, RUN_KEY) === null, JSON.stringify(match));
-      const home = await homeOn(tab);
-      check('chapter: after the last review the home offers the rounds again', home.next === say('home.play') && home.focused, JSON.stringify(home));
+      const opened = await matchOn(tab, partOf(0));
+      check('chapter: after the last review the final match is on screen', opened.focused && opened.title.startsWith(say('title.match')) && opened.animals.length === chapter.match[0].length, JSON.stringify(opened));
       check('chapter: personal bests are as they were, and the continent game\'s slot is empty', same(await onDevice(tab, RECORDS_STORAGE_KEY), BESTS) && await inTab(tab, EXPLORE_KEY) === null);
 
       await open(tab, EXPLORE_PATH);
@@ -545,6 +651,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const fresh = await homeOn(tab);
       check('chapter: the home has its name, focus on it, and what to do', fresh.title.startsWith(say('chapter.name')) && fresh.heading === say('chapter.name') && fresh.focused && fresh.intro === say('home.intro', { total: animals.length }), JSON.stringify(fresh));
       const none = { level: '', text: say('home.noBadge', { least: badges[0].least, total: animals.length }) };
+      check('chapter: the home offers the final match, both its buttons on screen', await evaluate(words => { const button = document.querySelector('[data-match]'); return button.textContent === words && button.getBoundingClientRect().bottom <= innerHeight; }, say('home.match')) && fresh.inReach);
       check('chapter: the home without a badge says what earns the first', same(fresh.badge, none), JSON.stringify(fresh.badge));
       check('chapter: the home lists the three reviews by name, closed, with no card drawn', same(fresh.reviews, rounds.map((_, i) => ({ open: false, name: `${say('round.name', { n: i + 1 })} ${say(copyId.theme(i))}`, cards: 0 }))), JSON.stringify(fresh.reviews));
       check('chapter: opening the home makes no turtle met and no run', await onDevice(tab, MET_KEY) === null && await inTab(tab, RUN_KEY) === null);
@@ -617,7 +724,187 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     });
     lap('home button');
 
-    // 6. No such chapter, and the pool as a failure or a content change would leave it, on both pages. The last two log
+    // 6. The final match. Side by side: no board runs, and every tab counts as focused.
+    const matchTab = async tab => { await tab.page('Emulation.setFocusEmulationEnabled', { enabled: true }); };
+    /** The first match with Tab, Shift+Tab and Enter alone: what each move does and says, reloads, and each screen's fit. */
+    const byKeyboard = () => inContext(async tab => {
+      const { evaluate } = tab;
+      const label = 'chapter: match by keyboard';
+      await matchTab(tab);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      await enterOn(tab, '[data-match]');
+      for (const [screen, pairs] of pairsFor(8).entries()) {
+        const at = `chapter: match, part ${screen + 1}`;
+        const total = pairs.length;
+        const fresh = await matchOn(tab, partOf(screen));
+        const [animals, traits] = orderOf(fresh);
+        const numberOf = trait => traits.indexOf(trait) + 1;
+        check(`${at}: its own title, focus on its heading, and how to play`, fresh.title.startsWith(say('title.match')) && fresh.focused && fresh.heading.endsWith(say('match.title')) && fresh.news === say('match.how'), JSON.stringify([fresh.title, fresh.focused, fresh.heading, fresh.news]));
+        check(`${at}: its animals and traits, each once, in orders of their own`, same(sorted(animals), sorted(chapter.match[screen])) && same(sorted(traits), sorted(chapter.match[screen])) && !same(animals, traits), JSON.stringify([animals, traits]));
+        check(`${at}: every trait numbered in its own words`, fresh.traits.every(({ trait, text }, i) => text === `${i + 1}${say(copyId.signature(trait))}`), JSON.stringify(fresh.traits));
+        check(`${at}: every animal says its name, that it has no trait, and what its photo shows`, fresh.animals.every(({ animal, says, shows }) => says === `${nameOf(animal)} ${say('match.noTrait')}` && shows === (chapter.animals[animal].photo ? say(copyId.photo(animal)) : say('photo.none'))), JSON.stringify(fresh.animals));
+        check(`${at}: 390x844: all of it without scrolling`, fresh.over === 0 && fresh.inReach, `${fresh.over} px over`);
+        check(`${at}: nothing to hand in yet`, !fresh.ready);
+        await screenshot(`22-chapter-match-${screen + 1}.png`, tab);
+
+        const [[one, oneTrait], [two, twoTrait]] = pairs;
+        const newsAfter = async (selector, line, trait, name, left) => {
+          await enterOn(tab, selector);
+          const { news } = await matchOn(tab, partOf(screen));
+          check(`${at}: ${line} is said`, news === say(line, { trait: numberOf(trait), name: name && nameOf(name), left }), news);
+        };
+        await newsAfter(traitButton(oneTrait), 'match.picked', oneTrait);
+        await newsAfter(traitButton(oneTrait), 'match.unpicked', oneTrait);
+        await newsAfter(traitButton(oneTrait), 'match.picked', oneTrait);
+        await newsAfter(animalButton(two), 'match.placed', oneTrait, two, total - 1);
+        const placed = await matchOn(tab, partOf(screen));
+        check(`${at}: the animal shows and says the trait's number, and the trait whose it is`, placed.animals.every(({ animal, number, says }) => (animal === two ? number === String(numberOf(oneTrait)) && says === `${nameOf(two)} ${say('match.trait', { trait: numberOf(oneTrait) })}` : number === null))
+          && placed.traits.find(({ trait }) => trait === oneTrait).text.endsWith(say('match.goesTo', { name: nameOf(two) })), JSON.stringify(placed));
+        await newsAfter(traitButton(oneTrait), 'match.picked', oneTrait);
+        await newsAfter(animalButton(one), 'match.placed', oneTrait, one, total - 1);
+        const moved = await matchOn(tab, partOf(screen));
+        check(`${at}: a trait placed again moves`, same(moved.animals.filter(({ number }) => number !== null).map(({ animal }) => animal), [one]), JSON.stringify(moved.animals));
+        await newsAfter(animalButton(one), 'match.takenBack', oneTrait, one, total);
+        await placeAll(tab, [[one, oneTrait], [two, twoTrait]], enterOn);
+
+        const before = await matchOn(tab, partOf(screen));
+        await reload(tab);
+        const after = await matchOn(tab, partOf(screen));
+        check(`${at}: a reload keeps the orders and what is placed`, same([orderOf(after), after.animals], [orderOf(before), before.animals]) && after.animals.filter(({ number }) => number).length === 2, JSON.stringify(after.animals));
+        await checkCredits(tab, at, chapter.match[screen], []);
+        await enterOn(tab, `${traitButton(pairs[2][1])}`); // a picked, two placed and the free ones, for the looks
+        await checkFit(tab, at);
+        await inBothThemes(tab, async theme => {
+          await checkAxe(tab, `${at}, ${theme}`);
+          await screenshot(`22-chapter-match-${screen + 1}-${theme}.png`, tab);
+        });
+        for (const height of [568, 664]) {
+          await setSize(tab, height === 568 ? 320 : 390, height);
+          check(`${at}: on a screen ${height} px high the button to hand in stays in view`, (await matchOn(tab, partOf(screen))).inReach);
+        }
+        await setSize(tab, 390, 844);
+        await enterOn(tab, traitButton(pairs[2][1])); // let go
+        await placeAll(tab, pairs.slice(2, -1), enterOn);
+        check(`${at}: with one animal left it can't be handed in`, !(await matchOn(tab, partOf(screen))).ready);
+        await placeAll(tab, pairs.slice(-1), enterOn);
+        const full = await matchOn(tab, partOf(screen));
+        check(`${at}: full, it says so and can be handed in`, full.ready && full.news === say('match.full', { trait: numberOf(pairs.at(-1)[1]), name: nameOf(pairs.at(-1)[0]) }), full.news);
+        await enterOn(tab, '[data-hand-in]');
+        if (screen === 0) {
+          await matchOn(tab, partOf(1));
+          await reload(tab);
+          check(`${label}: a reload between the two parts stays at the second, still empty`, (await matchOn(tab, partOf(1))).animals.every(({ number }) => number === null));
+        }
+      }
+      const verdict = [8, [['earned:bronze'], ['next:silver', { n: 1 }]], 'bronze'];
+      checkResult(label, await resultOn(tab), ...verdict);
+      await reload(tab);
+      checkResult(`${label}, reloaded`, await resultOn(tab), ...verdict);
+      check(`${label}: it needed no run and started none`, await inTab(tab, RUN_KEY) === null && await evaluate(() => location.pathname) === '/review/');
+      await checkCredits(tab, `${label}, result`, Object.keys(chapter.animals), []);
+      await checkFit(tab, `${label}, result`);
+      await inBothThemes(tab, async theme => {
+        await checkAxe(tab, `${label}, result, ${theme}`);
+        await screenshot(`22-chapter-result-${theme}.png`, tab);
+      });
+    });
+    /** Six attempts by touch: which badge each earns, that a better one replaces and a worse one doesn't; and a second tab. */
+    const everyBadge = () => inContext(async (tab, newTab) => {
+      await matchTab(tab);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      let orders = null;
+      let second = null;
+      for (const [index, [right, lines, best]] of ATTEMPTS.entries()) {
+        const label = `chapter: attempt ${index + 1}`;
+        if (right === 11) {
+          // Opened before the gold is earned, handed in after it. Whichever tab plays is in front: Chrome slows a hidden one.
+          second = await newTab();
+          await matchTab(second);
+          await open(second, REVIEW_PATH);
+          await homeOn(second);
+          await tap(second, '[data-match]');
+          await matchOn(second, partOf(0));
+          await tab.page('Page.bringToFront');
+        }
+        await tap(tab, '[data-match]');
+        const shown = await playMatch(tab, right);
+        check(`${label}: ${index === 0 ? 'two parts' : 'shuffled again'}`, shown.length === 2 && !same(shown, orders), JSON.stringify(shown));
+        orders = shown;
+        const seen = await resultOn(tab);
+        checkResult(label, seen, right, lines, best);
+        check(`${label}: the match can be tried again`, seen.again === say('result.retry'), seen.again);
+        await screenshot(`22-chapter-attempt-${index + 1}.png`, tab);
+        if (right === 11) {
+          await second.page('Page.bringToFront');
+          await playMatch(second, 9);
+          checkResult('chapter: a second tab\'s 9 after the gold', await resultOn(second), 9, [['kept:gold']], 'gold');
+          check('chapter: the device keeps every badge earned', same(await badgesOn(tab), ['bronze', 'silver', 'gold'].map(badgeKey)), JSON.stringify(await badgesOn(tab)));
+          await tab.page('Page.bringToFront');
+        }
+      }
+    });
+    /** Stopping, and a match beside a run: each stays as it was. */
+    const besideRun = () => inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      await matchTab(tab);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      await tap(tab, '[data-match]');
+      await matchOn(tab, partOf(0));
+      await placeAll(tab, pairsFor(11)[0], tap);
+      await tap(tab, '[data-hand-in]');
+      await matchOn(tab, partOf(1));
+      await tap(tab, '[data-stop]');
+      const stopped = await homeOn(tab);
+      check('chapter: Stop drops the match, with no score and no badge', await inTab(tab, MATCH_KEY) === null && stopped.focused && stopped.heading === say('chapter.name') && (await badgesOn(tab)).length === 0 && await evaluate(() => !document.querySelector('[data-result]')), JSON.stringify(stopped));
+
+      const run = runAt(3);
+      await putInTab(tab, RUN_KEY, run);
+      await reload(tab);
+      check('chapter: in the middle of a run the home offers both', (await homeOn(tab)).next === say('home.resume', { n: 2 }));
+      await tap(tab, '[data-match]');
+      await matchOn(tab, partOf(0));
+      await placeAll(tab, pairsFor(11)[0].slice(0, 2), tap);
+      const match = await inTab(tab, MATCH_KEY);
+      check('chapter: a match in the middle of a run leaves the run as it was', same(await inTab(tab, RUN_KEY), run));
+      await open(tab, EXPLORE_PATH);
+      checkPrimer(1, await screenOn(tab, 'primer'));
+      check('chapter: the run goes on where it was, and the match keeps what is placed', same(await inTab(tab, RUN_KEY), run) && same(await inTab(tab, MATCH_KEY), match));
+      await putInTab(tab, RUN_KEY, runAt(8));
+      await reload(tab);
+      await screenOn(tab, 'review');
+      await tap(tab, '[data-next]');
+      await waitFor(path => location.pathname + location.search === path, 'the review page', 30_000, REVIEW_PATH);
+      const again = await matchOn(tab, partOf(0));
+      check('chapter: the last review goes on with a match that is open', same(await inTab(tab, MATCH_KEY), match) && again.animals.filter(({ number }) => number).length === 2 && await inTab(tab, RUN_KEY) === null, JSON.stringify(again.animals));
+    });
+    await Promise.all([byKeyboard(), everyBadge(), besideRun()]);
+    lap('match');
+
+    // 7. A browser that refuses both storages: from the first primer to the badge in one visit.
+    await inContext(async tab => {
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `for (const name of ['sessionStorage', 'localStorage']) Object.defineProperty(window, name, { get() { throw new DOMException('e2e', 'SecurityError'); } });` });
+      await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
+      const mysteries = mysteriesOf(chapter, seed);
+      for (const round of chapter.rounds.keys()) {
+        checkPrimer(round, await screenOn(tab, 'primer'));
+        await tap(tab, '[data-next]');
+        await press(tab, '[role=dialog]', "Let's play"); // nothing remembers that it was read
+        const { mysteryId } = await boardOn(tab);
+        await tab.evaluate(id => window.__nameIt(id), mysteryId);
+        await cardUp(tab);
+        await press(tab, CARD, say('board.next'));
+        checkReview(round, await screenOn(tab, 'review'), mysteries[round]);
+        await tap(tab, '[data-next]');
+      }
+      await playMatch(tab, 11);
+      checkResult('chapter: with storage refused', await resultOn(tab), 11, [['earned:gold'], ['result.allRight']], 'gold');
+    });
+    lap('no storage');
+
+    // 8. No such chapter, and the pool as a failure or a content change would leave it, on both pages. The last two log
     // errors on purpose, so they aren't watched. Side by side: no board runs, and every wait is for something seen.
     const unknownKey = (path, key) => inContext(async tab => {
       const asked = [];
