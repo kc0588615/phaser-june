@@ -1,20 +1,22 @@
-import { useState } from 'react';
 import type { PoolSpecies } from '@/clueGame/pool';
 import { photoAt, speciesBadge } from '@/clueGame/speciesInfo';
+import { usePicture } from '@/lib/pictures';
 
-/** The animal's photo in a circle, or its emoji badge when there is no photo (or it fails to load). */
+/** The address of an animal's portrait photo, for `loadPictures`. */
+export const portraitUrl = (photo: NonNullable<PoolSpecies['photo']>) => photoAt(photo.url, 120);
+
+/** The animal's photo in a circle, or its emoji badge when there is no photo (or it isn't loaded). It only draws: the sheet around it asks. */
 export function SpeciesPortrait({ species, className }: {
   species: Pick<PoolSpecies, 'commonName' | 'className' | 'taxonOrder' | 'family' | 'photo'>;
   /** Size, border and background of the circle. */
   className: string;
 }) {
-  const [failed, setFailed] = useState(false);
-  const photo = species.photo && !failed ? species.photo : null;
+  const picture = usePicture(species.photo ? portraitUrl(species.photo) : '');
   return (
     <span className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} aria-hidden="true">
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a small remote Commons thumbnail
-        <img src={photoAt(photo.url, 120)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover" />
+      {picture ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a blob: address, already loaded
+        <img src={picture} alt="" decoding="async" draggable={false} className="h-full w-full object-cover" />
       ) : speciesBadge(species)}
     </span>
   );

@@ -58,7 +58,7 @@ async function warm(pathname, deadline) {
 let code = 1;
 try {
   const deadline = Date.now() + UP_TIMEOUT_MS;
-  for (const pathname of ['/api/places/', '/', '/explore/', '/api/clue-game/pool/']) {
+  for (const pathname of ['/api/places/', '/', '/explore/', '/api/clue-game/pool/', '/api/clue-game/ranges/']) {
     if (!await warm(pathname, deadline)) throw new Error(`the dev server never answered ${pathname}. ${LOG} ends:\n${readFileSync(LOG, 'utf8').slice(-1500)}`);
   }
   const run = startGroup(process.execPath, ['scripts/e2e.mjs'], { env: { ...process.env, E2E_BASE_URL: base }, stdio: 'inherit' });

@@ -12,11 +12,10 @@ The app only reads. No code in `src/` writes to the database.
 
 ## Queries
 
-Every query is raw SQL: `db.execute<Row>(sql\`…\`)`, with `sql` from `drizzle-orm`. There are 8:
+Every query is raw SQL: `db.execute<Row>(sql\`…\`)`, with `sql` from `drizzle-orm`. There are 7:
 - `src/lib/places.ts`: the places, their animals, one place's outline.
 - `src/lib/cluePool.ts`: species, clues, facts (the round pool).
-- `src/app/api/clue-game/range/route.ts`: one animal's range.
-- `src/app/api/clue-game/ranges/route.ts`: several animals' ranges (globe).
+- `src/app/api/clue-game/ranges/route.ts`: every animal's range (globe and journal).
 
 ```typescript
 import { sql } from 'drizzle-orm';

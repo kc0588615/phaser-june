@@ -3622,7 +3622,8 @@ async function main() {
       }
     }
 
-    // Blocks in files of their own, each in browser contexts of its own.
+    // Blocks in files of their own, each in browser contexts of its own. The game's page is done: left running, it slows them.
+    await page('Page.navigate', { url: 'about:blank' });
     await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));

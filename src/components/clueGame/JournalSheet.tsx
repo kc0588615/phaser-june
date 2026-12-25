@@ -1,22 +1,50 @@
 import { ExternalLink, X } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import { GLOSSARY } from '@/clueGame/glossary';
 import type { Journal, Records } from '@/clueGame/journal';
 import { keyFacts, playableSpeciesIds, rangeCredit, type CluePool } from '@/clueGame/pool';
 import { redListStatus, taxonomyLine } from '@/clueGame/speciesInfo';
+import { RANGES_URL, WORLD_LAND_URL, type SpeciesRange, type SpeciesRanges } from '@/clueGame/worldMap';
+import { getJson } from '@/lib/getJson';
 import { LARGE, backdropMotion, drawerSideMotion, useOverlayPresence } from '@/lib/motion';
+import { loadPictures } from '@/lib/pictures';
 import { CitationText, FactsWithSources } from './FactsWithSources';
 import { GlossaryText } from './GlossaryText';
 import { RangeMap } from './RangeMap';
-import { PhotoCredit, SpeciesPortrait } from './SpeciesPortrait';
+import { PhotoCredit, SpeciesPortrait, portraitUrl } from './SpeciesPortrait';
 import { useEscapeKey } from './useEscapeKey';
 import { useWordsLearned } from './useWordsLearned';
 
 const LEARNED_FACTS = 3;
 
-/** Every animal this player has identified, with facts to revisit. */
+/** Every animal's range by species id; undefined while loading, none of them when that failed. */
+function useRanges(): Map<number, SpeciesRange> | undefined {
+  const [ranges, setRanges] = useState<Map<number, SpeciesRange>>();
+  useEffect(() => {
+    let current = true;
+    getJson<SpeciesRanges>(RANGES_URL)
+      .then(({ features }) => new Map(features.map(feature => [feature.properties.speciesId, feature])))
+      .catch(error => {
+        console.error('[ClueMatch] No range maps:', error);
+        return new Map<number, SpeciesRange>();
+      })
+      .then(loaded => { if (current) setRanges(loaded); });
+    return () => { current = false; };
+  }, []);
+  return ranges;
+}
+
+/**
+ * Every animal this player has identified, with facts to revisit. Opening it asks for every animal's range and photo,
+ * found or not, and its rows only draw them: what the servers are asked for never tells what a player has found.
+ */
 export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePool | null; journal: Journal; records: Records; onClose: () => void }) {
   useEscapeKey(onClose);
+  const ranges = useRanges();
+  useEffect(() => {
+    if (pool) loadPictures([WORLD_LAND_URL, ...pool.species.flatMap(({ photo }) => (photo ? [portraitUrl(photo)] : []))]);
+  }, [pool]);
   const words = useWordsLearned().flatMap(word => GLOSSARY.find(entry => entry.term === word) ?? []);
   const playable = pool ? playableSpeciesIds(pool).flatMap(id => pool.species.find(species => species.id === id) ?? []) : [];
   const found = playable.filter(species => journal[species.scientificName]);
@@ -68,7 +96,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
                     </a>
                   )}
                 </p>
-                <div className="mt-xs"><RangeMap speciesId={species.id} name={species.commonName} /></div>
+                <div className="mt-xs"><RangeMap range={ranges && (ranges.get(species.id) ?? null)} name={species.commonName} /></div>
                 {credit && <p className="m-0 mt-xxs text-xxs text-neutral-7"><CitationText citation={credit} /></p>}
                 {pool && (
                   <FactsWithSources

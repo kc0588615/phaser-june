@@ -457,7 +457,7 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
   - Compare font files too. If one is asked for only when something was found, that's a leak Target 6 doesn't name: write it in the Log for S2.
   - Verify: (D). **Must fail:** the same requests at our server (the finds show in `ranges/?species=`, `range/?species=` and `world-land.svg`), the same photos at the stub, all 115 photos in pool order, `blob:` portraits. **Must pass:** `ran to the end`. Log each result; the 429 check may go either way today. If another one differs, find out why before S2. The full suite stays red until S2; no PR is open.
 
-- [ ] **S2: Same requests, whatever was found** (Target 6).
+- [x] **S2: Same requests, whatever was found** (Target 6).
   - Files: `src/lib/pictures.ts` (new), `src/app/api/clue-game/ranges/route.ts`, `src/app/api/clue-game/range/` (deleted), `src/clueGame/worldMap.ts`, `src/components/clueGame/{JournalSheet,RangeMap,SpeciesPortrait}.tsx`, `src/components/globe/Globe.tsx`, `scripts/e2e-fresh.mjs:61` (warm `/api/clue-game/ranges/`: only now, today it answers 400 without a parameter), and the endpoint references listed at the end of Target 6.
   - Before deleting the old endpoint, with a dev server up: for all 117 animals the numbers in `rangePath(geometry)` equal those in `range/?species=<id>`'s `path`. Both come from one shape at one decimal (`db/schema.sql:186-187`); GeoJSON's y isn't flipped, the path's is. Log the count.
   - Keep `RangeMap.tsx`'s name: `check-theme.mjs:12` allows literal colours in that file only. `area_km2` is a bigint, so it arrives as text: `Number()`.
@@ -530,7 +530,7 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
 
 E2E first. No unit tests are written after code: S3 and S6 write theirs from the list under Failure modes, before the code. One heavy job at a time: (B), (D), (E), (W). From the repo root, with `S=/srv/critter-ai/agent-state/missions/cc-chapter-turtles`.
 
-- **(Q)** `npm run typecheck`, `npm run lint`, `npm test`: exit 0. Baseline's tests: 371 pass, 1 todo; after S3 and S6 also `chapters.test.ts`'s, 0 fail.
+- **(Q)** `npm run typecheck` and `npm run lint` side by side, then `npm test -- --test-concurrency=2` (74 s, not 110): exit 0. After a route is deleted, run `npx next typegen` first, or typecheck reads its old types. Baseline's tests: 371 pass, 1 todo; after S3 and S6 also `chapters.test.ts`'s, 0 fail.
 - **(C) The brief's script:** `npm run content -- check`. Exit 0, 0 errors, and for the chapter: 11 animals, 14 sets, every animal in at least 4, every set asks `system:freshwater`, 0 problems. It reads the live database only: `check` does three SELECTs (`src/lib/cluePool.ts:14-23`) and the rest in memory. Never run `build`.
 - **(D) New checks alone,** 2 to 9 minutes: right after `const screenshot`'s closing line in `main()` (`scripts/e2e.mjs:430`), add the call you're working on and `return;`, for the run only, then (E)'s command. The `finally` still closes Chrome and the report is written as usual. Take both lines out before the full run and the commit.
 - **(B) Production build and `live-run`.** Port 3100 is kept for this; check it's free first.
@@ -551,7 +551,7 @@ E2E first. No unit tests are written after code: S3 and S6 write theirs from the
 - **(A) Save the artifact.** Steps use `e2e-latest`, the final run `final-e2e`, after which `e2e-latest` goes. At most two folders in `$S`: `baseline-e2e` and one more. `baseline-e2e` is what (K), (L) and (R) compare with, also when the release runs them again after its rebase, so it goes only once `## Release` says `Result: done`. `final-e2e` stays.
   ```
   name=e2e-latest; run=$(ls -1d e2e-artifacts/*/ | tail -1)
-  rm -rf "$S/$name" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/cct-e2e.log "$S/$name/run.log"
+  rm -rf "${S:?}/${name:?}" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/cct-e2e.log "$S/$name/run.log"
   ls -1d e2e-artifacts/*/ | xargs -r rm -rf
   ```
 - **(S) Counts, failures and time:**
@@ -649,6 +649,8 @@ Each must be reported, or refused, by a test in `chapters.test.ts`. The committe
   Of its suggestions: `CONTEXT.md:148` and the Privacy date (`Privacy.tsx:6`) are as stated. `evenodd` is harmless but fixes nothing seen: today's `svg_path` comes from the same geometry and is drawn without it.
 - 2026-12-25, Revision: lead re-ran the architect's checks; they reproduce. Check prototype: 0 problems on committed content, all 12 broken cases reported. Lesson list: 9 of 11 researched chapters deal, as in the report. Photo order at a stub HTTP/1.1 server: hidden `<img>`s give a find away (81st photo arrives 7th), `fetch` to blob keeps pool order. Quotes spot-checked in the saved copies of all five pages: there. The three Q1 photos match the new alt texts. Scripts kept in `$S/revision-scripts/` (`node run.mjs check.ts`; `run.mjs` writes to `/tmp/cct-rev/`, create it first).
 - 2026-12-25, Revision: accepted for the owner to judge, in the Summary: 32 entries in *Read*'s closed Sources; for up to 11 minutes after a content or chapter change goes live, someone who just played may see "being updated" (old cached pool).
+- 2026-12-25, S2: **7 of 117 journal maps change by up to 0.3 degrees** (about a third of a pixel on a phone), so S2's "equal for all 117" can't hold. Not `rangePath`: 110 are number for number the same, the 7 have the same count of rings, and `lon`, `lat` and area match for all 117. The view simplifies each shape twice, once per column, and PostGIS doesn't repeat itself exactly (`db/proposals/06-traced-ranges.sql:230-232` measured the same: 7 of 78, up to 0.23). Globe and journal now draw the same shape.
+- 2026-12-25, S2: **two changes to the E2E, neither loosens a check.** The first full run failed one: with 1 found, photos 3 and 4 of 115 reached the stub 57th and 58th (asked once each; neither was the find). Cause: Node closes a connection after 6 idle seconds, and when the journal opens just then Chrome sends those photos again, behind the rest. Tried side by side, 15 waits around 6 s each: moved in 2 with Node's default, in 0 with connections kept. So the stub keeps them. And the finished game page goes blank before the blocks with files of their own: left running, it made `requests` take 210 s, now 69 s.
 
 ## Log
 
@@ -660,5 +662,6 @@ Each must be reported, or refused, by a test in `chapters.test.ts`. The committe
 - 2026-12-25 07:59 UTC: Revision: all 10 MUST-FIX items designed in, most suggestions taken, 4 declined with reasons (Revision notes). Lead re-ran the check prototype, the lesson deals and the photo-order test, and looked at Q1's photos: all as stated; corrected one line (`Link` still fetches on hover). Plan only, no app code; no typecheck, lint or E2E run.
 - 2026-12-25 08:09 UTC: Steps: S1 to S9 and Verification written; design needs no change. Lead spot-checked line references, the check prototype and the baseline report's fields against code and files: as stated. S1 commits a red E2E on purpose, S2 turns it green. Plan only; no typecheck, lint or E2E run.
 - 2026-12-25 08:18 UTC: S1. `scripts/e2e/requests.mjs`, red on today's code as meant: (D) 6/14, same result twice, 73 s; `ran to the end` passes. **Red:** our server (1 found: `range/?species=22`, `ranges/?species=22`, `world-land.svg`; 117 found: 119 more), Wikimedia's photos (1 and 115 more), all 115 photos in pool order with 0 and 1 found, `blob:` portraits. **Order passes with 117 found**, not a gap in the proof: the list shows finds in pool order, so all found = pool order. 429 check: red with 1 found (only the find's photo is asked for), green with 117. **No found-only font:** the same 10 font requests in each case, so S2 has no font to add. Workers' requests are read too (the globe's land file loads in one). Typecheck, lint 0, 371 tests pass; full E2E not run (red until S2).
+- 2026-12-25 08:55 UTC: S2. Leaks closed: one `ranges/` address without a parameter for globe and journal, `range/` deleted, the journal's pictures only through `src/lib/pictures.ts`. (D) red 6/14 to green 14/14. Old and new map numbers: 110 of 117 equal, 7 within 0.3 degrees (Decisions). (E) first run 1560/1561, a fault in the stub (Decisions); after the fix 1561/1561, 17.5 min; (K) `[]`, (L) and (R) same; artifact `$S/e2e-latest/`. No Wikimedia 429s or failed loads with all 115 photos asked for. Build lists `ranges`, no `range`. Typecheck, lint 0, 371 tests pass. Globe and journal looked at: ranges, photos and badge show.
 
 ## Summary

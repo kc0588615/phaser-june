@@ -32,6 +32,8 @@ async function startStub(failing) {
       response.end(fails ? undefined : PIXEL);
     }, 20);
   });
+  // Node closes a connection after 6 idle seconds. When the journal opens just then, Chrome sends those photos again, last.
+  server.keepAliveTimeout = 10 * 60_000;
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const { port } = server.address();
   return {

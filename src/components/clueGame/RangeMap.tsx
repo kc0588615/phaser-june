@@ -1,26 +1,13 @@
-// Where the animal lives: its IUCN range on a small world map.
-import { useEffect, useState } from 'react';
-import { WORLD_LAND_URL, WORLD_VIEWBOX, type SpeciesRange } from '@/clueGame/worldMap';
-import { getJson } from '@/lib/getJson';
+// Where the animal lives: its range on a small world map. It only draws: JournalSheet asks for the ranges and the land.
+import { WORLD_LAND_URL, WORLD_VIEWBOX, rangePath, type SpeciesRange } from '@/clueGame/worldMap';
+import { usePicture } from '@/lib/pictures';
 
 /** Ranges smaller than this get a ring so they show up on a world map. */
 const SMALL_RANGE_KM2 = 200_000;
 
-export function RangeMap({ speciesId, name }: { speciesId: number; name: string }) {
-  // undefined while loading; null when there's no map for this species.
-  const [range, setRange] = useState<SpeciesRange | null | undefined>(undefined);
-  useEffect(() => {
-    let current = true;
-    setRange(undefined);
-    getJson<SpeciesRange>(`/api/clue-game/range/?species=${speciesId}`)
-      .catch(error => {
-        console.error('[ClueMatch] No range map:', error);
-        return null;
-      })
-      .then(loaded => { if (current) setRange(loaded); });
-    return () => { current = false; };
-  }, [speciesId]);
-
+/** `range`: undefined while loading; null when there's no map for this species. */
+export function RangeMap({ range, name }: { range: SpeciesRange | null | undefined; name: string }) {
+  const land = usePicture(WORLD_LAND_URL);
   if (range === null) return null;
   const { x, y, width, height } = WORLD_VIEWBOX;
   return (
@@ -31,14 +18,14 @@ export function RangeMap({ speciesId, name }: { speciesId: number; name: string 
         role="img"
         aria-label={range ? `Map of where the ${name} lives` : 'Loading map'}
       >
-        <image href={WORLD_LAND_URL} x={x} y={y} width={width} height={height} />
+        {land && <image href={land} x={x} y={y} width={width} height={height} />}
         {range && (
           <>
-            <path d={range.path} fill="#6fa8bc" fillOpacity={0.9} stroke="#a9cfdc" strokeWidth={0.4} strokeLinejoin="round" />
-            {range.areaKm2 < SMALL_RANGE_KM2 && (
+            <path d={rangePath(range.geometry)} fill="#6fa8bc" fillOpacity={0.9} stroke="#a9cfdc" strokeWidth={0.4} strokeLinejoin="round" />
+            {range.properties.areaKm2 < SMALL_RANGE_KM2 && (
               <>
-                <circle cx={range.lon} cy={-range.lat} r={2} fill="#6fa8bc" />
-                <circle cx={range.lon} cy={-range.lat} r={7} fill="none" stroke="#6fa8bc" strokeWidth={2} className="cm-range-ping" />
+                <circle cx={range.properties.lon} cy={-range.properties.lat} r={2} fill="#6fa8bc" />
+                <circle cx={range.properties.lon} cy={-range.properties.lat} r={7} fill="none" stroke="#6fa8bc" strokeWidth={2} className="cm-range-ping" />
               </>
             )}
           </>

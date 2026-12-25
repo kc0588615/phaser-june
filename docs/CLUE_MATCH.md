@@ -30,7 +30,7 @@ There are no accounts and no round is saved: the game only reads from the server
 | Rules (pure) | `src/clueGame/animalBoard.ts` (suspects, clue orders, marks, release), `animalSession.ts` (the trail: rounds, hearts, score, streak), `questionMatch.ts` (questions, book, columns), `signs.ts` (sign vocabulary: each open tag's category and standard witness sentence, and the sign checks) |
 | Content → rules data | `src/clueGame/questionMatchContent.ts` (traits, regions, family tree names, field notes (whole), sources), `regions.ts` (every country → UN region with kid names → continent) |
 | Board | `src/game/`: `ClueBoardScene.ts` (seeded 7×7 board), `BoardModel.ts` (swaps, matches, toys, the rare note gem), `BoardView.ts` (sprites, toy effects), `toyTextures.ts` (toy looks), `sfx.ts` (sounds), `BoardController.ts` (swipe, tap, keyboard, cascade loop) |
-| Data | `GET /api/clue-game/pool` (`src/lib/cluePool.ts`; its `citations` map page URL → citation, joined from `db/content/citations.json` at read time), `GET /api/clue-game/range?species=<id>`, `GET /api/clue-game/ranges?species=<ids>` (the globe's ranges) |
+| Data | `GET /api/clue-game/pool` (`src/lib/cluePool.ts`; its `citations` map page URL → citation, joined from `db/content/citations.json` at read time), `GET /api/clue-game/ranges` (every animal's range, for the globe and the journal). What a player has found never shows in a request: the globe and the journal ask for everything, found or not, and draw the found ones (the journal's pictures through `src/lib/pictures.ts`) |
 | Content | `db/content/` (profiles, source registry, `citations.json` page citations; docs/CONTENT_SOURCES.md), `scripts/content.ts` (`npm run content`), `src/clueGame/profiles.ts` (profile → rows) |
 | Balance | `scripts/balance-044.ts` (seeded bot on the real rules and board) |
 | Tests | `tests/clueGame/*`, `tests/game/*`; `npm run e2e` |
@@ -47,7 +47,7 @@ flowchart LR
     I[iucn ranges] --> R[clue_match_ranges<br/>materialized view]
   end
   P[/api/clue-game/pool/] --> A[animalsFromPool<br/>rules data] --> H[useAnimalSession<br/>session state]
-  R --> M[/api/clue-game/range/] --> RM[RangeMap]
+  R --> M[/api/clue-game/ranges/] --> RM[RangeMap, globe]
   B[ClueBoardScene] -- gems-matched --> H
   H -- clue-board-setup / clue-board-lock --> B
   H --> UI[evidence grid, sheets, round end]

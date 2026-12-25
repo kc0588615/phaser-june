@@ -18,7 +18,7 @@ Drive the dev build like a player through the chrome-devtools MCP (set up per ma
 
 - The list shows the continents from `GET /api/places`; one with fewer than 12 animals says "coming soon". Tap a row (or a dot on the globe): the globe flies there and outlines it, and the card shows the animal count, found animals by name and `?` for the rest.
 - **Explore** opens `/explore/?place=continent:<name>`; **Surprise me** opens `/explore/`.
-- Found animals' ranges light up the globe (green amphibians/reptiles, amber mammals): the animals come from the journal's finds in localStorage (`clue-match:journal:v1`), their ranges from `GET /api/clue-game/ranges`.
+- Found animals' ranges light up the globe (green amphibians/reptiles, amber mammals): the animals come from the journal's finds in localStorage (`clue-match:journal:v1`), their ranges from `GET /api/clue-game/ranges`, which always sends every animal's (requests must not tell what was found).
 
 ## 3. The game (`/explore`)
 
