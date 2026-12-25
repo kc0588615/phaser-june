@@ -17,9 +17,11 @@ import { signPhrase } from '@/clueGame/signs';
 import { EventBus, type BoardKey, type EventPayloads } from '@/game/EventBus';
 import { reducedMotion } from '@/game/motion';
 import { isSoundOn, setSoundOn, sfx, wakeOnFirstGesture } from '@/game/sfx';
+import { ChapterNotice } from '@/components/chapter/ChapterNotice';
 import { JournalSheet } from '@/components/clueGame/JournalSheet';
 import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
+import { explorePath } from '@/lib/explorePath';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
 import { HINT_TEXT, hintStage, hintText, witnessOnBoard } from './roundHint';
@@ -281,7 +283,7 @@ function TopBar({ onMenu, hearts, inTrail, trailRounds, placeName, movesLeft }: 
 }
 
 export function AnimalGame() {
-  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder } = useAnimalSession();
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, chapter, blocked, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder } = useAnimalSession();
   const { journal, records, record } = useJournal();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -545,7 +547,7 @@ export function AnimalGame() {
     : introShown ? { key: 'witness', node: <span data-witness-intro><Gem className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {teaching}</span> }
     : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{teaching}</span> };
 
-  const placeName = continent ? CONTINENT_NAMES[continent] : null;
+  const placeName = chapter?.name ?? (continent ? CONTINENT_NAMES[continent] : null);
   const picked = session && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
   const mystery = session && round ? session.book.byId.get(round.mysteryId) : undefined;
   const trail = session?.trail;
@@ -577,9 +579,10 @@ export function AnimalGame() {
   };
   const corner = (
     <TopBar onMenu={() => setSheet({ kind: 'menu' })} hearts={trail ? [trail.hearts, rules.hearts] : null}
-      inTrail={inTrail} trailRounds={rules.trailRounds} placeName={placeName} movesLeft={round?.movesLeft ?? 0} />
+      inTrail={inTrail} trailRounds={rules.trailRounds} placeName={chapter?.shortName ?? placeName} movesLeft={round?.movesLeft ?? 0} />
   );
 
+  if (blocked) return <ChapterNotice chapter={chapter} />;
   return (
     <>
       <Head><title>{placeName ? `${placeName} · Critter Connect` : 'Critter Connect'}</title></Head>
@@ -638,6 +641,7 @@ export function AnimalGame() {
             title={placeName ?? 'Critter Connect'}
             stats={trail ? [['Animal', `${inTrail} of ${rules.trailRounds}`], ['Trail', session?.trailNo ?? 1], ['Score', session?.score ?? 0]] : null}
             seed={seed}
+            replayPath={explorePath({ chapter: chapter?.key, place: continent && `continent:${continent}`, seed })}
             soundOn={soundOn}
             onSound={toggleSound}
             autoRuleOut={autoRuleOut}

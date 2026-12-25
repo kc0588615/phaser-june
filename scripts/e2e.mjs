@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
+import { checkChapters } from './e2e/chapter.mjs';
 import { checkRequests } from './e2e/requests.mjs';
 
 const BASE = (process.env.E2E_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
@@ -95,15 +96,47 @@ const sameList = (a, b) => a.join() === b.join();
 /** Plan 2026-11-20 S5: the phone sizes the evidence headers must fit. */
 const HEADER_VIEWPORTS = [[390, 844], [375, 548], [320, 720]];
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** A `src/` module's exports, bundled as run-tests.mjs does (`@` -> src), so checks read the app's own constants, never a
- * copy; null when the file is missing or doesn't build (a check reading it then fails). */
+/** `src/` code bundled as run-tests.mjs does (`@` -> src), as a `data:` address that Node and a page can import. `options`: esbuild's `entryPoints` or `stdin`. */
+const bundleSrc = async options => {
+  const { outputFiles } = await build({ ...options, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node20', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') } });
+  return `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`;
+};
+/** A `src/` module's exports, so checks read the app's own constants, never a copy; null when the file is missing or
+ * doesn't build (a check reading it then fails). */
 const importSrc = async file => {
   try {
-    const { outputFiles } = await build({ entryPoints: [path.join(ROOT, 'src', file)], bundle: true, write: false, format: 'esm', platform: 'node', target: 'node20', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') } });
-    return await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+    return await import(await bundleSrc({ entryPoints: [path.join(ROOT, 'src', file)] }));
   } catch {
     return null;
   }
+};
+/** A game's time from page load to board: 3 fresh loads, recorded only; on an unthrottled run, 3 more at 4x CPU (like a CI
+ * runner). The mark on the old window stops waitFor matching the previous page: Page.navigate resolves before the old
+ * document unloads. */
+const loadTimes = async ({ page, evaluate, waitFor }, label, url) => {
+  const loads = async cpuThrottle => {
+    const ms = [];
+    for (let i = 0; i < 3; i++) {
+      await evaluate(() => { sessionStorage.removeItem('cc:explore:game'); window.__ccOldPage = true; });
+      const t0 = Date.now();
+      await page('Page.navigate', { url });
+      await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, `${label} board`, 60_000);
+      ms.push(Date.now() - t0);
+    }
+    const median = [...ms].sort((a, b) => a - b)[1];
+    console.log(`${label} load: median ${median} ms (runs ${ms.join(', ')}; cpu x${cpuThrottle})`);
+    return { ms, median, cpuThrottle };
+  };
+  const times = await loads(CPU_THROTTLE);
+  if (CPU_THROTTLE === 1) {
+    try {
+      await page('Emulation.setCPUThrottlingRate', { rate: 4 });
+      times.throttled = await loads(4);
+    } finally {
+      await page('Emulation.setCPUThrottlingRate', { rate: 1 });
+    }
+  }
+  return times;
 };
 /** In the page: the evidence headers whose label doesn't fit two lines of its column (clamped, overflowing, or wider than
  * its th). With `labels`, the first header's label text (the text node after its category mark) shows each in turn instead,
@@ -3457,34 +3490,8 @@ async function main() {
       check('a journal stored before this change is counted on the globe and kept as stored', header.startsWith(`${n} of `) && stored === oldJournalRaw, JSON.stringify({ header, n, kept: stored === oldJournalRaw }));
     }
 
-    // Anywhere (no place) load time, 3 fresh loads, recorded only; on an unthrottled run, 3 more at 4x CPU (like a CI
-    // runner). The sentinel on the old window stops waitFor matching the previous page: Page.navigate resolves before the
-    // old document unloads.
-    {
-      const url = `${BASE}/explore/?seed=${SEED}`;
-      const anywhereLoads = async cpuThrottle => {
-        const ms = [];
-        for (let i = 0; i < 3; i++) {
-          await evaluate(() => { sessionStorage.removeItem('cc:explore:game'); window.__ccOldPage = true; });
-          const t0 = Date.now();
-          await page('Page.navigate', { url });
-          await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'Anywhere board', 60_000);
-          ms.push(Date.now() - t0);
-        }
-        const median = [...ms].sort((a, b) => a - b)[1];
-        console.log(`Anywhere load: median ${median} ms (runs ${ms.join(', ')}; cpu x${cpuThrottle})`);
-        return { ms, median, cpuThrottle };
-      };
-      report.anywhereLoad = await anywhereLoads(CPU_THROTTLE);
-      if (CPU_THROTTLE === 1) {
-        try {
-          await page('Emulation.setCPUThrottlingRate', { rate: 4 });
-          report.anywhereLoad.throttled = await anywhereLoads(4);
-        } finally {
-          await page('Emulation.setCPUThrottlingRate', { rate: 1 });
-        }
-      }
-    }
+    // Anywhere (no place). The app: block below runs on the game this leaves.
+    report.anywhereLoad = await loadTimes({ page, evaluate, waitFor }, 'Anywhere', `${BASE}/explore/?seed=${SEED}`);
 
     // Plan 2026-12-15-cc-android-install: Chrome can install the game as a full-screen app (the manifest, its icons, the head
     // tags), and under a camera inset nothing sits under the camera while the board stays as big as in a tab. Headless Chrome
@@ -3624,6 +3631,7 @@ async function main() {
 
     // Blocks in files of their own, each in browser contexts of its own. The game's page is done: left running, it slows them.
     await page('Page.navigate', { url: 'about:blank' });
+    await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
     await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));

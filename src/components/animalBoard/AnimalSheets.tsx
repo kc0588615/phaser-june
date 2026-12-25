@@ -495,12 +495,13 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
 }
 
 /** The menu behind the grid's corner button: the place and trail, then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
-export function GameMenu({ title, stats, seed, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
+export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
   title: string;
   /** Where the trail stands ([label, value]); null while loading. */
   stats: Array<[string, string | number]> | null;
-  /** This trail's seed, to replay the same animals. */
+  /** This session's seed, and the address that deals the same animals again. */
   seed: number;
+  replayPath: string;
   soundOn: boolean; onSound: () => void;
   /** On by default: the game rules out animals whose shown answer doesn't match the camera's. */
   autoRuleOut: boolean; onAutoRuleOut: () => void;
@@ -542,7 +543,7 @@ export function GameMenu({ title, stats, seed, soundOn, onSound, autoRuleOut, on
         <SwitchRow label="Dark mode" on={dark} onToggle={toggleDark} />
         {canFull && <SwitchRow label="Full screen" on={full} onToggle={toggleFull} />}
       </ul>
-      <p className="m-0 mt-s text-center text-xxs text-neutral-7">Seed {seed} · add ?seed={seed} to the address to replay these animals</p>
+      <p className="m-0 mt-s text-center text-xxs text-neutral-7 [overflow-wrap:anywhere]">Seed {seed} · replay these animals at {replayPath}</p>
     </Sheet>
   );
 }

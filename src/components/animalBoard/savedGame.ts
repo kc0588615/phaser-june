@@ -15,6 +15,8 @@ export interface SavedGame {
   v: 1;
   seed: number;
   requested: ContinentKey | null;
+  /** The chapter that dealt it. Missing in saves from before chapters, which are all continent games. */
+  chapter?: string | null;
   session: Omit<AnimalSession, 'book'>;
   board: SavedBoard | null;
   /** The evidence grid's rows as last drawn, so a reload on the round-end card shows the order the round ended on. */
