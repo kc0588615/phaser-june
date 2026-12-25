@@ -76,7 +76,7 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer` (run on Opus 5.6: see Decisions)
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -307,6 +307,19 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Inconsistent chapter availability (§1).** `/review/` skips dealing validation, allowing completion of an unplayable chapter. Share the full readiness check across both routes.
+2. **Incomplete claim validation (§§1, 7).** The schema cannot verify Q3’s flat-shell premise against every option or guarantee the declared first answer is correct. Bind premises, explanations and answers to explicit facts and their citations.
+3. **Privacy guarantee depends on browser caching (§6).** Visible portraits can reprioritize requests or retry failed preloads, revealing finds. Give one loader ownership of image requests and failures. Verify receiver-observed ordering and failed loads.
+
+SHOULD-CONSIDER:
+1. Snapshot first-find status and count with finished rounds. Another tab can otherwise change restored results.
+2. Validate saved quiz steps, answer sequences and reason indices against the current chapter definition.
+3. Distinguish review loading failures from invalid chapter content.
+4. Explicitly represent unknown chart values to avoid implying unsupported negatives.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -324,11 +337,13 @@ SHOULD-CONSIDER:
 
 - 2026-12-25, Fable review stage: **Opus 5.6 did this review, not Fable 5.2.** `architecture-reviewer` failed at once on Fable's usage limit (resets 11:00 UTC). Same role run in a fresh Opus 5.6 subagent, as cc-animal-groups did on 2026-12-24, rather than skip or wait. Weaker check: the architect is Opus 5.6 too. The brief requires only Astra and Gemini, both still to come. Not repeated after the reset; the Summary must not call it a Fable review.
 - 2026-12-25, for the Revision: lead checked MUST-FIX 1 and 3, both real. Photos opened at 500 px: the softshell's shows no clear webbing, the tortoise's toes are in grass; its thick legs do show. Finding 3's photo claims are wrong there. Floreana (19) is `EX` in its profile, with past-tense clues.
+- 2026-12-25, for the Revision: lead read Astra's MUST-FIX items against the design text; all three hold. (1) Target 1 runs `chapterSets` on `/explore/` only; at 50-70 ms the full check is affordable on `/review/` too. (2) Nothing in `QuizQuestion` carries Q3's "all three have flat shells", and the check asks for one option on the answer's side, not that it is the first, which the type says is the right one. (3) Matches the first review's MISSED 3 (HTTP/1.1 reordering, measured) and adds the retry of a failed preload.
 
 ## Log
 
 - 2026-12-25 07:03 UTC: Baseline. Typecheck, lint, unit (371 pass), build, e2e 1547/1547 all green; report's turtle deal reproduced (14 sets).
 - 2026-12-25 07:21 UTC: Architecture written; lead spot-checked dealer, globe request, save guard, Caddy paths, CI limit and citation gaps against the code: all as stated. Differs from the report: Q1 loses Blanding's Turtle (photo shows no webbing), 4 pages need citations, two more leaks found (land map, photo order). Plan only, no code; no checks run.
 - 2026-12-25 07:31 UTC: Fable review stage, by Opus 5.6 (Fable out of usage): APPROVE_WITH_CHANGES, 3 MUST-FIX (Q1's photos don't show webbing or toes; "Flat shell" column says no by omission; P1's present tense is false for the two extinct tortoises). Plan only; no checks run.
+- 2026-12-25 07:33 UTC: Astra design review: APPROVE_WITH_CHANGES, 3 MUST-FIX (same full check on both pages; quiz premises and first answer tied to facts; one owner for journal image loads). Plan only; no checks run.
 
 ## Summary
