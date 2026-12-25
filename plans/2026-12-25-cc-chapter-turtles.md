@@ -2,7 +2,7 @@
 mission: cc-chapter-turtles
 project: critter-connect
 branch: agent/cc-chapter-turtles
-status: active
+status: done
 started: 2026-12-25 06:41 UTC
 ---
 
@@ -548,7 +548,7 @@ Also new in this revision: `prefetch={false}` on the links between the two pages
   - Fix: in `questionProblems`, an option's photo with a blank `credit`, `license` or `page` is a problem that names the animal. `poolFromRows` turns a missing one into `''`, or the page into the file's address (`src/clueGame/pool.ts:102`), so a page equal to `url` counts as missing.
   - Verify: (Q); (C) 0 problems. Then push and (CI) green; next unit: Gemini's code review.
 
-- [ ] **Verification:** the whole list below on the final commit, the artifact in `$S/final-e2e/`, the Summary, `status: done`. **Not before both code reviews are in this file:** if `## Code review (Astra)` or `## Code review (Gemini)` is empty or missing, that review is this session's unit instead (rule 6, and the brief's "Outside reviews" for what to do when one is unavailable), and this item stays open. Fix steps from a review go above this item.
+- [x] **Verification:** the whole list below on the final commit, the artifact in `$S/final-e2e/`, the Summary, `status: done`. **Not before both code reviews are in this file:** if `## Code review (Astra)` or `## Code review (Gemini)` is empty or missing, that review is this session's unit instead (rule 6, and the brief's "Outside reviews" for what to do when one is unavailable), and this item stays open. Fix steps from a review go above this item.
 
 ## Verification
 
@@ -633,7 +633,7 @@ E2E first. No unit tests are written after code: S3 and S6 write theirs from the
   - Both scripts all `OK`: the board drawn in a browser, a run played to the review, the quiz to "Done", no `species=` in any address. The 200s alone prove nothing: both pages are empty shells.
   - "Being updated" right after the deploy in a browser that had the old pool is expected for up to 11 minutes; `live-run` uses a fresh profile, so there it's a failure.
   - A failure: rule 8's revert path.
-  - **Then, only when all of it passed, the release session writes the owner's item** in `/srv/critter-ai/handoff/critter-connect.md`, under Open, in `~/AGENTS.md`'s format. The runner pushes it to his phone at once, so not earlier. H46 is the highest today; take the next free number. Title: `Play the first chapter: turtles and tortoises`. `Blocks: nothing yet`. Steps: (1) on the phone, open `https://play.critterconnect.org/explore/?chapter=turtles` and count the seconds until the board shows; (2) play a run of five, or lose three hearts, and tap "Read the review"; (3) read the page, take the quiz, get one answer wrong on purpose; (4) open `https://play.critterconnect.org/review/?chapter=turtles` again and see "Done". Your reply, one line each: `Phone and seconds to start:`, `Is the line after each round useful:`, `Is the review clear:`, `Are the three quiz questions fair (which one isn't, and why):`, `Anything broken or confusing:`. Check it with `grep -n 'Status: waiting on you'`, and add its number to `## Release` and the Summary.
+  - **Then, only when all of it passed, the release session writes the owner's item** in `/srv/critter-ai/handoff/critter-connect.md`, under Open, in `~/AGENTS.md`'s format. The runner pushes it to his phone at once, so not earlier. H47 is the highest on 2026-12-25; take the next free number. Title: `Play the first chapter: turtles and tortoises`. `Blocks: nothing yet`. Steps: (1) on the phone, open `https://play.critterconnect.org/explore/?chapter=turtles` and count the seconds until the board shows; (2) play a run of five, or lose three hearts, and tap "Read the review"; (3) read the page, take the quiz, get one answer wrong on purpose; (4) open `https://play.critterconnect.org/review/?chapter=turtles` again and see "Done". Your reply, one line each: `Phone and seconds to start:`, `Is the line after each round useful:`, `Is the review clear:`, `Are the three quiz questions fair (which one isn't, and why):`, `Anything broken or confusing:`. Check it with `grep -n 'Status: waiting on you'`, and add its number to `## Release` and the Summary.
 
 ### Failure modes (S3 and S6, written before the code)
 
@@ -741,5 +741,44 @@ SHOULD-CONSIDER:
 - 2026-12-25 13:33 UTC: S12. With storage refusing writes, finds, bests and "Done" now last the visit on every screen, and are saved beside another tab's once it works. Browser check first: red on the old code (3 of 21: "0 of 11 found", no "Done", the first find lost for good), then green; (D) `chapter.mjs` and `requests.mjs` 280/280 (`chapter` 210 s, new part 34 alone; `requests` 127 s). (Q) typecheck, lint 0; 401 pass, 1 todo. The first red run hung in the check itself, not the app: a tab behind another never answers a touch, so the second tab is now closed first. Full (E) not run: the final Verification has it, with the old two-tab checks on `useJournal`. Next unit: S13.
 - 2026-12-25 13:54 UTC: S13. An option's photo with a blank credit, licence or page, or with the image's own address as its page, is now a problem that names the animal, so the chapter doesn't open. F29 first, through `poolFromRows` (missing, empty and blank, each of the three): red on the old code (nothing reported), then green. (Q) typecheck, lint 0; 402 pass, 1 todo. (C) 0 errors, 14 sets, 0 problems. `docs/CONTENT_SOURCES.md` says so too. (CI) on `a763c719`: `check` 3 min 50 s and `e2e` 16 min 10 s, both pass (run 51793572331). Next unit: Gemini's code review.
 - 2026-12-25 14:00 UTC: Code review by Gemini, on `52221917` against `origin/main` `77ba1f2b` (just fetched, no newer commits): APPROVE, 0 MUST-FIX, 5 suggestions, each checked against the code (Decisions). Plan only, no code; no typecheck, lint or E2E run. Both outside reviews are in. Next unit: the final Verification.
+- 2026-12-25 14:28 UTC: Final Verification on `baa54d8c` (code of `a763c719`; only this plan since). (Q) typecheck, lint 0; 402 pass, 1 todo. (C) 0 errors, 11 animals, 14 sets, each in at least 4, 14 of 14 ask the lesson, 0 problems. (B) build 0, routes as listed, `live-run` 24 of 24 OK. (E) 1827/1827, 22.0 min; `requests` 35, `chapter` 115, `review` 130, 0 failed; (K) `[]`, (L) and (R) same. (W) 444/444. (CI) run 51796379261: `check` 3 min 51 s, `e2e` 17 min 1 s, both pass. Run's last card, *Read* and an answered question 1 looked at. Artifact `$S/final-e2e/`; `e2e-latest` removed. Next unit: the release.
 
 ## Summary
+
+The first chapter works, tested but not live yet: `/explore/?chapter=turtles` plays a run of five with the 11 turtles and tortoises, every round's card says what it added, and the run ends, won or lost, on `/review/?chapter=turtles`: three points, a chart, then three questions. "Done" stays on the device. PR #108.
+
+**Tests, final commit:** typecheck, lint, 402 tests, build; E2E 1827 of 1827, website 444 of 444, CI green. Artifact: `/srv/critter-ai/agent-state/missions/cc-chapter-turtles/final-e2e/` (`report.json`, screenshots, `run.log`). Again: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
+
+**Dealing:** 14 sets, all 11 animals in at least 4 each, every set asks "Does it live in fresh water?" (`npm run content -- check`).
+
+**Time to start** (headless Chrome on this server, median of 3; a real phone is the owner's check):
+
+| | normal CPU | CPU slowed 4 times |
+|---|---|---|
+| Working out and checking the sets | 85 ms | 305 ms |
+| Page load to board, chapter | 1.9 s | 4.0 s |
+| Page load to board, Anywhere, same run | 2.3 s | 5.0 s |
+
+**Same requests whatever was found:** shown with 0, 1 and all animals found, for our server and Wikimedia. Besides the leaks the report named, three more were found and closed: the journal's land map, the order its photos were asked for, and the fonts. `/api/clue-game/range/` is gone; `/api/clue-game/ranges/` takes no parameter.
+
+**Reviews:** design: the first review was by Opus 5.6, not Fable (out of usage), then Astra and Gemini, 10 must-fix items, all taken. Code: Astra APPROVE_WITH_CHANGES, 4 must-fix, all fixed (S10 to S13); Gemini APPROVE, none.
+
+**Different from the report:**
+- Question 1 has three photos, not four, and asks about the thick back legs: the photos don't show toes or webbing.
+- The chart's third column is "Flat shell: for example", because a missing record isn't a "no". Point 1 has no tense: two of the tortoises are extinct.
+- Four source pages got citations; a claim counts only if its record shows one.
+- The check also covers the quiz's premises, right answers, reasons, photos and photo credits.
+- Added: "Back to your run", "Back to the globe", and finds and "Done" that last the visit when the browser refuses to store them.
+
+**For the owner to judge:** *Read*'s closed Sources list has 32 entries. For up to 11 minutes after a content or chapter change goes live, someone who just played may see "being updated".
+
+**Build 3 should know:**
+- Nothing on the globe links to a chapter, and the menu's "Back to the globe" goes to `/`: change both with the new home page.
+- Before a second chapter: refuse a blank photo description in the check (the name would show before the answer); keep `cc:review` per chapter; make `/review/` follow a changed `?chapter=` inside the app.
+- Sets are dealt with no memory across runs, on purpose (it would give answers away); about 30 won rounds to meet all 11.
+- Two of the report's 11 chapters can't be dealt under the rule yet.
+- Files in `public/` other than fonts still have `max-age=0`: check any new one with `scripts/e2e/requests.mjs`.
+
+**Known, not built:** after a content change that drops a saved run, the review can still offer "Back to your run", and a new run starts. After a reload, a resumed run's later rounds differ from what its seed deals without the reload; continent mode did this before too.
+
+**Open for the owner:** H47 in `handoff/critter-connect.md` (the database password in a session transcript). The item asking to play the chapter comes with the release.
