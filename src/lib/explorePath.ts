@@ -7,3 +7,6 @@ export function explorePath({ chapter, place, seed }: { chapter?: string | null;
   // A colon needs no escape in a query, and players read this address in the menu.
   return `/explore/?${params.toString().replaceAll('%3A', ':')}`;
 }
+
+/** A chapter's review: *Read*, then the quiz. */
+export const reviewPath = (chapter: string): string => `/review/?${new URLSearchParams({ chapter })}`;

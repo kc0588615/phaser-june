@@ -1,7 +1,8 @@
 // A chapter as a run (plan 2026-12-25-cc-chapter-turtles): /explore/?chapter=turtles deals the chapter's animals only and
 // always asks its lesson, its round and a continent's are never taken for each other, and a chapter that can't open says so.
 // Its review, /review/?chapter=turtles: the *Read* page as a phone, a keyboard and axe see it, and the way back to a run;
-// then the quiz, once by touch with wrong answers and once by keyboard with right ones, and what it keeps.
+// then the quiz, once by touch with wrong answers and once by keyboard with right ones, and what it keeps. Then a won run
+// and a lost one, from the line on each round's card to the review.
 // Each part has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
@@ -40,6 +41,8 @@ const QUIZ = [
   { ask: 'Which of these also lives in fresh water?', options: ['Spiny Hill Turtle', 'Radiated Tortoise', 'African Spurred Tortoise'], why: 'The other two are tortoises, and all tortoises live on land.' },
   { ask: 'All three have flat shells. Which one lives only on land?', options: ['Pancake Tortoise', 'Big-headed Turtle', 'Spiny Softshell Turtle'], why: 'It\'s a tortoise, and all tortoises live on land.' },
 ];
+/** Ends a won run (reloaded on its first card) and a lost one on the chapter's longest name, so the last card is at its fullest. */
+const ENDS_SEED = 3;
 const DONE_KEY = 'critter-connect:chapters-done:v1';
 const REVIEW_KEY = 'cc:review';
 const MIN_PHOTO_PX = 200;
@@ -110,12 +113,26 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     return id;
   };
   const savedGame = ({ evaluate }) => evaluate(key => JSON.parse(sessionStorage.getItem(key)), SAVE_KEY);
+  /** A save that fits nothing: the first deal takes its seed, and that game is saved (a `?seed=` one never is). */
+  const seedOnly = seed => ({ v: 1, seed, requested: null, session: null, board: null });
   const putSave = ({ evaluate }, save) => evaluate((key, save) => sessionStorage.setItem(key, JSON.stringify(save)), SAVE_KEY, save);
   /** The page's alert, with where its link goes; null when none shows. */
   const alertOn = ({ waitFor }) => waitFor(() => {
     const alert = document.querySelector('main [role="alert"]');
     return alert && { text: alert.textContent.trim(), link: document.querySelector('main a')?.getAttribute('href') ?? null, board: Boolean(document.querySelector('canvas')) };
   }, 'an alert', 20_000).catch(() => null);
+
+  /** One tap of a finger on the control. */
+  const tap = async ({ page, evaluate }, selector) => {
+    const point = await evaluate(selector => {
+      const target = document.querySelector(selector);
+      target.scrollIntoView({ block: 'center' });
+      const { left, top, width, height } = target.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    }, selector);
+    await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] });
+    await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
 
   /** Runs `run(theme)` in light and in dark, each once its colors have settled. */
   const inBothThemes = async ({ evaluate }, run) => {
@@ -174,11 +191,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     });
     lap('run');
 
-    // 2. The saved round. A `?seed=` game is never saved, so a save that fits nothing gives the first deal its seed.
+    // 2. The saved round.
     const savedRounds = () => inContext(async tab => {
       const { evaluate, page } = tab;
-      const bootstrap = { v: 1, seed, requested: null, session: null, board: null };
-      await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !sessionStorage.getItem('${SAVE_KEY}')) sessionStorage.setItem('${SAVE_KEY}', '${JSON.stringify(bootstrap)}');` });
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !sessionStorage.getItem('${SAVE_KEY}')) sessionStorage.setItem('${SAVE_KEY}', '${JSON.stringify(seedOnly(seed))}');` });
       const dealt = await roundAt(tab, EXPLORE_PATH);
       check('chapter: a run without ?seed= deals as its seed does', dealOf(dealt) === dealOf(first), JSON.stringify(dealt.suspects));
       const out = await ruleOutOne(tab, dealt);
@@ -283,6 +299,14 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     // 5. The review's *Read* page.
     const { citations } = await (await fetch(`${base}${POOL_PATH}`)).json();
     const { JOURNAL_STORAGE_KEY, recordSolve } = await importSrc('clueGame/journal.ts');
+    /** The journal this tab's first page finds, each animal found once. Kept from then on. */
+    const startJournal = ({ page }, finds) => {
+      const journal = finds.reduce((all, animal) => recordSolve(all, animal, 12, '2026-12-01T08:00:00.000Z', false), {});
+      const key = JSON.stringify(JOURNAL_STORAGE_KEY);
+      return page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !localStorage.getItem(${key})) localStorage.setItem(${key}, ${JSON.stringify(JSON.stringify(journal))});` });
+    };
+    // One find from outside the chapter, which its count must leave out.
+    const stranger = species.find(animal => !members.has(animal.id));
     const readPage = tab => tab.waitFor(() => Boolean(document.querySelector('main table')), 'the review', 30_000);
     /** Where the page's last control stands, and how far <main> has scrolled. */
     const lastControl = ({ evaluate }) => evaluate(() => {
@@ -315,11 +339,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     const readOnPhone = (size, found) => inContext(async tab => {
       const { page, evaluate, waitFor } = tab;
       const label = `review: ${size.join('x')}, ${found} found`;
-      // One more find from outside the chapter, which the count must leave out.
-      const stranger = species.find(animal => !members.has(animal.id));
       const finds = found ? [...species.filter(animal => members.has(animal.id)).slice(0, found), stranger] : [];
-      const journal = finds.reduce((all, animal) => recordSolve(all, animal, 12, '2026-12-01T08:00:00.000Z', false), {});
-      await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) localStorage.setItem(${JSON.stringify(JOURNAL_STORAGE_KEY)}, ${JSON.stringify(JSON.stringify(journal))});` });
+      await startJournal(tab, finds);
       await page('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: true });
       await open(tab, REVIEW_PATH);
       await readPage(tab);
@@ -499,16 +520,6 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     const quizByTouch = () => inContext(async tab => {
       const { evaluate, page } = tab;
       const label = 'review: quiz by touch';
-      const tap = async ({ page, evaluate }, selector) => {
-        const point = await evaluate(selector => {
-          const target = document.querySelector(selector);
-          target.scrollIntoView({ block: 'center' });
-          const { left, top, width, height } = target.getBoundingClientRect();
-          return { x: left + width / 2, y: top + height / 2 };
-        }, selector);
-        await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] });
-        await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      };
       await phoneTab(tab, PHONES[0]);
       await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await open(tab, REVIEW_PATH);
@@ -624,7 +635,137 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     await Promise.all([quizByTouch(), quizByKeyboard()]);
     lap('quiz');
 
-    // 7. Times, recorded only: page load to board, and `checkChapter` by itself, which the load time hides.
+    // 7. The line on each round's card, and the run's end on the review.
+    /** The round-end card once it stands still: its line, its name and its button, and whether each is whole on screen. */
+    const cardOn = async ({ evaluate, waitFor }) => {
+      await waitFor(async card => {
+        const at = () => document.querySelector(card)?.getBoundingClientRect().top;
+        const before = at();
+        await new Promise(resolve => setTimeout(resolve, 200));
+        return before !== undefined && before === at();
+      }, 'the round-end card', 30_000, CARD);
+      return evaluate(card => {
+        const el = document.querySelector(card);
+        const words = node => node?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+        const within = (node, box) => { const { top, bottom, left, right } = node.getBoundingClientRect(); return top >= box.top - 0.5 && bottom <= box.bottom + 0.5 && left >= box.left - 0.5 && right <= box.right + 0.5; };
+        const screen = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+        const name = el.querySelector('#end-title > :last-child');
+        const lines = [...el.querySelectorAll('[data-chapter-line]')];
+        const button = [...el.querySelectorAll('.btn-primary')].at(-1);
+        const fade = button.parentElement.firstElementChild.getBoundingClientRect(); // what scrolls under it is dimmed
+        return {
+          name: words(name), nameShown: within(name, { ...screen, top: el.getBoundingClientRect().top, bottom: fade.top }), focused: document.activeElement.id === 'end-title',
+          line: lines.length === 1 ? words(lines[0]) : lines.map(words), lineShown: lines.length === 1 && within(lines[0], screen) && lines[0].getBoundingClientRect().bottom <= button.getBoundingClientRect().top,
+          button: words(button), tag: button.tagName, href: button.getAttribute('href'), buttonShown: within(button, screen) && button.getBoundingClientRect().height >= 44,
+          text: words(el), said: [...document.querySelectorAll('[aria-live="polite"]')].map(words).filter(text => /of 3 stars|You lost a heart/.test(text)),
+        };
+      }, CARD);
+    };
+    /** Names the animal caught, or another, and checks the card against `line(name)`. */
+    const endRound = async (tab, label, right, line, over) => {
+      const round = await roundOn(tab);
+      await tab.evaluate(() => window.__cc.speed(4));
+      await tab.evaluate(id => window.__nameIt(id), right ? round.mysteryId : round.suspects.find(id => id !== round.mysteryId));
+      const card = await cardOn(tab);
+      const want = line(members.get(round.mysteryId));
+      check(`${label}: the card says "${want}", once`, card.line === want, JSON.stringify(card.line));
+      check(`${label}: the same words are read out with the result`, card.said.length === 1 && card.said[0].endsWith(want), JSON.stringify(card.said));
+      check(`${label}: the name is in view and clear of the fade as the card opens, the line and the button are whole`, card.nameShown && card.focused && card.lineShown && card.buttonShown, JSON.stringify({ ...card, text: undefined }));
+      if (over) check(`${label}: the run's end leads to the review, and says nothing of trails to come`, card.button === 'Read the review' && card.tag === 'A' && card.href === REVIEW_PATH && !/New trail|Trail \d+ total/.test(card.text), JSON.stringify({ button: card.button, href: card.href }));
+      else check(`${label}: mid-run the button is still "Next animal"`, card.button === 'Next animal' && card.tag === 'BUTTON', card.button);
+      return { ...card, want };
+    };
+    const nextAnimal = async (tab, roundNo) => {
+      await tap(tab, `${CARD} button.btn-primary`);
+      await tab.waitFor(n => window.__cc.clue().roundNo === n && window.__cc.clue().status === 'playing', `round ${roundNo}`, 20_000, roundNo);
+    };
+    /** Taps the card's link; what the review then shows. */
+    const toReview = async tab => {
+      await tap(tab, `${CARD} a.btn-primary`);
+      await tab.waitFor(() => location.pathname === '/review/' && document.querySelector('main [data-step]') && !document.querySelector('main [role="status"]'), 'the review', 60_000);
+      return stepOn(tab);
+    };
+    const sameLine = async (tab, label, { want }) => {
+      const card = await cardOn(tab);
+      check(label, card.line === want, JSON.stringify(card.line));
+    };
+    const shotsOfCard = (tab, name) => inBothThemes(tab, async theme => {
+      await screenshot(`17-card-${name}-${theme}.png`, tab);
+      await checkAxe(tab, `chapter: the card, ${name}, ${theme}`);
+    });
+
+    /** On the short phone: a run won with five right names, then in the same tab one lost with three wrong ones. */
+    const runsToReview = () => inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      const all = chapter.animals.length;
+      const startRun = async () => { await putSave(tab, seedOnly(ENDS_SEED)); await reload(tab); };
+      await phoneTab(tab, PHONES[1]);
+      await open(tab, REVIEW_PATH);
+      await startJournal(tab, [stranger]);
+      await putSave(tab, seedOnly(ENDS_SEED));
+      await open(tab, EXPLORE_PATH);
+      const label = 'chapter: a won run at 375x548';
+      let card;
+      for (let n = 1; n <= 5; n++) {
+        if (n > 1) await nextAnimal(tab, n);
+        card = await endRound(tab, `${label}, round ${n}`, true, name => `New in ${chapter.name}: ${name}. ${n} of ${all} found.`, n === 5);
+        if (n !== 1) continue;
+        await shotsOfCard(tab, 'won-round');
+        await reload(tab);
+        await sameLine(tab, `${label}: a reload on the card keeps its line`, card);
+      }
+      await shotsOfCard(tab, 'won-run');
+      const read = await toReview(tab);
+      check(`${label}: the button opens *Read*, with the run's finds counted and focus on its heading`, read.step === 0 && read.progress === `5 of ${all} found` && read.focus === 'heading', JSON.stringify({ step: read.step, progress: read.progress, focus: read.focus }));
+
+      // Back shows the finished card; from there the review starts again at *Read*, not where it was left.
+      await tap(tab, '[data-start]');
+      await waitForStep(tab, 1);
+      await evaluate(() => history.back());
+      await sameLine(tab, `${label}: Back from the review shows the finished card`, card);
+      check(`${label}: from that card the review opens at *Read* again`, (await toReview(tab)).step === 0);
+
+      // A second run, from the end of the quiz.
+      const picks = chapter.quiz.map(question => ({ option: question.right, ...(question.reasons ? { reason: question.reasons.right.tag } : {}) }));
+      const review = { ...await savedReview(tab), step: QUIZ.length + 1, picks };
+      await evaluate((key, review) => sessionStorage.setItem(key, JSON.stringify(review)), REVIEW_KEY, review);
+      await reload(tab);
+      await waitForStep(tab, QUIZ.length + 1);
+      await tap(tab, '[data-run]');
+      await roundOn(tab);
+      await startRun(); // its own seed is new each time
+      const lost = 'chapter: a lost run at 375x548';
+      for (let n = 1; n <= 3; n++) {
+        if (n > 1) await nextAnimal(tab, n);
+        card = await endRound(tab, `${lost}, round ${n}`, false, name => `The ${name} got away. Still 5 of ${all} found.`, n === 3);
+        if (n === 1) await shotsOfCard(tab, 'lost-round');
+      }
+      check(`${lost}: it is over with no hearts left`, await evaluate(() => { const { trail } = window.__cc.clue(); return trail.over && trail.hearts === 0; }));
+      await shotsOfCard(tab, 'lost-run');
+      await reload(tab);
+      await sameLine(tab, `${lost}: a reload on the last card keeps its line`, card);
+      const again = await toReview(tab);
+      check(`${lost}: the button opens *Read*, not the last run's end`, again.step === 0 && again.progress === `5 of ${all} found`, JSON.stringify({ step: again.step, progress: again.progress }));
+      await waitFor(() => Boolean(document.querySelector('[data-run]')), 'the way to a run', 5000);
+    });
+
+    /** Beside the grid, as a desktop has it: all eleven found before; then a round of no chapter. */
+    const foundBefore = () => inContext(async tab => {
+      const all = chapter.animals.length;
+      await tab.page('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+      await startJournal(tab, [...species.filter(animal => members.has(animal.id)), stranger]);
+      await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
+      await endRound(tab, 'chapter: an animal found before', true, name => `${name} again. ${all} of ${all} found.`, false);
+      await shotsOfCard(tab, 'again-desktop');
+      const surprise = await roundAt(tab, `/explore/?seed=${seed}`);
+      await tab.evaluate(id => window.__nameIt(id), surprise.mysteryId);
+      const card = await cardOn(tab);
+      check('chapter: outside a chapter the card and what is read out have no such line', Array.isArray(card.line) && card.line.length === 0 && card.said.length === 1 && / points\.$/.test(card.said[0]), JSON.stringify({ line: card.line, said: card.said }));
+    });
+    await Promise.all([runsToReview(), foundBefore()]);
+    lap('runs to the review');
+
+    // 8. Times, recorded only: page load to board, and `checkChapter` by itself, which the load time hides.
     await inContext(async tab => {
       const { page, evaluate } = tab;
       const url = `${base}/explore/?chapter=${CHAPTER}&seed=${seed}`;

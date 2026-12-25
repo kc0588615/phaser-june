@@ -57,3 +57,8 @@ export function readReview(chapter: Chapter): Review {
 export function writeReview(review: Review): void {
   try { window.sessionStorage.setItem(KEY, JSON.stringify(review)); } catch { /* starts at *Read* after a reload */ }
 }
+
+/** The next visit starts at *Read*. */
+export function clearSavedReview(): void {
+  try { window.sessionStorage.removeItem(KEY); } catch { /* nothing saved */ }
+}

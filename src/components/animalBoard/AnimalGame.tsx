@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Gem, Heart, Menu, NotebookPen, Pause } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
+import { roundLine } from '@/clueGame/chapterRules';
 import { clueFace } from '@/clueGame/clueFaces';
 import { CONTINENT_NAMES } from '@/clueGame/regions';
 import { signPhrase } from '@/clueGame/signs';
@@ -18,11 +19,12 @@ import { EventBus, type BoardKey, type EventPayloads } from '@/game/EventBus';
 import { reducedMotion } from '@/game/motion';
 import { isSoundOn, setSoundOn, sfx, wakeOnFirstGesture } from '@/game/sfx';
 import { ChapterNotice } from '@/components/chapter/ChapterNotice';
+import { clearSavedReview } from '@/components/chapter/savedReview';
 import { JournalSheet } from '@/components/clueGame/JournalSheet';
 import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
-import { explorePath } from '@/lib/explorePath';
-import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
+import { explorePath, reviewPath } from '@/lib/explorePath';
+import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet, type ChapterEnd } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
 import { HINT_TEXT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { useAnimalSession } from './useAnimalSession';
@@ -550,6 +552,11 @@ export function AnimalGame() {
   const placeName = chapter?.name ?? (continent ? CONTINENT_NAMES[continent] : null);
   const picked = session && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
   const mystery = session && round ? session.book.byId.get(round.mysteryId) : undefined;
+  // The journal has this round's find by the time the card opens, after a reload too. A new run's review starts at *Read*.
+  const chapterEnd: ChapterEnd | null = chapter && end && mystery ? {
+    line: roundLine(chapter, { scientificName: mystery.scientificName, commonName: mystery.name }, end.outcome === 'found', journal),
+    reviewHref: reviewPath(chapter.key), onReview: clearSavedReview,
+  } : null;
   const trail = session?.trail;
   const inTrail = trail ? Math.min(rules.trailRounds, trail.rounds + (session?.end ? 0 : 1)) : 0;
   const pick = round && selected !== null && round.status === 'playing' ? selected : null;
@@ -601,7 +608,7 @@ export function AnimalGame() {
           {/* The status line's teaching (a stage hint or the witness intro), said once per change wherever the line shows. */}
           <p className="sr-only" aria-live="polite" data-teach-live>{teaching}</p>
           {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
-          <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery) : ''}</p>
+          <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterEnd) : ''}</p>
         </div>
 
         <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} boxRef={tickerBox} />
@@ -653,7 +660,7 @@ export function AnimalGame() {
         )}
         {round?.status === 'out-of-moves' && <OutOfMovesSheet key="out-of-moves" round={round} nameOf={nameOf} onName={name} />}
         {session && pool && mystery && reviewing && (
-          <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} box={boardBox} nameOf={nameOf} onNext={() => { nextRound(); board.current?.focus({ preventScroll: true }); }} />
+          <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} chapterEnd={chapterEnd} box={boardBox} nameOf={nameOf} onNext={() => { nextRound(); board.current?.focus({ preventScroll: true }); }} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} onClose={() => setJournalOpen(false)} />}
