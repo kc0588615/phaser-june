@@ -73,7 +73,7 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -82,6 +82,16 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-25, branch `agent/cc-chapter-turtles` `8ebf2989` = `origin/main` `77ba1f2b` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-chapter-turtles`, `$R` = `/srv/critter-ai/agent-state/missions/cc-animal-groups`.
+
+- `npm install` clean. No migration: the repo has none, and the mission does no DB writes. `.env.local` points at live `phaser_june` (read only here; its "dev copy" comment is stale).
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 371 pass, 0 fail, 1 todo (tracer, known limit); `npm run build` 0 (41 s). Logs `$S/baseline-{typecheck,lint,test,build}.log`.
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`: 1547/1547 checks, 16 min 42 s, seed 7. Anywhere load median 1494 ms, 5239 ms at cpu x4. Artifact `$S/baseline-e2e/`, log `$S/baseline-e2e.log`.
+- **Code since the report: none.** It was written against `77ba1f2b`, still `origin/main`. `$R/code` `src/` and `db/content/` equal this branch's (`diff -rq`), so its line links hold.
+- **Dealing rule re-run** (`cd $R/code && node scripts/run-typescript.mjs scripts/report-boards.ts ../scripts/report/chapters.json '^Turt'`, 1.8 s with 24 other names): 14 sets, 4 turns, every animal in at least 4, `system:freshwater` in 100%, 1.00 map question a set, split 6 yes / 5 no / 0 no record. Same as section 4. With other names: goal reached 24 of 24. Log `$S/baseline-deals.log`.
+- **Live before the change:** `version.txt` = `77ba1f2b`; `/review/?chapter=turtles` 404; `/explore/?chapter=turtles` 200, because the page exists (it has no chapter code yet), so the release smoke must check content, not only status.
+- Disk 5.6 GB free.
 
 ## Architecture
 
@@ -105,5 +115,7 @@ Astra and Gemini both review, at design (the standard Astra and Gemini review st
 ## Decisions
 
 ## Log
+
+- 2026-12-25 07:03 UTC: Baseline. Typecheck, lint, unit (371 pass), build, e2e 1547/1547 all green; report's turtle deal reproduced (14 sets).
 
 ## Summary
