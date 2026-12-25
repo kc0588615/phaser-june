@@ -213,6 +213,10 @@
     "accessed": "2026-09-25",
     "cite": "Karkala, N. 2016. \"Elephas maximus\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Emydidae/": {
+    "accessed": "2026-12-25",
+    "cite": "Pecor, K. 2003. \"Emydidae\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Emydoidea_blandingii/": {
     "accessed": "2026-09-25",
     "cite": "Grey, E. 2016. \"Emydoidea blandingii\" (On-line), Animal Diversity Web."
@@ -413,6 +417,10 @@
     "accessed": "2026-09-27",
     "cite": "Luxenberg, S. 2014. \"Tapirus terrestris\" (On-line), Animal Diversity Web."
   },
+  "https://animaldiversity.org/accounts/Testudinidae/": {
+    "accessed": "2026-12-25",
+    "cite": "Pecor, K. 2003. \"Testudinidae\" (On-line), Animal Diversity Web."
+  },
   "https://animaldiversity.org/accounts/Tremarctos_ornatus/": {
     "accessed": "2026-09-29",
     "cite": "Fenner, K. 2012. \"Tremarctos ornatus\" (On-line), Animal Diversity Web."
@@ -484,6 +492,10 @@
   "https://animals.sandiegozoo.org/animals/tiger": {
     "accessed": "2026-11-23",
     "cite": "San Diego Zoo Wildlife Alliance. n.d. Tiger. San Diego Zoo Animals & Plants."
+  },
+  "https://animals.sandiegozoo.org/animals/turtle-and-tortoise": {
+    "accessed": "2026-12-25",
+    "cite": "San Diego Zoo Wildlife Alliance. n.d. Turtle and Tortoise. San Diego Zoo Animals & Plants."
   },
   "https://archive.org/details/biostor-112210": {
     "accessed": "2026-12-07",
@@ -1497,6 +1509,10 @@
     "accessed": "2026-11-23",
     "cite": "Gillespie, G., Ahmad, E., Scriven, S., & Shia, A. 2021. Field Guide to the Frogs of the Lower Kinabatangan Region, Sabah. HUTAN.",
     "archive": "https://web.archive.org/web/20250430162935/https://www.hutan.org.my/wp-content/uploads/2022/05/Guide-to-frogs-of-the-Lower-Kinabatangan-2021-FINAL-copy.pdf"
+  },
+  "https://www.in.gov/dnr/fish-and-wildlife/wildlife-resources/animals/eastern-box-turtle": {
+    "accessed": "2026-12-25",
+    "cite": "Indiana Department of Natural Resources. n.d. Eastern Box Turtle."
   },
   "https://www.iucnredlist.org/species/10826/115565566": {
     "accessed": "2026-09-27",

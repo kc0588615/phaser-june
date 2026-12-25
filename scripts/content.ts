@@ -2,7 +2,7 @@
 // registry) and animals/*.json (one profile per animal). Postgres gets it from
 // here, so git holds the history and the backup.
 //   npm run content -- build    profiles -> database (one transaction)
-//   npm run content -- check    validate the live pool (exit 1 on errors)
+//   npm run content -- check    validate the live pool and the chapters against it (exit 1 on errors)
 //   npm run content -- ranges   realms and countries from the range maps -> profiles
 //   npm run content -- photos   a Wikimedia Commons photo for profiles without one
 //   npm run content -- preview [name]   the clues and facts profiles make, and their problems
@@ -13,8 +13,13 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { buildCluePool } from '../src/lib/cluePool';
 import { validatePool } from '../src/clueGame/validatePool';
+import { ANIMAL_RULES, dealClues } from '../src/clueGame/animalBoard';
+import { checkChapter } from '../src/clueGame/chapterRules';
+import { CHAPTERS } from '../src/clueGame/chapters';
+import type { CluePool } from '../src/clueGame/pool';
+import { makeBook } from '../src/clueGame/questionMatch';
 import { checkCitations, checkProfile, contentRowsFromProfiles, rangeCreditKey, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
-import { witnessNameProblems } from '../src/clueGame/questionMatchContent';
+import { animalsFromPool, witnessNameProblems } from '../src/clueGame/questionMatchContent';
 import { citedPages, contentSources as sources } from '../src/lib/contentCitations';
 import { ANIMALS_DIR, readProfiles } from '../src/lib/contentProfiles';
 import { connect, run } from './connect';
@@ -109,6 +114,22 @@ async function assertTracedRangesTrue(tx: postgres.TransactionSql, profiles: rea
   if (problems.length) throw new Error(`Traced ranges and profiles disagree: ${problems.join('; ')}`);
 }
 
+/** One line per chapter, then its problems. Returns how many there are. */
+function reportChapters(pool: CluePool): number {
+  const book = makeBook(animalsFromPool(pool));
+  let count = 0;
+  for (const chapter of CHAPTERS) {
+    const { problems, sets } = checkChapter(chapter, pool, book);
+    const ids = pool.species.filter(species => chapter.animals.includes(species.scientificName)).map(species => species.id);
+    const fewest = Math.min(...ids.map(id => sets.filter(set => set.includes(id)).length));
+    const asking = sets.filter(set => dealClues(book, set, null, ANIMAL_RULES.clues)?.some(clue => chapter.lesson.includes(clue.tag))).length;
+    console.log(`Chapter ${chapter.key}: ${ids.length} of ${chapter.animals.length} animals, ${sets.length} sets, each animal in at least ${fewest}, ${asking} of ${sets.length} sets ask ${chapter.lesson.join(' or ')}, ${problems.length} problems.`);
+    for (const problem of problems) console.log(`  ERROR ${problem}`);
+    count += problems.length;
+  }
+  return count;
+}
+
 run(async () => {
   const [mode, filter] = process.argv.slice(2);
   if (!['build', 'check', 'ranges', 'photos', 'preview'].includes(mode)) throw new Error('Choose build, check, ranges, photos or preview.');
@@ -143,13 +164,14 @@ run(async () => {
   const sql = connect();
   try {
     if (mode === 'check') {
-      const report = validatePool(await buildCluePool(drizzle(sql)));
+      const pool = await buildCluePool(drizzle(sql));
+      const report = validatePool(pool);
       const { summary } = report;
       console.log(`Pool: ${summary.playable} playable of ${summary.species} species, ${summary.clues} clues (${summary.deductiveClues} deductive), ${summary.facts} facts.`);
       for (const warning of report.warnings) console.log(`  warn  ${warning}`);
       for (const error of report.errors) console.log(`  ERROR ${error}`);
       console.log(`${report.errors.length} errors, ${report.warnings.length} warnings.`);
-      if (report.errors.length) process.exitCode = 1;
+      if (reportChapters(pool) + report.errors.length) process.exitCode = 1;
       return;
     }
 
