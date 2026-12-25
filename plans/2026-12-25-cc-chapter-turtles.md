@@ -688,6 +688,15 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **Before the merge:** `origin/main` still `77ba1f2b`, so the rebase had nothing to do. Full Verification again on `75e1f623`: (Q) typecheck, lint 0, 402 pass, 1 todo; (C) 14 sets, 0 problems; (B) build 0, `live-run` 24 of 24; (E) 1827/1827, (K) `[]`, (L) and (R) same; (W) 444/444. CI run 51799755023: `check` and `e2e` pass.
+- **Merge commit:** `f67de2cdc51242202a5afc09a94d7fbf67ae0349` (PR #108).
+- **Deploy:** exit 0, every `check.sh` line `OK`. Last line: `deploy critter-connect: live at https://critterconnect.org`. `version.txt` is the merge commit.
+- **Smoke:** `/explore/?chapter=turtles`, `/review/?chapter=turtles` and `/api/clue-game/ranges/` 200; the old `/api/clue-game/range/` 404; `critterconnect.org/review/?chapter=turtles` 308 to the game with its query; privacy page has the new date and line. In a browser: board drawn, and `live-run` 24 of 24 OK: a run of five to the review, the quiz to "Done", no `species=` in any address. Shots of the run's last card and question 1 looked at.
+- **Logs**, in `/srv/critter-ai/agent-state/missions/cc-chapter-turtles/`: `deploy.log`, `live-run-live.log`, shots `live-run/play.critterconnect.org/`, E2E `release-e2e/`.
+- **Owner's item:** H48 in `handoff/critter-connect.md`. No production content build needed: no profile changed, and the four new citations ship in the app (all four are in the live pool).
+
+Result: done
+
 ## Decisions
 
 - 2026-12-25, Fable review stage: **Opus 5.6 did this review, not Fable 5.2.** `architecture-reviewer` failed at once on Fable's usage limit (resets 11:00 UTC). Same role run in a fresh Opus 5.6 subagent, as cc-animal-groups did on 2026-12-24, rather than skip or wait. Weaker check: the architect is Opus 5.6 too. The brief requires only Astra and Gemini, both still to come. Not repeated after the reset; the Summary must not call it a Fable review.
@@ -742,10 +751,13 @@ SHOULD-CONSIDER:
 - 2026-12-25 13:54 UTC: S13. An option's photo with a blank credit, licence or page, or with the image's own address as its page, is now a problem that names the animal, so the chapter doesn't open. F29 first, through `poolFromRows` (missing, empty and blank, each of the three): red on the old code (nothing reported), then green. (Q) typecheck, lint 0; 402 pass, 1 todo. (C) 0 errors, 14 sets, 0 problems. `docs/CONTENT_SOURCES.md` says so too. (CI) on `a763c719`: `check` 3 min 50 s and `e2e` 16 min 10 s, both pass (run 51793572331). Next unit: Gemini's code review.
 - 2026-12-25 14:00 UTC: Code review by Gemini, on `52221917` against `origin/main` `77ba1f2b` (just fetched, no newer commits): APPROVE, 0 MUST-FIX, 5 suggestions, each checked against the code (Decisions). Plan only, no code; no typecheck, lint or E2E run. Both outside reviews are in. Next unit: the final Verification.
 - 2026-12-25 14:28 UTC: Final Verification on `baa54d8c` (code of `a763c719`; only this plan since). (Q) typecheck, lint 0; 402 pass, 1 todo. (C) 0 errors, 11 animals, 14 sets, each in at least 4, 14 of 14 ask the lesson, 0 problems. (B) build 0, routes as listed, `live-run` 24 of 24 OK. (E) 1827/1827, 22.0 min; `requests` 35, `chapter` 115, `review` 130, 0 failed; (K) `[]`, (L) and (R) same. (W) 444/444. (CI) run 51796379261: `check` 3 min 51 s, `e2e` 17 min 1 s, both pass. Run's last card, *Read* and an answered question 1 looked at. Artifact `$S/final-e2e/`; `e2e-latest` removed. Next unit: the release.
+- 2026-12-25 14:59 UTC: Release. Full Verification again, all green; PR #108 merged as `f67de2cd`, deployed, live smoke all OK (`live-run` 24 of 24). H48 asks the owner to play it. Mission done.
 
 ## Summary
 
-The first chapter works, tested but not live yet: `/explore/?chapter=turtles` plays a run of five with the 11 turtles and tortoises, every round's card says what it added, and the run ends, won or lost, on `/review/?chapter=turtles`: three points, a chart, then three questions. "Done" stays on the device. PR #108.
+**Live since 2026-12-25**, merge `f67de2cd`, played through on the live site (see Release).
+
+The first chapter: `/explore/?chapter=turtles` plays a run of five with the 11 turtles and tortoises, every round's card says what it added, and the run ends, won or lost, on `/review/?chapter=turtles`: three points, a chart, then three questions. "Done" stays on the device. PR #108.
 
 **Tests, final commit:** typecheck, lint, 402 tests, build; E2E 1827 of 1827, website 444 of 444, CI green. Artifact: `/srv/critter-ai/agent-state/missions/cc-chapter-turtles/final-e2e/` (`report.json`, screenshots, `run.log`). Again: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
 
@@ -781,4 +793,4 @@ The first chapter works, tested but not live yet: `/explore/?chapter=turtles` pl
 
 **Known, not built:** after a content change that drops a saved run, the review can still offer "Back to your run", and a new run starts. After a reload, a resumed run's later rounds differ from what its seed deals without the reload; continent mode did this before too.
 
-**Open for the owner:** H47 in `handoff/critter-connect.md` (the database password in a session transcript). The item asking to play the chapter comes with the release.
+**Open for the owner:** H47 in `handoff/critter-connect.md` (the database password in a session transcript). H48: play the chapter on a phone and judge it.
