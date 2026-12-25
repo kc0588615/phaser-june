@@ -107,7 +107,7 @@ As cc-chapter-turtles: Astra and Gemini review the design and the finished code 
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -396,6 +396,27 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **`ChapterBoard` boundary leaves URL, menu, out-of-moves, and records coupling broken in `animalBoard`.**
+   - `src/components/animalBoard/useAnimalSession.ts:50-52,185`: `urlSeed()` treats `?seed=N` as non-saving `replay`. On `/explore/?chapter=turtles&seed=N`, `?seed=N` stays in the URL while playing a board, disabling both save read and write and breaking mid-board/round-end reload (violates Brief DoD: "reload keeps the step" and "`?seed=` links work").
+   - `src/components/animalBoard/useAnimalSession.ts:54-56`: once `chapterKey` leaves `useAnimalSession`, `/explore/?place=continent:africa&chapter=turtles` reads `requested = 'africa'` and passes a continent filter into `newAnimalRound`/`roundStillFits`, breaking non-African turtles. `ChapterBoard` must explicitly bypass both `urlSeed()` and `urlParam('place')`.
+   - `src/components/animalBoard/AnimalSheets.tsx:562`: `OutOfMovesSheet` hardcodes `"Wrong, or skip, and you lose a heart."` (omitted from Finding 3 and `Board`).
+   - `src/components/animalBoard/AnimalGame.tsx:552,648-651`: stripping chapter knowledge from `AnimalGame` without passing `title`, `shortName`, `replayPath`, and chapter-mode `stats` on `ChapterBoard` breaks `GameMenu` (shows `Trail`/`Score` and emits `/explore/?seed=N` continent replay instead of `/explore/?chapter=turtles&seed=N`) and leaves chapter UI strings outside `turtles.copy.json`.
+   - `src/components/animalBoard/AnimalGame.tsx:406` & `src/components/clueGame/useJournal.ts:43-45`: `record()` writes single-round chapter `score`/`bestStreak` into continent `RECORDS_STORAGE_KEY`, polluting continent personal bests even though chapters have no trail/score/streak.
+2. **`/explore/` auto-redirect and step-gated board loading violate M29 and make the planned `requests.mjs` check impossible.**
+   - Plan `Flow and state` ("`/explore/`, when the run is at a review or past the rounds, replaces itself with `/review/`") triggers a Next.js navigation request for `/review/`'s bundle only when `at` is a review or finished step, leaking chapter progress directly to our server vs `at = 0` (unlike `prefetch={false}` in `src/components/chapter/ReviewScreen.tsx:76` and `src/components/animalBoard/AnimalSheets.tsx:771`).
+   - On `/explore/?chapter=turtles`, `at = 0` (primer) loads only the 10 chapter 330 px photos, whereas `at = 1, 4, 7` (boards 1–3) mount `AnimalGame`/`PhaserGame` and fetch `/assets/evidence/*.svg` (`src/game/ClueBoardScene.ts:68`) plus round-specific 120 px Wikimedia thumbnails (`src/components/animalBoard/AnimalCard.tsx:16`, `src/components/animalBoard/useAnimalSession.ts:207`). This contradicts `Leaks` ("both pages ask for all the chapter's photos at one size (330 px), in chapter order, on load, whatever the step") and breaks the planned `requests.mjs` assertion ("same request list and order for ... each step").
+   - Fix: do not auto-`router.replace('/review/')` from `/explore/` on load (render an in-page link/notice until tapped, or keep steps that share an invariant on `/review/`), and state the exact per-page request-invariance contract `requests.mjs` enforces (all `/review/` steps and badge/journal states identical; `/explore/` invariant across journal/badge state and won vs lost).
+
+SHOULD-CONSIDER:
+1. Key `ExploreScreen`/`ReviewScreen` on `router.asPath` (or read `router.query` with `chapter !== undefined`, not truthiness, so `?chapter=` still shows the notice): freezing `urlParam()` in `useState` (`src/components/animalBoard/useAnimalSession.ts:54`, `src/components/chapter/ReviewScreen.tsx:32`) leaves stale mode/seed mounted across Next.js Pages Router query changes on the same path.
+2. Expose the three round reviews (the 11 turtles' cards and look-alikes) from `BadgeHome` so players visiting `/review/?chapter=turtles` after finishing or in a fresh tab can study before retaking the match (Brief Scope In: "`/review/?chapter=turtles`: the reviews, the match and the best badge").
+3. Have `checkChapter` validate authored `questions` against `PREFIX_CATEGORY`, `COLUMN_LABEL`, and `!neverAsked(tag)` (`src/clueGame/questionMatch.ts:105,146` throw at render time in `EvidenceGrid`), plus `yes` ⊆ `round.animals`, symmetric `photo === null` parity with `pool.species`, and every board animal having a `lookAlikes` target on its board or twin.
+4. State which error lines stay outside `turtles.copy.json`: `src/components/chapter/ChapterNotice.tsx:14` has `chapter === null` for unknown keys (no `chapter.copy` available), and `POOL_LOAD_ERROR` (`src/clueGame/pool.ts:50`) is shared with continent mode.
+5. Specify Primer 1 and Review 1 layout for the Floreana–Pinta twins: Primer 1 displays 6 turtles (5 on-board + Pinta off-board) before a 5-animal board, and Review 1's "mystery beside its closest look-alike" duplicates the twins block when Floreana is the mystery unless deduplicated.
+
 ## Revision notes
 
 ## Steps
@@ -418,5 +439,6 @@ SHOULD-CONSIDER:
 - 2026-12-25 20:20 UTC, Architecture: design written; three fair boards proved (round 3 with one swap), signatures checked pair by pair. Lead re-read the probe log and found 18 of the key quotes in the saved pages (the other quotes not re-checked); no code changed, so no checks run. Next: Fable review.
 - 2026-12-25 20:34 UTC, Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision (round 3 deck shows an answer ADW disputes; met turtles count as found on the home page; a finished run has no "Play again"). Boards 1 and 2 and the round 3 swap held up. Lead confirmed the home-page lines count every journal entry; no code changed, so no checks run. Next: Astra review.
 - 2026-12-25 20:36 UTC, Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX for the Revision. Three repeat Fable's (map proof, met counted as found, no restart). New: run kept in memory when `sessionStorage` fails; two tabs can lose a gold; the board needs its own slot (Fable's SHOULD 3). Lead confirmed the slot (`GlobeScreen.tsx:27` clears it) and the country filter (`content.ts:79`) in code; the two-tab race not tested. Astra couldn't reach GitHub, but this session's fetch did: `origin/main` has nothing new. No code changed, so no checks run. Next: Gemini review.
+- 2026-12-25 20:43 UTC, Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision, both new: `ChapterBoard` must also cover `?seed=` saving, `?place=`, the menu, the out-of-moves line and the continent records; and `/explore/`'s own redirect to `/review/` plus board-only loads show the server which step a player is at, so the leak rule and its E2E need an exact per-page contract. Lead read the main cited lines in code (seed/save, hearts line, menu stats and replay link, records write, gem SVGs, 120 px pins) and they are as described; the SHOULD-CONSIDER lines not checked. No code changed, so no checks run. Next: Revision, with all three reviews (11 MUST-FIX, some repeated).
 
 ## Summary
