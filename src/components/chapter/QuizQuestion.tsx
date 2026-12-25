@@ -1,10 +1,10 @@
 // One question of a chapter's quiz: one tap answers, for good. Then every name shows, the right answer and the player's
 // are marked, and the explanation follows with its sources. A question with reasons asks "How can you tell?" in between.
-// Drawn from props; its photos are asked for by ReviewScreen, all at once, so showing one asks for nothing.
+// Drawn from props; its photos are asked for by OldReviewScreen, all at once, so showing one asks for nothing.
 import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { questionOrder, questionSources } from '@/clueGame/chapterRules';
-import type { Chapter } from '@/clueGame/chapters';
+import { questionOrder, questionSources } from '@/clueGame/oldChapterRules';
+import type { Chapter } from '@/clueGame/oldChapters';
 import type { CluePool, PoolSpecies } from '@/clueGame/pool';
 import { photoAt } from '@/clueGame/speciesInfo';
 import { SourceList } from '@/components/clueGame/SourceList';

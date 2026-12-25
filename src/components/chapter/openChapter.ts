@@ -1,7 +1,7 @@
 // Opens a chapter on either of its pages, /explore/ and /review/: one check, so a chapter that can't be played can't be
 // reviewed either.
-import { checkChapter } from '@/clueGame/chapterRules';
-import type { Chapter } from '@/clueGame/chapters';
+import { checkChapter } from '@/clueGame/oldChapterRules';
+import type { Chapter } from '@/clueGame/oldChapters';
 import type { CluePool } from '@/clueGame/pool';
 import type { Book } from '@/clueGame/questionMatch';
 

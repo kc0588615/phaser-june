@@ -1,8 +1,8 @@
 // The whole screen when a chapter can't open: the address names no chapter (`chapter` null), or the chapter no longer
-// matches its records (chapterRules.ts checkChapter), so nothing unproved is shown.
+// matches its records (oldChapterRules.ts checkChapter), so nothing unproved is shown.
 import Head from 'next/head';
 import Link from 'next/link';
-import type { Chapter } from '@/clueGame/chapters';
+import type { Chapter } from '@/clueGame/oldChapters';
 import Wordmark from '@/components/Wordmark';
 
 export function ChapterNotice({ chapter }: { chapter: Chapter | null }) {

@@ -1,6 +1,6 @@
 // The chapters: sets of related animals with one lesson, each with its review page and quiz. Types and data only.
 // A line states what its words need (`claims`) and names the pages that say the rest (`pages`); checkChapter
-// (chapterRules.ts) proves the claims from the records. What it can't check: docs/CONTENT_SOURCES.md#writing-a-chapter.
+// (oldChapterRules.ts) proves the claims from the records. What it can't check: docs/CONTENT_SOURCES.md#writing-a-chapter.
 // Animals are scientific names, tags are the records' own, and pages are urls listed in the chapter's `sources`.
 
 /** What cited records must prove: every animal in `of` holds the `yes` tags and provably lacks the `no` tags. */

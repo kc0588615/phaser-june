@@ -587,7 +587,7 @@ function endKicker({ round, end }: AnimalSession): string {
 
 /** What a chapter adds to the round-end card. */
 export interface ChapterEnd {
-  /** What the round did for the chapter: found or not, and how many of its animals are (chapterRules.ts roundLine). */
+  /** What the round did for the chapter: found or not, and how many of its animals are (oldChapterRules.ts roundLine). */
   line: string;
   /** Where the run's end leads, and what to do as the player goes there. */
   reviewHref: string; onReview: () => void;

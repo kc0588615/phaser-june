@@ -58,9 +58,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const dealOf = round => JSON.stringify([round.suspects, round.mysteryId, round.orders, round.grid]);
 
 /** `loadTimes(tab, label, url)` times page load to board; `bundleSrc(options)` bundles `src/` code to a `data:` address. */
-export async function checkChapters({ browser, base, seed, setUpPage, watch, importSrc, bundleSrc, loadTimes, check, report, screenshot }) {
+export async function checkChapters({ browser, base, seed, setUpPage, watch, importSrc, bundleSrc, loadTimes, check: checkAs, report, screenshot }) {
   const t0 = Date.now();
-  report.chapter = { rounds: [] };
+  /** Every name starts with "old ", so none reads as the new chapter's. */
+  const check = (name, ok, detail) => checkAs(`old ${name}`, ok, detail);
+  report.oldChapter = { rounds: [] };
   /** By session: what a CDP event of that tab does. */
   const handlers = new Map();
   browser.on(({ sessionId, method, params }) => handlers.get(sessionId)?.(method, params));
@@ -152,10 +154,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   };
 
   /** Seconds from the start to the end of each part, for the report. */
-  const lap = part => { (report.chapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
+  const lap = part => { (report.oldChapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
 
   try {
-    const chapter = (await importSrc('clueGame/chapters.ts')).chapterByKey(CHAPTER);
+    const chapter = (await importSrc('clueGame/oldChapters.ts')).chapterByKey(CHAPTER);
     const { photoAt } = await importSrc('clueGame/speciesInfo.ts');
     const [{ species }, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async route => (await fetch(`${base}${route}`)).json()));
     const members = new Map(species.filter(animal => chapter.animals.includes(animal.scientificName)).map(animal => [animal.id, animal.commonName]));
@@ -184,7 +186,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         await waitFor(card => Boolean(document.querySelector(card)), `round ${n}'s card`, 20_000, CARD);
         const end = await evaluate(() => ({ outcome: window.__cc.clue().end?.outcome, trail: window.__cc.clue().trail }));
         check(`chapter: round ${n}: the right name finds it`, end.outcome === 'found', JSON.stringify(end));
-        report.chapter.rounds.push({ round: n, mystery: members.get(round.mysteryId) ?? round.mysteryId, suspects: round.suspects.map(id => members.get(id) ?? id), tags });
+        report.oldChapter.rounds.push({ round: n, mystery: members.get(round.mysteryId) ?? round.mysteryId, suspects: round.suspects.map(id => members.get(id) ?? id), tags });
       }
       check('chapter: the run is over after five rounds', await evaluate(() => window.__cc.clue().trail.over === true));
 
@@ -886,11 +888,11 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const { page, evaluate } = tab;
       const url = `${base}/explore/?chapter=${CHAPTER}&seed=${seed}`;
       await roundAt(tab, url.slice(base.length)); // the first load fills the browser's cache
-      report.chapter.load = await loadTimes(tab, 'Chapter', url);
+      report.oldChapter.load = await loadTimes(tab, 'Chapter', url);
 
       const address = await bundleSrc({ stdin: { resolveDir: process.cwd(), contents: `
-        export { chapterByKey } from '@/clueGame/chapters';
-        export { checkChapter } from '@/clueGame/chapterRules';
+        export { chapterByKey } from '@/clueGame/oldChapters';
+        export { checkChapter } from '@/clueGame/oldChapterRules';
         export { makeBook } from '@/clueGame/questionMatch';
         export { animalsFromPool } from '@/clueGame/questionMatchContent';` } });
       const checkOnce = async rate => {
@@ -908,15 +910,15 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
           await page('Emulation.setCPUThrottlingRate', { rate: 1 });
         }
       };
-      report.chapter.checkChapter = {};
+      report.oldChapter.checkChapter = {};
       for (const rate of [1, 4]) {
         const runs = [];
         for (let i = 0; i < 3; i++) runs.push(await checkOnce(rate));
         const median = runs.map(run => run.ms).sort((a, b) => a - b)[1];
-        report.chapter.checkChapter[`x${rate}`] = { runs, median };
+        report.oldChapter.checkChapter[`x${rate}`] = { runs, median };
         console.log(`checkChapter: median ${median} ms (runs ${runs.map(run => run.ms).join(', ')}; cpu x${rate})`);
       }
-      const all = Object.values(report.chapter.checkChapter).flatMap(({ runs }) => runs);
+      const all = Object.values(report.oldChapter.checkChapter).flatMap(({ runs }) => runs);
       check('chapter: the timed check is the real one: no problems, and sets', all.every(run => run.problems === 0 && run.sets > 0), JSON.stringify(all));
     });
     check('chapter: the checks ran to the end', true);
@@ -924,7 +926,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     check('chapter: the checks ran to the end', false, error.message);
   } finally {
     handlers.clear();
-    report.chapter.seconds = Math.round((Date.now() - t0) / 1000);
-    console.log(`chapter block: ${report.chapter.seconds} s`);
+    report.oldChapter.seconds = Math.round((Date.now() - t0) / 1000);
+    console.log(`old chapter block: ${report.oldChapter.seconds} s`);
   }
 }

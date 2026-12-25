@@ -1,7 +1,7 @@
 // What a chapter (chapters.ts) needs to be true, and the sets it deals. `proofOf` is the one answer to "is this true of
 // that animal, and who says so": the check, the chart and the Sources lists all read it. Pure.
 import { ANIMAL_RULES, dealClues, pickSuspectSet } from '@/clueGame/animalBoard';
-import type { Chapter, Claim, Decider, Line, QuizQuestion } from '@/clueGame/chapters';
+import type { Chapter, Claim, Decider, Line, QuizQuestion } from '@/clueGame/oldChapters';
 import { tagOutcome } from '@/clueGame/deduction';
 import type { Journal } from '@/clueGame/journal';
 import type { CluePool } from '@/clueGame/pool';

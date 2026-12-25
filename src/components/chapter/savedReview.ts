@@ -1,7 +1,7 @@
 // The review's place, kept for this tab (sessionStorage), so a reload shows the same step, orders and answers. Options are
 // saved by scientific name and reasons by tag, never by their place on screen. Storage can be unavailable.
-import type { Chapter, QuizQuestion } from '@/clueGame/chapters';
-import { optionsOf } from '@/clueGame/chapterRules';
+import type { Chapter, QuizQuestion } from '@/clueGame/oldChapters';
+import { optionsOf } from '@/clueGame/oldChapterRules';
 
 const KEY = 'cc:review';
 

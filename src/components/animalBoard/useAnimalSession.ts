@@ -8,7 +8,7 @@ import {
   ANIMAL_RULES, BOARD_GEMS, PEBBLE_GEM, WITNESS_GEM, doubleOf, headingOf, newAnimalRound, newTrail, pickSuspectSet, roundStillFits, shownMismatch, shownMismatches, tileCells, travelOf,
   type AnimalRound,
 } from '@/clueGame/animalBoard';
-import { chapterByKey } from '@/clueGame/chapters';
+import { chapterByKey } from '@/clueGame/oldChapters';
 import { animalDebugSummary, animalSessionReducer, liveHighlights } from '@/clueGame/animalSession';
 import { clueFace } from '@/clueGame/clueFaces';
 import { MIN_PLACE_ANIMALS } from '@/clueGame/places';

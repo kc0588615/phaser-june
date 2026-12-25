@@ -1,4 +1,4 @@
-// Chapters (src/clueGame/chapters.ts, chapterRules.ts): a review page or quiz that says something the records don't
+// Chapters (src/clueGame/oldChapters.ts, oldChapterRules.ts): a review page or quiz that says something the records don't
 // prove, and sets that miss the lesson, look fine in a playtest. Written before the code, the ways it can fail
 // (plans/2026-12-25-cc-chapter-turtles.md, Failure modes). checkChapter must report:
 //  F1  a premise false of one option.
@@ -37,8 +37,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMAL_RULES, dealClues } from '@/clueGame/animalBoard';
-import { CHAPTERS, chapterByKey, type Chapter, type Line, type QuizQuestion } from '@/clueGame/chapters';
-import { chapterSets, chartCell, checkChapter, foundIn, lineSources, proofOf, questionOrder, questionSources, roundLine } from '@/clueGame/chapterRules';
+import { CHAPTERS, chapterByKey, type Chapter, type Line, type QuizQuestion } from '@/clueGame/oldChapters';
+import { chapterSets, chartCell, checkChapter, foundIn, lineSources, proofOf, questionOrder, questionSources, roundLine } from '@/clueGame/oldChapterRules';
 import { recordSolve, type Journal } from '@/clueGame/journal';
 import { poolFromRows, type CluePool, type ContentRows } from '@/clueGame/pool';
 import { contentRowsFromProfiles } from '@/clueGame/profiles';

@@ -99,7 +99,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
   });
 
   try {
-    const [{ photoAt }, { JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, recordSolve, updateRecords }, { chapterByKey }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/journal.ts', 'clueGame/chapters.ts'].map(importSrc));
+    const [{ photoAt }, { JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, recordSolve, updateRecords }, { chapterByKey }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/journal.ts', 'clueGame/oldChapters.ts'].map(importSrc));
     const [{ species }, { places }] = await Promise.all(['/api/clue-game/pool/', '/api/places/'].map(async route => (await fetch(`${base}${route}`)).json()));
     const portraitOf = animal => new URL(photoAt(animal.photo.url, PORTRAIT_PX)).href;
     const photos = species.filter(animal => animal.photo).map(portraitOf);

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { Globe2 } from 'lucide-react';
-import { chartCell, foundIn, quizAnimals, readSources } from '@/clueGame/chapterRules';
-import { chapterByKey, type Chapter } from '@/clueGame/chapters';
+import { chartCell, foundIn, quizAnimals, readSources } from '@/clueGame/oldChapterRules';
+import { chapterByKey, type Chapter } from '@/clueGame/oldChapters';
 import { POOL_LOAD_ERROR, POOL_URL, type CluePool } from '@/clueGame/pool';
 import { makeBook } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
@@ -28,7 +28,7 @@ function loadQuizPhotos(chapter: Chapter, pool: CluePool): void {
   loadPictures(quizAnimals(chapter).map(animal => quizPhotoUrl(pool.species.find(species => species.scientificName === animal)!.photo!)));
 }
 
-export function ReviewScreen() {
+export function OldReviewScreen() {
   const [chapter] = useState(() => chapterByKey(urlParam('chapter')));
   return chapter ? <ChapterReview chapter={chapter} /> : <ChapterNotice chapter={null} />;
 }
