@@ -377,6 +377,6 @@ interface Chapter { key; animals: Record<string, ChapterAnimal>; rounds: Round[]
 ## Log
 
 - 2026-12-25 19:58 UTC, Baseline: typecheck, lint, 402 tests, build, content check pass; E2E 1827/1827 (22.2 min). The three boards all deal today. Next: Architecture.
-- 2026-12-25 20:20 UTC, Architecture: design written; three fair boards proved (round 3 with one swap), signatures checked pair by pair. Lead re-read the probe log and found 15 of the key quotes in the saved pages; no code changed, so no checks run. Next: Fable review.
+- 2026-12-25 20:20 UTC, Architecture: design written; three fair boards proved (round 3 with one swap), signatures checked pair by pair. Lead re-read the probe log and found 18 of the key quotes in the saved pages (the other quotes not re-checked); no code changed, so no checks run. Next: Fable review.
 
 ## Summary
