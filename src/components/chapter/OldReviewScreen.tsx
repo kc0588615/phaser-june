@@ -143,7 +143,7 @@ function End({ chapter, picks, onReadAgain }: { chapter: Chapter; picks: Review[
 function RunLink({ chapter, className }: { chapter: Chapter; className: string }) {
   const [openRun] = useState(() => hasOpenRun(chapter.key));
   return (
-    <Link href={explorePath({ chapter: chapter.key })} prefetch={false} onClick={openRun ? undefined : clearSavedGame} className={`btn min-h-xxl text-m ${className}`} data-run>
+    <Link href={explorePath({ chapter: chapter.key })} prefetch={false} onClick={openRun ? undefined : () => clearSavedGame()} className={`btn min-h-xxl text-m ${className}`} data-run>
       {openRun ? 'Back to your run' : 'Play a new run'}
     </Link>
   );

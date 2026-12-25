@@ -1,10 +1,13 @@
-// The game in progress, kept for this tab (sessionStorage) so a reload, a Back that misses the page cache or a
-// discarded tab picks up where the player left off. One slot; the globe clears it. Storage can be unavailable.
+// The game in progress, kept for this tab (tabStorage.ts) so a reload, a Back that misses the page cache or a
+// discarded tab picks up where the player left off. One slot for the continent game, which the globe clears; a
+// chapter's board has a key of its own, so neither game ends the other's.
 import type { AnimalSession } from '@/clueGame/animalSession';
 import type { ContinentKey } from '@/clueGame/regions';
 import type { Grid, Toys } from '@/game/BoardModel';
+import { clearTab, readTab, writeTab } from '@/lib/tabStorage';
 
-const KEY = 'cc:explore:game';
+/** The continent game's slot, unless a caller names another. */
+const EXPLORE_KEY = 'cc:explore:game';
 
 /** The board after the last settled move of round `roundNo`; `pins`: where the animals stand now (plan 047: they walk). */
 export interface SavedBoard { roundNo: number; grid: Grid; toys: Toys; pins: Array<[cell: [x: number, y: number], id: number]> }
@@ -23,9 +26,9 @@ export interface SavedGame {
   rowOrder?: SavedRowOrder | null;
 }
 
-export function readSavedGame(): SavedGame | null {
+export function readSavedGame(key = EXPLORE_KEY): SavedGame | null {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null');
+    const saved = JSON.parse(readTab(key) ?? 'null');
     return saved?.v === 1 ? saved : null;
   } catch {
     return null;
@@ -60,10 +63,10 @@ export function fitsShape(saved: unknown, fresh: SavedGame['session']): boolean 
     && holdsKeys(session?.round?.rules, fresh.round.rules) && holdsKeys(session?.trail, fresh.trail);
 }
 
-export function writeSavedGame(game: SavedGame): void {
-  try { window.sessionStorage.setItem(KEY, JSON.stringify(game)); } catch { /* not resumable this time */ }
+export function writeSavedGame(game: SavedGame, key = EXPLORE_KEY): void {
+  writeTab(key, game);
 }
 
-export function clearSavedGame(): void {
-  try { window.sessionStorage.removeItem(KEY); } catch { /* nothing saved */ }
+export function clearSavedGame(key = EXPLORE_KEY): void {
+  clearTab(key);
 }
