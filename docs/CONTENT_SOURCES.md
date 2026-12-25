@@ -183,7 +183,7 @@ A chapter is a set of related animals with one lesson, a review page and a quiz.
 - A missing tag never means no. A no needs a record that rules the tag out, or a page about the whole group (`groupNoes`).
 - What no tag says needs a page: list it on the line, and in `sources` with the words relied on (`says`, verbatim).
 
-`checkChapter` (`src/clueGame/chapterRules.ts`) proves the claims, the quiz's right and wrong options, the chart and the photos' pages, and deals the sets. It runs in `npm test` on the committed profiles and in `npm run content -- check` on the live rows. A chapter with a problem doesn't open.
+`checkChapter` (`src/clueGame/chapterRules.ts`) proves the claims, the quiz's right and wrong options, the chart, and the quiz photos' page, credit and licence, and deals the sets. It runs in `npm test` on the committed profiles and in `npm run content -- check` on the live rows. A chapter with a problem doesn't open.
 
 **What it can't check, so read and look:**
 

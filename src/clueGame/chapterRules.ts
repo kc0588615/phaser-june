@@ -95,7 +95,13 @@ function chapterProblems(chapter: Chapter, pool: CluePool): string[] {
       ...options.flatMap(option => {
         const photo = photoOf.get(option);
         if (!photo) return [`${where}: ${option} has no photo`];
-        return photosOnly && photosOnly[option]?.page !== photo.page ? [`${where}: ${option}'s photo isn't the one described`] : [];
+        // The licence asks for all three. poolFromRows puts the file's own address where a row has no page.
+        const page = photo.page === photo.url ? '' : photo.page;
+        const missing = Object.entries({ credit: photo.credit, license: photo.license, page }).filter(([, value]) => !value.trim());
+        return [
+          ...missing.map(([part]) => `${where}: ${option}'s photo has no ${part}`),
+          ...(photosOnly && photosOnly[option]?.page !== photo.page ? [`${where}: ${option}'s photo isn't the one described`] : []),
+        ];
       }),
       ...questionLines(question).flatMap(({ what, ...line }) => lineProblems(`${where} ${what}`, line)),
     ];

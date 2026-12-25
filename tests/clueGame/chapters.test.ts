@@ -33,6 +33,7 @@
 //  F26 a reload shows an attempt's options or reasons in another order, loses one, or the right one has a fixed place.
 //  F27 a question's Sources leave out a page behind its premise, answer or reasons, or list one without a citation.
 //  F28 "lives only on land" said of an animal whose records add the sea.
+//  F29 a quiz photo with no credit, licence or page, which its licence asks for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMAL_RULES, dealClues } from '@/clueGame/animalBoard';
@@ -40,10 +41,12 @@ import { CHAPTERS, chapterByKey, type Chapter, type Line, type QuizQuestion } fr
 import { chapterSets, chartCell, checkChapter, foundIn, lineSources, proofOf, questionOrder, questionSources, roundLine } from '@/clueGame/chapterRules';
 import { recordSolve, type Journal } from '@/clueGame/journal';
 import { poolFromRows, type CluePool, type ContentRows } from '@/clueGame/pool';
+import { contentRowsFromProfiles } from '@/clueGame/profiles';
 import { makeBook } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
 import { fitReview, type Review } from '@/components/chapter/savedReview';
-import { citedPages, contentPool, sources } from './contentPool';
+import { citationData } from '@/lib/contentCitations';
+import { citedPages, contentPool, profiles, sources } from './contentPool';
 
 const turtles = CHAPTERS.find(chapter => chapter.key === 'turtles')!;
 const bookOf = (pool: CluePool) => makeBook(animalsFromPool(pool));
@@ -324,4 +327,17 @@ test('F28: "only on land" rules out the sea too', () => {
   const atSea = { ...contentPool, clues: contentPool.clues.map(row =>
     (row.speciesId === id && row.compareTags.includes('system:terrestrial') ? { ...row, compareTags: [...row.compareTags, 'system:marine'] } : row)) };
   reported(problemsOf(turtles, atSea), /question 3 why: Malacochersus tornieri system:marine should be no/);
+});
+
+test('F29: a quiz photo has its credit, licence and page', () => {
+  // Through the rows, because poolFromRows fills what a row lacks.
+  const without = (part: 'photo_credit' | 'photo_license' | 'photo_page', value: string | null) => {
+    const rows = contentRowsFromProfiles(profiles);
+    return poolFromRows({ ...rows, species: rows.species.map(row => (row.scientific_name === HILL ? { ...row, [part]: value } : row)) }, citationData);
+  };
+  for (const value of [null, '', ' ']) {
+    reported(problemsOf(turtles, without('photo_credit', value)), /question 2: Heosemys spinosa's photo has no credit/);
+    reported(problemsOf(turtles, without('photo_license', value)), /question 2: Heosemys spinosa's photo has no license/);
+    reported(problemsOf(turtles, without('photo_page', value)), /question 2: Heosemys spinosa's photo has no page/);
+  }
 });
