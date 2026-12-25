@@ -1,7 +1,7 @@
 // A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
 // go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
-// It reloads at every kind of step. Then its screens in both widths and themes with the credits open, and leaving in the
-// middle. The words are read from the chapter's copy file by id, so new words break nothing. Each part has a browser
+// It reloads at every kind of step. Then its screens in both widths and themes with the credits open, leaving in the middle,
+// the chapter's home on /review/, and what both pages say when the chapter can't open. The words are read from the chapter's copy file by id, so new words break nothing. Each part has a browser
 // context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
@@ -12,6 +12,8 @@ const BOARD_KEY = 'cc:chapter:board';
 const MATCH_KEY = 'cc:chapter:match';
 const EXPLORE_KEY = 'cc:explore:game';
 const MET_KEY = 'critter-connect:met:v1';
+const badgeKey = level => `critter-connect:badge:v1:${CHAPTER}:${level}`;
+const POOL_PATH = '/api/clue-game/pool/';
 const EXPLORE_PATH = `/explore/?chapter=${CHAPTER}`;
 const REVIEW_PATH = `/review/?chapter=${CHAPTER}`;
 const CARD = 'section[aria-labelledby="end-title"]';
@@ -28,18 +30,25 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   report.chapter = { rounds: [] };
   const lap = part => { (report.chapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
 
-  /** Runs `run(tab, newTab)` on a new tab in a context of its own; `newTab()` opens another there. Their console errors count. */
-  const inContext = async run => {
+  /** By session: what a CDP event of that tab does. */
+  const handlers = new Map();
+  browser.on(({ sessionId, method, params }) => handlers.get(sessionId)?.(method, params));
+
+  /** Runs `run(tab, newTab)` on a new tab in a context of its own; `newTab()` opens another there. `watched`: their console errors count. */
+  const inContext = async (run, { watched = true } = {}) => {
     const { browserContextId } = await browser.send('Target.createBrowserContext');
+    const opened = [];
     const newTab = async () => {
       const tab = await openPage(browser, browserContextId);
-      watch(tab.sessionId);
+      opened.push(tab.sessionId);
+      if (watched) watch(tab.sessionId);
       await setUpPage(tab.page);
       return tab;
     };
     try {
       return await run(await newTab(), newTab);
     } finally {
+      for (const sessionId of opened) handlers.delete(sessionId);
       await browser.send('Target.disposeBrowserContext', { browserContextId });
     }
   };
@@ -99,6 +108,26 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       };
     });
   };
+  /** The chapter's home once it shows: its badge, its button and each review as it stands. */
+  const homeOn = async ({ evaluate, waitFor }) => {
+    await waitFor(() => Boolean(document.querySelector('main [data-screen="home"]')), 'the home', 30_000);
+    return evaluate(() => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const heading = document.querySelector('main h1');
+      const button = document.querySelector('[data-next]').getBoundingClientRect();
+      const badge = document.querySelector('[data-badge]');
+      return {
+        title: document.title, heading: words(heading), focused: document.activeElement === heading, intro: words(heading.nextElementSibling),
+        badge: { level: badge.dataset.badge, text: words(badge) }, next: words(document.querySelector('[data-next]')), inReach: button.top >= 0 && button.bottom <= innerHeight,
+        reviews: [...document.querySelectorAll('[data-study]')].map(study => ({ open: study.open, name: words(study.querySelector('summary')), cards: study.querySelectorAll('[data-card]').length })),
+      };
+    });
+  };
+  /** What a chapter that can't open says, with its way out. */
+  const alertOn = ({ waitFor }) => waitFor(() => {
+    const alert = document.querySelector('main [role="alert"]');
+    return alert && { text: alert.textContent.trim(), link: document.querySelector('main a')?.getAttribute('href') ?? null, opened: Boolean(document.querySelector('canvas, [data-screen]')) };
+  }, 'an alert', 20_000).catch(() => null);
   /** The round on screen once its board is ready, at four times the speed. */
   const boardOn = async ({ evaluate, waitFor }) => {
     await waitFor(() => window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'the board', 60_000);
@@ -174,9 +203,9 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   const checkNoTrail = async (tab, where) => { const word = await trailWord(tab); check(`chapter: ${where}: no hearts, trail, score or points`, word === null, word ?? ''); };
 
   try {
-    const [{ chapterByKey }, { copyId, textOf }, { mysteriesOf }, { metIn }, { JOURNAL_STORAGE_KEY, RECORDS_STORAGE_KEY }] = await Promise.all(
-      ['clueGame/chapters.ts', 'clueGame/chapterCopy.ts', 'clueGame/chapterRun.ts', 'clueGame/chapterRules.ts', 'clueGame/journal.ts'].map(importSrc));
-    const [{ species, citations }, { places }] = await Promise.all(['/api/clue-game/pool/', '/api/places/'].map(async path => (await fetch(`${base}${path}`)).json()));
+    const [{ chapterByKey }, { copyId, textOf }, { mysteriesOf }, { metIn }, { JOURNAL_STORAGE_KEY, RECORDS_STORAGE_KEY }, { POOL_LOAD_ERROR }] = await Promise.all(
+      ['clueGame/chapters.ts', 'clueGame/chapterCopy.ts', 'clueGame/chapterRun.ts', 'clueGame/chapterRules.ts', 'clueGame/journal.ts', 'clueGame/pool.ts'].map(importSrc));
+    const [{ species, citations, clues }, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async path => (await fetch(`${base}${path}`)).json()));
     const continents = places.filter(place => place.kind === 'continent');
     const chapter = chapterByKey(CHAPTER);
     const say = (id, fill) => textOf(chapter, id, fill);
@@ -191,7 +220,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     const checkScreen = (label, seen, title, note) => {
       check(`${label}: its own title, focus on its heading, from the top, and no board`, seen.title.startsWith(title) && seen.focused && seen.scrolled === 0 && !seen.board && seen.heading.startsWith(note), JSON.stringify({ title: seen.title, heading: seen.heading, focused: seen.focused, scrolled: seen.scrolled, board: seen.board }));
       check(`${label}: the button is on screen without scrolling`, seen.inReach);
-      const wrong = seen.cards.filter(({ animal, text, signature, alt, loaded, noPhoto }) => !text.includes(nameOf(animal)) || signature !== say(copyId.signature(animal))
+      checkCards(label, seen.cards);
+    };
+    const checkCards = (label, cards) => {
+      const wrong = cards.filter(({ animal, text, signature, alt, loaded, noPhoto }) => !text.includes(nameOf(animal)) || signature !== say(copyId.signature(animal))
         || (chapter.animals[animal].photo ? !loaded || alt !== say(copyId.photo(animal)) : noPhoto !== say('photo.none')));
       check(`${label}: every card has its name, its one difference and its photo, or says there is none`, wrong.length === 0, JSON.stringify(wrong));
     };
@@ -210,19 +242,62 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     };
     const checkReview = (round, seen, mystery) => {
       const label = `chapter: review ${round + 1}${mystery === twin ? ` of the ${nameOf(twin)}` : ''}`;
-      const { lookAlikes, note } = chapter.rounds[round];
-      const { like } = lookAlikes[mystery];
+      const { like } = chapter.rounds[round].lookAlikes[mystery];
       checkScreen(label, seen, say('title.review', { n: round + 1 }), say('round.progress', { n: round + 1, total }));
       check(`${label}: names the mystery`, seen.heading.endsWith(say('review.mystery', { name: nameOf(mystery) })), seen.heading);
       check(`${label}: each of the round's animals once`, same(sorted(seen.cards.map(card => card.animal)), sorted(metIn(chapter.rounds[round]))), JSON.stringify(seen.cards.map(card => card.animal)));
       const top = seen.cards.filter(card => card.onTop);
       check(`${label}: the mystery on top, beside the one it is easiest to confuse with`, same(top.map(card => card.animal), [mystery, like]) && top[0].top === top[1].top && top[1].label === say('review.lookAlike'), JSON.stringify(top.map(({ animal, top: at, label: mark }) => [animal, at, mark])));
-      const wrong = seen.cards.filter(({ animal, lookAlike }) => lookAlike !== (lookAlikes[animal] ? say(copyId.lookAlike(round, animal), { name: nameOf(lookAlikes[animal].like) }) : null));
-      check(`${label}: each card says what it is easy to confuse with`, wrong.length === 0, JSON.stringify(wrong));
-      check(`${label}: ${note ? 'explains the surprising answer' : 'has no note'}`, seen.note === (note ? say(copyId.note(round)) : null), String(seen.note));
+      checkLookAlikes(label, round, seen);
       if (round === 0) checkTwins(label, seen);
     };
 
+    const checkLookAlikes = (label, round, { cards, note: told }) => {
+      const { lookAlikes, note } = chapter.rounds[round];
+      const wrong = cards.filter(({ animal, lookAlike }) => lookAlike !== (lookAlikes[animal] ? say(copyId.lookAlike(round, animal), { name: nameOf(lookAlikes[animal].like) }) : null));
+      check(`${label}: each card says what it is easy to confuse with`, wrong.length === 0, JSON.stringify(wrong));
+      check(`${label}: ${note ? 'explains the surprising answer' : 'has no note'}`, told === (note ? say(copyId.note(round)) : null), String(told));
+    };
+    /** Every page a review's look-alikes and note rest on. */
+    const reviewPages = ({ lookAlikes, note }) => [
+      ...(note?.pages ?? []),
+      ...Object.entries(lookAlikes).flatMap(([name, { like, shared }]) => shared.flatMap(sign => [name, like].map(one => chapter.shared[sign].pages[one]))),
+    ];
+    /** The one closed line at the end, opened by a tap: a credit for each photo of `animals`, and their pages and `pages`. */
+    const checkCredits = async (tab, label, animals, pages) => {
+      const closed = await creditsOn(tab);
+      check(`${label}: one closed line for photos and sources ends the screen`, closed.count === 1 && !closed.open && closed.last && closed.words === say('credits.open'), JSON.stringify({ ...closed, photos: closed.photos.length, pages: closed.pages.length }));
+      await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'center' }));
+      await tap(tab, '[data-credits] summary');
+      await tab.waitFor(() => document.querySelector('[data-credits]').open, 'the credits to open', 3000);
+      const opened = await creditsOn(tab);
+      const owed = animals.filter(name => animalOf(name).photo);
+      check(`${label}: a credit for each photo on screen`, same(opened.photos.map(({ animal }) => animal), owed) && opened.photos.every(({ animal, text, links }) => {
+        const { photo } = animalOf(animal);
+        return text.includes(nameOf(animal)) && text.includes(photo.credit) && text.includes(photo.license) && links.includes(photo.page);
+      }), JSON.stringify(opened.photos));
+      const listed = opened.pages.map(({ links }) => links[0]);
+      const missing = [...animals.flatMap(name => chapter.animals[name].signature.pages), ...pages].filter(url => !listed.includes(url));
+      const uncited = opened.pages.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
+      check(`${label}: every page its lines rest on is there once, with its citation`, missing.length === 0 && uncited.length === 0 && new Set(listed).size === listed.length, JSON.stringify({ missing, uncited }));
+    };
+    /** The screen as it stands, at both widths. */
+    const checkFit = async (tab, label) => {
+      for (const [width, height] of [[390, 844], [320, 568]]) {
+        await setSize(tab, width, height);
+        const { sideways, small } = await misfits(tab);
+        check(`${label}, ${width} px, credits open: nothing past the side`, sideways.length === 0, sideways.slice(0, 5).join('; '));
+        check(`${label}, ${width} px: every control is at least ${MIN_TARGET_PX} px`, small.length === 0, small.join('; '));
+      }
+      await setSize(tab, 390, 844);
+    };
+    const checkAxe = async (tab, label) => {
+      const axe = await runAxe(tab, AXE_TAGS);
+      check(`${label}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
+    };
+
+    /** A review's cards in the chapter's order: the off-board twin stands beside its twin. */
+    const metInOrder = round => round.animals.flatMap(animal => (animal === round.twins?.[0] ? round.twins : [animal]));
     /** Whom the reviews of the first `n` rounds have shown. */
     const metAfter = n => sorted(new Set(chapter.rounds.slice(0, n).flatMap(metIn)));
     const metOn = async tab => sorted(await onDevice(tab, MET_KEY) ?? []);
@@ -329,6 +404,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await waitFor(path => location.pathname + location.search === path, 'the review page', 30_000, REVIEW_PATH);
       const match = await inTab(tab, MATCH_KEY);
       check('chapter: the last review opens the final match and ends the run', match?.chapter === CHAPTER && match.handedIn === 0 && match.placed.every(screen => Object.keys(screen).length === 0) && await inTab(tab, RUN_KEY) === null, JSON.stringify(match));
+      const home = await homeOn(tab);
+      check('chapter: after the last review the home offers the rounds again', home.next === say('home.play') && home.focused, JSON.stringify(home));
       check('chapter: personal bests are as they were, and the continent game\'s slot is empty', same(await onDevice(tab, RECORDS_STORAGE_KEY), BESTS) && await inTab(tab, EXPLORE_KEY) === null);
 
       await open(tab, EXPLORE_PATH);
@@ -379,46 +456,18 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     // 3. Every primer and review at two widths: nothing past the side, targets a finger can hit, the credits, axe.
     await inContext(async tab => {
       await open(tab, EXPLORE_PATH);
-      for (const [round, { lookAlikes, theme, note }] of chapter.rounds.entries()) {
-        for (const [stage, at] of [['primer', round * 3], ['review', round * 3 + 2]]) {
-          const label = `chapter: ${stage} ${round + 1}`;
+      for (const [index, round] of chapter.rounds.entries()) {
+        for (const [stage, at] of [['primer', index * 3], ['review', index * 3 + 2]]) {
+          const label = `chapter: ${stage} ${index + 1}`;
           await putInTab(tab, RUN_KEY, runAt(at));
           await reload(tab);
           await screenOn(tab, stage);
-          const closed = await creditsOn(tab);
-          check(`${label}: one closed line for photos and sources ends the screen`, closed.count === 1 && !closed.open && closed.last && closed.words === say('credits.open'), JSON.stringify({ ...closed, photos: closed.photos.length, pages: closed.pages.length }));
-          await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'center' }));
-          await tap(tab, '[data-credits] summary');
-          await tab.waitFor(() => document.querySelector('[data-credits]').open, 'the credits to open', 3000);
-
-          const animals = metIn(chapter.rounds[round]);
-          const { photos, pages } = await creditsOn(tab);
-          const owed = animals.filter(name => animalOf(name).photo);
-          check(`${label}: a credit for each photo on screen`, same(photos.map(({ animal }) => animal), owed) && photos.every(({ animal, text, links }) => {
-            const { photo } = animalOf(animal);
-            return text.includes(nameOf(animal)) && text.includes(photo.credit) && text.includes(photo.license) && links.includes(photo.page);
-          }), JSON.stringify(photos));
-          const said = [...animals.flatMap(name => chapter.animals[name].signature.pages), ...(stage === 'primer' ? theme.pages : [
-            ...(note?.pages ?? []),
-            ...Object.entries(lookAlikes).flatMap(([name, { like, shared }]) => shared.flatMap(sign => [name, like].map(one => chapter.shared[sign].pages[one]))),
-          ])];
-          const listed = pages.map(({ links }) => links[0]);
-          const missing = said.filter(url => !listed.includes(url));
-          const uncited = pages.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
-          check(`${label}: every page its lines rest on is there once, with its citation`, missing.length === 0 && uncited.length === 0 && new Set(listed).size === listed.length, JSON.stringify({ missing, uncited }));
-
-          for (const [width, height] of [[390, 844], [320, 568]]) {
-            await setSize(tab, width, height);
-            const { sideways, small } = await misfits(tab);
-            check(`${label}, ${width} px, credits open: nothing past the side`, sideways.length === 0, sideways.slice(0, 5).join('; '));
-            check(`${label}, ${width} px: every control is at least ${MIN_TARGET_PX} px`, small.length === 0, small.join('; '));
-          }
-          await setSize(tab, 390, 844);
+          await checkCredits(tab, label, metIn(round), stage === 'primer' ? round.theme.pages : reviewPages(round));
+          await checkFit(tab, label);
           await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'start' }));
           await inBothThemes(tab, async theme => {
-            const axe = await runAxe(tab, AXE_TAGS);
-            check(`${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
-            if (round === 0) await screenshot(`20-chapter-credits-${stage}-${theme}.png`, tab);
+            await checkAxe(tab, `${label}, ${theme}`);
+            if (index === 0) await screenshot(`20-chapter-credits-${stage}-${theme}.png`, tab);
           });
         }
       }
@@ -486,6 +535,132 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check('chapter: the first tab\'s review adds to them', same(await metOn(tab), metAfter(2)), JSON.stringify(await metOn(tab)));
     });
     lap('leaving');
+
+    // 5. The chapter's home.
+    await inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      const { badges, rounds } = chapter;
+      const animals = Object.keys(chapter.animals);
+      await open(tab, REVIEW_PATH);
+      const fresh = await homeOn(tab);
+      check('chapter: the home has its name, focus on it, and what to do', fresh.title.startsWith(say('chapter.name')) && fresh.heading === say('chapter.name') && fresh.focused && fresh.intro === say('home.intro', { total: animals.length }), JSON.stringify(fresh));
+      const none = { level: '', text: say('home.noBadge', { least: badges[0].least, total: animals.length }) };
+      check('chapter: the home without a badge says what earns the first', same(fresh.badge, none), JSON.stringify(fresh.badge));
+      check('chapter: the home lists the three reviews by name, closed, with no card drawn', same(fresh.reviews, rounds.map((_, i) => ({ open: false, name: `${say('round.name', { n: i + 1 })} ${say(copyId.theme(i))}`, cards: 0 }))), JSON.stringify(fresh.reviews));
+      check('chapter: opening the home makes no turtle met and no run', await onDevice(tab, MET_KEY) === null && await inTab(tab, RUN_KEY) === null);
+      await screenshot('21-chapter-home.png', tab);
+
+      // Each best badge from the device's keys, whatever else is there.
+      for (const [keys, best] of [[{ bronze: 'true' }, 'bronze'], [{ silver: 'true', bronze: 'true' }, 'silver'], [{ gold: 'true', bronze: 'true' }, 'gold'], [{ gold: '{broken' }, null]]) {
+        await evaluate(stored => { for (const [key, value] of stored) if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); }, badges.map(({ level }) => [badgeKey(level), keys[level] ?? null]));
+        await reload(tab);
+        const { badge } = await homeOn(tab);
+        check(`chapter: the home with ${JSON.stringify(keys)} on the device shows ${best ?? 'no badge'}`, same(badge, best ? { level: best, text: say(`badge:${best}`) } : none), JSON.stringify(badge));
+        if (!best) continue;
+        await inBothThemes(tab, async theme => {
+          await checkAxe(tab, `chapter: the home with ${best}, ${theme}`);
+          await screenshot(`21-chapter-home-${best}-${theme}.png`, tab);
+        });
+      }
+
+      for (const [index, round] of rounds.entries()) {
+        const n = index + 1;
+        const label = `chapter: review ${n} on the home`;
+        await evaluate(n => document.querySelector(`[data-study="${n}"] summary`).scrollIntoView({ block: 'center' }), n);
+        await tap(tab, `[data-study="${n}"] summary`);
+        await waitFor(n => document.querySelectorAll(`[data-study="${n}"] [data-card]`).length > 0, 'the review to open', 5000, n);
+        const seen = await screenOn(tab, 'home');
+        // The others are closed, so every card on the page is this round's.
+        checkCards(label, seen.cards);
+        check(`${label}: each of the round's animals once, in the chapter's order, and no mystery`, same(seen.cards.map(card => card.animal), metInOrder(round)) && seen.cards.every(card => !card.onTop && card.label === null), JSON.stringify(seen.cards.map(({ animal, label: mark }) => [animal, mark])));
+        checkLookAlikes(label, index, seen);
+        if (round.twins) checkTwins(label, seen);
+        check(`${label}: ${metAfter(n).length} turtles are met`, same(await metOn(tab), metAfter(n)), JSON.stringify(await metOn(tab)));
+        await screenshot(`21-chapter-home-review-${n}.png`, tab);
+        await tap(tab, `[data-study="${n}"] summary`);
+        await waitFor(n => document.querySelectorAll(`[data-study="${n}"] [data-card]`).length === 0, 'the review to close', 5000, n);
+      }
+
+      await checkCredits(tab, 'chapter: the home', animals, rounds.flatMap(round => [...round.theme.pages, ...reviewPages(round)]));
+      await evaluate(() => { for (const study of document.querySelectorAll('[data-study]')) study.open = true; });
+      await waitFor(count => document.querySelectorAll('[data-study] [data-card]').length === count, 'all three reviews', 5000, rounds.flatMap(metIn).length);
+      await checkFit(tab, 'chapter: the home, reviews open');
+      await inBothThemes(tab, async theme => checkAxe(tab, `chapter: the home, reviews open, ${theme}`));
+    });
+    lap('home');
+
+    // The home's button: a new run, then back to the open one.
+    await inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      await open(tab, REVIEW_PATH);
+      const fresh = await homeOn(tab);
+      await tap(tab, '[data-next]');
+      checkPrimer(0, await screenOn(tab, 'primer'));
+      const run = await inTab(tab, RUN_KEY);
+      check('chapter: the home\'s button starts a new run', fresh.next === say('home.play') && fresh.inReach && run.at === 0, JSON.stringify({ next: fresh.next, run }));
+      await tap(tab, '[data-next]');
+      const dealt = await boardOn(tab);
+      const out = dealt.suspects.find(id => id !== dealt.mysteryId);
+      await evaluate(id => window.__keyMark(id, true), out);
+      await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, BOARD_KEY, out);
+      await open(tab, REVIEW_PATH);
+      const during = await homeOn(tab);
+      await tap(tab, '[data-next]');
+      const back = await boardOn(tab);
+      check('chapter: during a run the home\'s button goes back to the same board', during.next === say('home.resume', { n: 1 }) && back.seed === run.seed && back.mysteryId === dealt.mysteryId && back.marked.join() === String(out), JSON.stringify({ next: during.next, back }));
+      await putInTab(tab, RUN_KEY, { ...run, at: 5 });
+      await open(tab, REVIEW_PATH);
+      const later = await homeOn(tab);
+      await tap(tab, '[data-next]');
+      checkReview(1, await screenOn(tab, 'review'), mysteriesOf(chapter, run.seed)[1]);
+      check('chapter: the home\'s button names the round the run is at', later.next === say('home.resume', { n: 2 }), later.next);
+    });
+    lap('home button');
+
+    // 6. No such chapter, and the pool as a failure or a content change would leave it, on both pages. The last two log
+    // errors on purpose, so they aren't watched. Side by side: no board runs, and every wait is for something seen.
+    const unknownKey = (path, key) => inContext(async tab => {
+      const asked = [];
+      handlers.set(tab.sessionId, (method, params) => { if (method === 'Network.requestWillBeSent' && params.request.url.startsWith(`${base}/api/`)) asked.push(params.request.url); });
+      await open(tab, `${path}?chapter=${key}`);
+      const alert = await alertOn(tab);
+      check(`chapter: ${path}?chapter=${key} says there's no such chapter, with a link to the globe, and asks for nothing`, alert?.text === 'There\'s no chapter by that name.' && alert.link === '/' && !alert.opened && asked.length === 0, JSON.stringify({ alert, asked }));
+    });
+    /** Opens `path` with the pool's answer changed by `change(pool)`; `logged`: its console errors and exceptions. */
+    const withPool = (path, change, run) => inContext(async tab => {
+      const logged = { errors: [], exceptions: [] };
+      const handle = async (method, params) => {
+        if (method === 'Runtime.consoleAPICalled' && params.type === 'error') logged.errors.push(params.args.map(arg => arg.value ?? arg.description ?? '').join(' '));
+        if (method === 'Runtime.exceptionThrown') logged.exceptions.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+        if (method !== 'Fetch.requestPaused') return;
+        const { requestId } = params;
+        const { body, base64Encoded } = await tab.page('Fetch.getResponseBody', { requestId });
+        const { status, json } = change(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body));
+        await tab.page('Fetch.fulfillRequest', { requestId, responseCode: status, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(json)).toString('base64') });
+      };
+      handlers.set(tab.sessionId, (method, params) => { handle(method, params).catch(error => logged.exceptions.push(error.message)); });
+      await tab.page('Fetch.enable', { patterns: [{ urlPattern: `*${POOL_PATH}*`, requestStage: 'Response' }] });
+      await open(tab, path);
+      await run(await alertOn(tab), logged);
+    }, { watched: false });
+    const failedPool = path => withPool(path, () => ({ status: 500, json: { error: 'e2e' } }), alert => {
+      check(`chapter: ${path}: a pool that fails to load says so, with a link to the globe`, alert?.text === POOL_LOAD_ERROR && alert.link === '/' && !alert.opened, JSON.stringify(alert));
+    });
+    // One authored yes, turned into a no: another value of the same trait, one the pool really has.
+    const { animal: flipped, tag: asked } = chapter.rounds.flatMap(({ questions }) => questions).filter(({ tag }) => !tag.startsWith('region:')).map(({ tag, yes }) => ({ tag, animal: yes[0] }))
+      .find(({ tag, animal }) => clues.some(clue => clue.speciesId === animalOf(animal).id && clue.compareTags.includes(tag)));
+    const instead = clues.flatMap(clue => clue.compareTags).find(tag => tag !== asked && tag.startsWith(`${asked.split(':')[0]}:`));
+    const flippedPool = path => withPool(path, pool => ({ status: 200, json: {
+      ...pool, clues: pool.clues.map(clue => (clue.speciesId === animalOf(flipped).id ? { ...clue, compareTags: clue.compareTags.map(tag => (tag === asked ? instead : tag)) } : clue)),
+    } }), (alert, logged) => {
+      check(`chapter: ${path}: with one answer flipped it says it is being updated, with a link to the globe`, alert?.text === say('chapter.updating') && alert.link === '/' && !alert.opened, JSON.stringify(alert));
+      check(`chapter: ${path}: the console names the flipped answer, and nothing was thrown`, logged.errors.some(line => line.includes(flipped) && line.includes(asked)) && logged.exceptions.length === 0, JSON.stringify(logged).slice(0, 400));
+    });
+    await Promise.all([
+      ...['/explore/', '/review/'].flatMap(path => ['nope', ''].map(key => unknownKey(path, key))),
+      ...[EXPLORE_PATH, REVIEW_PATH].flatMap(path => [failedPool(path), flippedPool(path)]),
+    ]);
+    lap('notices');
     check('chapter: the checks ran to the end', true);
   } catch (error) {
     check('chapter: the checks ran to the end', false, error.message);

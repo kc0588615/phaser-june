@@ -10,9 +10,12 @@ const RUN_KEY = 'cc:chapter:run';
 const MATCH_KEY = 'cc:chapter:match';
 export const BOARD_KEY = 'cc:chapter:board';
 
+/** The chapter's unfinished run in this tab, or null. */
+export const openRun = (chapter: Chapter): Run | null => fitRun(readTabJson(RUN_KEY), chapter);
+
 /** The chapter's open run, or a new one. A `seed` names a run: another open one isn't it. */
 export function readRun(chapter: Chapter, seed: number | null): Run {
-  const open = fitRun(readTabJson(RUN_KEY), chapter);
+  const open = openRun(chapter);
   return open && (seed === null || open.seed === seed) ? open : newRun(chapter, seed ?? randomSeed());
 }
 

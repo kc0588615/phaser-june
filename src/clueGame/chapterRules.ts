@@ -67,6 +67,10 @@ export function lookAlikeFacts({ shared: signs }: Chapter, { lookAlikes }: Round
   };
 }
 
+/** What a round's review says besides the signatures: each look-alike, and the note. */
+export const reviewFacts = (chapter: Chapter, round: Round): Facts[] =>
+  [...Object.keys(round.lookAlikes).map(animal => lookAlikeFacts(chapter, round, animal)), ...(round.note ? [round.note] : [])];
+
 /** Every animal a round shows before and after its board: the board's, and the twin beside it. */
 export const metIn = ({ animals, twins }: Round): string[] => [...animals, ...(twins?.slice(1) ?? [])];
 
