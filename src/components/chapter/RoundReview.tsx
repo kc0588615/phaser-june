@@ -1,10 +1,13 @@
 // After a round's board, won or lost: the mystery beside the animal it is easiest to confuse with, then the round's other
-// cards. Each animal shows once; when the mystery is one of the twins, the pair on top is the twins.
+// cards. Each animal shows once; when the mystery is one of the twins, the pair on top is the twins. All are met now.
+import { useEffect } from 'react';
 import { copyId, textOf } from '@/clueGame/chapterCopy';
-import { metIn } from '@/clueGame/chapterRules';
+import { lookAlikeFacts, metIn } from '@/clueGame/chapterRules';
 import type { Chapter } from '@/clueGame/chapters';
 import { animalNamed, type CluePool } from '@/clueGame/pool';
+import { addMet } from '@/components/clueGame/savedMet';
 import { ChapterCard, ChapterCards, type CardPlace } from './ChapterCard';
+import { ChapterCredits } from './ChapterCredits';
 import { ChapterPage } from './ChapterPage';
 import { StepHeading } from './StepHeading';
 
@@ -12,8 +15,10 @@ import { StepHeading } from './StepHeading';
 export function RoundReview({ chapter, pool, round: index, mystery, onNext }: { chapter: Chapter; pool: CluePool; round: number; mystery: string; onNext: () => void }) {
   const round = chapter.rounds[index];
   const n = index + 1;
+  const animals = metIn(round);
   const { like } = round.lookAlikes[mystery];
   const place: CardPlace = { chapter, pool, round: index, stage: 'review' };
+  useEffect(() => addMet(metIn(round)), [round]);
   return (
     <ChapterPage
       chapter={chapter}
@@ -35,9 +40,15 @@ export function RoundReview({ chapter, pool, round: index, mystery, onNext }: { 
       </ul>
       <section className="flex flex-col gap-xs" aria-labelledby="review-others">
         <h2 id="review-others" className="m-0 text-m font-heavy">{textOf(chapter, 'review.others')}</h2>
-        <ChapterCards {...place} animals={metIn(round).filter(animal => animal !== mystery && animal !== like)} />
+        <ChapterCards {...place} animals={animals.filter(animal => animal !== mystery && animal !== like)} />
       </section>
       {round.note && <p className="m-0 text-s text-neutral-8" data-note>{textOf(chapter, copyId.note(index))}</p>}
+      <ChapterCredits
+        chapter={chapter}
+        pool={pool}
+        animals={animals}
+        facts={[...Object.keys(round.lookAlikes).map(animal => lookAlikeFacts(chapter, round, animal)), ...(round.note ? [round.note] : [])]}
+      />
     </ChapterPage>
   );
 }

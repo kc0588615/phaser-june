@@ -408,3 +408,6 @@ export const CHAPTERS: readonly Chapter[] = [turtles];
 
 /** The chapter an address names, or null. */
 export const chapterByKey = (key: string | null): Chapter | null => CHAPTERS.find(chapter => chapter.key === key) ?? null;
+
+/** The chapter an animal is met in, or null. */
+export const chapterOf = (animal: string): Chapter | null => CHAPTERS.find(({ animals }) => Object.hasOwn(animals, animal)) ?? null;

@@ -1,7 +1,9 @@
 // A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
 // go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
-// It reloads at every kind of step. The words are read from the chapter's copy file by id, so new words break nothing.
-// Each part has a browser context of its own.
+// It reloads at every kind of step. Then its screens in both widths and themes with the credits open, and leaving in the
+// middle. The words are read from the chapter's copy file by id, so new words break nothing. Each part has a browser
+// context of its own.
+import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 
 const CHAPTER = 'turtles-new';
@@ -9,11 +11,14 @@ const RUN_KEY = 'cc:chapter:run';
 const BOARD_KEY = 'cc:chapter:board';
 const MATCH_KEY = 'cc:chapter:match';
 const EXPLORE_KEY = 'cc:explore:game';
+const MET_KEY = 'critter-connect:met:v1';
 const EXPLORE_PATH = `/explore/?chapter=${CHAPTER}`;
 const REVIEW_PATH = `/review/?chapter=${CHAPTER}`;
 const CARD = 'section[aria-labelledby="end-title"]';
 /** What only a trail has. "Trail camera" is the game's story, and an animal's field notes may speak of scent trails. */
 const TRAIL_WORDS = /\b(hearts?|trails?|scores?|points?|streaks?)\b/i;
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const MIN_TARGET_PX = 44;
 /** Personal bests no chapter round may touch. */
 const BESTS = { bestScore: 5, bestStreak: 1 };
 
@@ -23,14 +28,17 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   report.chapter = { rounds: [] };
   const lap = part => { (report.chapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
 
-  /** Runs `run(tab)` on a new tab in a context of its own; its console errors count. */
+  /** Runs `run(tab, newTab)` on a new tab in a context of its own; `newTab()` opens another there. Their console errors count. */
   const inContext = async run => {
     const { browserContextId } = await browser.send('Target.createBrowserContext');
-    try {
+    const newTab = async () => {
       const tab = await openPage(browser, browserContextId);
       watch(tab.sessionId);
       await setUpPage(tab.page);
-      return await run(tab);
+      return tab;
+    };
+    try {
+      return await run(await newTab(), newTab);
     } finally {
       await browser.send('Target.disposeBrowserContext', { browserContextId });
     }
@@ -101,6 +109,59 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     });
   };
   const cardUp = ({ waitFor }) => waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 20_000, CARD);
+  const menuUp = async tab => {
+    await tap(tab, 'button[aria-label="Menu"]');
+    await tab.waitFor(() => Boolean(document.querySelector('[role=dialog] nav[aria-label="Go to"]')), 'the menu', 5000);
+  };
+  /** The field journal, opened from the menu: its count, and each animal with its mark when it is only met. */
+  const journalOn = async tab => {
+    await menuUp(tab);
+    await press(tab, '[role=dialog]', 'Field journal');
+    await tab.waitFor(() => Boolean(document.querySelector('#journal-title')), 'the journal', 5000);
+    return tab.evaluate(() => ({
+      count: document.querySelector('#journal-title').nextElementSibling.textContent,
+      rows: [...document.querySelectorAll('[aria-labelledby="journal-title"] li > div:first-child p.italic')].map(name => [name.textContent, name.closest('li').querySelector('[data-met]')?.textContent ?? null]),
+    }));
+  };
+  const closeJournal = async tab => {
+    await tap(tab, 'button[aria-label="Close journal"]');
+    await tab.waitFor(() => !document.querySelector('#journal-title'), 'the journal to close', 5000);
+  };
+  const setSize = async ({ page, waitFor }, width, height) => {
+    await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+    await waitFor(width => innerWidth === width, `a screen ${width} px wide`, 5000, width);
+  };
+  /** Runs `run(theme)` in light and in dark, each once its colors have settled. */
+  const inBothThemes = async ({ evaluate }, run) => {
+    for (const theme of ['light', 'dark']) {
+      await evaluate(async theme => {
+        document.documentElement.dataset.theme = theme;
+        await Promise.allSettled(document.getAnimations().filter(motion => motion instanceof CSSTransition).map(motion => motion.finished));
+      }, theme);
+      await run(theme);
+    }
+  };
+  /** What reaches past the side, and what a finger could miss. Links inside a credit or a citation are part of its text. */
+  const misfits = ({ evaluate }) => evaluate(min => {
+    const shown = [...document.querySelectorAll('main, main *')].filter(el => el.checkVisibility());
+    const box = el => el.getBoundingClientRect();
+    const name = el => `${el.tagName} ${el.textContent.trim().slice(0, 30)}`;
+    return {
+      sideways: shown.filter(el => box(el).right > innerWidth + 0.5 || box(el).left < -0.5 || (el.matches('main, [data-scroller]') && el.scrollWidth > el.clientWidth)).map(name),
+      small: shown.filter(el => el.matches('a, button, summary') && !el.closest('[data-credits] li') && Math.min(box(el).width, box(el).height) < min).map(el => `${name(el)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`),
+    };
+  }, MIN_TARGET_PX);
+  /** The credits line as it stands: closed or open, the photo credits and the pages in it. */
+  const creditsOn = ({ evaluate }) => evaluate(() => {
+    const all = [...document.querySelectorAll('[data-credits]')];
+    const [credits] = all;
+    const links = el => [...el.querySelectorAll('a')].map(link => link.getAttribute('href'));
+    return {
+      count: all.length, open: credits.open, words: credits.querySelector('summary').textContent, last: credits.parentElement.lastElementChild === credits,
+      photos: [...credits.querySelectorAll('[data-photo-credit]')].map(el => ({ animal: el.dataset.photoCredit, text: el.textContent, links: links(el) })),
+      pages: [...credits.querySelectorAll('[data-source-entry]')].map(el => ({ text: el.textContent, links: links(el) })),
+    };
+  });
   /** The first trail word anywhere on the page, spoken labels included, with the words around it; null when there is none. */
   const trailWord = async ({ evaluate }) => {
     const text = await evaluate(() => {
@@ -115,7 +176,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   try {
     const [{ chapterByKey }, { copyId, textOf }, { mysteriesOf }, { metIn }, { JOURNAL_STORAGE_KEY, RECORDS_STORAGE_KEY }] = await Promise.all(
       ['clueGame/chapters.ts', 'clueGame/chapterCopy.ts', 'clueGame/chapterRun.ts', 'clueGame/chapterRules.ts', 'clueGame/journal.ts'].map(importSrc));
-    const { species } = await (await fetch(`${base}/api/clue-game/pool/`)).json();
+    const [{ species, citations }, { places }] = await Promise.all(['/api/clue-game/pool/', '/api/places/'].map(async path => (await fetch(`${base}${path}`)).json()));
+    const continents = places.filter(place => place.kind === 'continent');
     const chapter = chapterByKey(CHAPTER);
     const say = (id, fill) => textOf(chapter, id, fill);
     const animalOf = name => species.find(animal => animal.scientificName === name);
@@ -161,6 +223,11 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       if (round === 0) checkTwins(label, seen);
     };
 
+    /** Whom the reviews of the first `n` rounds have shown. */
+    const metAfter = n => sorted(new Set(chapter.rounds.slice(0, n).flatMap(metIn)));
+    const metOn = async tab => sorted(await onDevice(tab, MET_KEY) ?? []);
+    const runAt = (at, runSeed = seed) => ({ v: 1, chapter: CHAPTER, seed: runSeed, at });
+
     // 1. A run from start to end, named by its seed.
     await inContext(async tab => {
       const { page, evaluate, waitFor } = tab;
@@ -188,6 +255,14 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         check(`chapter: board ${n}: the corner says which round it is`, dealt.corner === say('round.progress', { n, total }) && dealt.title.startsWith(say('chapter.name')), JSON.stringify([dealt.corner, dealt.title]));
         report.chapter.rounds.push({ round: n, mystery, tags: dealt.tags });
 
+        if (round > 0) {
+          const { count, rows } = await journalOn(tab);
+          const finds = mysteries.slice(1, round);
+          check(`chapter: board ${n}: the journal lists the ${metAfter(round).length} turtles met, marked, and counts ${finds.length} found`,
+            count.startsWith(`${finds.length} of`) && same(sorted(rows.map(([name]) => name)), metAfter(round)) && rows.every(([name, mark]) => mark === (finds.includes(name) ? null : say('journal.met'))), JSON.stringify({ count, rows }));
+          await screenshot(`20-chapter-journal-${n}.png`, tab);
+          await closeJournal(tab);
+        }
         if (round === 0) {
           await checkNoTrail(tab, 'the board');
           await screenshot('20-chapter-board.png', tab);
@@ -241,6 +316,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         checkReview(round, await screenOn(tab, 'review'), mystery);
         await screenshot(`20-chapter-review-${n}.png`, tab);
         check(`chapter: at review ${n} the board is no longer kept`, await inTab(tab, BOARD_KEY) === null);
+        check(`chapter: at review ${n}, ${metAfter(n).length} turtles are met`, same(await metOn(tab), metAfter(n)), JSON.stringify(await metOn(tab)));
         if (round === 0) {
           await reload(tab);
           checkReview(round, await screenOn(tab, 'review'), mystery);
@@ -266,6 +342,28 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     });
     lap('run again');
 
+    // The globe counts the two finds, not the turtles met.
+    await inContext(async tab => {
+      const finds = mysteriesOf(chapter, seed).slice(1);
+      const at = '2026-12-25T12:00:00.000Z';
+      const journal = Object.fromEntries(finds.map(name => [name, { scientificName: name, commonName: nameOf(name), timesSolved: 1, bestMoves: 5, firstSolvedAt: at, lastSolvedAt: at }]));
+      const stored = { [JOURNAL_STORAGE_KEY]: journal, [MET_KEY]: metAfter(3) };
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) for (const [key, value] of Object.entries(${JSON.stringify(stored)})) localStorage.setItem(key, JSON.stringify(value));` });
+      await open(tab, '/');
+      const foundIn = place => finds.filter(name => place.speciesIds.includes(animalOf(name).id)).length;
+      const wanted = continents.map(place => [place.name, foundIn(place) ? `${foundIn(place)} found` : null]);
+      const seen = await tab.waitFor(names => {
+        const buttons = [...document.querySelectorAll('main li button[aria-pressed]')];
+        return buttons.length === names.length && { total: document.querySelector('header p').textContent, places: names.map(name => [name, buttons.find(button => button.textContent.startsWith(name))?.textContent.match(/\d+ found/)?.[0] ?? null]) };
+      }, 'the continents', 30_000, continents.map(place => place.name));
+      check('chapter: the globe counts 2 finds, and none of the turtles only met', seen.total.startsWith(`${finds.length} of`) && same(seen.places, wanted), JSON.stringify({ seen, wanted }));
+      const place = continents.find(other => foundIn(other));
+      await tab.evaluate(name => [...document.querySelectorAll('main li button[aria-pressed]')].find(button => button.textContent.startsWith(name)).click(), place.name);
+      const card = await tab.waitFor(() => document.querySelector('[aria-label="Animals that live here"]')?.innerText, 'the place card', 10_000);
+      check('chapter: a place card counts its finds only', card.includes(`You've found ${foundIn(place)}.`), card.slice(0, 120));
+    });
+    lap('globe');
+
     // 2. The review when the mystery is one of the twins.
     await inContext(async tab => {
       const twinSeed = Array.from({ length: 200 }, (_, i) => i + 1).find(candidate => mysteriesOf(chapter, candidate)[0] === twin);
@@ -276,6 +374,118 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check(`chapter: review 1 of the ${nameOf(twin)}: no second row of twins`, seen.cards.every(card => !card.inTwins));
       await screenshot('20-chapter-review-twins.png', tab);
     });
+    lap('twins');
+
+    // 3. Every primer and review at two widths: nothing past the side, targets a finger can hit, the credits, axe.
+    await inContext(async tab => {
+      await open(tab, EXPLORE_PATH);
+      for (const [round, { lookAlikes, theme, note }] of chapter.rounds.entries()) {
+        for (const [stage, at] of [['primer', round * 3], ['review', round * 3 + 2]]) {
+          const label = `chapter: ${stage} ${round + 1}`;
+          await putInTab(tab, RUN_KEY, runAt(at));
+          await reload(tab);
+          await screenOn(tab, stage);
+          const closed = await creditsOn(tab);
+          check(`${label}: one closed line for photos and sources ends the screen`, closed.count === 1 && !closed.open && closed.last && closed.words === say('credits.open'), JSON.stringify({ ...closed, photos: closed.photos.length, pages: closed.pages.length }));
+          await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'center' }));
+          await tap(tab, '[data-credits] summary');
+          await tab.waitFor(() => document.querySelector('[data-credits]').open, 'the credits to open', 3000);
+
+          const animals = metIn(chapter.rounds[round]);
+          const { photos, pages } = await creditsOn(tab);
+          const owed = animals.filter(name => animalOf(name).photo);
+          check(`${label}: a credit for each photo on screen`, same(photos.map(({ animal }) => animal), owed) && photos.every(({ animal, text, links }) => {
+            const { photo } = animalOf(animal);
+            return text.includes(nameOf(animal)) && text.includes(photo.credit) && text.includes(photo.license) && links.includes(photo.page);
+          }), JSON.stringify(photos));
+          const said = [...animals.flatMap(name => chapter.animals[name].signature.pages), ...(stage === 'primer' ? theme.pages : [
+            ...(note?.pages ?? []),
+            ...Object.entries(lookAlikes).flatMap(([name, { like, shared }]) => shared.flatMap(sign => [name, like].map(one => chapter.shared[sign].pages[one]))),
+          ])];
+          const listed = pages.map(({ links }) => links[0]);
+          const missing = said.filter(url => !listed.includes(url));
+          const uncited = pages.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
+          check(`${label}: every page its lines rest on is there once, with its citation`, missing.length === 0 && uncited.length === 0 && new Set(listed).size === listed.length, JSON.stringify({ missing, uncited }));
+
+          for (const [width, height] of [[390, 844], [320, 568]]) {
+            await setSize(tab, width, height);
+            const { sideways, small } = await misfits(tab);
+            check(`${label}, ${width} px, credits open: nothing past the side`, sideways.length === 0, sideways.slice(0, 5).join('; '));
+            check(`${label}, ${width} px: every control is at least ${MIN_TARGET_PX} px`, small.length === 0, small.join('; '));
+          }
+          await setSize(tab, 390, 844);
+          await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'start' }));
+          await inBothThemes(tab, async theme => {
+            const axe = await runAxe(tab, AXE_TAGS);
+            check(`${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
+            if (round === 0) await screenshot(`20-chapter-credits-${stage}-${theme}.png`, tab);
+          });
+        }
+      }
+    });
+    lap('screens');
+
+    // 4. Leaving in the middle, by the browser's own buttons and by the menu; and a second tab.
+    await inContext(async (tab, newTab) => {
+      const { page, evaluate, waitFor } = tab;
+      await open(tab, '/');
+      const entries = async () => (await page('Page.getNavigationHistory')).entries.length;
+      await open(tab, EXPLORE_PATH);
+      const before = await entries();
+      await screenOn(tab, 'primer');
+      await tap(tab, '[data-next]');
+      const dealt = await boardOn(tab);
+      const out = dealt.suspects.find(id => id !== dealt.mysteryId);
+      await evaluate(id => window.__keyMark(id, true), out);
+      await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, BOARD_KEY, out);
+      const kept = JSON.stringify(await inTab(tab, BOARD_KEY));
+      const isSame = board => same([sorted(board.suspects), board.mysteryId, board.seed, board.tags, board.marked], [sorted(dealt.suspects), dealt.mysteryId, dealt.seed, dealt.tags, [out]]);
+      const globeUp = () => waitFor(() => location.pathname === '/' && document.querySelectorAll('main li button[aria-pressed]').length > 0, 'the globe', 30_000);
+
+      check('chapter: a step makes no history entry', await entries() === before, `${before} to ${await entries()}`);
+      await evaluate(() => { history.back(); });
+      await globeUp();
+      check('chapter: Back leaves the chapter in one go', true);
+      await evaluate(() => { history.forward(); });
+      await waitFor(() => location.pathname === '/explore/', 'the chapter\'s address', 30_000);
+      const forward = await boardOn(tab);
+      check('chapter: Forward returns to the same board', isSame(forward), JSON.stringify(forward));
+
+      await menuUp(tab);
+      // Not a tap: the drawer may still be sliding in under the finger.
+      await evaluate(() => document.querySelector('[role=dialog] a[href="/"]').click());
+      await globeUp();
+      const place = continents.reduce((most, other) => (other.speciesIds.length > most.speciesIds.length ? other : most));
+      await open(tab, `/explore/?place=${encodeURIComponent(place.key)}`);
+      const other = await boardOn(tab);
+      check('chapter: a continent game in between is its own, with hearts', other.suspects.every(id => place.speciesIds.includes(id)) && other.seed !== dealt.seed && await evaluate(() => Boolean(document.querySelector('[role=img][aria-label$=hearts]'))), JSON.stringify(other));
+      await evaluate(id => window.__nameIt(id), other.mysteryId);
+      await cardUp(tab);
+      check('chapter: the continent round leaves the chapter\'s board as it was', JSON.stringify(await inTab(tab, BOARD_KEY)) === kept);
+      await open(tab, EXPLORE_PATH);
+      const back = await boardOn(tab);
+      check('chapter: after the globe and a continent round, the same board', isSame(back), JSON.stringify(back));
+
+      // The second tab, while the first is on its board: a run of its own, and a review that shows round 2's turtles.
+      const mine = await inTab(tab, RUN_KEY);
+      const second = await newTab();
+      await second.page('Page.bringToFront');
+      await open(second, EXPLORE_PATH);
+      await screenOn(second, 'primer');
+      const theirs = await inTab(second, RUN_KEY);
+      check('chapter: a second tab has a run of its own', theirs.at === 0 && theirs.seed !== mine.seed && same(await inTab(tab, RUN_KEY), mine), JSON.stringify({ mine, theirs }));
+      await putInTab(second, RUN_KEY, { ...theirs, at: 5 });
+      await reload(second);
+      await screenOn(second, 'review');
+      check('chapter: the second tab\'s review makes its own turtles met', same(await metOn(second), sorted(metIn(chapter.rounds[1]))), JSON.stringify(await metOn(second)));
+      await page('Page.bringToFront');
+      await evaluate(id => window.__nameIt(id), dealt.mysteryId);
+      await cardUp(tab);
+      await press(tab, CARD, say('board.next'));
+      await screenOn(tab, 'review');
+      check('chapter: the first tab\'s review adds to them', same(await metOn(tab), metAfter(2)), JSON.stringify(await metOn(tab)));
+    });
+    lap('leaving');
     check('chapter: the checks ran to the end', true);
   } catch (error) {
     check('chapter: the checks ran to the end', false, error.message);

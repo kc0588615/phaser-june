@@ -1,6 +1,8 @@
 import { ExternalLink, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { textOf } from '@/clueGame/chapterCopy';
+import { chapterOf } from '@/clueGame/chapters';
 import { GLOSSARY } from '@/clueGame/glossary';
 import type { Journal, Records } from '@/clueGame/journal';
 import { keyFacts, playableSpeciesIds, rangeCredit, type CluePool } from '@/clueGame/pool';
@@ -14,6 +16,7 @@ import { GlossaryText } from './GlossaryText';
 import { RangeMap } from './RangeMap';
 import { CitationText } from './SourceList';
 import { PhotoCredit, SpeciesPortrait, portraitUrl } from './SpeciesPortrait';
+import { readMet } from './savedMet';
 import { useEscapeKey } from './useEscapeKey';
 import { useWordsLearned } from './useWordsLearned';
 
@@ -37,8 +40,9 @@ function useRanges(): Map<number, SpeciesRange> | undefined {
 }
 
 /**
- * Every animal this player has identified, with facts to revisit. Opening it asks for every animal's range and photo,
- * found or not, and its rows only draw them: what the servers are asked for never tells what a player has found.
+ * Every animal this player has identified, with facts to revisit, and those a chapter showed them, marked so and not
+ * counted. Opening it asks for every animal's range and photo, found or not, and its rows only draw them: what the
+ * servers are asked for never tells what a player has found.
  */
 export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePool | null; journal: Journal; records: Records; onClose: () => void }) {
   useEscapeKey(onClose);
@@ -49,6 +53,8 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
   const words = useWordsLearned().flatMap(word => GLOSSARY.find(entry => entry.term === word) ?? []);
   const playable = pool ? playableSpeciesIds(pool).flatMap(id => pool.species.find(species => species.id === id) ?? []) : [];
   const found = playable.filter(species => journal[species.scientificName]);
+  const [met] = useState(readMet);
+  const listed = playable.filter(species => journal[species.scientificName] || (met.includes(species.scientificName) && chapterOf(species.scientificName)));
   const hidden = playable.length - found.length;
   const presence = useOverlayPresence();
 
@@ -70,9 +76,10 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
           <motion.div className="h-full rounded-full bg-color-1" initial={false} animate={{ width: `${playable.length ? (100 * found.length) / playable.length : 0}%` }} transition={LARGE} />
         </div>
         <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-xs overflow-y-auto p-m">
-          {found.length === 0 && <li className="p-m text-center text-s text-neutral-7">Find the animal the camera saw to start your journal.</li>}
-          {found.map(species => {
+          {listed.length === 0 && <li className="p-m text-center text-s text-neutral-7">Find the animal the camera saw to start your journal.</li>}
+          {listed.map(species => {
             const entry = journal[species.scientificName];
+            const chapter = chapterOf(species.scientificName);
             const status = redListStatus(species.conservationCode);
             // Only a traced range has its own credit (its Red List or BirdLife map's citation); the footer credits every map in general.
             const credit = pool && rangeCredit(pool, species.id);
@@ -84,10 +91,12 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
                     <p className="m-0 font-medium">{species.commonName}</p>
                     <p className="m-0 text-xs italic text-neutral-7">{species.scientificName}</p>
                   </div>
-                  <p className="m-0 ml-auto text-right font-data text-xs text-neutral-7">×{entry.timesSolved}<br />best {entry.bestMoves} move{entry.bestMoves === 1 ? '' : 's'}</p>
+                  {entry
+                    ? <p className="m-0 ml-auto text-right font-data text-xs text-neutral-7">×{entry.timesSolved}<br />best {entry.bestMoves} move{entry.bestMoves === 1 ? '' : 's'}</p>
+                    : chapter && <p className="m-0 ml-auto text-right text-xs text-neutral-7" data-met>{textOf(chapter, 'journal.met')}</p>}
                 </div>
                 {/* Plan 054: finds by name with a big pencil bonus. */}
-                {entry.sharpEyes ? <p className="m-0 mt-xs flex items-center gap-xxs text-xs font-medium" data-sharp-eyes={entry.sharpEyes}><span aria-hidden="true">🎯</span>Sharp eye{entry.sharpEyes > 1 ? ` ×${entry.sharpEyes}` : ''}</p> : null}
+                {entry?.sharpEyes ? <p className="m-0 mt-xs flex items-center gap-xxs text-xs font-medium" data-sharp-eyes={entry.sharpEyes}><span aria-hidden="true">🎯</span>Sharp eye{entry.sharpEyes > 1 ? ` ×${entry.sharpEyes}` : ''}</p> : null}
                 <p className="m-0 mt-xs flex flex-wrap items-center gap-xs text-xs text-neutral-7">
                   {taxonomyLine(species)}
                   {status && <span className={`rounded-full px-xs py-xxs font-medium ${status.badge}`}>{status.label}</span>}
@@ -110,7 +119,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
               </li>
             );
           })}
-          {hidden > 0 && found.length > 0 && (
+          {hidden > 0 && listed.length > 0 && (
             <li className="p-s text-center text-xs text-neutral-7">{hidden} more animal{hidden === 1 ? '' : 's'} to discover.</li>
           )}
           {words.length > 0 && (
@@ -128,7 +137,7 @@ export function JournalSheet({ pool, journal, records, onClose }: { pool: CluePo
               </details>
             </li>
           )}
-          {found.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">Range maps: IUCN Red List and BirdLife International. Realms: One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org</li>}
+          {listed.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">Range maps: IUCN Red List and BirdLife International. Realms: One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org</li>}
         </ul>
       </motion.div>
     </div>
