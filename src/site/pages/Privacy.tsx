@@ -3,7 +3,7 @@ import LegalArticle from '../LegalArticle';
 
 export default function Privacy() {
   return (
-    <LegalArticle title="Privacy Policy" updated="December 25, 2026">
+    <LegalArticle title="Privacy Policy" updated="December 26, 2026">
       <p>
         Critter Connect is a free game about real animals. It has no accounts, and we never ask who you are. This page
         explains what stays on your device and what other services see.
@@ -13,8 +13,8 @@ export default function Privacy() {
       <ul>
         <li>We don&apos;t ask for your name or email.</li>
         <li>
-          Your Field Journal, the chapters you&apos;ve finished and a few settings (like whether you&apos;ve seen the
-          how-to-play screen) are saved in your browser only. Clearing your browser data removes them.
+          Your Field Journal, the badges you&apos;ve earned, the turtles you&apos;ve met in a chapter and a few settings
+          (like whether you&apos;ve seen the how-to-play screen) are saved in your browser only. Clearing your browser data removes them.
         </li>
         <li>The rounds you play aren&apos;t sent to us. Nothing about how you play is kept in our database.</li>
       </ul>
@@ -46,8 +46,8 @@ export default function Privacy() {
 
       <h2>Deleting your data</h2>
       <p>
-        Your Field Journal and the chapters you&apos;ve finished are in your browser: clearing your browser&apos;s data
-        for play.critterconnect.org deletes them. If you played with an account while results were saved, until early
+        Your Field Journal, your badges and the turtles you&apos;ve met are in your browser: clearing your browser&apos;s
+        data for play.critterconnect.org deletes them. If you played with an account while results were saved, until early
         October 2026, and want those results deleted now, email{' '}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> from the address you used for it.
       </p>

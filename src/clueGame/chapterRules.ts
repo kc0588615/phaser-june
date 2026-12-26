@@ -1,211 +1,231 @@
-// What a chapter (chapters.ts) needs to be true, and the sets it deals. `proofOf` is the one answer to "is this true of
-// that animal, and who says so": the check, the chart and the Sources lists all read it. Pure.
-import { ANIMAL_RULES, dealClues, pickSuspectSet } from '@/clueGame/animalBoard';
-import type { Chapter, Claim, Decider, Line, QuizQuestion } from '@/clueGame/chapters';
+// What a chapter (chapters.ts) needs to be true before it opens. `proofOf` is the one answer to "is this true of that
+// animal, and who says so": the check and the Sources lists both read it. Pure.
+import { ANIMAL_RULES, tellsApart } from '@/clueGame/animalBoard';
+import type { Chapter, ChapterAnimal, Claim, Facts, Question, Round } from '@/clueGame/chapters';
+import { clueFace } from '@/clueGame/clueFaces';
 import { tagOutcome } from '@/clueGame/deduction';
-import type { Journal } from '@/clueGame/journal';
-import type { CluePool } from '@/clueGame/pool';
-import type { Book, Source } from '@/clueGame/questionMatch';
+import { animalNamed, type CluePool, type SpeciesPhoto } from '@/clueGame/pool';
+import { COLUMN_LABEL, PREFIX_CATEGORY, type Book, type Source } from '@/clueGame/questionMatch';
+import { regionOfCountry } from '@/clueGame/regions';
 import { SIGNS, heldSigns, isKnownSign, signProblems } from '@/clueGame/signs';
-import { clueTags, prefixOf } from '@/clueGame/traits';
-import { hash32, mulberry32, shuffled } from '@/lib/seededRng';
+import { clueTags, neverAsked, prefixOf } from '@/clueGame/traits';
 
-/** `sources`: the cited pages that show it, one entry per row. */
+/** `sources`: the cited pages that show it, each once. */
 export interface Proof { is: 'yes' | 'no'; sources: Source[] }
 
 const isTrait = (tag: string): boolean => tag.includes(':');
 const NO_RECORD: ReadonlySet<string> = new Set();
 /** Whether holding one sign rules the other out. No record is passed, so only the two signs' own rules count. */
 const signsClash = (held: string, sign: string): boolean => signProblems([{ tags: [held] }, { tags: [sign] }], NO_RECORD).length > 0;
+const oncePerUrl = (sources: readonly Source[]): Source[] => sources.filter((source, i) => sources.findIndex(other => other.url === source.url) === i);
+
+/** An animal's rows, cited or not: each one's traits and signs, with the broader signs those imply. */
+function rowsOf(pool: CluePool, animal: string): Array<{ tags: string[]; source: Source | null }> {
+  const id = animalNamed(pool, animal)?.id;
+  return pool.clues.filter(clue => clue.speciesId === id).map(clue => {
+    const own = clueTags(clue).filter(tag => isTrait(tag) || isKnownSign(tag));
+    return { tags: [...new Set([...own, ...heldSigns(own)])], source: clue.source ?? null };
+  });
+}
 
 /**
  * Whether cited rows prove that the animal holds the tag, or that it doesn't; null when they prove neither. A missing
  * sign alone proves nothing. A no takes a record that rules the tag out (another value of an exclusive or complete
- * trait, a sign that denies it) or a page's word on the animal's group (`groupNoes`), and no row, cited or not, may hold
- * the tag.
+ * trait, a sign that denies it), and no row, cited or not, may hold the tag. A region is no tag of a row: a chapter's
+ * country lists decide those (`lands`).
  */
-export function proofOf(chapter: Chapter, pool: CluePool, animal: string, tag: string): Proof | null {
-  const id = pool.species.find(row => row.scientificName === animal)?.id;
-  const rows = pool.clues.filter(clue => clue.speciesId === id).map(clue => {
-    const own = clueTags(clue).filter(other => isTrait(other) || isKnownSign(other));
-    return { tags: [...new Set([...own, ...heldSigns(own)])], source: clue.source ?? null };
-  });
+export function proofOf(pool: CluePool, animal: string, tag: string): Proof | null {
+  // An old row may still hold a retired sign, which has no meaning left to prove.
+  if (!isTrait(tag) && (!isKnownSign(tag) || SIGNS[tag].retired)) return null;
+  const rows = rowsOf(pool, animal);
   const held = new Set(rows.flatMap(row => row.tags));
-  const citedRows = (shows: (other: string) => boolean): Source[] =>
-    rows.flatMap(({ tags, source }) => (source?.url && pool.citations[source.url] && tags.some(shows) ? [source] : []));
-  const proof = (is: Proof['is'], sources: Source[]): Proof | null => (sources.length ? { is, sources } : null);
-
-  if (held.has(tag)) return proof('yes', citedRows(other => other === tag));
-  if (isTrait(tag)) return tagOutcome(tag, held) === 'unknown' ? null : proof('no', citedRows(other => prefixOf(other) === prefixOf(tag)));
-  // signProblems complains about a misspelt or retired sign too, and that is no proof.
-  if (!isKnownSign(tag) || SIGNS[tag].retired) return null;
-  const denied = proof('no', citedRows(other => !isTrait(other) && !SIGNS[other].retired && signsClash(other, tag)));
-  if (denied) return denied;
-  const group = chapter.groupNoes.find(no => no.tag === tag && held.has(no.group));
-  const members = group ? citedRows(other => other === group.group) : [];
-  return group && members.length && pool.citations[group.page] ? { is: 'no', sources: [pageSource(chapter, group.page), ...members] } : null;
-}
-
-/** A chapter page as a source. Its name is never shown: a chapter opens only when all its pages have a citation. */
-const pageSource = (chapter: Chapter, url: string): Source => ({ name: chapter.sources.find(source => source.url === url)?.source ?? url, url });
-
-// ---- The check ----
-
-const claimOf = (of: readonly string[], { tag, is }: Decider): Claim => (is === 'yes' ? { of, yes: [tag] } : { of, no: [tag] });
-/** Every option, the right one first: for proofs. Screens use questionOrder. */
-export const optionsOf = (question: QuizQuestion): string[] => [question.right, ...question.wrong];
-
-/** All a question says or implies, as lines to prove. */
-function questionLines(question: QuizQuestion): Array<Pick<Line, 'claims' | 'pages'> & { what: string }> {
-  const { right, wrong, answer, premise, reasons, why } = question;
-  const options = optionsOf(question);
-  const decides = (decider: Decider): Claim[] => [claimOf([right], decider), claimOf(wrong, { tag: decider.tag, is: decider.is === 'yes' ? 'no' : 'yes' })];
-  return [
-    { what: 'premise', claims: [{ of: options, yes: premise }], pages: [] },
-    { what: 'answer', claims: decides(answer), pages: [] },
-    ...(reasons ? [
-      { what: 'right reason', claims: decides(reasons.right), pages: reasons.right.pages },
-      { what: 'wrong reason', claims: [{ of: options, yes: reasons.wrong.map(reason => reason.tag) }], pages: [] },
-    ] : []),
-    { what: 'why', claims: why.claims, pages: why.pages },
-  ];
-}
-
-const repeats = (items: readonly string[]): boolean => new Set(items).size !== items.length;
-
-function chapterProblems(chapter: Chapter, pool: CluePool): string[] {
-  const photoOf = new Map(pool.species.map(row => [row.scientificName, row.photo ?? null]));
-  const claimProblems = ({ of, yes = [], no = [] }: Claim) => of.flatMap(animal => ([['yes', yes], ['no', no]] as const).flatMap(([is, tags]) => tags.flatMap(tag => {
-    const proved = proofOf(chapter, pool, animal, tag)?.is;
-    return proved === is ? [] : [`${animal} ${tag} should be ${is}, but cited records say ${proved ?? 'nothing'}`];
-  })));
-  const pageProblems = (url: string) => {
-    const source = chapter.sources.find(listed => listed.url === url);
-    if (!source) return [`${url} isn't in the chapter's sources`];
-    return [...(source.says.trim() ? [] : [`${url} has no quote`]), ...(pool.citations[url] ? [] : [`no citation for ${url}`])];
+  const proof = (is: Proof['is'], shows: (other: string) => boolean): Proof | null => {
+    const sources = oncePerUrl(rows.flatMap(({ tags, source }) => (source?.url && pool.citations[source.url] && tags.some(shows) ? [source] : [])));
+    return sources.length ? { is, sources } : null;
   };
-  const lineProblems = (where: string, { claims, pages }: Pick<Line, 'claims' | 'pages'>) =>
-    [...claims.flatMap(claimProblems), ...pages.flatMap(pageProblems)].map(problem => `${where}: ${problem}`);
-  const questionProblems = (question: QuizQuestion, where: string) => {
-    const options = optionsOf(question);
-    const { reasons, photosOnly } = question;
-    return [
-      ...(repeats(options) || options.some(option => !chapter.animals.includes(option)) ? [`${where}: options must be different animals of the chapter`] : []),
-      ...(reasons && repeats([reasons.right.tag, ...reasons.wrong.map(reason => reason.tag)]) ? [`${where}: two reasons have one tag`] : []),
-      ...options.flatMap(option => {
-        const photo = photoOf.get(option);
-        if (!photo) return [`${where}: ${option} has no photo`];
-        // The licence asks for all three. poolFromRows puts the file's own address where a row has no page.
-        const page = photo.page === photo.url ? '' : photo.page;
-        const missing = Object.entries({ credit: photo.credit, license: photo.license, page }).filter(([, value]) => !value.trim());
-        return [
-          ...missing.map(([part]) => `${where}: ${option}'s photo has no ${part}`),
-          ...(photosOnly && photosOnly[option]?.page !== photo.page ? [`${where}: ${option}'s photo isn't the one described`] : []),
-        ];
-      }),
-      ...questionLines(question).flatMap(({ what, ...line }) => lineProblems(`${where} ${what}`, line)),
-    ];
-  };
-  return [...new Set([
-    ...chapter.animals.filter(animal => !photoOf.has(animal)).map(animal => `${animal} isn't in the pool`),
-    ...chapter.points.flatMap((point, i) => lineProblems(`point ${i + 1}`, point)),
-    ...chapter.chart.rows.flatMap(row => chapter.chart.columns
-      .filter(column => chartCell(chapter, pool, row.animals, column.tag) === null)
-      .map(column => `chart: ${row.label} × ${column.label} has nothing to show`)),
-    ...chapter.quiz.flatMap((question, i) => questionProblems(question, `question ${i + 1}`)),
-    ...chapter.groupNoes.flatMap(({ group, tag, page }) => lineProblems(`group ${group} without ${tag}`, { claims: [], pages: [page] })),
-  ])];
-}
-
-/** All a chapter needs to open: its words proved, and its sets. A chapter with any problem isn't shown. */
-export function checkChapter(chapter: Chapter, pool: CluePool, book: Book): { problems: string[]; sets: number[][] } {
-  const sets = chapterSets(chapter, book);
-  return { problems: [...chapterProblems(chapter, pool), ...(sets ? [] : ["can't deal enough sets that ask its lesson"])], sets: sets ?? [] };
-}
-
-// ---- Dealing ----
-
-/** Each set is picked from a random part of the chapter (`share` of it, at least `least`), so the closest relatives
- *  don't always come together. Done after the pass that has `sets` sets with every animal in `each` of them. */
-const CHAPTER_DEAL = { least: 6, share: 0.6, sets: 8, each: 3, passes: 20 };
-
-/** The chapter's suspect sets, the same every time: each asks its lesson and at most one map question. Null when it can't reach the goal. */
-export function chapterSets(chapter: Chapter, book: Book): number[][] | null {
-  const names = new Set(chapter.animals);
-  const ids = [...book.byId.values()].filter(animal => names.has(animal.scientificName)).map(animal => animal.id).sort((a, b) => a - b);
-  if (ids.length < names.size) return null;
-  const partSize = Math.max(CHAPTER_DEAL.least, Math.ceil(ids.length * CHAPTER_DEAL.share));
-  const sets = new Map<string, number[]>();
-  const enough = () => sets.size >= CHAPTER_DEAL.sets && ids.every(id => [...sets.values()].filter(set => set.includes(id)).length >= CHAPTER_DEAL.each);
-  for (let pass = 0; pass < CHAPTER_DEAL.passes && !enough(); pass++) {
-    for (const id of ids) {
-      const rng = mulberry32(hash32(`${chapter.key}:${id}:${pass}`));
-      const rest = ids.filter(other => other !== id);
-      const part = [id];
-      while (part.length < partSize && rest.length) part.push(...rest.splice(Math.floor(rng() * rest.length), 1));
-      const set = pickSuspectSet(book, part, id, ANIMAL_RULES, null);
-      if (!set || sets.has(set.join())) continue;
-      const tags = dealClues(book, set, null, ANIMAL_RULES.clues)!.map(clue => clue.tag); // pickSuspectSet returns only sets that deal
-      if (tags.some(tag => chapter.lesson.includes(tag)) && tags.filter(tag => prefixOf(tag) === 'region').length <= 1) sets.set(set.join(), set);
-    }
-  }
-  return enough() ? [...sets.values()] : null;
-}
-
-// ---- What the screens show ----
-
-/** A chart cell: yes or no when proved of every animal, else the animals proved yes; null when there is nothing to show. */
-export function chartCell(chapter: Chapter, pool: CluePool, animals: readonly string[], tag: string): 'yes' | 'no' | string[] | null {
-  const proved = animals.map(animal => proofOf(chapter, pool, animal, tag)?.is);
-  if (proved.every(is => is === 'yes')) return 'yes';
-  if (proved.every(is => is === 'no')) return 'no';
-  const names = animals.filter((_, i) => proved[i] === 'yes');
-  return names.length ? names : null;
+  if (held.has(tag)) return proof('yes', other => other === tag);
+  if (isTrait(tag)) return tagOutcome(tag, held) === 'unknown' ? null : proof('no', other => prefixOf(other) === prefixOf(tag));
+  return proof('no', other => !isTrait(other) && !SIGNS[other].retired && signsClash(other, tag));
 }
 
 /** The listed pages, then the cited pages behind every claim, each page once. */
 export function lineSources(chapter: Chapter, pool: CluePool, claims: readonly Claim[], pages: readonly string[]): Source[] {
-  const proofs = claims.flatMap(({ of, yes = [], no = [] }) => of.flatMap(animal => [...yes, ...no].flatMap(tag => proofOf(chapter, pool, animal, tag)?.sources ?? [])));
-  const all = [...pages.map(url => pageSource(chapter, url)), ...proofs];
-  return all.filter((source, i) => all.findIndex(other => other.url === source.url) === i);
+  // A page's name is never shown: a chapter opens only when all its pages have a citation.
+  const listed = pages.map(url => ({ name: chapter.sources.find(source => source.url === url)?.source ?? url, url }));
+  const proofs = claims.flatMap(({ of, yes = [], no = [] }) => of.flatMap(animal => [...yes, ...no].flatMap(tag => proofOf(pool, animal, tag)?.sources ?? [])));
+  return oncePerUrl([...listed, ...proofs]);
 }
 
-/** The sources of *Read*: behind its points, and behind every cell of its chart. */
-export function readSources(chapter: Chapter, pool: CluePool): Source[] {
-  const cellClaims = chapter.chart.rows.flatMap(({ animals }) => chapter.chart.columns.map(({ tag }): Claim => {
-    const cell = chartCell(chapter, pool, animals, tag);
-    return cell === 'no' ? { of: animals, no: [tag] } : { of: cell === 'yes' ? animals : cell ?? [], yes: [tag] };
+/** What a round says of an animal and its look-alike: both hold the signs they share, each on its own page. */
+export function lookAlikeFacts({ shared: signs }: Chapter, { lookAlikes }: Round, animal: string): Facts {
+  const { like, shared } = lookAlikes[animal];
+  const both = [animal, like];
+  return {
+    claims: [{ of: both, yes: shared }],
+    pages: [...new Set(shared.flatMap(sign => both.flatMap(one => signs[sign]?.pages[one] ?? [])))],
+    words: shared.flatMap(sign => signs[sign]?.words ?? []),
+  };
+}
+
+/** What a round's review says besides the signatures: each look-alike, and the note. */
+export const reviewFacts = (chapter: Chapter, round: Round): Facts[] =>
+  [...Object.keys(round.lookAlikes).map(animal => lookAlikeFacts(chapter, round, animal)), ...(round.note ? [round.note] : [])];
+
+/** Every animal a round shows before and after its board: the board's, and the twin beside it. */
+export const metIn = ({ animals, twins }: Round): string[] => [...animals, ...(twins?.slice(1) ?? [])];
+
+// ---- The check ----
+
+type Answer = 'yes' | 'no';
+const answer = (is: boolean): Answer => (is ? 'yes' : 'no');
+const areDistinct = (items: readonly string[], count: number): boolean => items.length === count && new Set(items).size === count;
+
+function claimProblems(pool: CluePool, { of, yes = [], no = [] }: Claim): string[] {
+  const wanted = [...yes.map(tag => ({ tag, is: 'yes' })), ...no.map(tag => ({ tag, is: 'no' }))];
+  return of.flatMap(animal => wanted.flatMap(({ tag, is }) => {
+    const proved = proofOf(pool, animal, tag)?.is;
+    return proved === is ? [] : [`${animal} ${tag} should be ${is}, but cited records say ${proved ?? 'nothing'}`];
   }));
-  return lineSources(chapter, pool, [...chapter.points.flatMap(point => point.claims), ...cellClaims], chapter.points.flatMap(point => point.pages));
 }
 
-/** The sources of a question: behind what it asks, its answer, its reasons and its explanation. */
-export function questionSources(chapter: Chapter, pool: CluePool, question: QuizQuestion): Source[] {
-  const lines = questionLines(question);
-  return lineSources(chapter, pool, lines.flatMap(line => line.claims), lines.flatMap(line => line.pages));
+/** Every page a line or an answer names must be among the chapter's `sources`, which sourceProblems checks. */
+const unlisted = (chapter: Chapter, pages: readonly string[]): string[] =>
+  pages.filter(url => !chapter.sources.some(source => source.url === url)).map(url => `${url} isn't in the chapter's sources`);
+
+const factProblems = (chapter: Chapter, pool: CluePool, { claims, pages }: Facts): string[] => [
+  ...(claims.length || pages.length ? [] : ['rests on nothing']),
+  ...claims.flatMap(claim => claimProblems(pool, claim)),
+  ...unlisted(chapter, pages),
+];
+
+function sourceProblems(chapter: Chapter, pool: CluePool): string[] {
+  return chapter.sources.flatMap(({ url, says }) => [
+    ...(says.length && says.every(quote => quote.trim()) ? [] : [`${url} has no quote`]),
+    ...(pool.citations[url] ? [] : [`no citation for ${url}`]),
+  ]);
 }
 
-/** The animals the quiz shows, in the chapter's order. */
-export function quizAnimals(chapter: Chapter): string[] {
-  const shown = new Set(chapter.quiz.flatMap(optionsOf));
-  return chapter.animals.filter(animal => shown.has(animal));
+function photoProblems(animal: string, described: ChapterAnimal['photo'], photo: SpeciesPhoto | null): string[] {
+  if (!described) return photo ? [`${animal} has a photo the chapter doesn't describe`] : [];
+  if (!photo) return [`${animal} has no photo, but the chapter describes one`];
+  // The licence asks for all three. poolFromRows puts the file's own address where a row has no page.
+  const needed = { credit: photo.credit, license: photo.license, page: photo.page === photo.url ? '' : photo.page };
+  return [
+    ...(photo.page === described.page ? [] : [`the photo of ${animal} isn't the one described`]),
+    ...Object.entries(needed).filter(([, value]) => !value.trim()).map(([part]) => `the photo of ${animal} has no ${part}`),
+  ];
 }
 
-/** Question `index`'s options and reasons in the order an attempt shows them: always the same for its `seed`, and the right one in no fixed place. */
-export function questionOrder(question: QuizQuestion, seed: number, index: number): { options: string[]; reasons: Array<{ tag: string; text: string }> } {
-  const { reasons } = question;
-  const order = <T>(items: readonly T[], what: string): T[] => shuffled(items, mulberry32(hash32(`${seed}:${index}:${what}`)));
-  return { options: order(optionsOf(question), 'options'), reasons: order(reasons ? [reasons.right, ...reasons.wrong] : [], 'reasons') };
+/** The animals shown together with this one: on its boards, as a twin beside them, or on its match screen. */
+function besides(chapter: Chapter, animal: string): string[] {
+  const groups = [...chapter.rounds.map(round => [...round.animals, ...(round.twins ?? [])]), ...chapter.match];
+  return [...new Set(groups.filter(group => group.includes(animal)).flat())].filter(other => other !== animal);
 }
 
-/** How many of the chapter's animals the journal holds, wherever they were found. */
-export function foundIn(chapter: Chapter, journal: Journal): number {
-  return chapter.animals.filter(animal => Object.hasOwn(journal, animal)).length;
+function animalProblems(chapter: Chapter, pool: CluePool, animal: string): string[] {
+  const species = animalNamed(pool, animal);
+  if (!species) return [`${animal} isn't in the pool`];
+  const { signature, own, lands, photo } = chapter.animals[animal];
+  return [
+    ...(signature.claims.some(claim => claim.of.includes(animal)) ? [] : [`signature of ${animal}: says nothing about it`]),
+    ...factProblems(chapter, pool, signature).map(problem => `signature of ${animal}: ${problem}`),
+    ...[
+      ...claimProblems(pool, { of: [animal], yes: [own] }),
+      ...besides(chapter, animal).filter(other => rowsOf(pool, other).some(row => row.tags.includes(own))).map(other => `${other} holds ${own} too`),
+    ].map(problem => `own sign of ${animal}: ${problem}`),
+    ...(lands.length ? [] : [`${animal} has no countries`]),
+    ...lands.filter(code => !regionOfCountry(code)).map(code => `${animal}: the map has no country ${code}`),
+    ...photoProblems(animal, photo, species.photo ?? null),
+  ];
 }
 
-/** The line after a round. `journal` already holds this round's find. */
-export function roundLine(chapter: Chapter, { scientificName, commonName }: { scientificName: string; commonName: string }, found: boolean, journal: Journal): string {
-  const count = `${foundIn(chapter, journal)} of ${chapter.animals.length} found.`;
-  if (!found) return `The ${commonName} got away. Still ${count}`;
-  return (journal[scientificName]?.timesSolved ?? 0) > 1 ? `${commonName} again. ${count}` : `New in ${chapter.name}: ${commonName}. ${count}`;
+/** An authored answer against the record the game plays by, and against its proof: the country list for a region, else cited rows or the page named for it. */
+function answerProblems(chapter: Chapter, pool: CluePool, book: Book, { tag, yes, pages = {} }: Question, animal: string): string[] {
+  const id = animalNamed(pool, animal)?.id;
+  if (id === undefined || !Object.hasOwn(chapter.animals, animal)) return []; // reported once, not for every answer
+  const authored = answer(yes.includes(animal));
+  const record = book.traits.get(id)?.get(prefixOf(tag)!);
+  const recorded = record && answer(record.has(tag));
+  const problems = recorded === authored ? [] : [recorded ? `the record of ${animal} says ${recorded}, the chapter ${authored}` : `${animal} has no record`];
+  if (prefixOf(tag) === 'region') {
+    const listed = answer(chapter.animals[animal].lands.some(code => `region:${regionOfCountry(code)}` === tag));
+    return listed === authored ? problems : [...problems, `the countries of ${animal} say ${listed}, the chapter ${authored}`];
+  }
+  const proved = proofOf(pool, animal, tag)?.is ?? (Object.hasOwn(pages, animal) ? authored : null);
+  if (proved === authored) return problems;
+  return [...problems, proved ? `${animal} is proved ${proved}, not ${authored}` : `nothing proves the ${authored} of ${animal}`];
+}
+
+function questionProblems(chapter: Chapter, pool: CluePool, book: Book, round: Round, question: Question): string[] {
+  const { tag, yes, pages = {} } = question;
+  if (!Object.hasOwn(PREFIX_CATEGORY, prefixOf(tag) ?? '') || !Object.hasOwn(COLUMN_LABEL, tag) || neverAsked(tag)) return [`"${tag}" can't be asked`];
+  return [
+    ...[...yes, ...Object.keys(pages)].filter(animal => !round.animals.includes(animal)).map(animal => `${animal} isn't on the board`),
+    ...unlisted(chapter, Object.values(pages)),
+    ...round.animals.flatMap(animal => answerProblems(chapter, pool, book, question, animal)),
+  ].map(problem => `${tag}: ${problem}`);
+}
+
+function lookAlikeProblems(chapter: Chapter, pool: CluePool, round: Round, animal: string): string[] {
+  const { animals, twins, lookAlikes } = round;
+  if (!Object.hasOwn(lookAlikes, animal)) return [`${animal} has no look-alike`];
+  const { like, shared } = lookAlikes[animal];
+  const beside = animals.includes(like) || (twins?.[0] === animal && twins[1] === like);
+  return [
+    ...(like !== animal && beside ? [] : [`${animal} can't be like ${like}`]),
+    ...(shared.length ? [] : [`${animal} and ${like} share no sign`]),
+    ...factProblems(chapter, pool, lookAlikeFacts(chapter, round, animal)).map(problem => `look-alikes: ${problem}`),
+  ];
+}
+
+function roundProblems(chapter: Chapter, pool: CluePool, book: Book, round: Round): string[] {
+  const { animals, theme, questions, twins, note } = round;
+  const { suspects, clues } = ANIMAL_RULES;
+  const tags = questions.map(question => question.tag);
+  const rows = questions.map(({ yes }) => ({ row: animals.map(animal => yes.includes(animal)) }));
+  return [
+    ...(areDistinct(animals, suspects) ? [] : [`needs ${suspects} different animals`]),
+    ...(areDistinct(tags, clues) ? [] : [`needs ${clues} different questions`]),
+    ...(new Set(tags.map(clueFace)).size === tags.length ? [] : ['two questions show the same picture']),
+    ...(tellsApart(rows, animals.length) ? [] : ["the questions don't tell every animal apart"]),
+    ...questions.flatMap(question => questionProblems(chapter, pool, book, round, question)),
+    ...chapter.apart.filter(pair => pair.every(animal => animals.includes(animal))).map(pair => `${pair.join(' and ')} share a board`),
+    ...(twins && !(animals.includes(twins[0]) && !animals.includes(twins[1])) ? ['the twins must be one on the board and one off it, in that order'] : []),
+    ...animals.flatMap(animal => lookAlikeProblems(chapter, pool, round, animal)),
+    ...factProblems(chapter, pool, theme).map(problem => `theme: ${problem}`),
+    ...(note ? factProblems(chapter, pool, note).map(problem => `note: ${problem}`) : []),
+  ];
+}
+
+/** Whether every animal of the chapter is met in the rounds, and matched once. */
+function coverProblems(chapter: Chapter): string[] {
+  const matched = chapter.match.flat();
+  const shown = { rounds: chapter.rounds.flatMap(round => [...round.animals, ...(round.twins ?? [])]), match: matched };
+  return [
+    ...Object.entries(shown).flatMap(([where, animals]) => [
+      ...animals.filter(animal => !Object.hasOwn(chapter.animals, animal)).map(animal => `the ${where}: ${animal} isn't in the chapter`),
+      ...Object.keys(chapter.animals).filter(animal => !animals.includes(animal)).map(animal => `${animal} is missing from the ${where}`),
+    ]),
+    ...matched.filter((animal, i) => matched.indexOf(animal) !== i).map(animal => `the match has ${animal} twice`),
+  ];
+}
+
+function badgeProblems({ badges, animals }: Chapter): string[] {
+  const total = Object.keys(animals).length;
+  const rising = badges.every(({ least }, i) => least > (badges[i - 1]?.least ?? 0));
+  return [
+    ...(badges.map(badge => badge.level).join() === 'bronze,silver,gold' && rising ? [] : ['badges must be bronze, silver and gold, each harder than the last']),
+    ...(badges.at(-1)?.least === total ? [] : [`gold takes all ${total}`]),
+  ];
+}
+
+/** All that keeps a chapter from opening, one line each; none for a sound one. */
+export function checkChapter(chapter: Chapter, pool: CluePool, book: Book): string[] {
+  return [...new Set([
+    ...Object.keys(chapter.animals).flatMap(animal => animalProblems(chapter, pool, animal)),
+    ...chapter.rounds.flatMap((round, i) => roundProblems(chapter, pool, book, round).map(problem => `round ${i + 1}: ${problem}`)),
+    ...coverProblems(chapter),
+    ...badgeProblems(chapter),
+    ...sourceProblems(chapter, pool),
+  ])];
 }

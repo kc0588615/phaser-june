@@ -10,10 +10,14 @@
 //  8. Out of moves, a right name saves the round.
 //  9. An order answers before it's full, or answers wrongly.
 // Plan 2026-11-23-sign-audit §1.4-1.5 (A7-A9), further down: one fit predicate, and how animals leave the board.
+// Plan 2026-12-25-cc-turtle-badge, list A (Q1-Q3), at the end: a board whose questions are given, not dealt.
+//  Q1. A question for which a suspect has no record is dealt as a no; it must throw.
+//  Q2. The questions come in another order, or an answer lands on the wrong animal once the suspects are sorted.
+//  Q3. Without `questions`, a continent's set gets another deck than the dealer's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ANIMAL_RULES, animalFitsNote, applyPhase, dealClues, endOfMove, fullTable, mark, nameIt, newAnimalRound, newTrail, pickSuspectSet,
+  ANIMAL_RULES, CLUE_GEMS, animalFitsNote, applyPhase, dealClues, endOfMove, fullTable, mark, nameIt, newAnimalRound, newTrail, pickSuspectSet,
   questionGroups, roundStillFits, scoreRound, starsFor, stillPossible, tellsApart, tileCells, trailAfter, trailFinished, travelOf,
   witnessNotes, type AnimalRound, type Clue,
 } from '@/clueGame/animalBoard';
@@ -24,6 +28,7 @@ import { animalDebugSummary, animalSessionReducer } from '@/clueGame/animalSessi
 import { SIGNS, heldSigns, signsOf, witnessSentence, type SignEntry } from '@/clueGame/signs';
 import type { ContinentKey } from '@/clueGame/regions';
 import { hash32, mulberry32 } from '@/lib/seededRng';
+import { CHAPTERS } from '@/clueGame/chapters';
 import { profiles, sources } from './contentPool';
 
 const animals = animalsFromProfiles(profiles, sources, () => undefined);
@@ -704,5 +709,48 @@ test('W9: every dealt sign stands behind a whole mystery note, and the debug sum
   for (const entry of summary.witness) {
     assert.ok(entry.behind.length > 0, `W9 summary ${entry.sign}: behind empty`);
     for (const text of entry.behind) assert.ok(!text.includes('____'), `W9 summary ${entry.sign}: "${text}"`);
+  }
+});
+
+// ---- Given questions (plan 2026-12-25-cc-turtle-badge, list A) ----
+
+const idOf = (scientificName: string) => animals.find(animal => animal.scientificName === scientificName)!.id;
+/** Every chapter's boards, as its data has them: the animals unsorted, each question with the animals it is a yes for. */
+const givenBoards = CHAPTERS.flatMap(chapter => chapter.rounds.map(({ animals: suspects, questions }) => ({
+  suspects: suspects.map(idOf), questions: questions.map(({ tag }) => tag), yes: questions.map(({ yes }) => yes.map(idOf)),
+})));
+
+test('Q1: a given question a suspect has no record for throws', () => {
+  const [{ suspects, questions }] = givenBoards;
+  const [prefix] = questions[2].split(':');
+  for (const blank of suspects) {
+    const records = new Map(book.traits.get(blank));
+    assert.ok(records.delete(prefix));
+    const holed: Book = { ...book, traits: new Map(book.traits).set(blank, records) };
+    assert.throws(() => newAnimalRound(holed, ANIMAL_RULES, { suspects, mysteryId: suspects[0], place: null, questions }), new RegExp(questions[2]));
+  }
+});
+
+test('Q2: given questions keep their order and gems, and each answer stays with its animal', () => {
+  assert.ok(givenBoards.some(({ suspects }) => suspects.some((suspect, i) => i > 0 && suspect < suspects[i - 1])), 'some board lists its animals unsorted');
+  for (const { suspects, questions, yes } of givenBoards) {
+    for (const order of [questions, [...questions].reverse()]) {
+      const dealt = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId: suspects[0], place: null, questions: order });
+      assert.deepEqual(dealt.orders.map(({ tag }) => tag), order);
+      assert.deepEqual(dealt.orders.map(({ gem }) => gem), CLUE_GEMS.slice(0, order.length));
+      for (const { tag, row } of dealt.orders) {
+        assert.deepEqual(dealt.suspects.filter((_, i) => row[i]), [...yes[questions.indexOf(tag)]].sort((a, b) => a - b), tag);
+      }
+      assert.ok(roundStillFits(book, dealt), 'a saved one still fits');
+    }
+  }
+});
+
+test("Q3: without given questions, a set gets the dealer's deck", () => {
+  for (const place of PLACES) {
+    for (const set of sets(place)) {
+      const { orders } = newAnimalRound(book, ANIMAL_RULES, { suspects: set, mysteryId: set[0], place });
+      assert.deepEqual(orders.map(({ tag, question, short, row }) => ({ tag, question, short, row })), dealClues(book, set, place, ANIMAL_RULES.clues));
+    }
   }
 });

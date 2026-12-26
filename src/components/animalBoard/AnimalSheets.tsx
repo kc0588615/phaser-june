@@ -13,6 +13,7 @@ import { clueFace } from '@/clueGame/clueFaces';
 import type { CluePool, PoolSpecies } from '@/clueGame/pool';
 import { CATEGORY_LABELS, CHARGE_CATEGORIES, categoryOf, prefixOf, type Animal, type ChargeCategory, type Sign } from '@/clueGame/questionMatch';
 import { signCategory, signPhrase } from '@/clueGame/signs';
+import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
 import { FactsWithSources } from '@/components/clueGame/FactsWithSources';
 import { GlossaryText } from '@/components/clueGame/GlossaryText';
 import { Sheet } from '@/components/clueGame/Sheet';
@@ -22,6 +23,7 @@ import { backdropMotion, dialogMotion, drawerUpMotion, SMALL, useOverlayPresence
 import { currentTheme, setTheme } from '@/lib/theme';
 import { SuspectPhoto, TrapCard } from './AnimalCard';
 import { CategoryMark } from './CategoryMark';
+import type { ChapterBoard } from './useAnimalSession';
 
 export const ANIMAL_HOW_TO_KEY = 'critter-connect:animal-board-how-to:v5';
 
@@ -40,8 +42,10 @@ const SWIPE = 40;
 /** Set once the field guide has nudged sideways, to show it swipes (plan 048). */
 const GUIDE_SWIPE_HINT_KEY = 'critter-connect:guide-swipe-hint:v1';
 
-export function SuspectSheet({ animal, species, speciesById, round, top, pencil, onPencil, onMark, onName, onShow, onClose }: {
+export function SuspectSheet({ animal, species, speciesById, round, inChapter, top, pencil, onPencil, onMark, onName, onShow, onClose }: {
   animal: Animal; species: PoolSpecies | undefined; speciesById: Map<number, PoolSpecies>; round: AnimalRound;
+  /** On a chapter's board: no score, and the page has already asked for the photos. */
+  inChapter: boolean;
   /** The board's top edge (px from the viewport top): the drawer reaches up to it. */
   top: number;
   pencil: Readonly<Record<string, 'yes' | 'no'>>;
@@ -90,7 +94,7 @@ export function SuspectSheet({ animal, species, speciesById, round, top, pencil,
   // Naming asks twice: one try, and a wrong one loses the round. A new animal's guide, or one ruled out from the grid, starts unasked.
   const [confirming, setConfirming] = useState(false);
   // Plan 054: a right name scores the pencil marks once an animal is ruled out (`pencilBonus`).
-  const scored = round.fewestIn < round.suspects.length
+  const scored = !inChapter && round.fewestIn < round.suspects.length
     && round.suspects.some((id, i) => id !== animal.id && !round.released.includes(id) && round.orders.some(order => !order.seen[i] && pencil[`${id}:${order.tag}`]));
   useEffect(() => setConfirming(false), [animal.id, marked]);
   const isSeen = (i: number) => round.orders[i].seen[index] || round.status !== 'playing';
@@ -203,12 +207,12 @@ export function SuspectSheet({ animal, species, speciesById, round, top, pencil,
         onClickCapture={event => { if (dragged.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } }}
       >
         {/* The neighbours' photos peek in from the sheet's edges: there is more to either side. */}
-        <GuidePeek species={speciesById.get(at(-1))} side="left" />
-        <GuidePeek species={speciesById.get(at(1))} side="right" />
+        <GuidePeek species={speciesById.get(at(-1))} side="left" loaded={inChapter} />
+        <GuidePeek species={speciesById.get(at(1))} side="right" loaded={inChapter} />
         <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
           <span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3">
             <motion.span key={animal.id} className={`block h-full w-full ${marked || released ? 'grayscale' : ''}`} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} transition={SMALL}>
-              <SuspectPhoto species={species} size={330} />
+              <SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded={inChapter} />
             </motion.span>
           </span>
           {species?.photo && <figcaption className="truncate text-xxs"><PhotoCredit photo={species.photo} /></figcaption>}
@@ -411,10 +415,10 @@ function GuideSigns({ signs }: { signs: readonly Sign[] }) {
 }
 
 /** A sliver of the previous (left) or next (right) animal's photo, in the sheet's side padding. */
-function GuidePeek({ species, side }: { species: PoolSpecies | undefined; side: 'left' | 'right' }) {
+function GuidePeek({ species, side, loaded }: { species: PoolSpecies | undefined; side: 'left' | 'right'; loaded: boolean }) {
   return (
     <span className={`pointer-events-none absolute top-0 aspect-[1/9] w-3 overflow-hidden bg-neutral-3 opacity-70 ${side === 'left' ? '-left-6 rounded-r-xs' : '-right-6 rounded-l-xs'}`} aria-hidden="true">
-      <span className={`absolute inset-y-0 w-36 ${side === 'left' ? 'right-0' : 'left-0'}`}><SuspectPhoto species={species} size={120} /></span>
+      <span className={`absolute inset-y-0 w-36 ${side === 'left' ? 'right-0' : 'left-0'}`}><SuspectPhoto species={species} size={loaded ? CARD_PHOTO_PX : 120} loaded={loaded} /></span>
     </span>
   );
 }
@@ -497,8 +501,8 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
 /** The menu behind the grid's corner button: the place and trail, then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
 export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
   title: string;
-  /** Where the trail stands ([label, value]); null while loading. */
-  stats: Array<[string, string | number]> | null;
+  /** Where the trail stands ([label, value]), or a chapter's board ([line]); null while loading. */
+  stats: Array<[label: string, value?: string | number]> | null;
   /** This session's seed, and the address that deals the same animals again. */
   seed: number;
   replayPath: string;
@@ -525,7 +529,7 @@ export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, aut
       title={title}
       detail={stats ? (
         <p className="m-0 flex flex-wrap gap-xxs">
-          {stats.map(([label, value]) => <span key={label} className="rounded-xs bg-neutral-3 px-xs py-xxs text-xs text-neutral-8">{label} <b className="font-data font-medium text-neutral-10">{value}</b></span>)}
+          {stats.map(([label, value]) => <span key={label} className="rounded-xs bg-neutral-3 px-xs py-xxs text-xs text-neutral-8">{label}{value !== undefined && <> <b className="font-data font-medium text-neutral-10">{value}</b></>}</span>)}
         </p>
       ) : <p className="m-0 text-xs text-neutral-7">Loading animals…</p>}
       onClose={onClose}
@@ -548,7 +552,8 @@ export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, aut
   );
 }
 
-export function OutOfMovesSheet({ round, nameOf, onName }: { round: AnimalRound; nameOf: (id: number) => string; onName: (id: number | null) => void }) {
+export function OutOfMovesSheet({ round, chapterText, nameOf, onName }: { round: AnimalRound; chapterText: ChapterText; nameOf: (id: number) => string; onName: (id: number | null) => void }) {
+  const Icon = chapterText ? Camera : HeartCrack;
   const left = round.suspects.filter(id => !round.released.includes(id));
   const presence = useOverlayPresence();
   return (
@@ -556,10 +561,10 @@ export function OutOfMovesSheet({ round, nameOf, onName }: { round: AnimalRound;
       <motion.div className="absolute inset-0 bg-neutral-10-transparent" aria-hidden="true" {...backdropMotion} />
       <motion.div className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-m bg-neutral-1 p-l pb-[max(var(--space-l),env(safe-area-inset-bottom))] text-s text-neutral-10 shadow-m" {...drawerUpMotion}>
         <div className="flex items-start gap-s">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-s bg-error-transparent text-error" aria-hidden="true"><HeartCrack className="h-6 w-6" /></span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-s bg-error-transparent text-error" aria-hidden="true"><Icon className="h-6 w-6" /></span>
           <div>
             <h2 className="m-0 text-m font-medium">Out of moves!</h2>
-            <p className="m-0 mt-xxs text-s text-neutral-7"><b className="font-medium text-neutral-10">Which one was it?</b> Name it right and you find it (★). Wrong, or skip, and you lose a heart.</p>
+            <p className="m-0 mt-xxs text-s text-neutral-7"><b className="font-medium text-neutral-10">Which one was it?</b> Name it right and you find it (★). {chapterText?.outOfMoves ?? 'Wrong, or skip, and you lose a heart.'}</p>
           </div>
         </div>
         <ul className="m-0 mt-m flex list-none flex-col gap-xs p-0" aria-label="Animals still on the board">
@@ -585,33 +590,26 @@ function endKicker({ round, end }: AnimalSession): string {
   return end?.lostBy === 'escaped' ? 'It escaped!' : end?.lostBy === 'wrong-name' ? 'Wrong animal' : 'Out of moves';
 }
 
-/** What a chapter adds to the round-end card. */
-export interface ChapterEnd {
-  /** What the round did for the chapter: found or not, and how many of its animals are (chapterRules.ts roundLine). */
-  line: string;
-  /** Where the run's end leads, and what to do as the player goes there. */
-  reviewHref: string; onReview: () => void;
-}
+/** A chapter board's own lines; null in a game with a trail, whose hearts, score and points then show. */
+type ChapterText = ChapterBoard['text'] | null;
 
 /** Read out once as the round-end card opens (AnimalGame's live region, there before the card mounts). */
-export function roundEndAnnouncement(session: AnimalSession, animal: Animal, chapterEnd: ChapterEnd | null): string {
+export function roundEndAnnouncement(session: AnimalSession, animal: Animal, chapterText: ChapterText): string {
   const { end } = session;
   if (!end) return '';
-  const result = end.outcome === 'found'
-    ? `${endKicker(session)} ${animal.name}. ${end.stars} of 3 stars, ${end.points} points.`
-    : `${endKicker(session)} It was the ${animal.name}. You lost a heart.`;
-  return chapterEnd ? `${result} ${chapterEnd.line}` : result;
+  return end.outcome === 'found'
+    ? `${endKicker(session)} ${animal.name}. ${end.stars} of 3 stars${chapterText ? '' : `, ${end.points} points`}.`
+    : `${endKicker(session)} It was the ${animal.name}. ${chapterText?.lost ?? 'You lost a heart.'}`;
 }
 
 /** A grid-key swatch: a cell of the replay grid, small, with the answered cells' edge. */
 const SWATCH = 'h-5 w-7 shrink-0 rounded-xs shadow-[inset_0_0_0_1px_var(--control-edge)]';
 
-export function RoundEndSheet({ session, animal, species, citations, chapterEnd, box, nameOf, onNext }: {
+export function RoundEndSheet({ session, animal, species, citations, chapterText, box, nameOf, onNext }: {
   session: AnimalSession; animal: Animal; species: PoolSpecies | undefined;
   /** The pool's citations by page URL, for the field notes' Sources. */
   citations: CluePool['citations'];
-  /** Null outside a chapter: its run ends on a new trail. */
-  chapterEnd: ChapterEnd | null;
+  chapterText: ChapterText;
   /** The board's box (px, viewport): the card covers the board only, so the grid (above, or beside on desktop) shows the replay (plan 052). */
   box: { top: number; left: number; width: number };
   nameOf: (id: number) => string; onNext: () => void;
@@ -641,7 +639,8 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
   const called = guesses.filter(Boolean).length;
   const answered = round.orders.some(order => order.answer);
   const notes = animal.notes;
-  const chapterLine = chapterEnd && <span data-chapter-line>{chapterEnd.line}</span>;
+  const pencilBonus = chapterText ? null : round.pencilBonus;
+  const LostIcon = chapterText ? BookOpen : HeartCrack;
   // A find pops the photo in, then fills the stars one by one (MotionConfig turns this off for reduced motion).
   const pop = (delay: number) => (found ? { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, transition: { type: 'spring' as const, stiffness: 420, damping: 18, delay } } : {});
   return (
@@ -667,7 +666,7 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
                 <span className="sr-only">{end.stars} of 3 stars</span>
               </span>
             )}
-            {found && (
+            {found && !chapterText && (
               <motion.span className="flex items-baseline gap-xxs whitespace-nowrap" {...pop(0.5 + end.stars * 0.18)}>
                 <b className="font-data text-m font-heavy text-color-1">+{end.points}</b>
                 <span className="text-s text-neutral-7">points</span>
@@ -684,7 +683,7 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
           {/* The name drops under the photo when there's no room beside it (320px phones). */}
           <div className="flex flex-wrap items-start gap-m">
             <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
-              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={330} /></motion.span>
+              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded={Boolean(chapterText)} /></motion.span>
               {species?.photo && <figcaption className="text-xs [overflow-wrap:anywhere]"><PhotoCredit photo={species.photo} /></figcaption>}
             </figure>
             <div className="flex min-w-[200px] flex-1 flex-col gap-xxs">
@@ -694,9 +693,9 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
                 <span className="text-xl font-heavy [text-wrap:balance] [overflow-wrap:anywhere]">{animal.name}</span>
               </h2>
               <p className="m-0 text-m italic text-neutral-7" lang="la">{animal.scientificName}</p>
-              {(guesses.length > 0 || round.pencilBonus !== null) && <dl className="m-0 mt-xxs flex flex-col">
+              {(guesses.length > 0 || pencilBonus !== null) && <dl className="m-0 mt-xxs flex flex-col">
                 {guesses.length > 0 && <Stat label="pencil guesses right" value={`${called}/${guesses.length}`} data-guesses={`${called}/${guesses.length}`} row />}
-                {round.pencilBonus !== null && <Stat label="pencil bonus (in the points)" value={round.pencilBonus < 0 ? `−${-round.pencilBonus}` : `+${round.pencilBonus}`} data-pencil-bonus={round.pencilBonus} row />}
+                {pencilBonus !== null && <Stat label="pencil bonus (in the points)" value={pencilBonus < 0 ? `−${-pencilBonus}` : `+${pencilBonus}`} data-pencil-bonus={pencilBonus} row />}
               </dl>}
               {sharpEye(round) && <p className="m-0 mt-xxs flex items-center gap-xs text-s font-medium" data-sharp-eye><span aria-hidden="true">🎯</span>Sharp eye! A badge for its journal page.</p>}
             </div>
@@ -710,8 +709,8 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
           </div>
           {!found && (
             <p className={`${NOTICE} bg-error-transparent`}>
-              <HeartCrack className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
-              <span>You lost a heart.{round.named && ` You named the ${nameOf(round.named.id)}.`}</span>
+              <LostIcon className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
+              <span>{chapterText?.lost ?? 'You lost a heart.'}{round.named && ` You named the ${nameOf(round.named.id)}.`}</span>
             </p>
           )}
           {/* The key to the replay in the grid above: one row per kind of cell it shows. */}
@@ -753,13 +752,11 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
         <div className="relative flex shrink-0 flex-col gap-s px-l pb-[max(var(--space-l),env(safe-area-inset-bottom))] pt-xs">
           {/* No divider: the notes fade out under the button, so it sits on the card. */}
           <div className="pointer-events-none absolute inset-x-0 bottom-full h-l bg-linear-to-t from-neutral-1 to-transparent" aria-hidden="true" />
-          {/* In the footer, so it shows without scrolling; at the run's end inside the trail's box, where it takes less room. */}
-          {chapterLine && !trail.over && <p className="m-0 text-s text-neutral-8 [text-wrap:balance]">{chapterLine}</p>}
-          {trail.over && (
+          {trail.over && !chapterText && (
             <div className="flex items-center justify-between gap-s rounded-s bg-color-3-transparent px-s py-xs">
               <div className="flex flex-col">
                 <b className="text-s font-medium">{trail.hearts > 0 ? 'Trail finished!' : 'Out of hearts: the trail is over.'}</b>
-                <span className="text-xs text-neutral-7 [text-wrap:balance]">{chapterLine ?? `Trail ${session.trailNo} total`}</span>
+                <span className="text-xs text-neutral-7">Trail {session.trailNo} total</span>
               </div>
               <dl className="m-0 flex gap-m text-center">
                 <Stat label="finds" value={`${trail.finds}/${trail.rounds}`} />
@@ -767,10 +764,7 @@ export function RoundEndSheet({ session, animal, species, citations, chapterEnd,
               </dl>
             </div>
           )}
-          {chapterEnd && trail.over
-            // No prefetch: a request before the tap would tell the server that a run ended.
-            ? <Link href={chapterEnd.reviewHref} prefetch={false} onClick={chapterEnd.onReview} className="btn btn-primary min-h-xxl w-full text-m">Read the review</Link>
-            : <button type="button" onClick={onNext} className="btn btn-primary min-h-xxl w-full text-m">{trail.over ? 'New trail' : 'Next animal'}</button>}
+          <button type="button" onClick={onNext} className="btn btn-primary min-h-xxl w-full text-m">{chapterText?.next ?? (trail.over ? 'New trail' : 'Next animal')}</button>
         </div>
       </motion.section>
     </div>
@@ -818,7 +812,7 @@ function CompareExample() {
 }
 
 /** How to play: three steps that get a first round going, the rest in a closed "More tips". "Let's play" sits outside the scrolling body. */
-export function AnimalHowToPlay({ rules, autoRuleOut, onClose }: { rules: AnimalRound['rules']; autoRuleOut: boolean; onClose: () => void }) {
+export function AnimalHowToPlay({ rules, autoRuleOut, inChapter, onClose }: { rules: AnimalRound['rules']; autoRuleOut: boolean; inChapter: boolean; onClose: () => void }) {
   useEscapeKey(onClose);
   const presence = useOverlayPresence();
   const steps: ReactNode[] = [
@@ -832,9 +826,9 @@ export function AnimalHowToPlay({ rules, autoRuleOut, onClose }: { rules: Animal
     <>Each animal&apos;s own answers start hidden. <b>Scout</b> them: clear a gem next to an animal&apos;s card and its answer to that gem&apos;s question shows. Know it already? Tap a <b>?</b> to pencil your guess, then scout it to see if you called it.</>,
     <>Hold a <b>?</b> to <b>highlight</b> it: that gem glows next to the animal&apos;s card on the board until you scout it. Hold a gem up top and every gem of it glows until its answer comes in. Hold an animal&apos;s picture to open its <b>field guide</b>, and pencil there as you read.</>,
     <>After each move, <b>Auto rule-out</b> rules out every animal with a shown answer that doesn&apos;t match; turn it off in the menu to do it all yourself. Drag a ruled-out photo again to bring it back. A ruled-out animal <b>wanders</b> a step toward the edge after each move and leaves the board there (bring it back to stop it, unless Auto rule-out is on and it doesn&apos;t match). Clear a gem next to it to release it now: your own match leaves a <b>line gem</b> in its place. Release every look-alike: the last one is your find. <b>Rule out the one caught on camera and it escapes!</b></>,
-    <>Sure already? Open its field guide and tap <b>It&apos;s this one!</b> You get one try a round, even when the moves run out: right is a find worth ★, wrong loses the round. Once you&apos;ve ruled one out, a right name also scores your <b>pencil marks</b> on the other animals: each right one adds (harder kinds of questions more), each wrong one takes away, and calling more kinds, or naming it with more animals still in (the fewest you&apos;ve had in this round), multiplies it. A bonus of {PENCIL_POINTS.sharpAt} or more from {PENCIL_POINTS.sharpPencils} or more pencil marks, none wrong, earns a second ★ and a 🎯 <b>Sharp eye</b> badge on that animal&apos;s journal page.</>,
+    <>Sure already? Open its field guide and tap <b>It&apos;s this one!</b> You get one try a round, even when the moves run out: right is a find worth ★, wrong loses the round.{!inChapter && <> Once you&apos;ve ruled one out, a right name also scores your <b>pencil marks</b> on the other animals: each right one adds (harder kinds of questions more), each wrong one takes away, and calling more kinds, or naming it with more animals still in (the fewest you&apos;ve had in this round), multiplies it. A bonus of {PENCIL_POINTS.sharpAt} or more from {PENCIL_POINTS.sharpPencils} or more pencil marks, none wrong, earns a second ★ and a 🎯 <b>Sharp eye</b> badge on that animal&apos;s journal page.</>}</>,
     <>Glowing purple <b>witness gems</b> give a note about the camera&apos;s animal and how many of the {rules.suspects} share it.</>,
-    <>{rules.moves} moves a round, {rules.trailRounds} rounds a trail, {rules.hearts} hearts. A lost round costs a heart.</>,
+    inChapter ? <>{rules.moves} moves a round.</> : <>{rules.moves} moves a round, {rules.trailRounds} rounds a trail, {rules.hearts} hearts. A lost round costs a heart.</>,
   ];
   return (
     <div className="fixed inset-0 z-[8100] grid place-items-center p-m pt-[max(var(--space-m),env(safe-area-inset-top))]" {...presence} aria-labelledby="animal-how-title">

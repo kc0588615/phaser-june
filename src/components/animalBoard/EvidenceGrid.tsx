@@ -68,7 +68,7 @@ function GridName({ name }: { name: string }) {
  */
 interface Gesture { id: number; x: number; y: number; travel: number; handle: boolean; timer: number; mode: 'press' | 'held' | 'slide' | 'scroll' }
 
-export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = false, endedOrder, onRowOrder, selected = null, onSelect, onGuide, onMark, slideHint = false, onQuestion, onNotes, pencil = {}, onPencil, highlight = [], onHighlight, reveal = NONE, landOn = null, onLanded, corner, review = false }: {
+export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = false, endedOrder, onRowOrder, selected = null, onSelect, onGuide, onMark, slideHint = false, onQuestion, onNotes, pencil = {}, onPencil, highlight = [], onHighlight, reveal = NONE, landOn = null, onLanded, corner, review = false, inChapter = false }: {
   round: AnimalRound;
   speciesById: Map<number, PoolSpecies>;
   /** Gems each order shows as collected (the grid trails the rules while gems fly); an answer shows once its order looks full. */
@@ -106,6 +106,8 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   /** The top-left cell, over the animals' names. */
   corner?: ReactNode;
   review?: boolean;
+  /** On a chapter's board: the card of the animal the camera caught never asks for its photo, which would tell which one it was. */
+  inChapter?: boolean;
 }) {
   const gesture = useRef<Gesture | null>(null);
   const [slide, setSlide] = useState<{ id: number; dx: number; travel: number } | null>(null);
@@ -257,7 +259,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
             {revealed !== null ? (
               // The Camera row is now the animal the camera caught: its card, number and name.
               <span className="flex items-center gap-xs">
-                <span className="block w-(--ev-photo) shrink-0"><AnimalCard species={speciesById.get(revealed)} number={round.suspects.indexOf(revealed) + 1} /></span>
+                <span className="block w-(--ev-photo) shrink-0"><AnimalCard species={speciesById.get(revealed)} number={round.suspects.indexOf(revealed) + 1} loaded={inChapter} /></span>
                 <span className="line-clamp-2 min-w-0 text-xs [hyphens:auto] lg:text-s" lang="en"><span className="sr-only">On camera: </span><GridName name={speciesById.get(revealed)?.commonName ?? 'animal'} /></span>
               </span>
             ) : review || !onNotes ? (

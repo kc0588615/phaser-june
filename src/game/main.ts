@@ -14,6 +14,8 @@ export default function StartGame(parent: HTMLElement): Phaser.Game {
             autoRound: true,
         },
         render: { roundPixels: true },
+        // Sounds are sfx.ts's. Phaser's own manager plays none, and still wakes its audio after a board has closed: an error.
+        audio: { noAudio: true },
         scene: [ClueBoardScene],
     });
 }

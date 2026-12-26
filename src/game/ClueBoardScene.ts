@@ -144,7 +144,7 @@ export class ClueBoardScene extends Phaser.Scene {
         attachDebugScene(this);
     }
 
-    private setupBoard({ seed, allowedGemTypes, rare, pins = [], faces = {}, labels = {}, board, escapes, wander, toyScout, double }: EventPayloads['clue-board-setup']): void {
+    private setupBoard({ seed, allowedGemTypes, rare, pins = [], photos = [], faces = {}, labels = {}, board, escapes, wander, toyScout, double }: EventPayloads['clue-board-setup']): void {
         if (!this.view || !this.controller) return;
         this.seed = seed;
         const pinned = pins.map((pin): [Cell, number] => [pin.cell, pin.id]);
@@ -172,7 +172,7 @@ export class ClueBoardScene extends Phaser.Scene {
         this.steps = [];
         this.unscouted.clear();
         this.controller.resetInput();
-        this.view.createTiles(pins, escapes ?? null);
+        this.view.createTiles(pins, photos, escapes ?? null);
         this.view.createBoard(this.model.getGrid(), this.model.getToys());
         this.controller.ready = true;
     }

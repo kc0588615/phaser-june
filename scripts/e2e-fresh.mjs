@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import './e2e/parts.mjs'; // stops on an unknown E2E_PARTS
 
 const DIR = '.next-e2e';
 const LOG = `${DIR}/server.log`;

@@ -169,8 +169,8 @@ export class BoardView {
         }));
     }
 
-    /** Cards for the pinned animals, replacing any drawn before (`escapes`: the mystery). Call before createBoard. */
-    createTiles(pins: readonly BoardPin[], escapes: number | null = null): void {
+    /** Cards for the pinned animals, replacing any drawn before (`photos`: see 'clue-board-setup'; `escapes`: the mystery). Call before createBoard. */
+    createTiles(pins: readonly BoardPin[], photos: ReadonlyArray<[id: number, url: string]> = [], escapes: number | null = null): void {
         this.escapes = escapes;
         for (const id of [...this.tiles.keys()]) this.destroyTile(id);
         this.pinned = new Set(pins.map(pin => cellKey(pin.cell)));
@@ -188,18 +188,11 @@ export class BoardView {
             const pinHead = this.scene.add.graphics();
             const scoutBack = this.scene.add.graphics();
             const card = this.scene.add.container(0, 0, [paper, tint, face, cross, tagBack, ...(tag ? [tag] : []), pinHead, scoutBack]).setDepth(5);
-            const key = `tile_${pin.id}`;
             const tile: Tile = { pin, card, paper, tint, face, grey: null, tag, tagBack, cross, pinHead, scoutBack, scout: [], sway: null, wiggle: null };
             this.tiles.set(pin.id, tile);
-            if (this.scene.textures.exists(key)) this.usePhoto(tile, key);
-            else if (pin.photo) {
-                this.scene.load.once(`filecomplete-image-${key}`, () => { if (this.tiles.get(pin.id) === tile) this.usePhoto(tile, key); });
-                this.scene.load.setCORS('anonymous'); // Commons photos: a canvas texture needs CORS
-                this.scene.load.image(key, pin.photo);
-                this.scene.load.start();
-            }
             this.drawTile(tile);
         }
+        for (const [id, url] of photos) this.loadPhoto(id, url);
         // A number drawn before the handwriting loaded is in the fallback font: redraw it once it's in.
         void document.fonts?.load('20px "Patrick Hand"').then(() => { for (const tile of this.tiles.values()) tile.tag?.updateText(); }).catch(() => undefined);
     }
@@ -744,6 +737,18 @@ export class BoardView {
     /** The fallback face: the animal's badge (an emoji or its initials) in the photo window. */
     private badge(pin: BoardPin): Phaser.GameObjects.Text {
         return this.scene.add.text(0, 0, pin.label, { fontFamily: 'Arial, sans-serif', color: '#06121a' }).setOrigin(0.5);
+    }
+
+    /** Asks for an animal's photo unless it's here already, and puts it on its card, if it has one. */
+    private loadPhoto(id: number, url: string): void {
+        const key = `tile_${id}`;
+        const tile = this.tiles.get(id);
+        const show = () => { if (tile && this.tiles.get(id) === tile) this.usePhoto(tile, key); };
+        if (this.scene.textures.exists(key)) { show(); return; }
+        this.scene.load.once(`filecomplete-image-${key}`, show);
+        this.scene.load.setCORS('anonymous'); // Commons photos: a canvas texture needs CORS
+        this.scene.load.image(key, url);
+        this.scene.load.start();
     }
 
     /** Swap the badge for the loaded photo, cropped to the card's window in drawTile. */

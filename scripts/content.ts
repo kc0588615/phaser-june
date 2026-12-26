@@ -13,7 +13,6 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { buildCluePool } from '../src/lib/cluePool';
 import { validatePool } from '../src/clueGame/validatePool';
-import { ANIMAL_RULES, dealClues } from '../src/clueGame/animalBoard';
 import { checkChapter } from '../src/clueGame/chapterRules';
 import { CHAPTERS } from '../src/clueGame/chapters';
 import type { CluePool } from '../src/clueGame/pool';
@@ -119,11 +118,8 @@ function reportChapters(pool: CluePool): number {
   const book = makeBook(animalsFromPool(pool));
   let count = 0;
   for (const chapter of CHAPTERS) {
-    const { problems, sets } = checkChapter(chapter, pool, book);
-    const ids = pool.species.filter(species => chapter.animals.includes(species.scientificName)).map(species => species.id);
-    const fewest = Math.min(...ids.map(id => sets.filter(set => set.includes(id)).length));
-    const asking = sets.filter(set => dealClues(book, set, null, ANIMAL_RULES.clues)?.some(clue => chapter.lesson.includes(clue.tag))).length;
-    console.log(`Chapter ${chapter.key}: ${ids.length} of ${chapter.animals.length} animals, ${sets.length} sets, each animal in at least ${fewest}, ${asking} of ${sets.length} sets ask ${chapter.lesson.join(' or ')}, ${problems.length} problems.`);
+    const problems = checkChapter(chapter, pool, book);
+    console.log(`Chapter ${chapter.key}: ${Object.keys(chapter.animals).length} animals, ${chapter.rounds.length} rounds, ${problems.length} problems.`);
     for (const problem of problems) console.log(`  ERROR ${problem}`);
     count += problems.length;
   }

@@ -1,14 +1,14 @@
 // The animal board page's state (plan 044): loads the pool (and the continent from
-// ?place=, or the chapter from ?chapter=), deals each round from the session seed, runs the session reducer, and
+// ?place=), deals each round from the session seed, runs the session reducer, and
 // wires the board over the EventBus (setup with tiles and faces, marks, clears,
 // settled moves, lock, the answers each animal still hides; plan 047: which way marked animals walk, and the ones
 // that walked off). The game in progress is saved for this tab between moves and resumed on the next load (savedGame.ts).
+// With a `ChapterBoard` it plays that one board instead: nothing comes from the address, and there is no next round.
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   ANIMAL_RULES, BOARD_GEMS, PEBBLE_GEM, WITNESS_GEM, doubleOf, headingOf, newAnimalRound, newTrail, pickSuspectSet, roundStillFits, shownMismatch, shownMismatches, tileCells, travelOf,
   type AnimalRound,
 } from '@/clueGame/animalBoard';
-import { chapterByKey } from '@/clueGame/chapters';
 import { animalDebugSummary, animalSessionReducer, liveHighlights } from '@/clueGame/animalSession';
 import { clueFace } from '@/clueGame/clueFaces';
 import { MIN_PLACE_ANIMALS } from '@/clueGame/places';
@@ -21,18 +21,29 @@ import { GRID_COLS, GRID_ROWS, type GemType } from '@/game/constants';
 import { EventBus, type BoardPin, type EventPayloads } from '@/game/EventBus';
 import { setDebugClueSource } from '@/game/debugBridge';
 import { getJson } from '@/lib/getJson';
-import { hash32, mulberry32 } from '@/lib/seededRng';
-import { urlParam } from '@/lib/urlParam';
-import { openChapter } from '@/components/chapter/openChapter';
+import { hash32, isSeed, mulberry32, randomSeed } from '@/lib/seededRng';
+import { urlParam, urlSeed } from '@/lib/urlParam';
 import { isAutoRuleOutOn, setAutoRuleOutOn } from './autoRuleOut';
 import { clearSavedGame, fitsShape, readSavedGame, writeSavedGame, type SavedBoard, type SavedRowOrder } from './savedGame';
 
-const isSeed = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 0xffff_ffff;
-
-/** `?seed=N` replays a session: same trails, same boards (never saved or resumed). */
-function urlSeed(): number | null {
-  const fromUrl = Number(urlParam('seed'));
-  return isSeed(fromUrl) ? fromUrl : null;
+/** One ready-made board of a chapter: who is on it, who is the mystery and what the gems ask. */
+export interface ChapterBoard {
+  /** Where this tab keeps the board. */
+  saveKey: string;
+  /** With the animals, decides the board's gems. */
+  seed: number;
+  suspects: number[];
+  mysteryId: number;
+  /** The questions' tags, in the order of their gems. */
+  questions: string[];
+  title: string;
+  /** "Round 1 of 3": where the board stands, in the place of the trail. */
+  progress: string;
+  /** The address that plays the same run again. */
+  replayPath: string;
+  /** What a lost round, a wrong last name and the button after the round say, where the continent game speaks of its trail. */
+  text: { lost: string; outOfMoves: string; next: string };
+  onDone: () => void;
 }
 
 interface Content {
@@ -40,21 +51,26 @@ interface Content {
   animals: Animal[];
   book: Book;
   continent: ContinentKey | null;
-  /** The suspect sets rounds are dealt from: the chapter's, or one per seed animal (seeds that can't make one are left out). */
+  /** The suspect sets rounds are dealt from: the given board's, or one per seed animal (seeds that can't make one are left out). */
   sets: number[][];
 }
 
 interface Dealt { round: AnimalRound; boardSeed: number }
 
-export function useAnimalSession() {
-  const [replay] = useState(urlSeed);
-  const [saved] = useState(() => (replay || typeof window === 'undefined' ? null : readSavedGame()));
-  const [seed] = useState(() => replay ?? (isSeed(saved?.seed) ? saved.seed : null) ?? Math.floor(Math.random() * 0xffff_fffe) + 1);
-  // `?chapter=` wins over `?place=`. One that names no chapter, or nothing, is a mistake to show, not a continent game.
-  const [chapterKey] = useState(() => urlParam('chapter'));
-  const [chapter] = useState(() => chapterByKey(chapterKey));
-  const [requested] = useState<ContinentKey | null>(() => (chapterKey === null ? continentOf(urlParam('place')) : null));
-  const [blocked, setBlocked] = useState(chapterKey !== null && !chapter);
+/** Whether a saved round is this very deal: the same animals, mystery and questions. */
+const isSameDeal = (saved: AnimalRound, dealt: AnimalRound): boolean =>
+  saved.mysteryId === dealt.mysteryId && saved.suspects.join() === dealt.suspects.join()
+  && saved.orders.map(order => order.tag).join() === dealt.orders.map(order => order.tag).join();
+
+/** `chapterBoard` is read once: a caller gives each board its own React `key`. */
+export function useAnimalSession(chapterBoard?: ChapterBoard) {
+  const [given] = useState(chapterBoard);
+  const saveKey = given?.saveKey;
+  // `?seed=N` replays a session: same trails, same boards (never saved or resumed).
+  const [replay] = useState(() => (given ? null : urlSeed()));
+  const [saved] = useState(() => (replay || typeof window === 'undefined' ? null : readSavedGame(saveKey)));
+  const [seed] = useState(() => given?.seed ?? replay ?? (isSeed(saved?.seed) ? saved.seed : null) ?? randomSeed());
+  const [requested] = useState<ContinentKey | null>(() => (given ? null : continentOf(urlParam('place'))));
   const [content, setContent] = useState<Content | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [session, dispatch] = useReducer(animalSessionReducer, null);
@@ -75,21 +91,26 @@ export function useAnimalSession() {
   const autoRef = useRef(autoRuleOut);
   useEffect(() => { autoRef.current = autoRuleOut; }, [autoRuleOut]);
 
-  /** A round: a random set, a mystery uniformly among it (not a recent one), a board from the set alone. */
-  const deal = useCallback((data: Content, roundNo: number, recent: readonly number[]): Dealt => {
-    let suspects = data.sets[0];
+  /** A random set, and a mystery uniformly among it (not a recent one). */
+  const draw = useCallback((sets: readonly number[][], recent: readonly number[]) => {
+    let suspects = sets[0];
     let mysteryId = suspects[0];
     for (let tries = 0; tries < 30; tries++) {
-      suspects = data.sets[Math.floor(rng.current() * data.sets.length)];
+      suspects = sets[Math.floor(rng.current() * sets.length)];
       mysteryId = suspects[Math.floor(rng.current() * suspects.length)];
       if (!recent.slice(-8).includes(mysteryId)) break;
     }
+    return { suspects, mysteryId };
+  }, []);
+  /** A round, the given one or one drawn from the sets; its board comes from the set alone. */
+  const deal = useCallback((data: Content, roundNo: number, recent: readonly number[]): Dealt => {
+    const { suspects, mysteryId } = given ?? draw(data.sets, recent);
     const boardSeed = hash32(`044:${seed}:${roundNo}:${suspects.join(',')}`);
-    return { round: newAnimalRound(data.book, ANIMAL_RULES, { suspects, mysteryId, place: data.continent }), boardSeed };
-  }, [seed]);
+    return { round: newAnimalRound(data.book, ANIMAL_RULES, { suspects, mysteryId, place: data.continent, questions: given?.questions }), boardSeed };
+  }, [seed, given, draw]);
 
   useEffect(() => {
-    if (blocked || sessionRef.current) return; // a dev hot reload re-runs effects; keep the session
+    if (sessionRef.current) return; // a dev hot reload re-runs effects; keep the session
     let cancelled = false;
     (async () => {
       let data: Content, first: Dealt;
@@ -101,17 +122,7 @@ export function useAnimalSession() {
         const continent = onContinent.length >= MIN_PLACE_ANIMALS ? requested : null;
         const ids = continent ? onContinent : poolFor(animals, null);
         const book = makeBook(animals);
-        let sets: number[][];
-        if (chapter) {
-          const opened = openChapter(chapter, pool, book);
-          if (!opened) {
-            setBlocked(true);
-            return;
-          }
-          sets = opened;
-        } else {
-          sets = ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
-        }
+        const sets = given ? [given.suspects] : ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
         if (sets.length === 0) {
           setLoadError('Not enough animals that can be told apart yet.');
           return;
@@ -127,8 +138,8 @@ export function useAnimalSession() {
       const load = { type: 'load' as const, book: data.book, ...first, trail: newTrail(ANIMAL_RULES) };
       if (saved) {
         try { // only the guard, the shape check and the restore: a save that throws or doesn't fit is dropped
-          const sameMode = (saved.chapter ?? null) === (chapter?.key ?? null) && (!chapter || data.sets.some(set => set.join() === saved.session.round.suspects.join()));
-          if (sameMode && saved.requested === requested && saved.session.round.place === data.continent && saved.session.round.rules.version === ANIMAL_RULES.version && roundStillFits(data.book, saved.session.round)) {
+          const sameBoard = !given || (saved.seed === seed && isSameDeal(saved.session.round, first.round));
+          if (sameBoard && saved.requested === requested && saved.session.round.place === data.continent && saved.session.round.rules.version === ANIMAL_RULES.version && roundStillFits(data.book, saved.session.round)) {
             const { book: _book, ...fresh } = animalSessionReducer(null, load)!;
             if (!fitsShape(saved.session, fresh)) throw new Error("a field today's code writes is missing");
             // Later rounds don't replay the uninterrupted session exactly; they just shouldn't repeat round 1's deal.
@@ -140,14 +151,14 @@ export function useAnimalSession() {
             return;
           }
         } catch (error) {
-          clearSavedGame();
+          clearSavedGame(saveKey);
           console.warn('[AnimalBoard] Dropped a saved game that no longer fits; a new game starts:', error);
         }
       }
       dispatch(load);
     })();
     return () => { cancelled = true; };
-  }, [requested, chapter, blocked, deal, saved, seed]);
+  }, [requested, deal, saved, seed, given, saveKey]);
 
   useEffect(() => {
     const onSceneReady = () => setSceneGeneration(generation => generation + 1);
@@ -184,8 +195,8 @@ export function useAnimalSession() {
   useEffect(() => {
     if (!session || replay || moving.current) return;
     const { book: _book, ...rest } = session;
-    writeSavedGame({ v: 1, seed, requested, chapter: chapter?.key ?? null, session: rest, board: board?.roundNo === session.roundNo ? board : null, rowOrder });
-  }, [session, board, rowOrder, seed, requested, chapter, replay]);
+    writeSavedGame({ v: 1, seed, requested, session: rest, board: board?.roundNo === session.roundNo ? board : null, rowOrder }, saveKey);
+  }, [session, board, rowOrder, seed, requested, replay, saveKey]);
 
   // A fresh board for every round: the tiles, this round's faces, and no marks (or the saved board, released animals gone).
   const roundNo = session?.roundNo;
@@ -204,17 +215,21 @@ export function useAnimalSession() {
       const animal = current.book.byId.get(id);
       return {
         cell: cells[i], id, name: animal?.name ?? 'animal',
-        photo: species?.photo ? photoAt(species.photo.url, 120) : null, label: species ? speciesBadge(species) : '?', tag: i + 1,
+        label: species ? speciesBadge(species) : '?', tag: i + 1,
         exit: animal ? travelOf(animal) : 'walk',
       };
     }).filter(pin => !round.released.includes(pin.id));
+    const photos = round.suspects.flatMap((id): Array<[number, string]> => {
+      const photo = speciesById.current.get(id)?.photo;
+      return photo ? [[id, photoAt(photo.url, 120)]] : [];
+    });
     const faces: Partial<Record<GemType, string>> = { [PEBBLE_GEM]: '' };
     const labels: Partial<Record<GemType, string>> = { [PEBBLE_GEM]: 'pebble', [WITNESS_GEM]: 'witness gem' };
     for (const order of round.orders) {
       faces[order.gem] = clueFace(order.tag);
       labels[order.gem] = order.short;
     }
-    EventBus.emit('clue-board-setup', { seed: boardSeed, allowedGemTypes: [...BOARD_GEMS], rare: { type: WITNESS_GEM, chance: round.rules.witnessChance, atLeast: round.rules.startWitness }, pins, faces, labels, board: resumeBoard ?? undefined, escapes: round.mysteryId,
+    EventBus.emit('clue-board-setup', { seed: boardSeed, allowedGemTypes: [...BOARD_GEMS], rare: { type: WITNESS_GEM, chance: round.rules.witnessChance, atLeast: round.rules.startWitness }, pins, photos, faces, labels, board: resumeBoard ?? undefined, escapes: round.mysteryId,
       ...(round.rules.wander ? { wander: { toy: round.rules.wanderToy } } : {}), ...(round.rules.toyScout ? { toyScout: true } : {}),
       ...(round.rules.doubleBonus > 0 ? { double: round.rules.doubleBonus } : {}) });
     EventBus.emit('clue-board-marks', { marked: [] });
@@ -301,9 +316,6 @@ export function useAnimalSession() {
     board,
     pool: content?.pool ?? null,
     continent: content?.continent ?? null,
-    chapter,
-    /** The chapter can't open: no such chapter, or it no longer matches the content. */
-    blocked,
     markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder,
   };
 }

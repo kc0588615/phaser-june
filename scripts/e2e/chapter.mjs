@@ -1,141 +1,254 @@
-// A chapter as a run (plan 2026-12-25-cc-chapter-turtles): /explore/?chapter=turtles deals the chapter's animals only and
-// always asks its lesson, its round and a continent's are never taken for each other, and a chapter that can't open says so.
-// Its review, /review/?chapter=turtles: the *Read* page as a phone, a keyboard and axe see it, and the way back to a run;
-// then the quiz, once by touch with wrong answers and once by keyboard with right ones, what it keeps, and what it shows
-// before its photos are there. Then a won run and a lost one, from the line on each round's card to the review.
-// Each part has a browser context of its own.
+// A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
+// go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
+// It reloads at every kind of step. Then its screens in both widths and themes with the credits open, leaving in the middle,
+// the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, what both pages say
+// when the chapter can't open, old links and what older code or a broken write left behind, and the times. The words are read from the chapter's copy file by id, so new words break nothing. Each part
+// has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
+import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 
-const CHAPTER = 'turtles';
-const SAVE_KEY = 'cc:explore:game';
-const CARD = 'section[aria-labelledby="end-title"]';
-const LOAD_ERROR = 'Could not load the animals. Check the connection and reload.';
+const EXPLORE_KEY = 'cc:explore:game';
 const POOL_PATH = '/api/clue-game/pool/';
-/** The record the "being updated" case takes out of the pool: a point, the chart and a question all claim it. */
-const CLAIMED = { animal: 'Malacochersus tornieri', tag: 'flat_shell' };
-const EXPLORE_PATH = `/explore/?chapter=${CHAPTER}`;
-const REVIEW_PATH = `/review/?chapter=${CHAPTER}`;
-/** What *Read* shows, as the plan has it (Target 7): not read from the app, so a wrong chart fails here. */
-const CHART = {
-  headings: ['Lives in fresh water?', 'Webbed feet?', 'Flat shell: for example'],
-  rows: [
-    ['Tortoises (5)', 'No', 'No', 'Pancake Tortoise'],
-    ['The other six', 'Yes', 'Yes', 'Spiny Softshell Turtle, Big-headed Turtle, Yangtze Giant Softshell Turtle'],
-  ],
-};
-const READ_SOURCES = 32;
-/** The quiz, as the plan has it (Target 7), options and reasons with the right one first. `alts`: Q1's, which must not name an animal. */
-const QUIZ = [
-  {
-    ask: 'Which of these is a tortoise, and how can you tell?',
-    options: ['African Spurred Tortoise', 'Pig-nosed Turtle', 'Spiny Softshell Turtle'],
-    alts: [
-      'On grass, seen from the side: a high, sandy brown shell and thick, scaly legs.',
-      'Swimming: a smooth, dark shell, a pale underside, and wide, flat paddles for legs.',
-      'Seen from above: a smooth, olive shell with dark spots, a long neck, and small, striped feet.',
-    ],
-    reasons: ['Its back legs are thick, like an elephant\'s.', 'It has a shell.', 'It lays its eggs on land.'],
-    why: 'A shell and eggs on land are true of all three. Thick back legs suit life on land. The other two have webbed feet, for swimming.',
-  },
-  { ask: 'Which of these also lives in fresh water?', options: ['Spiny Hill Turtle', 'Radiated Tortoise', 'African Spurred Tortoise'], why: 'The other two are tortoises, and all tortoises live on land.' },
-  { ask: 'All three have flat shells. Which one lives only on land?', options: ['Pancake Tortoise', 'Big-headed Turtle', 'Spiny Softshell Turtle'], why: 'It\'s a tortoise, and all tortoises live on land.' },
-];
-/** Ends a won run (reloaded on its first card) and a lost one on the chapter's longest name, so the last card is at its fullest. */
-const ENDS_SEED = 3;
-const DONE_KEY = 'critter-connect:chapters-done:v1';
-const REVIEW_KEY = 'cc:review';
-const MIN_PHOTO_PX = 200;
-/** The width the quiz asks its photos at (QuizQuestion). */
-const QUIZ_PHOTO_PX = 500;
-const PHONES = [[390, 844], [375, 548]];
-const MIN_TARGET_PX = 44;
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
+/** What only a trail has. "Trail camera" is the game's story, and an animal's field notes may speak of scent trails. */
+const TRAIL_WORDS = /\b(hearts?|trails?|scores?|points?|streaks?)\b/i;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const MIN_TARGET_PX = 44;
+/** Between a double tap's two taps, and what a step it set off by mistake needs to show. */
+const DOUBLE_TAP_MS = 100;
+const DOUBLE_TAP_SETTLE_MS = 1000;
+/** Personal bests no chapter round may touch. */
+const BESTS = { bestScore: 5, bestStreak: 1 };
+/** Attempts at the final match, in this order: how many are right, the lines the result shows (id, then what fills it), and the best badge after it. */
+const ATTEMPTS = [
+  [6, [['result.noBadge'], ['next:bronze', { n: 1 }]], null],
+  [7, [['earned:bronze'], ['next:silver', { n: 2 }]], 'bronze'],
+  [9, [['earned:silver'], ['next:gold', { n: 2 }]], 'silver'],
+  [8, [['kept:silver']], 'silver'],
+  [11, [['earned:gold'], ['result.allRight']], 'gold'],
+  [9, [['kept:gold']], 'gold'],
+];
 
-/** What the deal decides: the animals, the one caught, the questions with their gems, and the board. */
-const dealOf = round => JSON.stringify([round.suspects, round.mysteryId, round.orders, round.grid]);
-
-/** `loadTimes(tab, label, url)` times page load to board; `bundleSrc(options)` bundles `src/` code to a `data:` address. */
+/** `importSrc` loads a `src/` module; `bundleSrc(options)` bundles `src/` code to a `data:` address; `loadTimes(tab, label, url, options)`
+ * times page loads; `watch(sessionId)` adds a tab to the run's console checks. */
 export async function checkChapters({ browser, base, seed, setUpPage, watch, importSrc, bundleSrc, loadTimes, check, report, screenshot }) {
   const t0 = Date.now();
   report.chapter = { rounds: [] };
+  const lap = part => { (report.chapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
+
   /** By session: what a CDP event of that tab does. */
   const handlers = new Map();
   browser.on(({ sessionId, method, params }) => handlers.get(sessionId)?.(method, params));
 
-  /** Runs `run(tab, browserContextId)` on a new tab in a context of its own. `watched`: its console errors count. */
+  /** Runs `run(tab, newTab)` on a new tab in a context of its own; `newTab()` opens another there. `watched`: their console errors count. */
   const inContext = async (run, { watched = true } = {}) => {
     const { browserContextId } = await browser.send('Target.createBrowserContext');
-    let tab;
-    try {
-      tab = await openPage(browser, browserContextId);
+    const opened = [];
+    const newTab = async () => {
+      const tab = await openPage(browser, browserContextId);
+      opened.push(tab.sessionId);
       if (watched) watch(tab.sessionId);
       await setUpPage(tab.page);
-      return await run(tab, browserContextId);
+      return tab;
+    };
+    try {
+      return await run(await newTab(), newTab);
     } finally {
-      handlers.delete(tab?.sessionId);
+      for (const sessionId of opened) handlers.delete(sessionId);
       await browser.send('Target.disposeBrowserContext', { browserContextId });
     }
   };
-  // The mark on the old window stops the wait from matching the page before: Page.navigate resolves before it unloads.
-  const open = async ({ page, evaluate, waitFor }, path) => {
+  // The mark on the old window stops the wait from matching the page before: a navigation resolves before it unloads.
+  const afterLoad = async ({ evaluate, waitFor }, what, start) => {
     await evaluate(() => { window.__ccOldPage = true; });
-    await page('Page.navigate', { url: `${base}${path}` });
-    await waitFor(() => !window.__ccOldPage && document.readyState === 'complete', `${path} to load`, 60_000);
+    await start();
+    await waitFor(() => !window.__ccOldPage && document.readyState === 'complete', what, 60_000);
   };
-  const reload = async ({ page, evaluate, waitFor }) => {
-    await evaluate(() => { window.__ccOldPage = true; });
-    await page('Page.reload');
-    await waitFor(() => !window.__ccOldPage && document.readyState === 'complete', 'the reload', 60_000);
-  };
-  /** The round on screen once its board is ready. */
-  const roundOn = async ({ evaluate, waitFor }) => {
-    await waitFor(() => window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'the round', 60_000);
-    return evaluate(() => {
-      const { roundNo, suspects, mysteryId, orders, marked, movesUsed, status } = window.__cc.clue();
-      return { roundNo, suspects, mysteryId, orders: orders.map(order => [order.tag, order.gem]), marked, movesUsed, status, grid: window.__cc.state().grid, corner: document.querySelector('[data-place]')?.textContent ?? null, title: document.title };
-    });
-  };
-  const roundAt = async (tab, path) => { await open(tab, path); return roundOn(tab); };
-  /** The replay address the menu shows. */
-  const menuAddress = async ({ evaluate, waitFor }) => {
-    await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
-    const text = await waitFor(() => document.querySelector('[role=dialog]:has(nav[aria-label="Go to"])')?.innerText, 'the menu', 5000);
-    await evaluate(() => [...document.querySelectorAll('[role=dialog] button')].find(button => button.getAttribute('aria-label') === 'Close').click());
-    await waitFor(() => !document.querySelector('[role=dialog]'), 'the menu to close', 5000);
-    return { heading: text.split('\n')[0], address: text.match(/\/explore\/\?\S+/)?.[0] ?? null };
-  };
-  /** Rules out one animal that isn't the mystery and waits until the round's save has it. */
-  const ruleOutOne = async ({ evaluate, waitFor }, { suspects, mysteryId }) => {
-    const id = suspects.find(other => other !== mysteryId);
-    await evaluate(id => window.__keyMark(id, true), id);
-    await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, SAVE_KEY, id);
-    return id;
-  };
-  const savedGame = ({ evaluate }) => evaluate(key => JSON.parse(sessionStorage.getItem(key)), SAVE_KEY);
-  /** A save that fits nothing: the first deal takes its seed, and that game is saved (a `?seed=` one never is). */
-  const seedOnly = seed => ({ v: 1, seed, requested: null, session: null, board: null });
-  const putSave = ({ evaluate }, save) => evaluate((key, save) => sessionStorage.setItem(key, JSON.stringify(save)), SAVE_KEY, save);
-  /** The page's alert, with where its link goes; null when none shows. */
-  const alertOn = ({ waitFor }) => waitFor(() => {
-    const alert = document.querySelector('main [role="alert"]');
-    return alert && { text: alert.textContent.trim(), link: document.querySelector('main a')?.getAttribute('href') ?? null, board: Boolean(document.querySelector('canvas')) };
-  }, 'an alert', 20_000).catch(() => null);
+  const open = (tab, path) => afterLoad(tab, `${path} to load`, () => tab.page('Page.navigate', { url: `${base}${path}` }));
+  const reload = tab => afterLoad(tab, 'the reload', () => tab.page('Page.reload'));
+  const inTab = ({ evaluate }, key) => evaluate(key => JSON.parse(sessionStorage.getItem(key)), key);
+  const onDevice = ({ evaluate }, key) => evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+  const putInTab = ({ evaluate }, key, value) => evaluate((key, value) => sessionStorage.setItem(key, JSON.stringify(value)), key, value);
 
-  /** One tap of a finger on the control. */
-  const tap = async ({ page, evaluate }, selector) => {
-    const point = await evaluate(selector => {
-      const target = document.querySelector(selector);
-      target.scrollIntoView({ block: 'center' });
-      const { left, top, width, height } = target.getBoundingClientRect();
-      return { x: left + width / 2, y: top + height / 2 };
-    }, selector);
+  /** The middle of the control, once a finger can reach it there. */
+  const reach = ({ waitFor }, selector) => waitFor(selector => {
+    const target = document.querySelector(selector);
+    if (!target) return null;
+    const { left, top, width, height } = target.getBoundingClientRect();
+    const at = { x: left + width / 2, y: top + height / 2 };
+    return target.contains(document.elementFromPoint(at.x, at.y)) && at;
+  }, `${selector} to be in reach of a finger`, 10_000, selector);
+  const touchAt = async ({ page }, point) => {
     await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] });
     await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
+  /** One tap of a finger on the control, where it stands on screen. */
+  const tap = async (tab, selector) => touchAt(tab, await reach(tab, selector));
+  /** Two taps on the same spot, the control's once it stands still: the second lands on whatever is there by then. */
+  const doubleTap = async (tab, selector) => {
+    let point = null;
+    for (let last = null; !point || point.x !== last.x || point.y !== last.y;) {
+      last = point ?? {};
+      await sleep(DOUBLE_TAP_MS);
+      point = await reach(tab, selector);
+    }
+    await touchAt(tab, point);
+    await sleep(DOUBLE_TAP_MS);
+    await touchAt(tab, point);
+    await sleep(DOUBLE_TAP_SETTLE_MS);
+  };
+  /** A button by its words, first on screen. */
+  const press = ({ waitFor }, scope, words) => waitFor((scope, words) => {
+    const button = [...document.querySelectorAll(`${scope} button`)].find(other => other.textContent.trim() === words);
+    button?.click();
+    return Boolean(button);
+  }, `the button "${words}"`, 10_000, scope, words);
 
+  /** The primer or the review once it shows, photos and all: `cards` in reading order, `photo` how the picture stands. */
+  const screenOn = async ({ evaluate, waitFor }, stage) => {
+    await waitFor(stage => Boolean(document.querySelector(`main [data-screen="${stage}"]`)), `the ${stage}`, 30_000, stage);
+    await waitFor(() => [...document.querySelectorAll('[data-card] img')].every(img => img.complete && img.naturalWidth) && !document.querySelector('[data-card] [role="img"]'), 'the photos', 20_000).catch(() => null);
+    return evaluate(() => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const heading = document.querySelector('main h1');
+      const button = document.querySelector('[data-next]').getBoundingClientRect();
+      return {
+        title: document.title, heading: words(heading), focused: document.activeElement === heading, text: words(document.querySelector('main')),
+        board: Boolean(document.querySelector('canvas')), next: words(document.querySelector('[data-next]')),
+        inReach: button.top >= 0 && button.bottom <= innerHeight, scrolled: document.querySelector('[data-scroller]').scrollTop,
+        note: words(document.querySelector('[data-note]')) || null,
+        cards: [...document.querySelectorAll('[data-card]')].map(card => {
+          const { left, top } = card.getBoundingClientRect();
+          return {
+            animal: card.dataset.card, left: Math.round(left), top: Math.round(top), text: words(card), signature: words(card.querySelector('[data-signature]')),
+            label: words(card.querySelector('[data-label]')) || null, lookAlike: words(card.querySelector('[data-look-alike]')) || null,
+            alt: card.querySelector('img')?.alt ?? null, loaded: Boolean(card.querySelector('img')?.src.startsWith('blob:')), noPhoto: words(card.querySelector('[data-no-photo]')) || null,
+            inTwins: Boolean(card.closest('[data-twins]')), onTop: Boolean(card.closest('[data-mystery-pair]')),
+          };
+        }),
+      };
+    });
+  };
+  /** The chapter's home once it shows: its badge, its button and each review as it stands. */
+  const homeOn = async ({ evaluate, waitFor }) => {
+    await waitFor(() => Boolean(document.querySelector('main [data-screen="home"]')), 'the home', 30_000);
+    return evaluate(() => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const heading = document.querySelector('main h1');
+      const button = document.querySelector('[data-next]').getBoundingClientRect();
+      const badge = document.querySelector('[data-badge]');
+      return {
+        title: document.title, heading: words(heading), focused: document.activeElement === heading, intro: words(heading.nextElementSibling),
+        badge: badge && { level: badge.dataset.badge, text: words(badge) }, next: words(document.querySelector('[data-next]')), inReach: button.top >= 0 && button.bottom <= innerHeight,
+        reviews: [...document.querySelectorAll('[data-study]')].map(study => ({ open: study.open, name: words(study.querySelector('summary')), cards: study.querySelectorAll('[data-card]').length })),
+      };
+    });
+  };
+  /** The open screen of the final match, photos and all, as it stands: `over` is how far it scrolls. */
+  const matchOn = async ({ evaluate, waitFor }, part) => {
+    await waitFor(part => document.querySelector('main [data-screen="match"] h1')?.textContent.startsWith(part) && [...document.querySelectorAll('[data-animal] img')].every(img => img.naturalWidth) && !document.querySelector('[data-animal] [role="img"]'), `the match, ${part}`, 30_000, part);
+    return evaluate(() => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const spoken = (el, by) => el.getAttribute(by).split(' ').map(id => document.getElementById(id)).map(part => part.querySelector('img')?.alt ?? part.textContent).join(' ');
+      const heading = document.querySelector('main h1');
+      const scroller = document.querySelector('[data-scroller]');
+      const handIn = document.querySelector('[data-hand-in]');
+      const { top, bottom } = handIn.getBoundingClientRect();
+      return {
+        title: document.title, heading: words(heading), focused: document.activeElement === heading, news: words(document.querySelector('[data-news][role="status"]')),
+        over: scroller.scrollHeight - scroller.clientHeight, inReach: top >= 0 && bottom <= innerHeight, ready: !handIn.disabled,
+        animals: [...document.querySelectorAll('[data-animal]')].map(el => ({ animal: el.dataset.animal, number: el.querySelector('[data-number]')?.textContent ?? null, says: spoken(el, 'aria-labelledby'), shows: spoken(el, 'aria-describedby') })),
+        traits: [...document.querySelectorAll('[data-trait]')].map(el => ({ trait: el.dataset.trait, text: el.textContent, picked: el.getAttribute('aria-pressed') === 'true' })),
+      };
+    });
+  };
+  /** The home after a match: the score, what it says of it, and each miss. */
+  const resultOn = async tab => {
+    await tab.waitFor(() => Boolean(document.querySelector('[data-result]')), 'the result', 10_000);
+    const home = await homeOn(tab);
+    return { ...home, ...await tab.evaluate(() => ({
+      right: Number(document.querySelector('[data-result]').dataset.result),
+      verdict: [...document.querySelectorAll('[data-verdict]')].map(el => el.textContent),
+      misses: [...document.querySelectorAll('[data-miss]')].map(el => ({ animal: el.dataset.miss, lines: [...el.querySelectorAll('[data-trait-line]')].map(line => line.textContent) })),
+      again: document.querySelector('[data-match]').textContent,
+    })) };
+  };
+  /** Waits, a frame at a time, for something a tap or a key does at once. */
+  const atOnce = async ({ evaluate }, selector) => {
+    const came = await evaluate(async selector => {
+      for (let i = 0; i < 180 && !document.querySelector(selector); i++) await new Promise(resolve => requestAnimationFrame(resolve));
+      return Boolean(document.querySelector(selector));
+    }, selector);
+    if (!came) throw new Error(`Nothing on screen matches ${selector}`);
+  };
+  const key = async ({ page }, name, code, modifiers = 0) => {
+    for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code, modifiers, ...(name === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+  };
+  /** Moves focus to the control by Tab, or Shift+Tab when it comes before, then presses Enter. */
+  const enterOn = async (tab, selector) => {
+    for (let i = 0; i < 60; i++) {
+      const way = await tab.evaluate(selector => {
+        const target = document.querySelector(selector);
+        if (document.activeElement === target) return 'there';
+        return target.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING ? 'back' : 'on';
+      }, selector);
+      if (way === 'there') {
+        await key(tab, 'Enter', 13);
+        return;
+      }
+      await key(tab, 'Tab', 9, way === 'back' ? 8 : 0);
+    }
+    throw new Error(`Tab never reached ${selector}`);
+  };
+  const animalButton = animal => `[data-animal="${animal}"]`;
+  const traitButton = trait => `[data-trait="${trait}"]`;
+  /** Gives each animal a trait, picked and placed with `act(tab, selector)`. */
+  const placeAll = async (tab, pairs, act) => {
+    for (const [animal, trait] of pairs) {
+      await act(tab, traitButton(trait));
+      await atOnce(tab, `${traitButton(trait)}[aria-pressed="true"]`);
+      await act(tab, animalButton(animal));
+      await atOnce(tab, `${animalButton(animal)} [data-number]`);
+    }
+  };
+  /** What a chapter that can't open says, with its way out. */
+  const alertOn = ({ waitFor }) => waitFor(() => {
+    const alert = document.querySelector('main [role="alert"]');
+    return alert && { text: alert.textContent.trim(), link: document.querySelector('main a')?.getAttribute('href') ?? null, opened: Boolean(document.querySelector('canvas, [data-screen]')) };
+  }, 'an alert', 20_000).catch(() => null);
+  /** The round on screen once its board is ready, at four times the speed. */
+  const boardOn = async ({ evaluate, waitFor }) => {
+    await waitFor(() => window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'the board', 60_000);
+    return evaluate(() => {
+      window.__cc.speed(4);
+      const { suspects, mysteryId, orders, marked, status, seed } = window.__cc.clue();
+      return { suspects, mysteryId, tags: orders.map(order => order.tag), marked, status, seed, corner: document.querySelector('[data-trail]')?.textContent ?? null, title: document.title };
+    });
+  };
+  const cardUp = ({ waitFor }) => waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 20_000, CARD);
+  const menuUp = async tab => {
+    await tap(tab, 'button[aria-label="Menu"]');
+    await tab.waitFor(() => Boolean(document.querySelector('[role=dialog] nav[aria-label="Go to"]')), 'the menu', 5000);
+  };
+  /** The field journal, opened from the menu: its count, and each animal with its mark when it is only met. */
+  const journalOn = async tab => {
+    await menuUp(tab);
+    await press(tab, '[role=dialog]', 'Field journal');
+    await tab.waitFor(() => Boolean(document.querySelector('#journal-title')), 'the journal', 5000);
+    return tab.evaluate(() => ({
+      count: document.querySelector('#journal-title').nextElementSibling.textContent,
+      rows: [...document.querySelectorAll('[aria-labelledby="journal-title"] li > div:first-child p.italic')].map(name => [name.textContent, name.closest('li').querySelector('[data-met]')?.textContent ?? null]),
+    }));
+  };
+  const closeJournal = async tab => {
+    await tap(tab, 'button[aria-label="Close journal"]');
+    await tab.waitFor(() => !document.querySelector('#journal-title'), 'the journal to close', 5000);
+  };
+  const setSize = async ({ page, waitFor }, width, height) => {
+    await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+    await waitFor(width => innerWidth === width, `a screen ${width} px wide`, 5000, width);
+  };
   /** Runs `run(theme)` in light and in dark, each once its colors have settled. */
   const inBothThemes = async ({ evaluate }, run) => {
     for (const theme of ['light', 'dark']) {
@@ -146,747 +259,858 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await run(theme);
     }
   };
-  const checkAxe = async (tab, label) => {
-    const axe = await runAxe(tab, AXE_TAGS);
-    check(`${label}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, axe.violations.length ? JSON.stringify(axe.violations) : `${axe.passes} rules passed`);
+  /** What reaches past the side, and what a finger could miss. Links inside a credit or a citation are part of its text. */
+  const misfits = ({ evaluate }) => evaluate(min => {
+    const shown = [...document.querySelectorAll('main, main *')].filter(el => el.checkVisibility());
+    const box = el => el.getBoundingClientRect();
+    const name = el => `${el.tagName} ${el.textContent.trim().slice(0, 30)}`;
+    return {
+      sideways: shown.filter(el => box(el).right > innerWidth + 0.5 || box(el).left < -0.5 || (el.matches('main, [data-scroller]') && el.scrollWidth > el.clientWidth)).map(name),
+      small: shown.filter(el => el.matches('a, button, summary') && !el.closest('[data-credits] li') && Math.min(box(el).width, box(el).height) < min).map(el => `${name(el)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`),
+    };
+  }, MIN_TARGET_PX);
+  /** The credits line as it stands: closed or open, the photo credits and the pages in it. */
+  const creditsOn = ({ evaluate }) => evaluate(() => {
+    const all = [...document.querySelectorAll('[data-credits]')];
+    const [credits] = all;
+    const links = el => [...el.querySelectorAll('a')].map(link => link.getAttribute('href'));
+    return {
+      count: all.length, open: credits.open, words: credits.querySelector('summary').textContent, last: credits.parentElement.lastElementChild === credits,
+      photos: [...credits.querySelectorAll('[data-photo-credit]')].map(el => ({ animal: el.dataset.photoCredit, text: el.textContent, links: links(el) })),
+      pages: [...credits.querySelectorAll('[data-source-entry]')].map(el => ({ text: el.textContent, links: links(el) })),
+    };
+  });
+  /** The first trail word anywhere on the page, spoken labels included, with the words around it; null when there is none. */
+  const trailWord = async ({ evaluate }) => {
+    const text = await evaluate(() => {
+      const notes = document.querySelector('section[aria-labelledby="end-notes"]')?.innerText ?? '';
+      const labels = [...document.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label'));
+      return [document.body.innerText.replace(notes, ''), ...labels].join(' | ');
+    });
+    return text.replace(/trail camera/gi, '').match(new RegExp(`.{0,40}${TRAIL_WORDS.source}.{0,40}`, 'i'))?.[0] ?? null;
   };
-
-  /** Seconds from the start to the end of each part, for the report. */
-  const lap = part => { (report.chapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
+  const checkNoTrail = async (tab, where) => { const word = await trailWord(tab); check(`chapter: ${where}: no hearts, trail, score or points`, word === null, word ?? ''); };
 
   try {
-    const chapter = (await importSrc('clueGame/chapters.ts')).chapterByKey(CHAPTER);
-    const { photoAt } = await importSrc('clueGame/speciesInfo.ts');
-    const [{ species }, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async route => (await fetch(`${base}${route}`)).json()));
-    const members = new Map(species.filter(animal => chapter.animals.includes(animal.scientificName)).map(animal => [animal.id, animal.commonName]));
-    const [place] = places.filter(candidate => candidate.kind === 'continent').sort((a, b) => b.speciesIds.length - a.speciesIds.length || a.key.localeCompare(b.key));
-    const PLACE = `place=${encodeURIComponent(place.key)}`;
-    const strangers = round => round.suspects.filter(id => !members.has(id));
+    const [{ chapterByKey }, { copyId, textOf }, { mysteriesOf }, { metIn }, { JOURNAL_STORAGE_KEY, RECORDS_STORAGE_KEY }, { POOL_LOAD_ERROR }] = await Promise.all(
+      ['clueGame/chapters.ts', 'clueGame/chapterCopy.ts', 'clueGame/chapterRun.ts', 'clueGame/chapterRules.ts', 'clueGame/journal.ts', 'clueGame/pool.ts'].map(importSrc));
+    const [{ species, citations, clues }, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async path => (await fetch(`${base}${path}`)).json()));
+    const continents = places.filter(place => place.kind === 'continent');
+    const chapter = chapterByKey(CHAPTER);
+    const say = (id, fill) => textOf(chapter, id, fill);
+    const animalOf = name => species.find(animal => animal.scientificName === name);
+    const nameOf = name => animalOf(name).commonName;
+    const total = chapter.rounds.length;
+    const [twin, otherTwin] = chapter.rounds[0].twins;
+    const sorted = list => [...list].sort();
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-    // 1. A seeded run of five rounds, each named right.
-    const first = await inContext(async tab => {
-      const { evaluate, waitFor } = tab;
-      const dealt = await roundAt(tab, `/explore/?chapter=${CHAPTER}&seed=${seed}`);
-      check('chapter: the grid\'s corner and the page\'s title name the chapter', dealt.corner === chapter.shortName && dealt.title.startsWith(chapter.name), JSON.stringify({ corner: dealt.corner, title: dealt.title }));
-      await screenshot('14-chapter-round.png', tab);
-      await evaluate(() => window.__cc.speed(4));
-      let round = dealt;
-      for (let n = 1; n <= 5; n++) {
-        if (n > 1) {
-          await evaluate(card => [...document.querySelectorAll(`${card} button`)].find(button => button.textContent.trim() === 'Next animal').click(), CARD);
-          await waitFor(n => window.__cc.clue().roundNo === n && window.__cc.clue().status === 'playing', `round ${n}`, 20_000, n);
-          round = await roundOn(tab);
-        }
-        const tags = round.orders.map(([tag]) => tag);
-        check(`chapter: round ${n}: all five animals and the one caught are the chapter's`, strangers(round).length === 0 && round.suspects.length === 5 && round.suspects.includes(round.mysteryId), JSON.stringify(round.suspects));
-        check(`chapter: round ${n}: a question asks the lesson`, tags.some(tag => chapter.lesson.includes(tag)), tags.join());
-        await evaluate(id => window.__nameIt(id), round.mysteryId);
-        await waitFor(card => Boolean(document.querySelector(card)), `round ${n}'s card`, 20_000, CARD);
-        const end = await evaluate(() => ({ outcome: window.__cc.clue().end?.outcome, trail: window.__cc.clue().trail }));
-        check(`chapter: round ${n}: the right name finds it`, end.outcome === 'found', JSON.stringify(end));
-        report.chapter.rounds.push({ round: n, mystery: members.get(round.mysteryId) ?? round.mysteryId, suspects: round.suspects.map(id => members.get(id) ?? id), tags });
+    /** What any primer or review must show, and each card's own words and photo. */
+    const checkScreen = (label, seen, title, note) => {
+      check(`${label}: its own title, focus on its heading, from the top, and no board`, seen.title.startsWith(title) && seen.focused && seen.scrolled === 0 && !seen.board && seen.heading.startsWith(note), JSON.stringify({ title: seen.title, heading: seen.heading, focused: seen.focused, scrolled: seen.scrolled, board: seen.board }));
+      check(`${label}: the button is on screen without scrolling`, seen.inReach);
+      checkCards(label, seen.cards);
+    };
+    const checkCards = (label, cards) => {
+      const wrong = cards.filter(({ animal, text, signature, alt, loaded, noPhoto }) => !text.includes(nameOf(animal)) || signature !== say(copyId.signature(animal))
+        || (chapter.animals[animal].photo ? !loaded || alt !== say(copyId.photo(animal)) : noPhoto !== say('photo.none')));
+      check(`${label}: every card has its name, its one difference and its photo, or says there is none`, wrong.length === 0, JSON.stringify(wrong));
+    };
+    const checkTwins = (label, { cards }) => {
+      const pair = cards.filter(card => card.inTwins || card.onTop).filter(({ animal }) => [twin, otherTwin].includes(animal));
+      check(`${label}: ${nameOf(twin)} and ${nameOf(otherTwin)} stand side by side`, pair.length === 2 && pair[0].top === pair[1].top && pair[0].left < pair[1].left, JSON.stringify(pair.map(({ animal, left, top }) => [animal, left, top])));
+    };
+    const checkPrimer = (round, seen) => {
+      const label = `chapter: primer ${round + 1}`;
+      checkScreen(label, seen, say('title.primer', { n: round + 1 }), say('round.progress', { n: round + 1, total }));
+      // Always the chapter's own order: any other could hint at the mystery.
+      check(`${label}: the round's animals, in the chapter's order`, same(seen.cards.map(card => card.animal).filter(animal => animal !== otherTwin), chapter.rounds[round].animals), JSON.stringify(seen.cards.map(card => card.animal)));
+      const off = seen.cards.filter(card => card.label !== null);
+      check(`${label}: only the twin that isn't on the board is marked so, and nothing else is told`, same(off.map(({ animal, label: mark }) => [animal, mark]), round === 0 ? [[otherTwin, say('primer.offBoard')]] : []) && seen.cards.every(card => card.lookAlike === null), JSON.stringify(off));
+      if (round === 0) checkTwins(label, seen);
+    };
+    const checkReview = (round, seen, mystery) => {
+      const label = `chapter: review ${round + 1}${mystery === twin ? ` of the ${nameOf(twin)}` : ''}`;
+      const { like } = chapter.rounds[round].lookAlikes[mystery];
+      checkScreen(label, seen, say('title.review', { n: round + 1 }), say('round.progress', { n: round + 1, total }));
+      check(`${label}: names the mystery`, seen.heading.endsWith(say('review.mystery', { name: nameOf(mystery) })), seen.heading);
+      check(`${label}: each of the round's animals once`, same(sorted(seen.cards.map(card => card.animal)), sorted(metIn(chapter.rounds[round]))), JSON.stringify(seen.cards.map(card => card.animal)));
+      const top = seen.cards.filter(card => card.onTop);
+      check(`${label}: the mystery on top, beside the one it is easiest to confuse with`, same(top.map(card => card.animal), [mystery, like]) && top[0].top === top[1].top && top[1].label === say('review.lookAlike'), JSON.stringify(top.map(({ animal, top: at, label: mark }) => [animal, at, mark])));
+      checkLookAlikes(label, round, seen);
+      if (round === 0) checkTwins(label, seen);
+    };
+
+    const checkLookAlikes = (label, round, { cards, note: told }) => {
+      const { lookAlikes, note } = chapter.rounds[round];
+      const wrong = cards.filter(({ animal, lookAlike }) => lookAlike !== (lookAlikes[animal] ? say(copyId.lookAlike(round, animal), { name: nameOf(lookAlikes[animal].like) }) : null));
+      check(`${label}: each card says what it is easy to confuse with`, wrong.length === 0, JSON.stringify(wrong));
+      check(`${label}: ${note ? 'explains the surprising answer' : 'has no note'}`, told === (note ? say(copyId.note(round)) : null), String(told));
+    };
+    /** Every page a review's look-alikes and note rest on. */
+    const reviewPages = ({ lookAlikes, note }) => [
+      ...(note?.pages ?? []),
+      ...Object.entries(lookAlikes).flatMap(([name, { like, shared }]) => shared.flatMap(sign => [name, like].map(one => chapter.shared[sign].pages[one]))),
+    ];
+    /** The one closed line at the end, opened by a tap: a credit for each photo of `animals`, and their pages and `pages`. */
+    const checkCredits = async (tab, label, animals, pages) => {
+      const closed = await creditsOn(tab);
+      check(`${label}: one closed line for photos and sources ends the screen`, closed.count === 1 && !closed.open && closed.last && closed.words === say('credits.open'), JSON.stringify({ ...closed, photos: closed.photos.length, pages: closed.pages.length }));
+      await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'center' }));
+      await tap(tab, '[data-credits] summary');
+      await tab.waitFor(() => document.querySelector('[data-credits]').open, 'the credits to open', 3000);
+      const opened = await creditsOn(tab);
+      const owed = animals.filter(name => animalOf(name).photo);
+      check(`${label}: a credit for each photo on screen`, same(opened.photos.map(({ animal }) => animal), owed) && opened.photos.every(({ animal, text, links }) => {
+        const { photo } = animalOf(animal);
+        return text.includes(nameOf(animal)) && text.includes(photo.credit) && text.includes(photo.license) && links.includes(photo.page);
+      }), JSON.stringify(opened.photos));
+      const listed = opened.pages.map(({ links }) => links[0]);
+      const missing = [...animals.flatMap(name => chapter.animals[name].signature.pages), ...pages].filter(url => !listed.includes(url));
+      const uncited = opened.pages.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
+      check(`${label}: every page its lines rest on is there once, with its citation`, missing.length === 0 && uncited.length === 0 && new Set(listed).size === listed.length, JSON.stringify({ missing, uncited }));
+    };
+    /** The screen as it stands, at both widths. */
+    const checkFit = async (tab, label) => {
+      for (const [width, height] of [[390, 844], [320, 568]]) {
+        await setSize(tab, width, height);
+        const { sideways, small } = await misfits(tab);
+        check(`${label}, ${width} px, credits open: nothing past the side`, sideways.length === 0, sideways.slice(0, 5).join('; '));
+        check(`${label}, ${width} px: every control is at least ${MIN_TARGET_PX} px`, small.length === 0, small.join('; '));
       }
-      check('chapter: the run is over after five rounds', await evaluate(() => window.__cc.clue().trail.over === true));
+      await setSize(tab, 390, 844);
+    };
+    const checkAxe = async (tab, label) => {
+      const axe = await runAxe(tab, AXE_TAGS);
+      check(`${label}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
+    };
 
-      const both = await roundAt(tab, `/explore/?${PLACE}&chapter=${CHAPTER}&seed=${seed}`);
-      check('chapter: ?chapter= wins over ?place=', dealOf(both) === dealOf(dealt) && both.corner === chapter.shortName, JSON.stringify({ corner: both.corner, suspects: both.suspects }));
-      return dealt;
+    /** A review's cards in the chapter's order: the off-board twin stands beside its twin. */
+    const metInOrder = round => round.animals.flatMap(animal => (animal === round.twins?.[0] ? round.twins : [animal]));
+    /** Whom the reviews of the first `n` rounds have shown. */
+    const metAfter = n => sorted(new Set(chapter.rounds.slice(0, n).flatMap(metIn)));
+    const metOn = async tab => sorted(await onDevice(tab, MET_KEY) ?? []);
+    /** The line over the title of a match's screen, from 0. */
+    const partOf = screen => say('match.progress', { n: screen + 1, total: chapter.match.length });
+    /** Both screens' pairs, animal → trait, with `right` of all correct: the first ones of the second screen have each other's. */
+    const pairsFor = right => {
+      const [first, second] = chapter.match;
+      const wrong = first.length + second.length - right;
+      return [first.map(animal => [animal, animal]), second.map((animal, i) => [animal, i < wrong ? second[(i + 1) % wrong] : animal])];
+    };
+    const orderOf = ({ animals, traits }) => [animals.map(({ animal }) => animal), traits.map(({ trait }) => trait)];
+    /** Plays the open match to its end, each control with `act`, the hand-ins with `handIn`; gives the orders it showed. */
+    const playMatch = async (tab, right, act = tap, handIn = act) => {
+      const orders = [];
+      for (const [screen, pairs] of pairsFor(right).entries()) {
+        orders.push(orderOf(await matchOn(tab, partOf(screen))));
+        await placeAll(tab, pairs, act);
+        await atOnce(tab, '[data-hand-in]:not(:disabled)');
+        await handIn(tab, '[data-hand-in]');
+      }
+      return orders;
+    };
+    const checkResult = (label, seen, right, lines, best) => {
+      const missed = pairsFor(right).flat().filter(([animal, trait]) => animal !== trait);
+      const all = Object.keys(chapter.animals).length;
+      check(`${label}: ${right} right, said in its heading, with focus on it`, seen.right === right && seen.heading.endsWith(say('result.score', { right, total: all })) && seen.focused && seen.title.startsWith(say('title.result')), JSON.stringify([seen.right, seen.heading, seen.focused, seen.title]));
+      check(`${label}: says ${lines.map(([id]) => id).join(', ')}`, same(seen.verdict, lines.map(([id, fill]) => say(id, fill))), JSON.stringify(seen.verdict));
+      check(`${label}: the best badge is ${best ?? 'none'}`, same(seen.badge, best && { level: best, text: say(`badge:${best}`) }), JSON.stringify(seen.badge));
+      check(`${label}: each miss with its own trait and the one chosen`, same(seen.misses, missed.map(([animal, trait]) => ({ animal, lines: [`${say('result.own')} ${say(copyId.signature(animal))}`, `${say('result.chose')} ${say(copyId.signature(trait))}`] }))), JSON.stringify(seen.misses));
+    };
+    const badgesOn = tab => tab.evaluate(keys => keys.filter(key => localStorage.getItem(key) !== null), chapter.badges.map(({ level }) => badgeKey(level)));
+    const runAt = (at, runSeed = seed) => ({ v: 1, chapter: CHAPTER, seed: runSeed, at });
+
+    // 1. A run from start to end, named by its seed.
+    await inContext(async tab => {
+      const { page, evaluate, waitFor } = tab;
+      const mysteries = mysteriesOf(chapter, seed);
+      check('chapter: three rounds, three different mysteries', new Set(mysteries).size === 3 && total === 3, mysteries.join());
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !localStorage.getItem('${RECORDS_STORAGE_KEY}')) localStorage.setItem('${RECORDS_STORAGE_KEY}', '${JSON.stringify(BESTS)}');` });
+      await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
+
+      for (const [round, { animals, questions }] of chapter.rounds.entries()) {
+        const n = round + 1;
+        const mystery = mysteries[round];
+        checkPrimer(round, await screenOn(tab, 'primer'));
+        await screenshot(`20-chapter-primer-${n}.png`, tab);
+        if (round === 0) {
+          await reload(tab);
+          checkPrimer(round, await screenOn(tab, 'primer'));
+          check('chapter: a reload at a primer keeps the step', (await inTab(tab, RUN_KEY)).at === 0);
+        }
+
+        await tap(tab, '[data-next]');
+        const dealt = await boardOn(tab);
+        const wanted = { suspects: sorted(animals.map(name => animalOf(name).id)), mystery: animalOf(mystery).id, tags: questions.map(({ tag }) => tag) };
+        const isDeal = board => same({ suspects: sorted(board.suspects), mystery: board.mysteryId, tags: board.tags }, wanted) && board.seed === seed;
+        check(`chapter: board ${n}: the round's animals and questions, and the seed's mystery`, isDeal(dealt) && dealt.status === 'playing' && dealt.marked.length === 0, JSON.stringify({ dealt, wanted }));
+        check(`chapter: board ${n}: the corner says which round it is`, dealt.corner === say('round.progress', { n, total }) && dealt.title.startsWith(say('chapter.name')), JSON.stringify([dealt.corner, dealt.title]));
+        report.chapter.rounds.push({ round: n, mystery, tags: dealt.tags });
+
+        if (round > 0) {
+          const { count, rows } = await journalOn(tab);
+          const finds = mysteries.slice(1, round);
+          check(`chapter: board ${n}: the journal lists the ${metAfter(round).length} turtles met, marked, and counts ${finds.length} found`,
+            count.startsWith(`${finds.length} of`) && same(sorted(rows.map(([name]) => name)), metAfter(round)) && rows.every(([name, mark]) => mark === (finds.includes(name) ? null : say('journal.met'))), JSON.stringify({ count, rows }));
+          await screenshot(`20-chapter-journal-${n}.png`, tab);
+          await closeJournal(tab);
+        }
+        if (round === 0) {
+          await checkNoTrail(tab, 'the board');
+          await screenshot('20-chapter-board.png', tab);
+          await tap(tab, 'button[aria-label="Menu"]');
+          const menu = await waitFor(() => document.querySelector('[role=dialog]:has(nav[aria-label="Go to"])')?.innerText, 'the menu', 5000);
+          check('chapter: the menu names the chapter, the round and the address of this very run', menu.startsWith(say('chapter.name')) && menu.includes(dealt.corner) && menu.includes(`${EXPLORE_PATH}&seed=${seed}`), menu.slice(0, 200));
+          await checkNoTrail(tab, 'the menu');
+          await press(tab, '[role=dialog]', 'How to play');
+          await waitFor(() => { const tips = document.querySelector('details[data-more-tips]'); if (tips) tips.open = true; return Boolean(tips); }, 'how to play', 5000);
+          await checkNoTrail(tab, 'how to play');
+          await press(tab, '[role=dialog]', "Let's play");
+          await waitFor(() => !document.querySelector('[role=dialog]'), 'how to play to close', 5000);
+
+          // Mid-board: one animal ruled out.
+          const out = dealt.suspects.find(id => id !== dealt.mysteryId);
+          await evaluate(id => window.__keyMark(id, true), out);
+          await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, BOARD_KEY, out);
+          await reload(tab);
+          const again = await boardOn(tab);
+          check('chapter: a reload mid-board keeps the board', isDeal(again) && again.marked.join() === String(out), JSON.stringify(again));
+          await evaluate(id => window.__nameIt(id), dealt.suspects.find(id => id !== dealt.mysteryId && id !== out));
+        } else if (round === 1) {
+          // Out of moves: nothing but the count of moves changed in the saved board.
+          const saved = await inTab(tab, BOARD_KEY);
+          const { round: state } = saved.session;
+          await putInTab(tab, BOARD_KEY, { ...saved, session: { ...saved.session, round: { ...state, movesLeft: 0, movesUsed: state.rules.moves, status: 'out-of-moves', log: [...state.log, { kind: 'out-of-moves' }] } } });
+          await reload(tab);
+          const sheet = await waitFor(() => document.querySelector('[role=dialog][aria-label="Out of moves"]')?.innerText, 'the out-of-moves sheet', 30_000);
+          check('chapter: out of moves says what a wrong name or a skip means', sheet.includes(say('board.outOfMoves')), sheet.slice(0, 200));
+          await checkNoTrail(tab, 'out of moves');
+          await screenshot('20-chapter-out-of-moves.png', tab);
+          await waitFor(name => { const button = [...document.querySelectorAll('[aria-label="Animals still on the board"] button')].find(other => other.textContent.includes(name)); button?.click(); return Boolean(button); }, 'the mystery in the sheet', 5000, nameOf(mystery));
+        } else {
+          await evaluate(id => window.__nameIt(id), dealt.mysteryId);
+        }
+
+        await cardUp(tab);
+        const outcome = await evaluate(() => window.__cc.clue().end?.outcome);
+        check(`chapter: board ${n} ends as played`, outcome === (round === 0 ? 'lost' : 'found'), String(outcome));
+        await checkNoTrail(tab, round === 0 ? 'the card of a lost round' : 'the card of a won round');
+        await screenshot(`20-chapter-card-${n}.png`, tab);
+        if (round < 2) {
+          await reload(tab);
+          await cardUp(tab);
+          check(`chapter: a reload on the ${round === 0 ? 'lost' : 'won'} card keeps the card`, (await inTab(tab, RUN_KEY)).at === round * 3 + 1);
+        }
+        const finds = Object.values(await onDevice(tab, JOURNAL_STORAGE_KEY) ?? {});
+        check(`chapter: after board ${n} the journal has each find once, and no loss`, same(sorted(finds.map(find => find.scientificName)), sorted(mysteries.slice(1, n))) && finds.every(find => find.timesSolved === 1), JSON.stringify(finds.map(find => [find.scientificName, find.timesSolved])));
+
+        // The last board closes just as its tab comes back to the front: Phaser would touch audio it has closed ("no console errors" sees it).
+        if (round === 2) await evaluate((card, words) => { document.dispatchEvent(new Event('visibilitychange')); [...document.querySelectorAll(`${card} button`)].find(button => button.textContent.trim() === words).click(); }, CARD, say('board.next'));
+        else await press(tab, CARD, say('board.next'));
+        checkReview(round, await screenOn(tab, 'review'), mystery);
+        await screenshot(`20-chapter-review-${n}.png`, tab);
+        check(`chapter: at review ${n} the board is no longer kept`, await inTab(tab, BOARD_KEY) === null);
+        check(`chapter: at review ${n}, ${metAfter(n).length} turtles are met`, same(await metOn(tab), metAfter(n)), JSON.stringify(await metOn(tab)));
+        if (round === 0) {
+          await reload(tab);
+          checkReview(round, await screenOn(tab, 'review'), mystery);
+          check('chapter: a reload at a review keeps the step', (await inTab(tab, RUN_KEY)).at === 2);
+        }
+        await tap(tab, '[data-next]');
+      }
+      lap('run');
+
+      await waitFor(path => location.pathname + location.search === path, 'the review page', 30_000, REVIEW_PATH);
+      const match = await inTab(tab, MATCH_KEY);
+      check('chapter: the last review opens the final match and ends the run', match?.chapter === CHAPTER && match.handedIn === 0 && match.placed.every(screen => Object.keys(screen).length === 0) && await inTab(tab, RUN_KEY) === null, JSON.stringify(match));
+      const opened = await matchOn(tab, partOf(0));
+      check('chapter: after the last review the final match is on screen', opened.focused && opened.title.startsWith(say('title.match')) && opened.animals.length === chapter.match[0].length, JSON.stringify(opened));
+      check('chapter: personal bests are as they were, and the continent game\'s slot is empty', same(await onDevice(tab, RECORDS_STORAGE_KEY), BESTS) && await inTab(tab, EXPLORE_KEY) === null);
+
+      await open(tab, EXPLORE_PATH);
+      checkPrimer(0, await screenOn(tab, 'primer'));
+      const next = await inTab(tab, RUN_KEY);
+      check('chapter: playing after the last review starts a new run at primer 1', next.at === 0 && next.seed !== seed, JSON.stringify(next));
+      // One tap too many, as fast as a script can: no step may be skipped.
+      await evaluate(() => { const button = document.querySelector('[data-next]'); button.click(); button.click(); });
+      await boardOn(tab);
+      check('chapter: a double tap goes one step', (await inTab(tab, RUN_KEY)).at === 1);
     });
-    lap('run');
+    lap('run again');
 
-    // 2. The saved round.
-    const savedRounds = () => inContext(async tab => {
-      const { evaluate, page } = tab;
-      await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !sessionStorage.getItem('${SAVE_KEY}')) sessionStorage.setItem('${SAVE_KEY}', '${JSON.stringify(seedOnly(seed))}');` });
-      const dealt = await roundAt(tab, EXPLORE_PATH);
-      check('chapter: a run without ?seed= deals as its seed does', dealOf(dealt) === dealOf(first), JSON.stringify(dealt.suspects));
-      const out = await ruleOutOne(tab, dealt);
+    // The globe counts the two finds, not the turtles met.
+    await inContext(async tab => {
+      const finds = mysteriesOf(chapter, seed).slice(1);
+      const at = '2026-12-25T12:00:00.000Z';
+      const journal = Object.fromEntries(finds.map(name => [name, { scientificName: name, commonName: nameOf(name), timesSolved: 1, bestMoves: 5, firstSolvedAt: at, lastSolvedAt: at }]));
+      const stored = { [JOURNAL_STORAGE_KEY]: journal, [MET_KEY]: metAfter(3) };
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) for (const [key, value] of Object.entries(${JSON.stringify(stored)})) localStorage.setItem(key, JSON.stringify(value));` });
+      await open(tab, '/');
+      const foundIn = place => finds.filter(name => place.speciesIds.includes(animalOf(name).id)).length;
+      const wanted = continents.map(place => [place.name, foundIn(place) ? `${foundIn(place)} found` : null]);
+      const seen = await tab.waitFor(names => {
+        const buttons = [...document.querySelectorAll('main li button[aria-pressed]')];
+        return buttons.length === names.length && { total: document.querySelector('header p').textContent, places: names.map(name => [name, buttons.find(button => button.textContent.startsWith(name))?.textContent.match(/\d+ found/)?.[0] ?? null]) };
+      }, 'the continents', 30_000, continents.map(place => place.name));
+      check('chapter: the globe counts 2 finds, and none of the turtles only met', seen.total.startsWith(`${finds.length} of`) && same(seen.places, wanted), JSON.stringify({ seen, wanted }));
+      const place = continents.find(other => foundIn(other));
+      await tab.evaluate(name => [...document.querySelectorAll('main li button[aria-pressed]')].find(button => button.textContent.startsWith(name)).click(), place.name);
+      const card = await tab.waitFor(() => document.querySelector('[aria-label="Animals that live here"]')?.innerText, 'the place card', 10_000);
+      check('chapter: a place card counts its finds only', card.includes(`You've found ${foundIn(place)}.`), card.slice(0, 120));
+    });
+    lap('globe');
+
+    // 2. The review when the mystery is one of the twins.
+    await inContext(async tab => {
+      const twinSeed = Array.from({ length: 200 }, (_, i) => i + 1).find(candidate => mysteriesOf(chapter, candidate)[0] === twin);
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) sessionStorage.setItem('${RUN_KEY}', '${JSON.stringify({ v: 1, chapter: CHAPTER, seed: twinSeed, at: 2 })}');` });
+      await open(tab, EXPLORE_PATH);
+      const seen = await screenOn(tab, 'review');
+      checkReview(0, seen, twin);
+      check(`chapter: review 1 of the ${nameOf(twin)}: no second row of twins`, seen.cards.every(card => !card.inTwins));
+      await screenshot('20-chapter-review-twins.png', tab);
+    });
+    lap('twins');
+
+    // 3. Every primer and review at two widths: nothing past the side, targets a finger can hit, the credits, axe.
+    await inContext(async tab => {
+      await open(tab, EXPLORE_PATH);
+      for (const [index, round] of chapter.rounds.entries()) {
+        for (const [stage, at] of [['primer', index * 3], ['review', index * 3 + 2]]) {
+          const label = `chapter: ${stage} ${index + 1}`;
+          await putInTab(tab, RUN_KEY, runAt(at));
+          await reload(tab);
+          await screenOn(tab, stage);
+          await checkCredits(tab, label, metIn(round), stage === 'primer' ? round.theme.pages : reviewPages(round));
+          await checkFit(tab, label);
+          await tab.evaluate(() => document.querySelector('[data-credits] summary').scrollIntoView({ block: 'start' }));
+          await inBothThemes(tab, async theme => {
+            await checkAxe(tab, `${label}, ${theme}`);
+            if (index === 0) await screenshot(`20-chapter-credits-${stage}-${theme}.png`, tab);
+          });
+        }
+      }
+    });
+    lap('screens');
+
+    // 4. Leaving in the middle, by the browser's own buttons and by the menu; and a second tab.
+    await inContext(async (tab, newTab) => {
+      const { page, evaluate, waitFor } = tab;
+      await open(tab, '/');
+      const entries = async () => (await page('Page.getNavigationHistory')).entries.length;
+      await open(tab, EXPLORE_PATH);
+      const before = await entries();
+      await screenOn(tab, 'primer');
+      await tap(tab, '[data-next]');
+      const dealt = await boardOn(tab);
+      const out = dealt.suspects.find(id => id !== dealt.mysteryId);
+      await evaluate(id => window.__keyMark(id, true), out);
+      await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, BOARD_KEY, out);
+      const kept = JSON.stringify(await inTab(tab, BOARD_KEY));
+      const isSame = board => same([sorted(board.suspects), board.mysteryId, board.seed, board.tags, board.marked], [sorted(dealt.suspects), dealt.mysteryId, dealt.seed, dealt.tags, [out]]);
+      const globeUp = () => waitFor(() => location.pathname === '/' && document.querySelectorAll('main li button[aria-pressed]').length > 0, 'the globe', 30_000);
+
+      check('chapter: a step makes no history entry', await entries() === before, `${before} to ${await entries()}`);
+      await evaluate(() => { history.back(); });
+      await globeUp();
+      check('chapter: Back leaves the chapter in one go', true);
+      await evaluate(() => { history.forward(); });
+      await waitFor(() => location.pathname === '/explore/', 'the chapter\'s address', 30_000);
+      const forward = await boardOn(tab);
+      check('chapter: Forward returns to the same board', isSame(forward), JSON.stringify(forward));
+
+      await menuUp(tab);
+      // Not a tap: the drawer may still be sliding in under the finger.
+      await evaluate(() => document.querySelector('[role=dialog] a[href="/"]').click());
+      await globeUp();
+      const place = continents.reduce((most, other) => (other.speciesIds.length > most.speciesIds.length ? other : most));
+      await open(tab, `/explore/?place=${encodeURIComponent(place.key)}`);
+      const other = await boardOn(tab);
+      check('chapter: a continent game in between is its own, with hearts', other.suspects.every(id => place.speciesIds.includes(id)) && other.seed !== dealt.seed && await evaluate(() => Boolean(document.querySelector('[role=img][aria-label$=hearts]'))), JSON.stringify(other));
+      await evaluate(id => window.__nameIt(id), other.mysteryId);
+      await cardUp(tab);
+      check('chapter: the continent round leaves the chapter\'s board as it was', JSON.stringify(await inTab(tab, BOARD_KEY)) === kept);
+      await open(tab, EXPLORE_PATH);
+      const back = await boardOn(tab);
+      check('chapter: after the globe and a continent round, the same board', isSame(back), JSON.stringify(back));
+
+      // The second tab, while the first is on its board: a run of its own, and a review that shows round 2's turtles.
+      const mine = await inTab(tab, RUN_KEY);
+      const second = await newTab();
+      await second.page('Page.bringToFront');
+      await open(second, EXPLORE_PATH);
+      await screenOn(second, 'primer');
+      const theirs = await inTab(second, RUN_KEY);
+      check('chapter: a second tab has a run of its own', theirs.at === 0 && theirs.seed !== mine.seed && same(await inTab(tab, RUN_KEY), mine), JSON.stringify({ mine, theirs }));
+      await putInTab(second, RUN_KEY, { ...theirs, at: 5 });
+      await reload(second);
+      await screenOn(second, 'review');
+      check('chapter: the second tab\'s review makes its own turtles met', same(await metOn(second), sorted(metIn(chapter.rounds[1]))), JSON.stringify(await metOn(second)));
+      await page('Page.bringToFront');
+      await evaluate(id => window.__nameIt(id), dealt.mysteryId);
+      await cardUp(tab);
+      await press(tab, CARD, say('board.next'));
+      await screenOn(tab, 'review');
+      check('chapter: the first tab\'s review adds to them', same(await metOn(tab), metAfter(2)), JSON.stringify(await metOn(tab)));
+    });
+    lap('leaving');
+
+    // 5. The chapter's home.
+    await inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      const { badges, rounds } = chapter;
+      const animals = Object.keys(chapter.animals);
+      await open(tab, REVIEW_PATH);
+      const fresh = await homeOn(tab);
+      check('chapter: the home has its name, focus on it, and what to do', fresh.title.startsWith(say('chapter.name')) && fresh.heading === say('chapter.name') && fresh.focused && fresh.intro === say('home.intro', { total: animals.length }), JSON.stringify(fresh));
+      const none = { level: '', text: say('home.noBadge', { least: badges[0].least, total: animals.length }) };
+      check('chapter: the home offers the final match, both its buttons on screen', await evaluate(words => { const button = document.querySelector('[data-match]'); return button.textContent === words && button.getBoundingClientRect().bottom <= innerHeight; }, say('home.match')) && fresh.inReach);
+      check('chapter: the home without a badge says what earns the first', same(fresh.badge, none), JSON.stringify(fresh.badge));
+      check('chapter: the home lists the three reviews by name, closed, with no card drawn', same(fresh.reviews, rounds.map((_, i) => ({ open: false, name: `${say('round.name', { n: i + 1 })} ${say(copyId.theme(i))}`, cards: 0 }))), JSON.stringify(fresh.reviews));
+      check('chapter: opening the home makes no turtle met and no run', await onDevice(tab, MET_KEY) === null && await inTab(tab, RUN_KEY) === null);
+      await screenshot('21-chapter-home.png', tab);
+
+      // Each best badge from the device's keys, whatever else is there.
+      for (const [keys, best] of [[{ bronze: 'true' }, 'bronze'], [{ silver: 'true', bronze: 'true' }, 'silver'], [{ gold: 'true', bronze: 'true' }, 'gold'], [{ gold: '{broken' }, null]]) {
+        await evaluate(stored => { for (const [key, value] of stored) if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); }, badges.map(({ level }) => [badgeKey(level), keys[level] ?? null]));
+        await reload(tab);
+        const { badge } = await homeOn(tab);
+        check(`chapter: the home with ${JSON.stringify(keys)} on the device shows ${best ?? 'no badge'}`, same(badge, best ? { level: best, text: say(`badge:${best}`) } : none), JSON.stringify(badge));
+        if (!best) continue;
+        await inBothThemes(tab, async theme => {
+          await checkAxe(tab, `chapter: the home with ${best}, ${theme}`);
+          await screenshot(`21-chapter-home-${best}-${theme}.png`, tab);
+        });
+      }
+
+      for (const [index, round] of rounds.entries()) {
+        const n = index + 1;
+        const label = `chapter: review ${n} on the home`;
+        await evaluate(n => document.querySelector(`[data-study="${n}"] summary`).scrollIntoView({ block: 'center' }), n);
+        await tap(tab, `[data-study="${n}"] summary`);
+        await waitFor(n => document.querySelectorAll(`[data-study="${n}"] [data-card]`).length > 0, 'the review to open', 5000, n);
+        const seen = await screenOn(tab, 'home');
+        // The others are closed, so every card on the page is this round's.
+        checkCards(label, seen.cards);
+        check(`${label}: each of the round's animals once, in the chapter's order, and no mystery`, same(seen.cards.map(card => card.animal), metInOrder(round)) && seen.cards.every(card => !card.onTop && card.label === null), JSON.stringify(seen.cards.map(({ animal, label: mark }) => [animal, mark])));
+        checkLookAlikes(label, index, seen);
+        if (round.twins) checkTwins(label, seen);
+        check(`${label}: ${metAfter(n).length} turtles are met`, same(await metOn(tab), metAfter(n)), JSON.stringify(await metOn(tab)));
+        await screenshot(`21-chapter-home-review-${n}.png`, tab);
+        await tap(tab, `[data-study="${n}"] summary`);
+        await waitFor(n => document.querySelectorAll(`[data-study="${n}"] [data-card]`).length === 0, 'the review to close', 5000, n);
+      }
+
+      await checkCredits(tab, 'chapter: the home', animals, rounds.flatMap(round => [...round.theme.pages, ...reviewPages(round)]));
+      await evaluate(() => { for (const study of document.querySelectorAll('[data-study]')) study.open = true; });
+      await waitFor(count => document.querySelectorAll('[data-study] [data-card]').length === count, 'all three reviews', 5000, rounds.flatMap(metIn).length);
+      await checkFit(tab, 'chapter: the home, reviews open');
+      await inBothThemes(tab, async theme => checkAxe(tab, `chapter: the home, reviews open, ${theme}`));
+    });
+    lap('home');
+
+    // The home's button: a new run, then back to the open one.
+    await inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      await open(tab, REVIEW_PATH);
+      const fresh = await homeOn(tab);
+      await tap(tab, '[data-next]');
+      checkPrimer(0, await screenOn(tab, 'primer'));
+      const run = await inTab(tab, RUN_KEY);
+      check('chapter: the home\'s button starts a new run', fresh.next === say('home.play') && fresh.inReach && run.at === 0, JSON.stringify({ next: fresh.next, run }));
+      await tap(tab, '[data-next]');
+      const dealt = await boardOn(tab);
+      const out = dealt.suspects.find(id => id !== dealt.mysteryId);
+      await evaluate(id => window.__keyMark(id, true), out);
+      await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, BOARD_KEY, out);
+      await open(tab, REVIEW_PATH);
+      const during = await homeOn(tab);
+      await tap(tab, '[data-next]');
+      const back = await boardOn(tab);
+      check('chapter: during a run the home\'s button goes back to the same board', during.next === say('home.resume', { n: 1 }) && back.seed === run.seed && back.mysteryId === dealt.mysteryId && back.marked.join() === String(out), JSON.stringify({ next: during.next, back }));
+      await putInTab(tab, RUN_KEY, { ...run, at: 5 });
+      await open(tab, REVIEW_PATH);
+      const later = await homeOn(tab);
+      await tap(tab, '[data-next]');
+      checkReview(1, await screenOn(tab, 'review'), mysteriesOf(chapter, run.seed)[1]);
+      check('chapter: the home\'s button names the round the run is at', later.next === say('home.resume', { n: 2 }), later.next);
+    });
+    lap('home button');
+
+    // 6. The final match. Side by side: no board runs, and every tab counts as focused.
+    const matchTab = async tab => { await tab.page('Emulation.setFocusEmulationEnabled', { enabled: true }); };
+    /** The first match with Tab, Shift+Tab and Enter alone: what each move does and says, reloads, and each screen's fit. */
+    const byKeyboard = () => inContext(async tab => {
+      const { evaluate } = tab;
+      const label = 'chapter: match by keyboard';
+      await matchTab(tab);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      await enterOn(tab, '[data-match]');
+      for (const [screen, pairs] of pairsFor(8).entries()) {
+        const at = `chapter: match, part ${screen + 1}`;
+        const total = pairs.length;
+        const fresh = await matchOn(tab, partOf(screen));
+        const [animals, traits] = orderOf(fresh);
+        const numberOf = trait => traits.indexOf(trait) + 1;
+        check(`${at}: its own title, focus on its heading, and how to play`, fresh.title.startsWith(say('title.match')) && fresh.focused && fresh.heading.endsWith(say('match.title')) && fresh.news === say('match.how'), JSON.stringify([fresh.title, fresh.focused, fresh.heading, fresh.news]));
+        check(`${at}: its animals and traits, each once, in orders of their own`, same(sorted(animals), sorted(chapter.match[screen])) && same(sorted(traits), sorted(chapter.match[screen])) && !same(animals, traits), JSON.stringify([animals, traits]));
+        check(`${at}: every trait numbered in its own words`, fresh.traits.every(({ trait, text }, i) => text === `${i + 1}${say(copyId.signature(trait))}`), JSON.stringify(fresh.traits));
+        check(`${at}: every animal says its name, that it has no trait, and what its photo shows`, fresh.animals.every(({ animal, says, shows }) => says === `${nameOf(animal)} ${say('match.noTrait')}` && shows === (chapter.animals[animal].photo ? say(copyId.photo(animal)) : say('photo.none'))), JSON.stringify(fresh.animals));
+        check(`${at}: 390x844: all of it without scrolling`, fresh.over === 0 && fresh.inReach, `${fresh.over} px over`);
+        check(`${at}: nothing to hand in yet`, !fresh.ready);
+        await screenshot(`22-chapter-match-${screen + 1}.png`, tab);
+
+        const [[one, oneTrait], [two, twoTrait]] = pairs;
+        const newsAfter = async (selector, line, trait, name, left) => {
+          await enterOn(tab, selector);
+          const { news } = await matchOn(tab, partOf(screen));
+          check(`${at}: ${line} is said`, news === say(line, { trait: numberOf(trait), name: name && nameOf(name), left }), news);
+        };
+        await newsAfter(traitButton(oneTrait), 'match.picked', oneTrait);
+        await newsAfter(traitButton(oneTrait), 'match.unpicked', oneTrait);
+        await newsAfter(traitButton(oneTrait), 'match.picked', oneTrait);
+        await newsAfter(animalButton(two), 'match.placed', oneTrait, two, total - 1);
+        const placed = await matchOn(tab, partOf(screen));
+        check(`${at}: the animal shows and says the trait's number, and the trait whose it is`, placed.animals.every(({ animal, number, says }) => (animal === two ? number === String(numberOf(oneTrait)) && says === `${nameOf(two)} ${say('match.trait', { trait: numberOf(oneTrait) })}` : number === null))
+          && placed.traits.find(({ trait }) => trait === oneTrait).text.endsWith(say('match.goesTo', { name: nameOf(two) })), JSON.stringify(placed));
+        await newsAfter(traitButton(oneTrait), 'match.picked', oneTrait);
+        await newsAfter(animalButton(one), 'match.placed', oneTrait, one, total - 1);
+        const moved = await matchOn(tab, partOf(screen));
+        check(`${at}: a trait placed again moves`, same(moved.animals.filter(({ number }) => number !== null).map(({ animal }) => animal), [one]), JSON.stringify(moved.animals));
+        await newsAfter(animalButton(one), 'match.takenBack', oneTrait, one, total);
+        await placeAll(tab, [[one, oneTrait], [two, twoTrait]], enterOn);
+
+        const before = await matchOn(tab, partOf(screen));
+        await reload(tab);
+        const after = await matchOn(tab, partOf(screen));
+        check(`${at}: a reload keeps the orders and what is placed`, same([orderOf(after), after.animals], [orderOf(before), before.animals]) && after.animals.filter(({ number }) => number).length === 2, JSON.stringify(after.animals));
+        await checkCredits(tab, at, chapter.match[screen], []);
+        await enterOn(tab, `${traitButton(pairs[2][1])}`); // a picked, two placed and the free ones, for the looks
+        await checkFit(tab, at);
+        await inBothThemes(tab, async theme => {
+          await checkAxe(tab, `${at}, ${theme}`);
+          await screenshot(`22-chapter-match-${screen + 1}-${theme}.png`, tab);
+        });
+        for (const height of [568, 664]) {
+          await setSize(tab, height === 568 ? 320 : 390, height);
+          check(`${at}: on a screen ${height} px high the button to hand in stays in view`, (await matchOn(tab, partOf(screen))).inReach);
+        }
+        await setSize(tab, 390, 844);
+        await enterOn(tab, traitButton(pairs[2][1])); // let go
+        await placeAll(tab, pairs.slice(2, -1), enterOn);
+        check(`${at}: with one animal left it can't be handed in`, !(await matchOn(tab, partOf(screen))).ready);
+        await placeAll(tab, pairs.slice(-1), enterOn);
+        const full = await matchOn(tab, partOf(screen));
+        check(`${at}: full, it says so and can be handed in`, full.ready && full.news === say('match.full', { trait: numberOf(pairs.at(-1)[1]), name: nameOf(pairs.at(-1)[0]) }), full.news);
+        await enterOn(tab, '[data-hand-in]');
+        if (screen === 0) {
+          await matchOn(tab, partOf(1));
+          await reload(tab);
+          check(`${label}: a reload between the two parts stays at the second, still empty`, (await matchOn(tab, partOf(1))).animals.every(({ number }) => number === null));
+        }
+      }
+      const verdict = [8, [['earned:bronze'], ['next:silver', { n: 1 }]], 'bronze'];
+      checkResult(label, await resultOn(tab), ...verdict);
       await reload(tab);
-      const again = await roundOn(tab);
-      check('chapter: a reload keeps the round', dealOf(again) === dealOf(dealt) && again.marked.join() === String(out), JSON.stringify({ suspects: again.suspects, marked: again.marked, want: out }));
+      checkResult(`${label}, reloaded`, await resultOn(tab), ...verdict);
+      check(`${label}: it needed no run and started none`, await inTab(tab, RUN_KEY) === null && await evaluate(() => location.pathname) === '/review/');
+      await checkCredits(tab, `${label}, result`, Object.keys(chapter.animals), []);
+      await checkFit(tab, `${label}, result`);
+      await inBothThemes(tab, async theme => {
+        await checkAxe(tab, `${label}, result, ${theme}`);
+        await screenshot(`22-chapter-result-${theme}.png`, tab);
+      });
+    });
+    /** Six attempts by touch: which badge each earns, that a better one replaces and a worse one doesn't; and a second tab. */
+    const everyBadge = () => inContext(async (tab, newTab) => {
+      await matchTab(tab);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      let orders = null;
+      let second = null;
+      for (const [index, [right, lines, best]] of ATTEMPTS.entries()) {
+        const label = `chapter: attempt ${index + 1}`;
+        if (right === 11) {
+          // Opened before the gold is earned, handed in after it. Whichever tab plays is in front: Chrome slows a hidden one.
+          second = await newTab();
+          await matchTab(second);
+          await open(second, REVIEW_PATH);
+          await homeOn(second);
+          await tap(second, '[data-match]');
+          await matchOn(second, partOf(0));
+          await tab.page('Page.bringToFront');
+        }
+        await tap(tab, '[data-match]');
+        const shown = await playMatch(tab, right);
+        check(`${label}: ${index === 0 ? 'two parts' : 'shuffled again'}`, shown.length === 2 && !same(shown, orders), JSON.stringify(shown));
+        orders = shown;
+        const seen = await resultOn(tab);
+        checkResult(label, seen, right, lines, best);
+        check(`${label}: the match can be tried again`, seen.again === say('result.retry'), seen.again);
+        await screenshot(`22-chapter-attempt-${index + 1}.png`, tab);
+        if (right === 11) {
+          await second.page('Page.bringToFront');
+          await playMatch(second, 9);
+          checkResult('chapter: a second tab\'s 9 after the gold', await resultOn(second), 9, [['kept:gold']], 'gold');
+          check('chapter: the device keeps every badge earned', same(await badgesOn(tab), ['bronze', 'silver', 'gold'].map(badgeKey)), JSON.stringify(await badgesOn(tab)));
+          await tab.page('Page.bringToFront');
+        }
+      }
+    });
+    /** Stopping, and a match beside a run: each stays as it was. */
+    const besideRun = () => inContext(async tab => {
+      const { evaluate, waitFor } = tab;
+      await matchTab(tab);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      await tap(tab, '[data-match]');
+      await matchOn(tab, partOf(0));
+      await placeAll(tab, pairsFor(11)[0], tap);
+      await tap(tab, '[data-hand-in]');
+      await matchOn(tab, partOf(1));
+      await tap(tab, '[data-stop]');
+      const stopped = await homeOn(tab);
+      check('chapter: Stop drops the match, with no score and no badge', await inTab(tab, MATCH_KEY) === null && stopped.focused && stopped.heading === say('chapter.name') && (await badgesOn(tab)).length === 0 && await evaluate(() => !document.querySelector('[data-result]')), JSON.stringify(stopped));
 
-      const menu = await menuAddress(tab);
-      check('chapter: the menu names the chapter and gives its replay address', menu.heading === chapter.name && menu.address === `${EXPLORE_PATH}&seed=${seed}`, JSON.stringify(menu));
-      const replay = menu.address && await roundAt(tab, menu.address);
-      check('chapter: the menu\'s address deals the same round', Boolean(replay) && dealOf(replay) === dealOf(dealt) && replay.marked.length === 0, JSON.stringify(replay?.suspects ?? null));
-
-      // Still saved: the chapter's round, one animal ruled out.
-      const surprise = await roundAt(tab, '/explore/');
-      check('chapter: "Surprise me" doesn\'t resume the chapter\'s round', surprise.marked.length === 0 && dealOf(surprise) !== dealOf(dealt) && surprise.corner === null, JSON.stringify({ suspects: surprise.suspects, marked: surprise.marked, corner: surprise.corner }));
-
-      // A save from before chapters has no `chapter`.
-      const outThere = await ruleOutOne(tab, surprise);
-      const { chapter: savedChapter, ...before } = await savedGame(tab);
-      await putSave(tab, before);
+      const run = runAt(3);
+      await putInTab(tab, RUN_KEY, run);
       await reload(tab);
-      const old = await roundOn(tab);
-      check('chapter: a save from before chapters still resumes', savedChapter === null && dealOf(old) === dealOf(surprise) && old.marked.join() === String(outThere), JSON.stringify({ savedChapter, marked: old.marked, want: outThere }));
+      check('chapter: in the middle of a run the home offers both', (await homeOn(tab)).next === say('home.resume', { n: 2 }));
+      await tap(tab, '[data-match]');
+      await matchOn(tab, partOf(0));
+      await placeAll(tab, pairsFor(11)[0].slice(0, 2), tap);
+      const match = await inTab(tab, MATCH_KEY);
+      check('chapter: a match in the middle of a run leaves the run as it was', same(await inTab(tab, RUN_KEY), run));
+      await open(tab, EXPLORE_PATH);
+      checkPrimer(1, await screenOn(tab, 'primer'));
+      check('chapter: the run goes on where it was, and the match keeps what is placed', same(await inTab(tab, RUN_KEY), run) && same(await inTab(tab, MATCH_KEY), match));
+      await putInTab(tab, RUN_KEY, runAt(8));
+      await reload(tab);
+      await screenOn(tab, 'review');
+      await tap(tab, '[data-next]');
+      await waitFor(path => location.pathname + location.search === path, 'the review page', 30_000, REVIEW_PATH);
+      const again = await matchOn(tab, partOf(0));
+      check('chapter: the last review goes on with a match that is open', same(await inTab(tab, MATCH_KEY), match) && again.animals.filter(({ number }) => number).length === 2 && await inTab(tab, RUN_KEY) === null, JSON.stringify(again.animals));
+    });
+    await Promise.all([byKeyboard(), everyBadge(), besideRun()]);
+    lap('match');
 
-      const back = await roundAt(tab, EXPLORE_PATH);
-      check('chapter: the chapter doesn\'t resume a "Surprise me" round', back.marked.length === 0 && dealOf(back) === dealOf(first), JSON.stringify({ suspects: back.suspects, marked: back.marked }));
-      await putSave(tab, { ...before, chapter: CHAPTER });
-      const stale = await roundAt(tab, EXPLORE_PATH);
-      check('chapter: a saved round that isn\'t one of the chapter\'s sets is dropped', stale.marked.length === 0 && dealOf(stale) === dealOf(first), JSON.stringify({ suspects: stale.suspects, marked: stale.marked }));
+    // A double tap where one step's button gives way to the next one's, in the same place: one step, never two. By itself,
+    // so the taps come when they should.
+    await inContext(async tab => {
+      const { evaluate } = tab;
+      const stageOn = () => evaluate(() => document.querySelector('main [data-screen]')?.dataset.screen ?? null);
+      const startAt = async at => {
+        await putInTab(tab, RUN_KEY, runAt(at));
+        await reload(tab);
+      };
+      const checkStep = async (what, at, stage) => {
+        const seen = [(await inTab(tab, RUN_KEY)).at, await stageOn()];
+        check(`chapter: a double tap ${what} goes one step`, same(seen, [at, stage]), JSON.stringify(seen));
+      };
+      await open(tab, EXPLORE_PATH);
+      await screenOn(tab, 'primer');
+      await startAt(1);
+      const { mysteryId } = await boardOn(tab);
+      await evaluate(id => window.__nameIt(id), mysteryId);
+      await cardUp(tab);
+      await doubleTap(tab, `${CARD} .btn-primary`);
+      await checkStep('on the round-end card', 2, 'review');
+      await startAt(2);
+      await screenOn(tab, 'review');
+      await doubleTap(tab, '[data-next]');
+      await checkStep('at a review', 3, 'primer');
 
-      const there = await roundAt(tab, `/explore/?${PLACE}`);
-      const placeMenu = await menuAddress(tab);
-      const params = new URL(placeMenu.address ?? '/', base).searchParams;
-      check('chapter: in a continent the menu\'s address names the place and the seed', params.get('place') === place.key && params.get('seed') === String(seed) && !params.has('chapter'), JSON.stringify(placeMenu));
-      const placeReplay = placeMenu.address && await roundAt(tab, placeMenu.address);
-      check('chapter: a continent\'s menu address deals the same round', Boolean(placeReplay) && dealOf(placeReplay) === dealOf(there) && placeReplay.corner === place.name, JSON.stringify({ corner: placeReplay?.corner ?? null, suspects: placeReplay?.suspects ?? null, want: there.suspects }));
-      await evaluate(key => sessionStorage.removeItem(key), SAVE_KEY);
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      await tap(tab, '[data-match]');
+      await playMatch(tab, 11, tap, doubleTap);
+      const kept = await inTab(tab, MATCH_KEY);
+      check('chapter: a double tap on the last hand-in stays at the result', kept?.handedIn === 2 && await stageOn() === 'home' && await evaluate(() => document.querySelector('[data-result]')?.dataset.result) === '11', JSON.stringify([kept, await evaluate(() => location.pathname), await stageOn()]));
+    });
+    lap('double taps');
+
+    /** A browser that refuses both storages: from the first primer to the badge in one visit. */
+    const storageRefused = () => inContext(async tab => {
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `for (const name of ['sessionStorage', 'localStorage']) Object.defineProperty(window, name, { get() { throw new DOMException('e2e', 'SecurityError'); } });` });
+      await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
+      const mysteries = mysteriesOf(chapter, seed);
+      for (const round of chapter.rounds.keys()) {
+        checkPrimer(round, await screenOn(tab, 'primer'));
+        await tap(tab, '[data-next]');
+        await press(tab, '[role=dialog]', "Let's play"); // nothing remembers that it was read
+        const { mysteryId } = await boardOn(tab);
+        await tab.evaluate(id => window.__nameIt(id), mysteryId);
+        await cardUp(tab);
+        await press(tab, CARD, say('board.next'));
+        checkReview(round, await screenOn(tab, 'review'), mysteries[round]);
+        await tap(tab, '[data-next]');
+      }
+      await playMatch(tab, 11);
+      checkResult('chapter: with storage refused', await resultOn(tab), 11, [['earned:gold'], ['result.allRight']], 'gold');
     });
 
-    // 3. No such chapter: said at once, nothing asked for.
-    const unknownKey = (part, path, key) => inContext(async tab => {
+    // 7. No such chapter, and the pool as a failure or a content change would leave it, on both pages. The last two log
+    // errors on purpose, so they aren't watched. Side by side: no board runs, and every wait is for something seen.
+    const unknownKey = (path, key) => inContext(async tab => {
       const asked = [];
       handlers.set(tab.sessionId, (method, params) => { if (method === 'Network.requestWillBeSent' && params.request.url.startsWith(`${base}/api/`)) asked.push(params.request.url); });
       await open(tab, `${path}?chapter=${key}`);
       const alert = await alertOn(tab);
-      const label = `${part}: ?chapter=${key} (${key ? 'unknown' : 'empty'})`;
-      check(`${label} says there's no such chapter, with a link to the globe and no board`, alert?.text === 'There\'s no chapter by that name.' && alert.link === '/' && !alert.board, JSON.stringify(alert));
-      check(`${label} asks our API for nothing`, asked.length === 0, asked.join(' '));
-      if (!key) return;
-      await inBothThemes(tab, async theme => {
-        await screenshot(`14-${part}-unknown-${theme}.png`, tab);
-        await checkAxe(tab, `${part}: the notice, ${theme}`);
-      });
+      check(`chapter: ${path}?chapter=${key} says there's no such chapter, with a link to the globe, and asks for nothing`, alert?.text === 'There\'s no chapter by that name.' && alert.link === '/' && !alert.opened && asked.length === 0, JSON.stringify({ alert, asked }));
     });
-
-    // 4. The pool as a content change or a failure would leave it. These tabs log errors on purpose, so they aren't watched.
-    /** Runs `run(tab, logged)` in a tab whose pool request is answered by `answer(body)`; `logged`: its console errors and exceptions. */
-    const withPool = (answer, run) => inContext(async tab => {
+    /** Opens `path` with the pool's answer changed by `change(pool)`; `logged`: its console errors and exceptions. */
+    const withPool = (path, change, run) => inContext(async tab => {
       const logged = { errors: [], exceptions: [] };
       const handle = async (method, params) => {
-        if (method === 'Runtime.consoleAPICalled' && params.type === 'error') logged.errors.push(params.args.map(arg => arg.value ?? arg.preview?.properties.map(item => item.value).join(' | ') ?? arg.description ?? '').join(' '));
+        if (method === 'Runtime.consoleAPICalled' && params.type === 'error') logged.errors.push(params.args.map(arg => arg.value ?? arg.description ?? '').join(' '));
         if (method === 'Runtime.exceptionThrown') logged.exceptions.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
         if (method !== 'Fetch.requestPaused') return;
         const { requestId } = params;
         const { body, base64Encoded } = await tab.page('Fetch.getResponseBody', { requestId });
-        const { status, json } = answer(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body));
+        const { status, json } = change(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body));
         await tab.page('Fetch.fulfillRequest', { requestId, responseCode: status, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(json)).toString('base64') });
       };
       handlers.set(tab.sessionId, (method, params) => { handle(method, params).catch(error => logged.exceptions.push(error.message)); });
       await tab.page('Fetch.enable', { patterns: [{ urlPattern: `*${POOL_PATH}*`, requestStage: 'Response' }] });
-      return run(tab, logged);
+      await open(tab, path);
+      await run(await alertOn(tab), logged);
     }, { watched: false });
-
-    const failedPool = (part, path) => withPool(() => ({ status: 500, json: { error: 'e2e' } }), async tab => {
-      await open(tab, path);
-      const alert = await alertOn(tab);
-      check(`${part}: a pool that fails to load shows the load error, not "being updated"`, alert?.text === LOAD_ERROR, JSON.stringify(alert));
+    const failedPool = path => withPool(path, () => ({ status: 500, json: { error: 'e2e' } }), alert => {
+      check(`chapter: ${path}: a pool that fails to load says so, with a link to the globe`, alert?.text === POOL_LOAD_ERROR && alert.link === '/' && !alert.opened, JSON.stringify(alert));
     });
-
-    const cutId = species.find(animal => animal.scientificName === CLAIMED.animal).id;
-    let cut = 0;
-    const withoutClaimed = pool => {
-      const clues = pool.clues.filter(clue => clue.speciesId !== cutId || !clue.compareTags.includes(CLAIMED.tag));
-      cut = pool.clues.length - clues.length;
-      return { status: 200, json: { ...pool, clues } };
-    };
-    const cutPool = (part, path) => withPool(withoutClaimed, async (tab, logged) => {
-      await open(tab, path);
-      const alert = await alertOn(tab);
-      check(`${part}: with a claimed record gone it says it is being updated, with a link to the globe`, cut > 0 && alert?.text === `${chapter.name} is being updated. Try again soon.` && alert.link === '/', JSON.stringify({ cut, alert }));
-      check(`${part}: the console names the record that is gone`, logged.errors.some(line => line.includes(CLAIMED.animal) && line.includes(CLAIMED.tag)), logged.errors.join(' ').slice(0, 300));
-      const surprise = await roundAt(tab, '/explore/');
-      check(`${part}: "Surprise me" still plays with that pool, and nothing was thrown`, surprise.status === 'playing' && logged.exceptions.length === 0, logged.exceptions.join(' ').slice(0, 300));
+    // One authored yes, turned into a no: another value of the same trait, one the pool really has.
+    const { animal: flipped, tag: asked } = chapter.rounds.flatMap(({ questions }) => questions).filter(({ tag }) => !tag.startsWith('region:')).map(({ tag, yes }) => ({ tag, animal: yes[0] }))
+      .find(({ tag, animal }) => clues.some(clue => clue.speciesId === animalOf(animal).id && clue.compareTags.includes(tag)));
+    const instead = clues.flatMap(clue => clue.compareTags).find(tag => tag !== asked && tag.startsWith(`${asked.split(':')[0]}:`));
+    const flippedPool = path => withPool(path, pool => ({ status: 200, json: {
+      ...pool, clues: pool.clues.map(clue => (clue.speciesId === animalOf(flipped).id ? { ...clue, compareTags: clue.compareTags.map(tag => (tag === asked ? instead : tag)) } : clue)),
+    } }), (alert, logged) => {
+      check(`chapter: ${path}: with one answer flipped it says it is being updated, with a link to the globe`, alert?.text === say('chapter.updating') && alert.link === '/' && !alert.opened, JSON.stringify(alert));
+      check(`chapter: ${path}: the console names the flipped answer, and nothing was thrown`, logged.errors.some(line => line.includes(flipped) && line.includes(asked)) && logged.exceptions.length === 0, JSON.stringify(logged).slice(0, 400));
     });
+    await Promise.all([
+      ...['/explore/', '/review/'].flatMap(path => ['nope', ''].map(key => unknownKey(path, key))),
+      ...[EXPLORE_PATH, REVIEW_PATH].flatMap(path => [failedPool(path), flippedPool(path)]),
+    ]);
+    lap('notices');
 
-    // Side by side: three of these pages have no board running, and all waits here are for something seen, not for a time.
-    await Promise.all([savedRounds(), unknownKey('chapter', '/explore/', 'nope'), unknownKey('chapter', '/explore/', ''), failedPool('chapter', EXPLORE_PATH), cutPool('chapter', EXPLORE_PATH)]);
-    lap('saves and notices');
-    await Promise.all([unknownKey('review', '/review/', 'nope'), unknownKey('review', '/review/', ''), failedPool('review', REVIEW_PATH), cutPool('review', REVIEW_PATH)]);
-    lap('review notices');
-
-    // 5. The review's *Read* page.
-    const { citations } = await (await fetch(`${base}${POOL_PATH}`)).json();
-    const { JOURNAL_STORAGE_KEY, recordSolve } = await importSrc('clueGame/journal.ts');
-    /** The journal this tab's first page finds, each animal found once. Kept from then on. */
-    const startJournal = ({ page }, finds) => {
-      const journal = finds.reduce((all, animal) => recordSolve(all, animal, 12, '2026-12-01T08:00:00.000Z', false), {});
-      const key = JSON.stringify(JOURNAL_STORAGE_KEY);
-      return page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !localStorage.getItem(${key})) localStorage.setItem(${key}, ${JSON.stringify(JSON.stringify(journal))});` });
-    };
-    // One find from outside the chapter, which its count must leave out.
-    const stranger = species.find(animal => !members.has(animal.id));
-    const readPage = tab => tab.waitFor(() => Boolean(document.querySelector('main table')), 'the review', 30_000);
-    /** Where the page's last control stands, and how far <main> has scrolled. */
-    const lastControl = ({ evaluate }) => evaluate(() => {
-      const main = document.querySelector('main');
-      const last = [...main.querySelectorAll('a, button, summary')].filter(el => el.checkVisibility()).at(-1);
-      const { top, bottom } = last.getBoundingClientRect();
-      return { text: last.textContent.trim(), inView: top >= 0 && bottom <= innerHeight, scrolled: Math.round(main.scrollTop), room: main.scrollHeight - main.clientHeight };
-    });
-    /** Runs `move` until the last control is in view, or six times. */
-    const reachEnd = async (tab, move) => {
-      let at = await lastControl(tab);
-      for (let i = 0; i < 6 && !at.inView; i++) {
-        const { scrolled } = at;
-        await move();
-        await tab.waitFor(from => document.querySelector('main').scrollTop !== from, 'a scroll', 2000, scrolled).catch(() => null);
-        // Done scrolling once two looks agree.
-        for (let last = null; last !== at.scrolled;) { last = at.scrolled; await sleep(150); at = await lastControl(tab); }
+    /** Addresses from before the chapter, and those that mix. */
+    const oldLinks = () => inContext(async tab => {
+      const { evaluate } = tab;
+      const place = continents[0];
+      const hasHearts = () => evaluate(() => Boolean(document.querySelector('[role=img][aria-label$=hearts]')));
+      await open(tab, `/explore/?place=${encodeURIComponent(place.key)}`);
+      const there = await boardOn(tab);
+      check('chapter: ?place= still plays its continent', there.suspects.every(id => place.speciesIds.includes(id)) && await hasHearts(), JSON.stringify(there));
+      const kept = JSON.stringify(await inTab(tab, EXPLORE_KEY));
+      const seeded = [];
+      for (let i = 0; i < 2; i++) {
+        await open(tab, `/explore/?seed=${seed}`);
+        seeded.push(await boardOn(tab));
       }
-      return at;
-    };
-
-    /** One finger up the middle of the screen, over half its height. */
-    const swipeUp = async ({ page }, [width, height]) => {
-      const touch = (type, y) => page('Input.dispatchTouchEvent', { type, touchPoints: y === null ? [] : [{ x: width / 2, y, id: 1 }] });
-      await touch('touchStart', height * 0.8);
-      for (let i = 1; i <= 10; i++) await touch('touchMove', height * (0.8 - 0.05 * i));
-      await touch('touchEnd', null);
-    };
-
-    const readOnPhone = (size, found) => inContext(async tab => {
-      const { page, evaluate, waitFor } = tab;
-      const label = `review: ${size.join('x')}, ${found} found`;
-      const finds = found ? [...species.filter(animal => members.has(animal.id)).slice(0, found), stranger] : [];
-      await startJournal(tab, finds);
-      await page('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: true });
-      await open(tab, REVIEW_PATH);
-      await readPage(tab);
-      const seen = await evaluate(min => {
-        const main = document.querySelector('main');
-        const words = el => el.innerText.replace(/\s+/g, ' ').trim();
-        const cell = el => { const names = [...el.querySelectorAll('li')].map(words); return names.length ? names.join(', ') : words(el).replace(/^[✓✗] /, ''); };
-        const sources = main.querySelector('details[data-sources]');
-        const box = el => el.getBoundingClientRect();
-        return {
-          title: document.title, heading: words(main.querySelector('h1')), focused: document.activeElement === main.querySelector('h1'),
-          points: [...main.querySelectorAll('[data-points] > li')].map(words), text: words(main),
-          headings: [...main.querySelectorAll('thead th[scope="col"]')].map(words),
-          rows: [...main.querySelectorAll('tbody tr')].map(row => [words(row.querySelector('th[scope="row"]')), ...[...row.querySelectorAll('td')].map(cell)]),
-          sources: sources && { open: sources.open, summary: words(sources.querySelector('summary')), entries: [...sources.querySelectorAll('[data-source-entry]')].map(entry => ({ text: entry.textContent, links: [...entry.querySelectorAll('a')].map(link => link.getAttribute('href')) })) },
-          sideways: [document.documentElement, main].some(el => el.scrollWidth > el.clientWidth) || [...main.querySelectorAll('*')].some(el => el.checkVisibility() && box(el).right > innerWidth + 0.5),
-          small: [...main.querySelectorAll('a, button, summary')].filter(el => el.checkVisibility() && !el.closest('[data-source-entry]') && (box(el).height < min || box(el).width < min)).map(el => `${words(el)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`),
-        };
-      }, MIN_TARGET_PX);
-      check(`${label}: names the chapter in its heading and title, with focus on the heading`, seen.heading === chapter.name && seen.title.includes(chapter.name) && seen.focused, JSON.stringify({ heading: seen.heading, title: seen.title, focused: seen.focused }));
-      check(`${label}: shows the three points`, seen.points.length === 3 && seen.points.join('|') === chapter.points.map(point => point.text).join('|'), JSON.stringify(seen.points));
-      check(`${label}: the chart is the plan's`, JSON.stringify({ headings: seen.headings, rows: seen.rows }) === JSON.stringify(CHART), JSON.stringify({ headings: seen.headings, rows: seen.rows }));
-      check(`${label}: counts the chapter's finds only`, seen.text.includes(`${found} of ${chapter.animals.length} found`), seen.text.match(/\d+ of \d+ found/)?.[0] ?? 'no count');
-      const uncited = (seen.sources?.entries ?? []).filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
-      check(`${label}: Sources is closed and lists ${READ_SOURCES} pages, each with its citation`, seen.sources?.open === false && seen.sources.summary === `Sources (${READ_SOURCES})` && seen.sources.entries.length === READ_SOURCES && uncited.length === 0, JSON.stringify({ summary: seen.sources?.summary, open: seen.sources?.open, uncited: uncited.slice(0, 2) }));
-      check(`${label}: nothing reaches past the side`, !seen.sideways);
-      check(`${label}: every control is at least ${MIN_TARGET_PX} px`, seen.small.length === 0, seen.small.join('; '));
-
-      const start = await lastControl(tab);
-      const byKey = await reachEnd(tab, async () => {
-        for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key: 'PageDown', code: 'PageDown', windowsVirtualKeyCode: 34 });
+      check('chapter: ?seed= still names one game, and is never saved', same(seeded[0], seeded[1]) && seeded[0].seed === seed && await hasHearts() && JSON.stringify(await inTab(tab, EXPLORE_KEY)) === kept, JSON.stringify(seeded));
+      await open(tab, `/explore/?place=${encodeURIComponent(place.key)}&chapter=${CHAPTER}&seed=${seed}`);
+      checkPrimer(0, await screenOn(tab, 'primer'));
+      await tap(tab, '[data-next]');
+      const mystery = animalOf(mysteriesOf(chapter, seed)[0]).id;
+      const dealt = await boardOn(tab);
+      await reload(tab);
+      const again = await boardOn(tab);
+      check('chapter: with ?place= too the chapter wins, and its seed keeps the board over a reload', dealt.mysteryId === mystery && dealt.seed === seed && same(again, dealt), JSON.stringify([dealt, again]));
+      await open(tab, `${EXPLORE_PATH}&seed=${seed + 1}`);
+      await screenOn(tab, 'primer');
+      check('chapter: another seed is another run', same(await inTab(tab, RUN_KEY), runAt(0, seed + 1)), JSON.stringify(await inTab(tab, RUN_KEY)));
+    });
+    /** What the five-round chapter left behind, and values no code of ours wrote. */
+    const oldSaves = () => inContext(async tab => {
+      const { evaluate } = tab;
+      const logged = [];
+      handlers.set(tab.sessionId, (method, params) => {
+        if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) logged.push(params.args.map(arg => arg.value ?? arg.description ?? '').join(' '));
+        if (method === 'Runtime.exceptionThrown') logged.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
       });
-      check(`${label}: PageDown reaches the last control`, byKey.inView && (start.inView || byKey.scrolled > 0), JSON.stringify({ start, byKey }));
-      await evaluate(() => { document.querySelector('main').scrollTop = 0; });
-      const byTouch = await reachEnd(tab, () => swipeUp(tab, size));
-      check(`${label}: a finger reaches the last control`, byTouch.inView && (start.inView || byTouch.scrolled > 0), JSON.stringify({ start, byTouch }));
-      if (size === PHONES[1]) check(`${label}: the page is longer than the screen, so the scrolling was real`, start.room > 0 && !start.inView, JSON.stringify(start));
+      /** What the page logged since the last call; the dev server's own hot-reload messages aren't the app's. */
+      const newLogs = () => logged.splice(0).filter(line => !line.startsWith('[HMR]'));
+      const put = (storage, items) => evaluate((storage, items) => { for (const [key, text] of Object.entries(items)) window[storage].setItem(key, text); }, storage, items);
 
-      await evaluate(() => { document.querySelector('main').scrollTop = 0; });
-      await inBothThemes(tab, async theme => {
-        await screenshot(`15-review-read-${size.join('x')}-${theme}.png`, tab);
-        await checkAxe(tab, `${label}, ${theme}`);
-      });
-      // Open, all entries must still fit and pass.
-      await evaluate(() => document.querySelector('main summary').click());
-      await waitFor(() => document.querySelector('main details').open, 'Sources to open', 3000);
-      check(`${label}: with Sources open nothing reaches past the side`, await evaluate(() => { const main = document.querySelector('main'); return main.scrollWidth <= main.clientWidth && [...main.querySelectorAll('*')].every(el => el.getBoundingClientRect().right <= innerWidth + 0.5); }));
-      await evaluate(() => document.querySelector('main summary').scrollIntoView({ block: 'start' }));
-      await screenshot(`15-review-sources-${size.join('x')}.png`, tab);
-      await checkAxe(tab, `${label}, Sources open`);
-    });
-
-    /** The one link to a run on the review, its words and what a tap on it leads to. */
-    const toRun = async tab => {
-      await open(tab, REVIEW_PATH);
-      await readPage(tab);
-      const link = await tab.evaluate(() => { const link = document.querySelector('main a[data-run]'); return link && { text: link.textContent.trim(), href: link.getAttribute('href') }; });
-      if (!link) throw new Error('the review has no link to a run');
-      await tab.evaluate(() => document.querySelector('main a[data-run]').click());
-      return { ...link, round: await roundOn(tab) };
-    };
-    const runLinks = () => inContext(async tab => {
-      const fresh = await toRun(tab);
-      check('review: "Play a new run" deals the chapter', fresh.text === 'Play a new run' && fresh.href === EXPLORE_PATH && strangers(fresh.round).length === 0 && fresh.round.corner === chapter.shortName, JSON.stringify({ text: fresh.text, href: fresh.href, suspects: fresh.round.suspects }));
-      const out = await ruleOutOne(tab, fresh.round);
-      const back = await toRun(tab);
-      check('review: with a run unfinished the button is "Back to your run", and resumes its round', back.text === 'Back to your run' && dealOf(back.round) === dealOf(fresh.round) && back.round.marked.join() === String(out), JSON.stringify({ text: back.text, marked: back.round.marked, want: out }));
-
-      // The same run, over: only its trail says so.
-      const saved = await savedGame(tab);
-      await putSave(tab, { ...saved, session: { ...saved.session, trail: { ...saved.session.trail, over: true } } });
-      const next = await toRun(tab);
-      const now = await savedGame(tab);
-      check('review: after a finished run "Play a new run" deals a new one', next.text === 'Play a new run' && now.seed !== saved.seed && now.chapter === CHAPTER && next.round.marked.length === 0 && next.round.roundNo === 1, JSON.stringify({ text: next.text, marked: next.round.marked, seeds: [saved.seed, now.seed] }));
-
-      // A continent's unfinished round isn't this chapter's run.
-      await putSave(tab, { ...now, chapter: null });
-      const other = await toRun(tab);
-      check('review: another mode\'s unfinished round isn\'t "your run"', other.text === 'Play a new run' && strangers(other.round).length === 0, other.text);
-    });
-    await Promise.all([readOnPhone(PHONES[0], 0), readOnPhone(PHONES[1], 4)]);
-    await runLinks();
-    lap('review');
-
-    // 6. The quiz.
-    const sorted = list => [...list].sort();
-    const sameSet = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
-    /** All a step shows: `spoken` is its text and every alt and label; `marks` by option or reason; a photo's `width` is the picture's, not its box's. */
-    const stepOn = ({ evaluate }) => evaluate(min => {
-      const main = document.querySelector('main');
-      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
-      const box = el => el.getBoundingClientRect();
-      const shown = el => { const { top, bottom } = box(el); return top >= 0 && bottom <= innerHeight; };
-      const markOf = el => { const mark = el.querySelector('[data-mark]'); return mark && words(mark); };
-      const choice = el => ({ text: words(el), mark: markOf(el), off: el.getAttribute('aria-disabled') === 'true' });
-      const results = [...main.querySelectorAll('[data-result]')];
-      const group = main.querySelector('[data-options]');
-      return {
-        step: Number(main.querySelector('[data-step]').dataset.step), title: document.title, heading: words(main.querySelector('h1')),
-        focus: document.activeElement === main.querySelector('h1') ? 'heading' : results.includes(document.activeElement) ? `result ${results.indexOf(document.activeElement) + 1}` : document.activeElement.tagName,
-        scrolled: Math.round(main.scrollTop), groupName: group && words(document.getElementById(group.getAttribute('aria-labelledby'))),
-        spoken: [document.title, main.innerText, ...[...main.querySelectorAll('[alt], [aria-label]')].flatMap(el => [el.getAttribute('alt'), el.getAttribute('aria-label')])].filter(Boolean).join(' | '),
-        options: [...main.querySelectorAll('[data-option]')].map(el => {
-          const img = el.querySelector('img');
-          return { ...choice(el), key: el.dataset.option, alt: img?.alt ?? null, blob: Boolean(img?.src.startsWith('blob:') && img.naturalWidth), width: img?.naturalWidth ? Math.round(Math.min(box(img).width, box(img).height * img.naturalWidth / img.naturalHeight)) : 0 };
-        }),
-        credits: [...main.querySelectorAll('[data-options] a')].map(link => ({ text: words(link), inButton: Boolean(link.closest('button')) })),
-        reasons: [...main.querySelectorAll('[data-reason]')].map(el => ({ ...choice(el), key: el.dataset.reason })),
-        results: results.map(el => ({ text: words(el), shown: shown(el) })),
-        why: words(main.querySelector('[data-why]')) || null, next: words(main.querySelector('[data-next]')) || null, score: words(main.querySelector('[data-score]')) || null,
-        progress: words(main.querySelector('[data-progress]')) || null,
-        sources: [...main.querySelectorAll('[data-source-entry]')].map(entry => ({ text: entry.textContent, links: [...entry.querySelectorAll('a')].map(link => link.getAttribute('href')) })),
-        sideways: main.scrollWidth > main.clientWidth || [...main.querySelectorAll('*')].some(el => el.checkVisibility() && box(el).right > innerWidth + 0.5),
-        small: [...main.querySelectorAll('button, summary, a.btn')].filter(el => el.checkVisibility() && (box(el).height < min || box(el).width < min)).map(el => words(el)),
-      };
-    }, MIN_TARGET_PX);
-    const waitForStep = async (tab, step) => {
-      await tab.waitFor(step => document.querySelector(`main [data-step="${step}"]`) && !document.querySelector('main [role="status"]'), `step ${step}`, 30_000, step);
-      return stepOn(tab);
-    };
-    const photosIn = tab => tab.waitFor(() => { const all = [...document.querySelectorAll('[data-option] img')]; return all.length === 3 && all.every(img => img.complete && img.naturalWidth); }, 'the photos', 20_000).catch(() => null);
-    const savedReview = ({ evaluate }) => evaluate(key => JSON.parse(sessionStorage.getItem(key)), REVIEW_KEY);
-    const storedDone = ({ evaluate }) => evaluate(key => JSON.parse(localStorage.getItem(key)), DONE_KEY);
-    const keysOf = list => list.map(item => item.key).join();
-    /** A choice's selector by its words, once they show; Q1's options by their photo. */
-    const optionSelector = (seen, q, i) => `[data-option="${seen.options.find(option => (QUIZ[q].alts && !option.off ? option.alt === QUIZ[q].alts[i] : option.text.startsWith(QUIZ[q].options[i])))?.key}"]`;
-    const reasonSelector = (seen, i) => `[data-reason="${seen.reasons.find(reason => reason.text === QUIZ[0].reasons[i])?.key}"]`;
-    /** What a question must show once it's answered: `picked` counts from 0, the right one. */
-    const checkMarks = (label, choices, texts, picked) => check(`${label}: words and signs mark the right one and the player's`, choices.length === texts.length && choices.every(choice => choice.off && choice.mark === (choice.text.startsWith(texts[0]) ? '✓ Right answer' : choice.text.startsWith(texts[picked]) ? '✗ Your answer' : null)), JSON.stringify(choices.map(({ text, off }) => ({ text, off }))));
-    const checkWhy = (label, seen, q) => {
-      const uncitedHere = seen.sources.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
-      check(`${label}: explains, and lists its 4 to 10 pages with their citations`, seen.why === QUIZ[q].why && seen.sources.length >= 4 && seen.sources.length <= 10 && uncitedHere.length === 0, JSON.stringify({ why: seen.why, sources: seen.sources.length, uncited: uncitedHere.slice(0, 2) }));
-    };
-    const checkFits = (label, seen) => check(`${label}: nothing past the side, every control at least ${MIN_TARGET_PX} px`, !seen.sideways && seen.small.length === 0, JSON.stringify({ sideways: seen.sideways, small: seen.small }));
-
-    /** One question, answered through `press(tab, selector)` with the given option and reason (0 is right). Q1 stops before its reason: `reason(seen)` goes on. */
-    const takeQuestion = async (tab, press, label, q, [option, reason]) => {
-      const { evaluate, waitFor } = tab;
-      const { ask, options, reasons } = QUIZ[q];
-      const fresh = await waitForStep(tab, q + 1);
-      check(`${label}: starts at its top, with focus on its heading, and the group is named by the question`, fresh.scrolled === 0 && fresh.focus === 'heading' && fresh.heading === `${chapter.name} · Question ${q + 1} of ${QUIZ.length} ${ask}` && fresh.groupName === ask, JSON.stringify({ scrolled: fresh.scrolled, focus: fresh.focus, heading: fresh.heading, group: fresh.groupName }));
-      check(`${label}: three options, each with its credit outside the button, and no answer yet`, fresh.options.length === 3 && fresh.credits.length === 3 && fresh.credits.every(credit => credit.text.startsWith('Photo: ') && !credit.inButton) && fresh.options.every(choice => !choice.mark && !choice.off) && !fresh.why && !fresh.next && fresh.sources.length === 0, JSON.stringify({ options: fresh.options, credits: fresh.credits }));
-      await photosIn(tab);
-      const seen = await stepOn(tab);
-      await press(tab, optionSelector(seen, q, option));
-      await waitFor(() => Boolean(document.querySelector('[data-result]')), `${label}'s result`, 5000);
-      const answered = await stepOn(tab);
-      const said = option === 0 ? `Right: that's the ${options[0]}.` : `That's the ${options[option]}. The right answer is the ${options[0]}.`;
-      check(`${label}: the result takes focus, in view, and says the answer`, answered.results[0].text === said && answered.focus === 'result 1' && answered.results[0].shown, JSON.stringify({ results: answered.results, focus: answered.focus }));
-      check(`${label}: every option keeps its place and shows its name`, keysOf(answered.options) === keysOf(seen.options) && options.every(name => answered.options.some(choice => choice.text.startsWith(name))), JSON.stringify(answered.options.map(choice => choice.text)));
-      checkMarks(label, answered.options, options, option);
-      if (!reasons) { checkWhy(label, answered, q); checkFits(label, answered); return { seen, answered }; }
-      check(`${label}: asks how you can tell before it explains`, sameSet(answered.reasons.map(choice => choice.text), reasons) && !answered.why && !answered.next, JSON.stringify(answered.reasons));
-      // No undo: the same button again, and another one.
-      await evaluate(() => document.querySelectorAll('[data-option]').forEach(button => button.click()));
-      const again = await stepOn(tab);
-      check(`${label}: a second answer changes nothing`, JSON.stringify(again.options) === JSON.stringify(answered.options), JSON.stringify(again.options.map(choice => choice.mark)));
-      return { seen, answered, reason: async from => {
-        await press(tab, reasonSelector(from, reason));
-        await waitFor(() => document.querySelectorAll('[data-result]').length === 2, `${label}'s second result`, 5000);
-        const told = await stepOn(tab);
-        check(`${label}: the reason's result takes focus, in view`, told.results[1].text === (reason === 0 ? 'Right.' : 'True, but of every animal here.') && told.focus === 'result 2' && told.results[1].shown, JSON.stringify({ results: told.results, focus: told.focus }));
-        checkMarks(`${label}: reasons`, told.reasons, reasons, reason);
-        checkWhy(label, told, q);
-        checkFits(label, told);
-        return told;
-      } };
-    };
-
-    const phoneTab = ({ page }, [width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
-    const shotsAndAxe = (tab, name, label) => inBothThemes(tab, async theme => {
-      await screenshot(`16-quiz-${name}-${theme}.png`, tab);
-      await checkAxe(tab, `${label}, ${theme}`);
-    });
-
-    /** One finger, wrong answers, and a reload wherever a player may leave. */
-    const quizByTouch = () => inContext(async tab => {
-      const { evaluate, page } = tab;
-      const label = 'review: quiz by touch';
-      await phoneTab(tab, PHONES[0]);
-      await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-      await open(tab, REVIEW_PATH);
-      const read = await waitForStep(tab, 0);
-      const { seed: firstSeed } = await savedReview(tab);
-      check(`${label}: *Read* says nothing of "Done" yet`, read.progress === `0 of ${chapter.animals.length} found`, read.progress);
+      // Such a save is a game of no continent with the chapter's name on it, so today's guard alone would play it on.
+      await open(tab, '/explore/');
+      const anywhere = await boardOn(tab);
+      const out = anywhere.suspects.find(id => id !== anywhere.mysteryId);
+      await evaluate(id => window.__keyMark(id, true), out);
+      await tab.waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, EXPLORE_KEY, out);
       await reload(tab);
-      await waitForStep(tab, 0);
-      check(`${label}: a reload at *Read* keeps the attempt`, (await savedReview(tab)).seed === firstSeed);
+      check('chapter: a continent game\'s own save is still resumed', (await boardOn(tab)).marked.join() === String(out));
+      const fiveRounds = JSON.stringify({ ...await inTab(tab, EXPLORE_KEY), chapter: CHAPTER });
+      const review = JSON.stringify({ v: 1, chapter: CHAPTER, seed: 7, step: 2, picks: [{ option: 'African Spurred Tortoise' }] });
+      newLogs();
 
-      await tap(tab, '[data-start]');
-      await waitForStep(tab, 1);
-      await photosIn(tab);
-      const first = await stepOn(tab);
-      const names = species.filter(animal => members.has(animal.id)).flatMap(animal => [animal.commonName, animal.scientificName]);
-      check(`${label}: question 1 names no animal before the answer, in text, title or description`, names.every(name => !first.spoken.includes(name)), names.filter(name => first.spoken.includes(name)).join());
-      check(`${label}: question 1's photos are loaded, at least ${MIN_PHOTO_PX} px wide, each described`, first.options.every(option => option.blob && option.width >= MIN_PHOTO_PX) && sameSet(first.options.map(option => option.alt), QUIZ[0].alts), JSON.stringify(first.options));
-      await shotsAndAxe(tab, 'question', `${label}: question 1`);
-      await reload(tab);
-      const reloaded = await waitForStep(tab, 1);
-      check(`${label}: a reload before the answer keeps the question and its order`, keysOf(reloaded.options) === keysOf(first.options) && !reloaded.results.length, keysOf(reloaded.options));
-
-      const one = await takeQuestion(tab, tap, `${label}: question 1`, 0, [1, 1]);
-      await reload(tab);
-      const half = await waitForStep(tab, 1);
-      check(`${label}: a reload before the reason keeps the answer and both orders, with focus on the heading`, half.focus === 'heading' && keysOf(half.options) === keysOf(one.answered.options) && keysOf(half.reasons) === keysOf(one.answered.reasons) && JSON.stringify(half.options.map(option => option.mark)) === JSON.stringify(one.answered.options.map(option => option.mark)), JSON.stringify({ focus: half.focus, options: keysOf(half.options), reasons: keysOf(half.reasons) }));
-      await one.reason(half);
-      await shotsAndAxe(tab, 'answered', `${label}: question 1 answered`);
-      await tap(tab, '[data-next]');
-      await takeQuestion(tab, tap, `${label}: question 2`, 1, [2]);
-      await tap(tab, '[data-next]');
-      check(`${label}: not done before the last answer`, await storedDone(tab) === null);
-      await takeQuestion(tab, tap, `${label}: question 3`, 2, [0]);
-      check(`${label}: the last answer makes the chapter done, with two of three wrong`, JSON.stringify(await storedDone(tab)) === JSON.stringify([CHAPTER]), JSON.stringify(await storedDone(tab)));
-      await tap(tab, '[data-next]');
-      const end = await waitForStep(tab, QUIZ.length + 1);
-      check(`${label}: the end counts one of three, with focus on its heading`, end.score === 'You found the right animal in 1 of 3 questions.' && end.focus === 'heading' && end.scrolled === 0, JSON.stringify({ score: end.score, focus: end.focus }));
-      checkFits(`${label}: the end`, end);
-      await shotsAndAxe(tab, 'end', `${label}: the end`);
-      await reload(tab);
-      check(`${label}: a reload keeps the end`, (await waitForStep(tab, QUIZ.length + 1)).score === end.score);
-
-      await tap(tab, '[data-read-again]');
-      const readAgain = await waitForStep(tab, 0);
-      const again = await savedReview(tab);
-      check(`${label}: "Read it again" opens *Read*, done, for a new attempt`, readAgain.progress === `0 of ${chapter.animals.length} found · ✓ Done` && again.seed !== firstSeed && again.picks.length === 0 && readAgain.focus === 'heading', JSON.stringify({ progress: readAgain.progress, seeds: [firstSeed, again.seed], focus: readAgain.focus }));
-      await screenshot('16-quiz-read-done.png', tab);
-
-      // A save that fits opens where it says; one that doesn't starts at *Read*.
-      const openWith = async (review, step) => {
-        await evaluate((key, review) => sessionStorage.setItem(key, JSON.stringify(review)), REVIEW_KEY, review);
-        await reload(tab);
-        return (await waitForStep(tab, step).catch(() => stepOn(tab))).step;
-      };
-      const fits = { ...again, step: 2, picks: [{ option: chapter.quiz[0].wrong[0], reason: chapter.quiz[0].reasons.right.tag }] };
-      check(`${label}: a saved step that fits opens`, await openWith(fits, 2) === 2);
-      check(`${label}: a saved answer from another question starts at *Read*`, await openWith({ ...fits, picks: [{ ...fits.picks[0], option: chapter.quiz[2].right }] }, 0) === 0);
-    });
-
-    /** Keys only, right answers, on the short phone; a second tab saves another chapter meanwhile. */
-    const quizByKeyboard = () => inContext(async (tab, browserContextId) => {
-      const { evaluate, page } = tab;
-      const label = 'review: quiz by keyboard';
-      const KEYS = { Tab: ['Tab', 9], Enter: ['Enter', 13, '\r'], ' ': ['Space', 32, ' '] };
-      const key = async name => {
-        const [code, windowsVirtualKeyCode, text] = KEYS[name];
-        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code, windowsVirtualKeyCode, ...(text ? { text } : {}) });
-        await page('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode });
-      };
-      let presses = 0;
-      /** Tab until the control has focus, in view, then Enter and Space in turn. */
-      const press = async (_tab, selector) => {
-        for (let i = 0; i < 25; i++) {
-          if (await evaluate(selector => document.activeElement === document.querySelector(selector), selector)) {
-            const ring = await evaluate(() => { const { top, bottom } = document.activeElement.getBoundingClientRect(); return { shown: bottom > 0 && top < innerHeight, outline: getComputedStyle(document.activeElement).outlineStyle }; });
-            check(`${label}: the control in focus is in view with a ring (press ${presses + 1})`, ring.shown && ring.outline !== 'none', JSON.stringify(ring));
-            return key(presses++ % 2 ? ' ' : 'Enter');
-          }
-          await key('Tab');
-        }
-        throw new Error(`Tab never reached ${selector}`);
-      };
-      await phoneTab(tab, PHONES[1]);
-      await open(tab, REVIEW_PATH);
-      await waitForStep(tab, 0);
-      await press(tab, '[data-start]');
-      const one = await takeQuestion(tab, press, `${label}: question 1`, 0, [0, 0]);
-      await one.reason(one.answered);
-      await press(tab, '[data-next]');
-      await takeQuestion(tab, press, `${label}: question 2`, 1, [0]);
-      await press(tab, '[data-next]');
-
-      const other = await openPage(browser, browserContextId);
-      watch(other.sessionId);
-      await setUpPage(other.page);
-      await open(other, REVIEW_PATH);
-      const visit = await waitForStep(other, 0);
-      check(`${label}: another tab starts at *Read*, not done`, visit.progress === `0 of ${chapter.animals.length} found`, visit.progress);
-      await other.evaluate(key => localStorage.setItem(key, JSON.stringify(['frogs'])), DONE_KEY);
-
-      await takeQuestion(tab, press, `${label}: question 3`, 2, [0]);
-      check(`${label}: "done" keeps the chapter another tab saved`, sameSet(await storedDone(tab) ?? [], ['frogs', CHAPTER]), JSON.stringify(await storedDone(tab)));
-      await press(tab, '[data-next]');
-      const end = await waitForStep(tab, QUIZ.length + 1);
-      check(`${label}: the end counts three of three`, end.score === 'You found the right animal in 3 of 3 questions.', end.score);
-      await open(other, REVIEW_PATH);
-      const later = await waitForStep(other, 0);
-      check(`${label}: a new visit shows "Done"`, later.progress === `0 of ${chapter.animals.length} found · ✓ Done`, later.progress);
-      await press(tab, '[data-run]');
-      const round = await roundOn(tab);
-      check(`${label}: the end's button deals the chapter`, strangers(round).length === 0 && round.corner === chapter.shortName, JSON.stringify(round.suspects));
-    });
-    /** Question 1 while its photos are on their way: an answer is for good, so each description has to be there to read. */
-    const quizWhileLoading = () => inContext(async tab => {
-      const { evaluate, page } = tab;
-      const label = 'review: quiz before its photos';
-      const photoOf = name => new URL(photoAt(species.find(animal => animal.scientificName === name).photo.url, QUIZ_PHOTO_PX)).href;
-      const urls = [chapter.quiz[0].right, ...chapter.quiz[0].wrong].map(photoOf);
-      const held = [];
-      handlers.set(tab.sessionId, (method, params) => { if (method === 'Fetch.requestPaused') held.push(params.requestId); });
-      await page('Fetch.enable', { patterns: urls.map(urlPattern => ({ urlPattern })) });
-      await phoneTab(tab, PHONES[0]);
-      await open(tab, REVIEW_PATH);
-      await waitForStep(tab, 0);
-      await evaluate(() => document.querySelector('[data-start]').click());
-      const names = species.filter(animal => members.has(animal.id)).flatMap(animal => [animal.commonName, animal.scientificName]);
-      for (const size of PHONES) {
-        await phoneTab(tab, size);
-        await tab.waitFor((width, height) => innerWidth === width && innerHeight === height, `${size.join('x')}`, 5000, ...size);
-        const { options, spoken, sideways } = await waitForStep(tab, 1);
-        /** Each description, and whether every line of it is inside its own element (not clipped) and the photo's frame. */
-        const described = await evaluate(() => [...document.querySelectorAll('[data-option]')].map(option => {
-          const text = option.firstElementChild.firstElementChild;
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          const within = box => [...range.getClientRects()].every(line => line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5 && line.left >= box.left - 0.5 && line.right <= box.right + 0.5);
-          return { text: text.textContent, whole: within(text.getBoundingClientRect()), inFrame: within(option.firstElementChild.getBoundingClientRect()) };
-        }));
-        check(`${label}: at ${size.join('x')} each description shows whole, in its photo's place`, held.length === 3 && options.every(option => option.alt === null) && sameSet(described.map(({ text }) => text), QUIZ[0].alts) && described.every(({ whole, inFrame }) => whole && inFrame) && !sideways, JSON.stringify({ held: held.length, described, sideways }));
-        check(`${label}: at ${size.join('x')} no animal is named`, names.every(name => !spoken.includes(name)), names.filter(name => spoken.includes(name)).join());
-        await screenshot(`16-quiz-loading-${size[0]}.png`, tab);
-      }
-      await Promise.all(held.map(requestId => page('Fetch.continueRequest', { requestId })));
-      await photosIn(tab);
-      const { options } = await stepOn(tab);
-      check(`${label}: each photo takes its description's place once it's there`, options.length === 3 && options.every(option => option.blob && option.text === '') && sameSet(options.map(option => option.alt), QUIZ[0].alts), JSON.stringify(options));
-    });
-    await Promise.all([quizByTouch(), quizByKeyboard(), quizWhileLoading()]);
-    lap('quiz');
-
-    // 7. The line on each round's card, and the run's end on the review.
-    /** The round-end card once it stands still: its line, its name and its button, and whether each is whole on screen. */
-    const cardOn = async ({ evaluate, waitFor }) => {
-      await waitFor(async card => {
-        const at = () => document.querySelector(card)?.getBoundingClientRect().top;
-        const before = at();
-        await new Promise(resolve => setTimeout(resolve, 200));
-        return before !== undefined && before === at();
-      }, 'the round-end card', 30_000, CARD);
-      return evaluate(card => {
-        const el = document.querySelector(card);
-        const words = node => node?.textContent.replace(/\s+/g, ' ').trim() ?? null;
-        const within = (node, box) => { const { top, bottom, left, right } = node.getBoundingClientRect(); return top >= box.top - 0.5 && bottom <= box.bottom + 0.5 && left >= box.left - 0.5 && right <= box.right + 0.5; };
-        const screen = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
-        const name = el.querySelector('#end-title > :last-child');
-        const lines = [...el.querySelectorAll('[data-chapter-line]')];
-        const button = [...el.querySelectorAll('.btn-primary')].at(-1);
-        const fade = button.parentElement.firstElementChild.getBoundingClientRect(); // what scrolls under it is dimmed
-        return {
-          name: words(name), nameShown: within(name, { ...screen, top: el.getBoundingClientRect().top, bottom: fade.top }), focused: document.activeElement.id === 'end-title',
-          line: lines.length === 1 ? words(lines[0]) : lines.map(words), lineShown: lines.length === 1 && within(lines[0], screen) && lines[0].getBoundingClientRect().bottom <= button.getBoundingClientRect().top,
-          button: words(button), tag: button.tagName, href: button.getAttribute('href'), buttonShown: within(button, screen) && button.getBoundingClientRect().height >= 44,
-          text: words(el), said: [...document.querySelectorAll('[aria-live="polite"]')].map(words).filter(text => /of 3 stars|You lost a heart/.test(text)),
-        };
-      }, CARD);
-    };
-    /** Names the animal caught, or another, and checks the card against `line(name)`. */
-    const endRound = async (tab, label, right, line, over) => {
-      const round = await roundOn(tab);
-      await tab.evaluate(() => window.__cc.speed(4));
-      await tab.evaluate(id => window.__nameIt(id), right ? round.mysteryId : round.suspects.find(id => id !== round.mysteryId));
-      const card = await cardOn(tab);
-      const want = line(members.get(round.mysteryId));
-      check(`${label}: the card says "${want}", once`, card.line === want, JSON.stringify(card.line));
-      check(`${label}: the same words are read out with the result`, card.said.length === 1 && card.said[0].endsWith(want), JSON.stringify(card.said));
-      check(`${label}: the name is in view and clear of the fade as the card opens, the line and the button are whole`, card.nameShown && card.focused && card.lineShown && card.buttonShown, JSON.stringify({ ...card, text: undefined }));
-      if (over) check(`${label}: the run's end leads to the review, and says nothing of trails to come`, card.button === 'Read the review' && card.tag === 'A' && card.href === REVIEW_PATH && !/New trail|Trail \d+ total/.test(card.text), JSON.stringify({ button: card.button, href: card.href }));
-      else check(`${label}: mid-run the button is still "Next animal"`, card.button === 'Next animal' && card.tag === 'BUTTON', card.button);
-      return { ...card, want };
-    };
-    const nextAnimal = async (tab, roundNo) => {
-      await tap(tab, `${CARD} button.btn-primary`);
-      await tab.waitFor(n => window.__cc.clue().roundNo === n && window.__cc.clue().status === 'playing', `round ${roundNo}`, 20_000, roundNo);
-    };
-    /** Taps the card's link; what the review then shows. */
-    const toReview = async tab => {
-      await tap(tab, `${CARD} a.btn-primary`);
-      await tab.waitFor(() => location.pathname === '/review/' && document.querySelector('main [data-step]') && !document.querySelector('main [role="status"]'), 'the review', 60_000);
-      return stepOn(tab);
-    };
-    const sameLine = async (tab, label, { want }) => {
-      const card = await cardOn(tab);
-      check(label, card.line === want, JSON.stringify(card.line));
-    };
-    const shotsOfCard = (tab, name) => inBothThemes(tab, async theme => {
-      await screenshot(`17-card-${name}-${theme}.png`, tab);
-      await checkAxe(tab, `chapter: the card, ${name}, ${theme}`);
-    });
-
-    /** On the short phone: a run won with five right names, then in the same tab one lost with three wrong ones. */
-    const runsToReview = () => inContext(async tab => {
-      const { evaluate, waitFor } = tab;
-      const all = chapter.animals.length;
-      const startRun = async () => { await putSave(tab, seedOnly(ENDS_SEED)); await reload(tab); };
-      await phoneTab(tab, PHONES[1]);
-      await open(tab, REVIEW_PATH);
-      await startJournal(tab, [stranger]);
-      await putSave(tab, seedOnly(ENDS_SEED));
+      await put('sessionStorage', { [EXPLORE_KEY]: fiveRounds, 'cc:review': review });
+      await put('localStorage', { 'critter-connect:chapters-done:v1': JSON.stringify([CHAPTER]) });
       await open(tab, EXPLORE_PATH);
-      const label = 'chapter: a won run at 375x548';
-      let card;
-      for (let n = 1; n <= 5; n++) {
-        if (n > 1) await nextAnimal(tab, n);
-        card = await endRound(tab, `${label}, round ${n}`, true, name => `New in ${chapter.name}: ${name}. ${n} of ${all} found.`, n === 5);
-        if (n !== 1) continue;
-        await shotsOfCard(tab, 'won-round');
-        await reload(tab);
-        await sameLine(tab, `${label}: a reload on the card keeps its line`, card);
-      }
-      await shotsOfCard(tab, 'won-run');
-      const read = await toReview(tab);
-      check(`${label}: the button opens *Read*, with the run's finds counted and focus on its heading`, read.step === 0 && read.progress === `5 of ${all} found` && read.focus === 'heading', JSON.stringify({ step: read.step, progress: read.progress, focus: read.focus }));
-
-      // Back shows the finished card; from there the review starts again at *Read*, not where it was left.
-      await tap(tab, '[data-start]');
-      await waitForStep(tab, 1);
-      await evaluate(() => history.back());
-      await sameLine(tab, `${label}: Back from the review shows the finished card`, card);
-      check(`${label}: from that card the review opens at *Read* again`, (await toReview(tab)).step === 0);
-
-      // A second run, from the end of the quiz.
-      const picks = chapter.quiz.map(question => ({ option: question.right, ...(question.reasons ? { reason: question.reasons.right.tag } : {}) }));
-      const review = { ...await savedReview(tab), step: QUIZ.length + 1, picks };
-      await evaluate((key, review) => sessionStorage.setItem(key, JSON.stringify(review)), REVIEW_KEY, review);
-      await reload(tab);
-      await waitForStep(tab, QUIZ.length + 1);
-      await tap(tab, '[data-run]');
-      await roundOn(tab);
-      await startRun(); // its own seed is new each time
-      const lost = 'chapter: a lost run at 375x548';
-      for (let n = 1; n <= 3; n++) {
-        if (n > 1) await nextAnimal(tab, n);
-        card = await endRound(tab, `${lost}, round ${n}`, false, name => `The ${name} got away. Still 5 of ${all} found.`, n === 3);
-        if (n === 1) await shotsOfCard(tab, 'lost-round');
-      }
-      check(`${lost}: it is over with no hearts left`, await evaluate(() => { const { trail } = window.__cc.clue(); return trail.over && trail.hearts === 0; }));
-      await shotsOfCard(tab, 'lost-run');
-      await reload(tab);
-      await sameLine(tab, `${lost}: a reload on the last card keeps its line`, card);
-      const again = await toReview(tab);
-      check(`${lost}: the button opens *Read*, not the last run's end`, again.step === 0 && again.progress === `5 of ${all} found`, JSON.stringify({ step: again.step, progress: again.progress }));
-      await waitFor(() => Boolean(document.querySelector('[data-run]')), 'the way to a run', 5000);
-    });
-
-    /** Beside the grid, as a desktop has it: all eleven found before; then a round of no chapter. */
-    const foundBefore = () => inContext(async tab => {
-      const all = chapter.animals.length;
-      await tab.page('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-      await startJournal(tab, [...species.filter(animal => members.has(animal.id)), stranger]);
-      await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
-      await endRound(tab, 'chapter: an animal found before', true, name => `${name} again. ${all} of ${all} found.`, false);
-      await shotsOfCard(tab, 'again-desktop');
-      const surprise = await roundAt(tab, `/explore/?seed=${seed}`);
-      await tab.evaluate(id => window.__nameIt(id), surprise.mysteryId);
-      const card = await cardOn(tab);
-      check('chapter: outside a chapter the card and what is read out have no such line', Array.isArray(card.line) && card.line.length === 0 && card.said.length === 1 && / points\.$/.test(card.said[0]), JSON.stringify({ line: card.line, said: card.said }));
-    });
-    /** Storage that refuses every write (full, or blocked): finds and "Done" last the visit, and no save made elsewhere is lost once it works. */
-    const storageRefuses = () => inContext(async (tab, browserContextId) => {
-      const { evaluate, page, waitFor } = tab;
-      const label = 'chapter: the device can\'t be written';
-      const all = chapter.animals.length;
-      const stored = () => evaluate((journal, done) => ({ found: Object.keys(JSON.parse(localStorage.getItem(journal) ?? '{}')), done: JSON.parse(localStorage.getItem(done) ?? '[]') }), JOURNAL_STORAGE_KEY, DONE_KEY);
-      await phoneTab(tab, PHONES[1]);
+      checkPrimer(0, await screenOn(tab, 'primer'));
       await open(tab, REVIEW_PATH);
-      await putSave(tab, seedOnly(ENDS_SEED));
-      await page('Page.addScriptToEvaluateOnNewDocument', { source: `{
-        const { setItem } = Storage.prototype;
-        Storage.prototype.setItem = function (...args) {
-          if (this === window.localStorage && !window.__storageWorks) throw new DOMException('e2e', 'QuotaExceededError');
-          return setItem.apply(this, args);
-        };
-      }` });
-      await open(tab, EXPLORE_PATH);
-      const { mysteryId: firstFind } = await roundOn(tab);
-      await endRound(tab, `${label}, round 1`, true, name => `New in ${chapter.name}: ${name}. 1 of ${all} found.`, false);
-      for (let n = 2; n <= 4; n++) {
-        await nextAnimal(tab, n);
-        await endRound(tab, `${label}, round ${n}`, false, name => `The ${name} got away. Still 1 of ${all} found.`, n === 4);
+      const home = await homeOn(tab);
+      check('chapter: saves of the five-round chapter change nothing on either page', home.badge.level === '' && home.next === say('home.resume', { n: 1 }), JSON.stringify(home));
+      await put('sessionStorage', { [EXPLORE_KEY]: fiveRounds });
+      await open(tab, '/explore/');
+      const fresh = await boardOn(tab);
+      check('chapter: its board isn\'t resumed as a continent game', fresh.marked.length === 0 && fresh.seed !== anywhere.seed, JSON.stringify(fresh));
+      const said = newLogs();
+      check('chapter: old saves are dropped without a word', said.length === 0, said.join(' | '));
+
+      const badges = value => Object.fromEntries(chapter.badges.map(({ level }) => [badgeKey(level), value]));
+      const [first] = chapter.match[0];
+      const BROKEN = [
+        ['not JSON', { run: '{broken', match: '{broken', met: '{broken', badge: '{broken' }],
+        ['of another shape', { run: '[]', match: '"turtles"', met: '{"a":1}', badge: '{"level":"gold"}' }],
+        ['out of range', { run: JSON.stringify(runAt(99)), match: JSON.stringify({ v: 1, chapter: CHAPTER, seed: 7, placed: [{ [first]: 'Nessie' }, {}], handedIn: 1 }), met: '[1,null,"Nessie"]', badge: '1' }],
+      ];
+      for (const [what, { run, match, met, badge }] of BROKEN) {
+        const label = `chapter: saved values ${what}`;
+        await put('sessionStorage', { [RUN_KEY]: run, [MATCH_KEY]: match });
+        await put('localStorage', { [MET_KEY]: met, ...badges(badge) });
+        await open(tab, REVIEW_PATH);
+        const seen = await homeOn(tab);
+        check(`${label}: the home has no badge, no result and no run to go back to`, seen.badge.level === '' && seen.next === say('home.play') && await evaluate(() => !document.querySelector('[data-result]')), JSON.stringify(seen));
+        await open(tab, EXPLORE_PATH);
+        checkPrimer(0, await screenOn(tab, 'primer'));
+        check(`${label}: a new run starts`, (await inTab(tab, RUN_KEY)).at === 0);
+        // A board that fits nothing, at the step that opens it.
+        await put('sessionStorage', { [RUN_KEY]: JSON.stringify(runAt(1)), [BOARD_KEY]: what === 'not JSON' ? '{broken' : JSON.stringify({ v: 1, seed, requested: null, session: what === 'out of range' ? { round: {} } : null, board: null }) });
+        await reload(tab);
+        const board = await boardOn(tab);
+        check(`${label}: the board is dealt anew`, board.status === 'playing' && board.marked.length === 0 && board.seed === seed, JSON.stringify(board));
+        const { count } = await journalOn(tab);
+        check(`${label}: the journal opens`, count.startsWith('0 of'), count);
+        // That it dropped a board is said on purpose, as a warning.
+        const errors = newLogs().filter(line => !line.startsWith('[AnimalBoard] Dropped a saved game'));
+        check(`${label}: no console error`, errors.length === 0, errors.join(' | '));
       }
-      const read = await toReview(tab);
-      check(`${label}: the review still counts the run's find`, read.progress === `1 of ${all} found`, read.progress);
-
-      /** From *Read* to the quiz's end, the first choice each time. */
-      const takeQuiz = async () => {
-        await tap(tab, '[data-start]');
-        for (let step = 1; step <= QUIZ.length; step++) {
-          await waitForStep(tab, step);
-          await tap(tab, '[data-option]');
-          await waitFor(() => Boolean(document.querySelector('[data-result]')), 'the result', 5000);
-          if (QUIZ[step - 1].reasons) await tap(tab, '[data-reason]');
-          await waitFor(() => Boolean(document.querySelector('[data-next]')), 'the way on', 5000);
-          await tap(tab, '[data-next]');
-        }
-        await waitForStep(tab, QUIZ.length + 1);
-      };
-      /** From the game back to the review's end, without a page load, then to *Read*. */
-      const backToRead = async () => {
-        await evaluate(() => history.back());
-        await waitForStep(tab, QUIZ.length + 1);
-        await tap(tab, '[data-read-again]');
-        return (await waitForStep(tab, 0)).progress;
-      };
-      await takeQuiz();
-      const kept = await stored();
-      check(`${label}: storage did refuse both`, kept.found.length === 0 && kept.done.length === 0, JSON.stringify(kept));
-      await tap(tab, '[data-run]');
-      await roundOn(tab);
-      const back = await backToRead();
-      check(`${label}: after a new run's start the review still says "Done" and counts the find`, back === `1 of ${all} found · ✓ Done`, back);
-
-      // Another tab, whose storage works, saves a find and a chapter; then this tab's works too.
-      const other = await openPage(browser, browserContextId);
-      watch(other.sessionId);
-      await setUpPage(other.page);
-      await open(other, REVIEW_PATH);
-      const elsewhere = recordSolve({}, stranger, 12, '2026-12-01T08:00:00.000Z', false);
-      await other.evaluate((journal, finds, done) => { localStorage.setItem(journal, JSON.stringify(finds)); localStorage.setItem(done, JSON.stringify(['frogs'])); }, JOURNAL_STORAGE_KEY, elsewhere, DONE_KEY);
-      // Closed, and this tab in front again: a tab behind another one never answers a touch.
-      await browser.send('Target.closeTarget', { targetId: other.targetId });
-      await page('Page.bringToFront');
-      await evaluate(() => { window.__storageWorks = true; });
-      await takeQuiz();
-      await tap(tab, '[data-run]');
-      const { mysteryId: nextFind } = await roundOn(tab);
-      await evaluate(id => window.__nameIt(id), nextFind);
-      await cardOn(tab);
-      const saved = await stored();
-      const nameOf = id => species.find(animal => animal.id === id).scientificName;
-      check(`${label}: once it can, this visit's finds and chapter are saved beside another tab's`, sameSet(saved.found, [...new Set([stranger.scientificName, nameOf(firstFind), nameOf(nextFind)])]) && sameSet(saved.done, ['frogs', CHAPTER]), JSON.stringify(saved));
-      // What storage has taken isn't held any longer: a player who deletes it has deleted it.
-      await evaluate(() => localStorage.clear());
-      const cleared = await backToRead();
-      check(`${label}: data deleted after that doesn't come back`, cleared === `0 of ${all} found`, cleared);
     });
-    await Promise.all([runsToReview(), foundBefore(), storageRefuses()]);
-    lap('runs to the review');
+    // 8. Each with boards in a context of its own, side by side: every wait is for something seen.
+    await Promise.all([storageRefused(), oldLinks(), oldSaves()]);
+    lap('no storage, old links and saves');
 
-    // 8. Times, recorded only: page load to board, and `checkChapter` by itself, which the load time hides.
+    // 9. Times, recorded only: page load to a round's board (a run kept there) and to a primer, and `checkChapter` by
+    // itself, which a load hides. Alone, after everything else.
     await inContext(async tab => {
       const { page, evaluate } = tab;
-      const url = `${base}/explore/?chapter=${CHAPTER}&seed=${seed}`;
-      await roundAt(tab, url.slice(base.length)); // the first load fills the browser's cache
-      report.chapter.load = await loadTimes(tab, 'Chapter', url);
+      const url = `${base}${EXPLORE_PATH}`;
+      const keepAt = async (at, shown) => {
+        await putInTab(tab, RUN_KEY, runAt(at));
+        await reload(tab);
+        await shown();
+      };
+      await open(tab, EXPLORE_PATH); // the first load fills the browser's cache
+      await screenOn(tab, 'primer');
+      await keepAt(1, () => boardOn(tab));
+      report.chapter.load = await loadTimes(tab, 'Chapter, board', url, { slot: BOARD_KEY });
+      await keepAt(0, () => screenOn(tab, 'primer'));
+      report.chapter.primerLoad = await loadTimes(tab, 'Chapter, primer', url, { slot: BOARD_KEY, shown: () => Boolean(document.querySelector('main [data-screen="primer"]')) });
 
       const address = await bundleSrc({ stdin: { resolveDir: process.cwd(), contents: `
         export { chapterByKey } from '@/clueGame/chapters';
@@ -901,8 +1125,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
             const [rules, pool] = await Promise.all([import(address), fetch(route).then(response => response.json())]);
             const book = rules.makeBook(rules.animalsFromPool(pool));
             const t0 = performance.now();
-            const { problems, sets } = rules.checkChapter(rules.chapterByKey(key), pool, book);
-            return { ms: Math.round(performance.now() - t0), problems: problems.length, sets: sets.length };
+            const problems = rules.checkChapter(rules.chapterByKey(key), pool, book);
+            return { ms: Math.round(performance.now() - t0), problems: problems.length };
           }, address, CHAPTER, POOL_PATH);
         } finally {
           await page('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -916,15 +1140,14 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         report.chapter.checkChapter[`x${rate}`] = { runs, median };
         console.log(`checkChapter: median ${median} ms (runs ${runs.map(run => run.ms).join(', ')}; cpu x${rate})`);
       }
-      const all = Object.values(report.chapter.checkChapter).flatMap(({ runs }) => runs);
-      check('chapter: the timed check is the real one: no problems, and sets', all.every(run => run.problems === 0 && run.sets > 0), JSON.stringify(all));
+      check('chapter: the timed check is the real one, and finds no problem', Object.values(report.chapter.checkChapter).every(({ runs }) => runs.every(run => run.problems === 0)), JSON.stringify(report.chapter.checkChapter));
     });
+    lap('times');
     check('chapter: the checks ran to the end', true);
   } catch (error) {
     check('chapter: the checks ran to the end', false, error.message);
   } finally {
-    handlers.clear();
-    report.chapter.seconds = Math.round((Date.now() - t0) / 1000);
-    console.log(`chapter block: ${report.chapter.seconds} s`);
+    lap('end');
+    console.log(`chapter block: ${report.chapter.laps.end} s`);
   }
 }

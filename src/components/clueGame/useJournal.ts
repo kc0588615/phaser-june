@@ -35,13 +35,15 @@ export function useJournal() {
   const record = useCallback((
     species: { scientificName: string; commonName: string; className?: string | null },
     moves: number,
-    session: { score: number; streak: number },
+    /** The trail's score so far; null for a round outside a trail, which leaves the personal bests alone. */
+    trail: { score: number; streak: number } | null,
     sharp = false,
   ) => {
     const nextJournal = saveSolve(keptJournal(), journalRef.current, species, moves, new Date().toISOString(), sharp);
     writeDevice(JOURNAL_STORAGE_KEY, nextJournal);
     showJournal(nextJournal);
-    const nextRecords = saveRecords(keptRecords(), recordsRef.current, session);
+    if (!trail) return;
+    const nextRecords = saveRecords(keptRecords(), recordsRef.current, trail);
     writeDevice(RECORDS_STORAGE_KEY, nextRecords);
     showRecords(nextRecords);
   }, [showJournal, showRecords]);

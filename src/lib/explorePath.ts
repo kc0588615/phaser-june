@@ -8,5 +8,5 @@ export function explorePath({ chapter, place, seed }: { chapter?: string | null;
   return `/explore/?${params.toString().replaceAll('%3A', ':')}`;
 }
 
-/** A chapter's review: *Read*, then the quiz. */
+/** A chapter's home: its best badge, the reviews and the final match. */
 export const reviewPath = (chapter: string): string => `/review/?${new URLSearchParams({ chapter })}`;

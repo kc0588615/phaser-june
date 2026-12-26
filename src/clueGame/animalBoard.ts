@@ -85,6 +85,13 @@ function animal(book: Book, id: number): Animal {
 /** A yes/no question every suspect in a set has a record for, with each suspect's answer (in the set's order). */
 export interface Clue { tag: string; question: string; short: string; row: boolean[] }
 
+/** A question as a clue for these suspects; null when one of them has no record for it, which is never a no. */
+function clueFor(book: Book, suspects: readonly number[], tag: string): Clue | null {
+  const records = suspects.map(id => book.traits.get(id)?.get(prefixOf(tag)));
+  if (records.some(record => !record)) return null;
+  return { tag, question: questionText(tag), short: shortQuestionText(tag), row: records.map(record => record!.has(tag)) };
+}
+
 /**
  * Every question a set can be asked, grouped by how it splits the set (a question and its opposite share a group): every
  * suspect has a record for the trait and the answers aren't all alike; Range stays inside the place, as in the 041
@@ -100,9 +107,9 @@ export function questionGroups(book: Book, set: readonly number[], place: Contin
     .sort((a, b) => QUESTION_PREFIXES.indexOf(prefixOf(a)) - QUESTION_PREFIXES.indexOf(prefixOf(b)) || a.localeCompare(b));
   const groups = new Map<string, { clues: Clue[]; categories: Set<string> }>();
   for (const tag of ordered) {
-    const records = set.map(id => book.traits.get(id)!.get(prefixOf(tag)));
-    if (records.some(record => !record)) continue;
-    const row = records.map(record => record!.has(tag));
+    const clue = clueFor(book, set, tag);
+    if (!clue) continue;
+    const { row } = clue;
     if (row.every(answer => answer === row[0])) continue;
     const split = row.map(answer => (answer === row[0] ? 0 : 1)).join('');
     const group = groups.get(split) ?? { clues: [], categories: new Set<string>() };
@@ -110,7 +117,7 @@ export function questionGroups(book: Book, set: readonly number[], place: Contin
     const category = PREFIX_CATEGORY[prefixOf(tag)];
     if (category !== 'range' && group.categories.has(category)) continue;
     group.categories.add(category);
-    group.clues.push({ tag, question: questionText(tag), short: shortQuestionText(tag), row });
+    group.clues.push(clue);
   }
   return [...groups.values()].map(group => group.clues);
 }
@@ -121,7 +128,7 @@ export function fullTable(book: Book, set: readonly number[], place: ContinentKe
 }
 
 /** Whether these clues give every suspect a different row of answers. */
-export function tellsApart(clues: readonly Clue[], suspects: number): boolean {
+export function tellsApart(clues: ReadonlyArray<Pick<Clue, 'row'>>, suspects: number): boolean {
   return new Set(Array.from({ length: suspects }, (_unused, i) => clues.map(clue => (clue.row[i] ? 1 : 0)).join(''))).size === suspects;
 }
 
@@ -396,10 +403,20 @@ export interface AnimalRound {
   log: AnimalLogEntry[];
 }
 
-export function newAnimalRound(book: Book, rules: AnimalRules, { suspects, mysteryId, place }: { suspects: readonly number[]; mysteryId: number; place: ContinentKey | null }): AnimalRound {
+/** The deck of a board whose questions are given, in their order. Throws when a suspect has no record for one. */
+function givenClues(book: Book, suspects: readonly number[], questions: readonly string[]): Clue[] {
+  return questions.map(tag => {
+    const clue = clueFor(book, suspects, tag);
+    if (!clue) throw new Error(`Not every suspect (${suspects.join(', ')}) has a record for ${tag}`);
+    return clue;
+  });
+}
+
+/** `questions`: this deck, as given; without it the dealer picks one. */
+export function newAnimalRound(book: Book, rules: AnimalRules, { suspects, mysteryId, place, questions }: { suspects: readonly number[]; mysteryId: number; place: ContinentKey | null; questions?: readonly string[] }): AnimalRound {
   const sorted = [...suspects].sort((a, b) => a - b);
   if (!sorted.includes(mysteryId)) throw new Error('The mystery must be a suspect');
-  const deck = dealClues(book, sorted, place, rules.clues);
+  const deck = questions ? givenClues(book, sorted, questions) : dealClues(book, sorted, place, rules.clues);
   if (!deck) throw new Error('No clue deck for these suspects');
   return {
     rules, place, suspects: sorted, mysteryId,

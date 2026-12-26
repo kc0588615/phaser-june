@@ -1,10 +1,13 @@
-// The game in progress, kept for this tab (sessionStorage) so a reload, a Back that misses the page cache or a
-// discarded tab picks up where the player left off. One slot; the globe clears it. Storage can be unavailable.
+// The game in progress, kept for this tab (tabStorage.ts) so a reload, a Back that misses the page cache or a
+// discarded tab picks up where the player left off. One slot for the continent game, which the globe clears; a
+// chapter's board has a key of its own, so neither game ends the other's.
 import type { AnimalSession } from '@/clueGame/animalSession';
 import type { ContinentKey } from '@/clueGame/regions';
 import type { Grid, Toys } from '@/game/BoardModel';
+import { clearTab, readTabJson, writeTab } from '@/lib/tabStorage';
 
-const KEY = 'cc:explore:game';
+/** The continent game's slot, unless a caller names another. */
+const EXPLORE_KEY = 'cc:explore:game';
 
 /** The board after the last settled move of round `roundNo`; `pins`: where the animals stand now (plan 047: they walk). */
 export interface SavedBoard { roundNo: number; grid: Grid; toys: Toys; pins: Array<[cell: [x: number, y: number], id: number]> }
@@ -15,27 +18,16 @@ export interface SavedGame {
   v: 1;
   seed: number;
   requested: ContinentKey | null;
-  /** The chapter that dealt it. Missing in saves from before chapters, which are all continent games. */
-  chapter?: string | null;
   session: Omit<AnimalSession, 'book'>;
   board: SavedBoard | null;
   /** The evidence grid's rows as last drawn, so a reload on the round-end card shows the order the round ended on. */
   rowOrder?: SavedRowOrder | null;
 }
 
-export function readSavedGame(): SavedGame | null {
-  try {
-    const saved = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null');
-    return saved?.v === 1 ? saved : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Whether this tab holds an unfinished run of the chapter, which /explore/ would resume. */
-export function hasOpenRun(chapterKey: string): boolean {
-  const saved = readSavedGame();
-  return saved?.chapter === chapterKey && saved.session?.trail?.over === false;
+/** Null for a save that names a `chapter` too: a chapter's trail was once kept in the continent game's slot. */
+export function readSavedGame(key = EXPLORE_KEY): SavedGame | null {
+  const saved = readTabJson(key) as (SavedGame & { chapter?: string | null }) | null;
+  return saved?.v === 1 && !saved.chapter ? saved : null;
 }
 
 const kindOf = (value: unknown) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
@@ -60,10 +52,10 @@ export function fitsShape(saved: unknown, fresh: SavedGame['session']): boolean 
     && holdsKeys(session?.round?.rules, fresh.round.rules) && holdsKeys(session?.trail, fresh.trail);
 }
 
-export function writeSavedGame(game: SavedGame): void {
-  try { window.sessionStorage.setItem(KEY, JSON.stringify(game)); } catch { /* not resumable this time */ }
+export function writeSavedGame(game: SavedGame, key = EXPLORE_KEY): void {
+  writeTab(key, game);
 }
 
-export function clearSavedGame(): void {
-  try { window.sessionStorage.removeItem(KEY); } catch { /* nothing saved */ }
+export function clearSavedGame(key = EXPLORE_KEY): void {
+  clearTab(key);
 }
