@@ -690,6 +690,18 @@ Reviewed `agent/cc-review-compare` at `c02fb494` against `ec7aa135`. Remote fres
 
 ## Release
 
+2026-12-26, PR #110, merge commit `66ac77f60ceafe14d0f3aa191ead392715d1dda9`. Logs in `/srv/critter-ai/agent-state/missions/cc-review-compare/final-e2e/`.
+
+- **Rebase:** nothing to do, `origin/main` was still `ec7aa135`.
+- **Verification again, in full, on `1ecd6bb9`:** E2E 2557/2557, seed 7 (this run replaced S13's in `final-e2e/`); typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo`; content check 0 problems on live and on CI's copy; heights as in S6 to the pixel, no sideways scroll; `live-run` on the production build 133 `OK`. `checkChapter` 6 / 21 ms, board 1994 / 3812, primer 618 / 1456.
+- **CI:** `check` and `e2e` passed on the same commit.
+- **Deploy** (`deploy.log`): no `BAD`; last line `deploy critter-connect: live at https://critterconnect.org`.
+- **Smoke** (`live-smoke.log`, `live-run-production.log`): `version.txt` is the merge commit; the three game addresses 200; Africa's board drawn; `live-run` on the live site 133 `OK`, primer to Gold, with the grid, the card and a sheet on each review.
+- **Production content build:** not needed, no profile or content row changed.
+- Handoff H51 asks the owner to judge the review on a phone.
+
+Result: done
+
 ## Decisions
 
 - 2026-12-26 (Revision) **"Check in `chapterRules` that every yes and no has proof"** is read as: `checkChapter` proves the asked answers and closes the chapter if one fails; extra columns, the card and the notes can't hold a yes, a no or a line without a cited source by construction (D1's invariant), held by `npm test` and the E2E's own reader. Checking them in `checkChapter` would compare the function with itself, and would close a live chapter over an extra (D8).
@@ -721,8 +733,11 @@ Reviewed `agent/cc-review-compare` at `c02fb494` against `ec7aa135`. Remote fres
 - 2026-12-26 11:30 UTC · S11: column labels wrap and grow, so none is cut with WCAG 1.4.12 text spacing. The check came first and failed on every grid (`$S/s11-red.log`: 14 of 926, labels only, nothing sideways); then E2E `chapter` 926/926, `$S/step-e2e/`. Production build: 0 labels cut at 390 and 320, with and without the spacing; heights at normal spacing as in S6 to the pixel. Claude's first fix to Gemini's files, in `$S/gemini/fixes.md`. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 8 / 22 ms, board 1175 / 3707, primer 593 / 1440. Next: S12.
 - 2026-12-26 11:59 UTC · S12: the E2E's reader drops a repeated note before it picks two, as the app does. Six cases with a repeated line put into `reader-check.ts` first, 4 of them failing (`$S/s12-red.log`); then 0 differences over 4,210 cases, 153,760 cells, 31,653 traits, 5,583 notes (`$S/reader/half-*.log`). The app didn't change. E2E `chapter` 926/926, `$S/step-e2e/`. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 6 / 19 ms, board 1953 / 3714, primer 635 / 1448. S13 added: the full Verification on the final commit. Next: S13.
 - 2026-12-26 12:35 UTC · S13: full Verification on `483f833f`, the final app code; `origin/main` hasn't moved. Nothing failed, nothing changed. E2E, all parts, 2557/2557, seed 7, `$S/final-e2e/`. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo`; content check 0 problems on live and on CI's copy; heights as in S6 to the pixel; `live-run` on the production build 133 `OK`. `checkChapter` 6 / 25 ms, board 1998 / 3795, primer 612 / 1457. Summary written, `status: done`. Next: the release.
+- 2026-12-26 13:20 UTC · Release: full Verification again on `1ecd6bb9`, all as before; CI passed; PR #110 merged (`66ac77f6`), deployed, live smoke all `OK`, primer to Gold. H51 added (judge the review on a phone).
 
 ## Summary
+
+**Released 2026-12-26:** PR #110, merge commit `66ac77f6`, deployed and played live from primer to Gold; see Release. No production content build needed.
 
 Each round review of the turtle chapter now shows how the five animals compare: a clue grid with two views ("Board clues", "More traits"), then the mystery's traits in all five categories with one or two field notes. Tapping a column opens its full question and sources. The study reviews on the chapter home have the grid too. Everything comes from the chapter file and the records, so later chapters get it without new code.
 
