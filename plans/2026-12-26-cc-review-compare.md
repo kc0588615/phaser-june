@@ -582,10 +582,12 @@ Before a step, read the Brief, the F and D items it names, and its own text. Let
   - An accessibility fix, so Claude's to make: write it in `$S/gemini/fixes.md` with the diff to `out-2/`.
   - Checks: (Q); (E) with `chapter`, (A) as `step-e2e`; (H) heights as in S6.
   - Done as written.
-- [ ] **S12 · The E2E's reader drops a repeated note before it picks two.** Astra's code review, MUST-FIX 2.
+- [x] **S12 · The E2E's reader drops a repeated note before it picks two.** Astra's code review, MUST-FIX 2.
   - Seen in the code: facts `Same.`, `Fact B.` and clues `Same.`, `Clue B.` give `Same.`, `Fact B.` in the app (as `chapterCompare.test.ts` V9 holds it), but only `Same.` in `cardNotes` of `scripts/e2e/chapterRecords.mjs`. No committed animal has it; a later profile would fail the E2E for nothing. The app doesn't change.
   - First the case, seen failing, in `$S/scripts/reader-check.ts` (V9's own rows); then `cardNotes`: the first fact, the first clue, then the rest in order, each text once, two at most.
   - Checks: `reader-check.ts` in full, 0 differences; (Q); (E) with `chapter`, (A) as `step-e2e`.
+  - Done as written. The check has six such cases, not one: repeats across the two kinds, within one, and nothing but repeats.
+- [ ] **S13 · The full Verification again, on the final commit** (S10; S11 and S12 changed `src` and `scripts`), then the Summary and `status: done` (mission rule 7).
 
 ## Verification
 
@@ -717,6 +719,7 @@ Reviewed `agent/cc-review-compare` at `c02fb494` against `ec7aa135`. Remote fres
 - 2026-12-26 11:12 UTC · S10: full Verification on `e5a24e73` (app code) = the commit Astra reviews plus this record; `origin/main` hasn't moved. No failure, nothing changed. E2E, all parts, 2543/2543 (Baseline 2105), seed 7, `$S/final-e2e/` with 40 `23-chapter-*` screenshots. `checkChapter` 6 / 22 ms, board 1162 / 3768, primer 637 / 1409. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo`; content check 0 errors, turtles 0 problems, on live and on CI's copy. Heights within D20, as in S6 to the pixel, no sideways scroll; `live-run` on the production build all OK. Next: Astra's code review.
 - 2026-12-26 11:16 UTC · Astra's code review of `c02fb494`: APPROVE_WITH_CHANGES, 2 MUST-FIX, both real: labels measured in Chrome (`$S/spacing-probe.log`, 18 cut with WCAG spacing, 0 with the fix tried as CSS), the reader's note rule read against the app's. Steps S11 and S12 added; no code changed, so no app checks run. `origin/main` hasn't moved. After them the full Verification runs again. Next: S11.
 - 2026-12-26 11:30 UTC · S11: column labels wrap and grow, so none is cut with WCAG 1.4.12 text spacing. The check came first and failed on every grid (`$S/s11-red.log`: 14 of 926, labels only, nothing sideways); then E2E `chapter` 926/926, `$S/step-e2e/`. Production build: 0 labels cut at 390 and 320, with and without the spacing; heights at normal spacing as in S6 to the pixel. Claude's first fix to Gemini's files, in `$S/gemini/fixes.md`. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 8 / 22 ms, board 1175 / 3707, primer 593 / 1440. Next: S12.
+- 2026-12-26 11:59 UTC · S12: the E2E's reader drops a repeated note before it picks two, as the app does. Six cases with a repeated line put into `reader-check.ts` first, 4 of them failing (`$S/s12-red.log`); then 0 differences over 4,210 cases, 153,760 cells, 31,653 traits, 5,583 notes (`$S/reader/half-*.log`). The app didn't change. E2E `chapter` 926/926, `$S/step-e2e/`. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 6 / 19 ms, board 1953 / 3714, primer 635 / 1448. S13 added: the full Verification on the final commit. Next: S13.
 
 ## Summary
 

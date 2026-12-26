@@ -6,6 +6,7 @@
 
 const MAX_MORE = 4;
 const MAX_GAPS = 1;
+const MAX_NOTES = 2;
 const NOTE_MAX_CHARS = 120;
 /** Not trivia: what threatens the animal and its Red List lines. */
 const NOTE_CATEGORIES_OUT = ['threat', 'conservation'];
@@ -115,7 +116,7 @@ function wordsTold({ chapter, round, animal }) {
   ].map(word => word.toLowerCase());
 }
 
-/** The first fact and the first clue that qualify, or two of one kind where the other has none. */
+/** The first fact and the first clue that qualify, then the rest in order: each text once, two at most. */
 function cardNotes({ chapter, pool, round, animal, isPlaceholderText, isHandWrittenClue }) {
   const { id: speciesId } = pool.species.find(({ scientificName }) => scientificName === animal);
   const told = wordsTold({ chapter, round, animal });
@@ -131,8 +132,10 @@ function cardNotes({ chapter, pool, round, animal, isPlaceholderText, isHandWrit
   const untagged = pool.clues.filter(({ category, label, compareTags }) => compareTags.length === 0 && isHandWrittenClue({ category, text: label, tags: compareTags }));
   const clues = notesFrom(untagged, clue => clue.label);
 
-  const picked = facts.length > 0 && clues.length > 0 ? [facts[0], clues[0]] : [...facts, ...clues].slice(0, 2);
-  return picked.filter(({ text }, i) => picked.findIndex(other => other.text === text) === i).map(({ text, page }) => ({ text, page }));
+  const [firstFact, ...otherFacts] = facts, [firstClue, ...otherClues] = clues;
+  const inTurn = [firstFact, firstClue, ...otherFacts, ...otherClues].filter(Boolean);
+  // A repeated text goes before the two are picked, so the next line takes its place.
+  return inTurn.filter(({ text }, i) => inTurn.findIndex(other => other.text === text) === i).slice(0, MAX_NOTES).map(({ text, page }) => ({ text, page }));
 }
 
 /** Every page the grid and the card rest on, each once. */
