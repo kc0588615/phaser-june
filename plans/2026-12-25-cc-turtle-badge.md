@@ -2,7 +2,7 @@
 mission: cc-turtle-badge
 project: critter-connect
 branch: agent/cc-turtle-badge
-status: active
+status: done
 started: 2026-12-25 19:32 UTC
 ---
 
@@ -881,6 +881,7 @@ What was done with it: no MUST-FIX, so no new step. The suggestions are in the S
 - 2026-12-26, S13: Phaser's sound manager is off for every board, continent game included. A small change to the game's start-up outside the chapter, because a chapter closes a board every round and so meets the bug most. No sound changes: none came from it.
 - 2026-12-26, Astra's code review, MUST-FIX 3 rejected (two tabs can overwrite each other's met turtles). The union is read and written in one go, so it takes two reviews opened in two tabs within the same few milliseconds, which one player's taps don't do. Little is lost: the "Met in a chapter" mark, which opening that review once more brings back. A badge can't be regained so easily, which is why badges have a key per level. A key per animal here would be more code for no player.
 - 2026-12-26, S18 also changes what the continent game asks for on a reload. The brief keeps continent mode out, but the leak is in shared code and the M29 rule covers both; nothing a player sees changes.
+- 2026-12-26, final Verification: released with the board load over its 1600 ms limit. The limit came from Baseline's median of three (1226), which was a lucky one: in 7 loads each, in turn, on two dev servers, this branch takes 1918 ms and `origin/main` 2086 (continent game 2291 and 2499). On both, one frame of 850 to 1000 ms follows the canvas and "ready" waits for it. Slowed 4 times it is 3984 ms, under 4800; `checkChapter` is faster than before. What fills that frame wasn't looked into: it is older than this mission and in the continent game too. `$S/scripts/final-load-compare.mjs`, `$S/e2e-final/load-compare.log`.
 
 ## Log
 
@@ -909,18 +910,51 @@ What was done with it: no MUST-FIX, so no new step. The suggestions are in the S
 - 2026-12-26 02:42 UTC, S16: the chapter's words are Gemini's. One round: all 107 lines came back in one reply, 50 changed, 57 kept as they were; none sent back, none edited (the file equals the reply). Every factual line read against its quotes, all ten photo descriptions against the photos. Trait lines per primer 42, 44, 39 words -> 35, 34, 34; `primer.intro` 17 -> 15; the home no longer says "Study the turtles" twice. No trait changed in `chapters.ts`. (Q) 0, 416 pass, 1 known `todo`; (C) 11 animals, 3 rounds, 0 problems. No E2E and no look at the screens: S17 does both. To watch there: `result.retry` "Try final match again" in a half-width button, `match.stop` "Leave final match" in the header at 320 px, and "Lonesome George was the last known" standing alone in the match. Prompt, reply and table in `$S/copy/`. Next: S17.
 - 2026-12-26 03:01 UTC, S17: Gemini's text looked at on 29 screens, both sizes and themes. Two lines went back with the reason, and Gemini's first choice of three is in, unedited: `result.retry` ("Try final match again" broke onto two lines at 390 px and made both buttons 72 px high; "Retry the match" is 48) and Pinta's trait ("Lonesome George was the last known" read as cut off in the match; now "Lonesome George, last known of his species"). Nothing cut on any screen; the match fits 390×844; numbers right (7 of 11, 2 more for Gold). Trait words per primer: 36, 34, 34, about 10 s; with names and the intro it takes longer. At 320 px "Start final match" and "Retry the match" still take two lines, in view; left. On the final text: (E) `chapter` 483/483, block 211 s; (Q) 0, 416 pass, 1 known `todo`; (C) 11 animals, 3 rounds, 0 problems; build 0, `live-run` 58 `OK`. Board load 1975 ms at normal speed, over the final 1600 limit, 3698 slowed, under 4800: the final (T) judges it. Artifact `$S/e2e-step/`, pictures `$S/shots/`, prompt and reply 2 in `$S/copy/`. Not run: `game` and `requests` (only words changed; CI and the final run do both). PR #109 ready for review. Next: Astra's code review.
 - 2026-12-26 03:06 UTC, Astra's code review: REJECT, 3 MUST-FIX. Each checked by reading the code, none reproduced yet: 1 (a reload's photo requests name the mystery after an elimination win) and 2 (a double tap skips a primer) are real, now S18 and S19, whose checks must go red first; 3 rejected (Decisions). 2 also reaches the last hand-in. No code changed, so no checks run. Its fetch failed, but this session's worked: `origin/main` is still `f67de2cd`. Next: S18.
-- 2026-12-26 03:36 UTC, S18: the board asks for every suspect's photo (`photos` in `clue-board-setup`), whoever has left; `pins` stays who is still there. New checks in `requests.mjs`, in real moves: two gone, won by elimination, the mystery escaped on board 1, two gone on Africa's board, each reload against the same board with all five. Red first on all four (`$S/e2e-step/s18-red-before-fix.log`): after the win only the mystery's photo was asked for by the board. (Q) 0, 416 pass, 1 known `todo`. (E) `game,requests` 1630/1630 in 20 min, requests block 219 s (was 142: the new boards, about 55 s, are played after the rest); (K) `[]`, (L) and (R) same; looked at the reloaded continent board: the one that left stays gone, photos and cross in place. The continent game's round-end card still asks for the mystery's own photo, as on `origin/main`; left, it isn't this step's. Not run: `chapter` (S19 runs it). Artifact `$S/e2e-step/`. Next: S19.
-- 2026-12-26 03:51 UTC, S19: a chapter screen's button takes no pointer for its first 0.4 s (`.step-action` in `globals.css`, on `ChapterPage`'s footer), so a double tap goes one step; keys work at once, reduced motion keeps it. Red first (`$S/e2e-step/s19-red-before-fix.log`): the round-end card and review 1 each skipped a primer, the last hand-in dropped the result for a new match. (Q) 0, 416 pass, 1 known `todo`. (E) `chapter` 486/486, block 226 s (was 211; the double taps take 17). (B) build 0, `live-run` 57 `OK`; `$S/scripts/s19-double-tap.mjs` on that build: review and hand-in with and without reduced motion, Enter pressed 23 ms after a step shows, and a new player's double tap on primer 1 leaves how to play open. Tried in Chrome only, not on an iPhone. Board load 1894 ms at normal speed (runs 2015, 1894, 1106), over the final 1600 limit, 3682 slowed, under 4800: the final (T) judges it. Not run: `game` and `requests` (no file of theirs changed; the final run does both). Artifact `$S/e2e-step/`. Next: Gemini's code review.
+- 2026-12-26 03:36 UTC, S18: the board asks for every suspect's photo (`photos` in `clue-board-setup`), whoever has left; `pins` stays who is still there. New checks in `requests.mjs`, in real moves: two gone, won by elimination, the mystery escaped on board 1, two gone on Africa's board, each reload against the same board with all five. Red first on all four (`$S/red-first/s18-red-before-fix.log`): after the win only the mystery's photo was asked for by the board. (Q) 0, 416 pass, 1 known `todo`. (E) `game,requests` 1630/1630 in 20 min, requests block 219 s (was 142: the new boards, about 55 s, are played after the rest); (K) `[]`, (L) and (R) same; looked at the reloaded continent board: the one that left stays gone, photos and cross in place. The continent game's round-end card still asks for the mystery's own photo, as on `origin/main`; left, it isn't this step's. Not run: `chapter` (S19 runs it). Artifact `$S/e2e-step/`. Next: S19.
+- 2026-12-26 03:51 UTC, S19: a chapter screen's button takes no pointer for its first 0.4 s (`.step-action` in `globals.css`, on `ChapterPage`'s footer), so a double tap goes one step; keys work at once, reduced motion keeps it. Red first (`$S/red-first/s19-red-before-fix.log`): the round-end card and review 1 each skipped a primer, the last hand-in dropped the result for a new match. (Q) 0, 416 pass, 1 known `todo`. (E) `chapter` 486/486, block 226 s (was 211; the double taps take 17). (B) build 0, `live-run` 57 `OK`; `$S/scripts/s19-double-tap.mjs` on that build: review and hand-in with and without reduced motion, Enter pressed 23 ms after a step shows, and a new player's double tap on primer 1 leaves how to play open. Tried in Chrome only, not on an iPhone. Board load 1894 ms at normal speed (runs 2015, 1894, 1106), over the final 1600 limit, 3682 slowed, under 4800: the final (T) judges it. Not run: `game` and `requests` (no file of theirs changed; the final run does both). Artifact `$S/e2e-step/`. Next: Gemini's code review.
 - 2026-12-26 03:57 UTC, Gemini's code review: APPROVE, no MUST-FIX, no new step. Lead read the code behind its four code suggestions: each is as described, none breaks this chapter (Summary); its Safari version not looked up. No code changed, so no checks run; CI on `7666f0ba`: `check` passed, `e2e` still running. `origin/main` is still `f67de2cd`. Next: the full Verification on the final code.
+- 2026-12-26 04:40 UTC, final Verification on `aa6aea9b`: full (E) 2105/2105 in 23.5 min, (K) `[]`, (L) and (R) same; (Q) 0, 416 pass, 1 known `todo`; (C) and (D) 11 animals, 3 rounds, 0 problems; (B) build 0, `live-run` 57 `OK`; (W) 444/444; (CI) `check` and `e2e` passed. (T) missed one limit: board load 2177 ms at normal speed, 2011 on a rerun alone (486/486), limit 1600. Cause sought, not the branch: loads taken in turn with `origin/main` give 1918 against 2086 ms (Decisions). `e2e-step` and `shots` deleted, the two red-first logs kept in `$S/red-first/`. Next: the release.
 
 ## Summary
+
+The turtle chapter is three rounds now: primer, board, review, then the final match of all 11 turtles and the "Turtle Expert" badge. PR https://github.com/kc0588615/phaser-june/pull/109. Nothing on the home page links to it.
+
+### Results
+
+On `aa6aea9b`, 2026-12-26. Artifact: `/srv/critter-ai/agent-state/missions/cc-turtle-badge/e2e-final/` (`report.json`, screenshots, `run.log`, a log per check). Repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
+
+| Check | Result |
+|---|---|
+| E2E, all parts | 2105/2105; no continent check lost since Baseline, same sizes and rounds |
+| Typecheck, lint, `npm test` | 0, 0, 416 pass, 0 fail, 1 known `todo` |
+| Content check, live and CI's copy | 11 animals, 3 rounds, 0 problems, on both |
+| Production build, played primer to Gold | 57 `OK` |
+| Website E2E (privacy page changed) | 444/444 |
+| CI on the PR | `check` and `e2e` passed |
+| Board load, median of 3 | **2177 ms, over the 1600 limit**; 2011 on a rerun; Baseline 1226 |
+| Board load, CPU slowed 4 times | 3984 ms, limit 4800; Baseline 3841 |
+| `checkChapter`, normal / slowed | 30 / 129 ms; Baseline 85 / 308 |
+
+The load limit was set from one lucky Baseline median. Measured in turn with `origin/main`, 7 loads each, this branch is no slower: 1918 against 2086 ms (Decisions). A real phone is the owner's check.
+
+### What differs from the brief
+
+- Board 1 has Yangtze instead of Spiny Hill; board 3 has Radiated instead of Pig-nosed. With the brief's own boards, an answer goes against a page we cite. H49 asks whether to add the two records that would allow them.
+- Six signatures changed, because another animal could claim them or the photo argues against them: Spurred (no mud), Radiated (Madagascar, not the yellow head), Blanding's (yellow throat), Softshell (no stripes), Spiny Hill (no tail), Yangtze (the world's largest, among others).
+- The other choices the owner may want to change: "Decisions the owner may revisit" under Architecture.
+- Two changes reach the continent game: Phaser's unused sound manager is off (it could throw an error when a board closed), and a reloaded board asks for all its photos (S18).
+
+### Code reviews
+
+- **Astra: REJECT,** 3 MUST-FIX. Two were real and are fixed, each with a check that failed first: a reload's photo requests could name the mystery (S18), and a double tap skipped a primer (S19). The third is rejected (Decisions). There was no second review.
+- **Gemini: APPROVE,** on the code with both fixes, no MUST-FIX.
 
 ### Left as advice, from Astra's code review
 
 - A damaged saved board (`pins` of another shape) can crash the board on reload. Only this tab writes it, and the continent game has the same gap.
 - If the device refuses to store a Gold but still holds a Bronze, a reload shows 11 of 11 with "Bronze" as the badge.
 - Next.js still prefetches a link's scripts on hover or touch with `prefetch={false}`. It tells the server a link was touched, nothing about a find.
-- Board load was 1975 ms at normal speed in the last run, over the 1600 limit: the final Verification's (T) judges it.
+- Board load over the 1600 ms limit: judged under Results. No slower than `main`.
 
 ### Left as advice, from Gemini's code review
 
