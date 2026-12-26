@@ -871,6 +871,18 @@ What was done with it: no MUST-FIX, so no new step. The suggestions are in the S
 
 ## Release
 
+2026-12-26, PR #109, merge commit `ec7aa135630d51ecb50c4a017e5dfa70c71e97c5`. Logs in `/srv/critter-ai/agent-state/missions/cc-turtle-badge/e2e-final/`.
+
+- **Rebase:** nothing to do, `origin/main` was still `f67de2cd`.
+- **Verification again, in full, on `0a858483`:** E2E 2105/2105, (K) `[]`, (L) and (R) same; (Q) 0, 416 pass, 1 known `todo`; (C) and (D) 0 problems; build 0, `live-run` 57 `OK`; website 444/444. Board load 1982 ms at normal speed, over the 1600 limit as before (Decisions), 3778 slowed. This run replaced the earlier one in `e2e-final/`.
+- **CI:** `check` and `e2e` passed.
+- **Deploy** (`deploy.log`): no `BAD`; last line `deploy critter-connect: live at https://critterconnect.org`.
+- **Smoke** (`live-smoke.log`, `live-run-production.log`): `version.txt` is the merge commit; the four game addresses 200; the website's chapter address 308 to play.; privacy page has the new words and December 26, 2026; Africa's board drawn; `live-run` on the live site 57 `OK`, primer 1 to Gold and a later visit.
+- **Production content build:** not needed, no profile or content row changed.
+- Handoff H50 asks the owner to play it on a phone.
+
+Result: done
+
 ## Decisions
 
 - 2026-12-25, Architecture: the "Prove first" test passes, no blocking handoff item. Round 3 swaps Spiny Hill for Blanding's (the brief allows a swap for fairness): with Spiny Hill, all 176 decks show an answer our own sources contradict. Subject to the reviews.
@@ -914,14 +926,15 @@ What was done with it: no MUST-FIX, so no new step. The suggestions are in the S
 - 2026-12-26 03:51 UTC, S19: a chapter screen's button takes no pointer for its first 0.4 s (`.step-action` in `globals.css`, on `ChapterPage`'s footer), so a double tap goes one step; keys work at once, reduced motion keeps it. Red first (`$S/red-first/s19-red-before-fix.log`): the round-end card and review 1 each skipped a primer, the last hand-in dropped the result for a new match. (Q) 0, 416 pass, 1 known `todo`. (E) `chapter` 486/486, block 226 s (was 211; the double taps take 17). (B) build 0, `live-run` 57 `OK`; `$S/scripts/s19-double-tap.mjs` on that build: review and hand-in with and without reduced motion, Enter pressed 23 ms after a step shows, and a new player's double tap on primer 1 leaves how to play open. Tried in Chrome only, not on an iPhone. Board load 1894 ms at normal speed (runs 2015, 1894, 1106), over the final 1600 limit, 3682 slowed, under 4800: the final (T) judges it. Not run: `game` and `requests` (no file of theirs changed; the final run does both). Artifact `$S/e2e-step/`. Next: Gemini's code review.
 - 2026-12-26 03:57 UTC, Gemini's code review: APPROVE, no MUST-FIX, no new step. Lead read the code behind its four code suggestions: each is as described, none breaks this chapter (Summary); its Safari version not looked up. No code changed, so no checks run; CI on `7666f0ba`: `check` passed, `e2e` still running. `origin/main` is still `f67de2cd`. Next: the full Verification on the final code.
 - 2026-12-26 04:40 UTC, final Verification on `aa6aea9b`: full (E) 2105/2105 in 23.5 min, (K) `[]`, (L) and (R) same; (Q) 0, 416 pass, 1 known `todo`; (C) and (D) 11 animals, 3 rounds, 0 problems; (B) build 0, `live-run` 57 `OK`; (W) 444/444; (CI) `check` and `e2e` passed. (T) missed one limit: board load 2177 ms at normal speed, 2011 on a rerun alone (486/486), limit 1600. Cause sought, not the branch: loads taken in turn with `origin/main` give 1918 against 2086 ms (Decisions). `e2e-step` and `shots` deleted, the two red-first logs kept in `$S/red-first/`. Next: the release.
+- 2026-12-26 05:15 UTC, Release: full Verification again on `0a858483`, all as before; CI passed; PR #109 merged (`ec7aa135`), deployed, live smoke all `OK`, primer to Gold. H50 added (play it on a phone).
 
 ## Summary
 
-The turtle chapter is three rounds now: primer, board, review, then the final match of all 11 turtles and the "Turtle Expert" badge. PR https://github.com/kc0588615/phaser-june/pull/109. Nothing on the home page links to it.
+The turtle chapter is three rounds now: primer, board, review, then the final match of all 11 turtles and the "Turtle Expert" badge. PR https://github.com/kc0588615/phaser-june/pull/109, merged and live since 2026-12-26 (`ec7aa135`, see Release): https://play.critterconnect.org/explore/?chapter=turtles. No production content build is needed. Nothing on the home page links to it.
 
 ### Results
 
-On `aa6aea9b`, 2026-12-26. Artifact: `/srv/critter-ai/agent-state/missions/cc-turtle-badge/e2e-final/` (`report.json`, screenshots, `run.log`, a log per check). Repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
+On `aa6aea9b`, 2026-12-26; run again for the release with the same results (board load 1982 / 3778 ms). The artifact is the release's run: `/srv/critter-ai/agent-state/missions/cc-turtle-badge/e2e-final/` (`report.json`, screenshots, `run.log`, a log per check). Repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
 
 | Check | Result |
 |---|---|
