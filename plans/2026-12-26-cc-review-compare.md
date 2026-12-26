@@ -82,7 +82,7 @@ Out:
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -473,7 +473,169 @@ One line per item. Nothing was wrong enough to reject among the MUST-FIX; where 
 
 ## Steps
 
+Before a step, read the Brief, the F and D items it names, and its own text. Letters in brackets, like (Q), are commands under Verification. Every step ends with (Q) green, its box ticked, a Log line, and one commit of code and plan, pushed. An E2E run is saved with (A), which replaces the one before. D19 is the failure list the unit tests need before any code; there is nothing to add to it.
+
+**Order.** S1 makes the types and data all the rest uses. S2 asks Gemini early, so an outage shows while S3 and S4, which need nothing from it, are still open. The review itself changes in S5.
+
+**If Gemini is unavailable** (S2, S6): `agy` exits non-zero, or `.status` isn't `SUCCESS`. Take S2's uncommitted edits out of the tree, keep `$S/gemini/`, leave the box open and log the reason. Then do the next open step that doesn't need it: S3 and S4 while S2 is open; S7 to S9 while S6 is. The next session tries Gemini again first. When only steps that need it are left: a handoff item (expired login: as `critter-ai` run `agy`, then the browser link and code) and `MISSION_BLOCKED`. Claude never writes a component or a line in its place.
+
+- [ ] **S1 · One answer rule, and the comparison.** D1 to D6, D8, D19, D21. No change a player can see.
+  - Files: `src/clueGame/chapterRules.ts` (`Asked`, `answerOf`, `recordedAnswer`, `listedAnswer`, `rowsOf` kept per pool, `oncePerUrl` exported, D8's line); new `src/clueGame/chapterCompare.ts`; `src/clueGame/questionMatch.ts` (`traitLabel`: the column label without "?", no map yet); new `tests/clueGame/chapterCompare.test.ts`; `tests/clueGame/chapters.test.ts` (V12 only).
+  - Tests first: D19's V1 to V11 as the new file's header, V12 in the list of `chapters.test.ts`, then the tests. Give the four new functions stubs that throw: one missing export breaks the bundle of the whole `npm test`. See the new tests fail, `npm test > $S/s1-red.log` (V11 can pass before D3), then write the code.
+  - The prototype (`$S/scripts/revision/chapterRules.patch`, `chapterCompare.ts`) may be used once the tests are red. Its `notesOf` is exported only for its probe: keep it private.
+  - `$S/scripts/picks.ts`, run with `node $S/scripts/run.mjs`: prints the columns of the 3 rounds and the notes of the 15 cases, and writes all three comparisons and the 15 profiles to `$S/gemini/in/compare.json` for S2.
+  - Checks: (Q) with C1 to C22 not edited; the printout equals the tables in D4 and D6; (C); (D), because D8's new line could close the chapter on CI's copy; (E) `chapter` with (T): `checkChapter` under 30 / 126 ms.
+
+- [ ] **S2 · Gemini writes the two components and the words.** D9 to D15, D20, D22; the brief's "Gemini helps implement". Needs S1. Nothing draws them yet.
+  - Files: new `src/components/chapter/ClueGrid.tsx` and `MysteryProfile.tsx` (Gemini's, whole); `src/clueGame/turtles.copy.json` (its 13 lines); `src/clueGame/chapterCopy.ts` (the 13 ids of D15 in `screenLines`, limits and places by Claude); `questionMatch.ts` (`TRAIT_LABEL`, only if it rewords a label).
+  - First load the `dataviz` skill (the brief asks; if this session doesn't list it, say so in the Log) and read `.agents/skills/graphical-ui/SKILL.md`: what they say of tables, states and contrast goes into the contract.
+  - **Folder** `$S/gemini/in/`, copies only: everything Step slices 2 lists, with `chapterCopy.ts` as edited here, `compare.json`, the 66 labels as `traitLabel` gives them, and today's reviews (`20-chapter-review-*.png` and `21-chapter-home-review-*.png` from `$S/step-e2e/`). `grep -rlEi 'DATABASE_URL|postgres(ql)?://|api[_-]?key' $S/gemini` must print nothing.
+  - **Prompt** `$S/gemini/prompt-1.txt`, under 120 KB (one shell argument holds 128 KB at most). Inline: who plays (as in `cc-turtle-badge/copy/prompt-1.txt`), both signatures, D10, D11, D13, D14, D20, D22, D15's table with each id's place and limit, and the 66 labels. The rest by absolute path, **every file by its full name**: Gemini's read tool can't list a folder and missed files on 2026-12-26. Reply format: blocks that each start with a line `=== ClueGrid.tsx`, `=== MysteryProfile.tsx`, `=== copy.json` (13 ids), `=== labels.json` (only reworded ones, else `{}`), `=== notes` (files read, choices made); whole files, no code fences.
+    ```
+    cd "$S/gemini/in" && agy -p "$(cat ../prompt-1.txt)" --output-format json --model gemini-4-neon-high --mode plan --add-dir "$S/gemini/in" </dev/null > ../reply-1.json 2> ../reply-1.err; echo "exit $?"; jq -r .status ../reply-1.json
+    ```
+  - **Save as written:** `$S/gemini/save.mjs <n>` cuts `.response` at the markers into `$S/gemini/out-<n>/`, byte for byte, and copies the files, lines and labels into the repo.
+  - **Accept when:**
+    - all five blocks are there; exactly the 13 ids; labels only for tags in `COLUMN_LABEL`, none longer than its column label without "?";
+    - read each line where it will stand: `compare.none` can't be taken for "no"; `compare.countries` says neither "names" nor "lives in" (D15); no line speaks of turtles or states a fact;
+    - no `<img`, `href`, `useEffect`, storage, `font-data`, literal colour, or words typed into the JSX;
+    - `$S/scripts/render.tsx` (`renderToStaticMarkup` on the real data; the bundle needs `jsx: 'automatic'`), for all 15 cases and the 3 without a mystery: 5 rows, 4 `<col>`s, both views, each cell's state right, every hook of D14 that belongs to the two;
+    - (Q), whose copy tests hold ids, limits and plain text.
+  - **What fails:** Claude may fix only what stops types, lint, tests or accessibility. Each fix goes into `$S/gemini/fixes.md` with its reason, and `diff -u $S/gemini/out-<n>/<file> src/components/chapter/<file>` must show nothing else. The words are never edited. Anything else goes back in `prompt-2.txt`, same command: the fault, the reason, the file as it stands.
+
+- [ ] **S3 · What needs no new words: the font, and Pinta's mark.** F8, D18 (`numberClass`), D9 (`ChapterCard`). Needs nothing from S1 or S2.
+  - Files: `src/components/clueGame/SourceList.tsx`, `src/components/chapter/ChapterCard.tsx`; `scripts/e2e/requests.mjs`, `scripts/e2e/chapter.mjs`.
+  - Checks first, seen failing in one (E) `chapter,requests` (output to `$S/s3-red.log`):
+    - `requests.mjs`, `playMatch`: open the home's credits beside the study reviews. Today that asks for `OpenRunde-Regular.woff2`. Only a page that has shown no board can catch this.
+    - `chapter.mjs`: on the home, "no mystery" expects `card.label === null` on every card. Now Pinta has `primer.offBoard` in round 1's review, all others none; the same in `checkReview` when the twins stand framed among the others.
+  - Then the code. Checks: (Q); (E) `chapter,requests` all pass.
+
+- [ ] **S4 · The E2E's own reader of the records.** D16. Needs S1 for the comparison only. No change to the app.
+  - File: new `scripts/e2e/chapterRecords.mjs`, pure: from the pool as the API sends it, the chapter, a round and a mystery (or none), what the review must show: rows; the board's columns with each cell and its pages; the extra columns that qualify and how many must show; each category's proved traits and whether it was asked; the notes; all pages.
+  - Write it from D4, D6 and D16, **without opening `chapterCompare.ts` or `answerOf`**: it is worth something only as a second reading. Through `importSrc` it may read `chapters`, `questionMatch` (labels, categories), `regions`, `traits`, `isPlaceholderText`, `isHandWrittenClue`.
+  - `$S/scripts/reader-check.mjs` compares it with `compareRound` and `profileOf`: the 15 cases and 3 studies on the live pool; then on `db/content` 200 random boards of one family (as in `scripts/revision/further-columns.ts`), and pools with a record gone, a row uncited, no countries (45, 49), an uncited Red List page (8). Where they differ, the D text says which is wrong. If the app is, add the way it failed to the list in `chapterCompare.test.ts` and a failing test before the fix.
+  - Checks: (Q); `reader-check` prints 0 differences and how many cells, traits and notes it compared.
+
+- [ ] **S5 · Put them on the screens.** D7, D9, D12, D2 (last point). Needs S2 and S3.
+  - Files: new `RoundCompare.tsx`, `ClueSheet.tsx`; `useChapter.ts`, `ChapterGate.tsx`, `ChapterPlay.tsx`, `ReviewScreen.tsx`, `RoundReview.tsx`, `ChapterHome.tsx`, `ReviewCards.tsx`, `ChapterCredits.tsx`, all in `src/components/chapter/`.
+  - One comparison and one profile per screen, in `useMemo`, handed as the same objects to `ReviewCards` and `ChapterCredits`. `Sheet.tsx` isn't touched. `scripts/modal-probe.mjs` in `$S` shows what the focus must do.
+  - Checks: (Q); (E) `chapter,requests`, every existing check still passes (its axe and fit runs now take in the grid and the card); by hand on `next dev`: a column's sheet opens, Escape closes it, focus is back on its button, on a review and on the home.
+
+- [ ] **S6 · Look, measure, and send faults back to Gemini.** D10, D11, D13, D20, D22. Needs S5.
+  - On a production build, port 3100: (H), and `$S/scripts/look.mjs` (new) into `$S/shots/`: the three reviews and the twin's, both views, the three study reviews, the sheets of `size:small` and of a region; 390×844 and 320×720; light and dark.
+  - Look at every shot. Yes, no and no record told apart at a glance and without colour; the mystery's row plain to see; names whole; labels on two lines; nothing cramped, cut or doubled; each line right where it stands; `GUI.md`'s rules (`.agents/skills/graphical-audit/SKILL.md`).
+  - Faults of design or wording, or a height over D20: back to Gemini as in S2, with the shot's path and the reason. At most three rounds with S2's; then the best version that passes every check stays, and what is left goes under Decisions.
+  - Record the heights as new rows in Baseline's table, with the date.
+  - Checks: (Q); (H) within its limits; (E) `chapter` if a component changed.
+
+- [ ] **S7 · E2E: what a review shows is what the records say.** D16, D17, D11, D14. Needs S4 and S5.
+  - File: `scripts/e2e/chapter.mjs`: `compareOn(tab, scope)` reads the screen by D14's hooks, `checkCompare(tab, label, round, mystery)` holds it to `chapterRecords.mjs`.
+  - Where: the three reviews as played (part 1), the twin's review (part 2), the three study reviews (part 5, without mystery or card).
+  - What: a real `<table>` with its heading's name; rows and their order, the mystery's mark on the first only; the board's four columns as asked, with label and face; each cell's state **and spoken word**, in both views; the extra columns by number and by D4's properties, the same ones wherever a round shows; the legend's three states in both views; the five categories in order, asked marks, exactly the proved traits, "no record" where empty; the notes word for word; the credits hold every page shown; both views equally tall; no name clipped; one `aria-pressed` button at a time.
+  - Prove it can fail: four faults in the app at once (a cell flipped, an extra column gone, a trait gone from the card, the second note gone); each is reported by a check of its own. Take them out again and name the checks in the Log.
+  - Checks: (Q); (E) `chapter`.
+
+- [ ] **S8 · E2E: the sheet, keyboard, fit, looks and requests.** F7, D12, D17, D18. Needs S5 and S7.
+  - Files: `scripts/e2e/chapter.mjs`, `scripts/e2e/requests.mjs`.
+  - Keyboard, in a context of its own with nothing beside it: `size:small` in review 1 by Tab and Enter; its sheet has the full question, the zoo page and the Wikipedia page; focus on the title; Tab and Shift+Tab as D17 says; Escape; focus back on the column's button. The switch by keyboard too.
+  - Touch: a region column; each answered animal with all its countries; closed by X and by the backdrop; then a tap on the page works.
+  - `misfits` takes in the open sheet, its citation links exempt as in the credits. `checkFit` on reviews and home in both views and with the sheet open; axe on both views and the sheet, light and dark.
+  - Screenshots, in light and dark: `23-chapter-compare-<review>-<board|more>-<390|320>-<theme>.png`, `23-chapter-profile-<review>-<theme>.png`, `23-chapter-sheet-<size|region>-<theme>.png`, `23-chapter-home-compare-<review>-<theme>.png`.
+  - `requests.mjs`: on `review 1` and `review 2` of `play`, and on the home in `playMatch`: switch the view, open and close a column, open the credits; each asks for nothing (name the new steps so that the "asks for nothing" pattern takes them in).
+  - Prove it can fail: `inert` on `<main>` only, and `font-data` back in the sheet; both reported, then out again.
+  - Checks: (Q); (E) `chapter,requests`.
+
+- [ ] **S9 · Docs, and the script that plays the production build.** Needs S5. Wording of the screens only by id, since Gemini's lines may still change.
+  - Files: `CONTEXT.md`, `AGENTS.md` (Chapters line), `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md#writing-a-chapter`, each as the Architecture's "Docs" says; `.claude/skills/playtest/SKILL.md` section 4 (the review now has the grid and the card; to judge: can a reader tell "no" from "no record").
+  - `$S/live-run.mjs`, from `agent-state/missions/cc-turtle-badge/live-run.mjs`: point `WORKTREE` here and add, with the 12 questions' yes lists written out by hand from `chapters.ts` and the extra columns from D4's table: on each review the grid's rows, both views' columns and cells, five categories, at least one note; a sheet opened and closed by touch, with its citations; the same grid in the three study reviews; and, in a tab that has shown no board, switch, sheet and credits ask our server for nothing.
+  - Checks: (Q); (H) for its server, then (P) all `OK`; no doc names a file, id or function that isn't there.
+
+- [ ] **S10 · The full Verification,** in its order, on the commit Astra will review. Failures are fixed first; a fix bigger than this session becomes a step before this one. Then the mission's own units follow: Astra's code review, its fixes, Summary, Release. If one of them changes `src`, `scripts` or `tests`, the Verification runs again on the final commit (mission rule 7); if not, this run stands.
+
 ## Verification
+
+E2E first. No unit test is written after its code. One heavy job at a time (2 CPUs). From the repo root, with:
+
+```
+S=/srv/critter-ai/agent-state/missions/cc-review-compare; export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+```
+
+- **(E) E2E.** Bash timeout 2 700 000 ms. All parts about 25 min; `chapter` 4 to 6, `requests` 3 to 4. The final run has no `E2E_PARTS`. Seed 7 is the default, so the same command repeats the run.
+  ```
+  E2E_PARTS=chapter npm run e2e:fresh > /tmp/crc-e2e.log 2>&1; echo "exit $?"; tail -25 /tmp/crc-e2e.log
+  ```
+  Good: exit 0 and "n/n checks passed" (Baseline, all parts: 2105). Without that line the server failed: `tail .next-e2e/server.log`.
+- **(A) Save the run,** as `step-e2e`, the final one as `final-e2e`; never more than these two folders. Under 1.5 GB free (`df -h /`): delete `.next-e2e`, `.test-dist` and `e2e-artifacts/*` first.
+  ```
+  name=step-e2e; run=$(ls -1d e2e-artifacts/*/ | tail -1)
+  rm -rf "${S:?}/${name:?}" "${S:?}/baseline-e2e" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/crc-e2e.log "$S/$name/run.log"
+  ls -1d e2e-artifacts/*/ | xargs -r rm -rf
+  ```
+  After the final run, also `rm -rf "$S/step-e2e" "$S/shots"`.
+- **(T) Times,** medians of 3. `checkChapter` must not rise above Baseline, 30 / 126 ms (D21). Page loads are recorded against 2120 / 3912 (board) and 622 / 1518 (primer); a rise of more than a quarter on a second run alone needs its cause.
+  ```
+  node -e 'const c=require(process.argv[1]).chapter;console.log({board:[c.load.median,c.load.throttled.median],primer:[c.primerLoad.median,c.primerLoad.throttled.median],checkChapter:[c.checkChapter.x1.median,c.checkChapter.x4.median]})' "$S/$name/report.json"
+  ```
+- **(Q)** `npm run typecheck && npm run lint && npm test -- --test-concurrency=2`: exit 0, 0 failed, 1 known `todo`, more than Baseline's 416 passed.
+- **(C)** `npm run content -- check`: exit 0, 0 errors, turtles 11 animals, 3 rounds, 0 problems. It only reads, but from the live database: never run `build`.
+- **(D) The same on CI's copy:** the guarded command (D) in `plans/2026-12-25-cc-turtle-badge.md`, Verification, as it stands there (it never prints an address). Same result.
+- **(H) Production build and heights.** Leave the server up for (P), then `fuser -sk 3100/tcp`.
+  ```
+  ss -ltn | grep -q ':3100 ' && echo 'port 3100 busy'
+  npm run build > /tmp/crc-build.log 2>&1; echo "build exit $?"
+  (setsid npx next start -p 3100 > /tmp/crc-serve.log 2>&1 &)
+  timeout 60 bash -c 'until curl -sfo /dev/null http://localhost:3100/api/places/; do sleep 1; done'
+  node "$S/scripts/heights.mjs" . | tee "$S/heights.log"
+  ```
+  Build exit 0, `sideways scroll false` on every line, and at most (Baseline + D20):
+
+  | | Review 1 | Review 2 | Review 3 | Study reviews add |
+  |---|---|---|---|---|
+  | 390×844 | 2151 px | 1821 px | 1901 px | 1411 / 1098 / 1182 px |
+  | 320×720 | 2462 px | 2135 px | 2199 px | 1689 / 1362 / 1466 px |
+- **(P) The production build, played** from primer to Gold: `node "$S/live-run.mjs" http://localhost:3100; echo "exit $?"`. Every line `OK`, exit 0.
+
+**Order of the final run:** (E) in full, (A) with `name=final-e2e`, (T), (Q), (C), (D), (H), (P); push.
+
+**It must show:**
+
+| Definition of done | Shown by |
+|---|---|
+| Typecheck, lint, `npm test`, build, `e2e:fresh` pass; artifact in the state folder | (Q), (H), (E) 0 failed; `$S/final-e2e/`: `report.json`, screenshots, `run.log`; repeat with `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` |
+| `dataviz` skill loaded before chart work | S2's Log line |
+| Grid on all three reviews and the study reviews; every cell matches the records; both views | `chapter:` checks of S7, against `chapterRecords.mjs`; the twin's review too |
+| Keyboard | S8: a column by Tab and Enter, focus kept in the sheet and given back |
+| 390×844 and 320 px without sideways scroll | S8's fit checks in both views and with the sheet open; (H) |
+| Screenshots in light and dark | `$S/final-e2e/23-chapter-*-{light,dark}.png` |
+| No new request depends on what a player has found | `requests:` checks (S3, S8); (P) on the production build |
+| Every fact sourced; a missing tag never "no" | `npm test` V1 to V12; S7's cells and credits; (C), (D) |
+| WCAG 2.2 AA | axe in both themes on reviews, home and sheet (S8); `npm run lint` |
+| Added height measured and recorded | (H), in Baseline's table |
+| After deploy the flow plays live; owner asked | Release smoke and handoff item, below |
+
+**The Summary has:** results and artifact path; both rows of D20 with what was measured; (T); Gemini's lines, the labels it reworded, and Claude's fixes (`$S/gemini/fixes.md`); what is true to the records but may surprise (Decisions; D6's last paragraph); F4 in the board's own sheets and the other changes outside the review; Astra's verdict and what was left as advice.
+
+**Release smoke,** after `deploy critter-connect`, recorded under `## Release`:
+
+```
+P=https://play.critterconnect.org
+curl -s $P/version.txt
+for u in "/explore/?chapter=turtles" "/review/?chapter=turtles" "/explore/?place=continent:africa"; do curl -s -o /dev/null -w "%{http_code} $u\n" "$P$u"; done
+node scripts/check-live-board.mjs "$P/explore/?place=continent:africa"
+node "$S/live-run.mjs" $P; echo "exit $?"
+```
+
+- `version.txt` is the merge commit; three times 200, which proves little alone (the pages are empty shells); both scripts all `OK`: `live-run` is the proof, with the grid, the card and a sheet on each review, and it also checks that nothing on the globe links to a chapter. `deploy/check.sh`, run by the deploy, printed no `BAD`.
+- **Only once all of it passes,** add the owner's item to `/srv/critter-ai/handoff/critter-connect.md`, under Open, in `~/AGENTS.md`'s form: it goes to his phone at once. Number: the highest `### H` in the whole file plus one (H50 on 2026-12-26). Title: `Judge the new round review on your phone`. `Blocks: nothing yet`.
+  - Steps: open `https://play.critterconnect.org/explore/?chapter=turtles`, play round 1 (H50 can be done in the same go) and read its review; press the other button over the table; tap a column; then `https://play.critterconnect.org/review/?chapter=turtles`, open "Round 2". Screenshots: `/srv/critter-ai/agent-state/missions/cc-review-compare/final-e2e/23-chapter-*.png`.
+  - Your reply, a line each: `Phone:`; `Can you tell yes, no and no record apart at a glance:`; `Too long, or fine:`; `Do Gemini's words sound right:`; `Keep or change what our records say (Pig-nosed: Southeast Asia no, in the sea yes; Radiated: East Africa yes, coasts and sea):`; `Keep or swap the notes about trade and decline (Pancake, Spiny Hill) and the Hanoi turtle (Yangtze):`.
+
+**Risks**
+
+- Gemini's table may not fit 54 px columns, D20's heights and 44 px targets at once: S6 has its own rounds and a stop.
+- The reader and the app could share a mistake: S4 is written from the plan's text only, and `live-run` holds a third copy, by hand.
+- A content build that goes live before the release can change columns or notes: (C) and `live-run` show it. Judge by D4 and D6, then update the script's hand-written list.
+- The E2E grows by a minute or two; CI's `e2e` job took 18 of its 30 minutes on 2026-12-26.
 
 ## Code review (Astra)
 
@@ -494,5 +656,6 @@ One line per item. Nothing was wrong enough to reject among the MUST-FIX; where 
 - 2026-12-26 07:08 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision: Fable's two, plus one shared region rule for check and grid (Fable listed it under MISSED). No code changed.
 - 2026-12-26 07:20 UTC · Gemini review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision, read against the code (not run). (1) `pages` fallback: real as a rule of `answerOf` itself; an open chapter can't show it, since `checkChapter` already closes on a record that is missing or differs. (2) Focus: `<nextjs-portal>` is a dev-only sibling of `<main>`, but the E2E runs in dev, so real there; "focus silently fails" is overstated, as `Sheet`'s `title` takes a node that can hold the focus target. (3) Font: `SourceEntries` numbers use `font-data`, and `requests.mjs` holds the home's reviews to no requests, so real. Also true: facts are sorted by category in the pool (its SHOULD 1). No code changed.
 - 2026-12-26 07:31 UTC · Revision: every MUST-FIX resolved in Architecture (region and `pages` answers need record + citation, one shared region rule, sheet sets `inert` on every other child of `<body>`, source numbers off `font-data` on chapter pages). Extra columns unchanged; notes now one fact + one clue. Prototype re-run apart from the architect: same output, `chapters.test.ts` 42/42; focus and font probe log read. Brief and reviews untouched. No code changed.
+- 2026-12-26 07:39 UTC · Steps: 10 steps and Verification written; no separate Failure modes section, since D19 is that list. Gemini is needed for S2 and S6 only, so S3 and S4 can go on in an outage. Checked apart from the planner: the scripts, screenshots and test ids the steps cite exist, the height limits equal Baseline + D20, (T) runs on Baseline's report; the other commands not run. No code changed, so no app checks run. Next: S1.
 
 ## Summary
