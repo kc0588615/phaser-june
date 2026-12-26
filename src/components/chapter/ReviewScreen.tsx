@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { badgeFor, handIn, isOver, score, type Match } from '@/clueGame/chapterMatch';
 import { chapterByKey, type Chapter } from '@/clueGame/chapters';
 import type { CluePool } from '@/clueGame/pool';
+import type { Book } from '@/clueGame/questionMatch';
 import { urlParam } from '@/lib/urlParam';
 import { ChapterGate } from './ChapterGate';
 import { ChapterHome } from './ChapterHome';
@@ -14,10 +15,10 @@ import { clearMatch, openMatch, readMatch, writeMatch } from './savedChapter';
 export function ReviewScreen() {
   const [chapter] = useState(() => chapterByKey(urlParam('chapter')));
   if (!chapter) return <ChapterNotice />;
-  return <ChapterGate chapter={chapter}>{pool => <MatchOrHome chapter={chapter} pool={pool} />}</ChapterGate>;
+  return <ChapterGate chapter={chapter}>{(pool, book) => <MatchOrHome chapter={chapter} pool={pool} book={book} />}</ChapterGate>;
 }
 
-function MatchOrHome({ chapter, pool }: { chapter: Chapter; pool: CluePool }) {
+function MatchOrHome({ chapter, pool, book }: { chapter: Chapter; pool: CluePool; book: Book }) {
   const [match, setMatch] = useState(() => readMatch(chapter));
   const keep = (next: Match) => {
     writeMatch(next);
@@ -31,7 +32,7 @@ function MatchOrHome({ chapter, pool }: { chapter: Chapter; pool: CluePool }) {
     clearMatch();
     setMatch(null);
   };
-  if (!match || isOver(chapter, match)) return <ChapterHome chapter={chapter} pool={pool} result={match} onMatch={start} />;
+  if (!match || isOver(chapter, match)) return <ChapterHome chapter={chapter} pool={pool} book={book} result={match} onMatch={start} />;
   const onHandIn = () => {
     const next = handIn(chapter, match);
     const level = isOver(chapter, next) ? badgeFor(chapter, score(next)) : null;

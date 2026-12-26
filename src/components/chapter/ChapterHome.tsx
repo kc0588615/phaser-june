@@ -1,14 +1,16 @@
 // A chapter's home on /review/: the last match's result, the best badge, the rounds' reviews to study again, and the ways to
 // the rounds and the final match. It needs no run: whoever opens the address can study first.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Award } from 'lucide-react';
+import { compareRound, shownSources, type Comparison } from '@/clueGame/chapterCompare';
 import { copyId, textOf } from '@/clueGame/chapterCopy';
 import type { Match } from '@/clueGame/chapterMatch';
 import { reviewFacts } from '@/clueGame/chapterRules';
 import { stepOf } from '@/clueGame/chapterRun';
 import type { BadgeLevel, Chapter } from '@/clueGame/chapters';
 import type { CluePool } from '@/clueGame/pool';
+import type { Book } from '@/clueGame/questionMatch';
 import { explorePath } from '@/lib/explorePath';
 import { ChapterCredits } from './ChapterCredits';
 import { ChapterPage } from './ChapterPage';
@@ -22,9 +24,10 @@ import { openRun } from './savedChapter';
 const ACTION = 'min-h-xxl min-w-0 flex-1 px-s text-center text-m';
 
 /** `result`: the last match handed in, if this tab has one. */
-export function ChapterHome({ chapter, pool, result, onMatch }: { chapter: Chapter; pool: CluePool; result: Match | null; onMatch: () => void }) {
+export function ChapterHome({ chapter, pool, book, result, onMatch }: { chapter: Chapter; pool: CluePool; book: Book; result: Match | null; onMatch: () => void }) {
   const [best] = useState(() => readBestBadge(chapter));
   const [run] = useState(() => openRun(chapter));
+  const compared = useMemo(() => chapter.rounds.map(round => compareRound(chapter, pool, book, round)), [chapter, pool, book]);
   const animals = Object.keys(chapter.animals);
   return (
     <ChapterPage
@@ -51,9 +54,9 @@ export function ChapterHome({ chapter, pool, result, onMatch }: { chapter: Chapt
       {result && <MatchMisses chapter={chapter} pool={pool} match={result} />}
       <section aria-labelledby="home-reviews">
         <h2 id="home-reviews" className="m-0 mb-xs text-m font-heavy">{textOf(chapter, 'home.reviews')}</h2>
-        {chapter.rounds.map((_, round) => <StudyRound key={round} chapter={chapter} pool={pool} round={round} />)}
+        {chapter.rounds.map((_, round) => <StudyRound key={round} chapter={chapter} pool={pool} round={round} compared={compared[round]} />)}
       </section>
-      <ChapterCredits chapter={chapter} pool={pool} animals={animals} facts={chapter.rounds.flatMap(round => [round.theme, ...reviewFacts(chapter, round)])} />
+      <ChapterCredits chapter={chapter} pool={pool} animals={animals} facts={chapter.rounds.flatMap(round => [round.theme, ...reviewFacts(chapter, round)])} shown={shownSources(compared)} />
     </ChapterPage>
   );
 }
@@ -68,14 +71,14 @@ function BestBadge({ chapter, best, total }: { chapter: Chapter; best: BadgeLeve
 }
 
 /** A round's review, closed at first. Its cards are drawn only while it is open: a closed one has shown nobody. */
-function StudyRound({ chapter, pool, round }: { chapter: Chapter; pool: CluePool; round: number }) {
+function StudyRound({ chapter, pool, round, compared }: { chapter: Chapter; pool: CluePool; round: number; compared: Comparison }) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <details className="shadow-[inset_0_1px_0_0_var(--neutral-4)]" onToggle={event => setIsOpen(event.currentTarget.open)} data-study={round + 1}>
       <summary className="cursor-pointer rounded-s py-s text-m font-medium">
         <span className="font-regular text-neutral-7">{textOf(chapter, 'round.name', { n: round + 1 })}</span> {textOf(chapter, copyId.theme(round))}
       </summary>
-      {isOpen && <div className="flex flex-col gap-m pb-m"><ReviewCards chapter={chapter} pool={pool} round={round} /></div>}
+      {isOpen && <div className="flex flex-col gap-m pb-m"><ReviewCards chapter={chapter} pool={pool} round={round} compared={compared} /></div>}
     </details>
   );
 }
