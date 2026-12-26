@@ -666,7 +666,7 @@ Before a step, read the brief, its Architecture headings and its own text. Lette
   - Gemini unavailable (exit not 0, or status not `SUCCESS`): change nothing, leave this box open, log the reason, end with `MISSION_CONTINUE`. If the Log's last line already says so, add a handoff item instead and end with `MISSION_BLOCKED`. Never go on with Claude's text.
   - Check: (Q), (C). Log how many lines changed, and how many rounds it took.
 
-- [ ] **S17 · Does the new text fit and still say what it should?**
+- [x] **S17 · Does the new text fit and still say what it should?**
   - (E) with `E2E_PARTS=chapter`: 0 failed, above all the match at 390×844 without scrolling. Run `shots.mjs` again (dev server on 3100 with `NEXT_DIST_DIR=.next-e2e`; name prefixes run part of it, two halves at once) and look at every picture in both sizes and themes: cut words, lines that wrap badly, buttons that grow, a photo line that no longer fits its photo.
   - Read all lines once in the order a player meets them: is each primer still about 10 seconds, do thresholds and "of 11" still say the right numbers, is a spoken message clear without the picture?
   - What fails goes back to Gemini as in S16, with the reason, and is checked again. Then copy `$S/copy/table.md` into this plan's Summary.
@@ -859,5 +859,120 @@ node "$S/live-run.mjs" $P
 - 2026-12-26 02:26 UTC, S14: 29 screens looked at in both sizes and themes, three rounds and a second board won by swipes alone (18 to 21 of 30 moves, every answer as in the design's table), focus tabbed through at 320 px, 200% zoom and a phone on its side: all in view. Fixed: round 1's fifth animal lay unseen under the fold (the twins' frame comes last now); card photos lost heads in tall cards; match photos were strips on wide screens. For S16: shorter traits, a primer takes over 20 s to read in full. Report `docs/playtests/2026-12-26-turtle-chapter.md`, pictures `$S/shots/`. (Q) 0, 416 pass, 1 known `todo`; (C) 0 problems; `says-check.ts` (repaired: it still imported S11's deleted files) 0 problems. (E) `chapter` 483/483, block 213 s; artifact `$S/e2e-step/`. Board load 1969 ms at normal speed (runs 1191, 1969, 1969), over the final 1600 limit, 3831 slowed, under 4800: the same spread as before S11 (Log, S1 and S11), to be judged by (T) in the final run. Not run: `game` (no file of the game changed) and `requests` (CI runs both). Next: S15.
 - 2026-12-26 02:31 UTC, S15: docs and privacy page describe the new chapter; `CONTEXT.md` also has Twins, a term the step didn't list. `deploy/check.sh:105` needed no change (its comment still holds). (Q) 0, 416 pass, 1 known `todo`; (W) `e2e:site` 444/444, its folder deleted; looked at the privacy page at 390 px, light. The step's grep leaves only `CONTEXT.md`'s "avoid: quiz" and the frozen 044 paper. No game E2E: no file the game runs changed. The privacy date is December 26, 2026: set it again if the release falls on a later day. Next: S16.
 - 2026-12-26 02:42 UTC, S16: the chapter's words are Gemini's. One round: all 107 lines came back in one reply, 50 changed, 57 kept as they were; none sent back, none edited (the file equals the reply). Every factual line read against its quotes, all ten photo descriptions against the photos. Trait lines per primer 42, 44, 39 words -> 35, 34, 34; `primer.intro` 17 -> 15; the home no longer says "Study the turtles" twice. No trait changed in `chapters.ts`. (Q) 0, 416 pass, 1 known `todo`; (C) 11 animals, 3 rounds, 0 problems. No E2E and no look at the screens: S17 does both. To watch there: `result.retry` "Try final match again" in a half-width button, `match.stop` "Leave final match" in the header at 320 px, and "Lonesome George was the last known" standing alone in the match. Prompt, reply and table in `$S/copy/`. Next: S17.
+- 2026-12-26 03:01 UTC, S17: Gemini's text looked at on 29 screens, both sizes and themes. Two lines went back with the reason, and Gemini's first choice of three is in, unedited: `result.retry` ("Try final match again" broke onto two lines at 390 px and made both buttons 72 px high; "Retry the match" is 48) and Pinta's trait ("Lonesome George was the last known" read as cut off in the match; now "Lonesome George, last known of his species"). Nothing cut on any screen; the match fits 390×844; numbers right (7 of 11, 2 more for Gold). Trait words per primer: 36, 34, 34, about 10 s; with names and the intro it takes longer. At 320 px "Start final match" and "Retry the match" still take two lines, in view; left. On the final text: (E) `chapter` 483/483, block 211 s; (Q) 0, 416 pass, 1 known `todo`; (C) 11 animals, 3 rounds, 0 problems; build 0, `live-run` 58 `OK`. Board load 1975 ms at normal speed, over the final 1600 limit, 3698 slowed, under 4800: the final (T) judges it. Artifact `$S/e2e-step/`, pictures `$S/shots/`, prompt and reply 2 in `$S/copy/`. Not run: `game` and `requests` (only words changed; CI and the final run do both). PR #109 ready for review. Next: Astra's code review.
 
 ## Summary
+
+### Gemini's words, before and after
+
+Two rounds, 107 lines: 50 differ from the draft, 57 kept. None edited by Claude.
+
+| Line | Before | After |
+|---|---|---|
+| `chapter.name` | Turtles and tortoises | (kept) |
+| `chapter.loading` | Loading the turtles… | Loading turtles and tortoises… |
+| `chapter.updating` | This chapter is being updated. Try again soon. | This chapter is being updated. Check back soon. |
+| `nav.globe` | Back to the globe | (kept) |
+| `credits.open` | Photos and sources | (kept) |
+| `photo.none` | We have no photo of this one | No photo available |
+| `title.primer` | Before round {n} | (kept) |
+| `title.review` | Review of round {n} | Round {n} review |
+| `title.match` | Final match | (kept) |
+| `title.result` | Match result | Final match result |
+| `round.name` | Round {n} | (kept) |
+| `round.progress` | Round {n} of {total} | (kept) |
+| `primer.intro` | One of the animals on the next board is the mystery. See what makes each one different. | One of the five on this board is the mystery. See what sets each apart. |
+| `primer.twins` | Too alike to share a board | (kept) |
+| `primer.offBoard` | Not on this board | (kept) |
+| `primer.start` | Play round {n} | (kept) |
+| `board.lost` | Not this time. The review shows how to tell all five apart. | (kept) |
+| `board.outOfMoves` | Wrong, or skip, and the round is lost. The review comes next either way. | A wrong name or a skip loses the round. Either way, the review is next. |
+| `board.next` | See the review | (kept) |
+| `review.mystery` | The mystery was the {name} | (kept) |
+| `review.lookAlike` | Easy to confuse with | (kept) |
+| `review.others` | The others in this round | (kept) |
+| `review.next` | On to round {n} | (kept) |
+| `review.toMatch` | To the final match | Start final match |
+| `home.intro` | Study the turtles, then match all {total} to their traits. | Learn what sets these animals apart, then match all {total} to their traits. |
+| `home.noBadge` | No badge yet. Get {least} of {total} right in the match to earn Bronze. | No badge yet. Get {least} of {total} right in the final match to earn Bronze. |
+| `home.reviews` | Study the turtles | Study the reviews |
+| `home.play` | Play the rounds | (kept) |
+| `home.resume` | Back to round {n} | (kept) |
+| `home.match` | Start the match | Start final match |
+| `home.lastMatch` | Your last match | Latest final match |
+| `match.title` | Which trait is whose? | Match each trait |
+| `match.progress` | Part {n} of {total} | (kept) |
+| `match.how` | Tap a trait, then its turtle. Tap a turtle again to take its trait back. | Tap a trait, then its animal. Tap that animal again to take its trait back. |
+| `match.animals` | Turtles | Animals |
+| `match.traits` | Traits | (kept) |
+| `match.trait` | has trait {trait} | (kept) |
+| `match.noTrait` | no trait yet | (kept) |
+| `match.goesTo` | goes to the {name} | (kept) |
+| `match.picked` | Trait {trait} picked. Now choose its turtle. | Trait {trait} picked. Now choose its animal. |
+| `match.unpicked` | Trait {trait} put back. | (kept) |
+| `match.placed` | Trait {trait} goes to the {name}. {left} left to place. | (kept) |
+| `match.full` | Trait {trait} goes to the {name}. All placed: you can hand them in. | Trait {trait} goes to the {name}. All placed. You can hand them in. |
+| `match.takenBack` | Trait {trait} taken back from the {name}. {left} left to place. | (kept) |
+| `match.handIn` | Hand in | (kept) |
+| `match.final` | Once handed in, you can't change them. | Once handed in, you can't change your answers. |
+| `match.stop` | Stop the match | Leave final match |
+| `result.score` | {right} of {total} right | (kept) |
+| `result.noBadge` | No badge this time | (kept) |
+| `result.allRight` | Every turtle has its own trait. Nothing left to improve! | Every animal has the right trait. Perfect score! |
+| `result.misses` | Worth another look | (kept) |
+| `result.own` | Its own trait | Right trait |
+| `result.chose` | You chose | (kept) |
+| `result.retry` | Try again | Retry the match |
+| `journal.met` | Met in a chapter | (kept) |
+| `badge:bronze` | Turtle Expert: Bronze | (kept) |
+| `earned:bronze` | You earned Bronze, Turtle Expert! | You earned Turtle Expert: Bronze! |
+| `next:bronze` | {n} more right for Bronze | (kept) |
+| `kept:bronze` | Your best badge is still Bronze | (kept) |
+| `badge:silver` | Turtle Expert: Silver | (kept) |
+| `earned:silver` | You earned Silver, Turtle Expert! | You earned Turtle Expert: Silver! |
+| `next:silver` | {n} more right for Silver | (kept) |
+| `kept:silver` | Your best badge is still Silver | (kept) |
+| `badge:gold` | Turtle Expert: Gold | (kept) |
+| `earned:gold` | You earned Gold, Turtle Expert! | You earned Turtle Expert: Gold! |
+| `next:gold` | {n} more right for Gold | (kept) |
+| `kept:gold` | Your best badge is still Gold | (kept) |
+| `signature:Malacochersus tornieri` | Flat, bendy shell that fits into rock cracks | Flat, flexible shell; found in rock crevices |
+| `signature:Centrochelys sulcata` | Spurs on its back legs | (kept) |
+| `signature:Astrochelys radiata` | Lives wild only in Madagascar | (kept) |
+| `signature:Chelonoidis niger` | From Floreana; the first Galápagos tortoise driven extinct | First Galápagos tortoise driven extinct |
+| `signature:Chelonoidis abingdonii` | From Pinta Island; Lonesome George was the last known | Lonesome George, last known of his species |
+| `signature:Emydoidea blandingii` | Bright yellow throat; its bottom shell shuts tight | Bright yellow throat; shell closes completely |
+| `signature:Apalone spinifera` | Soft shell that can have small spines at the front | Soft shell; some have small front spines |
+| `signature:Heosemys spinosa` | Spikes all around its shell's edge, clearest when young | Spikes around its shell edge, clearest when young |
+| `signature:Platysternon megacephalum` | Head too big to pull into its shell; very long tail | Can't pull its head into its shell |
+| `signature:Carettochelys insculpta` | Front flippers like a sea turtle's | (kept) |
+| `signature:Rafetus swinhoei` | One of the world's largest freshwater turtles | (kept) |
+| `photo:Malacochersus tornieri` | Three tortoises between flat rocks, with low, broad shells and lines that fan out on each plate. | (kept) |
+| `photo:Centrochelys sulcata` | A tortoise walking on short grass, with a high, sandy brown shell and thick legs. | (kept) |
+| `photo:Astrochelys radiata` | A tortoise on stony ground, with a high, dark shell and yellow lines that spread out like rays. | (kept) |
+| `photo:Chelonoidis abingdonii` | Lonesome George lying beside a tree trunk, his very long neck stretched up high. | Lonesome George lying beside a tree trunk, with a grey shell raised at the front and a long neck stretched up high. |
+| `photo:Emydoidea blandingii` | A turtle on a mossy bank with its neck stretched up, showing a bright yellow chin and throat. | (kept) |
+| `photo:Apalone spinifera` | A turtle from above on a white background: a smooth, flat, spotted shell and a thin, pointed nose. | A turtle seen from above on a white background, with a smooth, flat, spotted shell and a thin, pointed nose. |
+| `photo:Heosemys spinosa` | An adult turtle on a big log over dark water, with a rounded, grey-brown shell. | An adult turtle on a big log over dark water, with a rounded, grey-brown shell and no spikes showing. |
+| `photo:Platysternon megacephalum` | A turtle on wet stones, with a big, broad head and a long tail curled along its side. | (kept) |
+| `photo:Carettochelys insculpta` | A turtle swimming under water, with its wide, flat front flippers spread out. | A turtle swimming underwater, with wide, flat front flippers spread out and a short, blunt nose. |
+| `photo:Rafetus swinhoei` | A turtle lying on dark netting, with a broad, smooth, grey-brown shell and yellow squiggles on its head. | (kept) |
+| `theme:1` | Four tortoises and one that is not | Four tortoises and one that isn't |
+| `note:1` | The Galápagos Islands belong to Ecuador, so on the map the Floreana Giant Tortoise counts as South America. | (kept) |
+| `look-alike:1:Malacochersus tornieri` | Lines fan out on its shell, as on the {name}'s. | Lines fan out on its shell, just like on the {name}'s. |
+| `look-alike:1:Centrochelys sulcata` | Yellowish legs, like the {name}. | It has yellowish legs, like the {name}. |
+| `look-alike:1:Astrochelys radiata` | Lines fan out on its shell, as on the {name}'s. | Lines fan out on its shell, just like on the {name}'s. |
+| `look-alike:1:Chelonoidis niger` | It was a giant, with a shell raised at the front, like the {name}. | It was a giant with a shell raised at the front, like the {name}. |
+| `look-alike:1:Rafetus swinhoei` | A flat shell, like the {name}'s. | It has a flat shell, like the {name}. |
+| `theme:2` | In and around fresh water | (kept) |
+| `look-alike:2:Emydoidea blandingii` | It has spots, like the {name}. | (kept) |
+| `look-alike:2:Platysternon megacephalum` | It lives by forest streams, like the {name}. | (kept) |
+| `look-alike:2:Carettochelys insculpta` | Its nose works as a snorkel, like the {name}'s. | It uses its nose as a snorkel, like the {name}. |
+| `look-alike:2:Apalone spinifera` | Its nose works as a snorkel, like the {name}'s. | It uses its nose as a snorkel, like the {name}. |
+| `look-alike:2:Heosemys spinosa` | It lives by forest streams, like the {name}. | (kept) |
+| `theme:3` | Look-alikes | (kept) |
+| `look-alike:3:Rafetus swinhoei` | A flat shell, like the {name}'s. | It has a flat shell, like the {name}. |
+| `look-alike:3:Astrochelys radiata` | Lines fan out on its shell. The {name} has such lines too, under its shell. | Lines fan out on its shell. The {name} has them too, on its bottom shell. |
+| `look-alike:3:Apalone spinifera` | A flat shell, like the {name}'s. | It has a flat shell, like the {name}. |
+| `look-alike:3:Heosemys spinosa` | Lines fan out on the plates under its shell. The {name} has them on top. | Lines fan out on its bottom shell. The {name} has them on top. |
+| `look-alike:3:Malacochersus tornieri` | A flat shell, like the {name}'s. | It has a flat shell, like the {name}. |
