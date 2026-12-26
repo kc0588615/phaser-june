@@ -79,7 +79,7 @@ Out:
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -325,6 +325,19 @@ Sound as designed: `answerOf` for non-region cells keeps C4 to C8 (same `proofOf
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **D2, D8 — Uncited region answers.** Require a cited Red List page for every region proof. Species 8 has a URL without a citation. Missing proof must produce “no record” and block an asked question.
+2. **D2, D16 — Missing country records.** Animals without country tags must return “no record” for every region. Otherwise absent data can become a false negative. Species 45 and 49 demonstrate this case.
+3. **D2 — Duplicate region rules.** Share one region decision function between chapter validation and comparison. Separate derivations violate DRY and allow displayed answers to diverge from validated answers.
+
+SHOULD-CONSIDER:
+1. Bind authored `lands` to its source assessment URL so updated assessments cannot silently inherit stale country lists.
+2. Require every `Proof` to contain at least one cited source.
+3. Derive credits from the same comparison and profile objects rendered on screen.
+4. Verify E2E completeness of qualifying columns, profile traits and notes, including missing results.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -345,5 +358,6 @@ Sound as designed: `answerOf` for non-region cells keeps C4 to C8 (same `proofOf
 - 2026-12-26 06:42 UTC · Baseline: all checks pass, E2E 2105/2105; review heights measured; probe of what the records allow (body never qualifies for "More traits", round 2 has only habits outside habitat and range).
 - 2026-12-26 06:55 UTC · Architecture: F1–F7, D1–D21, five step slices. Recomputed apart from the architect (`$S/scripts/arch-check.ts`): the 12 extra columns match cell for cell; the two `size:small` pages are credited nowhere today; all 117 live animals have a Red List page. No code changed. For the reviews: added height, about +810 px at 390 (reviews up to 2.8 screens).
 - 2026-12-26 07:06 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision (region answer needs a *cited* Red List page; no `country:` tags = no record, never no). Both facts re-checked on `db/content` and the live pool (`$S/scripts/fable-check.ts`): id 8 uncited, ids 45 and 49 without countries; no turtle affected. No code changed.
+- 2026-12-26 07:08 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision: Fable's two, plus one shared region rule for check and grid (Fable listed it under MISSED). No code changed.
 
 ## Summary
