@@ -1,5 +1,6 @@
 // What a chapter (chapters.ts) needs to be true before it opens. `proofOf` is the one answer to "is this true of that
-// animal, and who says so": the check and the Sources lists both read it. Pure.
+// animal, and who says so": the check and the Sources lists both read it. `answerOf` is the same for a question, regions
+// included: the check and the review's comparison (chapterCompare.ts) both read it. Pure.
 import { ANIMAL_RULES, tellsApart } from '@/clueGame/animalBoard';
 import type { Chapter, ChapterAnimal, Claim, Facts, Question, Round } from '@/clueGame/chapters';
 import { clueFace } from '@/clueGame/clueFaces';
@@ -10,22 +11,36 @@ import { regionOfCountry } from '@/clueGame/regions';
 import { SIGNS, heldSigns, isKnownSign, signProblems } from '@/clueGame/signs';
 import { clueTags, neverAsked, prefixOf } from '@/clueGame/traits';
 
-/** `sources`: the cited pages that show it, each once. */
+/** `sources`: the cited pages that show it, each once; never empty, and each has a citation in the pool. */
 export interface Proof { is: 'yes' | 'no'; sources: Source[] }
 
+/** A question, or just a tag no question asked. */
+export type Asked = Pick<Question, 'tag'> & Partial<Question>;
+
+const answer = (is: boolean): Proof['is'] => (is ? 'yes' : 'no');
 const isTrait = (tag: string): boolean => tag.includes(':');
 const NO_RECORD: ReadonlySet<string> = new Set();
 /** Whether holding one sign rules the other out. No record is passed, so only the two signs' own rules count. */
 const signsClash = (held: string, sign: string): boolean => signProblems([{ tags: [held] }, { tags: [sign] }], NO_RECORD).length > 0;
-const oncePerUrl = (sources: readonly Source[]): Source[] => sources.filter((source, i) => sources.findIndex(other => other.url === source.url) === i);
+export const oncePerUrl = (sources: readonly Source[]): Source[] => sources.filter((source, i) => sources.findIndex(other => other.url === source.url) === i);
+
+interface Row { tags: string[]; source: Source | null }
+/** By pool, so one pool's rows are never another's. A pool never changes once loaded. */
+const rowsByPool = new WeakMap<CluePool, Map<string, Row[]>>();
 
 /** An animal's rows, cited or not: each one's traits and signs, with the broader signs those imply. */
-function rowsOf(pool: CluePool, animal: string): Array<{ tags: string[]; source: Source | null }> {
+function rowsOf(pool: CluePool, animal: string): Row[] {
+  const byAnimal = rowsByPool.get(pool) ?? new Map<string, Row[]>();
+  rowsByPool.set(pool, byAnimal);
+  const kept = byAnimal.get(animal);
+  if (kept) return kept;
   const id = animalNamed(pool, animal)?.id;
-  return pool.clues.filter(clue => clue.speciesId === id).map(clue => {
+  const rows = pool.clues.filter(clue => clue.speciesId === id).map(clue => {
     const own = clueTags(clue).filter(tag => isTrait(tag) || isKnownSign(tag));
     return { tags: [...new Set([...own, ...heldSigns(own)])], source: clue.source ?? null };
   });
+  byAnimal.set(animal, rows);
+  return rows;
 }
 
 /**
@@ -46,6 +61,31 @@ export function proofOf(pool: CluePool, animal: string, tag: string): Proof | nu
   if (held.has(tag)) return proof('yes', other => other === tag);
   if (isTrait(tag)) return tagOutcome(tag, held) === 'unknown' ? null : proof('no', other => prefixOf(other) === prefixOf(tag));
   return proof('no', other => !isTrait(other) && !SIGNS[other].retired && signsClash(other, tag));
+}
+
+/** What the animal's record answers, as the board plays it; null: no record. */
+function recordedAnswer(pool: CluePool, book: Book, animal: string, tag: string): Proof['is'] | null {
+  const record = book.traits.get(animalNamed(pool, animal)?.id ?? NaN)?.get(prefixOf(tag)!);
+  return record ? answer(record.has(tag)) : null;
+}
+
+/** What the animal's country list answers to a region question. */
+const listedAnswer = (chapter: Chapter, animal: string, tag: string): Proof['is'] =>
+  answer(chapter.animals[animal].lands.some(code => `region:${regionOfCountry(code)}` === tag));
+
+/**
+ * The animal's answer and the cited pages that show it; null: no record. The record comes first: without one, nothing
+ * else answers. A region also needs the country list to agree, and rests on the animal's Red List page; any other tag on
+ * its cited rows, else on the page the question names for this animal.
+ */
+export function answerOf(chapter: Chapter, pool: CluePool, book: Book, { tag, yes = [], pages = {} }: Asked, animal: string): Proof | null {
+  const recorded = recordedAnswer(pool, book, animal, tag);
+  if (!recorded) return null;
+  const shownBy = (name: string, url: string | null | undefined): Proof | null => (url && pool.citations[url] ? { is: recorded, sources: [{ name, url }] } : null);
+  if (prefixOf(tag) === 'region') return listedAnswer(chapter, animal, tag) === recorded ? shownBy('IUCN Red List', animalNamed(pool, animal)?.redlistUrl) : null;
+  const proof = proofOf(pool, animal, tag);
+  if (proof || !Object.hasOwn(pages, animal) || answer(yes.includes(animal)) !== recorded) return proof;
+  return shownBy(pages[animal], pages[animal]);
 }
 
 /** The listed pages, then the cited pages behind every claim, each page once. */
@@ -76,8 +116,6 @@ export const metIn = ({ animals, twins }: Round): string[] => [...animals, ...(t
 
 // ---- The check ----
 
-type Answer = 'yes' | 'no';
-const answer = (is: boolean): Answer => (is ? 'yes' : 'no');
 const areDistinct = (items: readonly string[], count: number): boolean => items.length === count && new Set(items).size === count;
 
 function claimProblems(pool: CluePool, { of, yes = [], no = [] }: Claim): string[] {
@@ -134,24 +172,24 @@ function animalProblems(chapter: Chapter, pool: CluePool, animal: string): strin
       ...besides(chapter, animal).filter(other => rowsOf(pool, other).some(row => row.tags.includes(own))).map(other => `${other} holds ${own} too`),
     ].map(problem => `own sign of ${animal}: ${problem}`),
     ...(lands.length ? [] : [`${animal} has no countries`]),
+    ...(pool.citations[species.redlistUrl ?? ''] ? [] : [`${animal} has no cited Red List page`]),
     ...lands.filter(code => !regionOfCountry(code)).map(code => `${animal}: the map has no country ${code}`),
     ...photoProblems(animal, photo, species.photo ?? null),
   ];
 }
 
 /** An authored answer against the record the game plays by, and against its proof: the country list for a region, else cited rows or the page named for it. */
-function answerProblems(chapter: Chapter, pool: CluePool, book: Book, { tag, yes, pages = {} }: Question, animal: string): string[] {
-  const id = animalNamed(pool, animal)?.id;
-  if (id === undefined || !Object.hasOwn(chapter.animals, animal)) return []; // reported once, not for every answer
+function answerProblems(chapter: Chapter, pool: CluePool, book: Book, question: Question, animal: string): string[] {
+  if (!animalNamed(pool, animal) || !Object.hasOwn(chapter.animals, animal)) return []; // reported once, not for every answer
+  const { tag, yes } = question;
   const authored = answer(yes.includes(animal));
-  const record = book.traits.get(id)?.get(prefixOf(tag)!);
-  const recorded = record && answer(record.has(tag));
+  const recorded = recordedAnswer(pool, book, animal, tag);
   const problems = recorded === authored ? [] : [recorded ? `the record of ${animal} says ${recorded}, the chapter ${authored}` : `${animal} has no record`];
   if (prefixOf(tag) === 'region') {
-    const listed = answer(chapter.animals[animal].lands.some(code => `region:${regionOfCountry(code)}` === tag));
+    const listed = listedAnswer(chapter, animal, tag);
     return listed === authored ? problems : [...problems, `the countries of ${animal} say ${listed}, the chapter ${authored}`];
   }
-  const proved = proofOf(pool, animal, tag)?.is ?? (Object.hasOwn(pages, animal) ? authored : null);
+  const proved = answerOf(chapter, pool, book, question, animal)?.is;
   if (proved === authored) return problems;
   return [...problems, proved ? `${animal} is proved ${proved}, not ${authored}` : `nothing proves the ${authored} of ${animal}`];
 }

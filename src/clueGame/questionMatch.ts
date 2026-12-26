@@ -149,6 +149,9 @@ export function columnLabel(tag: string): string {
   return label;
 }
 
+/** The label as a statement, for an animal it is true of. */
+export const traitLabel = (tag: string): string => columnLabel(tag).replace(/\?$/, '');
+
 // ---- Looking animals up ----
 
 export interface Book {
