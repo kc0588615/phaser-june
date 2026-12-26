@@ -1,6 +1,6 @@
 ---
 name: playtest
-description: Play Critter Connect (the globe, the game at /explore and a chapter's review at /review) in the real browser build and report what breaks. Use to verify a gameplay or UI change by playing it, to reproduce a board bug, or to launch and drive the app.
+description: Play Critter Connect (the globe, the game at /explore, and a chapter: its rounds at /explore, its reviews and final match at /review) in the real browser build and report what breaks. Use to verify a gameplay or UI change by playing it, to reproduce a board bug, or to launch and drive the app.
 ---
 
 # Playtest
@@ -39,10 +39,13 @@ Content problems (a field note that still names its animal, a trait with no reco
 
 ## 4. A chapter (`/explore/?chapter=turtles`)
 
-- The same game with the chapter's 11 animals only; every round asks "Does it live in fresh water?". The round-end card has one more line: what was found or got away, and "n of 11 found". The trail's last card says **Read the review**, won or lost.
-- `/review/?chapter=turtles` opens by itself too: *Read* (three points, chart, closed Sources, "n of 11 found"), then three questions, then the end. A reload keeps the step and the answers (`sessionStorage['cc:review']`); finished chapters are in `localStorage['critter-connect:chapters-done:v1']` and show as "Done" on *Read*.
-- To judge: is each line clear to a grade 6 reader, is each question fair from what the photos and *Read* show, does a wrong answer teach something.
-- "Turtles and tortoises is being updated" means the content no longer proves a claim: the console lists which; `npm run content -- check` says the same.
+- Three rounds, each primer → board → review, then the final match on `/review/?chapter=turtles`. No step reloads the page or adds a history entry. The buttons on: `[data-next]`, on the round-end card its own button.
+- The board is the game of section 3 with fixed suspects and questions. No hearts, score, trail or streak anywhere, and the journal's personal bests don't change. `clue()` works as usual; `&seed=N` replays a run.
+- The review comes won or lost: the mystery beside its closest look-alike, the others below. Floreana's twin, Pinta, is only ever beside a board, in round 1.
+- `/review/?chapter=turtles` opens by itself too: best badge, the three reviews (closed), the rounds and the match. Match: tap a trait (`[data-trait]`), then its animal (`[data-animal]`), hand in (`[data-hand-in]`), twice. 7, 9 and 11 right earn bronze, silver and gold; a worse attempt never takes a badge away.
+- A reload keeps the step: `sessionStorage` `cc:chapter:run`, `cc:chapter:board`, `cc:chapter:match`. On the device: `localStorage` `critter-connect:badge:v1:turtles:<level>` and `critter-connect:met:v1` (animals met in reviews; the journal marks them as met and counts only finds).
+- To judge: can a grade 6 reader take in a primer in about 10 seconds, does each photo fit its line, does the review help in the match, is the next tap obvious.
+- A notice that the chapter is being updated means the content no longer proves a claim: the console lists which; `npm run content -- check` says the same.
 
 ## 5. Report
 

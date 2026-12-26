@@ -177,19 +177,24 @@ Copy is for grades 6 to 12: short sentences, no gore, no medical words. Science 
 
 ## Writing a chapter
 
-A chapter is a set of related animals with one lesson, a review page and a quiz. It is data in `src/clueGame/chapters.ts`; its new pages get entries in `citations.json`. Nothing goes into Postgres, so no content build.
+A chapter is a set of related animals, played as rounds with fixed boards, a review after each and a final match. It is data in `src/clueGame/chapters.ts` (its types say what each field holds) and words in a copy file beside it (`turtles.copy.json`); its new pages get entries in `citations.json`. Nothing goes into Postgres, so no content build.
 
-- Say in `claims` what the words need, and let the records prove it. Only rows with a rendered citation count.
-- A missing tag never means no. A no needs a record that rules the tag out, or a page about the whole group (`groupNoes`).
-- What no tag says needs a page: list it on the line, and in `sources` with the words relied on (`says`, verbatim).
+- **Boards are authored, not dealt.** A round names five animals and four questions, and each question lists the animals whose answer is `yes`. Check every answer against our records and against the pages the chapter cites. If one of those pages disputes an answer, change the board.
+- **A missing tag never means no.** A yes or no needs a cited row that proves it, or a page named for that animal (`pages`). For a region it needs the animal's `lands`: every country its Red List page lists, copied by hand, because the records leave countries out.
+- **`signature`** is the animal's one difference: `claims` the records prove, `pages` for what no tag says, and `words` of which the line must hold one, so a swapped line is noticed. **`own`** is the sign behind it: nobody else on its boards or its match screen may hold it.
+- **Look-alikes** share a sign (`shared`), with a page for each of the two. Animals too alike for one board go in `apart` and can be shown as `twins`.
+- **`photo.shows`** lists what the photo shows, written by looking at it, for whoever writes its description. Someone can replace a photo under the same Commons page, so look again when you touch a chapter.
+- **`sources`** holds each page once, with the words relied on (`says`, verbatim).
 
-`checkChapter` (`src/clueGame/chapterRules.ts`) proves the claims, the quiz's right and wrong options, the chart, and the quiz photos' page, credit and licence, and deals the sets. It runs in `npm test` on the committed profiles and in `npm run content -- check` on the live rows. A chapter with a problem doesn't open.
+`checkChapter` (`src/clueGame/chapterRules.ts`) holds the data to these rules. It runs in `npm test` on the committed profiles, in `npm run content -- check` on the live rows, and in the browser before either page opens. A chapter with a problem doesn't open.
 
-**What it can't check, so read and look:**
+**The words.** `chapterCopy.ts` gives each line's place, character limit, slots (`{name}`) and, for a factual line, the quotes it rests on. `copyProblems` checks the file in `npm test`. Gemini words the turtle chapter (owner, 2026-12-25): don't reword a line by hand; send it back with its quotes and the reason.
+
+**What no check can tell, so read and look:**
 
 - that a page says what `says` quotes: open the page again;
-- that `claims` and `pages` cover all the words say: go through each line, word by word;
-- what a photo shows: open it at phone size and enlarge what the question is about. Its `alt` says what shows and never names the animal. Someone can also replace a photo under the same Commons page.
+- that a line says no more than its quotes: go through it word by word;
+- that a photo description fits the photo: open it at phone size.
 
 ## Research access
 

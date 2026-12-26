@@ -7,7 +7,7 @@ A learning game about real animals: pick a place on the globe, then find which o
 ### Rounds
 
 **Trail**:
-A run of 5 rounds from one place or chapter, with 3 hearts. It ends after the fifth round or the third lost round.
+A run of 5 rounds from one place, with 3 hearts. It ends after the fifth round or the third lost round.
 _Avoid_: level, campaign, session
 
 **Heart**:
@@ -38,12 +38,35 @@ A part of a continent, such as Eastern Africa or Southern Asia, that range quest
 _Avoid_: subregion, zone
 
 **Chapter**:
-A set of related animals with one lesson, played as a trail: every suspect is one of them, and every round asks the lesson's question. The first is Turtles and tortoises, whose question is "Does it live in fresh water?".
+A set of related animals learned in one sitting: rounds on fixed boards, each with a primer before it and a chapter review after it, then the final match. No hearts, score or streak. The first is Turtles and tortoises: 11 animals in 3 rounds.
 _Avoid_: group, level, unit
 
+**Primer**:
+The screen before a chapter's board: its five animals, each with its photo and signature. It never hints which one is the mystery animal.
+_Avoid_: intro, briefing, tutorial
+
+**Signature**:
+An animal's one difference from the others in its chapter, the same line in the primer, the chapter review and the final match. The code calls it a trait in the match.
+_Avoid_: fact, hint, clue
+
+**Twins**:
+Two animals too alike for one board, such as the Floreana and Pinta tortoises. One plays; the other is met beside it in the primer and the chapter review.
+
 **Chapter review**:
-Where a chapter's trail ends, won or lost: *Read* (its points and a small chart), then the quiz. Answering the last question marks the chapter done, on the device only, whatever the answers. It opens again any time.
+What follows each round of a chapter, won or lost: the mystery animal beside its closest look-alike, then the round's other animals, each with its signature and what it is easy to confuse with. All of them open again any time on the chapter's home (`/review/`).
 _Avoid_: summary, test, exam
+
+**Met**:
+Shown to the player in a chapter review, found or not. The journal lists a met animal beside the finds, marked as met, and no count includes it. On the device only.
+_Avoid_: found, seen, unlocked
+
+**Final match**:
+A chapter's last part: give every animal its signature, one screen at a time. A screen is handed in when full, and mistakes show only at the end. It can be taken again any time, shuffled, without replaying rounds.
+_Avoid_: quiz, test, exam
+
+**Badge**:
+What a final match earns by how many are right in that one attempt: bronze, silver or gold (7, 9 or all 11 turtles). The best one is kept, on the device only.
+_Avoid_: medal, trophy, achievement
 
 ### The board
 
@@ -153,5 +176,5 @@ An animal's range traced from a picture of its map, for animals IUCN publishes n
 _Avoid_: drawn range, estimated range
 
 **Source**:
-Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. A trait's source shows in a chapter review only: *Read*, and each question once answered, list the sources behind what they say.
+Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. A chapter's primer, reviews, home and final match each end in a closed list of the photo credits and the pages their lines rest on.
 _Avoid_: citation, reference

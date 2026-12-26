@@ -1,5 +1,5 @@
 // Checks that the live game draws its board (audit A5): /explore/ answers 200 even when the game's script fails,
-// because explore.tsx loads AnimalGame with ssr: false. deploy/check.sh runs it last, after every deploy.
+// because explore.tsx loads the game with ssr: false. deploy/check.sh runs it last, after every deploy.
 //   node scripts/check-live-board.mjs [url]   default https://play.critterconnect.org/explore/?seed=1
 //   env: CHROME_PATH (scripts/cdp.mjs), BOARD_SHOT=<file.png> (a screenshot of the last attempt)
 // Prints one line in check.sh's format, `OK   <url> board drawn (…)` (exit 0) or `BAD  <url> board drawn: …` (exit 1);
