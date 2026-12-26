@@ -852,6 +852,23 @@ SHOULD-CONSIDER:
 
 What was done with it: 1 is S18, 2 is S19, 3 is rejected (Decisions). The suggestions are in the Summary.
 
+## Code review (Gemini)
+
+2026-12-26, on `7666f0ba`:
+
+VERDICT: APPROVE
+
+MUST-FIX: none
+
+SHOULD-CONSIDER:
+1. `src/styles/globals.css:658-661` — Discrete `pointer-events` in `@keyframes` requires Safari 17.4+; older iOS Safari ignores it (degrades to no 400 ms double-tap guard, never stuck). Worth checking on the owner's phone if iOS < 17.4 matters, or guarding in JS if needed.
+2. `src/clueGame/chapterRules.ts:183` — `roundProblems` checks `round.animals` against `round.lookAlikes` but does not reject stray keys in `round.lookAlikes` (e.g., an off-board twin). Checking `Object.keys(round.lookAlikes)` keeps future chapters from bypassing `lookAlikeProblems`.
+3. `scripts/e2e/requests.mjs:405` — `unique(...)` on non-card Wikimedia requests lets a duplicate 120 px board photo pass if every compared case duplicates it the same way; dropping `unique` tightens the count check.
+4. `src/components/animalBoard/AnimalCard.tsx:16` — `SuspectPhoto` holds `failed` in local state without resetting when `url` changes; `GuidePeek` (`AnimalSheets.tsx:383`) has no `key={species?.id}`, so a failed peek thumbnail stays hidden after swiping to another animal (pre-existing, continent mode only).
+5. Static review of `agent/cc-turtle-badge` at `7666f0ba` against `origin/main` at `f67de2cd`; tests and full final verification (`E2E_PARTS` all, including the 1600 ms normal-speed board-load median check) remain for the post-review release run.
+
+What was done with it: no MUST-FIX, so no new step. The suggestions are in the Summary.
+
 ## Release
 
 ## Decisions
@@ -894,6 +911,7 @@ What was done with it: 1 is S18, 2 is S19, 3 is rejected (Decisions). The sugges
 - 2026-12-26 03:06 UTC, Astra's code review: REJECT, 3 MUST-FIX. Each checked by reading the code, none reproduced yet: 1 (a reload's photo requests name the mystery after an elimination win) and 2 (a double tap skips a primer) are real, now S18 and S19, whose checks must go red first; 3 rejected (Decisions). 2 also reaches the last hand-in. No code changed, so no checks run. Its fetch failed, but this session's worked: `origin/main` is still `f67de2cd`. Next: S18.
 - 2026-12-26 03:36 UTC, S18: the board asks for every suspect's photo (`photos` in `clue-board-setup`), whoever has left; `pins` stays who is still there. New checks in `requests.mjs`, in real moves: two gone, won by elimination, the mystery escaped on board 1, two gone on Africa's board, each reload against the same board with all five. Red first on all four (`$S/e2e-step/s18-red-before-fix.log`): after the win only the mystery's photo was asked for by the board. (Q) 0, 416 pass, 1 known `todo`. (E) `game,requests` 1630/1630 in 20 min, requests block 219 s (was 142: the new boards, about 55 s, are played after the rest); (K) `[]`, (L) and (R) same; looked at the reloaded continent board: the one that left stays gone, photos and cross in place. The continent game's round-end card still asks for the mystery's own photo, as on `origin/main`; left, it isn't this step's. Not run: `chapter` (S19 runs it). Artifact `$S/e2e-step/`. Next: S19.
 - 2026-12-26 03:51 UTC, S19: a chapter screen's button takes no pointer for its first 0.4 s (`.step-action` in `globals.css`, on `ChapterPage`'s footer), so a double tap goes one step; keys work at once, reduced motion keeps it. Red first (`$S/e2e-step/s19-red-before-fix.log`): the round-end card and review 1 each skipped a primer, the last hand-in dropped the result for a new match. (Q) 0, 416 pass, 1 known `todo`. (E) `chapter` 486/486, block 226 s (was 211; the double taps take 17). (B) build 0, `live-run` 57 `OK`; `$S/scripts/s19-double-tap.mjs` on that build: review and hand-in with and without reduced motion, Enter pressed 23 ms after a step shows, and a new player's double tap on primer 1 leaves how to play open. Tried in Chrome only, not on an iPhone. Board load 1894 ms at normal speed (runs 2015, 1894, 1106), over the final 1600 limit, 3682 slowed, under 4800: the final (T) judges it. Not run: `game` and `requests` (no file of theirs changed; the final run does both). Artifact `$S/e2e-step/`. Next: Gemini's code review.
+- 2026-12-26 03:57 UTC, Gemini's code review: APPROVE, no MUST-FIX, no new step. Lead read the code behind its four code suggestions: each is as described, none breaks this chapter (Summary); its Safari version not looked up. No code changed, so no checks run; CI on `7666f0ba`: `check` passed, `e2e` still running. `origin/main` is still `f67de2cd`. Next: the full Verification on the final code.
 
 ## Summary
 
@@ -903,6 +921,13 @@ What was done with it: 1 is S18, 2 is S19, 3 is rejected (Decisions). The sugges
 - If the device refuses to store a Gold but still holds a Bronze, a reload shows 11 of 11 with "Bronze" as the badge.
 - Next.js still prefetches a link's scripts on hover or touch with `prefetch={false}`. It tells the server a link was touched, nothing about a find.
 - Board load was 1975 ms at normal speed in the last run, over the 1600 limit: the final Verification's (T) judges it.
+
+### Left as advice, from Gemini's code review
+
+- The double-tap guard is CSS (`pointer-events` in an animation). Gemini says Safari before 17.4 ignores it: there a double tap can still skip a step, but no button gets stuck. Not tried on an iPhone.
+- The chapter check doesn't report a look-alike entry for an animal that isn't on the board. Worth adding before the next chapter is written.
+- One E2E check counts a board photo asked for twice as once, so it would miss a double request that happens in every compared case.
+- Older, also on `origin/main`: in the field guide, a side photo that failed to load stays hidden after a swipe to another animal.
 
 ### Gemini's words, before and after
 
