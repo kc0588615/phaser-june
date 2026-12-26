@@ -149,8 +149,14 @@ export function columnLabel(tag: string): string {
   return label;
 }
 
-/** The label as a statement, for an animal it is true of. */
-export const traitLabel = (tag: string): string => columnLabel(tag).replace(/\?$/, '');
+/** Labels that read better without their column's words under a category's name (by Gemini: don't reword by hand). */
+const TRAIT_LABEL: Record<string, string> = {
+  'system:terrestrial': 'Land', 'system:freshwater': 'Fresh water', 'system:marine': 'Sea', 'habitat:forest': 'Forests', 'habitat:savanna': 'Savanna',
+  'habitat:grassland': 'Grassland', 'habitat:wetlands': 'Wetlands', 'habitat:caves': 'Caves', 'habitat:desert': 'Desert',
+};
+
+/** What the label says of an animal it is true of. Throws like columnLabel. */
+export const traitLabel = (tag: string): string => TRAIT_LABEL[tag] ?? columnLabel(tag).replace(/\?$/, '');
 
 // ---- Looking animals up ----
 
