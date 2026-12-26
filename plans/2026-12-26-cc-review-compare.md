@@ -103,7 +103,7 @@ Out:
 
 From `db/content/`, no database: `node $S/scripts/run.mjs $S/scripts/grid-probe.ts`, log `$S/baseline-grid.log`. Proof = `proofOf`; regions = the chapter's `lands`.
 
-- **Confirmed:** no board asks a habits question (R1 habitat, body, 2 range; R2 habitat, 3 range; R3 habitat, life, 2 range). Fable's 37 of 45 for round 1 is right, but counts records: 4 of the 37 have no cited proof (Floreana size, birth, lifespan; Yangtze size). R2 34, R3 38 of 45. Signs: 14 to 25 per animal, not 14 to 19.
+- **Confirmed:** no board asks a habits question (R1 habitat, body, 2 range; R2 habitat, 3 range; R3 habitat, life, 2 range). Fable's 37 of 45 for round 1 is right, but counts records: 4 of the 37 have no cited proof (Floreana size, birth, lifespan; Yangtze size). R2 34, R3 38 of 45. Signs: 14 to 19 per animal in round 1, as Fable says; up to 25 in the chapter.
 - **Extra traits proved for at least 4 of 5, with a yes and a no** (order as in the log's `ROUND` lines; `.` no record):
 
   | Round | Habits | Life cycle | Body | Habitat, range |
@@ -118,7 +118,7 @@ For the architect:
 2. **Mirror columns:** diet in rounds 1 and 2 gives two columns that are exact opposites, and so does `activity` in round 3. Two values of one trait say one thing twice: consider one column per trait.
 3. **Region cells can contradict the record:** `lands` gives Yangtze East Asia and Spurred the Middle East; their records don't. A derived region column needs both to agree, as `answerProblems` demands of asked ones (R1 `region:east-asia`, `region:west-asia` fail this).
 4. **`size:small` in round 1** is proved for Floreana and Yangtze only by the question's own `pages`, so grid cells and credits must read those too. `reviewFacts` credits no question source today.
-5. **Mystery card gaps:** without cited proof are Floreana's size, birth and lifespan and Yangtze's size: "no record" by the brief's rule. Size is missing for five animals.
+5. **Mystery card gaps:** without cited proof are Floreana's size, birth and lifespan and Yangtze's size: "no record" by the brief's rule. Size has no record at all for four: Spiny Softshell, Spiny Hill, Big-headed, Pig-nosed.
 6. **`habitat:marine`** is yes for Radiated ("Coasts & sea?"): true to its record, odd to read for a tortoise.
 7. **Notes:** 19 to 34 per animal, all with a cited page, 20 to 173 characters.
 - Disk 5.1 GB free.
