@@ -2,7 +2,7 @@
 mission: cc-review-compare
 project: critter-connect
 branch: agent/cc-review-compare
-status: active
+status: done
 started: 2026-12-26 06:12 UTC
 ---
 
@@ -587,7 +587,7 @@ Before a step, read the Brief, the F and D items it names, and its own text. Let
   - First the case, seen failing, in `$S/scripts/reader-check.ts` (V9's own rows); then `cardNotes`: the first fact, the first clue, then the rest in order, each text once, two at most.
   - Checks: `reader-check.ts` in full, 0 differences; (Q); (E) with `chapter`, (A) as `step-e2e`.
   - Done as written. The check has six such cases, not one: repeats across the two kinds, within one, and nothing but repeats.
-- [ ] **S13 · The full Verification again, on the final commit** (S10; S11 and S12 changed `src` and `scripts`), then the Summary and `status: done` (mission rule 7).
+- [x] **S13 · The full Verification again, on the final commit** (S10; S11 and S12 changed `src` and `scripts`), then the Summary and `status: done` (mission rule 7).
 
 ## Verification
 
@@ -720,9 +720,61 @@ Reviewed `agent/cc-review-compare` at `c02fb494` against `ec7aa135`. Remote fres
 - 2026-12-26 11:16 UTC · Astra's code review of `c02fb494`: APPROVE_WITH_CHANGES, 2 MUST-FIX, both real: labels measured in Chrome (`$S/spacing-probe.log`, 18 cut with WCAG spacing, 0 with the fix tried as CSS), the reader's note rule read against the app's. Steps S11 and S12 added; no code changed, so no app checks run. `origin/main` hasn't moved. After them the full Verification runs again. Next: S11.
 - 2026-12-26 11:30 UTC · S11: column labels wrap and grow, so none is cut with WCAG 1.4.12 text spacing. The check came first and failed on every grid (`$S/s11-red.log`: 14 of 926, labels only, nothing sideways); then E2E `chapter` 926/926, `$S/step-e2e/`. Production build: 0 labels cut at 390 and 320, with and without the spacing; heights at normal spacing as in S6 to the pixel. Claude's first fix to Gemini's files, in `$S/gemini/fixes.md`. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 8 / 22 ms, board 1175 / 3707, primer 593 / 1440. Next: S12.
 - 2026-12-26 11:59 UTC · S12: the E2E's reader drops a repeated note before it picks two, as the app does. Six cases with a repeated line put into `reader-check.ts` first, 4 of them failing (`$S/s12-red.log`); then 0 differences over 4,210 cases, 153,760 cells, 31,653 traits, 5,583 notes (`$S/reader/half-*.log`). The app didn't change. E2E `chapter` 926/926, `$S/step-e2e/`. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 6 / 19 ms, board 1953 / 3714, primer 635 / 1448. S13 added: the full Verification on the final commit. Next: S13.
+- 2026-12-26 12:35 UTC · S13: full Verification on `483f833f`, the final app code; `origin/main` hasn't moved. Nothing failed, nothing changed. E2E, all parts, 2557/2557, seed 7, `$S/final-e2e/`. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo`; content check 0 problems on live and on CI's copy; heights as in S6 to the pixel; `live-run` on the production build 133 `OK`. `checkChapter` 6 / 25 ms, board 1998 / 3795, primer 612 / 1457. Summary written, `status: done`. Next: the release.
 
 ## Summary
 
-(Written after the final Verification. Kept for it:)
-- Astra's advice, not done: `scripts/e2e/requests.mjs` closes a column's sheet outside the measured interval, so a request made while it closes would go unseen.
-- Claude's fix to Gemini's `ClueGrid.tsx` (S11, `$S/gemini/fixes.md`): column labels wrap instead of being cut when a reader widens the text spacing.
+Each round review of the turtle chapter now shows how the five animals compare: a clue grid with two views ("Board clues", "More traits"), then the mystery's traits in all five categories with one or two field notes. Tapping a column opens its full question and sources. The study reviews on the chapter home have the grid too. Everything comes from the chapter file and the records, so later chapters get it without new code.
+
+### Results
+
+On `483f833f`, 2026-12-26. Artifact: `/srv/critter-ai/agent-state/missions/cc-review-compare/final-e2e/` (`report.json`, screenshots, `run.log`, `crc-*.log` for the other checks). Repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh` (seed 7).
+
+| Check | Result |
+|---|---|
+| E2E, all parts | 2557/2557 (Baseline 2105) |
+| Typecheck, lint, build | 0, 0, 0 |
+| `npm test` | 433 pass, 0 fail, 1 known `todo` |
+| Content check, live and CI's copy | 11 animals, 3 rounds, 0 problems, on both |
+| Production build, played primer to Gold | 133 `OK` |
+| `checkChapter`, normal / CPU slowed 4 times | 6 / 25 ms; Baseline 30 / 126 |
+| Board load | 1998 / 3795 ms; Baseline 2120 / 3912 |
+| Primer load | 612 / 1457 ms; Baseline 622 / 1518 |
+
+### Height
+
+Every line is within its limit, with no sideways scroll. The button to the next round stays in view.
+
+| | Review 1 | Review 2 | Review 3 | Study reviews, added | Limit, review / study |
+|---|---|---|---|---|---|
+| 390×844 | 1301 → 2094 px, 2.7 screens | 971 → 1710, 2.2 | 1051 → 1848, 2.4 | +425 / 417 / 421 | +850 / +450 |
+| 320×720 | 1412 → 2367 px, 3.7 screens | 1085 → 1892, 2.9 | 1149 → 2074, 3.2 | +501 / 453 / 485 | +1050 / +550 |
+
+### Gemini's part
+
+- `ClueGrid`, `MysteryProfile` and all 13 new lines, in two rounds. The words are as written.
+- It shortened nine habitat labels for the mystery's card: Land, Fresh water, Sea, Forests, Savanna, Grassland, Wetlands, Caves, Desert.
+- Claude made one fix to its files, for accessibility (`$S/gemini/fixes.md`): column labels wrap instead of being cut when a reader widens the text spacing.
+
+### True to our records, but may surprise
+
+- Pig-nosed Turtle: "Southeast Asia?" is no, because the game counts Indonesian New Guinea as Oceania. "In the sea?" is yes.
+- Radiated Tortoise: "East Africa?" is yes (Madagascar), and its habitats include "Coasts & sea".
+- Field notes are picked by rule. Both of Pancake's and Spiny Hill's first are about trade and decline, not trivia. Yangtze's tells of the turtle in Hanoi's lake, whose text doesn't name the species.
+- No round's "More traits" has a body question: too few body traits are both recorded and different. Body shows on the mystery's card.
+- Floreana's birth and lifespan have no cited page, so its life cycle says "Not on record".
+
+### Changes outside the comparison
+
+- Source numbers in the credits of every chapter screen use the page's own font, so opening them requests nothing.
+- Pinta, the twin that isn't on the board, says "Not on this board" on reviews too.
+- The opened chapter home no longer grows behind its scroller (found in S6, caused by the grid's hidden words).
+
+### Code review
+
+Astra: APPROVE_WITH_CHANGES. Both MUST-FIX items were real and are fixed, each with a check that failed first (S11, S12). There was no second review.
+
+### Left as advice
+
+- From Astra: `scripts/e2e/requests.mjs` closes a column's sheet outside the measured interval, so a request made while it closes would go unseen.
+- The board's own sheets say they are modal but don't take, keep or return keyboard focus (F4). Older than this mission; the new column sheet does all three.
