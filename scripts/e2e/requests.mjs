@@ -1,7 +1,6 @@
 // What a player has found never shows in a request (plan 2026-12-25-cc-chapter-turtles, Target 6). One path, the same
 // steps each time, in a fresh browser context with nothing, one turtle and every animal in the journal: the globe with a
-// continent picked, a seeded round, the journal opened, scrolled to its end, closed and opened again, the chapter's
-// review. The review also with the chapter done, and with the quiz left halfway.
+// continent picked, a seeded round, the journal opened, scrolled to its end, closed and opened again.
 // Our server's requests are read from CDP, workers' too. Wikimedia's go to a stub here, which logs what it receives:
 // CDP's own order can't prove the order a server sees, and Wikimedia is spared 3 x 115 photos.
 import http from 'node:http';
@@ -9,10 +8,6 @@ import { openPage } from '../cdp.mjs';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const PORTRAIT_PX = 120;
-const QUIZ_PHOTO_PX = 500;
-const CHAPTER = 'turtles';
-const DONE_KEY = 'critter-connect:chapters-done:v1';
-const REVIEW_KEY = 'cc:review';
 /** Chrome's connections per host: how far a photo may arrive from its place in the order asked. */
 const MAX_OUT_OF_PLACE = 6;
 /** Places in the order whose photos answer 429, besides the single find's: one early, one late. */
@@ -99,7 +94,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
   });
 
   try {
-    const [{ photoAt }, { JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, recordSolve, updateRecords }, { chapterByKey }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/journal.ts', 'clueGame/oldChapters.ts'].map(importSrc));
+    const [{ photoAt }, { JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, recordSolve, updateRecords }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/journal.ts'].map(importSrc));
     const [{ species }, { places }] = await Promise.all(['/api/clue-game/pool/', '/api/places/'].map(async route => (await fetch(`${base}${route}`)).json()));
     const portraitOf = animal => new URL(photoAt(animal.photo.url, PORTRAIT_PX)).href;
     const photos = species.filter(animal => animal.photo).map(portraitOf);
@@ -107,17 +102,13 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
     // From another continent, so the round doesn't ask for its photo itself; the last one, so far from the front of the order.
     const turtle = species.findLast(animal => animal.taxonOrder?.toUpperCase() === 'TESTUDINES' && animal.photo && !place.speciesIds.includes(animal.id));
     if (!turtle) throw new Error(`every turtle with a photo lives in ${place.name}`);
-    const { quiz } = chapterByKey(CHAPTER);
-    const quizPhotoOf = name => new URL(photoAt(species.find(animal => animal.scientificName === name).photo.url, QUIZ_PHOTO_PX)).href;
-    const quizPhotos = [...new Set(quiz.flatMap(question => [question.right, ...question.wrong]))].map(quizPhotoOf);
-    const [lostOption] = quiz[0].wrong; // its photo fails in question 1
     const failingPortraits = [portraitOf(turtle), ...FAILING_PLACES.map(at => photos[at])];
-    const failing = new Set([...failingPortraits, quizPhotoOf(lostOption)]);
+    const failing = new Set(failingPortraits);
     Object.assign(report.requests, { place: place.key, turtle: turtle.commonName, photos: photos.length, failing: [...failing] });
     stub = await startStub(failing);
 
-    /** The path once with these animals in the journal, the chapter done or not, and the review where it was left: what was asked, and what the journal and the review showed. */
-    const visit = async ({ found, done = false, review = null }) => {
+    /** The path once with these animals in the journal: what was asked, and what the journal showed. */
+    const visit = async found => {
       const { browserContextId } = await browser.send('Target.createBrowserContext');
       try {
         const tab = await openPage(browser, browserContextId);
@@ -131,9 +122,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         await page('Fetch.enable', { patterns: [{ urlPattern: 'https://*.wikimedia.org/*' }] });
         const journal = found.reduce((all, animal) => recordSolve(all, animal, 12, '2026-12-01T08:00:00.000Z', true), {});
         const stored = found.length ? { [JOURNAL_STORAGE_KEY]: journal, [RECORDS_STORAGE_KEY]: updateRecords(NO_RECORDS, { score: 900, streak: 3 }) } : {};
-        if (done) stored[DONE_KEY] = [CHAPTER];
-        const inTab = review ? { [REVIEW_KEY]: review } : {};
-        await page('Page.addScriptToEvaluateOnNewDocument', { source: `for (const [storage, items] of [['localStorage', ${JSON.stringify(stored)}], ['sessionStorage', ${JSON.stringify(inTab)}]]) for (const [key, value] of Object.entries(items)) window[storage].setItem(key, JSON.stringify(value));` });
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: `for (const [key, value] of Object.entries(${JSON.stringify(stored)})) localStorage.setItem(key, JSON.stringify(value));` });
 
         const settled = async what => {
           const count = () => ours.length + stub.received.length;
@@ -177,37 +166,25 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         await settled('the journal was scrolled');
         const portraits = await evaluate(selector => [...document.querySelectorAll(`${selector} ul > li > div:first-child > span[aria-hidden="true"]:first-child`)]
           .map(portrait => ({ src: portrait.querySelector('img')?.src ?? null, badge: portrait.textContent })), JOURNAL);
-        if (!done && !review) await screenshot(`13-requests-journal-${found.length}.png`, tab);
+        await screenshot(`13-requests-journal-${found.length}.png`, tab);
         await evaluate(() => document.querySelector('button[aria-label="Close journal"]').click());
         await waitFor(selector => !document.querySelector(selector), 'the journal to close', 5000, JOURNAL);
         await openJournal();
         const fromJournal = stub.received.slice(journalFrom);
 
-        pending.clear();
-        const reviewFrom = stub.received.length;
-        await page('Page.navigate', { url: `${base}/review/?chapter=${CHAPTER}` });
-        const shown = await waitFor(() => {
-          const step = document.querySelector('main [data-step]');
-          return step && !document.querySelector('main [role="status"]') && { step: Number(step.dataset.step), progress: document.querySelector('[data-progress]')?.innerText ?? null };
-        }, 'the review', 60_000);
-        await settled('the review loaded');
-        const lost = await evaluate(name => { const option = document.querySelector(`[data-option="${name}"]`); return option && { image: Boolean(option.querySelector('img')), text: option.innerText.trim() }; }, lostOption);
-        return { ours: ours.map(({ line }) => line).sort(), wikimedia: stub.received.slice(stubFrom).sort(), fromJournal, fromReview: stub.received.slice(reviewFrom), suspects, portraits, shown, lost };
+        return { ours: ours.map(({ line }) => line).sort(), wikimedia: stub.received.slice(stubFrom).sort(), fromJournal, suspects, portraits };
       } finally {
         await browser.send('Target.disposeBrowserContext', { browserContextId });
       }
     };
 
     let none = null;
-    const midQuiz = { v: 1, chapter: CHAPTER, seed: 7, step: 1, picks: [] };
-    const CASES = [{ found: [] }, { found: [turtle] }, { found: species }, { found: species, done: true, name: ' and the chapter done' }, { found: [], review: midQuiz, name: ' and the quiz left halfway' }];
-    for (const { name = '', ...state } of CASES) {
-      const { found } = state;
-      const label = `requests: ${found.length} found${name}`;
-      const seen = await visit(state);
+    for (const found of [[], [turtle], species]) {
+      const label = `requests: ${found.length} found`;
+      const seen = await visit(found);
       none ??= seen;
       const ours = difference(none.ours, seen.ours), wikimedia = difference(none.wikimedia, seen.wikimedia);
-      cases.push({ found: found.length, name, shown: seen.shown, fromReview: seen.fromReview, suspects: seen.suspects, ours: seen.ours, wikimedia: seen.wikimedia.length, differs: { ours, wikimedia }, fromJournal: seen.fromJournal.map(url => photos.indexOf(url)), portraits: seen.portraits });
+      cases.push({ found: found.length, suspects: seen.suspects, ours: seen.ours, wikimedia: seen.wikimedia.length, differs: { ours, wikimedia }, fromJournal: seen.fromJournal.map(url => photos.indexOf(url)), portraits: seen.portraits });
       if (seen.suspects.includes(turtle.id) || seen.suspects.join() !== none.suspects.join()) throw new Error(`the round changed or has the find in it: ${seen.suspects}`);
       const same = diff => diff.more.length === 0 && diff.less.length === 0;
       const brief = ({ more, less }) => JSON.stringify({ more: more.length, less: less.length, first: [...more, ...less].slice(0, 4).map(line => line.slice(0, 120)) });
@@ -217,11 +194,6 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       }
       const problem = orderProblem(photos, seen.fromJournal);
       check(`${label}: the journal asks for all ${photos.length} photos, each once, in pool order`, problem === null, problem ?? '');
-      const inReview = difference(quizPhotos, seen.fromReview);
-      check(`${label}: the review asks for all ${quizPhotos.length} quiz photos, each once`, same(inReview), brief(inReview));
-      const progress = `${found.filter(animal => chapterByKey(CHAPTER).animals.includes(animal.scientificName)).length} of ${chapterByKey(CHAPTER).animals.length} found${state.done ? ' · ✓ Done' : ''}`;
-      check(`${label}: the review shows it`, state.review ? seen.shown.step === state.review.step : seen.shown.step === 0 && seen.shown.progress === progress, JSON.stringify(seen.shown));
-      if (state.review) check(`${label}: a quiz photo that answers 429 leaves its description to read`, seen.lost?.image === false && seen.lost.text === quiz[0].photosOnly[lostOption].alt, JSON.stringify(seen.lost));
       check(`${label}: the journal shows one portrait per find`, seen.portraits.length === found.length, `${seen.portraits.length}`);
       if (found.length) {
         const shown = seen.portraits.flatMap(portrait => portrait.src ?? []);

@@ -1,5 +1,4 @@
-// /review/: the chapter the address names (`?chapter=`): its open final match, else its home. Any other key goes to the old
-// chapter's screen.
+// /review/: the chapter the address names (`?chapter=`): its open final match, else its home.
 import { useState } from 'react';
 import { badgeFor, handIn, isOver, score, type Match } from '@/clueGame/chapterMatch';
 import { chapterByKey, type Chapter } from '@/clueGame/chapters';
@@ -7,14 +6,14 @@ import type { CluePool } from '@/clueGame/pool';
 import { urlParam } from '@/lib/urlParam';
 import { ChapterGate } from './ChapterGate';
 import { ChapterHome } from './ChapterHome';
+import { ChapterNotice } from './ChapterNotice';
 import { FinalMatch } from './FinalMatch';
-import { OldReviewScreen } from './OldReviewScreen';
 import { addBadge } from './savedBadges';
 import { clearMatch, openMatch, readMatch, writeMatch } from './savedChapter';
 
 export function ReviewScreen() {
   const [chapter] = useState(() => chapterByKey(urlParam('chapter')));
-  if (!chapter) return <OldReviewScreen />;
+  if (!chapter) return <ChapterNotice />;
   return <ChapterGate chapter={chapter}>{pool => <MatchOrHome chapter={chapter} pool={pool} />}</ChapterGate>;
 }
 

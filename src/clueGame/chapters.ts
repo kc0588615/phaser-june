@@ -100,7 +100,7 @@ const SOFTSHELLS_ALERT = 'https://www2.gov.bc.ca/assets/gov/environment/plants-a
 const YANGTZE_WIKIPEDIA = 'https://en.wikipedia.org/wiki/Yangtze_giant_softshell_turtle';
 
 const turtles: Chapter = {
-  key: 'turtles-new',
+  key: 'turtles',
   animals: {
     [PANCAKE]: {
       signature: { claims: [{ of: [PANCAKE], yes: ['flat_shell', 'crevice_hider'] }], pages: [PANCAKE_RED_LIST], words: ['bend', 'flex', 'crack', 'crevice'] },

@@ -1,13 +1,13 @@
 // A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
 // go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
 // It reloads at every kind of step. Then its screens in both widths and themes with the credits open, leaving in the middle,
-// the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, and what both pages say
-// when the chapter can't open. The words are read from the chapter's copy file by id, so new words break nothing. Each part
+// the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, what both pages say
+// when the chapter can't open, old links and what older code or a broken write left behind, and the times. The words are read from the chapter's copy file by id, so new words break nothing. Each part
 // has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 
-const CHAPTER = 'turtles-new';
+const CHAPTER = 'turtles';
 const RUN_KEY = 'cc:chapter:run';
 const BOARD_KEY = 'cc:chapter:board';
 const MATCH_KEY = 'cc:chapter:match';
@@ -34,8 +34,9 @@ const ATTEMPTS = [
   [9, [['kept:gold']], 'gold'],
 ];
 
-/** `importSrc` loads a `src/` module; `watch(sessionId)` adds a tab to the run's console checks. */
-export async function checkChapters({ browser, base, seed, setUpPage, watch, importSrc, check, report, screenshot }) {
+/** `importSrc` loads a `src/` module; `bundleSrc(options)` bundles `src/` code to a `data:` address; `loadTimes(tab, label, url, options)`
+ * times page loads; `watch(sessionId)` adds a tab to the run's console checks. */
+export async function checkChapters({ browser, base, seed, setUpPage, watch, importSrc, bundleSrc, loadTimes, check, report, screenshot }) {
   const t0 = Date.now();
   report.chapter = { rounds: [] };
   const lap = part => { (report.chapter.laps ??= {})[part] = Math.round((Date.now() - t0) / 1000); };
@@ -883,8 +884,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     await Promise.all([byKeyboard(), everyBadge(), besideRun()]);
     lap('match');
 
-    // 7. A browser that refuses both storages: from the first primer to the badge in one visit.
-    await inContext(async tab => {
+    /** A browser that refuses both storages: from the first primer to the badge in one visit. */
+    const storageRefused = () => inContext(async tab => {
       await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `for (const name of ['sessionStorage', 'localStorage']) Object.defineProperty(window, name, { get() { throw new DOMException('e2e', 'SecurityError'); } });` });
       await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
       const mysteries = mysteriesOf(chapter, seed);
@@ -902,9 +903,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await playMatch(tab, 11);
       checkResult('chapter: with storage refused', await resultOn(tab), 11, [['earned:gold'], ['result.allRight']], 'gold');
     });
-    lap('no storage');
 
-    // 8. No such chapter, and the pool as a failure or a content change would leave it, on both pages. The last two log
+    // 7. No such chapter, and the pool as a failure or a content change would leave it, on both pages. The last two log
     // errors on purpose, so they aren't watched. Side by side: no board runs, and every wait is for something seen.
     const unknownKey = (path, key) => inContext(async tab => {
       const asked = [];
@@ -948,6 +948,153 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       ...[EXPLORE_PATH, REVIEW_PATH].flatMap(path => [failedPool(path), flippedPool(path)]),
     ]);
     lap('notices');
+
+    /** Addresses from before the chapter, and those that mix. */
+    const oldLinks = () => inContext(async tab => {
+      const { evaluate } = tab;
+      const place = continents[0];
+      const hasHearts = () => evaluate(() => Boolean(document.querySelector('[role=img][aria-label$=hearts]')));
+      await open(tab, `/explore/?place=${encodeURIComponent(place.key)}`);
+      const there = await boardOn(tab);
+      check('chapter: ?place= still plays its continent', there.suspects.every(id => place.speciesIds.includes(id)) && await hasHearts(), JSON.stringify(there));
+      const kept = JSON.stringify(await inTab(tab, EXPLORE_KEY));
+      const seeded = [];
+      for (let i = 0; i < 2; i++) {
+        await open(tab, `/explore/?seed=${seed}`);
+        seeded.push(await boardOn(tab));
+      }
+      check('chapter: ?seed= still names one game, and is never saved', same(seeded[0], seeded[1]) && seeded[0].seed === seed && await hasHearts() && JSON.stringify(await inTab(tab, EXPLORE_KEY)) === kept, JSON.stringify(seeded));
+      await open(tab, `/explore/?place=${encodeURIComponent(place.key)}&chapter=${CHAPTER}&seed=${seed}`);
+      checkPrimer(0, await screenOn(tab, 'primer'));
+      await tap(tab, '[data-next]');
+      const mystery = animalOf(mysteriesOf(chapter, seed)[0]).id;
+      const dealt = await boardOn(tab);
+      await reload(tab);
+      const again = await boardOn(tab);
+      check('chapter: with ?place= too the chapter wins, and its seed keeps the board over a reload', dealt.mysteryId === mystery && dealt.seed === seed && same(again, dealt), JSON.stringify([dealt, again]));
+      await open(tab, `${EXPLORE_PATH}&seed=${seed + 1}`);
+      await screenOn(tab, 'primer');
+      check('chapter: another seed is another run', same(await inTab(tab, RUN_KEY), runAt(0, seed + 1)), JSON.stringify(await inTab(tab, RUN_KEY)));
+    });
+    /** What the five-round chapter left behind, and values no code of ours wrote. */
+    const oldSaves = () => inContext(async tab => {
+      const { evaluate } = tab;
+      const logged = [];
+      handlers.set(tab.sessionId, (method, params) => {
+        if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) logged.push(params.args.map(arg => arg.value ?? arg.description ?? '').join(' '));
+        if (method === 'Runtime.exceptionThrown') logged.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+      });
+      /** What the page logged since the last call; the dev server's own hot-reload messages aren't the app's. */
+      const newLogs = () => logged.splice(0).filter(line => !line.startsWith('[HMR]'));
+      const put = (storage, items) => evaluate((storage, items) => { for (const [key, text] of Object.entries(items)) window[storage].setItem(key, text); }, storage, items);
+
+      // Such a save is a game of no continent with the chapter's name on it, so today's guard alone would play it on.
+      await open(tab, '/explore/');
+      const anywhere = await boardOn(tab);
+      const out = anywhere.suspects.find(id => id !== anywhere.mysteryId);
+      await evaluate(id => window.__keyMark(id, true), out);
+      await tab.waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, EXPLORE_KEY, out);
+      await reload(tab);
+      check('chapter: a continent game\'s own save is still resumed', (await boardOn(tab)).marked.join() === String(out));
+      const fiveRounds = JSON.stringify({ ...await inTab(tab, EXPLORE_KEY), chapter: CHAPTER });
+      const review = JSON.stringify({ v: 1, chapter: CHAPTER, seed: 7, step: 2, picks: [{ option: 'African Spurred Tortoise' }] });
+      newLogs();
+
+      await put('sessionStorage', { [EXPLORE_KEY]: fiveRounds, 'cc:review': review });
+      await put('localStorage', { 'critter-connect:chapters-done:v1': JSON.stringify([CHAPTER]) });
+      await open(tab, EXPLORE_PATH);
+      checkPrimer(0, await screenOn(tab, 'primer'));
+      await open(tab, REVIEW_PATH);
+      const home = await homeOn(tab);
+      check('chapter: saves of the five-round chapter change nothing on either page', home.badge.level === '' && home.next === say('home.resume', { n: 1 }), JSON.stringify(home));
+      await put('sessionStorage', { [EXPLORE_KEY]: fiveRounds });
+      await open(tab, '/explore/');
+      const fresh = await boardOn(tab);
+      check('chapter: its board isn\'t resumed as a continent game', fresh.marked.length === 0 && fresh.seed !== anywhere.seed, JSON.stringify(fresh));
+      const said = newLogs();
+      check('chapter: old saves are dropped without a word', said.length === 0, said.join(' | '));
+
+      const badges = value => Object.fromEntries(chapter.badges.map(({ level }) => [badgeKey(level), value]));
+      const [first] = chapter.match[0];
+      const BROKEN = [
+        ['not JSON', { run: '{broken', match: '{broken', met: '{broken', badge: '{broken' }],
+        ['of another shape', { run: '[]', match: '"turtles"', met: '{"a":1}', badge: '{"level":"gold"}' }],
+        ['out of range', { run: JSON.stringify(runAt(99)), match: JSON.stringify({ v: 1, chapter: CHAPTER, seed: 7, placed: [{ [first]: 'Nessie' }, {}], handedIn: 1 }), met: '[1,null,"Nessie"]', badge: '1' }],
+      ];
+      for (const [what, { run, match, met, badge }] of BROKEN) {
+        const label = `chapter: saved values ${what}`;
+        await put('sessionStorage', { [RUN_KEY]: run, [MATCH_KEY]: match });
+        await put('localStorage', { [MET_KEY]: met, ...badges(badge) });
+        await open(tab, REVIEW_PATH);
+        const seen = await homeOn(tab);
+        check(`${label}: the home has no badge, no result and no run to go back to`, seen.badge.level === '' && seen.next === say('home.play') && await evaluate(() => !document.querySelector('[data-result]')), JSON.stringify(seen));
+        await open(tab, EXPLORE_PATH);
+        checkPrimer(0, await screenOn(tab, 'primer'));
+        check(`${label}: a new run starts`, (await inTab(tab, RUN_KEY)).at === 0);
+        // A board that fits nothing, at the step that opens it.
+        await put('sessionStorage', { [RUN_KEY]: JSON.stringify(runAt(1)), [BOARD_KEY]: what === 'not JSON' ? '{broken' : JSON.stringify({ v: 1, seed, requested: null, session: what === 'out of range' ? { round: {} } : null, board: null }) });
+        await reload(tab);
+        const board = await boardOn(tab);
+        check(`${label}: the board is dealt anew`, board.status === 'playing' && board.marked.length === 0 && board.seed === seed, JSON.stringify(board));
+        const { count } = await journalOn(tab);
+        check(`${label}: the journal opens`, count.startsWith('0 of'), count);
+        // That it dropped a board is said on purpose, as a warning.
+        const errors = newLogs().filter(line => !line.startsWith('[AnimalBoard] Dropped a saved game'));
+        check(`${label}: no console error`, errors.length === 0, errors.join(' | '));
+      }
+    });
+    // 8. Each with boards in a context of its own, side by side: every wait is for something seen.
+    await Promise.all([storageRefused(), oldLinks(), oldSaves()]);
+    lap('no storage, old links and saves');
+
+    // 9. Times, recorded only: page load to a round's board (a run kept there) and to a primer, and `checkChapter` by
+    // itself, which a load hides. Alone, after everything else.
+    await inContext(async tab => {
+      const { page, evaluate } = tab;
+      const url = `${base}${EXPLORE_PATH}`;
+      const keepAt = async (at, shown) => {
+        await putInTab(tab, RUN_KEY, runAt(at));
+        await reload(tab);
+        await shown();
+      };
+      await open(tab, EXPLORE_PATH); // the first load fills the browser's cache
+      await screenOn(tab, 'primer');
+      await keepAt(1, () => boardOn(tab));
+      report.chapter.load = await loadTimes(tab, 'Chapter, board', url, { slot: BOARD_KEY });
+      await keepAt(0, () => screenOn(tab, 'primer'));
+      report.chapter.primerLoad = await loadTimes(tab, 'Chapter, primer', url, { slot: BOARD_KEY, shown: () => Boolean(document.querySelector('main [data-screen="primer"]')) });
+
+      const address = await bundleSrc({ stdin: { resolveDir: process.cwd(), contents: `
+        export { chapterByKey } from '@/clueGame/chapters';
+        export { checkChapter } from '@/clueGame/chapterRules';
+        export { makeBook } from '@/clueGame/questionMatch';
+        export { animalsFromPool } from '@/clueGame/questionMatchContent';` } });
+      const checkOnce = async rate => {
+        await open(tab, '/api/places/'); // our address with nothing running, new each time: the code runs cold, as it does for a player
+        try {
+          await page('Emulation.setCPUThrottlingRate', { rate });
+          return await evaluate(async (address, key, route) => {
+            const [rules, pool] = await Promise.all([import(address), fetch(route).then(response => response.json())]);
+            const book = rules.makeBook(rules.animalsFromPool(pool));
+            const t0 = performance.now();
+            const problems = rules.checkChapter(rules.chapterByKey(key), pool, book);
+            return { ms: Math.round(performance.now() - t0), problems: problems.length };
+          }, address, CHAPTER, POOL_PATH);
+        } finally {
+          await page('Emulation.setCPUThrottlingRate', { rate: 1 });
+        }
+      };
+      report.chapter.checkChapter = {};
+      for (const rate of [1, 4]) {
+        const runs = [];
+        for (let i = 0; i < 3; i++) runs.push(await checkOnce(rate));
+        const median = runs.map(run => run.ms).sort((a, b) => a - b)[1];
+        report.chapter.checkChapter[`x${rate}`] = { runs, median };
+        console.log(`checkChapter: median ${median} ms (runs ${runs.map(run => run.ms).join(', ')}; cpu x${rate})`);
+      }
+      check('chapter: the timed check is the real one, and finds no problem', Object.values(report.chapter.checkChapter).every(({ runs }) => runs.every(run => run.problems === 0)), JSON.stringify(report.chapter.checkChapter));
+    });
+    lap('times');
     check('chapter: the checks ran to the end', true);
   } catch (error) {
     check('chapter: the checks ran to the end', false, error.message);

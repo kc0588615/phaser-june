@@ -18,23 +18,16 @@ export interface SavedGame {
   v: 1;
   seed: number;
   requested: ContinentKey | null;
-  /** The chapter that dealt it. Missing in saves from before chapters, which are all continent games. */
-  chapter?: string | null;
   session: Omit<AnimalSession, 'book'>;
   board: SavedBoard | null;
   /** The evidence grid's rows as last drawn, so a reload on the round-end card shows the order the round ended on. */
   rowOrder?: SavedRowOrder | null;
 }
 
+/** Null for a save that names a `chapter` too: a chapter's trail was once kept in the continent game's slot. */
 export function readSavedGame(key = EXPLORE_KEY): SavedGame | null {
-  const saved = readTabJson(key) as SavedGame | null;
-  return saved?.v === 1 ? saved : null;
-}
-
-/** Whether this tab holds an unfinished run of the chapter, which /explore/ would resume. */
-export function hasOpenRun(chapterKey: string): boolean {
-  const saved = readSavedGame();
-  return saved?.chapter === chapterKey && saved.session?.trail?.over === false;
+  const saved = readTabJson(key) as (SavedGame & { chapter?: string | null }) | null;
+  return saved?.v === 1 && !saved.chapter ? saved : null;
 }
 
 const kindOf = (value: unknown) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);

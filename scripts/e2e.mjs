@@ -11,7 +11,7 @@
 // Sources list; an AmphibiaWeb-sourced animal (found by probing seeds) shows its full CC BY-NC citation.
 //
 //   npm run e2e:fresh  starts its own dev server (scripts/e2e-fresh.mjs)
-//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, old-chapter, requests; all by default), CHROME_PATH
+//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, requests; all by default), CHROME_PATH
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,7 +19,6 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
-import { checkChapters as checkOldChapters } from './e2e/old-chapter.mjs';
 import { PARTS } from './e2e/parts.mjs';
 import { checkRequests } from './e2e/requests.mjs';
 
@@ -112,17 +111,20 @@ const importSrc = async file => {
     return null;
   }
 };
-/** A game's time from page load to board: 3 fresh loads, recorded only; on an unthrottled run, 3 more at 4x CPU (like a CI
- * runner). The mark on the old window stops waitFor matching the previous page: Page.navigate resolves before the old
- * document unloads. */
-const loadTimes = async ({ page, evaluate, waitFor }, label, url) => {
+/** In the page: the round's board can be played. */
+const boardReady = () => window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5;
+/** The time from page load until `shown` holds, a playable board by default: 3 fresh loads, recorded only; on an unthrottled
+ * run, 3 more at 4x CPU (like a CI runner). `slot`: the board the tab keeps, cleared before each load. The mark on the old
+ * window stops waitFor matching the previous page: Page.navigate resolves before the old document unloads. */
+const loadTimes = async ({ page, evaluate, waitFor }, label, url, { slot = 'cc:explore:game', shown = boardReady } = {}) => {
   const loads = async cpuThrottle => {
     const ms = [];
     for (let i = 0; i < 3; i++) {
-      await evaluate(() => { sessionStorage.removeItem('cc:explore:game'); window.__ccOldPage = true; });
+      await evaluate(slot => { sessionStorage.removeItem(slot); window.__ccOldPage = true; }, slot);
       const t0 = Date.now();
       await page('Page.navigate', { url });
-      await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, `${label} board`, 60_000);
+      await waitFor(() => !window.__ccOldPage && document.readyState === 'complete', `${label}: the page`, 60_000);
+      await waitFor(shown, `${label}: the screen`, 60_000);
       ms.push(Date.now() - t0);
     }
     const median = [...ms].sort((a, b) => a - b)[1];
@@ -3637,8 +3639,7 @@ async function main() {
 
     // Blocks in files of their own, each in browser contexts of its own. The game's page is done: left running, it slows them.
     await page('Page.navigate', { url: 'about:blank' });
-    if (PARTS.includes('chapter')) await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
-    if (PARTS.includes('old-chapter')) await checkOldChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
+    if (PARTS.includes('chapter')) await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));
