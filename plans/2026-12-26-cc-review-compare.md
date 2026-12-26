@@ -98,6 +98,10 @@ Out:
   |---|---|---|---|---|
   | 390×844 (772 px view) | 1301 px, 1.69 | 971 px, 1.26 | 1051 px, 1.36 | 961 / 648 / 732 px |
   | 320×720 (648 px view) | 1412 px, 2.18 | 1085 px, 1.67 | 1149 px, 1.77 | 1139 / 812 / 916 px |
+  | **With the grid and card** (S6, 2026-12-26), 390×844 | 2094 px, 2.71 (+793) | 1710 px, 2.22 (+739) | 1848 px, 2.39 (+797) | 1386 / 1065 / 1153 px (+425 / 417 / 421) |
+  | Same, 320×720 | 2367 px, 3.65 (+955) | 1892 px, 2.92 (+807) | 2074 px, 3.20 (+925) | 1640 / 1265 / 1401 px (+501 / 453 / 485) |
+
+  Limits (D20): +850 and +450 at 390, +1050 and +550 at 320. `$S/heights.log`.
 
 ### What the records allow
 
@@ -532,12 +536,15 @@ Before a step, read the Brief, the F and D items it names, and its own text. Let
   - Done as written. `ReviewCards` takes the profile instead of the mystery's name, so the two can't differ. `ClueSheet` has two hooks beyond D14: `data-clue-sheet` holds the tag, `data-lands` the animal of each country list.
   - "By hand" is `$S/scripts/wired.mjs <repo> <base> <shots dir>` on a running `next dev` (20 s): Enter on a column, Tab 10 times each way, Escape; a size and a region on review 1, a region on the home.
 
-- [ ] **S6 · Look, measure, and send faults back to Gemini.** D10, D11, D13, D20, D22. Needs S5.
+- [x] **S6 · Look, measure, and send faults back to Gemini.** D10, D11, D13, D20, D22. Needs S5.
   - On a production build, port 3100: (H), and `$S/scripts/look.mjs` (new) into `$S/shots/`: the three reviews and the twin's, both views, the three study reviews, the sheets of `size:small` and of a region; 390×844 and 320×720; light and dark.
   - Look at every shot. Yes, no and no record told apart at a glance and without colour; the mystery's row plain to see; names whole; labels on two lines; nothing cramped, cut or doubled; each line right where it stands; `GUI.md`'s rules (`.agents/skills/graphical-audit/SKILL.md`).
   - Faults of design or wording, or a height over D20: back to Gemini as in S2, with the shot's path and the reason. At most three rounds with S2's; then the best version that passes every check stays, and what is left goes under Decisions.
   - Record the heights as new rows in Baseline's table, with the date.
   - Checks: (Q); (H) within its limits; (E) `chapter` if a component changed.
+  - Done; nothing goes back to Gemini, so its files and words stay as S2 left them and its third round isn't used. Measured on every shot too: no label or name cut, column heads equally tall, both views equally tall.
+  - One fault, not Gemini's: `ChapterPage`'s scroller wasn't `relative`, so the cells' hidden words were placed on the page, which grew to 3933 px on the home with the reviews open; a focus or `scrollIntoView` could then scroll the whole screen away, with no way back by touch. Fixed there, and `checkFit` now holds that only the scroller scrolls.
+  - `look.mjs <repo> <base> <shots dir> <light|dark>`: 27 s with both themes side by side; `look-*.png` are its contact sheets. `outer.mjs`: whether the page scrolls behind its scroller.
 
 - [ ] **S7 · E2E: what a review shows is what the records say.** D16, D17, D11, D14. Needs S4 and S5.
   - File: `scripts/e2e/chapter.mjs`: `compareOn(tab, scope)` reads the screen by D14's hooks, `checkCompare(tab, label, round, mystery)` holds it to `chapterRecords.mjs`.
@@ -673,5 +680,6 @@ node "$S/live-run.mjs" $P; echo "exit $?"
 - 2026-12-26 09:26 UTC · S3: the credits of chapter pages number their sources in the page's own font, so opening them fetches nothing; Pinta says "Not on this board" on reviews too. Checks seen failing first (`$S/s3-red.log`: 5 of 581, all three new checks), then E2E `chapter,requests` 581/581, `$S/step-e2e/`. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`, 65 s). `checkChapter` 8 / 22 ms, board 1975 / 3716, primer 591 / 1423. Next: S4.
 - 2026-12-26 09:36 UTC · S4: `scripts/e2e/chapterRecords.mjs`, a second reading of the records, written by a subagent that hadn't seen the app's rule. Held to `compareRound` and `profileOf` (`$S/reader/half-*.log`): 4,204 cases, 153,520 cells, 31,575 traits, 5,572 notes, 0 differences, on the live pool, `db/content`, 320 random boards and 286 pools with something taken out. Five faults put into the app's answers (cell, column, trait, note, page) are each reported. No fault found in the app, so no new test. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo`. No E2E: nothing calls the reader yet, no screen changed. Next: S5.
 - 2026-12-26 09:49 UTC · S5: the grid, the mystery's card and a column's sheet are on the reviews, the grid and sheet on the home; their pages are in the credits, from the same objects. In Chrome on `next dev`: focus goes to the sheet's title, stays in the sheet, and is back on the button after Escape, with nothing left inert; `size:small` lists the zoo and Wikipedia pages (F1); no console error. E2E `chapter,requests` 581/581, `$S/step-e2e/`. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo`. `checkChapter` 5 / 17 ms, board 1985 / 3781, primer 602 / 1411. Heights not measured yet (S6). Next: S6.
+- 2026-12-26 10:07 UTC · S6: looked at the three reviews, the twin's, the study reviews and two sheets, both views, 390 and 320 px, light and dark (`$S/shots/look-*.png`): nothing for Gemini. Heights within D20 on every line: at most +797 px at 390 and +955 at 320. One fault found and fixed: hidden words in the grid made the page itself 3933 px tall on the opened home, so a focus could scroll the screen away; `ChapterPage`'s scroller now holds them, seen before and after with `outer.mjs`, and `checkFit` checks it. E2E `chapter` 518/518, `$S/step-e2e/`. Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo`; build 0. `checkChapter` 6 / 22 ms, board 1950 / 3743, primer 628 / 1471. Next: S7.
 
 ## Summary

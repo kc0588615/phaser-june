@@ -259,7 +259,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await run(theme);
     }
   };
-  /** What reaches past the side, and what a finger could miss. Links inside a credit or a citation are part of its text. */
+  /** What reaches past the side, what a finger could miss, and how far the page could scroll behind its own scroller. Links inside a credit or a citation are part of its text. */
   const misfits = ({ evaluate }) => evaluate(min => {
     const shown = [...document.querySelectorAll('main, main *')].filter(el => el.checkVisibility());
     const box = el => el.getBoundingClientRect();
@@ -267,6 +267,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     return {
       sideways: shown.filter(el => box(el).right > innerWidth + 0.5 || box(el).left < -0.5 || (el.matches('main, [data-scroller]') && el.scrollWidth > el.clientWidth)).map(name),
       small: shown.filter(el => el.matches('a, button, summary') && !el.closest('[data-credits] li') && Math.min(box(el).width, box(el).height) < min).map(el => `${name(el)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`),
+      behind: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     };
   }, MIN_TARGET_PX);
   /** The credits line as it stands: closed or open, the photo credits and the pages in it. */
@@ -380,9 +381,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     const checkFit = async (tab, label) => {
       for (const [width, height] of [[390, 844], [320, 568]]) {
         await setSize(tab, width, height);
-        const { sideways, small } = await misfits(tab);
+        const { sideways, small, behind } = await misfits(tab);
         check(`${label}, ${width} px, credits open: nothing past the side`, sideways.length === 0, sideways.slice(0, 5).join('; '));
         check(`${label}, ${width} px: every control is at least ${MIN_TARGET_PX} px`, small.length === 0, small.join('; '));
+        check(`${label}, ${width} px: only its own scroller scrolls, not the page behind it`, behind === 0, `${behind} px`);
       }
       await setSize(tab, 390, 844);
     };
