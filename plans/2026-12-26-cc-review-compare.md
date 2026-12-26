@@ -80,7 +80,7 @@ Out:
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -340,6 +340,23 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **D2 — `question.pages` fallback in `answerOf` bypasses record verification and citation checks** (`plans/2026-12-26-cc-review-compare.md:155-159`, `src/clueGame/chapterRules.ts:43-49,144-156`, `src/clueGame/chapters.ts:26`). `proofOf` returns `null` both when an animal has no record (`tagOutcome === 'unknown'`) and when its record exists but lacks a cited source. Falling back directly from `proofOf === null` to `question.pages[animal]` using `question.yes.includes(animal)` lets `answerOf` turn a missing tag into `"no"`, override a contradicting uncited record, or return a `Proof` whose URL is absent from `pool.citations` — violating the brief ("A missing tag means 'no record', never 'no'. Every fact a player reads needs a source") and V1. Require the `pages` fallback in `answerOf` to verify both that the animal's own rows yield a non-`unknown` `tagOutcome` matching `question.yes.includes(animal)` and that `pool.citations[url]` exists.
+2. **D12 — `ClueSheet` modal focus and Tab containment fail as designed against `Sheet` and `next dev`** (`plans/2026-12-26-cc-review-compare.md:214,246`, `src/components/clueGame/Sheet.tsx:14,22-35`, `src/pages/_document.tsx:12-15`, `scripts/e2e-fresh.mjs:40`, `scripts/e2e.mjs:462-463`). Two coupled issues with "without touching `Sheet`" and "sets `inert` on `<main>` and focuses the title":
+   - `Sheet.tsx:28` renders `<h2 id={titleId}>` with no `tabIndex={-1}` or ref, so programmatic focus on the heading silently fails unless `Sheet` exposes heading focusability (as `StepHeading.tsx:8` does) rather than focusing an inner `<span>`.
+   - `<main>` (`src/components/chapter/ChapterPage.tsx:18`) sits inside `#__next`, while `npm run e2e:fresh` runs `next dev` (`scripts/e2e-fresh.mjs:40`), which mounts `<nextjs-portal>` directly on `document.body` outside `<main>` (`scripts/e2e.mjs:462-463` hides it only during screenshots). Setting `inert` only on `<main>` leaves `<nextjs-portal>` (and any other `document.body` sibling) focusable and provides no Tab wrap-around, so Tab escapes the dialog and breaks D17 ("Tab staying inside") and WCAG 2.2 AA modal containment.
+   - Fix: support title focus on `Sheet`, inert all non-portal `document.body` siblings (removing `inert` before restoring trigger focus on close), and wrap Tab/Shift+Tab inside the sheet via `Sheet`'s existing `onKeyDown` prop (`Sheet.tsx:14,24`).
+3. **D12, D18 — Opening `ClueSheet` on `/review/` violates M29 / zero-request invariance via lazy `font-data` loading** (`plans/2026-12-26-cc-review-compare.md:214,247`, `src/components/clueGame/SourceList.tsx:43`, `src/styles/globals.css:54-65`, `scripts/e2e/requests.mjs:360,408-416,466-524`). Non-board chapter screens (`Primer`, `RoundReview`, `ChapterHome`, `FinalMatch`) render no visible `font-data` (`Open Runde`) text — `SourceEntries` only sits inside closed `<details data-credits>` (`ChapterCredits.tsx:14-22`), so `OpenRunde-Regular.woff2` is never fetched on `/review/` (`requests.mjs:360,504` confirms fonts load only on boards). Opening `ClueSheet` renders visible `<SourceEntries>` (`SourceList.tsx:43`), causing Chromium to send `GET /fonts/open-runde/OpenRunde-Regular.woff2` on `/review/` — leaking the tap as a network request and failing `requests.mjs:524` once D18 opens a column there. Similarly, if Gemini uses `font-data` in `ClueGrid` or `MysteryProfile`, loading `review 1–3` breaks `noBoardPage` (`requests.mjs:408-416`) and falls back on characters outside Open Runde's 21-glyph subset (`globals.css:54-65`). Avoid `font-data` in `ClueSheet`/chapter `SourceEntries` (use `font-ui` + `tabular-nums`) and explicitly forbid `font-data` in Gemini's hand-off contract.
+
+SHOULD-CONSIDER:
+1. **Sort `D6` facts by `id` (profile order), not `pool.facts` order:** `poolFromRows` (`src/clueGame/pool.ts:116`) sorts `facts` alphabetically by `category` (`behavior` before `key_fact`), unlike `animalsFromPool` (`src/clueGame/questionMatchContent.ts:183`), which restores profile order via `id`. Using `id` (or `key_fact` first) keeps headline trivia ahead of alphabetical `behavior` entries; also extend `V6` to assert note order is insensitive to pool row order.
+2. **Relax `D4` prefix deduplication for `COMPLETE_PREFIXES` as a fallback:** Step 4 ("one column per prefix") prevents mirror columns on `EXCLUSIVE_PREFIXES`, but hard-dropping a second `habitat:*` or `region:*` column can leave future chapters with fewer than 4 extra columns even when independent habitats/regions qualify. Prefer unique prefixes first, then allow additional `COMPLETE_PREFIXES` tags to fill up to 4.
+3. **Specify a block wrapper for the `narrow` bleed (`D13`):** Putting `-mx-xs` on a `w-full` `<table>` shifts it without widening it and triggers `misfits` sideways overflow; note in Gemini's layout contract that `narrow:-mx-xs` belongs on a wrapper `<div>` around the table.
+4. **Mark the off-board twin on study reviews (`D1`, `D9`):** `ChapterCard.tsx:59` renders `primer.offBoard` only for `stage === 'primer'`, so `ChapterHome`'s Round 1 study review shows 6 animal cards above a 5-row grid with no cue explaining why Pinta is omitted.
+5. **Filter placeholders and exact duplicates in `D6`:** Guard `profileOf` notes with `isPlaceholderText` (`src/clueGame/pool.ts:130`) and deduplicate text across `pool.facts` and untagged `pool.clues` so future profiles cannot surface placeholder or repeated lines.
+
 ## Revision notes
 
 ## Steps
@@ -359,5 +376,6 @@ SHOULD-CONSIDER:
 - 2026-12-26 06:55 UTC · Architecture: F1–F7, D1–D21, five step slices. Recomputed apart from the architect (`$S/scripts/arch-check.ts`): the 12 extra columns match cell for cell; the two `size:small` pages are credited nowhere today; all 117 live animals have a Red List page. No code changed. For the reviews: added height, about +810 px at 390 (reviews up to 2.8 screens).
 - 2026-12-26 07:06 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision (region answer needs a *cited* Red List page; no `country:` tags = no record, never no). Both facts re-checked on `db/content` and the live pool (`$S/scripts/fable-check.ts`): id 8 uncited, ids 45 and 49 without countries; no turtle affected. No code changed.
 - 2026-12-26 07:08 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision: Fable's two, plus one shared region rule for check and grid (Fable listed it under MISSED). No code changed.
+- 2026-12-26 07:20 UTC · Gemini review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision, read against the code (not run). (1) `pages` fallback: real as a rule of `answerOf` itself; an open chapter can't show it, since `checkChapter` already closes on a record that is missing or differs. (2) Focus: `<nextjs-portal>` is a dev-only sibling of `<main>`, but the E2E runs in dev, so real there; "focus silently fails" is overstated, as `Sheet`'s `title` takes a node that can hold the focus target. (3) Font: `SourceEntries` numbers use `font-data`, and `requests.mjs` holds the home's reviews to no requests, so real. Also true: facts are sorted by category in the pool (its SHOULD 1). No code changed.
 
 ## Summary
