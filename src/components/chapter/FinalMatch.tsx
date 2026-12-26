@@ -78,8 +78,8 @@ export function FinalMatch({ chapter, pool, match, onChange, onHandIn, onStop }:
                   type="button" onClick={() => onAnimal(animal)} aria-labelledby={`${id}-name-${i} ${id}-state-${i}`} aria-describedby={`${id}-photo-${i}`}
                   className="relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-s border-0 bg-neutral-2 p-0 text-neutral-10 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--control-edge)] hover:bg-neutral-3" data-animal={animal}
                 >
-                  {/* The padding keeps the "no photo" line clear of the number; a photo ignores it. */}
-                  <span id={`${id}-photo-${i}`} className="relative block h-18 w-full shrink-0 bg-neutral-3 pt-m"><ChapterPhoto chapter={chapter} pool={pool} animal={animal} /></span>
+                  {/* Higher where the tile is wider, or a head is cut off. The padding keeps the "no photo" line clear of the number; a photo ignores it. */}
+                  <span id={`${id}-photo-${i}`} className="relative block h-18 w-full shrink-0 bg-neutral-3 sm:h-24 pt-m"><ChapterPhoto chapter={chapter} pool={pool} animal={animal} /></span>
                   <span id={`${id}-name-${i}`} className="grid w-full flex-1 place-items-center px-xxs py-xxs text-center text-xs font-medium [overflow-wrap:anywhere]">{nameOf(animal)}</span>
                   <span id={`${id}-state-${i}`} className="sr-only">{trait ? textOf(chapter, 'match.trait', { trait: numberOf(trait) }) : textOf(chapter, 'match.noTrait')}</span>
                   {trait && <span className={`${CHIP} absolute right-xxs top-xxs bg-color-1 text-neutral-1`} aria-hidden="true" data-number>{numberOf(trait)}</span>}

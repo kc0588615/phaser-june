@@ -256,7 +256,8 @@ const turtles: Chapter = {
   },
   rounds: [
     {
-      animals: [PANCAKE, SPURRED, RADIATED, FLOREANA, YANGTZE],
+      // The twins' tall frame comes last: above it a phone shows the other four at once, and its cut edge says there is more.
+      animals: [PANCAKE, SPURRED, RADIATED, YANGTZE, FLOREANA],
       theme: {
         claims: [{ of: [PANCAKE, SPURRED, RADIATED, FLOREANA], yes: ['family:testudinidae'] }, { of: [YANGTZE], no: ['family:testudinidae'] }],
         pages: [PANCAKE_MONOGRAPH, SPURRED_ADW, RADIATED_ADW, FLOREANA_HOMECOMING, YANGTZE_CONSERVANCY],

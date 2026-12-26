@@ -19,11 +19,11 @@ export function ChapterPhoto({ chapter, pool, animal }: OneAnimal) {
     : <span className="grid h-full place-items-center p-xs text-center text-xs text-neutral-8" data-no-photo>{textOf(chapter, 'photo.none')}</span>;
 }
 
-/** Photo and name, and under it what the card says. `label`: a line over the name. `upright`: the photo on top, for two side by side. */
+/** Photo and name, and under it what the card says. The photo keeps its shape in a tall card: cropped, it would lose the head or tail its line is about. `label`: a line over the name. `upright`: the photo on top, for two side by side. */
 export function CardFrame({ chapter, pool, animal, label, upright = false, children }: OneAnimal & { label?: string; upright?: boolean; children: ReactNode }) {
   return (
     <div className={`flex h-full overflow-hidden rounded-s bg-neutral-2 ${upright ? 'flex-col' : ''}`} data-card={animal}>
-      <div className={`relative shrink-0 bg-neutral-3 ${upright ? 'aspect-[4/3] w-full' : 'min-h-[84px] w-28'}`}><ChapterPhoto chapter={chapter} pool={pool} animal={animal} /></div>
+      <div className={`relative aspect-[4/3] shrink-0 bg-neutral-3 ${upright ? 'w-full' : 'm-xxs w-28 self-start overflow-hidden rounded-xs'}`}><ChapterPhoto chapter={chapter} pool={pool} animal={animal} /></div>
       <div className={`flex min-w-0 flex-col gap-xxs px-s py-xs ${upright ? '' : 'justify-center'}`}>
         {label && <p className="m-0 text-xs text-neutral-7" data-label>{label}</p>}
         <p className="m-0 text-m font-heavy [overflow-wrap:anywhere]">{animalNamed(pool, animal)?.commonName ?? animal}</p>
