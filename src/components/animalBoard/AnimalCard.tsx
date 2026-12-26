@@ -7,7 +7,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Camera } from 'lucide-react';
 import type { PoolSpecies } from '@/clueGame/pool';
-import { photoAt, speciesBadge } from '@/clueGame/speciesInfo';
+import { CARD_PHOTO_PX, photoAt, speciesBadge } from '@/clueGame/speciesInfo';
 import { CARD_TILTS } from '@/game/constants';
 import { usePicture } from '@/lib/pictures';
 
@@ -23,14 +23,14 @@ export function SuspectPhoto({ species, size = 120, loaded = false, alt = '' }: 
   return <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover object-[50%_25%]" />;
 }
 
-/** `number`: the animal's number this round (also picks its tilt). */
-export function AnimalCard({ species, number, marked = false, picked = false }: {
-  species: PoolSpecies | undefined; number?: number; marked?: boolean; picked?: boolean;
+/** `number`: the animal's number this round (also picks its tilt). `loaded`: draw a photo the page has asked for (`SuspectPhoto`). */
+export function AnimalCard({ species, number, marked = false, picked = false, loaded = false }: {
+  species: PoolSpecies | undefined; number?: number; marked?: boolean; picked?: boolean; loaded?: boolean;
 }) {
   const tilt = number === undefined ? 0 : CARD_TILTS[number % CARD_TILTS.length];
   return (
     <span className={`animal-card ${marked ? 'is-out' : ''} ${picked ? 'is-picked' : ''}`} style={{ '--tilt': `${tilt}deg` } as CSSProperties} aria-hidden="true">
-      <span className="animal-card-photo"><SuspectPhoto species={species} /></span>
+      <span className="animal-card-photo"><SuspectPhoto species={species} size={loaded ? CARD_PHOTO_PX : undefined} loaded={loaded} /></span>
       <i className="animal-card-pin" />
       {marked && (
         <svg className="animal-card-x" viewBox="0 0 100 100" preserveAspectRatio="none">

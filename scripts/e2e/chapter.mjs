@@ -6,18 +6,10 @@
 // has a browser context of its own.
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
+import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 
-const CHAPTER = 'turtles';
-const RUN_KEY = 'cc:chapter:run';
-const BOARD_KEY = 'cc:chapter:board';
-const MATCH_KEY = 'cc:chapter:match';
 const EXPLORE_KEY = 'cc:explore:game';
-const MET_KEY = 'critter-connect:met:v1';
-const badgeKey = level => `critter-connect:badge:v1:${CHAPTER}:${level}`;
 const POOL_PATH = '/api/clue-game/pool/';
-const EXPLORE_PATH = `/explore/?chapter=${CHAPTER}`;
-const REVIEW_PATH = `/review/?chapter=${CHAPTER}`;
-const CARD = 'section[aria-labelledby="end-title"]';
 /** What only a trail has. "Trail camera" is the game's story, and an animal's field notes may speak of scent trails. */
 const TRAIL_WORDS = /\b(hearts?|trails?|scores?|points?|streaks?)\b/i;
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
