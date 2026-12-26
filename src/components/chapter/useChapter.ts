@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import { checkChapter } from '@/clueGame/chapterRules';
 import type { Chapter } from '@/clueGame/chapters';
 import { POOL_URL, animalNamed, type CluePool } from '@/clueGame/pool';
-import { makeBook } from '@/clueGame/questionMatch';
+import { makeBook, type Book } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
 import { CARD_PHOTO_PX, photoAt } from '@/clueGame/speciesInfo';
 import { getJson } from '@/lib/getJson';
 import { loadPictures } from '@/lib/pictures';
 
-/** `closed`: it no longer matches the content; the console says why. */
-export type ChapterContent = { status: 'loading' | 'failed' | 'closed' } | { status: 'open'; pool: CluePool };
+/** `book`: the records the board plays by. `closed`: it no longer matches the content; the console says why. */
+export type ChapterContent = { status: 'loading' | 'failed' | 'closed' } | { status: 'open'; pool: CluePool; book: Book };
 
 const photosOf = (chapter: Chapter, pool: CluePool): string[] => Object.keys(chapter.animals).flatMap(animal => {
   const photo = animalNamed(pool, animal)?.photo;
@@ -25,14 +25,15 @@ export function useChapter(chapter: Chapter): ChapterContent {
     getJson<CluePool>(POOL_URL)
       .then(pool => {
         if (cancelled) return;
-        const problems = checkChapter(chapter, pool, makeBook(animalsFromPool(pool)));
+        const book = makeBook(animalsFromPool(pool));
+        const problems = checkChapter(chapter, pool, book);
         if (problems.length > 0) {
           console.error(`[Chapter] "${chapter.key}" doesn't match the content:\n${problems.join('\n')}`);
           setContent({ status: 'closed' });
           return;
         }
         loadPictures(photosOf(chapter, pool));
-        setContent({ status: 'open', pool });
+        setContent({ status: 'open', pool, book });
       })
       .catch(error => {
         console.error('[Chapter] Failed to load the animals:', error);

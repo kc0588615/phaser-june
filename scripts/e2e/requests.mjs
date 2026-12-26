@@ -276,6 +276,17 @@ const board = (mysteryId, outcome = null, pins = 5) => ({
 /** A run of the chapter as a tab keeps it, at this step. */
 const savedRun = (seed, at) => ({ [RUN_KEY]: { v: 1, chapter: CHAPTER, seed, at } });
 
+/** What a player can open on a review: the clue grid's other view, one of its columns (a region's, whose sheet has countries as well as pages), and the credits. The functions run in the page. */
+const otherClues = shows('[data-view="more"][aria-pressed="true"]'), aColumn = shows('[data-clue-sheet] [data-source-entry]');
+const showOtherClues = () => { for (const button of document.querySelectorAll('[data-view="more"]')) button.click(); };
+const openAColumn = () => document.querySelector('[data-clue-grid] th[data-tag^="region:"] button').click();
+const closeColumn = async ({ evaluate, waitFor }) => {
+  await evaluate(() => document.querySelector('[role="dialog"] button[aria-label="Close"]').click());
+  await waitFor(() => !document.querySelector('[role="dialog"]'), 'the column\'s sheet to close', 5000);
+};
+const openCredits = () => document.querySelector('[data-credits] summary').click();
+const theCredits = { until: () => document.querySelector('[data-credits] [data-source-entry]')?.checkVisibility(), args: [], what: 'the credits' };
+
 /** `step(name, act, on)` for a tab: does `act`, waits for `on`, and puts what that asked for in `steps`. */
 const stepper = ({ waitFor, settled, mark, askedSince }, steps) => async (name, act, on) => {
   const from = mark();
@@ -460,13 +471,18 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
       await step(`the end of board ${n}`, () => evaluate(id => window.__nameIt(id), won ? mysteryId : suspects.find(id => id !== mysteryId)), ended);
       await step(`the end of board ${n} reloaded`, () => reload(ended), ended);
       await step(`review ${n}`, () => evaluate((card, words) => [...document.querySelectorAll(`${card} button`)].find(button => button.textContent.trim() === words).click(), CARD, textOf(chapter, 'board.next')), review(n));
+      await step(`the other clues on review ${n}`, () => evaluate(showOtherClues), otherClues);
+      await step(`a column on review ${n}`, () => evaluate(openAColumn), aColumn);
+      await closeColumn(tab);
+      await step(`the credits on review ${n}`, () => evaluate(openCredits), theCredits);
       await step(`primer ${n + 1}`, next, primer(n + 1));
     }
     return steps;
   });
 
-  // The final match, two attempts, with the reviews opened in between: once the page is there it asks for nothing.
-  const playMatch = () => inContext({}, async ({ evaluate, waitFor, go, mark, askedSince, settled }) => {
+  // The final match, two attempts, with the reviews, their other clues, a column and the credits opened in between: once the page is there it asks for nothing.
+  const playMatch = () => inContext({}, async tab => {
+    const { evaluate, waitFor, go, mark, askedSince, settled } = tab;
     const click = async selector => {
       await waitFor(selector => { const target = document.querySelector(selector); target?.click(); return Boolean(target); }, selector, 10_000, selector);
     };
@@ -490,6 +506,15 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
     await waitFor(() => document.querySelectorAll('[data-miss]').length === 2, 'the misses', 10_000);
     await evaluate(() => { for (const summary of document.querySelectorAll('[data-study] summary')) summary.click(); });
     await waitFor(() => document.querySelectorAll('[data-study] [data-card]').length > 10, 'the reviews', 10_000);
+    // This tab has shown no board, so its fonts aren't there: a column's sheet or a credits line that needs one would fetch it.
+    for (const [act, on] of [[showOtherClues, otherClues], [openAColumn, aColumn]]) {
+      await evaluate(act);
+      await waitFor(on.until, on.what, 5000, ...on.args);
+    }
+    await settled('a column\'s sheet');
+    await closeColumn(tab);
+    await evaluate(openCredits);
+    await waitFor(theCredits.until, theCredits.what, 5000);
     await settled('the first attempt');
     await attempt(screen => screen.map(animal => [animal, animal]));
     await waitFor(() => Boolean(document.querySelector('[data-badge="gold"]')), 'the gold badge', 10_000);
@@ -513,7 +538,7 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
       const diffs = [difference(theirs.ours, ours), difference(theirs.wikimedia, wikimedia)];
       check(`${label}: the same requests in both runs`, diffs.every(isSame), diffs.map(brief).join(' '));
     }
-    if (/^(the end of board \d|review \d|primer [23]|the field guides on board \d)$/.test(name)) check(`${label}: asks for nothing`, ours.length + wikimedia.length === 0, [...ours, ...wikimedia].slice(0, 4).join(' '));
+    if (/^(the end of board \d|review \d|primer [23]|the field guides on board \d|(the other clues|a column|the credits) on review \d)$/.test(name)) check(`${label}: asks for nothing`, ours.length + wikimedia.length === 0, [...ours, ...wikimedia].slice(0, 4).join(' '));
   }
   for (const n of [1, 2]) {
     const { ours, wikimedia } = one[`board ${n}`];
@@ -521,5 +546,5 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
     const diffs = ['ours', 'wikimedia'].map(server => difference(one[`board ${n} reloaded`][server], one[`the end of board ${n} reloaded`][server]));
     check(`requests: board ${n}: a reload asks for the same while playing and on its card`, diffs.every(isSame), diffs.map(brief).join(' '));
   }
-  check('requests: the final match, its misses, the reviews, a second attempt and gold ask for nothing', inMatch.ours.length + inMatch.wikimedia.length === 0, [...inMatch.ours, ...inMatch.wikimedia].slice(0, 4).join(' '));
+  check('requests: the final match, its misses, the reviews, their other clues, a column, the credits, a second attempt and gold ask for nothing', inMatch.ours.length + inMatch.wikimedia.length === 0, [...inMatch.ours, ...inMatch.wikimedia].slice(0, 4).join(' '));
 }

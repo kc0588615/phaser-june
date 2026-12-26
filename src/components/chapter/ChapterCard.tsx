@@ -44,9 +44,9 @@ export function ChapterCard({ chapter, pool, round, stage, animal, label, uprigh
   );
 }
 
-/** The animals' cards, in the order given. Twins that are both among them share one frame, side by side. */
+/** The animals' cards, in the order given. Twins that are both among them share one frame, side by side, and the one that isn't on the board is marked so. */
 export function ChapterCards({ animals, ...place }: CardPlace & { animals: readonly string[] }) {
-  const { chapter, round, stage } = place;
+  const { chapter, round } = place;
   const { animals: board, twins } = chapter.rounds[round];
   const pair = twins?.every(twin => animals.includes(twin)) ? twins : null;
   return (
@@ -58,7 +58,7 @@ export function ChapterCards({ animals, ...place }: CardPlace & { animals: reado
               <p className="m-0 px-xxs text-s font-medium">{textOf(chapter, 'primer.twins')}</p>
               <ul className="m-0 grid list-none grid-cols-2 gap-xs p-0">
                 {pair.map(twin => (
-                  <li key={twin}><ChapterCard {...place} animal={twin} upright label={stage === 'primer' && !board.includes(twin) ? textOf(chapter, 'primer.offBoard') : undefined} /></li>
+                  <li key={twin}><ChapterCard {...place} animal={twin} upright label={!board.includes(twin) ? textOf(chapter, 'primer.offBoard') : undefined} /></li>
                 ))}
               </ul>
             </div>

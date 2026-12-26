@@ -1,5 +1,6 @@
 // The frame of a chapter's screens: the way back to the globe, the screen, and its one button, which stays in view
-// however long the screen is. The page itself can't scroll (globals.css), so the frame has a scroller.
+// however long the screen is. The page itself can't scroll (globals.css), so the frame has a scroller. `relative` keeps
+// hidden words (sr-only) in it: placed on the page, they made that taller, and moving the focus could then scroll it away.
 import type { ReactNode } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -17,7 +18,7 @@ export function ChapterPage({ chapter, title, aside, action, children }: { chapt
     <>
       <Head><title>{title ? `${title}: ${name}` : name}</title></Head>
       <main className="flex h-dvh flex-col bg-neutral-1 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-neutral-10">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-scroller>
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain" data-scroller>
           <div className={`${COLUMN} gap-m px-m pb-l pt-xs`}>
             <div className="-mx-s -mb-s flex justify-between">
               {/* No prefetch: nothing is asked for until the player taps. */}

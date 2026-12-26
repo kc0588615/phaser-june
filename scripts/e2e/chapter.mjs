@@ -7,6 +7,7 @@
 import { runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
+import { reviewRecords } from './chapterRecords.mjs';
 
 const EXPLORE_KEY = 'cc:explore:game';
 const POOL_PATH = '/api/clue-game/pool/';
@@ -15,6 +16,10 @@ const TRAIL_WORDS = /\b(hearts?|trails?|scores?|points?|streaks?)\b/i;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MIN_TARGET_PX = 44;
+/** A clue grid's open column. */
+const SHEET = '[role="dialog"]:has([data-clue-sheet])';
+/** The phones the comparison's screenshots are taken on, the narrow one tall enough for a whole grid. */
+const SHOT_SIZES = [[390, 844], [320, 720]];
 /** Between a double tap's two taps, and what a step it set off by mistake needs to show. */
 const DOUBLE_TAP_MS = 100;
 const DOUBLE_TAP_SETTLE_MS = 1000;
@@ -259,16 +264,126 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await run(theme);
     }
   };
-  /** What reaches past the side, and what a finger could miss. Links inside a credit or a citation are part of its text. */
-  const misfits = ({ evaluate }) => evaluate(min => {
-    const shown = [...document.querySelectorAll('main, main *')].filter(el => el.checkVisibility());
+  /** What reaches past the side, what a finger could miss, and how far the page could scroll behind its own scroller; an open column's sheet, which stands outside <main>, too. Links inside a credit or a citation are part of its text. */
+  const misfits = ({ evaluate }) => evaluate((min, sheet) => {
+    const shown = [...document.querySelectorAll(`main, main *, ${sheet}, ${sheet} *`)].filter(el => el.checkVisibility());
     const box = el => el.getBoundingClientRect();
     const name = el => `${el.tagName} ${el.textContent.trim().slice(0, 30)}`;
     return {
-      sideways: shown.filter(el => box(el).right > innerWidth + 0.5 || box(el).left < -0.5 || (el.matches('main, [data-scroller]') && el.scrollWidth > el.clientWidth)).map(name),
-      small: shown.filter(el => el.matches('a, button, summary') && !el.closest('[data-credits] li') && Math.min(box(el).width, box(el).height) < min).map(el => `${name(el)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`),
+      sideways: shown.filter(el => box(el).right > innerWidth + 0.5 || box(el).left < -0.5 || (el.matches('main, [data-scroller], :has(> [data-clue-sheet])') && el.scrollWidth > el.clientWidth)).map(name),
+      small: shown.filter(el => el.matches('a, button, summary') && !el.closest('[data-credits] li, [data-clue-sheet] li') && Math.min(box(el).width, box(el).height) < min).map(el => `${name(el)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`),
+      behind: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     };
-  }, MIN_TARGET_PX);
+  }, MIN_TARGET_PX, SHEET);
+  const intoView = ({ evaluate }, selector, block = 'center') => evaluate((selector, block) => document.querySelector(selector).scrollIntoView({ block }), selector, block);
+  /** Switches the clue grid under `scope` to this view, by touch. */
+  const showView = async (tab, scope, view) => {
+    const button = `${scope} [data-view="${view}"]`;
+    await intoView(tab, button);
+    await tap(tab, button);
+    await atOnce(tab, `${button}[aria-pressed="true"]`);
+  };
+  const columnButton = (scope, tag) => `${scope} [data-clue-grid] th[data-tag="${tag}"] button`;
+  const openColumn = async (tab, scope, tag) => {
+    await intoView(tab, columnButton(scope, tag));
+    await tap(tab, columnButton(scope, tag));
+  };
+  /** The sheet of an open column once it stands still, as it reads. */
+  const sheetOn = async ({ evaluate, waitFor }) => {
+    await waitFor(sheet => {
+      const [backdrop, drawer] = document.querySelector(sheet)?.children ?? [];
+      return drawer && getComputedStyle(backdrop).opacity === '1' && Math.abs(drawer.getBoundingClientRect().bottom - innerHeight) < 0.5;
+    }, 'the column\'s sheet', 5000, SHEET);
+    return evaluate(sheet => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const dialog = document.querySelector(sheet);
+      const title = dialog.querySelector('h2');
+      return {
+        tag: dialog.querySelector('[data-clue-sheet]').dataset.clueSheet, title: words(title), category: words(title.nextElementSibling), focused: title.contains(document.activeElement),
+        headings: [...dialog.querySelectorAll('h3')].map(el => el.textContent), lands: [...dialog.querySelectorAll('[data-lands]')].map(el => [el.dataset.lands, words(el.querySelector('dt')), words(el.querySelector('dd'))]),
+        pages: [...dialog.querySelectorAll('[data-source-entry]')].map(el => ({ text: el.textContent, url: el.querySelector('a')?.getAttribute('href') ?? null })),
+        scrolled: document.querySelector('[data-scroller]').scrollTop,
+      };
+    }, SHEET);
+  };
+  /** Once the sheet is gone: whether its column's button has the focus back, what still can't be used, and where the page stands. */
+  const sheetGone = async ({ evaluate, waitFor }, scope, tag) => {
+    await waitFor(() => !document.querySelector('[role="dialog"]'), 'the sheet to close', 5000);
+    return evaluate(button => ({ focused: document.activeElement === document.querySelector(button), inert: document.querySelectorAll('body > [inert]').length, scrolled: document.querySelector('[data-scroller]').scrollTop }), columnButton(scope, tag));
+  };
+  /** Tab, or Shift+Tab, until the sheet's first control has had the focus `visits` times. After each press, what has it: a control of the sheet by its number, the browser's own controls ("body"), or something behind the sheet. */
+  const tabRound = async (tab, visits, back = false) => {
+    const controls = await tab.evaluate(sheet => document.querySelectorAll(`${sheet} :is(a, button)`).length, SHEET);
+    const seen = [];
+    while (seen.filter(at => at === 0).length < visits && seen.length < (visits + 1) * (controls + 3)) {
+      await key(tab, 'Tab', 9, back ? 8 : 0);
+      seen.push(await tab.evaluate(sheet => {
+        const { activeElement: active, body } = document;
+        const at = [...document.querySelectorAll(`${sheet} :is(a, button)`)].indexOf(active);
+        return at >= 0 ? at : active === body ? 'body' : `${active.closest(sheet) ? 'in the sheet' : 'behind'}: ${active.outerHTML.slice(0, 60)}`;
+      }, SHEET));
+    }
+    return { controls, seen };
+  };
+  /** A review's clue grid under `scope`, in the view it shows. A cell's `mark` is the legend's word for the shape drawn in it; `cut`: names and labels that don't fit their place. */
+  const gridOn = ({ evaluate }, scope) => evaluate(scope => {
+    const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    const grid = document.querySelector(`${scope} [data-clue-grid]`);
+    const table = grid.querySelector('table');
+    const all = selector => [...grid.querySelectorAll(selector)];
+    const drawn = el => el.querySelector('[aria-hidden="true"]').innerHTML;
+    const legend = all('[data-legend] li').map(el => ({ word: words(el), shape: drawn(el) }));
+    return {
+      heading: words(grid.querySelector('h2, h3')), tableName: words(document.getElementById(table.getAttribute('aria-labelledby'))),
+      views: all('[role="group"] button[data-view]').map(button => ({ view: button.dataset.view, text: words(button), pressed: button.getAttribute('aria-pressed') })),
+      columns: all('table thead th[scope="col"]').map(th => ({ tag: th.dataset.tag, text: words(th.querySelector('button')) })),
+      rows: all('table tbody tr').map(tr => ({
+        animal: tr.dataset.row, head: [...tr.querySelector('th[scope="row"]').children].map(words),
+        cells: [...tr.querySelectorAll('td')].map(td => ({ state: td.dataset.cell, word: words(td), mark: legend.find(({ shape }) => shape === drawn(td))?.word ?? null })),
+      })),
+      legend: legend.map(({ word }) => word), shapes: new Set(legend.map(({ shape }) => shape)).size,
+      height: grid.getBoundingClientRect().height,
+      cut: all('th[scope="row"], th[scope="col"] button > :last-child').filter(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map(words),
+    };
+  }, scope);
+  /** What is cut or reaches past the side when a reader sets the text spacing WCAG 1.4.12 allows them. */
+  const spacedOn = async (tab, scope) => {
+    await tab.evaluate(() => {
+      const style = document.createElement('style');
+      style.id = 'e2e-spacing';
+      style.textContent = '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }';
+      document.head.append(style);
+    });
+    const { cut } = await gridOn(tab, scope);
+    const { sideways } = await misfits(tab);
+    await tab.evaluate(() => document.getElementById('e2e-spacing').remove());
+    return { cut, sideways };
+  };
+  /** How a review under `scope` compares its animals: the grid in both views, first the one it opens with, each also with wider text spacing (`spaced`), and the mystery's card, null without one. `narrow`: both views again at 320 px. */
+  const compareOn = async (tab, scope) => {
+    const read = async () => ({ ...await gridOn(tab, scope), spaced: await spacedOn(tab, scope) });
+    const board = await read();
+    await showView(tab, scope, 'more');
+    const more = await read();
+    await setSize(tab, 320, 568);
+    const narrow = { more: await read() };
+    await showView(tab, scope, 'board');
+    narrow.board = await read();
+    await setSize(tab, 390, 844);
+    const card = await tab.evaluate(scope => {
+      const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const card = document.querySelector(`${scope} [data-profile]`);
+      return card && {
+        heading: words(card.querySelector('h2')),
+        categories: [...card.querySelectorAll('[data-category]')].map(el => ({
+          category: el.dataset.category, asked: el.dataset.asked !== undefined, head: words(el.querySelector('dt')),
+          traits: [...el.querySelectorAll('[data-trait-tag]')].map(trait => ({ tag: trait.dataset.traitTag, text: words(trait) })), empty: words(el.querySelector('[data-empty]')) || null,
+        })),
+        notesTitle: card.querySelector('h3')?.textContent ?? null, notes: [...card.querySelectorAll('[data-trivia]')].map(words),
+      };
+    }, scope);
+    return { board, more, narrow, card };
+  };
   /** The credits line as it stands: closed or open, the photo credits and the pages in it. */
   const creditsOn = ({ evaluate }) => evaluate(() => {
     const all = [...document.querySelectorAll('[data-credits]')];
@@ -292,9 +407,11 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   const checkNoTrail = async (tab, where) => { const word = await trailWord(tab); check(`chapter: ${where}: no hearts, trail, score or points`, word === null, word ?? ''); };
 
   try {
-    const [{ chapterByKey }, { copyId, textOf }, { mysteriesOf }, { metIn }, { JOURNAL_STORAGE_KEY, RECORDS_STORAGE_KEY }, { POOL_LOAD_ERROR }] = await Promise.all(
-      ['clueGame/chapters.ts', 'clueGame/chapterCopy.ts', 'clueGame/chapterRun.ts', 'clueGame/chapterRules.ts', 'clueGame/journal.ts', 'clueGame/pool.ts'].map(importSrc));
-    const [{ species, citations, clues }, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async path => (await fetch(`${base}${path}`)).json()));
+    const [{ chapterByKey }, { copyId, textOf }, { mysteriesOf }, { metIn }, { JOURNAL_STORAGE_KEY, RECORDS_STORAGE_KEY }, poolModule, questionMatch, regions, traits, profiles, { clueFace }] = await Promise.all(
+      ['chapters', 'chapterCopy', 'chapterRun', 'chapterRules', 'journal', 'pool', 'questionMatch', 'regions', 'traits', 'profiles', 'clueFaces'].map(name => importSrc(`clueGame/${name}.ts`)));
+    const { POOL_LOAD_ERROR } = poolModule;
+    const [pool, { places }] = await Promise.all([POOL_PATH, '/api/places/'].map(async path => (await fetch(`${base}${path}`)).json()));
+    const { species, citations, clues } = pool;
     const continents = places.filter(place => place.kind === 'continent');
     const chapter = chapterByKey(CHAPTER);
     const say = (id, fill) => textOf(chapter, id, fill);
@@ -320,13 +437,17 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const pair = cards.filter(card => card.inTwins || card.onTop).filter(({ animal }) => [twin, otherTwin].includes(animal));
       check(`${label}: ${nameOf(twin)} and ${nameOf(otherTwin)} stand side by side`, pair.length === 2 && pair[0].top === pair[1].top && pair[0].left < pair[1].left, JSON.stringify(pair.map(({ animal, left, top }) => [animal, left, top])));
     };
+    /** The cards with a line over the name, and that line. */
+    const marksOn = cards => cards.filter(card => card.label !== null).map(({ animal, label }) => [animal, label]);
+    /** The mark on a round's twin that isn't on its board. */
+    const offBoardIn = ({ twins = [], animals }) => twins.filter(animal => !animals.includes(animal)).map(animal => [animal, say('primer.offBoard')]);
     const checkPrimer = (round, seen) => {
       const label = `chapter: primer ${round + 1}`;
       checkScreen(label, seen, say('title.primer', { n: round + 1 }), say('round.progress', { n: round + 1, total }));
       // Always the chapter's own order: any other could hint at the mystery.
       check(`${label}: the round's animals, in the chapter's order`, same(seen.cards.map(card => card.animal).filter(animal => animal !== otherTwin), chapter.rounds[round].animals), JSON.stringify(seen.cards.map(card => card.animal)));
-      const off = seen.cards.filter(card => card.label !== null);
-      check(`${label}: only the twin that isn't on the board is marked so, and nothing else is told`, same(off.map(({ animal, label: mark }) => [animal, mark]), round === 0 ? [[otherTwin, say('primer.offBoard')]] : []) && seen.cards.every(card => card.lookAlike === null), JSON.stringify(off));
+      const marks = marksOn(seen.cards);
+      check(`${label}: only the twin that isn't on the board is marked so, and nothing else is told`, same(marks, offBoardIn(chapter.rounds[round])) && seen.cards.every(card => card.lookAlike === null), JSON.stringify(marks));
       if (round === 0) checkTwins(label, seen);
     };
     const checkReview = (round, seen, mystery) => {
@@ -337,6 +458,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check(`${label}: each of the round's animals once`, same(sorted(seen.cards.map(card => card.animal)), sorted(metIn(chapter.rounds[round]))), JSON.stringify(seen.cards.map(card => card.animal)));
       const top = seen.cards.filter(card => card.onTop);
       check(`${label}: the mystery on top, beside the one it is easiest to confuse with`, same(top.map(card => card.animal), [mystery, like]) && top[0].top === top[1].top && top[1].label === say('review.lookAlike'), JSON.stringify(top.map(({ animal, top: at, label: mark }) => [animal, at, mark])));
+      const marks = marksOn(seen.cards);
+      check(`${label}: no other card is marked but the twin that wasn't on the board, unless it stands on top`, same(marks, [[like, say('review.lookAlike')], ...offBoardIn(chapter.rounds[round]).filter(([animal]) => animal !== like)]), JSON.stringify(marks));
       checkLookAlikes(label, round, seen);
       if (round === 0) checkTwins(label, seen);
     };
@@ -346,6 +469,57 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const wrong = cards.filter(({ animal, lookAlike }) => lookAlike !== (lookAlikes[animal] ? say(copyId.lookAlike(round, animal), { name: nameOf(lookAlikes[animal].like) }) : null));
       check(`${label}: each card says what it is easy to confuse with`, wrong.length === 0, JSON.stringify(wrong));
       check(`${label}: ${note ? 'explains the surprising answer' : 'has no note'}`, told === (note ? say(copyId.note(round)) : null), String(told));
+    };
+    /** What the review of this round must show, read from the records as the API sends them. Without `mystery`: on the home. */
+    const recordsOf = (index, mystery = null) => reviewRecords({ chapter, pool, round: chapter.rounds[index], mystery, src: { questionMatch, regions, traits, pool: poolModule, profiles } });
+    /** The extra columns each round showed first. */
+    const firstMore = new Map();
+    /** The clue grid and the mystery's card of an open review, held to the records. Without `mystery`: the review on the home, which has neither mystery nor card. */
+    const checkCompare = async (tab, label, index, mystery = null) => {
+      const { CATEGORY_LABELS, categoryOf, columnLabel, traitLabel } = questionMatch;
+      const records = recordsOf(index, mystery);
+      const { card, narrow, ...views } = await compareOn(tab, mystery ? 'main' : `[data-study="${index + 1}"]`);
+      const viewButtons = shown => ['board', 'more'].map(view => ({ view, text: say(`compare.${view}`), pressed: String(view === shown) }));
+      const legend = ['yes', 'no', 'none'].map(state => say(`compare.${state}`));
+
+      for (const [view, seen] of Object.entries(views)) {
+        const at = `${label}: the ${view} clues`;
+        const columns = records[view];
+        check(`${at}: a table named by its heading, under a switch with this view alone pressed`, seen.heading === say('compare.title') && seen.tableName === seen.heading && same(seen.views, viewButtons(view)), JSON.stringify([seen.heading, seen.tableName, seen.views]));
+        check(`${at}: the columns the records give, each with its picture, category and label`, same(seen.columns, columns.map(({ tag }) => ({ tag, text: `${clueFace(tag)} ${CATEGORY_LABELS[categoryOf(tag)]} ${columnLabel(tag)}` }))), JSON.stringify([seen.columns, columns.map(({ tag }) => tag)]));
+        check(`${at}: a row for each animal of the board, ${mystery ? 'the mystery first and alone marked' : 'in the chapter\'s order, none marked'}`, same(seen.rows.map(({ animal, head }) => [animal, head]), records.animals.map(animal => [animal, [nameOf(animal), ...(animal === mystery ? [say('compare.mystery')] : [])]])), JSON.stringify(seen.rows.map(({ animal, head }) => [animal, head])));
+        // By tag and animal, so a missing column or row is the checks' above to report.
+        const wrong = seen.rows.flatMap(({ animal, cells }) => cells.map((cell, i) => {
+          const { tag } = seen.columns[i] ?? {};
+          const wanted = columns.find(column => column.tag === tag)?.cells[records.animals.indexOf(animal)]?.is ?? 'none';
+          return { animal, tag, ...cell, wanted };
+        })).filter(({ state, word, mark, wanted }) => state !== wanted || word !== say(`compare.${wanted}`) || mark !== word);
+        check(`${at}: every cell says, in shape and in word, what the records say`, seen.rows.every(({ cells }) => cells.length === seen.columns.length) && wrong.length === 0, JSON.stringify(wrong));
+        check(`${at}: the legend tells yes, no and no record apart by shape`, same(seen.legend, legend) && seen.shapes === legend.length, JSON.stringify([seen.legend, seen.shapes]));
+      }
+      const tags = views.more.columns.map(({ tag }) => tag);
+      if (!firstMore.has(index)) firstMore.set(index, tags);
+      check(`${label}: the same extra columns wherever the round shows`, same(tags, firstMore.get(index)), JSON.stringify([tags, firstMore.get(index)]));
+      for (const [width, { board, more }] of [[390, views], [320, narrow]]) {
+        check(`${label}, ${width} px: both views are equally tall, and no name or label is cut`, Math.abs(board.height - more.height) < 0.5 && board.cut.length + more.cut.length === 0, JSON.stringify([board.height, more.height, board.cut, more.cut]));
+        const spaced = [board.spaced, more.spaced];
+        check(`${label}, ${width} px, with WCAG 1.4.12 text spacing: no name or label is cut, nothing past the side`, spaced.every(({ cut, sideways }) => cut.length + sideways.length === 0), JSON.stringify(spaced));
+      }
+
+      if (mystery) {
+        const { categories, notes } = records.profile;
+        const wanted = categories.map(({ category, asked, traits: held }) => ({
+          category, asked, head: `${CATEGORY_LABELS[category]}${asked ? ` ${say('profile.asked')}` : ''}`,
+          traits: held.map(({ tag }) => ({ tag, text: traitLabel(tag) })), empty: held.length === 0 ? say('compare.none') : null,
+        }));
+        check(`${label}: the mystery's card has all five categories, which were asked, and exactly the traits on record`, card?.heading === say('profile.title') && wanted.length === 5 && same(card.categories, wanted), JSON.stringify([card?.heading, card?.categories, wanted]));
+        check(`${label}: the card's notes are the records' own, word for word`, notes.length > 0 && card?.notesTitle === say('profile.notes') && same(card.notes, notes.map(({ text }) => text)), JSON.stringify([card?.notesTitle, card?.notes, notes]));
+      } else {
+        check(`${label}: no card of a mystery`, card === null, JSON.stringify(card));
+      }
+      const listed = (await creditsOn(tab)).pages.map(({ links }) => links[0]);
+      const missing = records.pages.filter(url => !listed.includes(url));
+      check(`${label}: the credits hold every page the grid${mystery ? ' and the card rest' : ' rests'} on`, records.pages.length > 0 && missing.length === 0, JSON.stringify(missing));
     };
     /** Every page a review's look-alikes and note rest on. */
     const reviewPages = ({ lookAlikes, note }) => [
@@ -370,13 +544,24 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const uncited = opened.pages.filter(({ text, links }) => !links.some(url => citations[url] && text.includes(citations[url].text)));
       check(`${label}: every page its lines rest on is there once, with its citation`, missing.length === 0 && uncited.length === 0 && new Set(listed).size === listed.length, JSON.stringify({ missing, uncited }));
     };
+    /** An open column's sheet, held to the records: `animals` are the grid's rows. */
+    const checkSheet = (label, seen, animals, { tag, cells }) => {
+      const { CATEGORY_LABELS, categoryOf, questionText } = questionMatch;
+      const answered = tag.startsWith('region:') ? animals.filter((_, row) => cells[row]) : [];
+      const pages = [...new Set(cells.flatMap(cell => cell?.pages ?? []))];
+      check(`${label}: the question in full, its category, and focus on it`, seen.tag === tag && seen.title === questionText(tag) && seen.category === CATEGORY_LABELS[categoryOf(tag)] && seen.focused, JSON.stringify([seen.tag, seen.title, seen.category, seen.focused]));
+      check(`${label}: ${answered.length > 0 ? 'each animal with an answer, and all its countries' : 'no countries'}`, same(seen.lands, answered.map(animal => [animal, nameOf(animal), chapter.animals[animal].lands.map(regions.countryName).join(', ')]))
+        && same(seen.headings, [...(answered.length > 0 ? [say('compare.countries')] : []), say('compare.sources')]), JSON.stringify([seen.headings, seen.lands]));
+      check(`${label}: every page its answers rest on, once, with its citation`, pages.length > 0 && same(sorted(seen.pages.map(({ url }) => url)), sorted(pages)) && seen.pages.every(({ url, text }) => text.includes(citations[url]?.text)), JSON.stringify([seen.pages, pages]));
+    };
     /** The screen as it stands, at both widths. */
     const checkFit = async (tab, label) => {
       for (const [width, height] of [[390, 844], [320, 568]]) {
         await setSize(tab, width, height);
-        const { sideways, small } = await misfits(tab);
+        const { sideways, small, behind } = await misfits(tab);
         check(`${label}, ${width} px, credits open: nothing past the side`, sideways.length === 0, sideways.slice(0, 5).join('; '));
         check(`${label}, ${width} px: every control is at least ${MIN_TARGET_PX} px`, small.length === 0, small.join('; '));
+        check(`${label}, ${width} px: only its own scroller scrolls, not the page behind it`, behind === 0, `${behind} px`);
       }
       await setSize(tab, 390, 844);
     };
@@ -384,6 +569,41 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const axe = await runAxe(tab, AXE_TAGS);
       check(`${label}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
     };
+
+    /** An open column's sheet: held to the records and the screen, `looks`: and to axe in both themes. Then closed by Escape. */
+    const checkOpenSheet = async (tab, label, scope, animals, column, looks) => {
+      const at = `${label}, the sheet of ${column.tag}`;
+      await openColumn(tab, scope, column.tag);
+      checkSheet(at, await sheetOn(tab), animals, column);
+      await checkFit(tab, at);
+      if (looks) await inBothThemes(tab, theme => checkAxe(tab, `${at}, ${theme}`));
+      await key(tab, 'Escape', 27);
+      await sheetGone(tab, scope, column.tag);
+    };
+    const isRegion = ({ tag }) => tag.startsWith('region:');
+    /** A review's grid in its second view, and every column's sheet. The view it opens with is the screen's own checks'. */
+    const checkCompareFit = async (tab, label, index, mystery) => {
+      const { animals, board, more } = recordsOf(index, mystery);
+      for (const column of board) await checkOpenSheet(tab, label, 'main', animals, column, column === board[0]);
+      await showView(tab, 'main', 'more');
+      await checkFit(tab, `${label}, the more clues`);
+      await inBothThemes(tab, theme => checkAxe(tab, `${label}, the more clues, ${theme}`));
+      for (const column of more) await checkOpenSheet(tab, label, 'main', animals, column, column === more.find(isRegion));
+    };
+    /** The grid of review `n`, both views at both widths, and the mystery's card, in both themes. */
+    const shootCompare = (tab, n) => inBothThemes(tab, async theme => {
+      for (const [width, height] of SHOT_SIZES) {
+        await setSize(tab, width, height);
+        for (const view of ['board', 'more']) {
+          await showView(tab, 'main', view);
+          await intoView(tab, 'main [data-clue-grid]', 'start');
+          await screenshot(`23-chapter-compare-${n}-${view}-${width}-${theme}.png`, tab);
+        }
+      }
+      await setSize(tab, 390, 844);
+      await intoView(tab, 'main [data-profile]', 'start');
+      await screenshot(`23-chapter-profile-${n}-${theme}.png`, tab);
+    });
 
     /** A review's cards in the chapter's order: the off-board twin stands beside its twin. */
     const metInOrder = round => round.animals.flatMap(animal => (animal === round.twins?.[0] ? round.twins : [animal]));
@@ -517,6 +737,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
           checkReview(round, await screenOn(tab, 'review'), mystery);
           check('chapter: a reload at a review keeps the step', (await inTab(tab, RUN_KEY)).at === 2);
         }
+        await checkCompare(tab, `chapter: review ${n}`, round, mystery);
         await tap(tab, '[data-next]');
       }
       lap('run');
@@ -570,8 +791,62 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       checkReview(0, seen, twin);
       check(`chapter: review 1 of the ${nameOf(twin)}: no second row of twins`, seen.cards.every(card => !card.inTwins));
       await screenshot('20-chapter-review-twins.png', tab);
+      await checkCompare(tab, `chapter: review 1 of the ${nameOf(twin)}`, 0, twin);
     });
     lap('twins');
+
+    // A column of the clue grid, by keyboard and then by touch. By itself, so that Tab has only this page to go through.
+    await inContext(async tab => {
+      const mystery = mysteriesOf(chapter, seed)[0];
+      const { animals, board, more } = recordsOf(0, mystery);
+      await open(tab, EXPLORE_PATH);
+      await screenOn(tab, 'primer');
+      await putInTab(tab, RUN_KEY, runAt(2));
+      await reload(tab);
+      await screenOn(tab, 'review');
+
+      const byKeys = 'chapter: a column by keyboard';
+      const small = board.find(({ tag }) => tag === 'size:small');
+      await enterOn(tab, columnButton('main', small.tag));
+      const opened = await sheetOn(tab);
+      checkSheet(byKeys, opened, animals, small);
+      const named = Object.values(chapter.rounds[0].questions.find(({ tag }) => tag === small.tag).pages);
+      check(`${byKeys}: the zoo's page and Wikipedia's, which no other line rests on, are there`, named.length === 2 && named.every(page => opened.pages.some(({ url }) => url === page)), JSON.stringify(named));
+      for (const [way, visits, back] of [['Tab, twice round', 3, false], ['Shift+Tab, once back', 1, true]]) {
+        const { controls, seen } = await tabRound(tab, visits, back);
+        const reached = new Set(seen.filter(at => typeof at === 'number'));
+        check(`${byKeys}: ${way}: every control of the sheet, and nothing behind it`, seen.filter(at => at === 0).length === visits && reached.size === controls && seen.every(at => typeof at === 'number' || at === 'body'), JSON.stringify([controls, seen]));
+      }
+      await inBothThemes(tab, theme => screenshot(`23-chapter-sheet-size-${theme}.png`, tab));
+      await key(tab, 'Escape', 27);
+      const closed = await sheetGone(tab, 'main', small.tag);
+      check(`${byKeys}: Escape closes it, with focus back on the column and the page as it was`, closed.focused && closed.inert === 0 && closed.scrolled === opened.scrolled, JSON.stringify([closed, opened.scrolled]));
+      const other = 'main [data-view="more"]';
+      await enterOn(tab, other);
+      await atOnce(tab, `${other}[aria-pressed="true"]`);
+      const switched = await gridOn(tab, 'main');
+      check('chapter: the switch by keyboard shows the other clues and keeps the focus', same(switched.columns.map(({ tag }) => tag), more.map(({ tag }) => tag)) && await tab.evaluate(other => document.activeElement === document.querySelector(other), other), JSON.stringify(switched.columns));
+
+      const byTouch = 'chapter: a column by touch';
+      const region = more.find(isRegion);
+      const closings = [
+        ['its X', () => tap(tab, `${SHEET} button[aria-label="Close"]`)],
+        ['a tap beside it', async () => touchAt(tab, { x: 195, y: await tab.evaluate(sheet => document.querySelector(sheet).lastElementChild.getBoundingClientRect().top / 2, SHEET) })],
+      ];
+      for (const [how, close] of closings) {
+        await openColumn(tab, 'main', region.tag);
+        const seen = await sheetOn(tab);
+        if (how === closings[0][0]) {
+          checkSheet(byTouch, seen, animals, region);
+          await inBothThemes(tab, theme => screenshot(`23-chapter-sheet-region-${theme}.png`, tab));
+        }
+        await close();
+        const gone = await sheetGone(tab, 'main', region.tag);
+        check(`${byTouch}: ${how} closes it, with focus back on the column and the page as it was`, gone.focused && gone.inert === 0 && gone.scrolled === seen.scrolled, JSON.stringify([gone, seen.scrolled]));
+      }
+      check(`${byTouch}: then a tap on the page works again`, await showView(tab, 'main', 'board').then(() => true, () => false));
+    });
+    lap('column');
 
     // 3. Every primer and review at two widths: nothing past the side, targets a finger can hit, the credits, axe.
     await inContext(async tab => {
@@ -589,6 +864,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
             await checkAxe(tab, `${label}, ${theme}`);
             if (index === 0) await screenshot(`20-chapter-credits-${stage}-${theme}.png`, tab);
           });
+          if (stage === 'review') {
+            await checkCompareFit(tab, label, index, mysteriesOf(chapter, seed)[index]);
+            await shootCompare(tab, index + 1);
+          }
         }
       }
     });
@@ -687,18 +966,27 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       for (const [index, round] of rounds.entries()) {
         const n = index + 1;
         const label = `chapter: review ${n} on the home`;
-        await evaluate(n => document.querySelector(`[data-study="${n}"] summary`).scrollIntoView({ block: 'center' }), n);
-        await tap(tab, `[data-study="${n}"] summary`);
+        const tapSummary = async () => {
+          await evaluate(n => document.querySelector(`[data-study="${n}"] summary`).scrollIntoView({ block: 'center' }), n);
+          await tap(tab, `[data-study="${n}"] summary`);
+        };
+        await tapSummary();
         await waitFor(n => document.querySelectorAll(`[data-study="${n}"] [data-card]`).length > 0, 'the review to open', 5000, n);
         const seen = await screenOn(tab, 'home');
         // The others are closed, so every card on the page is this round's.
         checkCards(label, seen.cards);
-        check(`${label}: each of the round's animals once, in the chapter's order, and no mystery`, same(seen.cards.map(card => card.animal), metInOrder(round)) && seen.cards.every(card => !card.onTop && card.label === null), JSON.stringify(seen.cards.map(({ animal, label: mark }) => [animal, mark])));
+        check(`${label}: each of the round's animals once, in the chapter's order, and no mystery`, same(seen.cards.map(card => card.animal), metInOrder(round)) && seen.cards.every(card => !card.onTop), JSON.stringify(seen.cards.map(({ animal, onTop }) => [animal, onTop])));
+        check(`${label}: only the twin that wasn't on the board is marked so`, same(marksOn(seen.cards), offBoardIn(round)), JSON.stringify(marksOn(seen.cards)));
         checkLookAlikes(label, index, seen);
         if (round.twins) checkTwins(label, seen);
         check(`${label}: ${metAfter(n).length} turtles are met`, same(await metOn(tab), metAfter(n)), JSON.stringify(await metOn(tab)));
         await screenshot(`21-chapter-home-review-${n}.png`, tab);
-        await tap(tab, `[data-study="${n}"] summary`);
+        await checkCompare(tab, label, index);
+        await inBothThemes(tab, async theme => {
+          await intoView(tab, `[data-study="${n}"] [data-clue-grid]`, 'start');
+          await screenshot(`23-chapter-home-compare-${n}-${theme}.png`, tab);
+        });
+        await tapSummary();
         await waitFor(n => document.querySelectorAll(`[data-study="${n}"] [data-card]`).length === 0, 'the review to close', 5000, n);
       }
 
@@ -707,6 +995,11 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await waitFor(count => document.querySelectorAll('[data-study] [data-card]').length === count, 'all three reviews', 5000, rounds.flatMap(metIn).length);
       await checkFit(tab, 'chapter: the home, reviews open');
       await inBothThemes(tab, async theme => checkAxe(tab, `chapter: the home, reviews open, ${theme}`));
+      for (const n of rounds.keys()) await showView(tab, `[data-study="${n + 1}"]`, 'more');
+      await checkFit(tab, 'chapter: the home, reviews open, the more clues');
+      await inBothThemes(tab, async theme => checkAxe(tab, `chapter: the home, reviews open, the more clues, ${theme}`));
+      const { animals: rows, more } = recordsOf(0);
+      await checkOpenSheet(tab, 'chapter: the home, reviews open', '[data-study="1"]', rows, more.find(isRegion), true);
     });
     lap('home');
 

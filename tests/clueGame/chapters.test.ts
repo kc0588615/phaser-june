@@ -25,6 +25,7 @@
 // The rest:
 //  C21 chapterByKey('constructor') or ('') finds a chapter.
 //  C22 a chapter page has no citation in the pool though its entry exists, or an unknown source breaks the pool.
+//  V12 (after V1 to V11 in chapterCompare.test.ts) an animal whose Red List page is missing, or has no citation, isn't reported.
 // Steps and mysteries (chapterRun.ts):
 //  R1  a saved run of another version, chapter or shape is taken; or a step below 0, past the last or not whole; or a seed that is no whole number.
 //  R2  `advance` skips a step, repeats one, or goes past the last review.
@@ -50,36 +51,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHAPTERS, chapterByKey, type Chapter, type ChapterAnimal, type Facts, type Question, type Round } from '@/clueGame/chapters';
+import { CHAPTERS, chapterByKey, type Chapter, type Facts, type Question, type Round } from '@/clueGame/chapters';
 import { copyId, copyLines, copyProblems, textOf } from '@/clueGame/chapterCopy';
 import { badgeFor, bestBadge, fitMatch, handIn, isFull, isOver, matchOrder, misses, newMatch, place, score, type Match } from '@/clueGame/chapterMatch';
 import { checkChapter, lineSources, proofOf } from '@/clueGame/chapterRules';
 import { advance, fitRun, mysteriesOf, newRun, stepOf, type Run } from '@/clueGame/chapterRun';
-import { poolFromRows, type CluePool, type ContentRows, type PoolClue } from '@/clueGame/pool';
+import { poolFromRows, type CluePool, type ContentRows, type PoolClue, type PoolSpecies } from '@/clueGame/pool';
 import { contentRowsFromProfiles } from '@/clueGame/profiles';
-import { makeBook } from '@/clueGame/questionMatch';
-import { animalsFromPool } from '@/clueGame/questionMatchContent';
 import { citationData } from '@/lib/contentCitations';
+import {
+  AARDVARK, BIG_HEADED, BLANDINGS, FLOREANA, HILL, PANCAKE, PIG_NOSED, PINTA, RADIATED, SOFTSHELL, SPURRED, YANGTZE,
+  book, bookOf, idOf, swapTag, turtles, uncite, withAnimal, withQuestion, withRound, withSpecies,
+} from './chapterFixtures';
 import { citedPages, contentPool, profiles, sources } from './contentPool';
 
-const turtles = CHAPTERS[0];
-const PANCAKE = 'Malacochersus tornieri';
-const SPURRED = 'Centrochelys sulcata';
-const RADIATED = 'Astrochelys radiata';
-const FLOREANA = 'Chelonoidis niger';
-const PINTA = 'Chelonoidis abingdonii';
-const BLANDINGS = 'Emydoidea blandingii';
-const SOFTSHELL = 'Apalone spinifera';
-const HILL = 'Heosemys spinosa';
-const BIG_HEADED = 'Platysternon megacephalum';
-const PIG_NOSED = 'Carettochelys insculpta';
-const YANGTZE = 'Rafetus swinhoei';
-const AARDVARK = 'Orycteropus afer';
 const PANCAKE_RED_LIST = 'https://www.iucnredlist.org/species/12696/508210';
 const SPURRED_ADW = 'https://animaldiversity.org/accounts/Geochelone_sulcata/';
 
-const bookOf = (pool: CluePool) => makeBook(animalsFromPool(pool));
-const book = bookOf(contentPool);
 const problemsOf = (chapter: Chapter, pool: CluePool = contentPool) => checkChapter(chapter, pool, pool === contentPool ? book : bookOf(pool));
 /** Every pattern matches a problem. */
 const reported = (problems: readonly string[], ...patterns: RegExp[]) => {
@@ -91,29 +79,16 @@ const onlyReported = (problems: readonly string[], ...patterns: RegExp[]) => {
   assert.deepEqual(problems.filter(problem => !patterns.some(pattern => pattern.test(problem))), []);
 };
 
-const withRound = (index: number, change: Partial<Round>): Chapter =>
-  ({ ...turtles, rounds: turtles.rounds.map((round, i) => (i === index ? { ...round, ...change } : round)) });
-const withQuestion = (round: number, index: number, change: Partial<Question>): Chapter =>
-  withRound(round, { questions: turtles.rounds[round].questions.map((question, i) => (i === index ? { ...question, ...change } : question)) });
-const withAnimal = (name: string, change: Partial<ChapterAnimal>): Chapter =>
-  ({ ...turtles, animals: { ...turtles.animals, [name]: { ...turtles.animals[name], ...change } } });
 const withSignature = (name: string, change: Partial<Facts>): Chapter => withAnimal(name, { signature: { ...turtles.animals[name].signature, ...change } });
 const withLookAlike = (round: number, name: string, change: Partial<{ like: string; shared: string[] }>): Chapter => {
   const { lookAlikes } = turtles.rounds[round];
   return withRound(round, { lookAlikes: { ...lookAlikes, [name]: { ...lookAlikes[name], ...change } } });
 };
 
-const idOf = (name: string) => contentPool.species.find(row => row.scientificName === name)!.id;
-/** The pool with one animal's rows changed. */
-const withClues = (name: string, change: (row: PoolClue) => PoolClue): CluePool =>
-  ({ ...contentPool, clues: contentPool.clues.map(row => (row.speciesId === idOf(name) ? change(row) : row)) });
-const swapTag = (name: string, from: string, to: string[]) => withClues(name, row => ({ ...row, compareTags: row.compareTags.flatMap(tag => (tag === from ? to : [tag])) }));
-const uncite = (name: string, tag: string) => withClues(name, row => (row.compareTags.includes(tag) ? { ...row, source: null } : row));
 /** The pool with one more note on an animal. */
 const withNote = (name: string, tag: string, source: PoolClue['source'] = { name: 'ADW', url: SPURRED_ADW }): CluePool =>
   ({ ...contentPool, clues: [...contentPool.clues, { ...contentPool.clues[0], id: 9e6, speciesId: idOf(name), compareTags: [tag], source }] });
-const withPhoto = (name: string, photo: CluePool['species'][number]['photo']): CluePool =>
-  ({ ...contentPool, species: contentPool.species.map(row => (row.scientificName === name ? { ...row, photo } : row)) });
+const withPhoto = (name: string, photo: PoolSpecies['photo']): CluePool => withSpecies(name, { photo });
 
 test('the committed content proves every chapter', () => {
   assert.ok(CHAPTERS.length > 0);
@@ -351,6 +326,11 @@ test("C22: the pool cites a chapter's pages; one it can't cite is left out", () 
 const SEEDS = Array.from({ length: 2000 }, (_, i) => i + 1);
 /** A value as a reload reads it back. */
 const reloaded = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+test("V12: an animal's Red List page, which its map answers rest on, is there and cited", () => {
+  onlyReported(problemsOf(turtles, withSpecies(HILL, { redlistUrl: null })), /Heosemys spinosa has no cited Red List page/);
+  onlyReported(problemsOf(turtles, withSpecies(HILL, { redlistUrl: 'https://www.iucnredlist.org/species/0/0' })), /Heosemys spinosa has no cited Red List page/);
+});
 
 test('R1: a run that does not fit starts afresh', () => {
   const run: Run = { v: 1, chapter: turtles.key, seed: 7, at: 4 };

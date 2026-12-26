@@ -6,6 +6,7 @@ import { textOf } from '@/clueGame/chapterCopy';
 import { advance, mysteriesOf, stepOf } from '@/clueGame/chapterRun';
 import type { Chapter } from '@/clueGame/chapters';
 import { animalNamed, type CluePool } from '@/clueGame/pool';
+import type { Book } from '@/clueGame/questionMatch';
 import { AnimalGame } from '@/components/animalBoard/AnimalGame';
 import { clearSavedGame } from '@/components/animalBoard/savedGame';
 import type { ChapterBoard } from '@/components/animalBoard/useAnimalSession';
@@ -52,9 +53,9 @@ export function ChapterPlay({ chapter }: { chapter: Chapter }) {
     void router.replace(reviewPath(chapter.key));
   };
   // A key per step: a screen starts at its top with focus on its heading, and a board never takes over another's state.
-  const stepOn = (pool: CluePool) => {
+  const stepOn = (pool: CluePool, book: Book) => {
     if (stage === 'primer') return <Primer key={run.at} chapter={chapter} pool={pool} round={round} onStart={goOn} />;
-    if (stage === 'review') return <RoundReview key={run.at} chapter={chapter} pool={pool} round={round} mystery={mysteriesOf(chapter, run.seed)[round]} onNext={goOn} />;
+    if (stage === 'review') return <RoundReview key={run.at} chapter={chapter} pool={pool} book={book} round={round} mystery={mysteriesOf(chapter, run.seed)[round]} onNext={goOn} />;
     return <AnimalGame key={run.at} chapterBoard={boardOf(chapter, pool, run.seed, round, goOn)} />;
   };
   return <ChapterGate chapter={chapter}>{stepOn}</ChapterGate>;

@@ -1,15 +1,16 @@
 // The last line of a chapter's screens, closed: who took the photos on it, then every page its lines rest on.
 import { textOf } from '@/clueGame/chapterCopy';
-import { lineSources } from '@/clueGame/chapterRules';
+import { lineSources, oncePerUrl } from '@/clueGame/chapterRules';
 import type { Chapter, Facts } from '@/clueGame/chapters';
 import { animalNamed, type CluePool } from '@/clueGame/pool';
+import type { Source } from '@/clueGame/questionMatch';
 import { SourceEntries } from '@/components/clueGame/SourceList';
 import { PhotoCredit } from '@/components/clueGame/SpeciesPortrait';
 
-/** `animals`: those on screen, with photo and signature. `facts`: what its other lines rest on. */
-export function ChapterCredits({ chapter, pool, animals, facts = [] }: { chapter: Chapter; pool: CluePool; animals: readonly string[]; facts?: readonly Facts[] }) {
+/** `animals`: those on screen, with photo and signature. `facts`: what its other lines rest on. `shown`: the pages of what else it draws from the records. */
+export function ChapterCredits({ chapter, pool, animals, facts = [], shown = [] }: { chapter: Chapter; pool: CluePool; animals: readonly string[]; facts?: readonly Facts[]; shown?: readonly Source[] }) {
   const all = [...facts, ...animals.map(animal => chapter.animals[animal].signature)];
-  const sources = lineSources(chapter, pool, all.flatMap(({ claims }) => claims), all.flatMap(({ pages }) => pages));
+  const sources = oncePerUrl([...lineSources(chapter, pool, all.flatMap(({ claims }) => claims), all.flatMap(({ pages }) => pages)), ...shown]);
   return (
     <details data-credits>
       <summary className="cursor-pointer rounded-s py-s text-s font-medium text-neutral-10">{textOf(chapter, 'credits.open')}</summary>
