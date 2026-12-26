@@ -320,13 +320,17 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const pair = cards.filter(card => card.inTwins || card.onTop).filter(({ animal }) => [twin, otherTwin].includes(animal));
       check(`${label}: ${nameOf(twin)} and ${nameOf(otherTwin)} stand side by side`, pair.length === 2 && pair[0].top === pair[1].top && pair[0].left < pair[1].left, JSON.stringify(pair.map(({ animal, left, top }) => [animal, left, top])));
     };
+    /** The cards with a line over the name, and that line. */
+    const marksOn = cards => cards.filter(card => card.label !== null).map(({ animal, label }) => [animal, label]);
+    /** The mark on a round's twin that isn't on its board. */
+    const offBoardIn = ({ twins = [], animals }) => twins.filter(animal => !animals.includes(animal)).map(animal => [animal, say('primer.offBoard')]);
     const checkPrimer = (round, seen) => {
       const label = `chapter: primer ${round + 1}`;
       checkScreen(label, seen, say('title.primer', { n: round + 1 }), say('round.progress', { n: round + 1, total }));
       // Always the chapter's own order: any other could hint at the mystery.
       check(`${label}: the round's animals, in the chapter's order`, same(seen.cards.map(card => card.animal).filter(animal => animal !== otherTwin), chapter.rounds[round].animals), JSON.stringify(seen.cards.map(card => card.animal)));
-      const off = seen.cards.filter(card => card.label !== null);
-      check(`${label}: only the twin that isn't on the board is marked so, and nothing else is told`, same(off.map(({ animal, label: mark }) => [animal, mark]), round === 0 ? [[otherTwin, say('primer.offBoard')]] : []) && seen.cards.every(card => card.lookAlike === null), JSON.stringify(off));
+      const marks = marksOn(seen.cards);
+      check(`${label}: only the twin that isn't on the board is marked so, and nothing else is told`, same(marks, offBoardIn(chapter.rounds[round])) && seen.cards.every(card => card.lookAlike === null), JSON.stringify(marks));
       if (round === 0) checkTwins(label, seen);
     };
     const checkReview = (round, seen, mystery) => {
@@ -337,6 +341,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check(`${label}: each of the round's animals once`, same(sorted(seen.cards.map(card => card.animal)), sorted(metIn(chapter.rounds[round]))), JSON.stringify(seen.cards.map(card => card.animal)));
       const top = seen.cards.filter(card => card.onTop);
       check(`${label}: the mystery on top, beside the one it is easiest to confuse with`, same(top.map(card => card.animal), [mystery, like]) && top[0].top === top[1].top && top[1].label === say('review.lookAlike'), JSON.stringify(top.map(({ animal, top: at, label: mark }) => [animal, at, mark])));
+      const marks = marksOn(seen.cards);
+      check(`${label}: no other card is marked but the twin that wasn't on the board, unless it stands on top`, same(marks, [[like, say('review.lookAlike')], ...offBoardIn(chapter.rounds[round]).filter(([animal]) => animal !== like)]), JSON.stringify(marks));
       checkLookAlikes(label, round, seen);
       if (round === 0) checkTwins(label, seen);
     };
@@ -693,7 +699,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         const seen = await screenOn(tab, 'home');
         // The others are closed, so every card on the page is this round's.
         checkCards(label, seen.cards);
-        check(`${label}: each of the round's animals once, in the chapter's order, and no mystery`, same(seen.cards.map(card => card.animal), metInOrder(round)) && seen.cards.every(card => !card.onTop && card.label === null), JSON.stringify(seen.cards.map(({ animal, label: mark }) => [animal, mark])));
+        check(`${label}: each of the round's animals once, in the chapter's order, and no mystery`, same(seen.cards.map(card => card.animal), metInOrder(round)) && seen.cards.every(card => !card.onTop), JSON.stringify(seen.cards.map(({ animal, onTop }) => [animal, onTop])));
+        check(`${label}: only the twin that wasn't on the board is marked so`, same(marksOn(seen.cards), offBoardIn(round)), JSON.stringify(marksOn(seen.cards)));
         checkLookAlikes(label, index, seen);
         if (round.twins) checkTwins(label, seen);
         check(`${label}: ${metAfter(n).length} turtles are met`, same(await metOn(tab), metAfter(n)), JSON.stringify(await metOn(tab)));

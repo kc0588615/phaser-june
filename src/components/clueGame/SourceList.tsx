@@ -21,16 +21,17 @@ export function SourceList({ sources, citations, entryId, detailsRef }: {
   return (
     <details ref={detailsRef} className="mt-xs" data-sources>
       <summary className="cursor-pointer rounded-s py-s text-s font-medium text-neutral-10">Sources ({sources.length})</summary>
-      <SourceEntries sources={sources} citations={citations} entryId={entryId} />
+      <SourceEntries sources={sources} citations={citations} entryId={entryId} numberClass="font-data" />
     </details>
   );
 }
 
-/** One numbered entry per source, in the order given. */
-export function SourceEntries({ sources, citations, entryId }: {
+/** One numbered entry per source, in the order given. `numberClass`: how the numbers look; the default is the page's own font, since a page without a board would have to fetch `font-data`. */
+export function SourceEntries({ sources, citations, entryId, numberClass = 'tabular-nums' }: {
   sources: readonly Source[];
   citations: Readonly<Record<string, Citation>>;
   entryId?: (n: number) => string;
+  numberClass?: string;
 }) {
   return (
     <ol className="m-0 flex list-none flex-col gap-xxs p-0 text-xxs text-neutral-8">
@@ -40,7 +41,7 @@ export function SourceEntries({ sources, citations, entryId }: {
           // Focus is the highlight (focus:, not focus-visible:, which Chrome skips on a scripted focus after a tap).
           // The number sits inside the entry, so the highlight takes it in.
           <li key={i} id={entryId?.(i + 1)} tabIndex={-1} className="flex scroll-m-xs gap-xs rounded-xs p-xxs outline-none! focus:bg-color-1-transparent focus:shadow-[inset_0_0_0_2px_var(--color-1)]" data-source-entry={i + 1}>
-            <span className="shrink-0 font-data text-neutral-7">{i + 1}.</span>
+            <span className={`shrink-0 text-neutral-7 ${numberClass}`}>{i + 1}.</span>
             {/* Some citations hold a web address in their text: break it rather than widen the page. */}
             <span className="[overflow-wrap:anywhere]">
               {citation ? <CitationText citation={citation} /> : (

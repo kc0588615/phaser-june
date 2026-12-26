@@ -465,7 +465,7 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
     return steps;
   });
 
-  // The final match, two attempts, with the reviews opened in between: once the page is there it asks for nothing.
+  // The final match, two attempts, with the reviews and the credits opened in between: once the page is there it asks for nothing.
   const playMatch = () => inContext({}, async ({ evaluate, waitFor, go, mark, askedSince, settled }) => {
     const click = async selector => {
       await waitFor(selector => { const target = document.querySelector(selector); target?.click(); return Boolean(target); }, selector, 10_000, selector);
@@ -490,6 +490,9 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
     await waitFor(() => document.querySelectorAll('[data-miss]').length === 2, 'the misses', 10_000);
     await evaluate(() => { for (const summary of document.querySelectorAll('[data-study] summary')) summary.click(); });
     await waitFor(() => document.querySelectorAll('[data-study] [data-card]').length > 10, 'the reviews', 10_000);
+    // This tab has shown no board, so its fonts aren't there: a credits line that needs one would fetch it.
+    await click('[data-credits] summary');
+    await waitFor(() => document.querySelector('[data-credits] [data-source-entry]')?.checkVisibility(), 'the credits', 5000);
     await settled('the first attempt');
     await attempt(screen => screen.map(animal => [animal, animal]));
     await waitFor(() => Boolean(document.querySelector('[data-badge="gold"]')), 'the gold badge', 10_000);
@@ -521,5 +524,5 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
     const diffs = ['ours', 'wikimedia'].map(server => difference(one[`board ${n} reloaded`][server], one[`the end of board ${n} reloaded`][server]));
     check(`requests: board ${n}: a reload asks for the same while playing and on its card`, diffs.every(isSame), diffs.map(brief).join(' '));
   }
-  check('requests: the final match, its misses, the reviews, a second attempt and gold ask for nothing', inMatch.ours.length + inMatch.wikimedia.length === 0, [...inMatch.ours, ...inMatch.wikimedia].slice(0, 4).join(' '));
+  check('requests: the final match, its misses, the reviews, the credits, a second attempt and gold ask for nothing', inMatch.ours.length + inMatch.wikimedia.length === 0, [...inMatch.ours, ...inMatch.wikimedia].slice(0, 4).join(' '));
 }
