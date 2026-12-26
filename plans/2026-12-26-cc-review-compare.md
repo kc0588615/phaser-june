@@ -81,7 +81,7 @@ Out:
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -125,19 +125,20 @@ For the architect:
 
 ## Architecture
 
-Checked by running the code on `db/content/` and on the live pool (`GET /api/clue-game/pool/`, read only): the 11 turtles' rows are the same in both except the source link on range rows, so every pick below is the same live.
+Revised once after the three reviews. Checked by running the code on `db/content/` and on the live pool (`GET /api/clue-game/pool/`, read only): the 11 turtles' rows are the same in both except the source link on range rows, so every pick below is the same live. The revised data rules (D1 to D8) were also run as a prototype on a copy of the repo: `sh $S/scripts/revision/run.sh`, log `$S/revision.log`; `chapters.test.ts` passes unchanged on it (42 of 42). Focus and fonts were tried in Chrome on `next dev`: `$S/scripts/modal-probe.mjs`, log `$S/modal-probe.log`.
 
 ### Findings
 
 Ranked. Real problems in today's code that this work meets.
 
 - **F1. Two board answers rest on pages no player ever sees.** `reviewFacts` (`src/clueGame/chapterRules.ts:71`) credits look-alikes and the note; nothing reads `questions[].pages` for display. The zoo page and the Yangtze Wikipedia page (`chapters.ts:268`) prove "not small" for Floreana and Yangtze and are in no credits list. Breaks "every fact needs a source". Fix: D2, D7.
-- **F2. The rule for "what is this animal's answer, and who says so" exists only inside the check, as problem strings** (`answerProblems`, `chapterRules.ts:142-157`): region = country list + record, else cited row, else the question's page. `proofOf` alone returns null for every region and for those two sizes. A grid with its own copy of the rule would drift from the check (DRY, SRP). Fix: one exported function both use (D2).
-- **F3. `rowsOf` (`chapterRules.ts:23-29`) scans all 5,398 clue rows and re-derives signs on every `proofOf` call.** That is nearly all of `checkChapter`: in Node 21 ms, 1.6 ms with an animal's rows kept. Written on today's `rowsOf`, picking one round's extra traits took 31 ms, more than the whole check; about 4x that on a slow phone. Fix: D3.
-- **F4. `Sheet` (`src/components/clueGame/Sheet.tsx:22`) says `aria-modal` but doesn't take focus, keep it, or give it back.** Tab goes on behind the drawer. The grid's keyboard requirement can't be met with it as is. Fix: in the new caller only (D12). The board's sheets have the same gap; that's out of scope, for the Summary.
+- **F2. The rule for "what is this animal's answer, and who says so" exists only inside the check, as problem strings** (`answerProblems`, `chapterRules.ts:142-157`): region = country list + record, else cited row, else the question's page, taken on trust. `proofOf` alone returns null for every region and for those two sizes. A grid with its own copy of the rule would drift from the check (DRY, SRP). Fix: one exported function both use (D2).
+- **F3. `rowsOf` (`chapterRules.ts:23-29`) scans all 5,398 clue rows and re-derives signs on every `proofOf` call.** That is nearly all of `checkChapter`: in Node 18.5 ms, 2.4 ms with an animal's rows kept. Written on today's `rowsOf`, picking one round's extra traits took 31 ms, more than the whole check; about 4x that on a slow phone. Fix: D3.
+- **F4. `Sheet` (`src/components/clueGame/Sheet.tsx:22`) says `aria-modal` but doesn't take focus, keep it, or give it back.** Tab goes on behind the drawer (probe: from its last control to the page's links and buttons). The grid's keyboard requirement can't be met with it as is. Fix: in the new caller only (D12). The board's sheets have the same gap; that's out of scope, for the Summary.
 - **F5. The board's column labels fit 54 px only inside `.ev-grid`** (tighter letter spacing, `globals.css:497`). A new table with `columnLabel` at 54 px must carry that class.
 - **F6. Fixed ids.** `review-others` (`ReviewCards.tsx:25`) is safe only because the home passes no mystery. The grid shows up to three times on the home: `useId`.
 - **F7. The E2E's fit check looks only inside `<main>`, and exempts only `[data-credits] li` links from the target size** (`scripts/e2e/chapter.mjs`, `misfits`). The sheet sits outside `<main>` (D12) and holds the same inline citation links: the check must take it in, with the same exemption.
+- **F8. Opening "Photos and sources" on a chapter page fetches a font today** (probe on `/review/`: `OpenRunde-Regular.woff2`), because the entries' numbers are `font-data` (`SourceList.tsx:43`), which only boards load. `requests.mjs` holds the home to no request once it is open, but never opens the credits. A column's sheet with the same entries would do it on every first tap. Fix: D18.
 
 Fine as is: `checkChapter`'s proof of asked answers (C4 to C8), `chapterRun`, `chapterMatch`, the primer, photo loading and requests, `EvidenceGrid` (its header is bound to gem, highlight and press handlers; nothing worth extracting).
 
@@ -146,12 +147,14 @@ Brief against code: at 390 px the reviews are 1.3 to 1.7 screens today, not over
 ### Target design
 
 ```
-chapterRules    proofOf -> answerOf -> checkChapter (closes a chapter)
-                              |
-chapterCompare  compareRound, profileOf, shownSources
-                              |
-screens         ReviewCards -> RoundCompare -> ClueGrid, MysteryProfile (Gemini), ClueSheet
-                RoundReview, ChapterHome -> ChapterCredits (shownSources)
+useChapter      pool, book -> checkChapter -> open { pool, book }
+chapterRules    proofOf, recordedAnswer, listedAnswer -> answerOf -> checkChapter (closes a chapter)
+                                                            |
+chapterCompare                    compareRound, profileOf -> shownSources
+                                                            |
+screens         RoundReview, ChapterHome: compute once, hand the same objects to both:
+                  ReviewCards -> RoundCompare -> ClueGrid, MysteryProfile (Gemini), ClueSheet
+                  ChapterCredits
 ```
 
 **Data (Claude, pure)**
@@ -167,27 +170,37 @@ screens         ReviewCards -> RoundCompare -> ClueGrid, MysteryProfile (Gemini)
   /** `categories`: all five, in CHARGE_CATEGORIES order; no traits = no record. `notes`: 0 to 2. */
   export interface Profile { animal: string; categories: readonly ProfileCategory[]; notes: ReadonlyArray<{ text: string; source: Source }> }
 
-  export function compareRound(chapter: Chapter, pool: CluePool, round: Round, mystery?: string): Comparison;
-  export function profileOf(chapter: Chapter, pool: CluePool, round: Round, animal: string): Profile;
-  /** Every page the grid (both views) and, with a mystery, its profile rest on, each once. */
-  export function shownSources(chapter: Chapter, pool: CluePool, round: Round, mystery?: string): Source[];
+  export function compareRound(chapter: Chapter, pool: CluePool, book: Book, round: Round, mystery?: string): Comparison;
+  export function profileOf(chapter: Chapter, pool: CluePool, book: Book, round: Round, animal: string): Profile;
+  /** Every page these rest on, each once. */
+  export function shownSources(compared: readonly Comparison[], profile?: Profile): Source[];
   ```
 
-  A yes or no can't exist without its `Proof`, so "no record" is the only thing left to show when proof is missing. Rows are the board's five; the off-board twin (Pinta) was asked nothing and isn't in the grid.
+  A yes or no can't exist without its `Proof`, so "no record" is the only thing left to show when proof is missing. **Invariant, in `Proof`'s comment and held by V1: `sources` is never empty and every one is cited.** Rows are the board's five; the off-board twin (Pinta) was asked nothing and isn't in the grid (D9 marks its card).
 
-- **D2. One answer function, in `chapterRules.ts`:** `export function answerOf(chapter, pool, question: Question, animal): Proof | null`.
-  - Region: yes or no only when the country list and the record's `country:` tags agree (baseline point 3), with the animal's Red List page (`species.redlistUrl`, the page `lands` was copied from) as source. If they disagree: null.
-  - Else `proofOf`, else the question's own page for that animal (baseline point 4).
-  - An unasked tag is `{ tag, yes: [] }`.
-  - `answerProblems` calls it for its non-region proof. Region messages stay as they are, so C4 to C8 don't change.
+- **D2. One answer function, in `chapterRules.ts`**, used by the check and the grid:
+
+  ```ts
+  /** A question, or just a tag nobody asked. */
+  export type Asked = Pick<Question, 'tag'> & Partial<Question>;
+  /** The animal's answer and the cited pages that show it; null: no record. */
+  export function answerOf(chapter: Chapter, pool: CluePool, book: Book, asked: Asked, animal: string): Proof | null;
+  ```
+
+  1. **The record comes first:** `recordedAnswer(pool, book, animal, tag)` (private) reads `book.traits`, the record the board itself plays by. Nothing for that trait = null, whatever else says so. The book makes regions from the `country:` tags and holds none for an animal without them, so a blank is null for every region, never no (Livingstone's Flying Fox 45, Hispaniolan Solenodon 49).
+  2. **Region:** `listedAnswer(chapter, animal, tag)` (private; the country list's answer) must equal the record (baseline point 3), and the animal's Red List page (`species.redlistUrl`), the source shown, must have a citation (Coastal Tailed Frog 8 has none). Else null.
+  3. **Any other tag:** `proofOf`; else the question's own page for that animal (baseline point 4), only when the authored answer equals the record and the page has a citation. Else null. Floreana and Yangtze still get no from the zoo and Wikipedia pages on `size:small`.
+  - `answerProblems` uses the same `recordedAnswer` and `listedAnswer` for its messages, which stay word for word, and `answerOf` for the proof of the rest. So each rule lives once, and a shown answer is a checked one.
+  - Today's check against this one on 180 broken contents (each asked record gone, uncited, or authored wrong): never one that opens and the other doesn't; 176 say exactly the same. The other four are the two sizes with a named page: when the record is gone or differs, "nothing proves..." now follows the same first line as before, because a page alone no longer counts. C4 to C8 pass unchanged.
+  - The book is built once in `useChapter` for the check and thrown away today. It joins `pool` in the open state; `ChapterGate` hands both on.
 - **D3. `rowsOf` keeps an animal's rows per pool** (`WeakMap<CluePool, Map<string, Row[]>>`). The pool is never changed after loading, and tests build new ones.
 - **D4. More traits: the picker.** Candidates: `COLUMN_LABEL`'s tags (its order breaks ties; it has no `trees:no`).
   1. Drop tags the board asked, and other values of an exclusive trait it asked (`EXCLUSIVE_PREFIXES`: size, diet, activity, young...).
   2. Keep columns with at most one "no record" and at least one yes and one no.
   3. Sort: categories the board didn't ask first; then the most even split, `min(yes, no)`; then `COLUMN_LABEL` order.
-  4. One column per trait (prefix), then the first four.
+  4. The first column of each trait (prefix); then, only if that leaves room, further values of traits that hold several (system, habitat, region: not in `EXCLUSIVE_PREFIXES`, so no mirror columns). The first four.
 
-  It doesn't depend on the mystery or row order, so a round always has the same columns. Result (cells in the chapter's board order, `.` no record):
+  It doesn't depend on the mystery or row order, so a round always has the same columns. Result, unchanged by the revision (cells in the chapter's board order, `.` no record):
 
   | Round | More traits |
   |---|---|
@@ -195,13 +208,32 @@ screens         ReviewCards -> RoundCompare -> ClueGrid, MysteryProfile (Gemini)
   | 2 | Mostly bugs? YNNYN · In forests? NYNNY · Southeast Asia? NYNNY · In the sea? NNYNN |
   | 3 | Plants & animals? YNNYY · Mainly by day? .YYNY · In forests? NYNYN · East Africa? NYNNY |
 
-  One per trait removes the mirror columns (point 2) and still fills four. Round 2 has one unasked category to offer, so the rest come from asked ones (point 1). Fewer than four: fewer columns. None: no switch, only the board's grid.
-- **D5. Mystery card.** Per category, every `COLUMN_LABEL` tag whose `answerOf` is yes, using the round's question when it asked the tag. Nothing left = "No record" (today only Floreana's life cycle, point 5). An unproved trait in a category that has others is left out, not marked. `asked` marks the category, not a trait: the mystery's own answer to that question may be no. Text is the column label without "?", new `traitLabel(tag)` in `questionMatch.ts`: the words just read over the columns, and the shortest we have. `habitat:marine` stays "Coasts & sea" for Radiated (point 6): true to its record; changing it is a profile edit, so it goes in the Summary.
-- **D6. Notes: chosen by rule, not authored.** Pool: the animal's facts, then its hand-written untagged clues (`isHandWrittenClue`), in pool order. Tagged clues are out: most are standard sentences many animals share ("As an adult, it has no teeth at all."). Drop: categories `threat` and `conservation`; no citation; over 120 characters; any that holds a key word (`Facts.words`, `SharedSign.words`) of the signature, of the signs it claims, or of this round's look-alike signs. Take two. "Doesn't repeat" thus uses the words the chapter already authors to tell its lines apart. It drops too much rather than too little ("star" also hits "start"), and 1 to 7 notes are left for each of the 15 cases (Floreana 1). Authored picks would read a little better (Pancake's two are both about conservation) but copy about 20 texts per chapter that go stale with each content edit. The rule can't judge meaning, so whoever writes a chapter reads the result (docs).
-- **D7. Credits.** `ChapterCredits` gets `shown?: readonly Source[]`, merged after `lineSources` with `oncePerUrl` (exported). `RoundReview` passes `shownSources(..., mystery)`, the home every round's without a mystery. Cells carry their own pages, so what's credited is what's drawn. The grid alone takes round 1 from 11 pages to 19; all have citations. Notes get no source number: like every chapter line they rest on the credits.
+  One per trait removes the mirror columns (point 2) and fills four here. It wouldn't in most later chapters: of 400 random boards of five from one family it leaves 232 short of four, 0 with step 4's second half; from one order 150, then 23. Round 2 has one unasked category to offer, so the rest come from asked ones (point 1). Fewer than four: fewer columns. None: no switch, only the board's grid.
+
+  Three answers are true to our records and may surprise. Pig-nosed: **no** for Southeast Asia (its page lists "Indonesia (Papua)", per plan `2026-12-25-cc-turtle-badge`; the game counts Indonesian New Guinea as Oceania, on every board) and **yes** for "In the sea?" (`system:marine`); both show on every round 2 review. Radiated: **yes** for East Africa (Madagascar). A region column's sheet lists the countries, so it shows why. For the Summary and the owner's handoff item, with point 6.
+- **D5. Mystery card.** Per category, every `COLUMN_LABEL` tag whose `answerOf` is yes, using the round's question when it asked the tag. Nothing left = "No record" (today only Floreana's life cycle, point 5). An unproved trait in a category that has others is left out, not marked. `asked` marks the category, not a trait: the mystery's own answer to that question may be no. Text is `traitLabel(tag)`, new in `questionMatch.ts`: the column label without "?", the words just read over the columns and the shortest we have, unless Gemini rewords it as a statement (D15). `habitat:marine` stays "Coasts & sea" for Radiated (point 6): true to its record; changing it is a profile edit, so it goes in the Summary.
+- **D6. Notes: chosen by rule, not authored.** Pool: the animal's facts, and its hand-written untagged clues (`isHandWrittenClue`), each **by id**, which is the profile's order (`poolFromRows` sorts both by category; `animalsFromPool` restores it the same way). Tagged clues are out: most are standard sentences many animals share ("As an adult, it has no teeth at all."). Drop: categories `threat` and `conservation`; no citation; over 120 characters; placeholders (`isPlaceholderText`); any that holds a key word (`Facts.words`, `SharedSign.words`) of the signature, of the signs it claims, of this round's look-alike signs, or of the round's note. Take **the first fact and the first clue**; where one kind has none, two of the other; a repeated text once.
+  - One of each, because the first two facts often say one kind of thing, and the clues mostly tell what the animal does. "Doesn't repeat" uses the words the chapter already authors to tell its lines apart. It drops too much rather than too little ("star" also hits "start"); 1 to 7 are left for each of the 15 cases. Authored picks would copy about 20 texts per chapter that go stale with each content edit. The rule can't judge meaning, so whoever writes a chapter reads the result (docs).
+  - The picks for all 15 cases (round × animal), read on `db/content` 2026-12-26; an animal in two rounds gets the same two unless said:
+
+    | Animal (rounds) | Fact | Clue |
+    |---|---|---|
+    | Pancake (1, 3) | Collecting and habitat damage cut its numbers by about 80% in 30 years. | (none left; second fact) In Kenya, about 95% of pancake tortoises live outside protected areas. |
+    | African Spurred (1) | It is the largest tortoise in Africa. | It digs deep burrows, up to 15 m long, to escape the heat. |
+    | Radiated (1, 3) | A radiated tortoise named Tu'i Malila, given to the royal family of Tonga, is said to have lived about 188 years. | It grazes the same patches again and again, keeping the plants trimmed short like a lawn mower. |
+    | Yangtze (1, 3) | A giant turtle lived for decades in Hoan Kiem Lake in the middle of Hanoi, Vietnam, until it died in 2016. | It buries itself in the mud on the bottom of rivers and lakes. |
+    | Floreana (1) | (none left) | By eating fruit and spreading the seeds, it helped shape the island's forests. |
+    | Blanding's (2) | The older a Blanding's turtle gets, the better its chance of surviving each year. | It has yellow scales on its legs and tail. |
+    | Big-headed (2) | Its hooked jaws can bite hard and hang on for a long time. | It is a poor swimmer but a good rock climber. |
+    | Pig-nosed (2) | Females travel together to find safe beaches for their eggs. | Males never leave the water, and females come out only to lay eggs. |
+    | Spiny Softshell (2, 3) | If it's bothered, it shoots out its long neck and can give a painful bite. | When disturbed, it dives and buries itself in sand with only its head showing. |
+    | Spiny Hill (2, 3) | In Indonesia only 250 can be caught legally each year, and only small ones under 20 cm. | 2: Fallen fruit is one of its favorite foods. 3: It lives by hilly forest streams, in flooded forest and in lowland swamps. |
+
+    Each cites its page (the pages weren't opened again), and none repeats the signature, look-alike or note line beside it. For the owner to judge (Summary, handoff item): Pancake's two and Spiny Hill's first are about trade and decline, not trivia; the Hanoi turtle isn't named as this species.
+- **D7. Credits, from the very objects that are drawn.** `RoundReview` (`useMemo`: one comparison, one profile) and `ChapterHome` (three comparisons, no profile) compute them, and hand the same objects to `ReviewCards` and, through `shownSources`, to `ChapterCredits`: new `shown?: readonly Source[]`, merged after `lineSources` with `oncePerUrl` (exported). The home's credits list every round today, open or not; that stays. Pages: round 1 from 11 to 19 or 20 by mystery, round 2 from 9 to 12 or 13, round 3 from 10 to 14 or 15; all have citations. Notes get no source number: like every chapter line they rest on the credits.
 - **D8. What `checkChapter` checks.**
-  - Asked cells: one without proof already closes the chapter (C4 to C8), now through the function the grid draws from. One new line: an animal without a Red List page is a problem, because its region answers would have no source. All 117 live animals have one.
-  - Extra columns, card and notes: **never a reason to close.** If a content build drops a proof, the cell turns "no record", or the column, trait or note goes. A check there would compare the function with itself. The proof is by type (D1), and is tested on the committed profiles (`npm test`) and against the API's raw rows (E2E).
+  - Asked cells: one without proof already closes the chapter (C4 to C8), now through the function the grid draws from. One new line beside "has no countries": `<animal> has no cited Red List page` (missing, or without a citation), because its region answers would have no source. All 11 have one; of the 117 live animals only id 8 doesn't.
+  - Extra columns, card and notes: **never a reason to close.** If a content build drops a proof, the cell turns "no record", or the column, trait or note goes. A check there would compare the function with itself. D1's invariant is the proof, tested on the committed profiles (`npm test`) and against the API's raw rows (E2E). This reading of the brief is under Decisions.
 
 **UI**
 
@@ -211,26 +243,39 @@ screens         ReviewCards -> RoundCompare -> ClueGrid, MysteryProfile (Gemini)
   |---|---|---|
   | `ClueGrid.tsx` | Gemini, whole | Heading, view switch, table, legend, hint. State: `view: 'board' \| 'more'`, not saved |
   | `MysteryProfile.tsx` | Gemini, whole | Five categories, asked marks, notes |
-  | `RoundCompare.tsx` | Claude | `useMemo` of `compareRound`/`profileOf`; `opened: Column \| null`; renders the three |
+  | `RoundCompare.tsx` | Claude | Draws the three; `opened: { column, button } \| null` |
   | `ClueSheet.tsx` | Claude | The column's sheet and its focus |
-  | `ReviewCards`, `RoundReview`, `ChapterHome`, `ChapterCredits` | Claude | One line each |
+  | `RoundReview`, `ChapterHome` | Claude | Compute (D7), pass on |
+  | `useChapter`, `ChapterGate`, `ChapterPlay`, `ReviewScreen`, `ReviewCards`, `ChapterCredits` | Claude | A line or two each |
+  | `ChapterCard` | Claude | "Not on this board" (`primer.offBoard`, its text fits as it is) also marks the off-board twin in a framed pair on a review, so six cards over five rows explain themselves. One condition goes. With a twin as the mystery, Pinta's label stays "Easy to confuse with" |
 
   ```tsx
-  export function ClueGrid({ chapter, compared, nameOf, mystery, onOpen }: {
+  export function ClueGrid({ chapter, compared, nameOf, mystery, level, onOpen }: {
     chapter: Chapter; compared: Comparison; nameOf: (animal: string) => string;
     /** The first row, marked so. None when studied from the home. */
     mystery?: string;
-    onOpen: (column: Column) => void;
+    /** Of the heading: 2 after a board, 3 inside a review on the home. */
+    level: 2 | 3;
+    /** `button`: the one pressed; it gets the focus back. */
+    onOpen: (column: Column, button: HTMLButtonElement) => void;
   })
   export function MysteryProfile({ chapter, profile }: { chapter: Chapter; profile: Profile })
   ```
 
   Words come only from `textOf`, `columnLabel`, `traitLabel`, `clueFace`, `CategoryMark`. After a board: pair, grid, card, others. On the home: cards, then the grid; no card.
-- **D10. Table.** `<table className="ev-grid table-fixed">` named by its heading. Always four 54 px `<col>`s, so a view with fewer columns keeps the name column's width. `<th scope="col">` holds a button: emoji tile, category icon with its hidden word, label (no `aria-label`, so the name contains the visible text), `aria-haspopup="dialog"`, at least 44 px high. `<th scope="row">`: the name in full, no photo (the cards show it, and the name needs the room). The mystery's row: first, outlined as in the evidence grid, plus a visible word. `<td>`: an icon plus the hidden word. Yes: filled disc with a check; no: ring with a slash; no record: small dot. The legend shows all three in both views. Headings: h2 after a board, h3 on the home.
-- **D11. Switch.** Two `aria-pressed` buttons in a `role="group"` (theme: Toggle group; as elsewhere in the app). Not tabs: one table changes columns, and arrow-key handling adds nothing. One table is drawn with the view's columns; rows, names and two-line labels are the same, so both views are the same height, and the E2E holds that.
-- **D12. Column detail: a sheet, not inline.** Inline would push the page down and open under the table, often off screen. `ClueSheet` uses `Sheet`: title = `questionText(tag)`, category mark; for a region each answered animal's countries (all of `lands`, which is what proves a no as well as a yes); then `SourceEntries` with the column's pages, each once. Focus: rendered with `createPortal` into `document.body`; on opening it remembers the focused button, sets `inert` on `<main>` and focuses the title; on closing it undoes both. That's a true modal in one effect, without touching `Sheet`. No exit animation.
-- **D13. Widths.** 390: names get about 125 px, two lines at `text-xs`. 320: 288 - 216 - 18 leaves 54 px, so at `narrow` the table takes 8 px of the page's side padding each side (70 px); names wrap with `hyphens-auto` to three or four lines. No initials: with no photo beside them they'd mean nothing.
+- **D10. Table.** `<table className="ev-grid table-fixed">` named by its heading. Always four 54 px `<col>`s, so a view with fewer columns keeps the name column's width. `<th scope="col">` holds a button: emoji tile, category icon with its hidden word, label (no `aria-label`, so the name contains the visible text), `aria-haspopup="dialog"`, at least 44 px high; the label's box is always two lines tall. `<th scope="row">`: the name in full, no photo (the cards show it, and the name needs the room). The mystery's row: first, outlined as in the evidence grid, plus a visible word. `<td>`: an icon plus the hidden word. Yes: filled disc with a check; no: ring with a slash; no record: small dot. The legend shows all three in both views.
+- **D11. Switch.** Two `aria-pressed` buttons in a `role="group"` (theme: Toggle group; as elsewhere in the app). Not tabs: one table changes columns, and arrow-key handling adds nothing. One table is drawn with the view's columns; rows, names and two-line label boxes are the same, so both views are the same height, and the E2E holds that.
+- **D12. Column detail: a sheet, not inline.** Inline would push the page down and open under the table, often off screen. `ClueSheet` uses `Sheet`: title = `questionText(tag)`, category mark; for a region each answered animal's countries (all of `lands`, which is what proves a no as well as a yes); then `SourceEntries` with the column's pages, each once.
+  - **Focus, in one effect, `Sheet` untouched.** `createPortal` into `document.body`. On opening: `inert` on every other child of `<body>` that isn't inert yet, then focus on the title, a `<span tabIndex={-1}>` passed as `Sheet`'s `title` node. On closing: those `inert`s off, then focus on the pressed button. Every other child, not only `<main>`: `next dev` adds `<nextjs-portal>` beside it. The button comes from the tap (D9), because Safari doesn't focus a tapped button.
+  - **What that gives, tried with real Tab and Shift+Tab beside `<nextjs-portal>`:** focus goes round the sheet's controls and past the last one to the browser's own (`document.activeElement` is `body`), then back into the sheet; never to anything behind it. A native `<dialog>.showModal()` does exactly the same, so there is no key handling to write. With `inert` on `<main>` only, the dev portal's button is reached.
+  - Escape, X and a tap on the backdrop close it, as in `Sheet` today. No exit animation.
+- **D13. Widths.** 390: names get about 125 px, two lines at `text-xs`. 320: 288 - 216 - 18 leaves 54 px, so at `narrow` the table takes 8 px of the page's side padding each side (70 px): `narrow:-mx-xs` on a block `<div>` around the table, because a `w-full` table with it moves instead of widening. Names wrap with `hyphens-auto` and `[overflow-wrap:anywhere]` to three or four lines (`<html lang="en">` is set). No initials: with no photo beside them they'd mean nothing.
 - **D14. Test hooks, part of the contract:** `data-clue-grid`, `data-view` on the switch, `data-tag` on column heads, `data-row`, `data-cell="yes|no|none"`, `data-legend`; `data-profile`, `data-category` + `data-asked`, `data-trait-tag`, `data-empty`, `data-trivia`; `data-clue-sheet`. Not `data-card` or `data-note`, which mean other things.
+- **D22. Rest of Gemini's contract**, besides D9 to D14:
+  - **Nothing that loads:** no images, links, effects or storage, and **no `font-data`**: chapter pages don't have that font, so drawing it is a request. Theme text only (`font-ui`, weights `regular`, `medium`, `heavy`), whose three files these pages already use.
+  - Emoji tiles are `aria-hidden`; some faces are text (`x10`, `S`).
+  - Icons, rings and edges at 3:1 or more: `neutral-7` or stronger, or `control-edge`. Never colour alone.
+  - Theme classes only (`scripts/check-theme.mjs` says what it rejects), and only the words D9 names.
 
 **Copy**
 
@@ -244,43 +289,69 @@ D15. Every new line is a `screenLines` id, so every chapter has it, and its text
 | `compare.yes`, `compare.no` | 8 each | Legend, and spoken in each cell |
 | `compare.none` | 14 | Same, and an empty category on the card. Must not read as "no" |
 | `compare.mystery` | 14 | On the mystery's row |
-| `compare.countries` | 40 | Sheet: over the countries the Red List page names. Some may be extinct there, so not "lives in" |
+| `compare.countries` | 40 | Sheet: over each animal's countries, as the game's map divides them ("Indonesian New Guinea"). They follow its Red List page, but must not be called its words, nor "lives in": some are uncertain or extinct there |
 | `compare.sources` | 24 | Sheet: over the citations |
 | `profile.title` | 40 | Heading of the card |
 | `profile.asked` | 14 | Mark on a category the board asked about |
 | `profile.notes` | 24 | Over the notes |
 
+Also for Gemini: the 66 trait labels as the card would say them ("Gives birth", "Over 20 years", "1–2 young"), to confirm or reword within the label's length. Any it rewords go in a small `TRAIT_LABEL` map that `traitLabel` reads first; none, no map.
+
 **E2E and tests**
 
-- **D16. Every cell against the records, read a second way.** The E2E doesn't import `chapterCompare`. Asked cells: the chapter's hand-written `yes`. Others: the API's raw rows: a cited row holds the tag = yes; no row holds it and a cited row holds another value of the trait = no; else none. Regions: `lands` against the `country:` tags. More traits: the rules of D4 as properties (not asked, one per trait, at most one gap, both answers, at most four, unasked categories first). Notes: found word for word among that animal's cited rows, without a key word.
-- **D17. Where:** the three reviews as played, the twin's review, the three study reviews. Also: equal height of both views; a column opened by Tab and Enter, Tab staying inside, Escape, focus back on its button (`size:small`, whose sheet must list the zoo and Wikipedia pages, F1); a region column by touch with its countries; credits include all shown pages; `checkFit` at 390×844 and 320×568 in both views and with the sheet open, no name clipped; axe with the sheet open; light and dark screenshots.
-- **D18. M29.** Everything comes from the pool already on the page and the emoji are the system's, so there's no request. `requests.mjs` already holds "review n asks for nothing" and opens the study reviews; add switching the view and opening a column to both.
+- **D16. Everything shown against the records, read a second way.** The E2E doesn't import `chapterCompare`, nor `proofOf` or `answerOf`; its own reader works on the API's raw rows, the chapter's data and the region map.
+  - Asked cells: the chapter's hand-written `yes`. Others: a cited row holds the tag = yes; no row holds it and a cited row holds another value of the trait = no; else none. Regions: **no `country:` tag at all, or no citation for the Red List page = none**; `lands` and those tags agree = that answer; else none.
+  - **Complete, not only correct,** so an empty view can't pass: the number of extra columns is what D4 allows (`min(4, ...)` of the traits that qualify, then of further systems, habitats and regions); each category on the card shows exactly the proved yeses; the notes are exactly the first fact and first clue that qualify (D6), word for word.
+  - Extra columns also hold D4 as properties: not asked, no exclusive trait twice, at most one gap, both answers, unasked categories first; the same ones wherever the round shows.
+- **D17. Where:** the three reviews as played, the twin's review, the three study reviews. Also:
+  - equal height of both views; no name clipped;
+  - `size:small` opened by Tab and Enter (its sheet must list the zoo and Wikipedia pages, F1). Focus on the title; then twice round with Tab and once back with Shift+Tab: `document.activeElement` is in the sheet or is `body` (the browser's own controls), never anything else, and each control of the sheet is reached; Escape; focus back on its button;
+  - a region column by touch with its countries; after closing, a tap on the page works again;
+  - credits include all shown pages; `checkFit` at 390×844 and 320×568 in both views and with the sheet open; axe with the sheet open; light and dark screenshots;
+  - "Not on this board" on Pinta's card in round 1's study review.
+- **D18. M29: a tap asks for nothing.** Everything comes from the pool already on the page, and the emoji are the system's.
+  - The one request there would be is F8's font. `SourceEntries` gets `numberClass`, default `tabular-nums` in the page's own font; `SourceList`, the board's and the journal's way in, passes `font-data`, so those two look as they do. Chapter credits and the new sheet use the default.
+  - `requests.mjs` already holds "review n asks for nothing" and opens the study reviews. Add to both: switch the view, open and close a column, open the credits.
+  - Letters outside the loaded files would fetch one too (Latin Extended). None in the turtles' sheets, cards or notes; 3 of the pool's 633 citations have one, so a later chapter could.
 - **D19. Failure modes, written into `tests/clueGame/chapterCompare.test.ts` before the code:**
-  - V1 a yes or no that no cited page proves; a blank or missing sign read as no.
-  - V2 a region where list and record disagree shown as yes or no.
-  - V3 an asked cell that ignores `pages`, or loses that page.
+  - V1 a yes or no that no cited page proves, in a cell or on the card: a `Proof` with no source, or one without a citation; a blank or missing sign read as no.
+  - V2 a region where list and record disagree shown as yes or no; one for an animal with no countries on record (45, 49) read as no; one whose Red List page is missing or uncited (8).
+  - V3 an asked cell that ignores `pages`, or loses that page; a page that counts though the animal has no record, the record says otherwise, or the page has no citation.
   - V4 asked columns out of order; the mystery not first; cells that don't follow their row.
-  - V5 an extra column that was asked, mirrors an asked exclusive trait, repeats a trait, is constant, has two gaps, or is the fifth.
-  - V6 an asked category before an unasked one; columns that change with the mystery or the pool's row order.
+  - V5 an extra column that was asked, mirrors an asked exclusive trait, repeats an exclusive trait, is constant, has two gaps, or is the fifth; a second habitat or region before another trait's first, or missing when there is room.
+  - V6 an asked category before an unasked one; columns or notes that change with the mystery or the pool's row order.
   - V7 nothing qualifies: a crash instead of an empty list.
   - V8 the card lists an unproved trait, drops a proved one, or marks the wrong category.
-  - V9 a note that is uncited, too long, a threat, or holds a key word; none left: a crash.
+  - V9 a note that is uncited, too long, a threat, a placeholder, there twice, or holds a key word; two facts though a clue qualifies; none left: a crash.
   - V10 a shown page missing from `shownSources`, listed twice, or without a citation.
   - V11 rows kept from one pool answer for another.
-  - V12 (`chapters.test.ts`) an animal without a Red List page isn't reported.
+  - V12 (`chapters.test.ts`) an animal whose Red List page is missing, or has no citation, isn't reported.
 
 **Budgets**
 
-- **D20. Added height, at most:** 390 px: review +850, study +450. 320 px: review +1050, study +550. My line-by-line estimate is about 810 and 1010. That makes the reviews at 390 up to 2.8, 2.4 and 2.5 screens. The button to the next round stays in view, so nobody has to scroll through. Over budget goes back to Gemini. Measured with `heights.mjs`, recorded next to Baseline.
-- **D21. Time.** `checkChapter` must not rise above 30/126 ms; expect well under half. One round's proofs take 5 to 8 ms in Node on a fresh pool, so nothing is computed ahead or kept.
+- **D20. Added height, at most:** 390 px: review +850, study +450. 320 px: review +1050, study +550. My line-by-line estimate is about 810 and 1010. In screens, before the added height and with all of it:
 
-**Docs:** `CONTEXT.md` (Chapter review; new Clue grid and No record; Source gains the sheet), `AGENTS.md` (Chapters line), `docs/CLUE_MATCH.md` (review, code table, E2E), `docs/CONTENT_SOURCES.md#writing-a-chapter` (question pages and `lands` are now shown; read the picked columns and notes).
+  | | Review 1 | Review 2 | Review 3 |
+  |---|---|---|---|
+  | 390×844 | 1.7 → 2.8 | 1.3 → 2.4 | 1.4 → 2.5 |
+  | 320×720 | 2.2 → 3.8 | 1.7 → 3.3 | 1.8 → 3.4 |
+
+  The button to the next round stays in view, so nobody has to scroll through. Over budget goes back to Gemini. Measured with `heights.mjs`, recorded next to Baseline; both rows go in the Summary.
+- **D21. Time.** `checkChapter` must not rise above 30/126 ms; expect far less (prototype in Node: 18.5 to 2.4 ms). All three rounds' comparisons, which the home computes when it opens, take 6 ms there after the check, so the home gets faster too.
+
+**Docs:** `CONTEXT.md` (Chapter review; new Clue grid and No record; Source gains the sheet), `AGENTS.md` (Chapters line), `docs/CLUE_MATCH.md` (review, code table, E2E), `docs/CONTENT_SOURCES.md#writing-a-chapter` (question pages and `lands` are now shown; a page named for an animal needs its record too; read `lands` again when an animal's `redList.url` changes; read the picked columns and notes).
 
 ### Step slices
 
-1. Data: failure modes, then tests, D2 to D6, D8. No visible change.
-2. Hand-off: folder and prompt (D9 to D15, real data of the three rounds as JSON, screenshots, `EvidenceGrid`, `Sheet`, tokens, the owner's message, both reviews). Gemini replies with two files and the copy lines. Its raw reply stays in the state folder; nothing is committed to the app.
-3. Wiring: copy ids and texts, both components, `RoundCompare`, `ClueSheet`, credits, in one commit (ids without texts fail `npm test`). Look at 390 and 320, both themes; measure. Design or wording faults go back to Gemini.
+1. Data: failure modes, then tests, D1 to D6, D8. No visible change.
+2. Hand-off: folder and prompt (D9 to D15, D22). Copies only, no `.env`:
+   - types and data: `chapterCompare.ts`, `Proof` and `Asked`, `questionMatch.ts` (labels), `clueFaces.ts`, `chapterCopy.ts`, the three rounds' real comparisons and the mysteries' profiles as JSON, the 66 trait labels;
+   - components: `RoundReview`, `ReviewCards`, `ChapterCard`, `ChapterPage`, `EvidenceGrid`, `CategoryMark`, `Sheet`, the tile in `AnimalSheets.tsx` (lines 225 to 245);
+   - design: `GUI.md`, `globals.css` (tokens, `.ev-grid`, `narrow`), `check-theme.mjs`, screenshots of today's reviews;
+   - the owner's message and both reviews.
+
+   Gemini replies with two files, the copy lines and the labels. Its raw reply stays in the state folder; nothing is committed to the app.
+3. Wiring: copy ids and texts, `traitLabel`, both components, `RoundCompare`, `ClueSheet`, the book through the gate, credits (D7, `numberClass`), the twin's mark, in one commit (ids without texts fail `npm test`). Look at 390 and 320, both themes; measure. Design or wording faults go back to Gemini.
 4. E2E and requests.
 5. Docs.
 
@@ -289,12 +360,16 @@ D15. Every new line is a `screenLines` id, so every chapter has it, and its text
 ### Rejected alternatives
 
 - Cells from `proofOf` in the component: every region and two sizes would be blank (F2).
+- `answerOf` without the book, regions worked out again from `country:` rows: a second copy of what the board plays by.
 - `checkChapter` failing when fewer than four columns or no note qualify: closes a live chapter over a nicety.
 - "One column per trait" by dropping only exact opposites: three values (young, size) still repeat a trait.
 - Grid pages as extra `Facts` for `lineSources`: proves everything twice, and region pages aren't in the chapter's `sources`.
 - Both tables drawn on top of each other to share height: double DOM for what equal rows already give.
 - Field-guide lines on the card: full sentences, two or three lines each, over budget.
 - Modeless `Sheet`: covers the grid wherever it's scrolled and leaves focus behind it.
+- Native `<dialog>` for the sheet: same containment as D12, but as `Sheet`'s root it breaks the board's exit animations (a closed dialog isn't drawn); around `Sheet` it nests two dialogs, and Escape through `useEscapeKey` unmounts it unclosed, which loses the focus (probe).
+- Wrapping Tab by hand in `onKeyDown`: `inert` already keeps focus in, and a trap would shut out the browser's own controls.
+- `font-data` off all source lists: changes the board and the journal for a problem they don't have.
 - Extracting a shared column header from `EvidenceGrid`: one line of markup in common; its functions are already shared.
 
 ## Architecture review (Fable)
@@ -359,6 +434,43 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+One line per item. Nothing was wrong enough to reject among the MUST-FIX; where the fix differs from the one proposed, it says so.
+
+**Fable, MUST-FIX**
+- 1 cited Red List page: adopted → D2 (null), D8 (`has no cited Red List page`), V2, V12, D16.
+- 2 no countries on record: adopted → D2 step 1 (the book holds no region then), D16, V2.
+
+**Fable, MISSED**
+- Region rule twice: adopted → D2, `recordedAnswer` + `listedAnswer`, both used by check and grid.
+- Pig-nosed's two columns: kept (the game's own map rule and record, as on every board), flagged → D4, Decisions; the sheet's countries show why.
+- Trait labels unseen by Gemini: adopted → D5, D15, slice 2.
+- E2E passes with nothing drawn: adopted → D16 "complete".
+- Unrecorded deviation, `Proof.sources` can be `[]`: adopted → D1 invariant, V1, Decisions.
+
+**Fable, SHOULD-CONSIDER**
+- 1 region helper, no made-up question: adopted → D2 (`Asked`: a tag alone is enough).
+- 2 E2E completeness: adopted → D16.
+- 3 hand-off folder and contract: adopted → slice 2, D9 (`level`), D10 (label box), D22; `lang` not needed, `<html lang="en">` is set.
+- 4 read the picks: adopted → D6 table; result: one fact + one clue instead of two facts. `compare.countries` wording → D15. Note words in the filter: adopted for every animal of the round, simpler → D6.
+- 5 result at 320 px in screens: adopted → D20.
+
+**Astra**
+- MUST-FIX 1, 2, 3: as Fable 1, 2 and the region rule → D2, D8.
+- SHOULD 1 bind `lands` to an assessment URL: rejected. A stale list can't make a wrong yes or no, since the cell also needs today's record; what's left is an outdated country name in a sheet. Binding costs a URL per animal in every chapter, and would close a live chapter whenever a content build ships a new assessment before the code. A line in the docs instead.
+- SHOULD 2 every `Proof` cited: adopted → D1 invariant, V1.
+- SHOULD 3 credits from the drawn objects: adopted → D1 (`shownSources` takes them), D7.
+- SHOULD 4 E2E completeness: adopted → D16.
+
+**Gemini**
+- MUST-FIX 1 `pages` bypasses record and citation: adopted → D2 steps 1 and 3, V3. Floreana and Yangtze keep their pages. In the check a question on an animal without a record closes the chapter with the same first line as today; "nothing proves..." can now follow it.
+- MUST-FIX 2 focus: adopted in part → D12, D17. Real: `<nextjs-portal>` is reached with `inert` on `<main>` only (probe), so every other child of `<body>` gets it. Not adopted: a Tab wrap in `onKeyDown` (the probe shows it isn't needed) and a change to `Sheet` (its `title` takes a node that can hold the focus). F4 stands for the board's sheets.
+- MUST-FIX 3 font: adopted → F8, D18, D22. Opening the credits fetches that font already today (probe), so the fix sits in `SourceEntries` and covers both; board and journal keep `font-data`.
+- SHOULD 1 facts by id: adopted → D6, V6.
+- SHOULD 2 further habitats and regions as fallback: adopted → D4 step 4, V5 (58% of random family boards would fall short without it).
+- SHOULD 3 wrapper for the narrow bleed: adopted → D13.
+- SHOULD 4 off-board twin: adopted → D9 (`ChapterCard`), D17.
+- SHOULD 5 placeholders and repeats: adopted → D6, V9 (none in the pool today).
+
 ## Steps
 
 ## Verification
@@ -370,6 +482,10 @@ SHOULD-CONSIDER:
 
 ## Decisions
 
+- 2026-12-26 (Revision) **"Check in `chapterRules` that every yes and no has proof"** is read as: `checkChapter` proves the asked answers and closes the chapter if one fails; extra columns, the card and the notes can't hold a yes, a no or a line without a cited source by construction (D1's invariant), held by `npm test` and the E2E's own reader. Checking them in `checkChapter` would compare the function with itself, and would close a live chapter over an extra (D8).
+- 2026-12-26 (Revision) **Small changes outside the review itself,** because the parts are shared: the source numbers in the credits of every chapter screen, primer and match included, change from Open Runde to Nunito (F8, D18), and a review's card of the off-board twin says "Not on this board" (D9).
+- 2026-12-26 (Revision) **Shown as our records say, though it may surprise:** Pig-nosed "Southeast Asia?" no and "In the sea?" yes, Radiated "East Africa?" yes and "Coasts & sea". The regions are the game's map rule and the others profile data, both out of scope; all four go to the owner in the Summary and the handoff item (D4, D5).
+
 ## Log
 
 - 2026-12-26 06:42 UTC · Baseline: all checks pass, E2E 2105/2105; review heights measured; probe of what the records allow (body never qualifies for "More traits", round 2 has only habits outside habitat and range).
@@ -377,5 +493,6 @@ SHOULD-CONSIDER:
 - 2026-12-26 07:06 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision (region answer needs a *cited* Red List page; no `country:` tags = no record, never no). Both facts re-checked on `db/content` and the live pool (`$S/scripts/fable-check.ts`): id 8 uncited, ids 45 and 49 without countries; no turtle affected. No code changed.
 - 2026-12-26 07:08 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision: Fable's two, plus one shared region rule for check and grid (Fable listed it under MISSED). No code changed.
 - 2026-12-26 07:20 UTC · Gemini review: APPROVE_WITH_CHANGES, 3 MUST-FIX for the Revision, read against the code (not run). (1) `pages` fallback: real as a rule of `answerOf` itself; an open chapter can't show it, since `checkChapter` already closes on a record that is missing or differs. (2) Focus: `<nextjs-portal>` is a dev-only sibling of `<main>`, but the E2E runs in dev, so real there; "focus silently fails" is overstated, as `Sheet`'s `title` takes a node that can hold the focus target. (3) Font: `SourceEntries` numbers use `font-data`, and `requests.mjs` holds the home's reviews to no requests, so real. Also true: facts are sorted by category in the pool (its SHOULD 1). No code changed.
+- 2026-12-26 07:31 UTC · Revision: every MUST-FIX resolved in Architecture (region and `pages` answers need record + citation, one shared region rule, sheet sets `inert` on every other child of `<body>`, source numbers off `font-data` on chapter pages). Extra columns unchanged; notes now one fact + one clue. Prototype re-run apart from the architect: same output, `chapters.test.ts` 42/42; focus and font probe log read. Brief and reviews untouched. No code changed.
 
 ## Summary
