@@ -53,8 +53,16 @@ _Avoid_: fact, hint, clue
 Two animals too alike for one board, such as the Floreana and Pinta tortoises. One plays; the other is met beside it in the primer and the chapter review.
 
 **Chapter review**:
-What follows each round of a chapter, won or lost: the mystery animal beside its closest look-alike, then the round's other animals, each with its signature and what it is easy to confuse with. All of them open again any time on the chapter's home (`/review/`).
+What follows each round of a chapter, won or lost: the mystery animal beside its closest look-alike, the clue grid, the mystery's card (its traits in all five question categories, the asked ones marked, and one or two notes), then the round's other animals, each with its signature and what it is easy to confuse with. All of them open again any time on the chapter's home (`/review/`), without a mystery or its card.
 _Avoid_: summary, test, exam
+
+**Clue grid**:
+The table in a chapter review that compares the board's five animals: a row each, the mystery first. It has two views: the board's four questions, and up to four traits the board didn't ask about that tell the five apart. Tapping a column opens its question in full, with its sources.
+_Avoid_: evidence grid (that's the board's), chart, matrix
+
+**No record**:
+Neither yes nor no: no cited page shows the animal's answer. The clue grid shows it with a mark and a word of its own, and the mystery's card in words; it never means no.
+_Avoid_: no, unknown, blank
 
 **Met**:
 Shown to the player in a chapter review, found or not. The journal lists a met animal beside the finds, marked as met, and no count includes it. On the device only.
@@ -176,5 +184,5 @@ An animal's range traced from a picture of its map, for animals IUCN publishes n
 _Avoid_: drawn range, estimated range
 
 **Source**:
-Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. A chapter's primer, reviews, home and final match each end in a closed list of the photo credits and the pages their lines rest on.
+Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. A chapter's primer, reviews, home and final match each end in a closed list of the photo credits and the pages their lines rest on; a column of the clue grid opens a sheet with the pages behind its answers.
 _Avoid_: citation, reference

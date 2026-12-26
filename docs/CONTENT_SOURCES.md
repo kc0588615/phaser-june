@@ -180,11 +180,13 @@ Copy is for grades 6 to 12: short sentences, no gore, no medical words. Science 
 A chapter is a set of related animals, played as rounds with fixed boards, a review after each and a final match. It is data in `src/clueGame/chapters.ts` (its types say what each field holds) and words in a copy file beside it (`turtles.copy.json`); its new pages get entries in `citations.json`. Nothing goes into Postgres, so no content build.
 
 - **Boards are authored, not dealt.** A round names five animals and four questions, and each question lists the animals whose answer is `yes`. Check every answer against our records and against the pages the chapter cites. If one of those pages disputes an answer, change the board.
-- **A missing tag never means no.** A yes or no needs a cited row that proves it, or a page named for that animal (`pages`). For a region it needs the animal's `lands`: every country its Red List page lists, copied by hand, because the records leave countries out.
+- **A missing tag never means no.** A yes or no needs a cited row that proves it, or a page named for that animal (`pages`), which counts only where our record gives the same answer. For a region it needs the animal's `lands`: every country its Red List page lists, copied by hand, because the records leave countries out. That page needs a citation too. Players see both: a column of the review's clue grid opens the question's pages and each animal's `lands`. When an animal's `redList.url` changes, read its `lands` again.
 - **`signature`** is the animal's one difference: `claims` the records prove, `pages` for what no tag says, and `words` of which the line must hold one, so a swapped line is noticed. **`own`** is the sign behind it: nobody else on its boards or its match screen may hold it.
 - **Look-alikes** share a sign (`shared`), with a page for each of the two. Animals too alike for one board go in `apart` and can be shown as `twins`.
 - **`photo.shows`** lists what the photo shows, written by looking at it, for whoever writes its description. Someone can replace a photo under the same Commons page, so look again when you touch a chapter.
 - **`sources`** holds each page once, with the words relied on (`says`, verbatim).
+
+**Not authored: how the five compare.** Beside the board's four questions, each review shows extra columns in its clue grid, the mystery's traits and one or two notes, all picked from the records (`src/clueGame/chapterCompare.ts`). Extra columns are up to four unasked traits that split the board, with at most one animal without a record. The notes are the first cited fact and the first hand-written clue, in the profile's order, that are 120 characters at most, aren't about threats and hold none of the `words` of the lines beside them. What has no cited page isn't shown as an answer or a note, so a gap in these never closes a chapter; a gap in an asked answer does.
 
 `checkChapter` (`src/clueGame/chapterRules.ts`) holds the data to these rules. It runs in `npm test` on the committed profiles, in `npm run content -- check` on the live rows, and in the browser before either page opens. A chapter with a problem doesn't open.
 
@@ -194,7 +196,8 @@ A chapter is a set of related animals, played as rounds with fixed boards, a rev
 
 - that a page says what `says` quotes: open the page again;
 - that a line says no more than its quotes: go through it word by word;
-- that a photo description fits the photo: open it at phone size.
+- that a photo description fits the photo: open it at phone size;
+- that the picked columns and notes suit: play each review, and open the home's. An answer can be true to our records and still surprise (a region is the game's map rule), and a note can be about trade, not the animal. A content build can change both.
 
 ## Research access
 
