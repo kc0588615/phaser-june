@@ -575,6 +575,17 @@ Before a step, read the Brief, the F and D items it names, and its own text. Let
 
 - [x] **S10 · The full Verification,** in its order, on the commit Astra will review. Failures are fixed first; a fix bigger than this session becomes a step before this one. Then the mission's own units follow: Astra's code review, its fixes, Summary, Release. If one of them changes `src`, `scripts` or `tests`, the Verification runs again on the final commit (mission rule 7); if not, this run stands.
 
+- [ ] **S11 · Column labels whole under WCAG 1.4.12 text spacing.** Astra's code review, MUST-FIX 1 and SHOULD-CONSIDER 2.
+  - Seen (`$S/spacing-probe.log`, production build, study reviews): with the spacing, 18 labels are cut at 390 and at 320 ("In fresh water?" needs 54 px of 32; "Australia/NZ?" is 67 px wide in 54). Without it, none.
+  - First the check, seen failing: in `scripts/e2e/chapter.mjs`, `gridOn`'s `cut` is also read with line height 1.5, letter spacing .12em and word spacing .16em on everything, in both views at 390 and 320; the style is taken out again. No name or label cut, no sideways scroll. Equal height of the views is held at normal spacing only.
+  - Then `ClueGrid.tsx`, the label's `<span>`: no `line-clamp-2`, no fixed `h-[…]`; keep `min-h`, add `hyphens-auto [overflow-wrap:anywhere]`. As CSS in the probe: nothing cut in either case, and heights at normal spacing unchanged to the pixel. The board's `EvidenceGrid` stays clamped (owner's exception).
+  - An accessibility fix, so Claude's to make: write it in `$S/gemini/fixes.md` with the diff to `out-2/`.
+  - Checks: (Q); (E) with `chapter`, (A) as `step-e2e`; (H) heights as in S6.
+- [ ] **S12 · The E2E's reader drops a repeated note before it picks two.** Astra's code review, MUST-FIX 2.
+  - Seen in the code: facts `Same.`, `Fact B.` and clues `Same.`, `Clue B.` give `Same.`, `Fact B.` in the app (as `chapterCompare.test.ts` V9 holds it), but only `Same.` in `cardNotes` of `scripts/e2e/chapterRecords.mjs`. No committed animal has it; a later profile would fail the E2E for nothing. The app doesn't change.
+  - First the case, seen failing, in `$S/scripts/reader-check.ts` (V9's own rows); then `cardNotes`: the first fact, the first clue, then the rest in order, each text once, two at most.
+  - Checks: `reader-check.ts` in full, 0 differences; (Q); (E) with `chapter`, (A) as `step-e2e`.
+
 ## Verification
 
 E2E first. No unit test is written after its code. One heavy job at a time (2 CPUs). From the repo root, with:
@@ -662,6 +673,17 @@ node "$S/live-run.mjs" $P; echo "exit $?"
 
 ## Code review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/components/chapter/ClueGrid.tsx:118` — Fixed 54×32px labels clip under WCAG 1.4.12 text spacing. “America?” alone needs 60px. The `AGENTS.md:101` exception applies only to the playable evidence grid. Allow wrapping and height growth.
+2. `scripts/e2e/chapterRecords.mjs:134–135` — The E2E reader deduplicates after selecting two notes. The app deduplicates first and backfills. Reproduced a false failure with identical first fact and clue, contradicting `tests/clueGame/chapterCompare.test.ts:240`.
+
+SHOULD-CONSIDER:
+1. `scripts/e2e/requests.mjs:476` — Include sheet closure in the measured request interval. Currently requests during closure escape detection.
+2. `scripts/e2e/chapter.mjs:346` — Add text-spacing overrides to clipping checks.
+
+Reviewed `agent/cc-review-compare` at `c02fb494` against `ec7aa135`. Remote freshness unverified because fetch was blocked. All 59 chapter tests passed. Saved E2E report confirms 2543/2543 checks passed.
 
 ## Release
 
@@ -670,6 +692,8 @@ node "$S/live-run.mjs" $P; echo "exit $?"
 - 2026-12-26 (Revision) **"Check in `chapterRules` that every yes and no has proof"** is read as: `checkChapter` proves the asked answers and closes the chapter if one fails; extra columns, the card and the notes can't hold a yes, a no or a line without a cited source by construction (D1's invariant), held by `npm test` and the E2E's own reader. Checking them in `checkChapter` would compare the function with itself, and would close a live chapter over an extra (D8).
 - 2026-12-26 (Revision) **Small changes outside the review itself,** because the parts are shared: the source numbers in the credits of every chapter screen, primer and match included, change from Open Runde to Nunito (F8, D18), and a review's card of the off-board twin says "Not on this board" (D9).
 - 2026-12-26 (Revision) **Shown as our records say, though it may surprise:** Pig-nosed "Southeast Asia?" no and "In the sea?" yes, Radiated "East Africa?" yes and "Coasts & sea". The regions are the game's map rule and the others profile data, both out of scope; all four go to the owner in the Summary and the handoff item (D4, D5).
+
+- 2026-12-26 (Code review) **Both of Astra's MUST-FIX items are taken** (S11, S12). SHOULD-CONSIDER 2 is S11's failing check. SHOULD-CONSIDER 1 stays advice, in the Summary.
 
 ## Log
 
@@ -690,5 +714,9 @@ node "$S/live-run.mjs" $P; echo "exit $?"
 - 2026-12-26 10:34 UTC · S8: a column by keyboard and by touch, every column's sheet against the records, fit and axe in both views and with the sheet open, 40 `23-chapter-*` screenshots (looked at, nothing wrong), and switch, column and credits asking for nothing, on reviews 1 and 2 and on the home without a board. No fault found in the app. Six put in on purpose, each reported by its own check: `inert` on the app only, "nothing behind it" (the dev server's button, both ways); no focus given back, "with focus back on the column"; `font-data` in the sheet, "ask for nothing" (`OpenRunde-Regular.woff2`); a page left out, "every page its answers rest on"; countries that don't wrap, "nothing past the side" at 390 and 320; pale headings, axe in both themes. E2E `chapter,requests` 1007/1007, `$S/step-e2e/`; the chapter block takes 271 s (was 234). Typecheck, lint 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`, 60 s). `checkChapter` 6 / 21 ms, board 1170 / 3712, primer 590 / 1482. Next: S9.
 - 2026-12-26 10:43 UTC · S9: docs (`CONTEXT.md`, `AGENTS.md`, `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md`, the playtest skill) and `$S/live-run.mjs`, whose grid answers are written out by hand. On the production build: 133 checks, all OK; five wrong expectations put into a copy of it (a cell, a column, a country, an asked category, a named page) are each reported. Heights as in S6, to the pixel. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`, 56 s). Every name the docs added exists. No E2E: no `src`, `scripts` or `tests` changed. Next: S10.
 - 2026-12-26 11:12 UTC · S10: full Verification on `e5a24e73` (app code) = the commit Astra reviews plus this record; `origin/main` hasn't moved. No failure, nothing changed. E2E, all parts, 2543/2543 (Baseline 2105), seed 7, `$S/final-e2e/` with 40 `23-chapter-*` screenshots. `checkChapter` 6 / 22 ms, board 1162 / 3768, primer 637 / 1409. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo`; content check 0 errors, turtles 0 problems, on live and on CI's copy. Heights within D20, as in S6 to the pixel, no sideways scroll; `live-run` on the production build all OK. Next: Astra's code review.
+- 2026-12-26 11:16 UTC · Astra's code review of `c02fb494`: APPROVE_WITH_CHANGES, 2 MUST-FIX, both real: labels measured in Chrome (`$S/spacing-probe.log`, 18 cut with WCAG spacing, 0 with the fix tried as CSS), the reader's note rule read against the app's. Steps S11 and S12 added; no code changed, so no app checks run. `origin/main` hasn't moved. After them the full Verification runs again. Next: S11.
 
 ## Summary
+
+(Written after the final Verification. Kept for it:)
+- Astra's advice, not done: `scripts/e2e/requests.mjs` closes a column's sheet outside the measured interval, so a request made while it closes would go unseen.
