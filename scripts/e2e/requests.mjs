@@ -7,7 +7,7 @@
 // CDP's own order can't prove the order a server sees, and Wikimedia is spared 3 x 115 photos.
 import http from 'node:http';
 import { openPage } from '../cdp.mjs';
-import { CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
+import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const PORTRAIT_PX = 120;
@@ -133,7 +133,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
     stub = await startStub();
 
     /** Runs `run` on a tab in a context of its own, where the app finds `device` and `session` stored on every load. The tab also has
-     *  `go(path)`, `settled(what)`, `openJournal()`, and `askedSince(mark)`: what it asked of both servers since `mark()`. */
+     *  `go(path)`, `reload(on)`, `settled(what)`, `openJournal()`, and `askedSince(mark)`: what it asked of both servers since `mark()`. */
     const inContext = async ({ device = {}, session = {}, failing = new Set() }, run) => {
       const { browserContextId } = await browser.send('Target.createBrowserContext');
       try {
@@ -150,6 +150,14 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         const go = path => {
           pending.clear(); // the page before goes, and any request of it with it
           return page('Page.navigate', { url: `${base}${path}` });
+        };
+        /** The mark on the window keeps the wait from matching the page before; the board on it is the same one. */
+        const reload = async on => {
+          await evaluate(() => { window.__ccOldPage = true; });
+          pending.clear(); // as in `go`
+          await page('Page.reload');
+          await waitFor(() => !window.__ccOldPage, 'the reload');
+          await waitFor(on.until, on.what, 60_000, ...on.args);
         };
         const mark = () => ({ ours: ours.length, wikimedia: mine.received.length });
         const askedSince = from => ({ ours: ours.slice(from.ours).map(({ line }) => line), wikimedia: mine.received.slice(from.wikimedia) });
@@ -168,7 +176,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
           await waitFor(selector => Boolean(document.querySelector(selector)), 'the journal', 5000, JOURNAL);
           await settled('the journal opened');
         };
-        return await run({ ...tab, go, mark, askedSince, settled, openJournal });
+        return await run({ ...tab, go, reload, mark, askedSince, settled, openJournal });
       } finally {
         await browser.send('Target.disposeBrowserContext', { browserContextId });
       }
@@ -243,6 +251,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
     };
     // The two share nothing, so they run side by side: three tabs at once, with the chapter's two lanes.
     await Promise.all([journalCases(), checkChapterRequests({ inContext, finds, species, seed, importSrc, check, report })]);
+    await checkReleases({ inContext, place, seed, check, report });
     check('requests: the checks ran to the end', true);
   } catch (error) {
     check('requests: the checks ran to the end', false, error.message);
@@ -256,13 +265,85 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
 
 /** Waits until `text` stands in an element that matches. */
 const shows = (selector, text = '') => ({ until: (selector, text) => [...document.querySelectorAll(selector)].some(el => el.textContent.includes(text)), args: [selector, text], what: `${selector} ${text}`.trim() });
-/** Waits for a board of this mystery: still playing, or ended as told with its card up. */
-const board = (mysteryId, outcome = null) => ({
-  until: (mysteryId, outcome, card) => {
+/** Waits for a board of this mystery with `pins` animals on it: still playing, or ended as told with its card up. */
+const board = (mysteryId, outcome = null, pins = 5) => ({
+  until: (mysteryId, outcome, pins, card) => {
     const clue = window.__cc?.clue?.();
-    return clue?.mysteryId === mysteryId && window.__cc.state().ready && window.__cc.state().pins.length === 5 && (clue.end?.outcome ?? null) === outcome && Boolean(document.querySelector(card)) === Boolean(outcome);
-  }, args: [mysteryId, outcome, CARD], what: outcome ? `the card of a ${outcome} round` : 'the board',
+    return clue?.mysteryId === mysteryId && window.__cc.state().ready && window.__cc.state().pins.length === pins && (clue.end?.outcome ?? null) === outcome && Boolean(document.querySelector(card)) === Boolean(outcome);
+  }, args: [mysteryId, outcome, pins, CARD], what: outcome ? `the card of a ${outcome} round` : 'the board',
 });
+
+/** A run of the chapter as a tab keeps it, at this step. */
+const savedRun = (seed, at) => ({ [RUN_KEY]: { v: 1, chapter: CHAPTER, seed, at } });
+
+/** `step(name, act, on)` for a tab: does `act`, waits for `on`, and puts what that asked for in `steps`. */
+const stepper = ({ waitFor, settled, mark, askedSince }, steps) => async (name, act, on) => {
+  const from = mark();
+  await act();
+  await waitFor(on.until, on.what, 60_000, ...on.args);
+  await settled(name);
+  const { ours, wikimedia } = askedSince(from);
+  // A pool the browser has kept for over a minute is asked for twice in one load (stale-while-revalidate): that tells its age only.
+  steps[name] = { ours: ours.filter((line, at) => line !== POOL_REQUEST || ours.indexOf(line) === at), wikimedia };
+};
+
+/** Animals leave a board in real moves; a reload then asks for the same as with all five on it, or the photos missing would
+ *  tell who is left: after a win by elimination, the mystery alone. */
+async function checkReleases({ inContext, place, seed, check, report }) {
+  const kept = report.requests.releases = {};
+  const fresh = { until: () => Boolean(window.__cc?.clue?.()) && window.__cc.state().ready && window.__cc.state().pins.length === 5, args: [], what: 'a board of five' };
+  /** Rules these out and plays until all of them have left, or the round is over. */
+  const release = async out => {
+    const cc = window.__cc;
+    cc.speed(4);
+    for (const id of out) if (!cc.clue().marked.includes(id)) await window.__slidePill(id, 120);
+    const staying = () => out.filter(id => !cc.clue().released.includes(id));
+    while (staying().length > 0 && cc.clue().status === 'playing') {
+      const moves = cc.validMoves();
+      await cc.drag(moves.find(move => cc.touchedBy(move).some(id => staying().includes(id))) ?? moves[0], { input: 'touch', timeoutMs: 30_000 });
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    return cc.clue().released;
+  };
+  const play = (name, { path, session = {}, saveKey }, stages) => inContext({ session }, async tab => {
+    const { evaluate, waitFor, go, reload } = tab;
+    const steps = kept[name] = {};
+    const step = stepper(tab, steps);
+    await go(path);
+    await waitFor(fresh.until, fresh.what, 60_000);
+    await waitFor(key => Boolean(sessionStorage.getItem(key)), 'the first save', 5000, saveKey);
+    // A continent's own deal is random, and one from ?seed= is never saved: another place drops the saved round but keeps its
+    // seed. Auto rule-out is off, so only the animals told to leave do.
+    await evaluate((key, seed) => {
+      localStorage.setItem('critter-connect:auto-rule-out:v1', 'off');
+      sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), seed, requested: null }));
+    }, saveKey, seed);
+    await reload(fresh);
+    const { mysteryId, suspects } = await evaluate(() => window.__cc.clue());
+    await step('none has left', () => reload(fresh), fresh);
+    for (const { what, outcome, leaving } of stages) {
+      const label = `requests: ${name}, ${what}`;
+      const out = leaving(mysteryId, suspects.filter(id => id !== mysteryId));
+      const released = await evaluate(release, out);
+      const isAsTold = released.length === out.length && out.every(id => released.includes(id));
+      check(`${label}: those animals have left, and no other`, isAsTold, JSON.stringify({ out, released }));
+      if (!isAsTold) return;
+      await waitFor((key, count, isOver) => { const round = JSON.parse(sessionStorage.getItem(key))?.session.round; return round?.released.length === count && (round.status !== 'playing') === isOver; }, 'the save', 10_000, saveKey, out.length, Boolean(outcome));
+      const left = board(mysteryId, outcome, suspects.length - out.length);
+      await step(what, () => reload(left), left);
+      const diffs = ['ours', 'wikimedia'].map(server => difference(steps['none has left'][server], steps[what][server]));
+      check(`${label}: a reload asks for the same as with all five there`, diffs.every(isSame), diffs.map(brief).join(' '));
+    }
+  });
+  const chapterBoard = { path: EXPLORE_PATH, session: savedRun(seed, 1), saveKey: BOARD_KEY };
+  const twoGone = { what: 'two gone', outcome: null, leaving: (_mystery, others) => others.slice(0, 2) };
+  await inLanes(3, [
+    () => play('board 1', chapterBoard, [twoGone, { what: 'won by elimination', outcome: 'found', leaving: (_mystery, others) => others }]),
+    () => play('board 1 again', chapterBoard, [{ what: 'the mystery escaped', outcome: 'lost', leaving: mystery => [mystery] }]),
+    // Not its round's end: there the continent game's card asks for the mystery's own photo.
+    () => play(`${place.name}'s board`, { path: `/explore/?place=${encodeURIComponent(place.key)}`, saveKey: 'cc:explore:game' }, [twoGone]),
+  ]);
+}
 
 /** The chapter's part of the contract: each load against the same page with nothing saved, and two runs that differ in all
  *  a player can do against each other, tap by tap. */
@@ -281,7 +362,7 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
   const kept = report.requests.chapter = {};
 
   // What a tab or a device can hold.
-  const run = (at, runSeed = seed) => ({ [RUN_KEY]: { v: 1, chapter: CHAPTER, seed: runSeed, at } });
+  const run = (at, runSeed = seed) => savedRun(runSeed, at);
   /** A match with its first two traits swapped: `screens` of them handed in. */
   const match = screens => ({ [MATCH_KEY]: { v: 1, chapter: CHAPTER, seed, handedIn: screens, placed: chapter.match.map((screen, i) => (i < screens ? Object.fromEntries(traitsWithMisses(screen, i)) : {})) } });
   const traitsWithMisses = (screen, i) => screen.map((animal, at) => [animal, i === 0 && at < 2 ? screen[1 - at] : animal]);
@@ -350,24 +431,9 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
 
   /** Rounds 1 and 2 as played: what each step asked for. `opened`: the field guides, and every row of them, before naming. */
   const play = ({ wins, opened }) => inContext({}, async tab => {
-    const { page, evaluate, waitFor, go, mark, askedSince, settled, openJournal } = tab;
+    const { evaluate, waitFor, go, reload, openJournal } = tab;
     const steps = {};
-    const step = async (name, act, on) => {
-      const from = mark();
-      await act();
-      await waitFor(on.until, on.what, 60_000, ...on.args);
-      await settled(name);
-      const { ours, wikimedia } = askedSince(from);
-      // A pool the browser has kept for over a minute is asked for twice in one load (stale-while-revalidate): that tells its age only.
-      steps[name] = { ours: ours.filter((line, at) => line !== POOL_REQUEST || ours.indexOf(line) === at), wikimedia };
-    };
-    // The mark keeps the wait from matching the page before; the board on it is the same one.
-    const reload = async on => {
-      await evaluate(() => { window.__ccOldPage = true; });
-      await page('Page.reload');
-      await waitFor(() => !window.__ccOldPage, 'the reload');
-      await waitFor(on.until, on.what, 60_000, ...on.args);
-    };
+    const step = stepper(tab, steps);
     const next = () => evaluate(() => document.querySelector('[data-next]').click());
     await step('primer 1', () => go(`${EXPLORE_PATH}&seed=${seed}`), primer(1));
     for (const [round, won] of wins.entries()) {

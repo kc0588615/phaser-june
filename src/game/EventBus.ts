@@ -28,10 +28,10 @@ import type { GemType } from './constants';
 export type PinExit = 'fly' | 'swim' | 'dig' | 'walk';
 
 /**
- * An animal pinned on the board (plan 044): its cell, id, photo (null: show `label`), name, its number in the evidence
- * grid, and how its card leaves when released (default walk).
+ * An animal pinned on the board (plan 044): its cell, id, name, its number in the evidence grid, and how its card leaves
+ * when released (default walk). `label` stands in until its photo is there, or for good without one.
  */
-export interface BoardPin { cell: [x: number, y: number]; id: number; photo: string | null; label: string; name: string; tag?: number; exit?: PinExit }
+export interface BoardPin { cell: [x: number, y: number]; id: number; label: string; name: string; tag?: number; exit?: PinExit }
 
 export interface EventPayloads {
     'current-scene-ready': Phaser.Scene;
@@ -48,12 +48,14 @@ export interface EventPayloads {
     };
     /**
      * `rare`: a gem that never matches by itself and is collected by a match next to it (the witness gem). `pins`: animals
-     * pinned on the board; `faces`: a picture (emoji) drawn on each gem color this round (plan 044 graybox); `labels`: what a
-     * screen reader calls each gem color this round; `board`: a saved board to resume instead of the seeded one.
+     * pinned on the board. `photos`: every animal's of the round, also those that have left: the board asks for them all,
+     * or its requests would tell who is left. `faces`: a picture (emoji) drawn on each gem color this round (plan 044
+     * graybox); `labels`: what a screen reader calls each gem color this round; `board`: a saved board to resume instead
+     * of the seeded one.
      * `escapes`: the mystery's id, only so its card bolts off if it's released (plan 046); the board decides no rules.
      * `wander` (plan 047): marked animals step after each move; `toy`: a release by the move's own run leaves a line toy.
      */
-    'clue-board-setup': { seed: number; allowedGemTypes: GemType[]; rare?: RareGem; pins?: BoardPin[]; faces?: Partial<Record<GemType, string>>; labels?: Partial<Record<GemType, string>>; board?: { grid: Grid; toys: Toys }; escapes?: number; wander?: { toy: boolean }; toyScout?: boolean;
+    'clue-board-setup': { seed: number; allowedGemTypes: GemType[]; rare?: RareGem; pins?: BoardPin[]; photos?: Array<[id: number, url: string]>; faces?: Partial<Record<GemType, string>>; labels?: Partial<Record<GemType, string>>; board?: { grid: Grid; toys: Toys }; escapes?: number; wander?: { toy: boolean }; toyScout?: boolean;
         /** Rules 053-1: the gems a double adds to each clue order it hits (the board calls it out). */
         double?: number };
     'clue-board-lock': { locked: boolean };

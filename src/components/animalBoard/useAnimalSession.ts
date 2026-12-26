@@ -215,17 +215,21 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
       const animal = current.book.byId.get(id);
       return {
         cell: cells[i], id, name: animal?.name ?? 'animal',
-        photo: species?.photo ? photoAt(species.photo.url, 120) : null, label: species ? speciesBadge(species) : '?', tag: i + 1,
+        label: species ? speciesBadge(species) : '?', tag: i + 1,
         exit: animal ? travelOf(animal) : 'walk',
       };
     }).filter(pin => !round.released.includes(pin.id));
+    const photos = round.suspects.flatMap((id): Array<[number, string]> => {
+      const photo = speciesById.current.get(id)?.photo;
+      return photo ? [[id, photoAt(photo.url, 120)]] : [];
+    });
     const faces: Partial<Record<GemType, string>> = { [PEBBLE_GEM]: '' };
     const labels: Partial<Record<GemType, string>> = { [PEBBLE_GEM]: 'pebble', [WITNESS_GEM]: 'witness gem' };
     for (const order of round.orders) {
       faces[order.gem] = clueFace(order.tag);
       labels[order.gem] = order.short;
     }
-    EventBus.emit('clue-board-setup', { seed: boardSeed, allowedGemTypes: [...BOARD_GEMS], rare: { type: WITNESS_GEM, chance: round.rules.witnessChance, atLeast: round.rules.startWitness }, pins, faces, labels, board: resumeBoard ?? undefined, escapes: round.mysteryId,
+    EventBus.emit('clue-board-setup', { seed: boardSeed, allowedGemTypes: [...BOARD_GEMS], rare: { type: WITNESS_GEM, chance: round.rules.witnessChance, atLeast: round.rules.startWitness }, pins, photos, faces, labels, board: resumeBoard ?? undefined, escapes: round.mysteryId,
       ...(round.rules.wander ? { wander: { toy: round.rules.wanderToy } } : {}), ...(round.rules.toyScout ? { toyScout: true } : {}),
       ...(round.rules.doubleBonus > 0 ? { double: round.rules.doubleBonus } : {}) });
     EventBus.emit('clue-board-marks', { marked: [] });
