@@ -672,6 +672,18 @@ Before a step, read the brief, its Architecture headings and its own text. Lette
   - What fails goes back to Gemini as in S16, with the reason, and is checked again. Then copy `$S/copy/table.md` into this plan's Summary.
   - Check: (Q), (E) as above on the final text, (B) all `OK`. Then `gh pr ready <n>`: a draft can't be merged at the release.
 
+- [ ] **S18 · A reloaded board asks for all five photos, whoever has left it.** Astra's code review, MUST-FIX 1. Architecture: What the servers see.
+  - Cause: `useAnimalSession.ts` drops released animals from `pins`, and only pins ask for a 120 px photo (`BoardView.createTiles`). A reload mid-round asks for those still there; after a win by elimination, for the mystery's alone. The browser's cache often hides it, not always. The line is on `origin/main` too, so the live continent game has the same leak; the code is shared, so one fix covers both.
+  - Fix: the board setup names every suspect's photo, in suspect order, and the board asks for all of them; `pins` stays the animals still on the board. Released ones must not reappear.
+  - Checks first, seen red: in `requests.mjs`, a reload with two released, after a win by elimination, and after an escape, each against the same board with none released, for a chapter board; one such case for a continent board. `board()` there waits for five pins, so it needs the number expected.
+  - Check: (Q); (E) with `E2E_PARTS=game,requests` (a file of the game changes), 0 failed, (K) `[]`, (L) and (R) same.
+
+- [ ] **S19 · A double tap goes one step, never two.** Astra's code review, MUST-FIX 2.
+  - Cause: a step's button is replaced at once by the next step's, in the same footer place, so a double tap's second tap lands on it. Review to primer: the primer is skipped (brief: a primer before each board). Same cause, found while checking: the last "Hand in" to the result, where the second tap can hit "Retry the match" and drop the result unseen, or the link to the rounds. Look at the round-end card to the review too.
+  - Fix in one place, the footer `ChapterPage` draws for every screen, not per button. A deliberate tap, Enter and Space must work as now.
+  - Checks first, seen red: in `chapter.mjs`, two real touches at the same coordinates about 100 ms apart (CDP input, not `.click()` twice on one element) at review 1, at the round-end card and at the last hand-in, at 390×844; each goes one step. The match by Tab and Enter still passes.
+  - Check: (Q); (E) with `E2E_PARTS=chapter`, 0 failed; (B) all `OK`.
+
 After S17 come the two code reviews, by the mission's own rules: Astra's, then Gemini's (Brief, Outside reviews). A fix they ask for becomes a new step here. One that touches a player's words goes through Gemini as in S16.
 
 ## Failure modes
@@ -822,6 +834,23 @@ node "$S/live-run.mjs" $P
 
 ## Code review (Astra)
 
+2026-12-26, on `f7fdece7`:
+
+VERDICT: REJECT
+
+MUST-FIX:
+1. `src/components/animalBoard/useAnimalSession.ts:218–221` — Reloading after winning by elimination leaves only the mystery’s Phaser photo request, violating M29. `scripts/e2e/requests.mjs:263,394` tests only five-pin boards. Load photos independently of releases and test elimination wins and escapes.
+2. `src/components/chapter/ChapterPlay.tsx:44–48` — Double-tapping review’s Next can immediately activate the replacement primer’s Play button at the same coordinates, skipping the primer. `scripts/e2e/chapter.mjs:517` clicks the same DOM element twice, missing this transition.
+3. `src/components/clueGame/savedMet.ts:11` — Concurrent reviews in separate tabs can overwrite each other’s met turtles. The read-modify-write is non-atomic. The existing E2E tests sequential writes only.
+
+SHOULD-CONSIDER:
+1. `src/components/animalBoard/useAnimalSession.ts:147,212` — Validate saved board structure before restoring. Malformed `pins` can crash outside the restore guard.
+2. `src/components/chapter/MatchResult.tsx:13` — A failed Gold storage write followed by reload can display retained Bronze for an 11/11 result.
+3. `src/components/chapter/ChapterHome.tsx:36` — Pages Router still prefetches on hover with `prefetch={false}`. Verify against the plan’s request contract.
+4. `plans/2026-12-25-cc-turtle-badge.md:862` — Latest board-load median was 1,975 ms against the 1,600 ms limit. Recheck before release.
+5. Static review of `agent/cc-turtle-badge` at `f7fdece7` against local `origin/main` at `f67de2cd`. Read-only fetch failed. Remote freshness unverified. Tests not rerun.
+
+What was done with it: 1 is S18, 2 is S19, 3 is rejected (Decisions). The suggestions are in the Summary.
 
 ## Release
 
@@ -833,6 +862,8 @@ node "$S/live-run.mjs" $P
 - 2026-12-25, Revision: a run stays on `/explore/` (primer, board and review); `/review/` has the reviews to study, the match and the badge. One page needs no redirect, no shared state and no leak exception. Steps may show in requests, finds never.
 - 2026-12-26, S12: two things a request may show, neither about a find. A board asks for its fonts too (the same for any round, animal and outcome). A reload more than a minute after the pool was fetched asks for it twice (`stale-while-revalidate`), which tells the time only; the check counts the pool once per step.
 - 2026-12-26, S13: Phaser's sound manager is off for every board, continent game included. A small change to the game's start-up outside the chapter, because a chapter closes a board every round and so meets the bug most. No sound changes: none came from it.
+- 2026-12-26, Astra's code review, MUST-FIX 3 rejected (two tabs can overwrite each other's met turtles). The union is read and written in one go, so it takes two reviews opened in two tabs within the same few milliseconds, which one player's taps don't do. Little is lost: the "Met in a chapter" mark, which opening that review once more brings back. A badge can't be regained so easily, which is why badges have a key per level. A key per animal here would be more code for no player.
+- 2026-12-26, S18 also changes what the continent game asks for on a reload. The brief keeps continent mode out, but the leak is in shared code and the M29 rule covers both; nothing a player sees changes.
 
 ## Log
 
@@ -860,8 +891,16 @@ node "$S/live-run.mjs" $P
 - 2026-12-26 02:31 UTC, S15: docs and privacy page describe the new chapter; `CONTEXT.md` also has Twins, a term the step didn't list. `deploy/check.sh:105` needed no change (its comment still holds). (Q) 0, 416 pass, 1 known `todo`; (W) `e2e:site` 444/444, its folder deleted; looked at the privacy page at 390 px, light. The step's grep leaves only `CONTEXT.md`'s "avoid: quiz" and the frozen 044 paper. No game E2E: no file the game runs changed. The privacy date is December 26, 2026: set it again if the release falls on a later day. Next: S16.
 - 2026-12-26 02:42 UTC, S16: the chapter's words are Gemini's. One round: all 107 lines came back in one reply, 50 changed, 57 kept as they were; none sent back, none edited (the file equals the reply). Every factual line read against its quotes, all ten photo descriptions against the photos. Trait lines per primer 42, 44, 39 words -> 35, 34, 34; `primer.intro` 17 -> 15; the home no longer says "Study the turtles" twice. No trait changed in `chapters.ts`. (Q) 0, 416 pass, 1 known `todo`; (C) 11 animals, 3 rounds, 0 problems. No E2E and no look at the screens: S17 does both. To watch there: `result.retry` "Try final match again" in a half-width button, `match.stop` "Leave final match" in the header at 320 px, and "Lonesome George was the last known" standing alone in the match. Prompt, reply and table in `$S/copy/`. Next: S17.
 - 2026-12-26 03:01 UTC, S17: Gemini's text looked at on 29 screens, both sizes and themes. Two lines went back with the reason, and Gemini's first choice of three is in, unedited: `result.retry` ("Try final match again" broke onto two lines at 390 px and made both buttons 72 px high; "Retry the match" is 48) and Pinta's trait ("Lonesome George was the last known" read as cut off in the match; now "Lonesome George, last known of his species"). Nothing cut on any screen; the match fits 390×844; numbers right (7 of 11, 2 more for Gold). Trait words per primer: 36, 34, 34, about 10 s; with names and the intro it takes longer. At 320 px "Start final match" and "Retry the match" still take two lines, in view; left. On the final text: (E) `chapter` 483/483, block 211 s; (Q) 0, 416 pass, 1 known `todo`; (C) 11 animals, 3 rounds, 0 problems; build 0, `live-run` 58 `OK`. Board load 1975 ms at normal speed, over the final 1600 limit, 3698 slowed, under 4800: the final (T) judges it. Artifact `$S/e2e-step/`, pictures `$S/shots/`, prompt and reply 2 in `$S/copy/`. Not run: `game` and `requests` (only words changed; CI and the final run do both). PR #109 ready for review. Next: Astra's code review.
+- 2026-12-26 03:06 UTC, Astra's code review: REJECT, 3 MUST-FIX. Each checked by reading the code, none reproduced yet: 1 (a reload's photo requests name the mystery after an elimination win) and 2 (a double tap skips a primer) are real, now S18 and S19, whose checks must go red first; 3 rejected (Decisions). 2 also reaches the last hand-in. No code changed, so no checks run. Its fetch failed, but this session's worked: `origin/main` is still `f67de2cd`. Next: S18.
 
 ## Summary
+
+### Left as advice, from Astra's code review
+
+- A damaged saved board (`pins` of another shape) can crash the board on reload. Only this tab writes it, and the continent game has the same gap.
+- If the device refuses to store a Gold but still holds a Bronze, a reload shows 11 of 11 with "Bronze" as the badge.
+- Next.js still prefetches a link's scripts on hover or touch with `prefetch={false}`. It tells the server a link was touched, nothing about a find.
+- Board load was 1975 ms at normal speed in the last run, over the 1600 limit: the final Verification's (T) judges it.
 
 ### Gemini's words, before and after
 
