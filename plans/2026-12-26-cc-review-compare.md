@@ -78,7 +78,7 @@ Out:
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -299,6 +299,30 @@ D15. Every new line is a `screenLines` id, so every chapter has it, and its text
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+Checked against code and `db/content` (read only; scratch scripts in `/tmp`, none in the repo). F1 to F7 are real: F1 re-run with `arch-check.ts` (both `size:small` pages `review:false home:false`), F2 `chapterRules.ts:142-157`, F4 `Sheet.tsx` has no focus code, F5 `globals.css:497` (`.ev-grid` sets letter spacing only), F7 `chapter.mjs:263-269`. The D4 picks match. Neither MUST-FIX shows on turtles today; both are wrong for chapters the same code will serve.
+
+MUST-FIX:
+1. **A region yes/no can rest on a page with no citation (D2, D8).** D8 checks only that `redlistUrl` exists ("all 117 have one"). Proof everywhere else means a cited page (`proofOf`, `chapterRules.ts:43`; C16). On `contentPool`, 1 of 117 has a Red List URL without a citation: id 8 Coastal Tailed Frog, `https://www.iucnredlist.org/species/54414/196332997` (`pool.citations[url]` undefined; citations exist only for pages a clue, fact or `extra` row cites with a complete entry, `pool.ts:91-99`). A frog chapter would open, and its region cells and credits would show the bare fallback (`SourceList.tsx:46-52`). Fix: `answerOf`'s region branch returns null unless `pool.citations[redlistUrl]`; D8's line becomes "no cited Red List page"; V12 covers both (missing, uncited).
+2. **An animal with no `country:` tags at all must answer null for every region, not "no" (D2, D16, V2).** D2 says "agree" and doesn't say what a blank record is. The reference `arch-check.ts` reads it as agreement (`l === !!rec` gives `N`), and D16 has the same gap, so code and E2E could share the mistake. That breaks the brief ("a missing tag means no record, never no") and C6 (`chapterRules.ts:147-149`: "has no record"). Two live animals have no country tags: Livingstone's Flying Fox, Hispaniolan Solenodon. Fix: state it in D2 and D16; add to V2 "no countries on record read as no".
+
+MISSED:
+- **The region rule still exists twice**, which is what F2 set out to end: `answerProblems` reads `book.traits` regions (`chapterRules.ts:147-153`), `answerOf` (no `book` parameter) re-derives them from `country:` rows. Only the tests keep them equal.
+- **Two picked columns need the same flag as point 6 (Radiated, coasts), and they show on every round 2 review:** "Southeast Asia?" is No for the Pig-nosed Turtle (`lands` `IDP`, `chapters.ts:229`; `regions.ts:135` puts Indonesian New Guinea in Melanesia). Its Red List page names Indonesia, which the game splits by its own rule (`docs/CONTENT_SOURCES.md:27`), so the credited page alone doesn't rule Southeast Asia out. And "In the sea?" is Yes for it (`system:marine`).
+- **`traitLabel` makes about 66 new player-facing statements** (column label minus "?": "Gives birth", "Over 20 years", "1–2 young") that Gemini never sees, against the brief's copy rule.
+- **The extra-column E2E properties pass with nothing drawn** (D16): an empty or one-column `more`, a card missing a proved trait, or one note where two qualify all satisfy "at most four, one per trait...".
+- **Deviation from the brief not recorded:** "check in `chapterRules` that every yes and no has proof" is read as asked cells only (D8). The reasoning holds (extra cells come from `proofOf`, a check would be circular), but `Proof.sources` may be `[]` by type, so "proved by type" needs the invariant "never a `Proof` without a cited source" stated and tested (V1). Put the reading under Decisions.
+
+SHOULD-CONSIDER:
+1. One small region helper (listed and recorded answer for an animal and tag) used by both `answerProblems` and `answerOf`; messages stay, C4 to C8 unchanged. Also `answerOf(chapter, pool, tag, animal, question?)` instead of a made-up `{ tag, yes: [] }`.
+2. E2E, from its own reader: shown extra columns = min(4, qualifying traits); the card shows every proved yes of each category; notes = the first two that qualify.
+3. Hand-off folder is short of the brief's list and of what whole files import: add `chapterCompare.ts` and `Proof` (D1 isn't in "D9 to D15"), `ReviewCards`/`ChapterCard`/`RoundReview`, `CategoryMark`, `clueFaces.ts` and the tile at `AnimalSheets.tsx:232`, `questionMatch.ts`, `chapterCopy.ts`, `GUI.md`, the `narrow` variant and what `check-theme.mjs` rejects. State in the contract: heading level as a prop (h2/h3), emoji `aria-hidden` (some faces are text: `x10`, `S`), a fixed two-line label box (D11's equal height depends on it), `lang` for `hyphens-auto`, icons at 3:1 (neutral-7 or `control-edge`). Give Gemini the derived trait labels to confirm or reword.
+4. Read what the rules picked before shipping, and record it like D4's table: the 15 cases' notes (Pancake's two and Spiny Hill's first are about trade and decline; Yangtze's is "A giant turtle lived for decades in Hoan Kiem Lake..."), plus the two columns above, in the Summary and the owner's handoff item. In the region sheet, `compare.countries` must not say the page "names" these countries: the list holds the game's units ("Indonesian New Guinea", "Central African Rep."). Add `round.note`'s words to the note filter when the note is about the mystery.
+5. D20 gives only the 390 result. At 320×720 review 1 becomes 1412 + 1050 = 2462 px, 3.8 screens: record it beside the 2.8, since the owner judges on a phone.
+
+Sound as designed: `answerOf` for non-region cells keeps C4 to C8 (same `proofOf ?? pages` order as `chapterRules.ts:154`); D3 (tests build new pool objects, `chapters.test.ts:108-116`); region "no" needing both `lands` and the record; D12's portal and `inert` (React 18: set on the node, as planned); M29 (no fetch, system emoji, `requests.mjs:516` already holds reviews to nothing). Nothing to cut.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -320,5 +344,6 @@ D15. Every new line is a `screenLines` id, so every chapter has it, and its text
 
 - 2026-12-26 06:42 UTC · Baseline: all checks pass, E2E 2105/2105; review heights measured; probe of what the records allow (body never qualifies for "More traits", round 2 has only habits outside habitat and range).
 - 2026-12-26 06:55 UTC · Architecture: F1–F7, D1–D21, five step slices. Recomputed apart from the architect (`$S/scripts/arch-check.ts`): the 12 extra columns match cell for cell; the two `size:small` pages are credited nowhere today; all 117 live animals have a Red List page. No code changed. For the reviews: added height, about +810 px at 390 (reviews up to 2.8 screens).
+- 2026-12-26 07:06 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX for the Revision (region answer needs a *cited* Red List page; no `country:` tags = no record, never no). Both facts re-checked on `db/content` and the live pool (`$S/scripts/fable-check.ts`): id 8 uncited, ids 45 and 49 without countries; no turtle affected. No code changed.
 
 ## Summary
