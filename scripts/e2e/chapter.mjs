@@ -486,7 +486,9 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         const finds = Object.values(await onDevice(tab, JOURNAL_STORAGE_KEY) ?? {});
         check(`chapter: after board ${n} the journal has each find once, and no loss`, same(sorted(finds.map(find => find.scientificName)), sorted(mysteries.slice(1, n))) && finds.every(find => find.timesSolved === 1), JSON.stringify(finds.map(find => [find.scientificName, find.timesSolved])));
 
-        await press(tab, CARD, say('board.next'));
+        // The last board closes just as its tab comes back to the front: Phaser would touch audio it has closed ("no console errors" sees it).
+        if (round === 2) await evaluate((card, words) => { document.dispatchEvent(new Event('visibilitychange')); [...document.querySelectorAll(`${card} button`)].find(button => button.textContent.trim() === words).click(); }, CARD, say('board.next'));
+        else await press(tab, CARD, say('board.next'));
         checkReview(round, await screenOn(tab, 'review'), mystery);
         await screenshot(`20-chapter-review-${n}.png`, tab);
         check(`chapter: at review ${n} the board is no longer kept`, await inTab(tab, BOARD_KEY) === null);
