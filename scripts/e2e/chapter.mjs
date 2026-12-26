@@ -346,15 +346,29 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       cut: all('th[scope="row"], th[scope="col"] button > :last-child').filter(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map(words),
     };
   }, scope);
-  /** How a review under `scope` compares its animals: the grid in both views, first the one it opens with, and the mystery's card, null without one. `narrow`: both views again at 320 px. */
+  /** What is cut or reaches past the side when a reader sets the text spacing WCAG 1.4.12 allows them. */
+  const spacedOn = async (tab, scope) => {
+    await tab.evaluate(() => {
+      const style = document.createElement('style');
+      style.id = 'e2e-spacing';
+      style.textContent = '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }';
+      document.head.append(style);
+    });
+    const { cut } = await gridOn(tab, scope);
+    const { sideways } = await misfits(tab);
+    await tab.evaluate(() => document.getElementById('e2e-spacing').remove());
+    return { cut, sideways };
+  };
+  /** How a review under `scope` compares its animals: the grid in both views, first the one it opens with, each also with wider text spacing (`spaced`), and the mystery's card, null without one. `narrow`: both views again at 320 px. */
   const compareOn = async (tab, scope) => {
-    const board = await gridOn(tab, scope);
+    const read = async () => ({ ...await gridOn(tab, scope), spaced: await spacedOn(tab, scope) });
+    const board = await read();
     await showView(tab, scope, 'more');
-    const more = await gridOn(tab, scope);
+    const more = await read();
     await setSize(tab, 320, 568);
-    const narrow = { more: await gridOn(tab, scope) };
+    const narrow = { more: await read() };
     await showView(tab, scope, 'board');
-    narrow.board = await gridOn(tab, scope);
+    narrow.board = await read();
     await setSize(tab, 390, 844);
     const card = await tab.evaluate(scope => {
       const words = el => (el?.innerText ?? '').replace(/\s+/g, ' ').trim();
@@ -488,6 +502,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check(`${label}: the same extra columns wherever the round shows`, same(tags, firstMore.get(index)), JSON.stringify([tags, firstMore.get(index)]));
       for (const [width, { board, more }] of [[390, views], [320, narrow]]) {
         check(`${label}, ${width} px: both views are equally tall, and no name or label is cut`, Math.abs(board.height - more.height) < 0.5 && board.cut.length + more.cut.length === 0, JSON.stringify([board.height, more.height, board.cut, more.cut]));
+        const spaced = [board.spaced, more.spaced];
+        check(`${label}, ${width} px, with WCAG 1.4.12 text spacing: no name or label is cut, nothing past the side`, spaced.every(({ cut, sideways }) => cut.length + sideways.length === 0), JSON.stringify(spaced));
       }
 
       if (mystery) {

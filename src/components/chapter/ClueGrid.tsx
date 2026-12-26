@@ -115,7 +115,7 @@ export function ClueGrid({ chapter, compared, nameOf, mystery, level, onOpen }: 
                     >
                       {clueFace(column.tag)}
                     </span>
-                    <span className="line-clamp-2 h-[calc(2*var(--line-xs))] min-h-[calc(2*var(--line-xs))] w-full text-xs text-neutral-9 tabular-nums" lang="en">
+                    <span className="min-h-[calc(2*var(--line-xs))] w-full text-xs text-neutral-9 tabular-nums hyphens-auto [overflow-wrap:anywhere]" lang="en">
                       <CategoryMark category={categoryOf(column.tag)} word={false} small className="align-[-1px] text-neutral-7" />
                       {'\u00a0'}
                       {columnLabel(column.tag)}

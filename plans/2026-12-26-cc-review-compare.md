@@ -575,12 +575,13 @@ Before a step, read the Brief, the F and D items it names, and its own text. Let
 
 - [x] **S10 · The full Verification,** in its order, on the commit Astra will review. Failures are fixed first; a fix bigger than this session becomes a step before this one. Then the mission's own units follow: Astra's code review, its fixes, Summary, Release. If one of them changes `src`, `scripts` or `tests`, the Verification runs again on the final commit (mission rule 7); if not, this run stands.
 
-- [ ] **S11 · Column labels whole under WCAG 1.4.12 text spacing.** Astra's code review, MUST-FIX 1 and SHOULD-CONSIDER 2.
+- [x] **S11 · Column labels whole under WCAG 1.4.12 text spacing.** Astra's code review, MUST-FIX 1 and SHOULD-CONSIDER 2.
   - Seen (`$S/spacing-probe.log`, production build, study reviews): with the spacing, 18 labels are cut at 390 and at 320 ("In fresh water?" needs 54 px of 32; "Australia/NZ?" is 67 px wide in 54). Without it, none.
   - First the check, seen failing: in `scripts/e2e/chapter.mjs`, `gridOn`'s `cut` is also read with line height 1.5, letter spacing .12em and word spacing .16em on everything, in both views at 390 and 320; the style is taken out again. No name or label cut, no sideways scroll. Equal height of the views is held at normal spacing only.
   - Then `ClueGrid.tsx`, the label's `<span>`: no `line-clamp-2`, no fixed `h-[…]`; keep `min-h`, add `hyphens-auto [overflow-wrap:anywhere]`. As CSS in the probe: nothing cut in either case, and heights at normal spacing unchanged to the pixel. The board's `EvidenceGrid` stays clamped (owner's exception).
   - An accessibility fix, so Claude's to make: write it in `$S/gemini/fixes.md` with the diff to `out-2/`.
   - Checks: (Q); (E) with `chapter`, (A) as `step-e2e`; (H) heights as in S6.
+  - Done as written.
 - [ ] **S12 · The E2E's reader drops a repeated note before it picks two.** Astra's code review, MUST-FIX 2.
   - Seen in the code: facts `Same.`, `Fact B.` and clues `Same.`, `Clue B.` give `Same.`, `Fact B.` in the app (as `chapterCompare.test.ts` V9 holds it), but only `Same.` in `cardNotes` of `scripts/e2e/chapterRecords.mjs`. No committed animal has it; a later profile would fail the E2E for nothing. The app doesn't change.
   - First the case, seen failing, in `$S/scripts/reader-check.ts` (V9's own rows); then `cardNotes`: the first fact, the first clue, then the rest in order, each text once, two at most.
@@ -610,7 +611,7 @@ S=/srv/critter-ai/agent-state/missions/cc-review-compare; export CHROME_PATH=$HO
   ```
   node -e 'const c=require(process.argv[1]).chapter;console.log({board:[c.load.median,c.load.throttled.median],primer:[c.primerLoad.median,c.primerLoad.throttled.median],checkChapter:[c.checkChapter.x1.median,c.checkChapter.x4.median]})' "$S/$name/report.json"
   ```
-- **(Q)** `npm run typecheck && npm run lint && npm test -- --test-concurrency=2`: exit 0, 0 failed, 1 known `todo`, more than Baseline's 416 passed. The same tests sooner: `bash $S/scripts/test-queue.sh` (two workers, slow files first).
+- **(Q)** `npm run typecheck && npm run lint && npm test -- --test-concurrency=2`: exit 0, 0 failed, 1 known `todo`, more than Baseline's 416 passed. The same tests sooner: `bash $S/scripts/test-queue.sh` (two workers, slow files first); typecheck and lint side by side before it take 18 s.
 - **(C)** `npm run content -- check`: exit 0, 0 errors, turtles 11 animals, 3 rounds, 0 problems. It only reads, but from the live database: never run `build`.
 - **(D) The same on CI's copy:** the guarded command (D) in `plans/2026-12-25-cc-turtle-badge.md`, Verification, as it stands there (it never prints an address). Same result.
 - **(H) Production build and heights.** Leave the server up for (P), then `fuser -sk 3100/tcp`.
@@ -715,8 +716,10 @@ Reviewed `agent/cc-review-compare` at `c02fb494` against `ec7aa135`. Remote fres
 - 2026-12-26 10:43 UTC · S9: docs (`CONTEXT.md`, `AGENTS.md`, `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md`, the playtest skill) and `$S/live-run.mjs`, whose grid answers are written out by hand. On the production build: 133 checks, all OK; five wrong expectations put into a copy of it (a cell, a column, a country, an asked category, a named page) are each reported. Heights as in S6, to the pixel. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`, 56 s). Every name the docs added exists. No E2E: no `src`, `scripts` or `tests` changed. Next: S10.
 - 2026-12-26 11:12 UTC · S10: full Verification on `e5a24e73` (app code) = the commit Astra reviews plus this record; `origin/main` hasn't moved. No failure, nothing changed. E2E, all parts, 2543/2543 (Baseline 2105), seed 7, `$S/final-e2e/` with 40 `23-chapter-*` screenshots. `checkChapter` 6 / 22 ms, board 1162 / 3768, primer 637 / 1409. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo`; content check 0 errors, turtles 0 problems, on live and on CI's copy. Heights within D20, as in S6 to the pixel, no sideways scroll; `live-run` on the production build all OK. Next: Astra's code review.
 - 2026-12-26 11:16 UTC · Astra's code review of `c02fb494`: APPROVE_WITH_CHANGES, 2 MUST-FIX, both real: labels measured in Chrome (`$S/spacing-probe.log`, 18 cut with WCAG spacing, 0 with the fix tried as CSS), the reader's note rule read against the app's. Steps S11 and S12 added; no code changed, so no app checks run. `origin/main` hasn't moved. After them the full Verification runs again. Next: S11.
+- 2026-12-26 11:30 UTC · S11: column labels wrap and grow, so none is cut with WCAG 1.4.12 text spacing. The check came first and failed on every grid (`$S/s11-red.log`: 14 of 926, labels only, nothing sideways); then E2E `chapter` 926/926, `$S/step-e2e/`. Production build: 0 labels cut at 390 and 320, with and without the spacing; heights at normal spacing as in S6 to the pixel. Claude's first fix to Gemini's files, in `$S/gemini/fixes.md`. Typecheck, lint, build 0; tests 433 pass, 0 fail, 1 known `todo` (`test-queue.sh`). `checkChapter` 8 / 22 ms, board 1175 / 3707, primer 593 / 1440. Next: S12.
 
 ## Summary
 
 (Written after the final Verification. Kept for it:)
 - Astra's advice, not done: `scripts/e2e/requests.mjs` closes a column's sheet outside the measured interval, so a request made while it closes would go unseen.
+- Claude's fix to Gemini's `ClueGrid.tsx` (S11, `$S/gemini/fixes.md`): column labels wrap instead of being cut when a reader widens the text spacing.
