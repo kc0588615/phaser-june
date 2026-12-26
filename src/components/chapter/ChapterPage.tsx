@@ -29,7 +29,7 @@ export function ChapterPage({ chapter, title, aside, action, children }: { chapt
             {children}
           </div>
         </div>
-        {action && <div className="shrink-0 py-s shadow-[inset_0_1px_0_0_var(--neutral-4)]"><div className={`${COLUMN} px-m`}>{action}</div></div>}
+        {action && <div className="step-action shrink-0 py-s shadow-[inset_0_1px_0_0_var(--neutral-4)]"><div className={`${COLUMN} px-m`}>{action}</div></div>}
       </main>
     </>
   );

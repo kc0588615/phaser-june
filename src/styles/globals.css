@@ -653,6 +653,13 @@ body {
 .ev-fly img { display: block; width: 100%; height: 100%; }
 .ev-fly span { position: absolute; transform: translate(-50%, -50%); }
 
+/* A chapter screen's button (ChapterPage) comes up where the last screen's was: for a moment no pointer reaches it, or a
+   double tap would go two steps. Keys work at once. Nothing moves, so reduced motion keeps it. */
+@keyframes step-action {
+  from, to { pointer-events: none; }
+}
+.step-action { animation: step-action 400ms; }
+
 @media (prefers-reduced-motion: reduce) {
   .cm-range-ping, .ev-lit, .ev-pulse, .ev-nudge, .ev-fade, .ev-sparkle, .ev-missed.is-fresh, .ev-wiggle, .ev-glow, .ev-highlight, .ev-unread, .ev-flash, .ev-ring { animation: none; }
   .ev-sparkle::before, .ev-sparkle::after { display: none; }

@@ -12,8 +12,12 @@ const EXPLORE_KEY = 'cc:explore:game';
 const POOL_PATH = '/api/clue-game/pool/';
 /** What only a trail has. "Trail camera" is the game's story, and an animal's field notes may speak of scent trails. */
 const TRAIL_WORDS = /\b(hearts?|trails?|scores?|points?|streaks?)\b/i;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MIN_TARGET_PX = 44;
+/** Between a double tap's two taps, and what a step it set off by mistake needs to show. */
+const DOUBLE_TAP_MS = 100;
+const DOUBLE_TAP_SETTLE_MS = 1000;
 /** Personal bests no chapter round may touch. */
 const BESTS = { bestScore: 5, bestStreak: 1 };
 /** Attempts at the final match, in this order: how many are right, the lines the result shows (id, then what fills it), and the best badge after it. */
@@ -67,17 +71,32 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   const onDevice = ({ evaluate }, key) => evaluate(key => JSON.parse(localStorage.getItem(key)), key);
   const putInTab = ({ evaluate }, key, value) => evaluate((key, value) => sessionStorage.setItem(key, JSON.stringify(value)), key, value);
 
-  /** One tap of a finger on the control, where it stands on screen. */
-  const tap = async ({ page, waitFor }, selector) => {
-    const point = await waitFor(selector => {
-      const target = document.querySelector(selector);
-      if (!target) return null;
-      const { left, top, width, height } = target.getBoundingClientRect();
-      const at = { x: left + width / 2, y: top + height / 2 };
-      return target.contains(document.elementFromPoint(at.x, at.y)) && at;
-    }, `${selector} to be in reach of a finger`, 10_000, selector);
+  /** The middle of the control, once a finger can reach it there. */
+  const reach = ({ waitFor }, selector) => waitFor(selector => {
+    const target = document.querySelector(selector);
+    if (!target) return null;
+    const { left, top, width, height } = target.getBoundingClientRect();
+    const at = { x: left + width / 2, y: top + height / 2 };
+    return target.contains(document.elementFromPoint(at.x, at.y)) && at;
+  }, `${selector} to be in reach of a finger`, 10_000, selector);
+  const touchAt = async ({ page }, point) => {
     await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] });
     await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  /** One tap of a finger on the control, where it stands on screen. */
+  const tap = async (tab, selector) => touchAt(tab, await reach(tab, selector));
+  /** Two taps on the same spot, the control's once it stands still: the second lands on whatever is there by then. */
+  const doubleTap = async (tab, selector) => {
+    let point = null;
+    for (let last = null; !point || point.x !== last.x || point.y !== last.y;) {
+      last = point ?? {};
+      await sleep(DOUBLE_TAP_MS);
+      point = await reach(tab, selector);
+    }
+    await touchAt(tab, point);
+    await sleep(DOUBLE_TAP_MS);
+    await touchAt(tab, point);
+    await sleep(DOUBLE_TAP_SETTLE_MS);
   };
   /** A button by its words, first on screen. */
   const press = ({ waitFor }, scope, words) => waitFor((scope, words) => {
@@ -380,14 +399,14 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       return [first.map(animal => [animal, animal]), second.map((animal, i) => [animal, i < wrong ? second[(i + 1) % wrong] : animal])];
     };
     const orderOf = ({ animals, traits }) => [animals.map(({ animal }) => animal), traits.map(({ trait }) => trait)];
-    /** Plays the open match to its end; gives the orders it showed. */
-    const playMatch = async (tab, right, act = tap) => {
+    /** Plays the open match to its end, each control with `act`, the hand-ins with `handIn`; gives the orders it showed. */
+    const playMatch = async (tab, right, act = tap, handIn = act) => {
       const orders = [];
       for (const [screen, pairs] of pairsFor(right).entries()) {
         orders.push(orderOf(await matchOn(tab, partOf(screen))));
         await placeAll(tab, pairs, act);
         await atOnce(tab, '[data-hand-in]:not(:disabled)');
-        await act(tab, '[data-hand-in]');
+        await handIn(tab, '[data-hand-in]');
       }
       return orders;
     };
@@ -877,6 +896,41 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     });
     await Promise.all([byKeyboard(), everyBadge(), besideRun()]);
     lap('match');
+
+    // A double tap where one step's button gives way to the next one's, in the same place: one step, never two. By itself,
+    // so the taps come when they should.
+    await inContext(async tab => {
+      const { evaluate } = tab;
+      const stageOn = () => evaluate(() => document.querySelector('main [data-screen]')?.dataset.screen ?? null);
+      const startAt = async at => {
+        await putInTab(tab, RUN_KEY, runAt(at));
+        await reload(tab);
+      };
+      const checkStep = async (what, at, stage) => {
+        const seen = [(await inTab(tab, RUN_KEY)).at, await stageOn()];
+        check(`chapter: a double tap ${what} goes one step`, same(seen, [at, stage]), JSON.stringify(seen));
+      };
+      await open(tab, EXPLORE_PATH);
+      await screenOn(tab, 'primer');
+      await startAt(1);
+      const { mysteryId } = await boardOn(tab);
+      await evaluate(id => window.__nameIt(id), mysteryId);
+      await cardUp(tab);
+      await doubleTap(tab, `${CARD} .btn-primary`);
+      await checkStep('on the round-end card', 2, 'review');
+      await startAt(2);
+      await screenOn(tab, 'review');
+      await doubleTap(tab, '[data-next]');
+      await checkStep('at a review', 3, 'primer');
+
+      await open(tab, REVIEW_PATH);
+      await homeOn(tab);
+      await tap(tab, '[data-match]');
+      await playMatch(tab, 11, tap, doubleTap);
+      const kept = await inTab(tab, MATCH_KEY);
+      check('chapter: a double tap on the last hand-in stays at the result', kept?.handedIn === 2 && await stageOn() === 'home' && await evaluate(() => document.querySelector('[data-result]')?.dataset.result) === '11', JSON.stringify([kept, await evaluate(() => location.pathname), await stageOn()]));
+    });
+    lap('double taps');
 
     /** A browser that refuses both storages: from the first primer to the badge in one visit. */
     const storageRefused = () => inContext(async tab => {
