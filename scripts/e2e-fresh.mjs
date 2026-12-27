@@ -10,6 +10,8 @@ const DIR = '.next-e2e';
 const LOG = `${DIR}/server.log`;
 const UP_TIMEOUT_MS = 180_000;
 const STOP_TIMEOUT_MS = 5_000;
+// A full run takes about 25 min on a 2-CPU machine; one once sat idle for 45.
+const RUN_TIMEOUT_MIN = Number(process.env.E2E_TIMEOUT_MIN ?? 60);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** A child in its own process group, so stopping it takes what it started too (next-server, Chrome). */
@@ -64,10 +66,14 @@ try {
   }
   const run = startGroup(process.execPath, ['scripts/e2e.mjs'], { env: { ...process.env, E2E_BASE_URL: base }, stdio: 'inherit' });
   groups.push(run);
-  code = await run.exited;
+  const limit = new Promise(resolve => setTimeout(() => {
+    console.error(`e2e:fresh: no result after ${RUN_TIMEOUT_MIN} min; stopping the run`);
+    resolve(1);
+  }, RUN_TIMEOUT_MIN * 60_000));
+  code = await Promise.race([run.exited, limit]);
 } catch (error) {
   console.error(`e2e:fresh: ${error.message}`);
 } finally {
-  await stopGroup(server);
+  await Promise.all(groups.map(stopGroup));
 }
 process.exit(code);
