@@ -74,7 +74,7 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -399,6 +399,27 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+```
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `PanelKnown.out` conflates ruled-out and released animals. Preserve both states and expose whether marking is allowed. Otherwise the panel can offer invalid actions after release or round end.
+2. Define the move boundary for `focusAfter`. Capture the last quiet state before the first clear and retain it through automatic rule-outs. Otherwise a delayed rule-out can replace a newly earned camera answer.
+3. Capped progress cannot determine which question received more gems when both finish together. Preserve per-move gem totals for that comparison.
+4. Define how map generation handles remote islands and the antimeridian. Otherwise individual regions can span nearly the entire world, defeating the zoom rule.
+5. Preserve the mystery row’s accessible identification after the reveal. An outline and `data-match` alone do not identify it to screen readers.
+6. The 42 px panel drops collected note pictures and earlier map answers. Provide an accessible compact way to revisit both, as required by the brief.
+
+SHOULD-CONSIDER:
+1. Keep the notes button outside the scrolling chip strip so its flight target stays visible.
+2. Require chapter panel photos to use the existing preloaded picture cache.
+3. Give question and note taps precedence over a previously selected animal.
+4. Keep review text clear of the existing opaque clash stripes.
+5. Retain upper bounds in layout checks to catch oversized boards and drawers.
+
+Reviewed `agent/cc-picture-grid` at `b16d480e`. Remote freshness is unverified because the read-only workspace blocked fetch.
+```
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -419,5 +440,6 @@ SHOULD-CONSIDER:
 - 2026-12-27 21:05 UTC: Baseline. Typecheck, lint and 311 unit tests pass; E2E 2483/2484, the one failure (a wait in the `requests` part) passed when that part ran again, 106/106.
 - 2026-12-27 21:22 UTC: Architecture. Findings and target design written; sizes and the map measured in the running app by the architect. The lead spot-checked the code references the design rests on (camera row, flight targets, drawer top, Greenland, exact E2E heights, how-to key): they hold. No code changed, so no tests run.
 - 2026-12-27 21:37 UTC: Fable review: APPROVE_WITH_CHANGES, 5 MUST-FIX, so the Revision stage is needed. The lead checked the code each MUST-FIX cites (the map script's area filter, the striped cells, the ungated `rule()`, the sr-only "On camera: ", the E2E's YES/NO readers): it reads as the review says. The live map boxes in item 1 are the reviewer's own query, not repeated. No code changed, so no tests run.
+- 2026-12-27 21:38 UTC: Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX. New beyond Fable's: gem counts are capped, so two questions finishing together can't be ranked by them (item 3), and the 42 px panel drops the note pictures and earlier map answers (item 6; Fable accepted that as an arguable call, so the Revision has to settle it). Items 1, 2, 4 and 5 overlap Fable's. The lead checked items 1 to 3 in `animalBoard.ts:389,481,494-512,538-549` and `useAnimalSession.ts:166-174,286-303`: they hold. No code changed, so no tests run.
 
 ## Summary
