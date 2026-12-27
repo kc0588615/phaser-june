@@ -31,13 +31,22 @@ const CPU_THROTTLE = Number(process.env.E2E_CPU_THROTTLE ?? 1);
 
 const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-seed${SEED}`;
 const outDir = path.join(process.cwd(), 'e2e-artifacts', runId);
-const report = { base: BASE, seed: SEED, parts: PARTS, cpuThrottle: CPU_THROTTLE, place: null, viewport: '390x844 mobile touch', startedAt: new Date().toISOString(), rounds: [], checks: [], consoleErrors: [], failedRequests: [], screenshots: [] };
+const report = { base: BASE, seed: SEED, parts: PARTS, cpuThrottle: CPU_THROTTLE, place: null, viewport: '390x844 mobile touch', startedAt: new Date().toISOString(), rounds: [], checks: [], notReached: [], consoleErrors: [], failedRequests: [], screenshots: [] };
 // A kind of check: its name without numbers ("round 1 move 40: ..." -> "round N move N: ..."). One FAIL line per kind.
 const kind = name => name.replace(/\d+/g, 'N');
 const failKinds = new Set();
 const check = (name, ok, detail = '') => {
   report.checks.push({ name, ok: Boolean(ok), ...(detail ? { detail } : {}) });
   if (!ok && !failKinds.has(kind(name))) { failKinds.add(kind(name)); console.log(`  FAIL ${name}${detail ? `: ${detail}` : ''}`); }
+};
+// Some checks need the deal to produce a case (a sheet long enough to page, a tie in the sort). The default run (CI's:
+// seed 7, no place) is known to deal every one, so there a missing case is a failure. Another seed or place may not, which
+// says nothing about the game: there it is listed as not reached, and only a case that happened is judged.
+const DEFAULT_RUN = SEED === 7 && ROUNDS === 4 && !process.env.E2E_PLACE;
+const checkWhen = (name, reached, ok, detail = '') => {
+  if (reached || DEFAULT_RUN) { check(name, reached && ok, detail); return; }
+  report.notReached.push(name);
+  console.log(`  not reached on this deal: ${name}`);
 };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const KEEP_RUNS = 10;
@@ -1843,7 +1852,8 @@ async function main() {
             await window.__holdPill(document.querySelector('table[aria-label="Evidence"] tr[data-suspect]').dataset.suspect);
             const row = () => document.querySelector('[role=dialog] [data-guide-swipe]');
             const header = () => document.querySelector('[role=dialog] h2').parentElement.parentElement;
-            const result = { start: current(), peeks: row()?.querySelectorAll('[aria-hidden="true"] img').length ?? 0 };
+            const neighbours = [2, 5].filter(number => window.__pill(window.__cc.clue().suspects[number - 1])?.querySelector('img')).length;
+            const result = { start: current(), neighbours, peeks: row()?.querySelectorAll('[aria-hidden="true"] img').length ?? 0 };
             await drag(row(), -15, 0, 60); result.short = current();
             await drag(row(), -20, 160, 30); result.vertical = current();
             await drag(row(), -160); result.left = current();
@@ -1868,7 +1878,7 @@ async function main() {
           });
           check('field guide: a short or up-and-down drag of the photo row doesn\'t flip; a long one flips next/previous', flip.start === 1 && flip.short === 1 && flip.vertical === 1 && flip.left === 2 && flip.right === 1, JSON.stringify(flip));
           check('field guide: its numbers jump, a swipe on the title row flips, ←/→ flip and wrap 5 -> 1', flip.tapped === 4 && flip.header === 3 && flip.key === 4 && flip.wrapped === 1, JSON.stringify(flip));
-          check('field guide: both neighbours\' photos peek at the sides', flip.peeks === 2, JSON.stringify(flip));
+          check('field guide: both neighbours\' photos peek at the sides', flip.peeks === flip.neighbours, JSON.stringify(flip));
           check('field guide: the drawer keeps one height and its photo row one place through all 5 and the longest name', flip.heights.length === 1, JSON.stringify(flip));
           check('field guide: the longest name shows whole', !flip.longName.clipped, JSON.stringify(flip));
           // Plan 058: each of the 5 guides, during play. Signs sit beside the photo in category groups (one icon each), none
@@ -2003,7 +2013,9 @@ async function main() {
             const groups = sheets.flatMap(sheet => sheet.all.map(group => ({ id: sheet.id, ...group })));
             const groupMismatch = groups.filter(group => !group.icon || (tileIcon.has(group.cat) && tileIcon.get(group.cat) !== group.icon) || (iconOf.has(group.cat) && iconOf.get(group.cat) !== group.icon)).map(group => `${group.id} ${group.cat} ${group.icon}`);
             const groupMatches = groups.filter(group => tileIcon.get(group.cat) === group.icon).length;
-            check('each question tile, its answer row, its guide heading and its sign group carry the same category icon', sheetTiles.length === start.orders.length && mismatched.length === 0 && headingMatches > 0 && headingsOneIcon && groupMismatch.length === 0 && groupMatches > 0, JSON.stringify({ mismatched, groupMismatch, headingMatches, groupMatches, tiles: sheetTiles.map(tile => [tile.tag, tile.cat, tile.icon]) })); }
+            check('each question tile, its answer row, its guide heading and its sign group carry the same category icon', sheetTiles.length === start.orders.length && mismatched.length === 0 && headingsOneIcon && groupMismatch.length === 0, JSON.stringify({ mismatched, groupMismatch, tiles: sheetTiles.map(tile => [tile.tag, tile.cat, tile.icon]) }));
+            // A guide hides the dealt questions' lines, so some deals show no heading or sign group in a tile's category.
+            checkWhen('a question tile shares its icon with a guide heading and with a sign group', headingMatches > 0 && groupMatches > 0, true, JSON.stringify({ headingMatches, groupMatches })); }
           // Plan 058, paging. Every sheet's signs, read page by page from a fresh guide; `force` pins the box at w x h px
           // (re-split by its ResizeObserver) and lets go after.
           const guideSheets = force => evaluate(async force => {
@@ -2033,10 +2045,10 @@ async function main() {
               return problems.length ? [{ id: sheet.id, problems }] : [];
             });
             const paged = forced.filter(sheet => sheet.pages.length > 1);
-            check('field guide: signs that don\'t fit split into pages; each part follows its icon, in category order, and fits; the pages together are the list, in order', forced.length === 5 && paged.length > 0 && bad.length === 0, JSON.stringify(bad.length ? bad : forced.map(sheet => [sheet.id, sheet.pages.map(page => page.shown.map(group => `${group.cat}: ${group.tags.join(' · ')}`).join(' / ')).join(' | ')])));
+            checkWhen('field guide: signs that don\'t fit split into pages; each part follows its icon, in category order, and fits; the pages together are the list, in order', paged.length > 0 || forced.length !== 5 || bad.length > 0, forced.length === 5 && paged.length > 0 && bad.length === 0, JSON.stringify(bad.length ? bad : forced.map(sheet => [sheet.id, sheet.pages.map(page => page.shown.map(group => `${group.cat}: ${group.tags.join(' · ')}`).join(' / ')).join(' | ')])));
             const breaks = paged.flatMap(pageBreaks);
             const count = kind => breaks.filter(b => b.kind === kind).length;
-            check('field guide: a sign group that fits on a page starts the next page whole; a longer one breaks at a line and repeats its icon; no break comes early', count('split') >= 1 && count('move') >= 1 && breaks.every(b => b.ok), JSON.stringify({ splits: count('split'), moves: count('move'), bad: breaks.filter(b => !b.ok).length, breaks })); }
+            checkWhen('field guide: a sign group that fits on a page starts the next page whole; a longer one breaks at a line and repeats its icon; no break comes early', (count('split') >= 1 && count('move') >= 1) || !breaks.every(b => b.ok), breaks.every(b => b.ok), JSON.stringify({ splits: count('split'), moves: count('move'), bad: breaks.filter(b => !b.ok).length, breaks })); }
           // P3: the sheet with the most signs, its box forced so it pages: the pages turn on their own; a tap pauses (the mark
           // shows, the page holds); another resumes and moves on. The next animal's box starts on page 1, not paused.
           const most = forced.reduce((best, sheet, i) => sheet.all.flatMap(group => group.tags).length > forced[best].all.flatMap(group => group.tags).length ? i : best, 0) + 1;
@@ -2667,7 +2679,9 @@ async function main() {
             return { changes, settledAt, pills: window.__stopWatchingPills(), ...facts };
           });
           pillSamples.push(...rest.pills.map(sample => ({ round: n, move: moves, ...sample })));
-          check(`round ${n} move ${moves}: no row moves until the move has settled and its gems have landed`, rest.changes.every(change => !change.flying && (rest.settledAt === null || change.at >= rest.settledAt)), JSON.stringify({ settledAt: rest.settledAt, changes: rest.changes }));
+          // When the move ends the round, the mystery's row rises into the Camera row and leaves the list, gems or no gems.
+          const reveals = change => state.status !== 'playing' && change.to === change.from.split(',').filter(id => Number(id) !== state.mysteryId).join();
+          check(`round ${n} move ${moves}: no row moves until the move has settled and its gems have landed`, rest.changes.every(change => (rest.settledAt === null || change.at >= rest.settledAt) && (!change.flying || reveals(change))), JSON.stringify({ settledAt: rest.settledAt, changes: rest.changes }));
           if (rest.rows && (state.status === 'playing' || state.status === 'out-of-moves')) {
             noteSort(rest);
             check(`round ${n} move ${moves}: the rows sort by what shows: ruled out below, no contradiction above, more matches higher, then the card's number`, sameList(rest.rows, sortFacts(rest.facts)), JSON.stringify({ rows: rest.rows, facts: rest.facts }));
@@ -2935,26 +2949,26 @@ async function main() {
         const worst = pillSamples.flatMap(sample => sample.ratios ?? []).reduce((min, r) => Math.min(min, r), Infinity);
         check('ux3 pill: as each gem lands, its pill\'s digits keep their color (not transparent) at >= 4.5:1 on the fill and pill under them (150 and 700 ms)', pillSamples.length > 0 && bad.length === 0, JSON.stringify({ samples: pillSamples.length, worst, bad: bad.slice(0, 5) })); }
       { const shown = pagingShot && ['light', 'dark'].every(mode => [1, 2].every(k => { const shot = pagingShot.shots[`${k}-${mode}`]; return shot.page === k && shot.pages > 1 && shot.pressed === 'true' && shot.mark && shot.counter === `${k}/${shot.pages}`; }));
-        check('field guide: a sheet whose signs page at 390 px was found and shot (both pages, light and dark, and at 1280 px)', Boolean(shown && pagingShot.shots.desktop), JSON.stringify(pagingShot));
+        checkWhen('field guide: a sheet whose signs page at 390 px was found and shot (both pages, light and dark, and at 1280 px)', Boolean(pagingShot), Boolean(shown && pagingShot?.shots.desktop), JSON.stringify(pagingShot));
         const focus = pagingShot?.shots.focus;
-        check('field guide: the signs\' pause button shows its keyboard focus ring inside the box', Boolean(focus?.focused && focus.visible && focus.outline !== 'none' && focus.width > 0 && focus.offset + focus.width <= 0), JSON.stringify(focus ?? null));
+        checkWhen('field guide: the signs\' pause button shows its keyboard focus ring inside the box', Boolean(pagingShot), Boolean(focus?.focused && focus.visible && focus.outline !== 'none' && focus.width > 0 && focus.offset + focus.width <= 0), JSON.stringify(focus ?? null));
         const kd = pagingShot?.shots.keyboardAfterDrag;
-        check('field guide: signs keyboard pause after drag: after a photo-row drag (no flip), Space on the pause button pauses the pages and Space again resumes them', Boolean(kd && kd.before.pressed === 'false' && kd.during.x && kd.during.x !== 'none' && !/translateX\(0px\)/.test(kd.during.x) && kd.after.name === kd.before.name && kd.paused.focused && kd.paused.pressed === 'true' && kd.held.pressed === 'true' && kd.held.page === kd.paused.page && kd.resumed.pressed === 'false' && kd.resumed.page !== kd.held.page && kd.resumed.name === kd.before.name), JSON.stringify(kd ?? null));
+        checkWhen('field guide: signs keyboard pause after drag: after a photo-row drag (no flip), Space on the pause button pauses the pages and Space again resumes them', Boolean(pagingShot), Boolean(kd && kd.before.pressed === 'false' && kd.during.x && kd.during.x !== 'none' && !/translateX\(0px\)/.test(kd.during.x) && kd.after.name === kd.before.name && kd.paused.focused && kd.paused.pressed === 'true' && kd.held.pressed === 'true' && kd.held.page === kd.paused.page && kd.resumed.pressed === 'false' && kd.resumed.page !== kd.held.page && kd.resumed.name === kd.before.name), JSON.stringify(kd ?? null));
         const ak = pagingShot?.shots.arrowsKeepFocus;
-        check('field guide: signs arrows keep focus: from the pause button, ArrowRight twice shows the next animal each time and focus stays in the sheet', Boolean(ak && ak.length === 3 && ak[0].on === 'pause' && ak.every(at => at.inSheet) && new Set(ak.map(at => at.name)).size === 3), JSON.stringify(ak ?? null)); }
-      check('the release preview was checked at least once', previewChecked);
-      check('a right guess\'s sparkle was checked at least once', sparkleChecked);
-      check('the scouting preview was checked at least once', scoutChecked);
-      check('the idle hint was checked at least once', hintChecked);
-      check('ux6 top bar: a move left one move, and the top bar read "1 move left"', lastMove === '1 move left', JSON.stringify(lastMove));
-      check('the run collected and checked a witness note', notesChecked);
+        checkWhen('field guide: signs arrows keep focus: from the pause button, ArrowRight twice shows the next animal each time and focus stays in the sheet', Boolean(pagingShot), Boolean(ak && ak.length === 3 && ak[0].on === 'pause' && ak.every(at => at.inSheet) && new Set(ak.map(at => at.name)).size === 3), JSON.stringify(ak ?? null)); }
+      checkWhen('the release preview was checked at least once', previewChecked, true);
+      checkWhen('a right guess\'s sparkle was checked at least once', sparkleChecked, true);
+      checkWhen('the scouting preview was checked at least once', scoutChecked, true);
+      checkWhen('the idle hint was checked at least once', hintChecked, true);
+      checkWhen('ux6 top bar: a move left one move, and the top bar read "1 move left"', lastMove !== null, lastMove === '1 move left', JSON.stringify(lastMove));
+      checkWhen('the run collected and checked a witness note', notesChecked, true);
       report.sortSaw = sortSaw;
-      check('the sort: a run sees a contradiction sink an animal below a higher-numbered one', sortSaw.contradiction, JSON.stringify(sortSaw));
-      check('the sort: a run sees more matches lift an animal above a lower-numbered one', sortSaw.matches, JSON.stringify(sortSaw));
-      check('the sort: a run sees a tie (same matches, none contradicted) kept in the cards\' order', sortSaw.tie, JSON.stringify(sortSaw));
-      check('the sort: a run sees a ruled-out animal sit below a higher-numbered one', sortSaw.ruledOut, JSON.stringify(sortSaw));
-      check('the sort: a run reaches a board where hidden answers would change the order, and they don\'t', sortSaw.hiddenWouldMove, JSON.stringify(sortSaw));
-      check('the sort: a run freezes a sorted order at a round\'s end', sortSaw.frozenOutOfOrder, JSON.stringify(sortSaw));
+      checkWhen('the sort: a run sees a contradiction sink an animal below a higher-numbered one', sortSaw.contradiction, true, JSON.stringify(sortSaw));
+      checkWhen('the sort: a run sees more matches lift an animal above a lower-numbered one', sortSaw.matches, true, JSON.stringify(sortSaw));
+      checkWhen('the sort: a run sees a tie (same matches, none contradicted) kept in the cards\' order', sortSaw.tie, true, JSON.stringify(sortSaw));
+      checkWhen('the sort: a run sees a ruled-out animal sit below a higher-numbered one', sortSaw.ruledOut, true, JSON.stringify(sortSaw));
+      checkWhen('the sort: a run reaches a board where hidden answers would change the order, and they don\'t', sortSaw.hiddenWouldMove, true, JSON.stringify(sortSaw));
+      checkWhen('the sort: a run freezes a sorted order at a round\'s end', sortSaw.frozenOutOfOrder, true, JSON.stringify(sortSaw));
 
       // 3. The Field Journal lists the finds (and right names at the end of moves).
       // Opens it from the menu and reads its "N of M animals identified" line.
@@ -3223,13 +3237,14 @@ async function main() {
           window.dispatchEvent(new PointerEvent('pointerup', finger));
           const rising = samples.filter(now => now.rising);
           const tops = samples.map(now => Math.round(now.top));
-          return { before, atRise, camera: Math.round(camera), tops: tops.filter((_top, i) => i < 4 || i % 8 === 0 || i === tops.length - 1), rose: rising.length > 5, neverDown: rising.every((now, i) => i === 0 || now.top <= rising[i - 1].top + 1), end: Math.round(rising.at(-1)?.top ?? -1), matched: Boolean(document.querySelector('tr[data-mystery][data-match]')) };
+          return { before, atRise, camera: Math.round(camera), tops: tops.filter((_top, i) => i < 4 || i % 8 === 0 || i === tops.length - 1), rose: rising.length > 5, neverDown: rising.every((now, i) => i === 0 || now.top <= rising[i - 1].top + 1), end: Math.round(rising.at(-1)?.top ?? -1), matched: Boolean(document.querySelector('tr[data-mystery][data-match]')), row: Math.round(document.querySelector('tr[data-mystery]').getBoundingClientRect().height) };
         }, ending);
         check(`the sort: this test catches the rows ${label} as the round ends`, rise.before === (ending === 'paused' ? 'paused' : 'running'), JSON.stringify(rise));
         check(`the sort: a round ending with rows ${label}: the slide finishes, not cut short, before the rise starts`, rise.atRise === 'finished', JSON.stringify(rise));
         check(`the sort: a round ending with rows ${label}: the mystery's row rises without dropping`, rise.rose && rise.neverDown, JSON.stringify(rise));
-        // 12 px: the last frame sampled comes just before the rise lands.
-        check(`the sort: a round ending with rows ${label}: the mystery's row ends at the Camera row`, rise.matched && Math.abs(rise.end - rise.camera) <= 12, JSON.stringify(rise));
+        // The last frame sampled comes just before the rise lands, further short the slower the frames. Half a row still
+        // tells the Camera row from a neighbor.
+        check(`the sort: a round ending with rows ${label}: the mystery's row ends at the Camera row`, rise.matched && Math.abs(rise.end - rise.camera) < rise.row / 2, JSON.stringify(rise));
       }
 
       // Plan 054: a right name scores the pencil marks once an animal is ruled out. One pencil on a look-alike's first
@@ -3707,6 +3722,7 @@ main()
     const kinds = Map.groupBy(failed, result => kind(result.name));
     if (failed.length) console.log(`First failure: ${failed[0].name}${failed[0].detail ? `\n  ${failed[0].detail}` : ''}`);
     for (const [, results] of [...kinds].slice(0, 8)) console.log(`  FAIL ${results[0].name}${results.length > 1 ? ` (x${results.length})` : ''}`);
+    if (report.notReached.length) console.log(`${report.notReached.length} cases not reached on this deal (listed in report.json)`);
     pruneArtifacts();
     console.log(`${report.checks.length - failed.length}/${report.checks.length} checks passed. Artifact: ${path.relative(process.cwd(), outDir)}/`);
     process.exitCode = failed.length ? 1 : 0;

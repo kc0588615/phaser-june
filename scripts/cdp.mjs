@@ -8,6 +8,8 @@ import path from 'node:path';
 
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// One command that never answers would stall a run for good: waitFor's own limit is only read between answers.
+const COMMAND_TIMEOUT_MS = Number(process.env.E2E_COMMAND_TIMEOUT_MS ?? 600_000);
 
 /** A minimal Chrome DevTools Protocol client over the browser's WebSocket. */
 export function connect(url) {
@@ -20,6 +22,7 @@ export function connect(url) {
     const waiting = message.id && pending.get(message.id);
     if (waiting) {
       pending.delete(message.id);
+      clearTimeout(waiting.timer);
       if (message.error) waiting.reject(new Error(`${waiting.method}: ${message.error.message}`));
       else waiting.resolve(message.result);
     } else {
@@ -30,11 +33,12 @@ export function connect(url) {
     opened: new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error(`Could not connect to ${url}`)); }),
     send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
       const id = ++nextId;
-      pending.set(id, { resolve, reject, method });
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method}: no answer in ${COMMAND_TIMEOUT_MS / 1000} s`)); }, COMMAND_TIMEOUT_MS);
+      pending.set(id, { resolve, reject, method, timer });
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     }),
     on: listener => listeners.push(listener),
-    close: () => ws.close(),
+    close: () => { for (const { timer } of pending.values()) clearTimeout(timer); ws.close(); },
   };
 }
 
