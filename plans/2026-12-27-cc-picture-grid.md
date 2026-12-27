@@ -73,7 +73,7 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -319,6 +319,84 @@ One set for all boards. The implementer writes plain placeholders; Gemini rewrit
 
 ## Architecture review (Fable)
 
+Checked against `9064a919` (code as `7c637946`). The seven findings are real: every cited line holds. The height sums hold at all five sizes, and the board is never smaller than today, because the 98 px panel equals today's status line plus the Camera row and its divider (56 + 34 + 8), and the 42 px one equals the row and divider. `PanelKnown` and the two picture functions can't reach the mystery. Not run: the E2E.
+
+```
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. The map script's rule for small parts is missing, and the map breaks without it. Section 4 says only
+   "grouped by regionOfCountry, 0.5° simplification". In live natural_earth.countries the USA's box is
+   -179.1..179.8 (Aleutians past 180°), New Zealand's -178.0..178.8, and Australia reaches -54.8. Grouped as
+   written, usa-canada and australia-nz are about 358° wide, so the zoom rule (125°) shows the whole world for
+   three of the six regions the chapter asks about. The script's own filter (ST_Area(part) > 0.5,
+   scripts/clue-world-map.ts:23) drops the Galápagos instead: Isabela is about 0.38 square degrees, Floreana
+   about 0.01. The plan's spans (108x83, 105x100) show the architect's test page dropped the right parts, but
+   not how. Fix: write the rule (which parts go; the ring sits on a fixed point, since Floreana is in no
+   shape), and make the script fail when a region the chapter asks about has a box wider than about 130°, or
+   South America's doesn't reach -91°.
+2. At the review, a word on the red stripes can't be read. The design shows Yes/No in cells and says
+   "clashing cells keep their stripes". Today those cells hold no visible text at the review
+   (EvidenceGrid.tsx:437, `!done`), and .ev-stripes is 2 px lines of full --error (globals.css:505).
+   neutral-7 and color-1 on --error are about 1.0:1, so every stripe cuts the letters. axe can't measure text
+   over a background image, so no check would catch it. Fix: say what an answered column's cell shows at the
+   review. Simplest: the word, the red fill and the mockup's ring, no stripes. The cell's word against the
+   head's stamp already tells it without color.
+3. Rule out / Bring back stay live after the round ends. "Round end and review: stays on the last view", and
+   that view can be a ruled-out animal with Bring back. mark() ignores it once the round isn't playing
+   (animalBoard.ts:540), but markSuspect still returns true (useAnimalSession.ts:290), so rule() says "The ...
+   is back in." (AnimalGame.tsx:522-527). Today both ways in are gated (AnimalGame.tsx:595 `onMark`,
+   AnimalSheets.tsx:93 `canMark`). The out-of-moves sheet covers only the board, so the panel can be tapped
+   then too. Fix: the panel's buttons use the same gate (status 'playing', not released).
+4. Screen readers lose which row is the camera's animal. Today the risen row's name starts with the sr-only
+   words "On camera: " (EvidenceGrid.tsx:263). The new reveal gives the row an outline and data-match only.
+   Fix: keep those words on the mystery's row from the reveal on.
+5. E2E: "YES/NO -> Yes/No" on the head's text reads labels as answers. e2e.mjs:315 and :320 test the cell's
+   whole text. A head's text also holds its label, and "North Africa?" and "North Europe?"
+   (questionMatch.ts:136,139) match /No/. __gridFlying would stop waiting for those columns, and __watchRows'
+   "no re-order while gems fly" check would pass without testing anything. Fix: the stamp gets its own
+   element or attribute for what is shown (not data-answer, which is the rules' own), and the tests read that.
+
+MISSED:
+1. The ring becomes the only visible progress, so it needs its own contrast (WCAG 1.4.11, 3:1). The gem
+   colors are about 1.3 to 2.5:1 on the light page (constants.ts:10). Draw the filled part in a color that
+   passes against the track and the page in both themes (neutral-10, or a thicker line). The pill's contrast
+   watch (e2e.mjs:397-422) has no successor in section 8: give the ring a check, or it is dropped silently.
+2. "Before is the state when the move began" hides a race. The first clear's results are in the round state
+   in the same commit that sets `busy` (useAnimalSession.ts:173, AnimalGame.tsx:351; notes and releases
+   change at once, animalBoard.ts:491,495), and Auto rule-out marks one commit after quiet begins
+   (useAnimalSession.ts:300). So "before" must be the last quiet state seen before the move, kept until the
+   next move starts. Taken when `busy` turns true, it misses a note or release from the first clear.
+   Refreshed at quiet, the auto-ruled-out animal replaces the new answer, against scope item 6. Add a check to
+   the panel part: Auto rule-out on, one move lands an answer and rules an animal out, the panel shows the
+   answer.
+3. The reveal has no motion on every win by release. The other four are out by then, so the mystery's row is
+   already first (suspectOrder.ts:14), dy is 0, and the reveal is an outline appearing. Today it always moves,
+   and the camera card turns into the photo. Give that case a visible beat (the row's existing pulse is
+   enough). The sort test's `rose` check (e2e.mjs:3240) must set up a mystery that isn't first. And re-order
+   the row, don't mount it again: a new <img> for the mystery at round end is a request that names it, which
+   is why EvidenceGrid.tsx:109,262 uses `loaded` today. The requests part would fail.
+4. Under 560 px tall (375x548 is the iPhone SE in Safari, e2e.mjs:1053) the 42 px panel has no note chips and
+   no earlier marks on the map, so scope items 4 and 5 don't hold there. That is acceptable, but it isn't
+   under "Arguable calls". Add it, so the owner sees it.
+
+SHOULD-CONSIDER:
+1. Zoom rule: say "skip a region that doesn't fit", not "while". Round 2's order is USA, Australia, East
+   Asia: stopping at USA would drop Australia from East Asia's view, against the plan's own table.
+2. Heights: keep the exact checks with the new numbers (e2e.mjs:1124-1126), measured once. "At least" lets a
+   board or field guide that is too tall pass.
+3. Animal view at 320x720: by the plan's own numbers, 78 px plus a second name line is over the 90 px there.
+   Check it before building the rest. At `narrow`, use initials as the grid does, or leave the strip out of
+   this view.
+4. Give each picture role img and a name with its state ("West Africa: no"), and each note chip a name. Keep
+   one button element whose label flips between Rule out and Bring back, so keyboard focus survives.
+5. Small traps. `font-data` (Open Runde) is cut to a few letters with no g, y, Y or N (globals.css:54-58), so
+   "12 of 20 gems" and the stamp need the UI font. AGENTS.md's Testing section lists the E2E parts: add
+   `panel`. Name the stale website pictures in the Summary. The arguable calls are otherwise the safest
+   options. For call 1, the rule's "outline" is the animal's real range outline (field-hud.md:65,173), not a
+   turtle shape all five share.
+```
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -340,5 +418,6 @@ One set for all boards. The implementer writes plain placeholders; Gemini rewrit
 
 - 2026-12-27 21:05 UTC: Baseline. Typecheck, lint and 311 unit tests pass; E2E 2483/2484, the one failure (a wait in the `requests` part) passed when that part ran again, 106/106.
 - 2026-12-27 21:22 UTC: Architecture. Findings and target design written; sizes and the map measured in the running app by the architect. The lead spot-checked the code references the design rests on (camera row, flight targets, drawer top, Greenland, exact E2E heights, how-to key): they hold. No code changed, so no tests run.
+- 2026-12-27 21:37 UTC: Fable review: APPROVE_WITH_CHANGES, 5 MUST-FIX, so the Revision stage is needed. The lead checked the code each MUST-FIX cites (the map script's area filter, the striped cells, the ungated `rule()`, the sr-only "On camera: ", the E2E's YES/NO readers): it reads as the review says. The live map boxes in item 1 are the reviewer's own query, not repeated. No code changed, so no tests run.
 
 ## Summary
