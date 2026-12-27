@@ -9,6 +9,8 @@ const nextConfig = {
     outputFileTracingRoot: path.dirname(fileURLToPath(import.meta.url)),
     trailingSlash: true,
     poweredByHeader: false,
+    // Dev only: Next's corner badge sits on a board cell in tests and screenshots.
+    devIndicators: false,
     // Dev only: open the WSL dev server from Windows by its 172.x address (otherwise Next blocks its live reload and the page keeps reloading).
     allowedDevOrigins: ['172.*.*.*'],
 
