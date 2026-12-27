@@ -27,6 +27,8 @@ const WINDOWS = [
   { size: [1280, 1080], row: 52, photo: 48, room: 524 },
 ];
 const RISE_MS = 800;
+/** Tries at one swipe: on a busy machine a scripted one can fall within a single long frame, and the board sees none. */
+const SWIPES = 3;
 /** The phones the screenshots are taken on. */
 const SHOT_SIZES = [[390, 844], [375, 667]];
 
@@ -165,13 +167,15 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
     });
     /** Plays the move that clears most of these gem colors, and waits until the last gem has landed. */
     const playFor = async gems => {
-      const played = await evaluate(async gems => {
+      const played = await evaluate(async (gems, swipes) => {
         const cc = window.__cc;
         const wanted = move => move.colors.filter(color => gems.includes(color)).length;
         const move = cc.validMoves().reduce((best, other) => (!best || wanted(other) > wanted(best) ? other : best), null);
-        const drag = await cc.drag(move, { input: 'touch', timeoutMs: 30_000 });
-        return { counted: drag.counted, timedOut: drag.timedOut, blocked: drag.blocked };
-      }, gems);
+        for (let tries = 1; ; tries++) {
+          const { counted, timedOut, blocked } = await cc.drag(move, { input: 'touch', timeoutMs: 30_000 });
+          if (counted || timedOut || blocked || tries === swipes) return { counted, timedOut, blocked, tries };
+        }
+      }, gems, SWIPES);
       await evaluate(() => new Promise(resolve => setTimeout(resolve, 900))); // the flights, or the catch-up after them
       return played;
     };
@@ -212,6 +216,42 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
         const word = truth(order) ? 'Yes' : 'No';
         check(`panel: a full question the camera answers ${word} is stamped ${word}, and its name says so`, order.answer === word.toLowerCase() && head.stamp === word.toLowerCase() && head.word === word && head.name.includes(`The camera says ${word}`), JSON.stringify({ order: { have: order.have, answer: order.answer }, head }));
       }
+    };
+
+    /** An animal ruled out just after the move, while its gems still fly to the heads: the row waits for them. */
+    const checkWaiting = async () => {
+      await deal();
+      await steadyFrames();
+      const seen = await evaluate(async swipes => {
+        const cc = window.__cc;
+        cc.speed(4);
+        const gems = cc.clue().orders.map(order => order.gem);
+        const move = cc.validMoves().find(other => other.colors.some(color => gems.includes(color)));
+        const settled = () => cc.events(200).filter(event => event.name === 'clue-board-settled').length;
+        const before = settled();
+        window.__watchRows();
+        let drag, tries = 0;
+        do {
+          tries++;
+          let over = false;
+          drag = cc.drag(move, { input: 'touch', timeoutMs: 30_000 }).finally(() => { over = true; });
+          // Its flights slowed down, a gem is still in the air when the board settles, and the heads catch up 600 ms after that.
+          while (settled() === before && !over) {
+            for (const gem of document.querySelectorAll('.ev-fly')) for (const flight of gem.getAnimations()) flight.playbackRate = 0.1;
+            await new Promise(resolve => requestAnimationFrame(resolve));
+          }
+        } while (settled() === before && tries < swipes);
+        const id = window.__rows()[0];
+        const flying = window.__gridFlying();
+        window.__keyMark(id, true);
+        await drag;
+        await window.__gridRest();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        return { id, flying, tries, changes: window.__stopWatchingRows(), rows: window.__rows() };
+      }, SWIPES);
+      report.panel.waiting = seen;
+      check('panel: this move settles with a gem still in the air', seen.flying, JSON.stringify(seen));
+      check('panel: a row moves only once every gem has landed', seen.changes.length > 0 && seen.changes.every(change => !change.flying) && seen.rows.at(-1) === seen.id, JSON.stringify(seen));
     };
 
     /** Ends the round by a wrong name with the mystery's row at the bottom, and watches the rows to the round-end card. */
@@ -277,6 +317,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
     await deal();
     await checkSizes();
     await checkFilling();
+    await checkWaiting();
     await checkRise(false);
     await checkRise(true);
     check('panel: the checks ran to the end', true);
