@@ -71,7 +71,7 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -80,6 +80,32 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-27, branch `agent/cc-picture-grid` `7c637946` = `origin/main` `eb8c249d` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-picture-grid`.
+
+- `npm install` ran, no file changed. No migration: the repo has none, and the mission does no DB writes. `.env.local` points at live `phaser_june` (read only here; the file's "dev copy" comment is out of date).
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 311 pass, 0 fail. Logs `$S/baseline-{typecheck,lint,test}.log`. Not run: `npm run build` and `npm run e2e:site` (CI runs both).
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`, seed 7: **2483/2484, exit 1**, 34 min. The one failure is in the `requests` part: "requests never stopped after the end of board 2 reloaded (1 on their way)". No failed request and no console error in the report. Run again alone (`E2E_PARTS=requests`), the part passed 106/106 on the same code, so every check has passed once, but not in one run. Artifacts `$S/baseline-e2e/full/` and `$S/baseline-e2e/requests-rerun/` (`report.json`, screenshots, `run.log`).
+  - Likely cause, not proven: the harness clears its list of open requests just before a reload (`scripts/e2e/requests.mjs:155-158`), so one the old page sends in between is never seen to end. It is a flake that was there before this mission.
+- **E2E time:** chapter 271 s, requests 146 to 199 s, the rest (about 26 min) is the game part. For a step, use `E2E_PARTS`; the parts never run side by side (2 CPUs, timed loads, and both would write `.next-e2e`). Typecheck and lint can run together. The game part is the slow one and most of this mission's changes land there, so consider a way to try the grid's checks alone. Every full run still covers everything.
+- **Live before the change:** `version.txt` = `66ac77f6`; `/explore/?chapter=turtles` 200. A deploy also ships PRs #111 to #115 (tests, docs, settings and hiding Next's dev badge).
+- Disk 3.3 GB free (93% used).
+
+Pointers for the design (facts, no conclusions):
+
+- **What reads today's grid.** `scripts/e2e.mjs` has 79 lines that read the table, its rows or its head, and 30 on the status line or hints. Also `scripts/e2e/chapter.mjs`, `scripts/shots/take.mjs` (the website's pictures), `scripts/check-live-board.mjs`, `useRowOrder.ts` and `globals.css:116,517,554,587`. The `tr[data-mystery]` row is `EvidenceGrid.tsx:257-285`.
+- **Words on the old grid:** `roundHint.ts:10-13`, `AnimalSheets.tsx:792,819-820`, `docs/CLUE_MATCH.md:9-16`, `CONTEXT.md:22,132`.
+- **The chapter's questions** (`chapters.ts:267-316`):
+
+  | Round | Questions |
+  |---|---|
+  | 1 | fresh water, small size, West Africa, South America |
+  | 2 | grassland, USA and Canada, Australia and New Zealand, East Asia |
+  | 3 | fresh water, one young, Southeast Asia, USA and Canada |
+
+- **Drawings:** `/srv/critter-ai/agent-state/missions/cc-field-hud/mockups/src/pictures.mjs` has the ten signs, the ground patches and the map with its three states; `regions.json` has 20 of 22 regions (66 KB, made from Natural Earth, public domain). The research calls them "the model, not code to paste". The weight scale is in the Opus mockup, `opus/src/pictures.tsx`.
+- **Two gaps the research names** (`field-hud.md:788`): South America's shape lacks the Galápagos, where round 1's Floreana tortoise lives, and those islands need a ring or an inset (the Opus mockup draws them by hand, `opus/src/pictures.tsx:21`). A note can carry a second, narrower word ("or"), which the mockup dropped.
+- `field-hud.html` holds range maps that may not be passed on: don't copy data from that file into this public repo.
 
 ## Architecture
 
@@ -103,5 +129,7 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 ## Decisions
 
 ## Log
+
+- 2026-12-27 21:05 UTC: Baseline. Typecheck, lint and 311 unit tests pass; E2E 2483/2484, the one failure (a wait in the `requests` part) passed when that part ran again, 106/106.
 
 ## Summary
