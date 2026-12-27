@@ -27,15 +27,12 @@ import { NotebookPen } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { AnimalRound } from '@/clueGame/animalBoard';
 import { liveHighlights } from '@/clueGame/animalSession';
-import { clueFace } from '@/clueGame/clueFaces';
 import type { PoolSpecies } from '@/clueGame/pool';
-import { CATEGORY_LABELS, categoryOf, columnLabel } from '@/clueGame/questionMatch';
 import { suspectOrder } from '@/clueGame/suspectOrder';
 import { GEM_COLOR, GEM_TEXT_COLOR, HOLD_MS, type GemType } from '@/game/constants';
 import { LARGE, SMALL } from '@/lib/motion';
 import { AnimalCard, TrapCard } from './AnimalCard';
-import { CategoryMark } from './CategoryMark';
-import { FaceIcon } from './FaceIcon';
+import { QuestionHead } from './QuestionHead';
 import { useRowOrder } from './useRowOrder';
 
 const NEXT_PENCIL = { none: 'yes', yes: 'no', no: null } as const;
@@ -75,7 +72,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   shown: readonly number[];
   /** Gems each order has had fly in this round: the count flashes its gem's color with each. */
   landed?: readonly number[];
-  /** A move is playing out on the board: the rows wait for it. */
+  /** A move is playing out on the board, or its gems are still flying here: the rows wait for it. */
   busy?: boolean;
   /** A resumed round that had already ended: the rows as it ended, drawn from the start. */
   endedOrder?: readonly number[];
@@ -194,8 +191,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   // The player's own marks, in the Camera row's label (red like the cards' crosses).
   const markCount = round.marked.length > 0 && <span className="shrink-0 font-heavy text-error" aria-hidden="true">✕{round.marked.length}</span>;
   const answered = round.orders.map((order, j) => order.answer !== null && (review || (shown[j] ?? 0) >= size));
-  const flying = round.orders.some((order, j) => (shown[j] ?? 0) < order.have);
-  const { drawn, body, standing, onPointerDownCapture } = useRowOrder(suspectOrder(round, answered), busy || flying || review || landOn !== null, landOn !== null, endedOrder);
+  const { drawn, body, standing, onPointerDownCapture } = useRowOrder(suspectOrder(round, answered), busy || review || landOn !== null, landOn !== null, endedOrder);
   useEffect(() => onRowOrder?.(drawn), [drawn, onRowOrder]);
   // The end-of-round slide: how far below the Camera row the mystery's row is, then whether it has risen there.
   const cameraRow = useRef<HTMLTableRowElement>(null);
@@ -232,24 +228,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
         <tr>
           <td className="p-0 align-bottom">{corner}</td>
           {round.orders.map((order, j) => (
-            <th key={order.tag} scope="col" data-tag={order.tag} data-highlight={highlighted.has(`*:${order.tag}`) || undefined} {...holdCell(null, order.tag)} className="select-none p-0 align-bottom font-regular [-webkit-touch-callout:none]">
-              <button
-                type="button"
-                disabled={!onQuestion}
-                onClick={() => onQuestion?.(j)}
-                onKeyDown={event => {
-                  if ((event.key === 'h' || event.key === 'H') && onHighlight && !event.metaKey && !event.ctrlKey && !event.altKey) {
-                    event.preventDefault();
-                    onHighlight(null, order.tag);
-                  }
-                }}
-                aria-label={`${CATEGORY_LABELS[categoryOf(order.tag)]}: ${order.question}${highlighted.has(`*:${order.tag}`) ? ', highlighted' : ''}`}
-                className={`flex w-full flex-col items-center gap-xxs rounded-xs pb-xxs transition-colors short:max-lg:gap-zero short:max-lg:pb-zero ${highlighted.has(`*:${order.tag}`) ? 'ev-highlight' : 'enabled:hover:bg-neutral-3-transparent enabled:active:bg-neutral-3'}`}
-              >
-                <FaceIcon gem={order.gem} face={clueFace(order.tag)} className={`h-6 w-6 text-[13px] ${highlighted.has(`*:${order.tag}`) ? 'ev-glow' : ''}`} />
-                <span className="line-clamp-2 min-h-[calc(2*var(--line-xs))] text-xs text-neutral-7 short:max-lg:min-h-[calc(2*var(--line-xxs))] short:max-lg:text-xxs lg:min-h-[calc(2*var(--line-s))] lg:text-s" lang="en"><CategoryMark category={categoryOf(order.tag)} word={false} small className="mr-xxs align-[-1px]" />{columnLabel(order.tag)}</span>
-              </button>
-            </th>
+            <QuestionHead key={order.tag} order={order} highlighted={highlighted.has(`*:${order.tag}`)} hold={holdCell(null, order.tag)} onQuestion={onQuestion && (() => onQuestion(j))} onHighlight={onHighlight && (() => onHighlight(null, order.tag))} />
           ))}
         </tr>
       </thead>

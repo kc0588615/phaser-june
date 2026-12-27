@@ -5,7 +5,7 @@
 // settles (`landed` counts the gems that flew in, per order: the grid flashes the count). The answer stamps when the count looks full. A collected witness gem flies to the
 // Mystery cell (the witness notes). Reduced motion: no flight,
 // no lag. The rules' own counts stay on the cell (data-have) for tests.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { WITNESS_GEM, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { EventBus, type EventPayloads } from '@/game/EventBus';
@@ -91,6 +91,7 @@ export function useShownOrders(round: AnimalRound | undefined, roundNo: number |
     };
   }, []);
 
-  if (!round) return { shown: [], landed };
-  return { shown: still ? round.orders.map(order => order.have) : round.orders.map((order, i) => Math.min(shown[i] ?? 0, order.have)), landed };
+  // The same array while the numbers stay the same, so an effect that depends on it runs only when one changes.
+  const counts = (round?.orders ?? []).map((order, i) => still ? order.have : Math.min(shown[i] ?? 0, order.have)).join();
+  return { shown: useMemo(() => counts === '' ? [] : counts.split(',').map(Number), [counts]), landed };
 }
