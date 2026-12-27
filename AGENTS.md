@@ -1,4 +1,4 @@
-In all interactions and commit messages, be extremely concise and sacrifice grammar for the sake of concision.
+Write replies and commit messages in short, plain sentences. Be concise.
 
 # AGENTS.md
 Guidance for coding agents in this repo. Keep instructions short; prefer facts over prose.
