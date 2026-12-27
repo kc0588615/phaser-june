@@ -76,7 +76,7 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -109,142 +109,266 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
-Checked against `7c637946`. Sizes were measured in the running app (dev server, headless Chrome), and the map and the panel were drawn at their real sizes in a throwaway page. "Head" is the table's first line: menu corner and questions. "Quiet" means the move has settled and no gem is flying.
+Checked against `7c637946`; revised after the three reviews. Marked **(m)**: measured in the running app, with the new layout put in as a mock (headless Chrome, real fonts, the generated map). The rest is read from the code or calculated. Reference pictures: `$S/architecture-mocks/`.
+
+Words used here. "Head": the table's first line, with the menu corner and the questions. "Quiet": the move has settled and no question gem is flying. "Compact": under 560 px tall and under 768 px wide, where the status line isn't shown today either.
 
 ### Findings
 
 Ranked by what they cost this change.
 
-1. **One row does six jobs** (`EvidenceGrid.tsx:257-329`; SRP). `tr[data-mystery]` shows the answers and the progress, is where every gem flies, is the only way to open the notes on a phone, tells a screen reader how many are ruled out, and is where the mystery's row rises to at the end. Without a new home for each job, the failures are silent: a gem with no target just doesn't fly (`useShownOrders.ts:69,76`), and with no row to measure from, the reveal is skipped and the round-end card opens at once (`:207-211`). Fix: the table under Target design, 1.
-2. **The status line and the corner live inside `AnimalGame.tsx`** (`:133-250`, `:262-282`, in a 665-line file; SRP, DRY). The chapter needs the same hint logic (teaching stage, witness intro, pause, held while covered) in another place. Fix: move `StatusTicker` to its own file and reuse it. Don't write a second one.
-3. **The drawer's top would be wrong in the chapter** (`AnimalGame.tsx:326-337`). If the status line is above the board, drawers start at that line's top. With the line above the table, the field guide and the round-end card would cover the table that they must leave visible. Fix: only pass `boxRef` on continent boards. In the chapter a drawer's top is the board's top.
-4. **Row heights are hard-coded for six rows** (`globals.css:94-113`: `/ 6`, `92px`, `148px`, `304px`). Left alone, the removed row's space goes nowhere. Fix: Target design, 2.
-5. **The old table's look is described in words in four places**: `roundHint.ts:10-13`, `AnimalSheets.tsx:718-737` ("Reading the grid above"), `:780-806` (the example), `:819-827` (steps and tips), plus `docs/CLUE_MATCH.md:9-16,73`, `CONTEXT.md:22,132` and the playtest skill. Fix: Target design, 7.
-6. **The E2E would fail on correct behavior.** `e2e.mjs:1093-1095` wants the board and the field guide at exact heights (390/464 and 299/355), and the continent board now grows. The hint checks (about `:1289`) match hard-coded words that Gemini may change. Fix: "at least" for heights; read the words from `HINT_TEXT` with the existing `importSrc`.
-7. **The mockup's region data is not usable as it is.** It lacks the Galápagos. The live `natural_earth.countries` table (1:10m, public domain) has them. Also, `regions.ts:240` puts Greenland in `usa-canada`, while the question says "the USA and Canada", so a drawn map would say something the words don't. Fix: Target design, 4.
+1. **One row does six jobs** (`EvidenceGrid.tsx:257-329`; SRP). `tr[data-mystery]` shows the answers and the progress, is where every gem flies, is the only way to open the notes on a phone, tells a screen reader how many are ruled out, and is where the mystery's row rises to at the end. Without a new home for each job the failures are silent: a gem with no target doesn't fly (`useShownOrders.ts:69,76`), and with no row to measure from, the reveal is skipped (`:207-211`). Fix: Target design, 1.
+2. **The status line lives inside `AnimalGame.tsx`** (`:133-250`, in a 665-line file; SRP, DRY). The chapter needs the same line in another place. Fix: move `StatusTicker` to its own file and use that one in both places.
+3. **The drawer's top would be wrong in the chapter** (`AnimalGame.tsx:326-337`). If the status line is above the board, drawers start at that line's top. In the chapter the field guide and the round-end card would then cover the table they must leave visible. Fix: measure the continent's status row; in the chapter a drawer's top is the board's top.
+4. **Row heights are hard-coded for six rows and one status line** (`globals.css:94-113`, `AnimalGame.tsx:73`). Fix: Target design, 2.
+5. **Rows slide by two mechanisms** (`useRowOrder` by the browser's animation; `EvidenceGrid.tsx:200-223,350-362` by motion's `y` and `layout`). The second exists only for the Camera row, and it would make the row jump once that row is gone. Fix: one mechanism, in Target design, 1.
+6. **The old table's look is described in words** in `roundHint.ts:10-13`, `AnimalSheets.tsx:718-737` ("Reading the grid above"), `:780-812` (the example), `:819-827` (steps and tips), `docs/CLUE_MATCH.md:9-16,73`, `CONTEXT.md:22,132` and the playtest skill. Fix: Target design, 7.
+7. **The E2E would fail on correct behavior, or pass on wrong behavior.** Exact heights (`e2e.mjs:1095`) change on continents. `/YES|NO/` tests a cell's whole text (`:315,320`); on a head it would match "North Africa?". Hint checks match hard-coded words (about `:1289`). Fix: Target design, 8.
+8. **Natural Earth can't be drawn as it is.** In the live table the USA's box is 359° wide (Aleutians past 180°), New Zealand's 357° (Chathams), Fiji and Russia cross 180° too, all of Indonesia is one country, and `regions.ts:240` puts Greenland in "the USA and Canada". Fix: Target design, 4.
+9. **At `lg`, rows under 40 px are stretched by two-line names (m).** At 1024×520 today's table is 12 px taller than `--ev-row` says, and the first witness note is cut. Fix: a 40 px floor at `lg`.
 
-Fine as they are: `useShownOrders` (it finds targets by attribute, so moving the attribute is enough), `useRowOrder`, `suspectOrder`, `savedGame`, the rules in `animalBoard.ts`, `check-live-board.mjs`, the review's clue grid, and the photos (the chapter preloads all 11 at 330 px, so the panel asks for nothing new).
+Fine as they are: `useShownOrders`' flights (they find targets by attribute), `suspectOrder`, `savedGame`, the rules in `animalBoard.ts`, `check-live-board.mjs`, the review's clue grid, and the photos (the chapter preloads all 11 at 330 px).
 
 ### Target design
 
 ```
-AnimalGame ── EvidenceGrid ── QuestionHead ×4     (all boards)
-   │
-   ├─ continent: StatusTicker + NotesButton       (between table and board, as today)
-   └─ chapter:   RoundPanel (above the table)
-                   ├─ CluePicture ── RegionMap / weight scale / ground / sign / category mark
-                   ├─ StatusTicker (compact: hints and messages only)
-                   └─ NotesButton + note chips
+AnimalGame ── EvidenceGrid ── QuestionHead ×4            (all boards)
+   │  makes one StatusTicker and one NotesButton, and places them:
+   ├─ continent: status row [StatusTicker][NotesButton]  (between table and board, as today)
+   └─ chapter:   RoundPanel                              (above the table)
+                   picture: CluePicture ── RegionMap | weight | ground | sign | category mark
+                   label line
+                   StatusTicker                          (always there, whatever the picture shows)
+                   strip: NotesButton, Rule out / Bring back, note chips →
 ```
 
 | File | New? | Job |
 |---|---|---|
-| `src/clueGame/roundPanel.ts` | new, pure | What the panel may know, what it shows after a move, which picture a tag or sign has, its few words (`PANEL_TEXT`) |
-| `src/clueGame/regionMap.ts` + `regionShapes.json` | new, pure + generated | Region shapes, the Galápagos ring, which regions share a view |
-| `src/components/animalBoard/RoundPanel.tsx` | new | Layout of the panel. No game logic |
-| `src/components/animalBoard/usePanelFocus.ts` | new | Holds the focus and changes it only when quiet |
-| `src/components/animalBoard/CluePicture.tsx`, `RegionMap.tsx` | new | The drawings |
-| `src/components/animalBoard/QuestionHead.tsx` | new, out of `EvidenceGrid` | Gem, ring, answer, label |
+| `src/clueGame/roundPanel.ts` | new, pure | What the panel may know, `focusAfter`, which picture a tag or sign has, its few words (`PANEL_TEXT`) |
+| `src/clueGame/regionMap.ts`, `regionShapes.json` | new; generated | Region shapes, the Galápagos point, `regionsInView` |
+| `src/components/animalBoard/RoundPanel.tsx` | new | Layout, labels, captions, buttons. No game logic |
+| `src/components/animalBoard/usePanelFocus.ts` | new | The one state that says what the panel shows |
+| `src/components/animalBoard/CluePicture.tsx`, `RegionMap.tsx` | new | The drawings, SVG only |
+| `src/components/animalBoard/QuestionHead.tsx` | new, out of `EvidenceGrid` | Gem, ring, stamp, label |
 | `src/components/animalBoard/StatusTicker.tsx`, `NotesButton.tsx` | moved / new | Shared by both boards |
+| `src/components/animalBoard/useRowOrder.ts` | extended | Also raises the mystery's row at the end |
 | `scripts/clue-world-map.ts` | extended | Also writes `regionShapes.json` |
 
-No rule, saved-game, API or database change. No new dependency. No new request: `e2e/requests.mjs` holds a board to its gems, fonts and photos, so the map data is a static import and the drawings are inline SVG.
+No rule, saved-game, API or database change. No new dependency. No new request: the map data is a static import, the drawings are inline SVG, and the panel's photos are `SuspectPhoto` with `loaded` at `CARD_PHOTO_PX`, which never asks (`requests.mjs` holds a board to its gems, fonts and photos).
 
 #### 1. Where the On camera row's jobs go (all boards)
 
 | Job | New home |
 |---|---|
-| Camera's answer | In its question's head: gem, then a stamp "Yes" or "No" beside it (24 + 2 + 26 px in the 54 px column, measured at 12 px bold with 2 px padding). `th[data-tag]` takes over `data-have` and `data-answer` |
-| Not answered yet | A ring around the gem fills with each gem (drawn outside the 24 px icon, so the head keeps its height). It shows by length, on a `control-edge` track, not by color. The button's name adds "3 of 20 gems" or "the camera says No". The visible count is one tap away: status line, or panel |
+| Camera's answer | A stamp "Yes" or "No" beside the gem in its question's head: 48.6 of 54 px **(m)**, 12 px UI font. `th[data-tag]` takes over `data-have` and `data-answer` (the rules' own). What is **shown** has its own marks: `data-stamp="yes\|no\|none"` on the stamp, `data-count` on the ring |
+| Not answered yet | A 28 px ring round the gem, the gem at 80% inside it. Track: 1.5 px `control-edge` (3.5:1 on the light page, 4.3:1 on the dark). Filled part: 3 px `neutral-10` (6.0:1 and 4.4:1 on the track). The gem colors are too pale to carry it. When the answer lands the ring goes, the gem is full size and the stamp appears. The head keeps its height: 64, 53 and 74 px **(m)** |
+| The head button's name | "Range: Does it live in West Africa? 3 of 20 gems", or "The camera says No", or "Never answered" |
 | Gems fly to | `data-flight-target={tag}` on the head's gem |
-| Witness notes: open, count, purple gem's target, pulse | `NotesButton` (notebook icon and count, same accessible name as today, `data-flight-target="notes"`, calls the same `openNotes`). Continent: right end of the status line's row, 48 px. Chapter: first item of the panel's notes strip. Exactly one on a page |
-| Ruled-out count | First words of the table's sr-only caption: "One of these 5 animals is the one on camera. 2 ruled out." Rows keep ", ruled out". The visible count goes: the rows show it |
-| Reveal at round end | The mystery's row rises to the first row's place (offset measured against the first row, 0 if it is there already), gets the yellow outline and `data-match`; the others move down. `onLanded` fires after the same 900 ms. Reduced motion works as it does today |
+| Witness notes: open, count, purple gem's target, pulse | `NotesButton`: notebook icon and count, `data-flight-target="notes"`, same `openNotes`, same three pulses when a note comes in. Its name is only "2 witness notes: open them" or "No witness notes yet". Continent: right end of the status row. Chapter: first in the panel's strip, outside the part that scrolls. Exactly one on a page |
+| Ruled-out count | First words of the table's sr-only caption: "One of these 5 animals is the one on camera. 2 ruled out." Rows keep ", ruled out" |
+| Reveal at round end | Below |
 
-**Cells.** No boxes: rows are split by a 1 px `neutral-4` line. Unknown: a 6 px dot (`control-edge`) in a button that fills the cell (54×34 px at the smallest; WCAG needs 24), with today's accessible name. Pencil guess: handwritten "yes?" / "no?" in place of the dot, so a guess never looks like an answer. Answer: "Yes" in `color-1` bold, "No" in `neutral-7`. Purple highlight, flash, sparkle and crossed-out guess stay. `td[data-hidden]`, `data-pencil`, `data-highlight`, `data-yes`, `data-miss` and `data-guess` stay, so most E2E readers don't change.
+**Cells.** No boxes: rows are split by a 1 px `neutral-4` line. Unknown: a 6 px dot (`control-edge`) in a button that fills the cell, with today's accessible name. Pencil guess: handwritten "yes?" / "no?" in place of the dot. Answer: "Yes" in `color-1` bold, "No" in `neutral-7`. Purple highlight, flash, sparkle and crossed-out guess stay. So do `td[data-hidden]`, `data-pencil`, `data-highlight`, `data-yes`, `data-miss` and `data-guess`.
 
-**Column with no answer by the end.** Its head shows "–" in the stamp's place (name: "never answered"); its cells show the records' Yes/No in `neutral-7`. At the review, clashing cells keep their stripes as well as the red. During play nothing marks a clash, as today.
+**The reveal.** One mechanism moves rows: `useRowOrder`.
+- It takes the animal to raise (`landOn`) in place of today's `ended`. Once any slide has finished, as today, it puts that row first, slides all rows with the same code over 800 ms, and then reports `risen`. If the row is already first (every win by release: the other four are out) or motion is reduced, it reports `risen` at once.
+- `landing`, `matched`, motion's `y` and `layout`, and `cameraRow` go; the rows become plain `<tr>`. The row is moved, never mounted again, so the mystery's photo is never asked for at the end.
+- While rising, the row keeps the class `z-30`, and its cells get an opaque `neutral-1` ground: the quiet table has no cell fills to hide the rows it passes over.
+- On `risen` the row gets `data-match`, the yellow outline and `ev-lit` on its name cell. That flash is the beat a reveal without movement needs. Its button's name now starts with "On camera: ". After 900 ms `onLanded` fires, as today. `review` keeps all of it. The saved row order has the mystery first from then on, so a reload doesn't raise it twice.
+
+**At the review.** An answered column's cells hold their word on green (same as the camera) or on red with a 2 px inset `error` ring (different). No stripes: a 2 px red line through a word can't be read. The word against the head's stamp says it without color. `.ev-stripes` and its key entry go. A column never answered shows "–" in the stamp's place, and the records' Yes/No in `neutral-7`. During play nothing marks a clash, as today.
 
 #### 2. Height budget
 
-The board's size wins. Everything else shares what is left. Heights in px:
+The board's size wins; everything else shares what is left. All numbers **(m)** except the continent row at 375×548.
 
-| Screen | Head + spacing | Panel (chapter) | Each of 5 rows (chapter) | Chapter board starts at | Today | Board, chapter | Board, continent |
-|---|---|---|---|---|---|---|---|
-| 390×844 | 84 | **150** | 44 | 454 | 436 | 390 (same) | 390 (same) |
-| 375×667 | 73 | **98** | 34 | 341 | 341 | 326 (same) | 326 → about 368 |
-| 360×640 | 73 | 98 | 34 | 341 | 341 | 299 (same) | 299 → about 341 |
-| 320×720 | 94 | 98 | 41 | about 400 | 410 | 310 → 320 | 310 → 320 |
-| 375×548 | 73 | **42** | 34 | 285 | 285 | 263 (same) | 263 → about 265 |
+| Phone | Head + spacing | Panel | Each of 5 rows | Board today | Board, chapter | Board, continent |
+|---|---|---|---|---|---|---|
+| 390×844 | 84 | **150** | 44 | 390 | 390 | 390 (rows 56) |
+| 360×800 | 84 | 136 | 44 | 360 | 360 | 360 (rows 56) |
+| 375×667 | 73 | **98** | 34 | 326 | 326 | 368 |
+| 360×640 | 73 | 98 | 34 | 299 | 299 | 341 |
+| 320×720 | 94 | 98 | 43.6 | 310 | 310 | 310 (rows 52) |
+| 375×548 | 73 | **42** | 34 | 263 | 263 | 265 |
 
-At 390×844 the 18 px that are blank under the board today are used.
+| Window (`lg`) | Chapter: panel, row / photo, room left under the first note | Continent: row / photo, room left |
+|---|---|---|
+| 1024×400 | 98, 40 / 36, notes in the drawer (table ends at 398) | 40 / 36, drawer |
+| 1024×520 | 98, 40 / 36, drawer | 45 / 41, drawer |
+| 1024×538 | 98, 40 / 36, 0 px | 48 / 44, 0 px |
+| 1280×600 | 98, 52 / 48, 2 px | 52 / 48, 44 px |
+| 1280×720 | 98, 52 / 48, 122 px | 52 / 48, 164 px |
+| 1280×800 | 150, 52 / 48, 150 px | 52 / 48, 244 px |
+| 1280×1080 | 150, 52 / 48, 430 px | 52 / 48, 524 px |
 
-- Formulas (`globals.css`, replacing `--ev-reserve`): `spare = 100dvh − 100vw − head − safe areas`. Panel = `clamp(98px, spare − 220px, 150px)`, and 42 px under 560 px tall. Row = `clamp(34px, (spare − strip) / 5, 56px)`, where strip is the panel, or the status line's 56 px, or 40 px for the notes button alone under 560 px tall. Photo = `min(row − 4px, 44px)` on phones, so taller rows never squeeze a name. `md` keeps 34 px rows; `lg` divides by 5 with 48 px photos.
-- The chapter turns this on with `:root:has(main[data-panel])`, so the E2E still reads `--ev-row` from the root.
-- From `md` up the panel is the first area of the side column (`panel / grid / side`), 150 px, or 98 px on windows up to 740 px tall. The notes list beside the board stays at `lg`.
+These rules gave those numbers. They replace `globals.css:94-114`:
 
-**Inside the panel, 98 px** (drawn at 375 and 360 wide: needs 84 of 90 px): picture 122×90 on the left; on the right a label line (16/24, with the Yes/No stamp or "12 of 20 gems"), two hint lines (12/16), the notes strip (28). At 390×844: picture 176×142. At 42 px: picture 52×34, label, stamp and `NotesButton`; no hint, as today at that height.
+```css
+:root {
+  --ev-spare: calc(100dvh - 100vw - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --ev-beside: 40px;  /* what shares the height with the table: the notes button's row (compact) */
+  --ev-row: clamp(34px, calc((var(--ev-spare) - var(--ev-beside)) / 5), 56px);
+  --ev-photo: min(calc(var(--ev-row) - 4px), 44px);
+}
+:root:has(main[data-panel]) { --ev-beside: 42px; }
+@media (min-height: 560px) {
+  :root { --ev-beside: 56px; }  /* the status row */
+  :root:has(main[data-panel]) { --ev-beside: clamp(98px, calc(var(--ev-spare) - 220px), 150px); }
+}
+@media (min-width: 48rem) {
+  :root { --ev-row: 34px; --ev-beside: 56px; }
+  :root:has(main[data-panel]) { --ev-beside: 150px; }
+}
+@media (min-width: 48rem) and (max-height: 740px) { :root:has(main[data-panel]) { --ev-beside: 98px; } }
+@media (min-width: 64rem) {  /* 240 = head, spacing (100) + the notes' heading and one note (140) */
+  :root { --ev-row: clamp(40px, calc((100dvh - 240px - var(--ev-beside)) / 5), 52px); --ev-photo: min(calc(var(--ev-row) - 4px), 48px); }
+}
+```
 
-**Animal view:** photo, name, then one button (32 px, at least 24 needed) with the status word beside it, then the strip: 78 of 90 px. "Yangtze Giant Softshell Turtle", the longest name, fits on one line at 360 and 375 and wraps to two at 320, where there is room. A second button ("Field guide") was clipped at 320, so there isn't one: holding the photo opens the guide, as today.
+- `WIDE` becomes `(min-width: 64rem) and (min-height: 538px)` for both boards: 240 + 98 + 5 × 40. One number is enough; continents lose the list beside the board only between 508 and 537 px.
+- `main[data-panel]` marks the chapter. The panel's height is `--ev-beside`, its 4 px padding included.
+- From `md` up the panel is the first area of the side column: `'board panel' 'board grid' 'board .'`, and `'board side'` last at `lg`.
 
-**Hints and live regions.** The chapter's `StatusTicker` gets `facts=[]`: the answers and notes it would rotate are now pictures. It still shows the teaching stage, the witness intro, messages and the pause. The three live regions in `AnimalGame` don't move or change, on either board. The panel is not a live region, so nothing is read twice.
+**Inside the panel** there is one layout for every view, so nothing moves or unmounts when the picture changes:
+
+| Part | Panel 136 px and up | 98 px | Compact, 42 px |
+|---|---|---|---|
+| Picture, 4:3, at most 176 px wide | 176×142 at 150 px | 120×90 | 53×40 |
+| Captions (12/16) | under the picture, inside its box | same | at the end of the label line |
+| Label line: words, then stamp or count | 16/24 | 16/24 | 14/16, one line |
+| `StatusTicker` | 14/20, three lines | 12/16, two lines | not shown, as today |
+| Strip | 28 | 28 | 24 |
+
+- **Captions** are short facts about the picture: region answers that don't fit the map ("✗ USA & Canada"), "3 of 5 animals", "Ruled out". One slot for all three.
+- An animal's name as the label is 14/20, and 12/16 at `narrow`; other labels are 14/20 at `narrow`. Then "Yangtze Giant Softshell Turtle", the longest name (192 px at 14 px), fits one line at 375, 360, 352 and 320, and two lines at 360×800, where there is room.
+- Tallest sum at 98 px: 84 of 90. At 136 px: 108 of 128. In compact: 40 of 40. No button is clipped at any size above, nor at 768×1024, 900×600 and 1024×540 **(m)**.
+- The type size follows the panel's height with a container query (128 px inside), not the window's, because the panel's height depends on the window's width too.
+- In compact the count reads "12/20" (its name stays "12 of 20 gems"). Two earlier answers fit beside the longest label at 375; at 320 the last one is shortened with "…", its ✓ or ✗ first.
+- `font-data` has no g, y, Y or N: the stamp, "gems" and the captions use the UI font.
+
+**Continent status row.** A flex row in `[grid-area:status]` holds the ticker and `NotesButton` (48 px; 32 px in a 40 px row in compact, where the ticker is hidden). `boxRef` moves from the ticker to this row, so a drawer covers all of it at every height. In the chapter there is no `boxRef`.
 
 #### 3. What the panel shows
 
 ```ts
-type Answer = 'yes' | 'no' | null;               // null until the last gem has landed
+type Answer = 'yes' | 'no' | null;               // null until the last gem has landed (answerShown)
 interface PanelKnown {
   questions: { tag: string; have: number; answer: Answer }[];   // `have` = the shown count
   notes: { sign: string; also: string[]; fits: number }[];
-  out: number[];                                 // ruled out or released
+  ruledOut: number[];                            // marked, still on the board; in card order
+  gone: number[];                                // off the board
 }
 type PanelFocus = { kind: 'start' } | { kind: 'question'; tag: string }
   | { kind: 'note'; sign: string } | { kind: 'animal'; id: number };
 function focusAfter(before: PanelKnown, now: PanelKnown, focus: PanelFocus): PanelFocus;
 ```
 
-`PanelKnown` has no mystery, no unseen answer and no pending answer, so the panel can't leak one: the compiler stops it.
+`PanelKnown` has no mystery, no unseen answer and no pending answer, so the panel can't leak one.
 
-`focusAfter` compares the state before the move with the state now. First match wins:
-1. A new camera answer. Two at once: the one that got more gems, then the left one.
-2. A new witness note (the last one, if two).
-3. An animal newly out (lowest card number, if several; the table shows them all).
-4. The question that got the most gems, then the left one.
+**One state: the last thing that happened wins.** `usePanelFocus(known, quiet, ended)` holds one `PanelFocus`. A tap or a finished move replaces it; nothing else does. `selected` stays what it is today, the grid's and the board's pick. The panel never reads it, so there is no order of precedence between the two.
+
+`focusAfter`, first match wins:
+1. A new camera answer. Two at once: the left column.
+2. A new witness note (the last, if two).
+3. An animal newly ruled out or gone, that was neither before (lowest card number).
+4. The question whose shown count grew most, then the left one.
 5. Nothing new: stay.
 
-| When | Panel |
-|---|---|
-| Round start | Camera icon, "Who is on camera?", the match hint |
-| A question filling | Its picture, open (dashed), "12 of 20 gems" |
-| Camera's answer | Its picture filled ✓ or hatched ✗, with the stamp |
-| Witness note | The sign's picture, its word, any "or" word, "3 of 5 animals" |
-| Tapped animal | Photo, name, Rule out or Bring back |
-| Ruled out (auto or player) | Photo with ✗, "Ruled out", Bring back. Released: photo with ✗, "Released", no button |
-| Round end and review | Stays on the last view; the risen row names the animal, not the panel |
-| Reload | `focusAfter(empty, now, start)`: no extra saved state |
+Gem totals per move are not needed. The brief ranks by gems only when no answer landed, and then no count has reached its cap, so the difference in `have` is exact.
 
-- **Timing.** The focus changes only when quiet, the condition the rows already wait for (`busy || flying`, `EvidenceGrid.tsx:197-198`). `AnimalGame` computes it once and passes it to both. "Before" is the state when the move began. Auto rule-out marks a moment after the board settles, so comparing with the move's start keeps a new answer first whichever arrives first. Answers come from `answerShown` (`AnimalGame.tsx:402`), so no picture fills before its gem lands.
-- **Taps** show at once: a question's head, a note chip, an animal. The existing `selected` wins over the focus and already clears when a move starts; a tapped question or note clears then too. In the chapter only, `rule()` keeps the animal selected, so the ✗ and Bring back show after a slide.
-- Bring back with Auto rule-out on and a real mismatch keeps today's answer: the animal stays out and the message says why.
+**Before and after.** Both `gems-matched` handlers run in one event, so React puts the first clear's results and `busy` in one commit (`useAnimalSession.ts:173`, `AnimalGame.tsx:351`). Auto rule-out marks in a later commit, sometimes after quiet has begun (`useAnimalSession.ts:298-301`). So "before" is the last quiet state **seen before the move**, and it is kept until the next move or the player's tap:
+
+```ts
+// refs: last = before = NOTHING (all empty) at mount; quietNow = the latest `quiet`, written in an effect
+useEffect(() => {
+  if (!quiet) { before.current = last.current; return; }          // a move is on
+  last.current = known;
+  const from = before.current;                                     // null: a tap has the panel
+  if (from && !(ended && from !== NOTHING)) setFocus(focus => focusAfter(from, known, focus));
+}, [quiet, known, ended]);
+const look = (focus: PanelFocus) => { if (quietNow.current) before.current = null; setFocus(focus); };
+```
+
+- An animal ruled out one commit after quiet is compared with the same "before", so a new answer still comes first.
+- After a tap, later marks don't take the panel back. A tap during a move shows at once, and the move's news replaces it at quiet.
+- Two moves with no quiet moment between them are told as one.
+- A reload starts from `NOTHING`, so it tells the round so far. No saved state. So does each new round: `ChapterPlay.tsx:59` gives every round its own `AnimalGame` (`key={run.at}`).
+- Once the round has ended (`session.end`), the focus is frozen. Out of moves isn't the end: the last move's answer still shows.
+- `quiet = !boardBusy && !flying`. `flying` moves from `EvidenceGrid.tsx:197` to `AnimalGame`, which passes `busy={!quiet}` to the grid, so rows and panel wait for the same thing.
+- `known` must be memoized. `useShownOrders` returns a new array on every render today: make it return the same one while the numbers are the same, or the effect runs on every render.
+
+`look` is called by a row tap, a tile tap, the field guide's arrows, a question tap, a chip tap and `rule()`. It does nothing unless the round is playing. A slide therefore shows the animal with its ✗ without selecting it, and picking a row off again leaves the panel as it is. The hook also runs on continents, which don't draw it.
+
+| Focus | Picture | Label line | Captions |
+|---|---|---|---|
+| Round start | camera icon | "Who is on camera?" | |
+| Question, open | its picture, dashed | name, "12 of 20 gems" | earlier regions not on the map |
+| Question, answered | filled ✓ or hatched ✗ | name, stamp | same |
+| Note | its picture | word, then "or …" in small type | "3 of 5 animals" |
+| Animal | photo; with ✗ when ruled out or gone | name | "Ruled out", or "Left the board" (true of an escape too) |
+
+**Messages.** The chapter gets the same `StatusTicker` with `facts=[]`: the answers and notes it would rotate are now pictures. It is mounted in every view and never covered by one, so it keeps its state and `tickerHeld` stays as it is.
+
+| | Panel 98 px and up | Compact |
+|---|---|---|
+| Hints, the witness intro (once), "The … is back in.", why Auto rule-out keeps an animal out | in the ticker, whichever picture is up | not on screen, as today at this height; `tickerHeld` keeps the intro unread |
+| `BOARD_KEYS_HINT` | in the ticker (`keys`) | the line under the table, as today |
+| Screen readers | the three live regions in `AnimalGame`, unchanged on both boards. The panel isn't live, so nothing is read twice | same |
+
+**Gates** (all sizes; both boards for the notes button):
+
+| Control | Playing | Out of moves | Round over, until the card | Review |
+|---|---|---|---|---|
+| Rule out / Bring back | on; no button for an animal that is gone | gone | gone | gone |
+| `NotesButton`, note chips | on | disabled | disabled | disabled |
+| Question heads, rows, cells | as today | as today | as today | as today |
+
+One rule covers the first two lines: `round.status === 'playing'`. "Disabled" keeps the look and the count. Rule out and Bring back are one button element whose words flip, so keyboard focus stays on it. Bring back on an animal Auto rule-out holds keeps today's answer: it stays out and the message says why.
 
 #### 4. The map
 
-- **Source:** `natural_earth.countries`, grouped by the game's own `regionOfCountry`, in `scripts/clue-world-map.ts`. One read-only query, about 7 s; the output is committed. Public domain. Add a line to the Natural Earth item in `CONTENT_LICENSE.md`. Nothing comes from `field-hud.html`.
-- **Format:** `{ region: { box: [x1,y1,x2,y2], at: [x,y], d } }`, in degrees with y = −latitude, one decimal. `at` is the middle of the largest circle inside the shape, so ✓ and ✗ sit on land.
-- **Size, measured:** 38 KB, **13.3 KB gzipped**, at 0.5° simplification. 0.3° is 20.9 KB with no visible gain; 0.8° is 9.1 KB and rougher at 176 px.
-- **All regions, not the chapter's 8:** the others are the land behind them, so they cost nothing extra. 20 of 22 have a shape. Micronesia and Polynesia are too small at this scale and get the category mark. Greenland is its own plain land.
-- **Galápagos:** the real islands are in South America's shape, but only about 2 px wide, so a ring (12 px, drawn in screen size) marks them. No text on the map.
-- **French Guiana** is part of France in the table: the script must draw it as South America. The script fails loudly if a region in `REGIONS`, other than those two, gets no shape.
-- **Zoom rule** (`regionsInView`): start with the shown region, add each answered region in question order while the view stays within **125° wide and 105° high**. The rest become one line each under the map, inside the picture: mark and name ("✗ USA & Canada").
+- **Source:** live `natural_earth.countries` through `COUNTRY_SHAPES_CTE` (`scripts/countryShapes.ts`), in `scripts/clue-world-map.ts`. That splits Indonesia at Lydekker's Line (`IDP` is New Guinea) and marks France's overseas parts. One read-only query, 2.4 s on a local copy; the output is committed. Add a line to the Natural Earth item in `CONTENT_LICENSE.md`. Nothing comes from `field-hud.html`.
+- **Which parts are drawn**, one rule per problem:
 
-| Round | Regions | Span | At 122×90 |
+  | Problem | Rule |
+  |---|---|
+  | Remote islands and the 180° line (Aleutians, Chathams, Macquarie, Easter Island, small Fiji) | Keep a part only if `ST_Area > 0.5` square degrees, the script's own limit. Every part of the USA, New Zealand and Fiji that lies across 180° is smaller |
+  | Russia (Chukotka is large) | `ST_ShiftLongitude` on `RUS` only: it runs on to 190° |
+  | Galápagos | Also keep every part of `ECU` west of 89° W |
+  | French Guiana | `FRA` with `country_parts.continent = 'South America'` is `south-america` |
+  | Greenland | `GRL` is plain land, in no region: the question says "the USA and Canada" |
+  | `UMI`, `IOA` (no region in `regions.ts`) | All their parts are under the limit |
+
+  ```sql
+  parts AS (  -- `named`: code -> region from regionOfCountry (GRL -> 'greenland'), passed in as two arrays
+    SELECT p.adm0_a3 AS code,
+           CASE WHEN p.adm0_a3 = 'FRA' AND p.continent = 'South America' THEN 'south-america' ELSE n.region END AS region,
+           CASE WHEN p.adm0_a3 = 'RUS' THEN ST_ShiftLongitude(d.geom) ELSE d.geom END AS geom
+    FROM country_parts p LEFT JOIN named n ON n.code = p.adm0_a3 CROSS JOIN LATERAL ST_Dump(p.geom) d
+  ), kept AS (SELECT * FROM parts WHERE ST_Area(geom) > 0.5 OR (code = 'ECU' AND ST_XMax(geom) < -89))
+  -- then per region: ST_SimplifyPreserveTopology(ST_Union(geom), 0.5)
+  ```
+- **The script throws when:** a kept part has no region; a region in `REGIONS` other than `micronesia` and `polynesia` has no shape; a region other than `eastern-europe` (Russia) is wider than 130°; or `south-america` doesn't reach 91° W. The two world files it already writes must come out unchanged.
+- **Format:** `{ regions: { [key]: { box: [x1,y1,x2,y2], at: [x,y], d } }, greenland: d }`, in degrees with y = −latitude, one decimal. `at` is the centre of `ST_MaximumInscribedCircle`, so ✓ and ✗ sit on land.
+- **Measured with this rule (m):** 20 regions and Greenland, 38 KB, **13.2 KB gzipped** (0.3° is 20.8, 0.8° is 8.9). Boxes, in degrees wide × high:
+
+  | usa-canada | east-asia | southeast-asia | australia-nz | south-america | west-africa | widest other |
+  |---|---|---|---|---|---|---|
+  | 119×64 | 72×35 | 39×39 | 65×36 | 57×68 | 34×23 | eastern-europe 178, then melanesia 48 to north-africa 56 |
+
+- **Micronesia and Polynesia** have no shape and get the category mark. All 20 others are the land behind the asked ones.
+- **Galápagos:** the islands are in the shape but about 2 px wide, so a ring at a fixed point (90.6° W, 0.4° S) marks them. No text on the map.
+- **What is in view** (`regionsInView(shown, answered, compact)`): start with the shown region's box. Take the answered regions in question order: add one if the box stays within **125° × 105°**, else **skip it and go on**. Skipped ones become captions. In compact all the others are captions.
+- **The view:** that box plus 10%, at least 40° wide, widened to 4:3. ✓ and ✗ are 7% of its width (16% in compact). The outline is painted under the fill (`paint-order: stroke`), so Canada's small islands don't turn black.
+
+| Round | On screen | Box | At 120×90 |
 |---|---|---|---|
-| 1 | West Africa + South America | 108×83° | One view, 0.95 px per degree: clear |
-| 2 | East Asia + Australia/NZ | 105×100° | One view, 0.8 px per degree: clear |
-| 2 | with USA & Canada | 351° | Unreadable (0.35): the mark covers East Asia. USA & Canada becomes a line, or the other two do |
-| 3 | Southeast Asia + USA & Canada | 303° | Unreadable (0.4): the earlier one becomes a line |
+| 1 | South America + West Africa | 108×83 | One view, clear |
+| 2 | East Asia + Australia/NZ, "✗ USA & Canada" | 105×100 | Clear, map 74 px high |
+| 2 | USA & Canada, the other two as captions | 119×64 | Clear, map 58 px high |
+| 3 | Southeast Asia, "✗ USA & Canada" | 39×39 | Clear |
 
-So the brief's fallback is needed in rounds 2 and 3, on tall phones too (0.47 at 170 px wide). The view changes with a short fade, no flight. At 42 px the map shows only the current region.
+The other pairs are 351° and 303° wide, which can't be read on any phone. All four views were drawn and looked at, at 390×844, 375×667 and 375×548 **(m)**. The view changes with a short fade, no flight.
 
 #### 5. Which picture
 
@@ -258,60 +382,88 @@ function pictureOfSign(sign: string): Picture;
 
 - `DrawnSign` is the ten: camouflage, flat_body, star_pattern, flat_shell, giant_tortoise, yellow_legs, spots, strong_bite, underwater_breathing, webbed_feet. All ten can come up in the chapter (checked against `witnessNotes` for all 15 round and animal pairs).
 - The drawings are a `Record<DrawnSign, …>` and `CluePicture` switches over `kind` with a `never` default, so a missing drawing fails typecheck. Anything else is `mark`: category mark and word, never an empty box.
-- Port only the two grounds the chapter asks about. The other three patches would be dead code.
+- Port only the two grounds the chapter asks about.
 - **Secrecy:** both functions take a tag or a sign and nothing else. No animal, class or mystery reaches them.
-- **State without color:** open = dashed edge; yes = filled with ✓; no = hatched with ✗; and always the word. Drawings sit on their own light paper in both themes, so one set of contrasts holds. Their paints are literal colors in `CluePicture.tsx` and `RegionMap.tsx`, added to `HEX_ALLOWED` in `check-theme.mjs` like `RangeMap.tsx`.
+- **State without color:** open = dashed edge; yes = filled with ✓; no = hatched with ✗; and always the word. Each picture is `role="img"` with its state in its name: "West Africa: no", "Fresh water: not answered yet".
+- **Paint:** drawings sit on their own light paper in both themes. Their literal colors live in `CluePicture.tsx` and `RegionMap.tsx`, the only two files added to `HEX_ALLOWED`. Those files hold nothing but SVG; labels, stamps, captions and buttons stay in `RoundPanel.tsx`, on theme tokens.
 - **Words:** `traitLabel(tag)` and `signPhrase(sign)`, which exist. The young question reads "1–2 young" in the game, not "one young at a time" as in the brief; keep the game's words.
 
 #### 6. Collected notes
 
-A strip: `NotesButton`, then one chip per note, newest first, each with a small picture **and its word** (28 px high). It scrolls sideways when full. The word is needed: 28 of the 38 signs that can come up share five category marks and would look alike. A tap shows the note big. The button opens the drawer with every full sentence, as today. A mystery can hold up to 18 notes, so one row can't be assumed.
+`NotesButton` and the Rule out button stand still at the start of the strip. After them, one chip per note scrolls sideways, newest first, at **every** panel height: a small picture **and its word**, 28 px high (24 in compact). The word is needed: 28 of the 38 signs that can come up share five category marks. A tap shows the note big. A chip's name is its word and "3 of 5 animals", so a screen reader needs no tap. The notes button opens the drawer with every full sentence, as today. A mystery can hold up to 18 notes, so one row can't be assumed.
 
 #### 7. Words
 
 One set for all boards. The implementer writes plain placeholders; Gemini rewrites them at the end. `turtles.copy.json` isn't touched.
-- `roundHint.ts` (five hints; **at most 70 characters each**, and today's are 72 to 85, because the notes button takes 52 px of the status line and the panel holds two lines of about 36), `PANEL_TEXT`, and in `AnimalSheets.tsx` the steps, tips, example and round-end key.
-- They say: answers are at the top of each question's column; an unknown answer is a dot.
-- The words "Yes", "No", "Rule out" and "Bring back" are fixed by the brief. The field guide's "Undo: not ruled out" (`AnimalSheets.tsx:170`) becomes "Bring back", to match the panel.
-- Docs: the places in finding 5, the comments in `globals.css`, and `AGENTS.md` "Where Things Live".
+- `roundHint.ts` (five hints, **at most 70 characters each**; today's are 72 to 85), `PANEL_TEXT`, and in `AnimalSheets.tsx` the steps, tips, example and round-end key.
+- They say: answers are at the top of each question's column; an unknown answer is a dot; the ring shows how many gems are in; at the end a red ring is a different answer.
+- "Yes", "No", "Rule out" and "Bring back" are fixed by the brief. The field guide's "Undo: not ruled out" (`AnimalSheets.tsx:170`) becomes "Bring back".
+- Docs: the places in finding 6, the comments in `globals.css`, `AGENTS.md` ("Where Things Live", and the list of E2E parts).
 
 #### 8. Scripts and E2E
 
-| Script | Change |
+| `scripts/e2e.mjs` today | Then |
 |---|---|
-| `scripts/e2e.mjs` | `tr[data-mystery] td[data-tag]` → `thead th[data-tag]`; `tr[data-mystery][data-match]` → `tr[data-suspect][data-match]`; notes button → `[data-flight-target="notes"]`; YES/NO → Yes/No; ruled-out count → caption; progress digits → the head's accessible name; exact heights → at least; hint words from `HINT_TEXT`; how-to key |
-| `scripts/shots/take.mjs:169` | Drop `tr[data-mystery]` from the selector. The website's pictures then show the old table until retaken |
-| `scripts/check-live-board.mjs`, `e2e/chapter.mjs`, `e2e/requests.mjs` | None expected |
+| `tr[data-mystery] td[data-tag]` | `thead th[data-tag]` (`data-have`, `data-answer` as before) |
+| `/YES\|NO/` and "3/20" in a cell's text (`:315,320,1233`) | `[data-stamp]` and `[data-count]` in that head, never its text |
+| `__watchPills` (`:397-422`) | A ring watch: filled part on track and track on page at least 3:1 in both themes, and the count changes as a gem lands |
+| `tr[data-mystery][data-match]`, "its own row gone" (`:2859-2868`) | `tr[data-suspect][data-match]` is the mystery's row, the first one, and its name starts "On camera" |
+| Row freeze: `trackLiveRows`, `replay.rows` (`:352-372,2892-2901`) | The rise starts at `tr[data-suspect].z-30` or `[data-match]`. Compare the other four's order; the mystery is first |
+| The sort test's rise (`:3208-3246`) | It ends at the first row's top. Keep its set-up, which sinks the mystery's row first |
+| Ruled-out counter (`:2514`) | The caption |
+| "The grid doesn't name the mystery" (`:1644`) | The caption says one of these 5, and no row has `data-match` |
+| Exact heights (`:1095`) | Still exact: board 390 and 341, field guide 480 and 397, at 390×844 and 360×640 |
+| Hint words, `how-to:v5` (`:259,1285,1289`) | `HINT_TEXT` and `ANIMAL_HOW_TO_KEY`, through `importSrc` |
 
-**Trying it without the 26-minute game part:** add a part `panel` in `scripts/e2e/panel.mjs` and to `ALL_PARTS`. It is needed anyway, since nothing tests the panel today. It opens the chapter's board and one continent board, plays a few moves with `__cc.validMoves()` and `drag`, and checks: gem floors at the sizes above; one notes button; no clipped button or name; no picture filled before the count is full; rule order for two changes at once; the map's lines in rounds 2 and 3; 24 px targets; axe in both themes; reduced motion; and the brief's screenshots. The old checks stay in the game part, with their selectors updated; moving them would be churn.
+`scripts/shots/take.mjs:169`: drop `tr[data-mystery]` from the selector. The website's pictures then show the old table until retaken; say so in the Summary. `check-live-board.mjs`, `e2e/chapter.mjs`, `e2e/requests.mjs`: no change expected.
+
+**A new part, `panel`** (`scripts/e2e/panel.mjs`, `ALL_PARTS`): nothing tests the panel today, and it runs without the 26-minute game part. It opens the chapter's board and one continent board, plays moves with `__cc.validMoves()` and `drag`, and checks:
+- the heights in both tables of section 2, exactly; one notes button, its flight target in view; no clipped button or name, with the longest name; 24 px targets;
+- no picture filled before its count is full; two answers in one move show the left one; **with Auto rule-out on, a move that lands an answer and rules an animal out shows the answer**; a note or a release in a move's first clear is told; a tap after that move keeps the panel;
+- a message shows while an animal is up, and the witness intro still comes once;
+- the captions of rounds 2 and 3; chips and captions at 375×548;
+- every gate in the table of section 3, on a phone and at `lg`, out of moves by keyboard too;
+- a win by release: the row flashes, no photo is asked for;
+- axe in both themes, reduced motion, and the brief's screenshots.
+
+Old checks stay in the game part with new selectors.
 
 ### Rejected alternatives
 
 - **Keep the row, restyled:** the brief removes it, and it costs the 42 to 56 px the panel needs.
 - **A separate top bar for menu and moves** (as in the mockup): costs about 40 px, so the board would shrink on short phones.
 - **Panel between table and board:** the brief says above, and drawers would cover it.
-- **A smaller board or rows under 34 px at 375×667:** breaks the gem floor, or the photo as a handle.
+- **A smaller board, or rows under 34 px at 375×667:** breaks the gem floor, or the photo as a handle.
+- **A layout of its own for each view:** the animal view had no room for messages. One layout has.
+- **`selected` as a second source for the panel:** needs a precedence rule, and a slide would have to select.
+- **Counting each move's gems from board events:** only breaks a tie the brief doesn't ask about.
 - **MapLibre or a world image in the panel:** new requests, heavy, and no per-region states.
 - **Zooming out to the world in rounds 2 and 3:** drawn, and unreadable.
-- **A map that flies between regions:** more code and motion, no more information.
 - **A second hint component for the chapter:** duplicates 120 lines of timing logic.
 - **Saving the panel's focus:** changes the saved game for a view that can be worked out.
 - **Splitting `e2e.mjs`:** worth doing, not in this mission.
 
 ### Arguable calls, and the option taken
 
-1. **Three of the ten drawings contain a plain turtle outline** (camouflage, giant tortoise, underwater breathing), while a rule says "no animal outline". The brief names these ten, all suspects are turtles, and the outline is the same for all, so it gives nothing away. Taken: use them. The owner should look at these three.
-2. A new note, and an animal newly ruled out, come before "most gems". The brief only orders questions.
-3. In the chapter the field guide and the round-end card are shorter: 390 px instead of about 464 at 390×844, and 326 instead of 382 at 375×667. Both scroll. The alternative is covering the table.
-4. Chapter photos at 390×844 are 40 px instead of 44, to give the picture 150 px.
-5. The gem count is no longer always visible on continent boards: the ring shows it roughly, a tap exactly.
-6. The how-to opens once more for returning players (`ANIMAL_HOW_TO_KEY` v5 → v6), since the screen it explains has changed.
-7. Continent rows grow to 56 px on tall phones. About 34 px stay blank under the board at 390×844 (18 today).
+1. **Three of the ten drawings contain a plain turtle outline** (camouflage, giant tortoise, underwater breathing). The brief names these ten, and all five animals share that shape, so it tells nothing. The rule's "outline" is the range on the map. The owner should still look at these three.
+2. A new note, and an animal newly ruled out, come before "most gems". Every move collects gems, so otherwise they would never show.
+3. Two answers in one move: the left one shows. The other has its stamp, and its mark on the map if it is a region in view.
+4. The panel stays on what the player tapped until a move brings news.
+5. In compact the hints and messages aren't on screen, as today. So a tap on Bring back that Auto rule-out refuses changes nothing visible there; a screen reader says why.
+6. In the chapter the field guide and the round-end card are as tall as the board: 390 px instead of 464 at 390×844, 326 instead of 382 at 375×667. Both scroll. The alternative covers the table.
+7. Chapter photos at 390×844 are 40 px instead of 44, to give the picture 150 px.
+8. The gem count is no longer always visible: the ring shows it roughly, a tap exactly.
+9. On phones the continent's field guide now covers the notes button: close the guide to open the notes.
+10. The how-to opens once more for returning players (`ANIMAL_HOW_TO_KEY` v5 → v6), since the screen it explains has changed.
+11. Continent rows grow to 56 px on tall phones. 34 px stay blank under the board at 390×844 (18 today).
 
 ### Open risks
 
-- **Stamp width:** "Yes" beside the gem has 2 px to spare in a 54 px column. Check it at 320 px; if it clips, draw the gem at 20 px once its question is answered. Don't add a line: the head's height is the board's.
-- **Hints at 70 characters** just fit two lines at 360 px. Longer messages (a full question) scroll, as they do today.
+- **The note beside the board at 1280×600** has 2 px to spare in the chapter, measured with the "no notes yet" text. A longer first note scrolls, as today.
+- **The live database's GEOS is older (3.9) than the one measured with (3.12).** Shapes may differ by a tenth of a degree. The script's checks and the panel part's captions catch anything that matters.
+- **Chip drawings at 20 to 24 px** haven't been looked at. The word beside each carries the meaning.
+- **The Auto rule-out refusal** ("… has an answer that doesn't match …") is longer than the panel's two lines at 98 px and three at 150 px, so its reason is cut until it scrolls (seen in the mock). Its placeholder should put the reason first, and Gemini gets the same length limit as the hints, without the animal's name: the panel already shows it.
+- **The black squares round the rings** in `head-ring-stamp.png` come from the mock, not the design.
 - **Round-end card at 326 px:** its button must be in view at 375×667 without scrolling. Add that check.
 - **Landscape phones** have the least room. The sums say the board doesn't shrink; not measured.
 - `regionShapes.json` adds 13 KB gzipped to `/explore` for continent players too, because both games share one script.
@@ -441,6 +593,56 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+Sections are those of Target design. All MUST-FIX items are accepted except Astra 3, which is met by a simpler rule.
+
+**Fable, MUST-FIX**
+1. Map parts (with Astra 4): accepted. Rules, the script's four checks and the measured boxes are in section 4.
+2. Words on stripes (with Astra should 4): accepted. Word on red with a 2 px ring, no stripes: section 1, "At the review".
+3. Rule out live after the end (with part of Astra 1): accepted. One gate, `playing`: section 3, Gates. One detail differs: the out-of-moves sheet does cover the whole screen for a finger (`AnimalSheets.tsx:560-561`); the keyboard can still reach behind it, so the gate is needed.
+4. "On camera" for screen readers (with Astra 5): accepted. Section 1, The reveal.
+5. "No" in "North Africa?": accepted. `data-stamp` and `data-count`: sections 1 and 8.
+
+**Fable, MISSED**
+1. Ring contrast: accepted. Colors and ratios in section 1; the ring watch in section 8.
+2. The before/after race (with Astra 2): accepted. Section 3, "Before and after", and its check in section 8.
+3. No motion on a win by release: accepted. `ev-lit` flash, row moved and never remounted: section 1. The sort test already sinks the mystery's row; keep that.
+4. The 42 px panel loses notes and old marks (with Astra 6): no longer true. A label line and the same strip fit in 42 px, so chips and earlier answers stay and the board doesn't shrink (measured): section 2.
+
+**Fable, SHOULD-CONSIDER**
+1. "Skip", not "while": accepted, section 4.
+2. Exact heights (with Astra should 5): accepted, section 8. Finding 7 no longer says "at least".
+3. Animal view at 320: settled by the single layout. 76 of 90 px, no initials needed: section 2.
+4. Picture and chip names, one flipping button: accepted, sections 3, 5 and 6.
+5. `font-data`, the parts list, the website's pictures, the meaning of "outline": accepted, sections 2, 7, 8 and arguable call 1.
+
+**Astra, MUST-FIX**
+1. Ruled out and gone are separate in `PanelKnown`; marking is gated: accepted, section 3.
+2. See Fable missed 2.
+3. Per-move gem totals: the fact is right, the totals are rejected. The brief ranks by gems only when no answer landed, and then no count is capped. Two answers at once: the left one. Section 3.
+4. See Fable 1.
+5. See Fable 4.
+6. Accepted; see Fable missed 4.
+
+**Astra, SHOULD-CONSIDER**
+1. Notes button outside the scrolling part: accepted, section 6.
+2. Preloaded photos only: accepted, Target design (no new request).
+3. Taps before a selected animal: met by the single focus state, section 3.
+4. See Fable 2.
+5. See Fable should 2.
+
+**Gemini, MUST-FIX**
+1. Messages lost in the animal view: accepted. The ticker is in every view and never unmounts, so `tickerHeld` needs no change: section 3, Messages.
+2. `countryShapes.ts`: accepted, section 4.
+3. `lg` heights: accepted. New formula, `WIDE` 538, 48 px photos set at `lg`, all measured: section 2. The 52 px rows at 1280×600 do fit (598 px needed); the real fault was at 1024×520, where rows must be 40 px and the notes a drawer.
+4. Review gate for the notes button and chips: accepted, section 3, Gates.
+
+**Gemini, SHOULD-CONSIDER**
+1. One focus state, `selected` left alone: accepted, section 3.
+2. `boxRef` on the status row: accepted, section 2.
+3. A name of its own for the notes button: accepted, section 1.
+4. The rise's handoff and its E2E: accepted, by dropping the second mechanism, so there is no handoff: sections 1 and 8.
+5. UI out of the `HEX_ALLOWED` files: accepted, section 5.
+
 ## Steps
 
 ## Verification
@@ -459,5 +661,6 @@ SHOULD-CONSIDER:
 - 2026-12-27 21:37 UTC: Fable review: APPROVE_WITH_CHANGES, 5 MUST-FIX, so the Revision stage is needed. The lead checked the code each MUST-FIX cites (the map script's area filter, the striped cells, the ungated `rule()`, the sr-only "On camera: ", the E2E's YES/NO readers): it reads as the review says. The live map boxes in item 1 are the reviewer's own query, not repeated. No code changed, so no tests run.
 - 2026-12-27 21:38 UTC: Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX. New beyond Fable's: gem counts are capped, so two questions finishing together can't be ranked by them (item 3), and the 42 px panel drops the note pictures and earlier map answers (item 6; Fable accepted that as an arguable call, so the Revision has to settle it). Items 1, 2, 4 and 5 overlap Fable's. The lead checked items 1 to 3 in `animalBoard.ts:389,481,494-512,538-549` and `useAnimalSession.ts:166-174,286-303`: they hold. No code changed, so no tests run.
 - 2026-12-27 21:46 UTC: Gemini review: APPROVE_WITH_CHANGES, 4 MUST-FIX, all new beyond Fable's and Astra's: messages and the witness intro are lost while an animal shows in the panel (1); the map must take Indonesia's split and France's parts from `scripts/countryShapes.ts` (2); the `lg` height reserve and `WIDE` don't count the taller panel (3); the notes button and chips need the review gate (4). The lead checked each against the code: they hold. For item 3, the plan's formula gives 52 px rows at 1280×600, which needs about 614 px. For item 2, the Revision still needs its own rule for remote islands and Greenland: `country_parts` splits neither off. No code changed, so no tests run.
+- 2026-12-27 22:14 UTC: Revision. All MUST-FIX items are settled: every one accepted except Astra 3's per-move gem totals, met by a simpler rule (two answers at once: the left one). The panel now has one layout for every view, keeps notes and earlier answers at 42 px, and has one focus state; the map script has exact rules and stops on bad shapes; the `lg` heights are redone. The lead checked the height sums by hand, the cited code (busy and first clear in one event, Auto rule-out's later commit, the capped counts, France's and Indonesia's split, one `AnimalGame` per round) and the mock pictures: they hold. Added one gap found in a mock: the refusal message is too long. The architect made two light reads of the live database, none of them writes. No code changed, so no tests run.
 
 ## Summary
