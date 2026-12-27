@@ -16,5 +16,8 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "learning-output-style@synced": false
   }
 }
