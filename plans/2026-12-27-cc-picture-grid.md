@@ -77,7 +77,7 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -85,9 +85,9 @@ Out: the family table and TanStack Table (later; the owner hasn't decided on sho
 
 - `npm install` ran, no file changed. No migration: the repo has none, and the mission does no DB writes. `.env.local` points at live `phaser_june` (read only here; the file's "dev copy" comment is out of date).
 - `npm run typecheck` 0; `npm run lint` 0; `npm test` 311 pass, 0 fail. Logs `$S/baseline-{typecheck,lint,test}.log`. Not run: `npm run build` and `npm run e2e:site` (CI runs both).
-- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`, seed 7: **2483/2484, exit 1**, 34 min. The one failure is in the `requests` part: "requests never stopped after the end of board 2 reloaded (1 on their way)". No failed request and no console error in the report. Run again alone (`E2E_PARTS=requests`), the part passed 106/106 on the same code, so every check has passed once, but not in one run. Artifacts `$S/baseline-e2e/full/` and `$S/baseline-e2e/requests-rerun/` (`report.json`, screenshots, `run.log`).
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`, seed 7: **2483/2484, exit 1**, 23.5 min. The one failure is in the `requests` part: "requests never stopped after the end of board 2 reloaded (1 on their way)". No failed request and no console error in the report. Run again alone (`E2E_PARTS=requests`), the part passed 106/106 on the same code, so every check has passed once, but not in one run. Artifacts `$S/baseline-e2e/full/` and `$S/baseline-e2e/requests-rerun/` (`report.json`, screenshots, `run.log`).
   - Likely cause, not proven: the harness clears its list of open requests just before a reload (`scripts/e2e/requests.mjs:155-158`), so one the old page sends in between is never seen to end. It is a flake that was there before this mission.
-- **E2E time:** chapter 271 s, requests 146 to 199 s, the rest (about 26 min) is the game part. For a step, use `E2E_PARTS`; the parts never run side by side (2 CPUs, timed loads, and both would write `.next-e2e`). Typecheck and lint can run together. The game part is the slow one and most of this mission's changes land there, so consider a way to try the grid's checks alone. Every full run still covers everything.
+- **E2E time:** chapter 271 s, requests 146 to 199 s, the rest (about 16.5 min) is the game part. For a step, use `E2E_PARTS`; the parts never run side by side (2 CPUs, timed loads, and both would write `.next-e2e`). Typecheck and lint can run together. The game part is the slow one and most of this mission's changes land there, so consider a way to try the grid's checks alone. Every full run still covers everything.
 - **Live before the change:** `version.txt` = `66ac77f6`; `/explore/?chapter=turtles` 200. A deploy also ships PRs #111 to #115 (tests, docs, settings and hiding Next's dev badge).
 - Disk 3.3 GB free (93% used).
 
@@ -417,7 +417,7 @@ One set for all boards. The implementer writes plain placeholders; Gemini rewrit
 
 `scripts/shots/take.mjs:169`: drop `tr[data-mystery]` from the selector. The website's pictures then show the old table until retaken; say so in the Summary. `check-live-board.mjs`, `e2e/chapter.mjs`, `e2e/requests.mjs`: no change expected.
 
-**A new part, `panel`** (`scripts/e2e/panel.mjs`, `ALL_PARTS`): nothing tests the panel today, and it runs without the 26-minute game part. It opens the chapter's board and one continent board, plays moves with `__cc.validMoves()` and `drag`, and checks:
+**A new part, `panel`** (`scripts/e2e/panel.mjs`, `ALL_PARTS`): nothing tests the panel today, and it runs without the 16-minute game part. It opens the chapter's board and one continent board, plays moves with `__cc.validMoves()` and `drag`, and checks:
 - the heights in both tables of section 2, exactly; one notes button, its flight target in view; no clipped button or name, with the longest name; 24 px targets;
 - no picture filled before its count is full; two answers in one move show the left one; **with Auto rule-out on, a move that lands an answer and rules an animal out shows the answer**; a note or a release in a move's first clear is told; a tap after that move keeps the panel;
 - a message shows while an animal is up, and the witness intro still comes once;
@@ -645,7 +645,258 @@ Sections are those of Target design. All MUST-FIX items are accepted except Astr
 
 ## Steps
 
+For each session: read the Brief, the design sections the step names, and its own text. "Design 1" is section 1 under Target design. Letters in brackets, like (Q), are commands under Verification. A step ends with its checks green, its box ticked, a Log line, and one commit of code and plan, pushed. Line numbers are those of `7c637946`; from S3 on, search by name.
+
+**Order.** S1 stands alone. S2 moves code without changing the screen, so S3 and S4 stay small enough to review. The table is done on every board (S4) before the panel starts. S5 and S6 make the panel's parts, S7 puts them on screen, S8 proves them. Words, playtest and docs come last, when the screens stand still.
+
+**Checks that changed must still be able to fail.** Two habits, from S3 on:
+- **(K)** lists the kinds of checks that are gone since the baseline. Each one needs a successor, named in the Log. A check that is only deleted is a fault.
+- **Faults.** Commit first. Then put the faults the step names into `src`, run the part, and see each one reported by a check of its own. Take them out with `git checkout -- <files>` (never `git stash`), and name fault and check in the Log. Keep the faults as a script in `$S/scripts/`, which refuses to run when `src` isn't clean.
+
+- [ ] **S1 · The map's data.** Design 4. Nothing on screen yet.
+  - Files: `scripts/clue-world-map.ts`; new `src/clueGame/regionShapes.json` (generated); new `src/clueGame/regionMap.ts` (typed shapes, the Galápagos point, `regionsInView`, the view's 4:3 box); one line in `CONTENT_LICENSE.md`, at Natural Earth.
+  - `npm run clue:world-map` reads the **live** database: two reads as today and one new one, all light. A few runs at most. Keep the four checks as a function over the rows, before anything is written, so a bad result writes no file.
+  - Trap: the script also rewrites `world-land.svg` and `world-land.geojson`. If git shows a change in them, the live GEOS differs, not our code: `git checkout -- public/assets/clue-match/`, commit only `regionShapes.json`, and record it under Decisions.
+  - Trap: nothing comes from `field-hud.html` or from the mockups' `regions.json`.
+  - Checks: (Q). 20 regions and Greenland; about 38 KB, and about 13 KB by `gzip -c src/clueGame/regionShapes.json | wc -c`; each box within 1° of Design 4's table. The throws, each seen once and taken out again: no area limit (a region is too wide), no `ECU` rule (South America stops short), one country left out of `named` (a part without a region), one region's countries left out (a region without a shape). A scratch script in `$S/scripts/` prints `regionsInView` for the three rounds, at both sizes: regions, box and captions equal Design 4's second table.
+
+- [ ] **S2 · Shared parts get files of their own.** Findings 2 and 5, Design 1 and 3 (`quiet`, `known`). The screen stays exactly as it is.
+  - Files: new `StatusTicker.tsx` (out of `AnimalGame.tsx:133-256`, not reworded) and `QuestionHead.tsx` (out of `EvidenceGrid.tsx`'s head); `AnimalGame.tsx`, `EvidenceGrid.tsx`, `useShownOrders.ts`, all in `src/components/animalBoard/`.
+  - `flying` moves from `EvidenceGrid.tsx:197` to `AnimalGame`; the grid gets `busy={!quiet}`. `useShownOrders` returns the same array while the numbers are the same.
+  - Trap: the reveal starts on `!boardBusy`, not on `quiet` (`landOn`), also while gems still fly. Leave that.
+  - Trap: the E2E reads the head's structure: `th[data-tag] > button` as a direct child, and in it `span.line-clamp-2` with the category mark followed directly by the text.
+  - Before the first (A) deletes the baseline's run, save its kinds: (K), first line.
+  - Checks: (Q); (E) `game`, all pass; (K) prints nothing for the game part. Compare three screenshots with the baseline's by eye: start, mid-round, round end.
+
+- [ ] **S3 · The On camera row goes.** Design 1 (all but Cells and At the review), Design 2 (continent rules), Design 8. For now the chapter's board uses the continent's layout, so both boards keep playing.
+  - Files, app: `QuestionHead.tsx` (ring, stamp, name, flight target), new `NotesButton.tsx`, `EvidenceGrid.tsx`, `useRowOrder.ts`, `AnimalGame.tsx` (status row, `boxRef`, `WIDE`), `globals.css:94-114` (without the `main[data-panel]` rules, which come in S7).
+  - Files, tests: `scripts/e2e.mjs`; new `scripts/e2e/panel.mjs` and its name in `scripts/e2e/parts.mjs`, before `requests`; `scripts/shots/take.mjs:169`. Model for the new part: `scripts/e2e/chapter.mjs` (contexts of its own).
+  - Start `panel.mjs` with the continent's table, as the quick loop for this step and the next: board and row sizes of Design 2, exactly, at all six phones and seven windows; one `[data-flight-target="notes"]`, in view; ring, count and stamp as a question fills; the reveal, with and without movement.
+  - Traps in the app:
+    - The gem's landing sparkle (`landed`) sat in the row's cells. It moves to the head's gem.
+    - The caption goes with `onMark` today. Keep it mounted all round, with the drag words only while playing: then the ruled-out count is always there and the table's height no longer jumps by 2 px.
+    - The rising row is moved, never mounted again, or its photo is asked for at the end and `requests` fails.
+    - `font-data` has no y, Y or N. And a font file first needed at round end fails `requests`: use a face and weight the board already draws.
+    - `landOn` replaces `ended`, but a finger that is down, and a paused slide, are still waited for as today (`useRowOrder.ts`, last effect).
+  - E2E lines that Design 8's table doesn't list but that break here too:
+    - `:1069-1088` "rows one height and On camera unclipped" reads `tr[data-mystery] button` and would throw: now the notes button is unclipped.
+    - `:1200-1237` ux4 and ux3 use the Camera cell and its pill: now the notes button, and `[data-count]`.
+    - `:2683` `reveals` expects the mystery to leave the list. Now it is first and the other four keep their order.
+    - `:2689-2690` the 2 px exception for the caption goes, since the caption stays.
+    - `:3093-3117` the saved round-end order now has the mystery first and equals what is shown. In the reversed save, compare all five.
+    - `:2791`, `:2822` the notes button is no longer in a row; `:2637-2668` the sparkle.
+  - Checks: (Q); (E) `panel` until green, then `game`, then `requests`; `chapter` once; (K).
+  - Faults on `panel`, one run: a row 6 px taller; `data-count` frozen at its first value; the stamp says the opposite; the notes button without its flight target; the mystery's row raised to second place. Faults on `game`, one run with `E2E_ROUNDS=1`: the grid gets `busy={boardBusy}` (rows move while gems fly), and the ring's filled part in `neutral-5`. None of these two throws, so one run shows both.
+
+- [ ] **S4 · Quiet cells, the review's look, and the new words.** Design 1 (Cells, At the review), Design 7. The words are plain placeholders by Claude; Gemini rewrites them in S9.
+  - Files: `EvidenceGrid.tsx`, `AnimalSheets.tsx` (steps, tips, example, round-end key, "Bring back", the key v6), `roundHint.ts`, `AnimalGame.tsx:522-527` (the refusal), `globals.css` (`.ev-stripes` out, comments), `scripts/e2e.mjs`, `scripts/e2e/panel.mjs`.
+  - The refusal ("Auto rule-out is on: …") becomes an exported constant beside `HINT_TEXT`: reason first, no animal's name, at most 70 characters. So the E2E can read it, and Gemini can reword it without breaking a check.
+  - The E2E takes `HINT_TEXT`, the refusal and `ANIMAL_HOW_TO_KEY` through `importSrc`. All three load in Node today (tried). But `importSrc` returns null when a module doesn't build: throw then, or the how-to covers every screen and the failure looks like something else.
+  - Traps:
+    - A hint holds no digit and names no animal (`roundHint.ts:2`).
+    - `:2757-2762` proves that a hidden cell tells nothing. "Yes" and "No" are visible words now, so it must read the whole cell, words and names, and fail if either shows there.
+    - `:1026-1035` holds the how-to to a word list. Keep the game's terms (scout, pencil, highlight, field guide, Auto rule-out, wander, line gem, It's this one, Sharp eye, witness, and the numbers). Add: neither "On camera" nor a "?" to tap is left.
+    - `:2742` reads "Auto rule-out is on" from the page: use the constant. Search the rest for "Undo", "striped", "YES" and "NO".
+    - A dot is 6 px, its button fills the cell. Touch still scrolls, slides and holds as before.
+  - Checks: (Q); (E) `panel`, then `game`, then `chapter`; (K). A length check in `panel.mjs`: no hint, nor the refusal, over 70 characters. axe in both themes on the table mid-round and at the review; this is new, since the game part has no axe, so a fault that `main` has too is recorded, not hidden. Look at both at 390×844 and 375×667, in light and dark.
+  - Faults on `panel`, one run: the dot's button has no name; a hidden cell holds "No" as hidden text; a review cell on red without its ring; a hint of 80 characters.
+
+- [ ] **S5 · What the panel says next.** Design 3 (types, `focusAfter`), Design 5 (`pictureOfQuestion`, `pictureOfSign`, `DrawnSign`), Design 7 (`PANEL_TEXT`). Nothing on screen yet.
+  - Files: new `src/clueGame/roundPanel.ts`, new `tests/clueGame/roundPanel.test.ts`.
+  - **Only `focusAfter` gets an isolated test.** Its cases are combinations of events in one move, which a played board can't bring about one by one. The rest is proven on screen (S7, S8).
+  - Tests first. The new file starts with this list of ways to fail; then the tests, against a stub that throws. See them red (`npm test > $S/s5-red.log`), then write the code.
+    1. A new answer loses to a note, a rule-out or a count in the same move.
+    2. Two new answers: the right one shows, or the one that got more gems, not the left one.
+    3. An answer that was already there counts as new.
+    4. Two new notes show the first, not the last; or a note loses to a rule-out or a count.
+    5. An animal that was ruled out before and leaves now is told again.
+    6. An animal that is ruled out and gone in one move isn't told, or is told as two.
+    7. Two animals newly out: not the lowest card number, counted over both lists.
+    8. Bring back counts as news.
+    9. Counts: not the one that grew most, or a tie that isn't the left one.
+    10. Nothing new gives a new object, so React draws again for nothing. It must be the same focus.
+    11. From `NOTHING` with a whole round (a reload): throws, or doesn't follow the same order.
+    12. Questions are matched by place in the list, not by tag.
+    13. A full count whose answer is still null (gems in the air) is shown as an answer.
+  - Trap: no mystery, animal or class may reach any function here (Design 5, Secrecy). The types already say so; keep them that narrow.
+  - Checks: (Q), with more than 311 tests passed. `$S/s5-red.log` shows the new ones failing first.
+
+- [ ] **S6 · The drawings.** Design 4 (the view, ✓ and ✗, Galápagos ring), Design 5 (Paint, State without color). Not on a screen yet.
+  - Files: new `CluePicture.tsx` and `RegionMap.tsx` in `src/components/animalBoard/`; `HEX_ALLOWED` in `scripts/check-theme.mjs`.
+  - Port from: `/srv/critter-ai/agent-state/missions/cc-field-hud/mockups/src/pictures.mjs` (ten signs, two grounds, the map's three states) and `/srv/critter-ai/agent-state/reviews/2026-12-27-hud-ideas/opus/src/pictures.tsx` (weight scale). What they should look like: `/srv/critter-ai/vault/research/critter-connect/field-hud/in-round-pictures.jpg`. **Draw nothing new, and don't redraw a sign that is weak when small:** its word carries it, and the owner judges the style.
+  - Traps:
+    - Hatches are SVG `<pattern>`s with an id. Several pictures are on one page, so make each id unique (`useId`).
+    - A chip's picture sits in a button with its own name, so there it is `aria-hidden`. The big one is `role="img"`, with its state in its name.
+    - These two files hold SVG only. No label, stamp or button, or the theme check no longer sees it.
+  - Checks: (Q). Take one sign out of the record: typecheck fails; put it back. A contact sheet, made by a script in `$S/scripts/` into `$S/shots/`: all ten signs, both grounds, the scale with each of its five weights, a mark, and the four map views, each open, yes and no where it has states; at 176, 120, 53, 28 and 24 px wide; light and dark. **Look at it.** Open, yes and no are told apart without color at every size; ✓ and ✗ sit on land; no island group has turned black.
+
+- [ ] **S7 · The panel on the chapter's board.** Design 2 (the panel, `main[data-panel]`), Design 3 (the hook, the table of views, Messages, Gates), Design 6.
+  - Files: new `RoundPanel.tsx` and `usePanelFocus.ts` in `src/components/animalBoard/`; `AnimalGame.tsx`; `globals.css` (the `main[data-panel]` rules of Design 2); `scripts/e2e/panel.mjs`.
+  - Traps:
+    - `usePanelFocus`: `NOTHING` must be the one constant that `known` itself is while there is no round. After a reload `shown` is empty for one commit. With another empty object there, a reload on an ended round shows nothing.
+    - `known` is memoized on the round and the shown counts, and takes `answerShown`, not the rules' `answer`.
+    - Exactly one notes button on the page: the chapter draws it in the panel, and has no status row.
+    - The ticker is one element in every view and never mounts again, or it forgets what it has shown.
+    - The panel's photo is `SuspectPhoto` with `loaded` at `CARD_PHOTO_PX`, or `requests` fails.
+    - A chapter's drawer starts at the board's top.
+  - Checks added to `panel.mjs`, on the chapter's board:
+    - Panel, row and board heights equal Design 2 exactly, at the six phones and seven windows; also 768×1024, 900×600 and 1024×540. At each: nothing clipped, with "Yangtze Giant Softshell Turtle" shown; every control at least 24 px; one notes button.
+    - Every gate of Design 3's table: playing, out of moves (by keyboard too), round over, review; on a phone and at `lg`.
+    - A refused Bring back shows its message while the animal is up. The witness intro still comes once.
+    - The round-end card's button is in view at 375×667 without scrolling. Landscape 844×390: the board isn't smaller than on the continent.
+  - Checks: (Q); (E) `panel`, then `chapter`, then `requests`. `game` isn't needed: no continent code changed beyond the hook. If you did change some, run it.
+  - Faults on `panel`, one run: the strip 6 px taller; the chips not disabled when out of moves; Rule out still there at the review; the ticker left out of the animal view; a second notes button.
+
+- [ ] **S8 · The panel tells the round, proven.** Design 8 (the `panel` part), Design 3 (Before and after), Design 4 (what is in view). No change to the app but fixes.
+  - Files: `scripts/e2e/panel.mjs`; in `$S`: `live-check.mjs`, `scripts/`.
+  - Cheap set-up: write the case into the tab's saved board (`cc:chapter:board`, or `cc:explore:game` for a continent) and reload. `roundStillFits` checks the animals, rows, notes and log, but not `have` or `seen`. So `have: 19` on a question makes the next gem its answer. Notes must stay whole: move one from `notesLeft` to `notes` and add its line to `log`. Pick moves with `__cc.validMoves()` (`colors`), and fix the seed.
+  - What it proves:
+    - No picture is filled, and no ✓ or ✗ shows, before the count is full and its last gem has landed.
+    - Two answers in one move: the left one shows. An answer comes before a note, a rule-out and a count.
+    - **Auto rule-out on, one move that lands an answer and so rules an animal out: the panel shows the answer,** also 2 s later. Set-up: `have: 19`, and `seen` true for an animal whose answer will differ.
+    - A note, and a release, in a move's first clear are told. A tap after the move keeps the panel, also when Auto rule-out marks late. A tap during a move shows at once.
+    - A slide shows the animal with ✗ and doesn't select it. A tap on a chip shows its note big; the notes button opens the drawer.
+    - Captions of rounds 2 and 3 as in Design 4. At 375×548: chips and earlier answers are there.
+    - A reload mid-round, and one on the round-end card, tell the round so far.
+    - A win by release: the row is outlined and flashes, its name starts "On camera", and no photo is asked for.
+    - Reduced motion: no slide, no fade, same end state. axe (WCAG 2.2 AA tags) in both themes on the panel's five views.
+    - The brief's screenshots, under the names in Verification.
+  - Keep the whole part short: at most about 4 min here. CI's `e2e` job stops at 30 min and took about 18 on 2026-12-26. One page load can serve several cases.
+  - `$S/live-check.mjs <base>`: reads only, for the production build and the live site. Chapter: primer, then the board: `main[data-panel]`, four `th[data-tag]` with a ring, five `tr[data-suspect]`, one notes button, no `tr[data-mystery]`, a map or picture with a name, no console error, no failed request. One continent board: the same without `data-panel`, and with the status row. One OK or BAD line each, exit 1 on any BAD, a screenshot of both.
+  - Checks: (Q); (E) `panel`.
+  - Faults on `panel`, two or three runs: `before` taken when `busy` turns true; `before` refreshed at quiet; the right answer in place of the left; the full count shown before the gem lands; a caption dropped; the chips oldest first; the round-end photo mounted anew.
+
+- [ ] **S9 · Gemini writes the words.** Brief ("Gemini writes any new player-facing words at the end"), Design 7.
+  - Files: `roundHint.ts`, `roundPanel.ts` (`PANEL_TEXT`), `AnimalSheets.tsx`, and the spoken names in `QuestionHead.tsx`, `NotesButton.tsx` and the caption. Not `turtles.copy.json`.
+  - Only what this mission added or changed: `git diff origin/main...HEAD -- src` lists it.
+  - Folder `$S/words/`, with `in/` holding copies of screenshots: the round start, an answer, an animal, the review, the how-to. `grep -rlEi 'DATABASE_URL|postgres(ql)?://|api[_-]?key' $S/words` must print nothing.
+  - `$S/words/prompt-1.txt`, under 120 KB. Model: `/srv/critter-ai/agent-state/missions/cc-turtle-badge/copy/prompt-1.txt`. It says: who plays; how the new screen looks; each line's id, words now, place, and limit (hints and refusal: 70 characters, no digit, no animal's name); which lines are spoken; the slots such as `{name}`, kept as they are; `**…**` for bold. **Fixed words:** Yes, No, Rule out, Bring back, On camera (spoken only), and the terms listed in S4. A hint points and never concludes. Files by full path only. The answer is one JSON object, id to text.
+    ```
+    cd "$S/words/in" && agy -p "$(cat ../prompt-1.txt)" --output-format json --model gemini-4-neon-high --mode plan --add-dir "$S/words/in" </dev/null > ../reply-1.json 2> ../reply-1.err; echo "exit $?"; jq -r .status ../reply-1.json; jq -r .response ../reply-1.json | head -c 300
+    ```
+  - Good only if exit 0, `.status` is `SUCCESS` **and** `.response` holds text: `agy` says `SUCCESS` with an empty reply when it was refused a file. Then: exactly the ids asked, slots whole, lengths kept, and each line true where it stands.
+  - Put the lines in as written. A line that is wrong or too long goes back in `prompt-2.txt`, with the reason. At most two rounds; a line that still fails keeps its placeholder.
+  - **If Gemini is unavailable** (any other result): keep the placeholders, tick this step, and record it under Decisions and in the Summary with the reason. Don't wait, don't retry later, don't block. If its login has expired, add a handoff item that blocks nothing.
+  - Checks: (Q); (E) `panel`. By eye: the how-to at 360×640, the hints at 98 px and 150 px, the round-end key. A small script reads the lines from the running page and compares them with the reply, so nothing was reworded on the way. The `game` part's word checks run in the final Verification.
+
+- [ ] **S10 · Playtest, docs and the last look.** Brief (playtest of one chapter round and one continent round), Design 7 (Docs).
+  - Playtest with the `playtest` skill: `/explore/?chapter=turtles&seed=7`, one whole round to its review; `/explore/?place=continent:africa&seed=7`, one whole round to its card. At 390×844 with touch, then a look at 375×667. Server: `NEXT_DIST_DIR=.next-e2e npx next dev -p 3100`. Without the chrome-devtools MCP, drive it with `scripts/cdp.mjs` and `window.__cc`, as `docs/playtests/2026-12-11-first-play.md` did. Play by what the screen says, not by `mysteryId`.
+  - Judge: is the table calm; does the panel show what just happened, or does it change too fast; is every picture told apart at its real size; do ring and stamp say enough without the count; does a player find the notes.
+  - Report: `docs/playtests/YYYY-MM-DD-picture-panel.md`, as the skill says. Fix small faults here. A bigger one becomes a step before this one is ticked.
+  - Docs: `docs/CLUE_MATCH.md:9-16,73,107,113`; `CONTEXT.md:22,132`; `docs/CONTENT_SOURCES.md#writing-a-chapter` (a question or sign without a drawing shows its category mark; where a new drawing goes); `AGENTS.md` (Where Things Live: the panel's files, the map data and its script; Testing: `panel` in `E2E_PARTS`); comments in `globals.css`; `.claude/skills/playtest/SKILL.md` (key v6, no Camera row, stripes or "?", the panel, and that the strip's buttons are 24 px and up, not 44).
+  - Checks: (Q) and (E) `panel` if any code changed. Every path, id and function the docs name exists. This prints only lines that are still true: `grep -rnE "On camera|data-mystery|how-to:v5|ev-stripes|striped" src docs/CLUE_MATCH.md CONTEXT.md AGENTS.md .claude/skills scripts`.
+
+After S10 come the mission's own units: Astra's code review, its fixes as new steps, then the final Verification below. The Verification is **not** a step here, or it would run before the review as well as after it.
+
 ## Verification
+
+E2E first. No unit test is written after its code. One heavy job at a time (2 CPUs); the E2E's parts never run side by side. From the repo root, with:
+
+```
+S=/srv/critter-ai/agent-state/missions/cc-picture-grid; export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+```
+
+**Commands**
+
+- **(Q)** `npm run typecheck && npm run lint && npm test`: exit 0, 0 failed. Baseline 311 passed; from S5 on, more.
+- **(E)** Bash timeout 2 700 000 ms. Seed 7 is the default, so the same command repeats the run.
+  ```
+  E2E_PARTS=panel npm run e2e:fresh > /tmp/ccpg-e2e.log 2>&1; echo "exit $?"; tail -25 /tmp/ccpg-e2e.log
+  ```
+  Good: exit 0 and "n/n checks passed". Without that line the server failed: `tail .next-e2e/server.log`. Measured in the baseline's `report.json`: the whole run 23.5 min, of which `game` about 16.5, `chapter` 4.5, `requests` 2.5 to 3.5. The game part has no useful filter: `E2E_ROUNDS=1` saves about 3 min and turns off "case not reached is a failure". So `panel` is the quick loop, and `game` runs whole, once in each of S2, S3 and S4.
+- **(A) Save the run,** as `step-e2e`, the final one as `final-e2e`. Never more than these two folders.
+  ```
+  name=step-e2e; run=$(ls -1d e2e-artifacts/*/ | tail -1)
+  rm -rf "${S:?}/${name:?}" "${S:?}/baseline-e2e" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/ccpg-e2e.log "$S/$name/run.log"
+  ls -1d e2e-artifacts/*/ | xargs -r rm -rf
+  ```
+  `df -h /` first (3.3 GB free on 2026-12-27). Under 1.5 GB: delete `.next-e2e`, `.next`, `.test-dist` and `e2e-artifacts/*`.
+- **(K) Which kinds of checks are gone.** The first line once, in S2, before (A). The rest after a run of the `game` part; lines of the parts that didn't run (`chapter`, `requests`) don't count.
+  ```
+  kinds() { jq -r '.checks[].name, .notReached[]' "$1" | sed -E 's/[0-9]+/N/g' | sort -u; }
+  kinds "$S/baseline-e2e/full/report.json" > "$S/baseline-kinds.txt"
+  comm -23 "$S/baseline-kinds.txt" <(kinds "$S/step-e2e/report.json")
+  ```
+- **(B) Production build,** on port 3100.
+  ```
+  ss -ltn | grep -q ':3100 ' && echo 'port 3100 busy'
+  npm run build > "$S/final-build.log" 2>&1; echo "build exit $?"
+  (setsid npx next start -p 3100 > /tmp/ccpg-serve.log 2>&1 &)
+  timeout 60 bash -c 'until curl -sfo /dev/null http://localhost:3100/api/places/; do sleep 1; done'
+  node "$S/live-check.mjs" http://localhost:3100; echo "exit $?"
+  fuser -sk 3100/tcp
+  ```
+  Build exit 0; every line `OK`.
+- **(W) The website,** because it imports `globals.css`. Port 3101.
+  ```
+  npm run site:build && (setsid npm run site:serve > /tmp/ccpg-site.log 2>&1 &)
+  timeout 30 bash -c 'until curl -fs -o /dev/null http://127.0.0.1:3101/; do sleep 1; done'
+  npm run e2e:site; echo "exit $?"; fuser -sk 3101/tcp
+  ```
+
+**The final run, in this order,** on the commit that will be merged:
+
+1. (Q).
+2. (E) with **no** `E2E_PARTS`: exit 0, all four parts, "n/n checks passed", and an empty `notReached` in `report.json`. Then (A) with `name=final-e2e`.
+3. (K) with `final-e2e`: every line has its successor in the Log.
+4. (B), then (W).
+5. Copy the screenshots below to `$S/shots/` and look at each one. Delete `$S/step-e2e`. Push.
+
+**The known flake.** The baseline failed once with `requests: the checks ran to the end: requests never stopped after the end of board 2 reloaded (1 on their way)`. If the final run's **only** failure is that line: run `E2E_PARTS=requests` again. If it passes, save that run too, as `$S/final-e2e/requests-rerun/`, write both results in the Summary, and carry on. The same line twice, or any other failure, is real until shown otherwise. A harness gap, or a bug that is also on `main`, doesn't block the release: record it under Decisions and in the Summary.
+
+**Artifact:** `$S/final-e2e/` (`report.json`, screenshots, `run.log`). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`.
+
+**Screenshots,** taken by the `panel` part, in `$S/final-e2e/` and copied to `$S/shots/`; `<size>` is `390x844` and `375x667`:
+
+| File | Shows |
+|---|---|
+| `30-panel-start-<size>.png` | Chapter, round start |
+| `30-panel-filling-<size>.png` | A question filling |
+| `30-panel-answer-<size>.png` | A camera answer |
+| `30-panel-note-<size>.png` | A witness note |
+| `30-panel-animal-<size>.png` | A tapped animal, with the longest name |
+| `30-panel-two-clues-<size>.png` | Two clues collected |
+| `31-table-mid-<size>.png` | Continent board, mid-round |
+| `31-table-end-<size>.png` | Continent board, at round end |
+
+**What must be shown**
+
+| Definition of done, scope and rules | Shown by |
+|---|---|
+| `e2e:fresh`, typecheck and lint pass, with the artifact | Final run, 1 and 2 |
+| Quiet table on all boards; the row's jobs moved, not lost | `panel` (table) and `game`: notes button, flights, caption, reveal; (K) |
+| Panel, its pictures, old marks, collected notes, two at once, ruled out | `panel` (S7, S8) |
+| No button clipped with the longest name; readable on the short phone | `panel` at 15 sizes; the 375x667 screenshots, looked at |
+| The board's size, slide, hold, gems lighting up | `panel` (exact heights); `game` (sort, slide, hold, highlight) |
+| No leak: nothing shown early, no request that names the mystery | `panel` (counts, answers); `game` (hidden cells); `requests` |
+| WCAG 2.2 AA, both themes, reduced motion | axe in `panel` (S4, S8); the ring watch in `game`; `npm run lint` |
+| One set of words that fits the new screen | S9; hint lengths in `panel` |
+| Sixteen screenshots, named in the Summary | The table above |
+| Playtest of one chapter round and one continent round | `docs/playtests/…-picture-panel.md` |
+
+**The Summary has:** results and the artifact's path; the 16 screenshots; the three reviews' verdicts and Astra's code review; that the website's pictures still show the old table; Design's arguable calls 1 (three drawings with a turtle outline), 5, 6, 8 and 10 in plain words; whether the words are Gemini's or placeholders; that the deploy also ships PRs #111 to #115.
+
+**Release smoke,** after `deploy critter-connect`, recorded under `## Release`:
+
+```
+P=https://play.critterconnect.org
+curl -s $P/version.txt
+for u in "/" "/explore/?chapter=turtles" "/explore/?place=continent:africa" "/review/?chapter=turtles"; do curl -s -o /dev/null -w "%{http_code} $u\n" "$P$u"; done
+curl -s -o /dev/null -w "%{http_code} website\n" https://critterconnect.org/
+node scripts/check-live-board.mjs "$P/explore/?place=continent:africa"
+node "$S/live-check.mjs" $P; echo "exit $?"
+```
+
+- `version.txt` is the merge commit (before: `66ac77f6`). Five times 200, which proves little alone: the pages are empty shells. Both scripts all `OK`: `live-check` is the proof for the chapter, because `/explore/?chapter=turtles` opens on a primer, where `check-live-board.mjs` finds no board. `deploy/check.sh`, run by the deploy, printed no `BAD`.
+- No content build and no database change are needed.
+- Once all of it passes, add the owner's item to `/srv/critter-ai/handoff/critter-connect.md`, in `~/AGENTS.md`'s form: "Judge the picture panel on your phone", `Blocks: nothing yet`. Steps: play round 1 of `https://play.critterconnect.org/explore/?chapter=turtles`, then a round from the globe. Ask: is the table calm enough; do the pictures help; are the camouflage, giant tortoise and underwater breathing drawings fine, though they contain a turtle's outline.
+
+**Risks**
+
+- S3 and S4 change the most E2E lines, and a check weakened there passes silently. (K) and the faults are the guard. Don't skip them when time is short.
+- A throw in the `game` part ends that part: "run completed" fails and everything after it is missing. Read the first failure, not the last.
+- CI's `e2e` job has 30 min. If `panel` takes it over that, the job fails by time. It is advice, not a gate, but say so in the PR.
+- Merging `main` during the mission can move `globals.css` or the E2E. The rebase at release then needs the full Verification again.
 
 ## Code review (Astra)
 
@@ -662,5 +913,6 @@ Sections are those of Target design. All MUST-FIX items are accepted except Astr
 - 2026-12-27 21:38 UTC: Astra review: APPROVE_WITH_CHANGES, 6 MUST-FIX. New beyond Fable's: gem counts are capped, so two questions finishing together can't be ranked by them (item 3), and the 42 px panel drops the note pictures and earlier map answers (item 6; Fable accepted that as an arguable call, so the Revision has to settle it). Items 1, 2, 4 and 5 overlap Fable's. The lead checked items 1 to 3 in `animalBoard.ts:389,481,494-512,538-549` and `useAnimalSession.ts:166-174,286-303`: they hold. No code changed, so no tests run.
 - 2026-12-27 21:46 UTC: Gemini review: APPROVE_WITH_CHANGES, 4 MUST-FIX, all new beyond Fable's and Astra's: messages and the witness intro are lost while an animal shows in the panel (1); the map must take Indonesia's split and France's parts from `scripts/countryShapes.ts` (2); the `lg` height reserve and `WIDE` don't count the taller panel (3); the notes button and chips need the review gate (4). The lead checked each against the code: they hold. For item 3, the plan's formula gives 52 px rows at 1280×600, which needs about 614 px. For item 2, the Revision still needs its own rule for remote islands and Greenland: `country_parts` splits neither off. No code changed, so no tests run.
 - 2026-12-27 22:09 UTC: Revision. All MUST-FIX items are settled: every one accepted except Astra 3's per-move gem totals, met by a simpler rule (two answers at once: the left one). The panel now has one layout for every view, keeps notes and earlier answers at 42 px, and has one focus state; the map script has exact rules and stops on bad shapes; the `lg` heights are redone. The lead checked the height sums by hand, the cited code (busy and first clear in one event, Auto rule-out's later commit, the capped counts, France's and Indonesia's split, one `AnimalGame` per round) and the mock pictures: they hold. Added one gap found in a mock: the refusal message is too long. The architect made two light reads of the live database, none of them writes. No code changed, so no tests run.
+- 2026-12-27 22:23 UTC: Steps. The planner wrote ten steps (S1 to S10) and the Verification. The lead checked them against the code: the extra E2E lines S3 and S4 name, the website's import of `globals.css`, the saved-board key, the files to port from, the Gemini call, and the CI limit (30 min, runs take 18 to 20): they hold. Corrected the Baseline's E2E time from `report.json`: 23.5 min in all, about 16.5 of it the game part, not 34 and 26. No code changed, so no tests run.
 
 ## Summary
