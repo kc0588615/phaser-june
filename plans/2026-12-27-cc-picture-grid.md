@@ -653,7 +653,7 @@ For each session: read the Brief, the design sections the step names, and its ow
 - **(K)** lists the kinds of checks that are gone since the baseline. Each one needs a successor, named in the Log. A check that is only deleted is a fault.
 - **Faults.** Commit first. Then put the faults the step names into `src`, run the part, and see each one reported by a check of its own. Take them out with `git checkout -- <files>` (never `git stash`), and name fault and check in the Log. Keep the faults as a script in `$S/scripts/`, which refuses to run when `src` isn't clean.
 
-- [ ] **S1 · The map's data.** Design 4. Nothing on screen yet.
+- [x] **S1 · The map's data.** Design 4. Nothing on screen yet.
   - Files: `scripts/clue-world-map.ts`; new `src/clueGame/regionShapes.json` (generated); new `src/clueGame/regionMap.ts` (typed shapes, the Galápagos point, `regionsInView`, the view's 4:3 box); one line in `CONTENT_LICENSE.md`, at Natural Earth.
   - `npm run clue:world-map` reads the **live** database: two reads as today and one new one, all light. A few runs at most. Keep the four checks as a function over the rows, before anything is written, so a bad result writes no file.
   - Trap: the script also rewrites `world-land.svg` and `world-land.geojson`. If git shows a change in them, the live GEOS differs, not our code: `git checkout -- public/assets/clue-match/`, commit only `regionShapes.json`, and record it under Decisions.
@@ -728,6 +728,7 @@ For each session: read the Brief, the design sections the step names, and its ow
     - Hatches are SVG `<pattern>`s with an id. Several pictures are on one page, so make each id unique (`useId`).
     - A chip's picture sits in a button with its own name, so there it is `aria-hidden`. The big one is `role="img"`, with its state in its name.
     - These two files hold SVG only. No label, stamp or button, or the theme check no longer sees it.
+    - Draw the Galápagos ring only when South America is one of the view's regions. The USA & Canada view would otherwise show half a ring at its lower edge (seen in S1).
   - Checks: (Q). Take one sign out of the record: typecheck fails; put it back. A contact sheet, made by a script in `$S/scripts/` into `$S/shots/`: all ten signs, both grounds, the scale with each of its five weights, a mark, and the four map views, each open, yes and no where it has states; at 176, 120, 53, 28 and 24 px wide; light and dark. **Look at it.** Open, yes and no are told apart without color at every size; ✓ and ✗ sit on land; no island group has turned black.
 
 - [ ] **S7 · The panel on the chapter's board.** Design 2 (the panel, `main[data-panel]`), Design 3 (the hook, the table of views, Messages, Gates), Design 6.
@@ -905,6 +906,9 @@ node "$S/live-check.mjs" $P; echo "exit $?"
 
 ## Decisions
 
+- **S1, the two world files stay as they are.** The live database draws `world-land.svg` and `world-land.geojson` slightly differently: 4 of the geojson's 5435 points are gone and none is new. Their queries are unchanged, so it is the server (GEOS), not our code. Not committed.
+- **S1, `COUNTRY_REGIONS` in `regions.ts` is now exported.** The script needs every country code with its region, and a second list would be a copy. `regions.ts` was not in the step's file list.
+
 ## Log
 
 - 2026-12-27 21:05 UTC: Baseline. Typecheck, lint and 311 unit tests pass; E2E 2483/2484, the one failure (a wait in the `requests` part) passed when that part ran again, 106/106.
@@ -914,5 +918,6 @@ node "$S/live-check.mjs" $P; echo "exit $?"
 - 2026-12-27 21:46 UTC: Gemini review: APPROVE_WITH_CHANGES, 4 MUST-FIX, all new beyond Fable's and Astra's: messages and the witness intro are lost while an animal shows in the panel (1); the map must take Indonesia's split and France's parts from `scripts/countryShapes.ts` (2); the `lg` height reserve and `WIDE` don't count the taller panel (3); the notes button and chips need the review gate (4). The lead checked each against the code: they hold. For item 3, the plan's formula gives 52 px rows at 1280×600, which needs about 614 px. For item 2, the Revision still needs its own rule for remote islands and Greenland: `country_parts` splits neither off. No code changed, so no tests run.
 - 2026-12-27 22:09 UTC: Revision. All MUST-FIX items are settled: every one accepted except Astra 3's per-move gem totals, met by a simpler rule (two answers at once: the left one). The panel now has one layout for every view, keeps notes and earlier answers at 42 px, and has one focus state; the map script has exact rules and stops on bad shapes; the `lg` heights are redone. The lead checked the height sums by hand, the cited code (busy and first clear in one event, Auto rule-out's later commit, the capped counts, France's and Indonesia's split, one `AnimalGame` per round) and the mock pictures: they hold. Added one gap found in a mock: the refusal message is too long. The architect made two light reads of the live database, none of them writes. No code changed, so no tests run.
 - 2026-12-27 22:23 UTC: Steps. The planner wrote ten steps (S1 to S10) and the Verification. The lead checked them against the code: the extra E2E lines S3 and S4 name, the website's import of `globals.css`, the saved-board key, the files to port from, the Gemini call, and the CI limit (30 min, runs take 18 to 20): they hold. Corrected the Baseline's E2E time from `report.json`: 23.5 min in all, about 16.5 of it the game part, not 34 and 26. No code changed, so no tests run.
+- 2026-12-27 22:28 UTC: S1, the map's data. `clue:world-map` now also writes `regionShapes.json`: 20 regions and Greenland, 38 KB, 13.5 KB gzipped, every box within 1° of Design 4. `regionsInView` gives Design 4's regions, boxes and captions for all three rounds at both sizes (`$S/scripts/s1-map-views.mjs`, picture `$S/shots/s1-map-views.png`, looked at). The script's four checks were each seen to throw, with no file written (`$S/scripts/s1-map-faults.sh`). Typecheck 0, lint 0, unit tests 311/311. Live database: five light reads of the new query and one run of the two old ones, no writes. No E2E: nothing on screen uses it yet.
 
 ## Summary

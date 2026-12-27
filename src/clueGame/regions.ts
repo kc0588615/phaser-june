@@ -37,7 +37,7 @@ export const REGIONS: Record<string, { name: string; continent: ContinentKey }> 
 };
 
 /** [Natural Earth adm0_a3 (the ISO alpha-3 code, except the aliases below), ISO alpha-2 ('' when none), region key, name]. */
-const COUNTRY_REGIONS: ReadonlyArray<readonly [string, string, string, string]> = [
+export const COUNTRY_REGIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['ATC', '', 'australia-nz', 'Ashmore and Cartier Is.'],
   ['AUS', 'AU', 'australia-nz', 'Australia'],
   ['CSI', '', 'australia-nz', 'Coral Sea Is.'],
