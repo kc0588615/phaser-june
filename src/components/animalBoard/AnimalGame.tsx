@@ -1,7 +1,7 @@
 // The animal board screen (plans 044, 045). Mobile-first: the evidence grid on top
-// (its corner, the TopBar: menu, hearts, which animal, the place and moves left; its Camera cell, the witness notes), then the status line when the
-// phone is tall enough (globals.css `roomy`), then the board, which is as tall as the screen is wide; a tall phone's
-// spare height grows the grid's rows.
+// (its corner, the TopBar: menu, hearts, which animal, the place and moves left), then the status row (the status line
+// when the phone is tall enough, globals.css `roomy`, and the witness notes' button), then the board, which is as tall as
+// the screen is wide; a tall phone's spare height grows the grid's rows.
 // From the md breakpoint the board takes the left, the grid and status the right; from
 // lg the witness notes fill the space below them (no notes drawer there, unless the window is too short for a note).
 // In the grid, an animal's name pill picks it (tap), opens its field guide (hold)
@@ -23,6 +23,7 @@ import { useJournal } from '@/components/clueGame/useJournal';
 import { explorePath } from '@/lib/explorePath';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
+import { NotesButton } from './NotesButton';
 import { HINT_TEXT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { BOARD_KEYS_HINT, StatusTicker, type Fact, type NowKind } from './StatusTicker';
 import { useAnimalSession, type ChapterBoard } from './useAnimalSession';
@@ -71,7 +72,7 @@ function Stamp({ children }: { children: ReactNode }) {
 
 /** Tailwind's lg breakpoint, tall enough for a note under the grid (globals.css lg `--ev-row`): the witness notes sit
  * beside the board instead of in a drawer. */
-const WIDE = '(min-width: 64rem) and (min-height: 508px)';
+const WIDE = '(min-width: 64rem) and (min-height: 538px)';
 /** Where the status line is drawn (its `roomy:flex md:flex`). */
 const TICKER_SHOWN = '(min-height: 560px), (min-width: 48rem)';
 
@@ -162,11 +163,11 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     const timer = window.setTimeout(() => setReveal(current => (current === reveal ? NO_REVEAL : current)), REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [reveal]);
-  // The field guide's and round end's drawers reach up to the board's top edge, or on a phone with the status line
-  // (above the board) to that line's top, so they keep their height and cover it (the grid above stays visible).
+  // The field guide's and round end's drawers reach up to the board's top edge, or on a phone to the top of the status
+  // row above it, and cover that row (the grid above stays visible).
   const board = useRef<HTMLElement>(null);
   const gridBox = useRef<HTMLDivElement>(null);
-  const tickerBox = useRef<HTMLButtonElement>(null);
+  const statusRow = useRef<HTMLDivElement>(null);
   // The drawers' box: the top as above; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
   const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0 });
   const drawerUp = sheet?.kind === 'suspect' || Boolean(session?.end);
@@ -175,14 +176,12 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     const measure = () => {
       const box = board.current?.getBoundingClientRect();
       if (!box) { setBoardBox({ top: 0, left: 0, width: window.innerWidth }); return; }
-      const line = tickerBox.current;
-      const lineBox = line && line.getClientRects().length > 0 ? line.getBoundingClientRect() : null;
-      // The line's slot starts at its top margin: the drawer covers the whole 56px row the line sits in.
-      const top = line && lineBox && lineBox.bottom <= box.top + 0.5 ? lineBox.top - parseFloat(getComputedStyle(line).marginTop) : box.top;
+      const row = statusRow.current?.getBoundingClientRect();
+      const top = row && row.bottom <= box.top + 0.5 ? row.top : box.top;
       setBoardBox({ top, left: box.left, width: box.width });
     };
     measure();
-    // The grid above can change height (round end: the mystery's row rises into the Camera row), moving the board.
+    // The grid above can change height (the board's keys under it on a short phone), moving the board.
     const grid = new ResizeObserver(measure);
     if (gridBox.current) grid.observe(gridBox.current);
     window.addEventListener('resize', measure);
@@ -409,8 +408,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const progress = chapterBoard?.progress ?? <><span className="narrow:sr-only">Animal </span>{inTrail} of {rules.trailRounds}</>;
   const pick = round && selected !== null && round.status === 'playing' ? selected : null;
 
-  // Round over: the grid's Camera row slides onto the mystery's row first, then the round-end card opens
-  // over the board and the grid itself turns into the replay (plan 052; the Camera row slides back up).
+  // Round over: the mystery's row rises to the top of the grid first, then the round-end card opens over the board and
+  // the grid itself turns into the replay (plan 052).
   const [landed, setLanded] = useState(0);
   const onLanded = useCallback(() => setLanded(roundNo ?? 0), [roundNo]);
   const onRowOrder = useCallback((ids: number[]) => setRowOrder({ roundNo: roundNo ?? 0, ids }), [roundNo, setRowOrder]);
@@ -421,7 +420,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || (sheet !== null && sheet.kind !== 'notes') || round?.status === 'out-of-moves' || reviewing;
   const landOn = round && end && !boardBusy && !reviewing ? round.mysteryId : null;
 
-  // The Camera cell opens the notes: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
+  // The notes button opens them: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
   const sideNotes = useRef<HTMLElement>(null);
   const openNotes = () => {
     if (!wide) { setSheet({ kind: 'notes' }); return; }
@@ -444,7 +443,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         <h1 className="sr-only">{placeName ?? 'Critter Connect'}</h1>
         <div ref={gridBox} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
           {session && round ? (
-            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : id => setSheet({ kind: 'suspect', id })} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} onNotes={reviewing ? undefined : openNotes} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} inChapter={inChapter} />
+            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : id => setSheet({ kind: 'suspect', id })} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} />
           ) : (
             <div className="flex items-center">{corner}</div>
           )}
@@ -458,7 +457,10 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterText) : ''}</p>
         </div>
 
-        <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} boxRef={tickerBox} />
+        <div ref={statusRow} data-status-row className="flex min-w-0 shrink-0 items-center gap-xs px-xs py-xxs [grid-area:status] md:px-s">
+          <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind} facts={reviewing ? [] : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} />
+          <NotesButton count={round?.notes.length ?? 0} onOpen={playing ? openNotes : undefined} className="ml-auto h-8 w-12 roomy:h-12 md:h-12" />
+        </div>
 
         <section
           ref={board}

@@ -1,10 +1,10 @@
 // What the evidence grid shows of each clue order (plan 044). The rules count a
 // match's gems the moment it clears, a beat before the board animates it, so the
 // grid trails them: each color cleared sends one gem flying from the board to its
-// column's Mystery cell, and the count catches up when it lands, or once the board
-// settles (`landed` counts the gems that flew in, per order: the grid flashes the count). The answer stamps when the count looks full. A collected witness gem flies to the
-// Mystery cell (the witness notes). Reduced motion: no flight,
-// no lag. The rules' own counts stay on the cell (data-have) for tests.
+// column's head, and the count catches up when it lands, or once the board
+// settles (`landed` counts the gems that flew in, per order: the head flashes). The answer stamps when the count looks full. A collected witness gem flies to the
+// notes button. Reduced motion: no flight,
+// no lag. The rules' own counts stay on the head (data-have) for tests.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { WITNESS_GEM, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';

@@ -166,7 +166,7 @@ export async function take({ mode, base, outDir }) {
           }
           if (!notes && state.notes > 0 && state.status === 'playing') {
             notes = true;
-            await evaluate(() => document.querySelector('table[aria-label="Evidence"] tr[data-mystery] button[data-flight-target="notes"]')?.click());
+            await evaluate(() => document.querySelector('button[data-flight-target="notes"]')?.click());
             await waitFor(() => Boolean(document.querySelector('[role=dialog]')), 'the witness notes');
             await sleep(800);
             await shot('witness-note', state.suspects.filter(s => !state.released.includes(s)));

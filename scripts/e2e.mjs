@@ -11,7 +11,7 @@
 // Sources list; an AmphibiaWeb-sourced animal (found by probing seeds) shows its full CC BY-NC citation.
 //
 //   npm run e2e:fresh  starts its own dev server (scripts/e2e-fresh.mjs)
-//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, requests; all by default), CHROME_PATH
+//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, requests; all by default), CHROME_PATH
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
+import { checkPanel } from './e2e/panel.mjs';
 import { PARTS } from './e2e/parts.mjs';
 import { checkRequests } from './e2e/requests.mjs';
 
@@ -308,16 +309,16 @@ async function main() {
       };
       // Polls instead of a fixed wait: a loaded machine runs a hold's timer late, and a finger lifted before it fires is a tap.
       window.__until = async (ok, ms = 4000) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await new Promise(res => setTimeout(res, 30)); return ok(); };
-      // The live sort: the rows as drawn, and what the screen shows for each animal (the Camera row's stamped answers, the
+      // The live sort: the rows as drawn, and what the screen shows for each animal (the answers stamped at the top, the
       // scouted cells, never data-answer or the rules' row). \`cheat\` is what knowing the hidden cells would give.
       window.__rows = () => [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-suspect]')].map(row => Number(row.dataset.suspect));
       window.__keyMark = (id, ruledOut) => window.__pill(id).dispatchEvent(new KeyboardEvent('keydown', { key: ruledOut ? 'ArrowRight' : 'ArrowLeft', bubbles: true }));
-      window.__gridFlying = () => [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-mystery] td[data-tag]')].some(td => (td.dataset.answer ? !/YES|NO/.test(td.textContent) : !td.textContent.startsWith(td.dataset.have + '/')));
+      window.__gridFlying = () => [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].some(th => (th.dataset.answer ? !th.querySelector('[data-stamp]') : th.querySelector('[data-count]')?.dataset.count !== th.dataset.have));
       window.__gridFacts = () => {
         const grid = document.querySelector('table[aria-label="Evidence"]');
         if (!grid) return null;
         const clue = window.__cc.clue();
-        const camera = Object.fromEntries([...grid.querySelectorAll('tr[data-mystery] td[data-tag]')].map(td => [td.dataset.tag, /YES/.test(td.textContent) ? 'yes' : /NO/.test(td.textContent) ? 'no' : null]));
+        const camera = Object.fromEntries([...grid.querySelectorAll('thead th[data-tag]')].map(th => [th.dataset.tag, th.querySelector('[data-stamp]')?.dataset.stamp ?? null]));
         const rows = window.__rows();
         const facts = clue.suspects.flatMap((id, number) => {
           const row = grid.querySelector('tr[data-suspect="' + id + '"]');
@@ -353,13 +354,13 @@ async function main() {
         const grid = document.querySelector('table[aria-label="Evidence"]');
         if (grid) {
           const rows = [...grid.querySelectorAll('tr[data-suspect]')].map(row => Number(row.dataset.suspect));
-          if (!grid.querySelector('tr[data-suspect].z-30, tr[data-mystery][data-match]')) {
+          if (!grid.querySelector('tr[data-suspect].z-30, tr[data-suspect][data-match]')) {
             window.__endRows = null;
             window.__movedInRise = false;
           } else {
             window.__endRows ??= window.__lastLiveRows ?? rows; // the frame before the rise (a reload can open on the rise)
-            const inBoth = (list, other) => list.filter(id => other.includes(id)).join();
-            if (inBoth(rows, window.__endRows) !== inBoth(window.__endRows, rows)) window.__movedInRise = true;
+            const others = list => list.filter(id => id !== window.__cc.clue().mysteryId).join(); // the mystery's own row goes to the top
+            if (others(rows) !== others(window.__endRows)) window.__movedInRise = true;
           }
           window.__lastLiveRows = rows;
         }
@@ -377,8 +378,8 @@ async function main() {
         observer.observe(document.querySelector('table[aria-label="Evidence"] tbody'), { childList: true });
         window.__stopWatchingRows = () => { observer.disconnect(); return changes; };
       };
-      // Plan cc-ux-polish S15: each time a progress pill's count changes (a gem landed), 150 and 700 ms later (inside the
-      // old flash's 1 s clear window), the digits' color and every layer under them: the fill where it reaches, the pill past it.
+      // Each time a question's ring grows (a gem landed), 150 and 700 ms later: is its filled part told from its track, and
+      // the track from the page, by 3:1 or more (WCAG 1.4.11), in both themes (the other one is put on for the read)?
       // Colors go through a 1x1 canvas, so oklch/color()/color-mix all come back as sRGB bytes; one it can't parse is null.
       window.__rgba = css => {
         const ctx = window.__rgbaCtx ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
@@ -394,32 +395,35 @@ async function main() {
         const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
         return (x + 0.05) / (y + 0.05);
       };
-      window.__watchPills = () => {
+      window.__watchRings = () => {
         const samples = [];
-        const digitsOf = () => [...document.querySelectorAll('[data-progress] > span:last-child')];
-        const counts = new Map(digitsOf().map(digits => [digits.closest('td')?.dataset.tag, digits.textContent]));
-        const read = (digits, ms) => {
-          const pill = digits.closest('[data-progress]');
-          if (!pill?.isConnected || !digits.isConnected) return;
-          const box = digits.getBoundingClientRect();
-          const fill = pill.querySelector(':scope > span[aria-hidden="true"]');
-          const reach = fill ? fill.getBoundingClientRect().right : -Infinity;
-          const text = window.__rgba(getComputedStyle(digits).color);
-          const under = [...(reach > box.left ? [getComputedStyle(fill).backgroundColor] : []), ...(reach < box.right ? [getComputedStyle(pill).backgroundColor] : [])].map(window.__rgba);
-          const ratios = text && under.every(Boolean) ? under.map(layer => Math.round(100 * window.__contrast(text, layer)) / 100) : null;
-          samples.push({ tag: pill.closest('td')?.dataset.tag, text: digits.textContent, ms, color: text, under, ratios, ok: Boolean(text && text[3] === 255 && ratios?.length && ratios.every(r => r >= 4.5)) });
+        const ringsOf = () => [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag] [data-count]')];
+        const tagOf = ring => ring.closest('th').dataset.tag;
+        const counts = new Map(ringsOf().map(ring => [tagOf(ring), ring.dataset.count]));
+        const ground = el => { for (let at = el; at; at = at.parentElement) { const color = window.__rgba(getComputedStyle(at).backgroundColor); if (color?.[3] === 255) return color; } return null; };
+        const read = (ring, ms) => {
+          if (!ring.isConnected) return;
+          const root = document.documentElement;
+          const theme = root.dataset.theme;
+          for (const mode of ['light', 'dark']) {
+            root.dataset.theme = mode;
+            const [track, fill] = [...ring.querySelectorAll('circle')].map(circle => window.__rgba(getComputedStyle(circle).stroke));
+            const page = ground(ring);
+            const ratios = [fill, track, page].every(Boolean) ? [window.__contrast(fill, track), window.__contrast(track, page)].map(ratio => Math.round(100 * ratio) / 100) : null;
+            samples.push({ tag: tagOf(ring), count: ring.dataset.count, ms, mode, fill, track, page, ratios, ok: Boolean(ratios?.every(ratio => ratio >= 3)) });
+          }
+          if (theme) root.dataset.theme = theme; else delete root.dataset.theme;
         };
         const observer = new MutationObserver(() => {
-          for (const digits of digitsOf()) {
-            const tag = digits.closest('td')?.dataset.tag;
-            if (counts.get(tag) === digits.textContent) continue;
-            counts.set(tag, digits.textContent);
-            for (const ms of [150, 700]) setTimeout(() => read(digits, ms), ms);
+          for (const ring of ringsOf()) {
+            if (counts.get(tagOf(ring)) === ring.dataset.count) continue;
+            counts.set(tagOf(ring), ring.dataset.count);
+            for (const ms of [150, 700]) setTimeout(() => read(ring, ms), ms);
           }
         });
-        const row = document.querySelector('table[aria-label="Evidence"] tr[data-mystery]');
-        if (row) observer.observe(row, { childList: true, subtree: true, characterData: true });
-        window.__stopWatchingPills = () => { observer.disconnect(); return samples; };
+        const head = document.querySelector('table[aria-label="Evidence"] thead');
+        if (head) observer.observe(head, { subtree: true, attributes: true, attributeFilter: ['data-count'] });
+        window.__stopWatchingRings = () => { observer.disconnect(); return samples; };
       };
       // The home globe's spin (window.__globe, dev only): one sample a frame from here until stopped, and the fps.
       window.__watchGlobe = () => {
@@ -1066,7 +1070,7 @@ async function main() {
       const narrow = await evaluate(() => {
         const grid = document.querySelector('table[aria-label="Evidence"]');
         const board = document.querySelector('section[aria-label="Game board"]')?.getBoundingClientRect();
-        const rows = [...(grid?.querySelectorAll('tr[data-mystery], tr[data-suspect]') ?? [])].map(row => Math.round(row.getBoundingClientRect().height));
+        const rows = [...(grid?.querySelectorAll('tr[data-suspect]') ?? [])].map(row => Math.round(row.getBoundingClientRect().height));
         const initials = [...(grid?.querySelectorAll('[data-name] [aria-hidden]') ?? [])].map(name => ({ text: name.textContent, shown: name.getClientRects().length > 0, fits: name.parentElement.scrollWidth <= name.parentElement.clientWidth }));
         return grid && board ? { viewport: [innerWidth, innerHeight], rows, initials, board: [Math.round(board.width), Math.round(board.height)] } : null;
       });
@@ -1080,26 +1084,25 @@ async function main() {
         const size = await evaluate(() => {
           const [left, right] = [window.__cc.cellCenter(0, 0), window.__cc.cellCenter(1, 0)];
           const grid = document.querySelector('table[aria-label="Evidence"]');
-          const rows = [...grid.querySelectorAll('tr[data-mystery], tr[data-suspect]')].map(row => row.getBoundingClientRect().height);
-          const camera = grid.querySelector('tr[data-mystery] button');
-          return { gem: Math.round(right.x - left.x), rowSpread: Math.max(...rows) - Math.min(...rows), cameraClip: camera.scrollWidth - camera.clientWidth };
+          const rows = [...grid.querySelectorAll('tr[data-suspect]')].map(row => row.getBoundingClientRect().height);
+          const notes = document.querySelector('button[data-flight-target="notes"]');
+          return { gem: Math.round(right.x - left.x), rowSpread: Math.max(...rows) - Math.min(...rows), notesClip: notes.scrollWidth - notes.clientWidth };
         });
         sizes.push({ viewport: [width, height], floor, ...size });
-        check(`at ${width}x${height} the gems stay at least ${floor} px, the grid's rows one height and "On camera" unclipped`, size.gem >= floor && size.rowSpread <= 1 && size.cameraClip <= 0, JSON.stringify(size));
+        check(`at ${width}x${height} the gems stay at least ${floor} px, the grid's rows one height and the notes button unclipped`, size.gem >= floor && size.rowSpread <= 1 && size.notesClip <= 0, JSON.stringify(size));
       }
       await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
       await sleep(800);
-      // ux7: on phones the status line sits between the grid and the board, and the board keeps its baseline height
-      // (390 at 390x844, 299 at 360x640); the field guide hangs from the status line's top, so it keeps 464 / 355.
+      // ux7: on phones the status row sits between the grid and the board, and the board keeps its height (390 at 390x844,
+      // 341 at 360x640); the field guide hangs from the status row's top, so it is 480 / 397 tall.
       const phoneOrder = {};
-      for (const [width, height, boardHeight, guideHeight] of [[390, 844, 390, 464], [360, 640, 299, 355]]) {
+      for (const [width, height, boardHeight, guideHeight] of [[390, 844, 390, 480], [360, 640, 341, 397]]) {
         await setViewport(width, height);
         await sleep(800);
         const seen = await evaluate(async () => {
           const rect = el => { const r = el?.getBoundingClientRect(); return r && el.getClientRects().length > 0 ? { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, height: Math.round(r.height * 10) / 10 } : null; };
-          const line = document.querySelector('button[aria-label="Pause the clue line"]');
-          // The line's 56px slot starts at its top margin (48px button + 4px above and below).
-          const ticker = rect(line) && { ...rect(line), slotTop: Math.round((line.getBoundingClientRect().top - parseFloat(getComputedStyle(line).marginTop)) * 10) / 10 };
+          const ticker = rect(document.querySelector('button[aria-label="Pause the clue line"]'));
+          const row = rect(document.querySelector('[data-status-row]'));
           const board = rect(document.querySelector('section[aria-label="Game board"]'));
           const id = document.querySelector('table[aria-label="Evidence"] tr[data-suspect]')?.dataset.suspect;
           let guide = null;
@@ -1118,12 +1121,12 @@ async function main() {
             [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
             await window.__until(() => !document.querySelector('[role=dialog]'), 3000);
           }
-          return { ticker, board, guide, closed: !document.querySelector('[role=dialog]') };
+          return { ticker, row, board, guide, closed: !document.querySelector('[role=dialog]') };
         }).catch(error => ({ error: String(error) }));
         phoneOrder[`${width}x${height}`] = seen;
         check(`ux7 order: at ${width}x${height} the board keeps its height (${boardHeight} px)`, seen.board && Math.abs(seen.board.height - boardHeight) <= 0.5, JSON.stringify(seen));
-        if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.board && seen.ticker.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
-        check(`ux7 order: at ${width}x${height} the field guide starts at the status line's top and keeps its height (${guideHeight} px)`, Boolean(seen.ticker && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.ticker.slotTop) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
+        if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.row && seen.board && seen.ticker.top >= seen.row.top && seen.row.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
+        check(`ux7 order: at ${width}x${height} the field guide starts at the status row's top and keeps its height (${guideHeight} px)`, Boolean(seen.row && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.row.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
       }
       // ux6: the top bar says what its numbers are ("Animal 1 of 5", the place, "N moves left"), each phrase on one line in
       // the grid's corner, and the corner no taller than a column header (so the board and the gem floors don't move).
@@ -1194,8 +1197,8 @@ async function main() {
       }, [...names.values()]).catch(error => ({ error: String(error), handles: [], misfits: [] }));
       const wideHeaders = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
       // ux4 short: the lg rows shrink with the window's height, so the witness-notes sidebar keeps room for its heading and
-      // a whole first note (1280x600). Too short for that even at the 34 px floor (1024x400), the notes are a drawer again,
-      // opened from the Camera cell. Every header fits either way.
+      // a whole first note (1280x600). Too short for that even at the 40 px floor (1024x400), the notes are a drawer again,
+      // opened from the notes button. Every header fits either way.
       const shortWide = {};
       for (const [width, height] of [[1280, 600], [1024, 400]]) {
         await setViewport(width, height, false);
@@ -1220,7 +1223,7 @@ async function main() {
         }).catch(error => ({ error: String(error) }));
         seen.headers = await evaluate(headerMisfits, null).catch(error => [{ error: String(error) }]);
         shortWide[`${width}x${height}`] = seen;
-        const notes = width === 1280 ? 'the witness-notes sidebar shows its heading and a whole first note' : 'the Camera cell opens the witness notes in a drawer';
+        const notes = width === 1280 ? 'the witness-notes sidebar shows its heading and a whole first note' : 'the notes button opens the witness notes in a drawer';
         check(`ux4 short: at ${width}x${height} ${notes}, and every column header fits two lines`,
           (width === 1280 ? seen.fits === true : seen.side === null && seen.drawer === true) && seen.headers.length === 0, JSON.stringify(seen));
       }
@@ -1229,13 +1232,13 @@ async function main() {
       check('ux4 wide: at 1280x800 every animal photo in the grid is at least 44 px wide', wide.handles.length === 5 && wide.handles.every(width => width >= 44), JSON.stringify(wide.handles));
       check('ux4 wide: at 1280x800 every pool animal\'s name fits two lines beside its photo', wide.names === names.size && wide.misfits.length === 0, JSON.stringify({ names: wide.names, misfits: wide.misfits, error: wide.error }));
       check('ux4 wide: at 1280x800 every column header fits two lines', wideHeaders.length === 0, JSON.stringify(wideHeaders));
-      // ux3: each unanswered On camera count is a pill with words for screen readers ("3 of 20 gems") over its visible "3/20".
-      const pills = await evaluate(() => [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-mystery] td[data-tag]')].filter(td => !td.dataset.answer)
-        .map(td => ({ tag: td.dataset.tag, have: td.dataset.have, label: td.querySelector('[data-progress]')?.getAttribute('aria-label') ?? null, text: td.textContent.trim() })))
+      // ux3: each unanswered question has a ring with its count, and says it in words ("3 of 20 gems") for screen readers.
+      const rings = await evaluate(() => [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].filter(th => !th.dataset.answer)
+        .map(th => ({ tag: th.dataset.tag, have: th.dataset.have, count: th.querySelector('[data-count]')?.dataset.count ?? null, label: th.querySelector('button')?.getAttribute('aria-label') ?? '' })))
         .catch(error => [{ error: String(error) }]);
       const orderSize = RULES?.orderSize ?? 20;
-      check(`ux3 pill: at 390x844 each unanswered On camera count says "N of ${orderSize} gems" and shows "N/${orderSize}"`, pills.length > 0 && pills.every(pill => pill.label === `${pill.have} of ${orderSize} gems` && pill.text.startsWith(`${pill.have}/${orderSize}`)), JSON.stringify(pills));
-      report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, pills, shortWide };
+      check(`ux3 ring: at 390x844 each unanswered question's ring has its count, and its name says "N of ${orderSize} gems"`, rings.length > 0 && rings.every(ring => ring.count === ring.have && ring.label.endsWith(` ${ring.have} of ${orderSize} gems`)), JSON.stringify(rings));
+      report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, rings, shortWide };
 
       // ux2 / ux7 witness: the status line teaches as the round goes (match -> scout -> compare), holds its teaching while
       // covered or hidden, shows the witness intro once after the match hint's first read, and keeps its ticker promises
@@ -1468,7 +1471,7 @@ async function main() {
         check('ux2 hints: held while the how-to covers it or the status line is hidden (375x548, 7 s: no hint drawn), then the match hint shows at 390x844',
           Boolean(steps.howToOpen && steps.letsPlay) && hiddenSamples.length >= 20 && hiddenSamples.every(sample => !sample.stage) && steps.matchFirst?.stage === 'match' && !steps.matchFirst.intro,
           JSON.stringify({ howToOpen: steps.howToOpen, letsPlay: steps.letsPlay, hidden: hiddenSamples.length, drawn: hiddenSamples.filter(sample => sample.stage).length, first: steps.matchFirst, error: hints.error }));
-        check('ux2 hints: no question answered: the match hint points to matching gems into the On camera row',
+        check('ux2 hints: no question answered: the match hint points to matching gems',
           Boolean(steps.matchFirst?.stage === 'match' && RE.match.test(steps.matchFirst.stageText ?? '')), JSON.stringify(steps.matchFirst));
         check('ux2 hints: a question answered, none of its answers shown: the scout hint points to matching next to an animal\'s photo',
           Boolean(steps.scout && RE.scout.test(steps.scout.stageText ?? '')), JSON.stringify({ steer: steps.steer, scout: steps.scout }));
@@ -1624,7 +1627,7 @@ async function main() {
         }
         return misfits;
       };
-      const pillSamples = []; // S15: progress pills' digits as gems land, every move of every round
+      const ringSamples = []; // the question rings as gems land, every move of every round
       for (let n = 1; n <= ROUNDS; n++) {
         const start = await evaluate(() => window.__cc.clue());
         const board = await evaluate(() => { const { pins, grid, movesUsed } = window.__cc.state(); return { pins, grid, movesUsed }; });
@@ -1641,12 +1644,14 @@ async function main() {
         const screen = await evaluate(() => ({
           rows: [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-suspect]')].map(row => Number(row.dataset.suspect)),
           columns: [...document.querySelectorAll('table[aria-label="Evidence"] th[data-tag]')].map(th => th.dataset.tag),
-          mystery: document.querySelector('table[aria-label="Evidence"] tr[data-mystery] th')?.textContent ?? '',
+          caption: document.querySelector('table[aria-label="Evidence"] caption')?.textContent ?? '',
+          matched: document.querySelectorAll('table[aria-label="Evidence"] tr[data-match]').length,
+          named: [...document.querySelectorAll('table[aria-label="Evidence"] button[data-pill]')].filter(pill => /on camera/i.test(pill.getAttribute('aria-label'))).length,
         }));
         check(`round ${n}: the evidence grid has a row per suspect and a column per clue`, screen.rows.join() === start.suspects.join() && screen.columns.join() === start.orders.map(order => order.tag).join(), JSON.stringify(screen));
         // A yes/no trait's `no` is recorded, never asked (plan 055: trees:no).
         check(`round ${n}: no column asks a "no" value`, screen.columns.every(tag => !tag.endsWith(':no')), screen.columns.join());
-        check(`round ${n}: the grid doesn't name the mystery while it's hidden`, screen.mystery.includes('On camera') && !screen.mystery.includes(mysteryName), screen.mystery);
+        check(`round ${n}: the grid doesn't name the mystery while it's hidden`, screen.caption.startsWith('One of these 5 animals is the one on camera.') && !screen.caption.includes(mysteryName) && screen.matched === 0 && screen.named === 0, JSON.stringify({ caption: screen.caption, matched: screen.matched, named: screen.named }));
         const fitSizes = HEADER_VIEWPORTS.map(size => size.join('x')).join(', ');
         const misfitHeaders = await headerMisfitsAcross(null);
         check(`round ${n}: every evidence header fits two lines of its column at ${fitSizes}`, misfitHeaders.length === 0, JSON.stringify(misfitHeaders));
@@ -2511,8 +2516,7 @@ async function main() {
               await wait(250);
               const picked = window.__cc.events(50).filter(e => e.name === 'clue-board-select').at(-1)?.payload?.id ?? null;
               await window.__slidePill(id, 120);
-              const cell = document.querySelector('table[aria-label="Evidence"] tr[data-mystery] th');
-              const counter = cell?.querySelector('button')?.getAttribute('aria-label') ?? cell?.textContent ?? '';
+              const counter = document.querySelector('table[aria-label="Evidence"] caption')?.textContent ?? '';
               const clue = window.__cc.clue();
               const dim = Number(getComputedStyle(document.querySelector(`table[aria-label="Evidence"] tr[data-suspect="${id}"] td`)).opacity);
               return { marked: clue.marked.includes(id), picked, counter, count: clue.marked.length, dim };
@@ -2627,7 +2631,7 @@ async function main() {
             const move = moves.reduce((best, candidate) => (value(candidate) > value(best) ? candidate : best));
             const expected = scouts(move);
             window.__watchRows();
-            window.__watchPills();
+            window.__watchRings();
             // Evidence (plan board-e2e S3): when each right guess turns right, starts and stops sparkling, read once per mutation batch.
             const keysOf = selector => [...document.querySelectorAll('table[aria-label="Evidence"] ' + selector)].map(td => `${td.closest('tr').dataset.suspect}:${td.dataset.tag}`);
             const seen = {};
@@ -2650,7 +2654,7 @@ async function main() {
             await new Promise(resolve => setTimeout(resolve, 150));
             const { pins, view } = cc.state();
             const grid = document.querySelector('table[aria-label="Evidence"]');
-            const orders = [...grid.querySelectorAll('tr[data-mystery] td[data-tag]')].map(td => ({ tag: td.dataset.tag, have: Number(td.dataset.have), answer: td.dataset.answer || null }));
+            const orders = [...grid.querySelectorAll('thead th[data-tag]')].map(th => ({ tag: th.dataset.tag, have: Number(th.dataset.have), answer: th.dataset.answer || null }));
             const misses = grid.querySelectorAll('[data-miss]').length;
             const cells = [...grid.querySelectorAll('tr[data-suspect] td[data-tag]')].map(td => ({
               id: Number(td.closest('tr').dataset.suspect), tag: td.dataset.tag, hidden: td.hasAttribute('data-hidden'),
@@ -2675,19 +2679,18 @@ async function main() {
             const changes = window.__stopWatchingRows();
             const settledAt = window.__cc.events(1e6).filter(e => e.name === 'clue-board-settled' && e.at >= window.__dragStart).at(0)?.at ?? null;
             const facts = window.__gridFacts();
-            await new Promise(res => setTimeout(res, 750)); // the last pill's 700 ms read (after the grid is read at the landing)
-            return { changes, settledAt, pills: window.__stopWatchingPills(), ...facts };
+            await new Promise(res => setTimeout(res, 750)); // the last ring's 700 ms read (after the grid is read at the landing)
+            return { changes, settledAt, rings: window.__stopWatchingRings(), ...facts };
           });
-          pillSamples.push(...rest.pills.map(sample => ({ round: n, move: moves, ...sample })));
-          // When the move ends the round, the mystery's row rises into the Camera row and leaves the list, gems or no gems.
-          const reveals = change => state.status !== 'playing' && change.to === change.from.split(',').filter(id => Number(id) !== state.mysteryId).join();
+          ringSamples.push(...rest.rings.map(sample => ({ round: n, move: moves, ...sample })));
+          // When the move ends the round, the mystery's row rises to the top, gems or no gems; the other four keep their order.
+          const reveals = change => state.status !== 'playing' && change.to === [state.mysteryId, ...change.from.split(',').filter(id => Number(id) !== state.mysteryId)].join();
           check(`round ${n} move ${moves}: no row moves until the move has settled and its gems have landed`, rest.changes.every(change => (rest.settledAt === null || change.at >= rest.settledAt) && (!change.flying || reveals(change))), JSON.stringify({ settledAt: rest.settledAt, changes: rest.changes }));
           if (rest.rows && (state.status === 'playing' || state.status === 'out-of-moves')) {
             noteSort(rest);
             check(`round ${n} move ${moves}: the rows sort by what shows: ruled out below, no contradiction above, more matches higher, then the card's number`, sameList(rest.rows, sortFacts(rest.facts)), JSON.stringify({ rows: rest.rows, facts: rest.facts }));
             check(`round ${n} move ${moves}: every row keeps its animal's number`, rest.numbers.every(row => row.card === row.want && row.label === row.want), JSON.stringify(rest.numbers));
-            // (Out of moves the grid is 2 px shorter whatever the order: its sr-only <caption> goes with onMark, and a caption adds one border-spacing to the table's height. The board keeps its size.)
-            check(`round ${n} move ${moves}: sorting keeps the grid's height and the board's size`, (state.status !== 'playing' || rest.height === gridSize.height) && sameList(rest.board, gridSize.board), JSON.stringify({ was: gridSize, now: { height: rest.height, board: rest.board } }));
+            check(`round ${n} move ${moves}: sorting keeps the grid's height and the board's size`, rest.height === gridSize.height && sameList(rest.board, gridSize.board), JSON.stringify({ was: gridSize, now: { height: rest.height, board: rest.board } }));
           }
           check(`round ${n} move ${moves}: settles`, !result.timedOut);
           check(`round ${n} move ${moves}: nothing on screen covers the board`, !result.blocked, result.blocked ?? '');
@@ -2720,7 +2723,7 @@ async function main() {
           check(`round ${n} move ${moves}: unmarked cards stay put; marked ones step one cell their way (or wait behind a card)`, strays.length === 0, JSON.stringify({ strays, before: pinsBefore, headings: before.headings }));
           pinsBefore = result.pins;
           check(`round ${n} move ${moves}: the view shows a tile exactly on each pinned cell`, result.view.every((column, x) => column.every((key, y) => (key === 'tile') === result.pins.some(([[px, py]]) => px === x && py === y))));
-          check(`round ${n} move ${moves}: the grid's Mystery row matches the rules`, state.orders.every(order => {
+          check(`round ${n} move ${moves}: the questions' heads match the rules`, state.orders.every(order => {
             const cell = result.orders.find(candidate => candidate.tag === order.tag);
             return cell && cell.have === order.have && cell.answer === order.answer;
           }), JSON.stringify(result.orders));
@@ -2788,11 +2791,11 @@ async function main() {
           if (!notesChecked && state.notes > 0) {
             notesChecked = true;
             const notes = await evaluate(async () => {
-              const book = document.querySelector('table[aria-label="Evidence"] tr[data-mystery] button[data-flight-target="notes"]');
+              const book = document.querySelector('button[data-flight-target="notes"]');
               const pulse = book?.querySelector('.ev-unread')?.getAnimations().find(animation => animation.animationName === 'ev-unread');
               const at = pulse?.currentTime;
               await new Promise(resolve => setTimeout(resolve, 80));
-              const corner = { inRow: Boolean(book), count: book?.dataset.notes ?? null, label: book?.getAttribute('aria-label') ?? '', flash: pulse?.playState === 'running' && pulse.currentTime > at };
+              const corner = { found: Boolean(book), count: book?.dataset.notes ?? null, label: book?.getAttribute('aria-label') ?? '', flash: pulse?.playState === 'running' && pulse.currentTime > at };
               book?.click();
               await new Promise(resolve => setTimeout(resolve, 250));
               const text = document.querySelector('[role=dialog]')?.innerText ?? '';
@@ -2819,7 +2822,7 @@ async function main() {
             check(`round ${n}: each witness note shows its sign's standard sentence (signWitness) with its sign chip, an "or" chip per also sign, one category mark, and no ____`,
               notes.items.length === state.notes && notes.witnessCount === state.notes && notes.items.every(item => item.ok) && !notes.text.includes('____'),
               JSON.stringify({ notes: state.notes, witness: notes.witnessCount, items: notes.items, blanks: notes.text.includes('____') }));
-            check(`round ${n}: the Mystery cell opens the witness notes, counts them and pulses`, notes.inRow && notes.count === String(state.notes) && notes.label.includes(`${state.notes} witness note`) && notes.flash, JSON.stringify({ ...notes, text: undefined, marks: undefined }));
+            check(`round ${n}: the notes button opens the witness notes, counts them and pulses`, notes.found && notes.count === String(state.notes) && notes.label.includes(`${state.notes} witness note`) && notes.flash, JSON.stringify({ ...notes, text: undefined, marks: undefined }));
             await screenshot('02c-notes.png');
           }
         }
@@ -2855,8 +2858,8 @@ async function main() {
           ? state.trail.finds === trailBefore.finds + 1 && state.trail.hearts === trailBefore.hearts
           : state.trail.hearts === trailBefore.hearts - 1, JSON.stringify({ before: trailBefore, after: state.trail }));
         if (end?.outcome === 'found') journalFinds.add(start.mysteryId);
-        // The mystery's row rises into the Camera row, which becomes that animal, before the card opens.
-        await waitFor(() => document.querySelector('table tr[data-mystery][data-match]') && true, 'the mystery rising into the Camera row', 10_000);
+        // The mystery's row rises to the top of the table and is outlined before the card opens.
+        await waitFor(() => document.querySelector('table tr[data-suspect][data-match]') && true, 'the mystery\'s row rising to the top', 10_000);
         await screenshot(`04-round-${n}-landed.png`);
         const reveal = await waitFor(() => {
           const sheet = document.querySelector('section[aria-labelledby="end-title"]');
@@ -2864,8 +2867,11 @@ async function main() {
         }, 'the round-end card', 10_000);
         check(`round ${n}: the round-end card names the mystery`, reveal.name === mysteryName, reveal.name);
         check(`round ${n}: focus moves to the round-end card's name`, reveal.focused === 'end-title', reveal.focused);
-        const landed = await evaluate(id => ({ camera: document.querySelector('table tr[data-mystery]')?.dataset.match ?? null, ownRow: Boolean(document.querySelector(`table tr[data-suspect="${id}"]`)) }), start.mysteryId);
-        check(`round ${n}: the mystery's row rises into the Camera row (the Camera row is that animal, its own row gone)`, landed.camera === String(start.mysteryId) && !landed.ownRow, JSON.stringify(landed));
+        const landed = await evaluate(() => {
+          const matched = [...document.querySelectorAll('table tr[data-suspect][data-match]')];
+          return { matched: matched.map(row => Number(row.dataset.suspect)), first: Number(document.querySelector('table tr[data-suspect]')?.dataset.suspect), name: matched[0]?.querySelector('button')?.getAttribute('aria-label') ?? '' };
+        });
+        check(`round ${n}: the mystery's row rises to the top (it alone is outlined, and its name starts "On camera")`, sameList(landed.matched, [start.mysteryId]) && landed.first === start.mysteryId && landed.name.startsWith('On camera: '), JSON.stringify(landed));
         check(`round ${n}: the round-end card says the camera saw that animal's number`, reveal.text.includes(`The camera saw #${start.suspects.indexOf(start.mysteryId) + 1}`), reveal.text.slice(0, 120));
         const { family, genus } = poolSpecies.get(start.mysteryId);
         check(`round ${n}: the round-end card shows that animal's family tree`, reveal.tree.startsWith('Animalia › Chordata') && reveal.tree.toLowerCase().endsWith(`${family} › ${genus}`.toLowerCase()), JSON.stringify({ tree: reveal.tree, family, genus }));
@@ -2873,7 +2879,7 @@ async function main() {
         const replay = await evaluate(() => {
           const grid = document.querySelector('table[aria-label="How the evidence lined up"]');
           if (!grid) return null;
-          const answers = Object.fromEntries([...grid.querySelectorAll('tr[data-mystery] td[data-tag]')].map(td => [td.dataset.tag, td.dataset.answer || null]));
+          const answers = Object.fromEntries([...grid.querySelectorAll('thead th[data-tag]')].map(th => [th.dataset.tag, th.dataset.answer || null]));
           const cells = [...grid.querySelectorAll('tr[data-suspect] td[data-tag]')];
           const wrong = cells.filter(td => td.hasAttribute('data-miss') !== (answers[td.dataset.tag] !== null && (td.dataset.yes === 'true') !== (answers[td.dataset.tag] === 'yes')));
           const clue = window.__cc.clue();
@@ -2882,14 +2888,14 @@ async function main() {
             const guess = clue.pencil[`${id}:${td.dataset.tag}`];
             return { shown: td.dataset.guess ?? null, expected: guess ? ((guess === 'yes') === (td.dataset.yes === 'true') ? 'right' : 'wrong') : null };
           });
-          // Every pencilled guess counts, the risen mystery's too (its row is now the Camera row).
+          // Every pencilled guess counts, the mystery's too.
           const all = clue.suspects.flatMap((id, i) => clue.orders.flatMap(order => {
             const guess = clue.pencil[`${id}:${order.tag}`];
             return guess ? [(guess === 'yes') === order.row[i]] : [];
           }));
           const tally = `${all.filter(Boolean).length}/${all.length}`;
           return {
-            match: grid.querySelector('tr[data-mystery]')?.dataset.match ?? '', misses: grid.querySelectorAll('[data-miss]').length, wrong: wrong.length, hidden: grid.querySelectorAll('[data-hidden]').length,
+            match: grid.querySelector('tr[data-match]')?.dataset.suspect ?? '', misses: grid.querySelectorAll('[data-miss]').length, wrong: wrong.length, hidden: grid.querySelectorAll('[data-hidden]').length,
             guessesWrong: truth.filter(cell => cell.shown !== cell.expected).length, tally, shownTally: document.querySelector('[data-guesses]')?.dataset.guesses ?? null,
             rows: [...grid.querySelectorAll('tr[data-suspect]')].map(row => Number(row.dataset.suspect)),
           };
@@ -2898,8 +2904,8 @@ async function main() {
         // The order froze when the mystery's row began to rise, and stayed through the rise and onto the round-end card.
         const rowsAt = await evaluate(() => ({ end: window.__endRows, last: window.__lastLiveRows, moved: window.__movedInRise }));
         const endRows = (rowsAt.end ?? []).filter(id => id !== start.mysteryId);
-        check(`round ${n}: the order freezes when the round ends`, rowsAt.end !== null && !rowsAt.moved && sameList(rowsAt.last.filter(id => id !== start.mysteryId), endRows), JSON.stringify(rowsAt));
-        check(`round ${n}: the round-end card keeps the order the round ended on`, Boolean(replay) && rowsAt.end !== null && sameList(replay.rows, endRows), JSON.stringify({ rows: replay?.rows, endRows }));
+        check(`round ${n}: the order freezes when the round ends`, rowsAt.end !== null && !rowsAt.moved && sameList(rowsAt.last, [start.mysteryId, ...endRows]), JSON.stringify(rowsAt));
+        check(`round ${n}: the round-end card keeps the order the round ended on, the mystery first`, Boolean(replay) && rowsAt.end !== null && sameList(replay.rows, [start.mysteryId, ...endRows]), JSON.stringify({ rows: replay?.rows, endRows }));
         if (rowsAt.end !== null && !sameList(endRows, start.suspects.filter(id => id !== start.mysteryId))) sortSaw.frozenOutOfOrder = true;
         check(`round ${n}: the round-end card marks every guess right or wrong and counts them`, Boolean(replay) && replay.guessesWrong === 0 && replay.tally === replay.shownTally, JSON.stringify(replay));
         const below = await evaluate(() => {
@@ -2908,7 +2914,7 @@ async function main() {
           return grid && card ? { gridBottom: Math.round(grid.bottom), cardTop: Math.round(card.top) } : null;
         });
         check(`round ${n}: the round-end card covers the board only, the replay grid stays in view`, Boolean(below) && below.cardTop >= below.gridBottom - 1, JSON.stringify(below));
-        await sleep(1500); // the Camera row slides back up and the photo pops in
+        await sleep(1500); // the photo pops in
         await screenshot(`04-round-${n}-end.png`);
         await checkSources(`round ${n}`, CARD);
         if (state.notes > 0) {
@@ -2945,9 +2951,9 @@ async function main() {
           await sleep(800);
         }
       }
-      { const bad = pillSamples.filter(sample => !sample.ok);
-        const worst = pillSamples.flatMap(sample => sample.ratios ?? []).reduce((min, r) => Math.min(min, r), Infinity);
-        check('ux3 pill: as each gem lands, its pill\'s digits keep their color (not transparent) at >= 4.5:1 on the fill and pill under them (150 and 700 ms)', pillSamples.length > 0 && bad.length === 0, JSON.stringify({ samples: pillSamples.length, worst, bad: bad.slice(0, 5) })); }
+      { const bad = ringSamples.filter(sample => !sample.ok);
+        const worst = ringSamples.flatMap(sample => sample.ratios ?? []).reduce((min, r) => Math.min(min, r), Infinity);
+        check('ux3 ring: as each gem lands, its question\'s ring grows, its filled part at >= 3:1 on the track and the track on the page, light and dark (150 and 700 ms)', ringSamples.length > 0 && bad.length === 0, JSON.stringify({ samples: ringSamples.length, worst, bad: bad.slice(0, 5) })); }
       { const shown = pagingShot && ['light', 'dark'].every(mode => [1, 2].every(k => { const shot = pagingShot.shots[`${k}-${mode}`]; return shot.page === k && shot.pages > 1 && shot.pressed === 'true' && shot.mark && shot.counter === `${k}/${shot.pages}`; }));
         checkWhen('field guide: a sheet whose signs page at 390 px was found and shot (both pages, light and dark, and at 1280 px)', Boolean(pagingShot), Boolean(shown && pagingShot?.shots.desktop), JSON.stringify(pagingShot));
         const focus = pagingShot?.shots.focus;
@@ -3093,8 +3099,7 @@ async function main() {
       const replayRows = () => waitFor(() => { const rows = window.__reviewRows(); return rows.length > 0 && rows; }, 'the round-end replay', 20_000);
       const savedRowOrder = () => evaluate(() => JSON.parse(sessionStorage.getItem('cc:explore:game'))?.rowOrder?.ids ?? []);
       const beforeEndReload = await replayRows();
-      const withoutMystery = rows => rows.filter(id => id !== resumed.clue.mysteryId);
-      check('the round-end order is saved with the game', sameList(withoutMystery(await savedRowOrder()), beforeEndReload), JSON.stringify({ saved: await savedRowOrder(), shown: beforeEndReload }));
+      check('the round-end order is saved with the game, the mystery first', beforeEndReload.length === 5 && beforeEndReload[0] === resumed.clue.mysteryId && sameList(await savedRowOrder(), beforeEndReload), JSON.stringify({ saved: await savedRowOrder(), shown: beforeEndReload }));
       await page('Page.reload');
       await waitFor(() => document.readyState === 'complete', 'the reload');
       await waitFor(boardReady, 'the resumed end card', 60_000);
@@ -3103,18 +3108,20 @@ async function main() {
       await screenshot('06-end-after-reload.png');
       const afterEndReload = await replayRows();
       check('a reload on the round-end card keeps the order on screen', sameList(afterEndReload, beforeEndReload), JSON.stringify({ before: beforeEndReload, after: afterEndReload }));
-      // The saved order is what draws it, not the same order worked out again: a reversed save shows reversed.
+      // The saved order is what draws it, not the same order worked out again: a reversed save shows reversed (the mystery, last in
+      // it, rises to the top again).
       await evaluate(() => {
         const saved = JSON.parse(sessionStorage.getItem('cc:explore:game'));
         saved.rowOrder?.ids.reverse();
         sessionStorage.setItem('cc:explore:game', JSON.stringify(saved));
       });
-      const reversed = withoutMystery(await savedRowOrder());
+      const saved = await savedRowOrder();
+      const reversed = [resumed.clue.mysteryId, ...saved.filter(id => id !== resumed.clue.mysteryId)];
       await page('Page.reload');
       await waitFor(() => document.readyState === 'complete', 'the reload');
       await waitFor(boardReady, 'the resumed end card', 60_000);
       const fromSave = await replayRows();
-      check('a reload draws the round-end order from the save', reversed.length > 0 && sameList(fromSave, reversed), JSON.stringify({ reversed, shown: fromSave }));
+      check('a reload draws the round-end order from the save', saved.at(-1) === resumed.clue.mysteryId && reversed.length === 5 && sameList(fromSave, reversed), JSON.stringify({ saved, reversed, shown: fromSave }));
       // Plan 055: a save whose witness notes the content would no longer deal (here a note on the retired tag tree_dweller,
       // as an old-content save holds) isn't resumed: a fresh round 1 is dealt from the saved seed.
       const staleSeed = await evaluate(() => {
@@ -3193,7 +3200,7 @@ async function main() {
       await screenshot('07-globe-found.png');
 
       // A round that ends with rows mid-slide, a finger holding a slide paused, or a press just after the end: the row's
-      // slide finishes where it was going, with no jump, and only then does it rise from its real slot into the Camera row.
+      // slide finishes where it was going, with no jump, and only then does it rise from its real slot to the top.
       // A wrong name ends it, so the journal and globe above stand.
       for (const [label, ending] of [['sliding', 'running'], ['held paused', 'paused'], ['pressed just after the end', 'late']]) {
         await goto(`${BASE}/explore/?seed=${SEED}&place=${encodeURIComponent(report.place.key)}`);
@@ -3228,23 +3235,23 @@ async function main() {
           yes?.click();
           if (ending === 'late') { await frame(); press(); }
           let atRise = null;
-          for (let i = 0; i < 400 && !document.querySelector('tr[data-mystery][data-match]'); i++) {
+          for (let i = 0; i < 400 && !document.querySelector('tr[data-suspect][data-match]'); i++) {
             await frame();
             sample();
             if (atRise === null && samples.at(-1)?.rising) atRise = slide?.playState ?? null;
           }
-          const camera = document.querySelector('tr[data-mystery]').getBoundingClientRect().top;
+          const first = document.querySelector('table[aria-label="Evidence"] tr[data-suspect]').getBoundingClientRect();
           window.dispatchEvent(new PointerEvent('pointerup', finger));
           const rising = samples.filter(now => now.rising);
           const tops = samples.map(now => Math.round(now.top));
-          return { before, atRise, camera: Math.round(camera), tops: tops.filter((_top, i) => i < 4 || i % 8 === 0 || i === tops.length - 1), rose: rising.length > 5, neverDown: rising.every((now, i) => i === 0 || now.top <= rising[i - 1].top + 1), end: Math.round(rising.at(-1)?.top ?? -1), matched: Boolean(document.querySelector('tr[data-mystery][data-match]')), row: Math.round(document.querySelector('tr[data-mystery]').getBoundingClientRect().height) };
+          return { before, atRise, first: Math.round(first.top), tops: tops.filter((_top, i) => i < 4 || i % 8 === 0 || i === tops.length - 1), rose: rising.length > 5, neverDown: rising.every((now, i) => i === 0 || now.top <= rising[i - 1].top + 1), end: Math.round(rising.at(-1)?.top ?? -1), matched: mysteryRow().hasAttribute('data-match'), row: Math.round(first.height) };
         }, ending);
         check(`the sort: this test catches the rows ${label} as the round ends`, rise.before === (ending === 'paused' ? 'paused' : 'running'), JSON.stringify(rise));
         check(`the sort: a round ending with rows ${label}: the slide finishes, not cut short, before the rise starts`, rise.atRise === 'finished', JSON.stringify(rise));
         check(`the sort: a round ending with rows ${label}: the mystery's row rises without dropping`, rise.rose && rise.neverDown, JSON.stringify(rise));
         // The last frame sampled comes just before the rise lands, further short the slower the frames. Half a row still
-        // tells the Camera row from a neighbor.
-        check(`the sort: a round ending with rows ${label}: the mystery's row ends at the Camera row`, rise.matched && Math.abs(rise.end - rise.camera) < rise.row / 2, JSON.stringify(rise));
+        // tells the first row from its neighbor.
+        check(`the sort: a round ending with rows ${label}: the mystery's row ends at the top of the table`, rise.matched && Math.abs(rise.end - rise.first) < rise.row / 2, JSON.stringify(rise));
       }
 
       // Plan 054: a right name scores the pencil marks once an animal is ruled out. One pencil on a look-alike's first
@@ -3655,6 +3662,7 @@ async function main() {
     // Blocks in files of their own, each in browser contexts of its own. The game's page is done: left running, it slows them.
     await page('Page.navigate', { url: 'about:blank' });
     if (PARTS.includes('chapter')) await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
+    if (PARTS.includes('panel')) await checkPanel({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));
