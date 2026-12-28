@@ -1,9 +1,10 @@
-// The evidence table up close (plan 2026-12-27-cc-picture-grid): its sizes on every phone and window, a question filling
-// up to its answer, the answer cells in play and at the review, and the mystery's row rising when a round ends. The quick loop for the table; the game part plays
-// whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
+// The evidence table and a chapter's picture panel up close (plan 2026-12-27-cc-picture-grid). On a continent's board: the
+// table's sizes on every phone and window, a question filling up to its answer, the answer cells in play and at the review,
+// and the mystery's row rising when a round ends. On the chapter's: the panel's sizes and whether everything in it fits,
+// what can be used when, and its messages. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
-import { CARD } from './chapterKeys.mjs';
+import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
 
 const EXPLORE_KEY = 'cc:explore:game';
 const CONTINENT = 'africa';
@@ -27,6 +28,33 @@ const WINDOWS = [
   { size: [1280, 800], row: 52, photo: 48, room: 244 },
   { size: [1280, 1080], row: 52, photo: 48, room: 524 },
 ];
+/** The same for a chapter's board, whose panel stands above the table in place of the status row. */
+const CHAPTER_SIZES = [
+  { size: [390, 844], panel: 150, row: 44, board: 390 },
+  { size: [360, 800], panel: 136, row: 44, board: 360 },
+  { size: [375, 667], panel: 98, row: 34, board: 326 },
+  { size: [360, 640], panel: 98, row: 34, board: 299 },
+  { size: [320, 720], panel: 98, row: 43.6, board: 310 },
+  { size: [375, 548], panel: 42, row: 34, board: 263 },
+  { size: [1024, 400], panel: 98, row: 40, photo: 36, room: null },
+  { size: [1024, 520], panel: 98, row: 40, photo: 36, room: null },
+  { size: [1024, 538], panel: 98, row: 40, photo: 36, room: 0 },
+  { size: [1280, 600], panel: 98, row: 52, photo: 48, room: 2 },
+  { size: [1280, 720], panel: 98, row: 52, photo: 48, room: 122 },
+  { size: [1280, 800], panel: 150, row: 52, photo: 48, room: 150 },
+  { size: [1280, 1080], panel: 150, row: 52, photo: 48, room: 430 },
+  { size: [768, 1024], panel: 150, row: 34 },
+  { size: [900, 600], panel: 98, row: 34 },
+  { size: [1024, 540], panel: 98, row: 40.4 },
+];
+/** The strip's height, and the smallest panel's. The lines the status line has room for: three from this height on, else two. */
+const STRIP = 28, COMPACT_STRIP = 24, COMPACT_PANEL = 42, TALL_PANEL = 136;
+const LONGEST_NAME = 'Yangtze Giant Softshell Turtle';
+const LANDSCAPE = [844, 390];
+/** Notes put in the saved round: more than one row of the panel holds. */
+const NOTES = 5;
+/** Longer than a hint and the witness intro take to be read, one after the other. */
+const INTRO_MS = 20_000;
 const RISE_MS = 800;
 /** Tries at one swipe: on a busy machine a scripted one can fall within a single long frame, and the board sees none. */
 const SWIPES = 3;
@@ -50,9 +78,11 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await start();
       await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'the board', 60_000);
     };
-    const saved = () => evaluate(key => JSON.parse(sessionStorage.getItem(key)), EXPLORE_KEY);
-    /** Round 1 of this seed, saved in the tab (a ?seed= game never is): a save that fits no round is dropped, its seed kept. */
+    const saved = key => evaluate(key => JSON.parse(sessionStorage.getItem(key)), key);
+    /** Round 1 of this seed, before any move, saved in the tab (a ?seed= game never is; the first one is kept for the next deals): a save that fits no round is dropped, its seed kept. */
+    let firstDeal = null;
     const deal = async () => {
+      if (firstDeal) { await resumeWith(() => {}, EXPLORE_KEY, firstDeal); return; }
       await load(() => page('Page.navigate', { url: `${base}${EXPLORE_PATH}` }));
       const stale = { v: 1, seed, requested: CONTINENT, session: { round: { place: null } }, board: null };
       await load(async () => {
@@ -60,13 +90,14 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         await page('Page.reload');
       });
       await waitFor((key, seed) => JSON.parse(sessionStorage.getItem(key))?.seed === seed, 'the seeded round', 10_000, EXPLORE_KEY, seed);
+      firstDeal = await saved(EXPLORE_KEY);
     };
-    /** The same round with `change(save)` made to it. */
-    const resumeWith = async change => {
-      const save = await saved();
+    /** The round saved under `key`, or the one given as `from`, with `change(save)` made to it. */
+    const resumeWith = async (change, key = EXPLORE_KEY, from = null) => {
+      const save = structuredClone(from ?? await saved(key));
       change(save);
       await load(async () => {
-        await evaluate((key, save) => window.addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(save))), EXPLORE_KEY, save);
+        await evaluate((key, save) => window.addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(save))), key, save);
         await page('Page.reload');
       });
     };
@@ -394,6 +425,252 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check(`panel: ${label}: at the round-end card the notes button is still there, disabled, and questions never answered say so with a dash`, end.notes.count === 1 && end.notes.disabled && end.stamps.length === 4 && end.stamps.every(stamp => stamp === 'none'), brief);
     };
 
+    // ---- A chapter's picture panel ----
+
+    /** Round `n`'s board of this seed's run, from the deal. */
+    const dealChapter = async n => {
+      await load(async () => {
+        await evaluate((runKey, boardKey, run) => window.addEventListener('pagehide', () => { sessionStorage.setItem(runKey, JSON.stringify(run)); sessionStorage.removeItem(boardKey); }), RUN_KEY, BOARD_KEY, { v: 1, chapter: CHAPTER, seed, at: (n - 1) * 3 + 1 });
+        await page('Page.navigate', { url: `${base}${CHAPTER_PATH}` });
+      });
+      await waitFor((key, tags) => JSON.parse(sessionStorage.getItem(key))?.session.round.orders.map(order => order.tag).join() === tags, 'the chapter\'s round', 10_000, BOARD_KEY, (await evaluate(() => window.__cc.clue().orders.map(order => order.tag).join())));
+    };
+    /** Collects the round's first `count` notes, as the rules write them down. */
+    const collect = (round, count) => { for (const note of round.notesLeft.splice(0, count)) { round.notes.push(note); round.log.push({ kind: 'note', note }); } };
+    const outOfMoves = round => Object.assign(round, { movesLeft: 0, movesUsed: round.rules.moves, status: 'out-of-moves', log: [...round.log, { kind: 'out-of-moves' }] });
+    const click = selector => evaluate(selector => document.querySelector(selector).click(), selector);
+    const pillOf = id => `tr[data-suspect="${id}"] [data-pill]`;
+
+    /** The panel as it stands: its sizes, its words, what may be used, and what doesn't fit its place. */
+    const panelNow = () => evaluate(() => {
+      const tenth = n => Math.round(n * 10) / 10;
+      const box = el => el.getBoundingClientRect();
+      const one = selector => document.querySelector(`[data-round-panel] ${selector}`);
+      const panel = document.querySelector('[data-round-panel]');
+      if (!panel) return { viewport: [innerWidth, innerHeight], panel: null };
+      const [label, strip, rule] = [one('[data-panel-label]'), one('[data-panel-strip]'), one('[data-panel-rule]')];
+      const chips = [...panel.querySelectorAll('[data-chip]')];
+      const notes = [...document.querySelectorAll('[data-flight-target="notes"]')];
+      const ticker = document.querySelector('button[aria-label="Pause the clue line"]');
+      const lineShown = ticker?.checkVisibility() ?? false;
+      const text = ticker?.querySelector('[data-line]');
+      const facts = [...panel.querySelectorAll('[data-panel-stamp], [data-panel-count], [data-panel-caption]')];
+      const inside = el => box(el).left >= box(panel).left - 0.5 && box(el).right <= box(panel).right + 0.5 && box(el).top >= box(panel).top - 0.5 && box(el).bottom <= box(panel).bottom + 0.5;
+      const whole = el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+      const parts = [label, ...(lineShown ? [ticker] : []), strip];
+      const misfits = [
+        ...[label, rule, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
+        ...[label, rule, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
+        ...parts.slice(1).filter((el, i) => box(el).top < box(parts[i]).bottom - 0.5).map(el => `overlaps: ${el.textContent.slice(0, 30)}`),
+        ...[rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
+      ];
+      return {
+        viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.innerText, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
+        rows: [...document.querySelectorAll('tr[data-suspect]')].map(el => tenth(box(el).height)), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
+        facts: facts.map(el => el.innerText), picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
+        rule: rule && { words: rule.textContent, disabled: rule.disabled }, chips: chips.map(el => ({ sign: el.dataset.chip, disabled: el.disabled })),
+        notes: { count: notes.length, inPanel: notes.every(el => panel.contains(el)), disabled: notes.every(el => el.disabled) }, statusRow: Boolean(document.querySelector('[data-status-row]')),
+        line: lineShown ? { text: text.innerText, key: text.dataset.line, room: Math.floor((box(ticker).height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)) } : null, ticker: Boolean(ticker), sameTicker: ticker?.__first ?? false,
+        misfits,
+      };
+    });
+    /** The panel once `ok(seen)`, or as it stands after 3 s. */
+    const panelWhen = async ok => {
+      for (const end = Date.now() + 3000; ;) {
+        const seen = await panelNow();
+        if (ok(seen) || Date.now() > end) return seen;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    };
+    const isSize = size => seen => seen.viewport.join() === size.join();
+    /** Marks the status line's element, so a later look tells whether it is still the same one. */
+    const markTicker = () => evaluate(() => { document.querySelector('button[aria-label="Pause the clue line"]').__first = true; });
+
+    const checkChapterSizes = async () => {
+      await dealChapter(1);
+      const id = await evaluate(name => window.__cc.clue().suspects.find(id => document.querySelector(`tr[data-suspect="${id}"] [data-name]`).textContent.includes(name)), LONGEST_NAME);
+      const start = await panelNow();
+      check('panel: a chapter\'s round starts with a question of its own and an empty notes button, and has no status row', start.kind === 'start' && Boolean(start.label) && start.notes.count === 1 && start.chips.length === 0 && start.statusRow === false, JSON.stringify(start));
+      await click(pillOf(id));
+      for (const want of CHAPTER_SIZES) {
+        const at = want.size.join('x');
+        const wide = 'room' in want;
+        await setSize(want.size);
+        const fits = seen => isSize(want.size)(seen) && near(seen.height, want.panel) && seen.top === 0 && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && (!want.board || near(seen.board, want.board)) && near(seen.strip, want.panel === COMPACT_PANEL ? COMPACT_STRIP : STRIP);
+        const seen = await panelWhen(fits);
+        const around = await layout();
+        report.panel.sizes[`chapter ${at}`] = seen;
+        check(`panel: at ${at} the panel, its strip, the rows${want.board ? ' and the board' : ''} have the design's sizes`, fits(seen), JSON.stringify({ want, seen }));
+        if (wide) check(`panel: at ${at} the chapter's photos have the design's size, and the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, around.photos.every(w => near(w, want.photo)) && (want.room === null ? around.room === null : around.room !== null && near(around.room, want.room, 1)), JSON.stringify({ want, around }));
+      }
+      // Everything in place: notes, the longest name, and the button in both its words.
+      await setSize(PHONES[0].size);
+      await resumeWith(({ session: { round } }) => collect(round, NOTES), BOARD_KEY);
+      await click(pillOf(id));
+      for (const { size, panel } of CHAPTER_SIZES) {
+        await setSize(size);
+        for (const words of ['Rule out', 'Bring back']) {
+          const lines = panel === COMPACT_PANEL ? 0 : panel >= TALL_PANEL ? 3 : 2;
+          const fits = seen => isSize(size)(seen) && seen.kind === 'animal' && seen.label === LONGEST_NAME && seen.rule?.words === words && seen.chips.length === NOTES && seen.misfits.length === 0 && (lines === 0 ? seen.line === null : seen.line?.room >= lines)
+            && seen.notes.count === 1 && seen.notes.inPanel && seen.facts.join() === (words === 'Rule out' ? '' : 'Ruled out') && seen.crossed === (words === 'Bring back') && seen.picture === LONGEST_NAME;
+          const seen = await panelWhen(fits);
+          check(`panel: at ${size.join('x')} "${LONGEST_NAME}" with "${words}" fits whole: one notes button, controls of 24 px and up, ${lines || 'no'} lines of messages`, fits(seen), JSON.stringify(seen));
+          await click('[data-panel-rule]'); // to the other word
+        }
+      }
+      await setSize(PHONES[0].size);
+    };
+
+    /** In the page: the panel's controls, whenever they change, until `window.__stopGates()`. */
+    const watchGates = () => evaluate(card => {
+      const read = () => ({
+        playing: window.__cc.clue().status === 'playing', card: Boolean(document.querySelector(card)), rule: Boolean(document.querySelector('[data-panel-rule]')),
+        notes: [...document.querySelectorAll('[data-flight-target="notes"]')].map(el => el.disabled), chips: [...document.querySelectorAll('[data-chip]')].map(el => el.disabled), label: document.querySelector('[data-panel-label]').textContent,
+      });
+      const seen = [read()];
+      let on = true;
+      const tick = () => {
+        if (!on) return;
+        const now = read();
+        if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      window.__stopGates = () => { on = false; return seen; };
+    }, CARD);
+    /** Tab, once round the page: the panel's buttons that got the focus. (The row of notes gets it too: Chrome lets the keys scroll it.) */
+    const tabbed = async () => {
+      const got = new Set();
+      await evaluate(() => document.activeElement?.blur());
+      for (let i = 0; i < 60; i++) {
+        for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+        const at = await evaluate(() => { const el = document.activeElement; return el === document.body ? null : { button: el.closest('[data-panel-strip]') && el.matches('button') ? el.textContent : null }; });
+        if (!at && i > 0) break;
+        if (at?.button) got.add(at.button);
+      }
+      return [...got];
+    };
+    const notesOff = seen => seen.notes.disabled && seen.chips.every(chip => chip.disabled);
+
+    const checkGates = async () => {
+      const screens = { 'a phone': PHONES[0].size, 'a wide window': [1280, 800] };
+      await dealChapter(1);
+      const dealt = await saved(BOARD_KEY);
+      const { suspects, mysteryId } = dealt.session.round;
+      const [out, wrong] = suspects.filter(id => id !== mysteryId);
+      for (const [label, size] of Object.entries(screens)) {
+        await setSize(size);
+        await resumeWith(({ session: { round } }) => { collect(round, NOTES); round.marked = [out]; }, BOARD_KEY, dealt);
+        await click(pillOf(out));
+        const playing = await panelWhen(seen => seen.kind === 'animal');
+        const reach = await tabbed();
+        check(`panel: on ${label}, while playing, Bring back, the notes button and every note can be used, by keyboard too`, playing.rule?.words === 'Bring back' && !playing.rule.disabled && !playing.notes.disabled && playing.chips.length === NOTES && playing.chips.every(chip => !chip.disabled) && reach.length >= NOTES + 2, JSON.stringify({ playing, reach }));
+
+        // The round over: named wrong, watched to the round-end card.
+        await click(pillOf(out));
+        await click(pillOf(out));
+        await watchGates();
+        await evaluate(id => window.__nameIt(id), wrong);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+        await new Promise(resolve => setTimeout(resolve, 600)); // the card's rise
+        const over = (await evaluate(() => window.__stopGates())).filter(seen => !seen.playing);
+        check(`panel: on ${label}, once the round is over, no Rule out or Bring back is left, and the panel stays on its animal`, over.some(seen => !seen.card) && over.every(seen => !seen.rule && seen.label === over[0].label), JSON.stringify(over));
+        check(`panel: on ${label}, once the round is over, the notes are there but disabled`, over.length > 0 && over.every(seen => [...seen.notes, ...seen.chips].every(Boolean) && seen.chips.length === NOTES), JSON.stringify(over));
+        const review = await panelNow();
+        check(`panel: on ${label}, at the review, an animal has no Rule out or Bring back`, review.kind === 'animal' && review.rule === null, JSON.stringify(review));
+        check(`panel: on ${label}, at the review, the notes are disabled`, notesOff(review) && review.chips.length === NOTES, JSON.stringify(review));
+
+        // Out of moves, from a reload: the panel tells an animal (its button is gone), then a note (the pictures are disabled).
+        for (const [told, change] of [['animal', round => { round.marked = [out]; }], ['note', round => collect(round, NOTES)]]) {
+          await resumeWith(({ session: { round } }) => { change(round); outOfMoves(round); }, BOARD_KEY, dealt);
+          await waitFor(() => Boolean(document.querySelector('[role=dialog][aria-label="Out of moves"]')), 'the out-of-moves sheet', 10_000);
+          const seen = await panelWhen(now => now.kind === told);
+          const reached = await tabbed();
+          if (told === 'animal') check(`panel: on ${label}, out of moves, an animal has no Rule out or Bring back, for the keyboard neither`, seen.kind === told && seen.rule === null && !reached.some(words => /rule out|bring back/i.test(words)), JSON.stringify({ seen, reached }));
+          else check(`panel: on ${label}, out of moves, the notes are disabled, and the keyboard reaches none`, seen.kind === told && notesOff(seen) && seen.chips.length === NOTES && reached.length === 0, JSON.stringify({ seen, reached }));
+        }
+      }
+      await setSize(PHONES[0].size);
+    };
+
+    /** The status line in the panel: it stays while the picture changes, says why an animal stays out, and gives the witness intro once. */
+    const checkMessages = async () => {
+      await setSize([375, 667]);
+      await dealChapter(1);
+      const { orders, suspects, mysteryId } = await evaluate(() => window.__cc.clue());
+      const at = suspects.indexOf(mysteryId);
+      const order = orders.find(({ row }) => row.some(yes => yes !== row[at]));
+      const unlike = suspects.find((_, i) => order.row[i] !== order.row[at]);
+      await resumeWith(({ session: { round } }) => {
+        const asked = round.orders.find(({ tag }) => tag === order.tag);
+        Object.assign(asked, { have: round.rules.orderSize, answer: order.row[at] ? 'yes' : 'no', seen: asked.seen.map((_, i) => suspects[i] === unlike) });
+        collect(round, 2);
+      }, BOARD_KEY);
+      await waitFor(id => window.__cc.clue().marked.includes(id), 'Auto rule-out', 5000, unlike);
+      await markTicker();
+      await click(pillOf(unlike));
+      await panelWhen(seen => seen.rule?.words === 'Bring back');
+      await click('[data-panel-rule]');
+      const refused = await panelWhen(seen => seen.line?.text === hints.STAYS_OUT);
+      check('panel: Bring back on an animal Auto rule-out holds says why in the panel, with the animal still up and out', refused.line?.text === hints.STAYS_OUT && refused.kind === 'animal' && refused.crossed && refused.rule?.words === 'Bring back' && refused.misfits.length === 0, JSON.stringify(refused));
+      await click('[data-chip]');
+      const note = await panelWhen(seen => seen.kind === 'note' && seen.line?.text !== hints.STAYS_OUT);
+      check('panel: the player\'s next tap takes that line away', note.kind === 'note' && note.line?.text !== hints.STAYS_OUT, JSON.stringify(note));
+      await click(`th[data-tag="${order.tag}"] button`);
+      const question = await panelWhen(seen => seen.kind === 'question');
+      check('panel: the status line is one element, through an animal, a note and a question', [refused, note, question].every(seen => seen.ticker && seen.sameTicker) && question.kind === 'question', JSON.stringify([refused, note, question].map(({ kind, ticker, sameTicker }) => ({ kind, ticker, sameTicker }))));
+
+      // The witness intro: after the first hint is read, once, with an animal up all the while.
+      await dealChapter(1);
+      await click(pillOf(unlike));
+      const lines = await evaluate(ms => new Promise(resolve => {
+        const seen = [];
+        const end = performance.now() + ms;
+        const tick = () => {
+          const [text, panel] = [document.querySelector('[data-round-panel] [data-line]'), document.querySelector('[data-round-panel]')];
+          const now = `${panel.dataset.roundPanel} ${text?.dataset.line ?? 'none'}`;
+          // The board's own tip ("Stuck?") may come between: it isn't a line of the panel's teaching.
+          if (now !== seen.at(-1) && !now.includes(' event:')) seen.push(now);
+          if (performance.now() < end) setTimeout(tick, 100); else resolve(seen);
+        };
+        tick();
+      }), INTRO_MS);
+      check('panel: with an animal up, the witness intro comes once, after the first hint, and the hint returns', JSON.stringify(lines) === JSON.stringify(['animal rest:stage-match', 'animal rest:witness', 'animal rest:stage-match']), JSON.stringify(lines));
+    };
+
+    /** The round-end card and the field guide hang from the board's top, so the table and the panel stay in sight. */
+    const checkDrawers = async () => {
+      await setSize([375, 667]);
+      await dealChapter(1);
+      const mysteryId = await evaluate(() => window.__cc.clue().mysteryId);
+      const tops = selector => evaluate(selector => {
+        const [drawer, board] = [document.querySelector(selector), document.querySelector('section[aria-label="Game board"]')].map(el => el?.getBoundingClientRect());
+        const button = [...document.querySelectorAll(`${selector} button`)].at(-1)?.getBoundingClientRect();
+        return { drawer: drawer?.top, board: board.top, button: button && [button.top, button.bottom], screen: innerHeight };
+      }, selector);
+      await evaluate(id => window.__holdPill(id), mysteryId);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const guide = await tops('[role=dialog] > :last-child');
+      check('panel: at 375x667 the field guide starts at the board\'s top', near(guide.drawer, guide.board, 1), JSON.stringify(guide));
+      await evaluate(() => [...document.querySelectorAll('[role=dialog] button')].find(button => /close/i.test(button.getAttribute('aria-label') ?? ''))?.click());
+      await waitFor(() => !document.querySelector('[role=dialog]'), 'the guide to close', 5000);
+      await evaluate(id => window.__nameIt(id), mysteryId);
+      await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+      await new Promise(resolve => setTimeout(resolve, 800));
+      const card = await tops(CARD);
+      check('panel: at 375x667 the round-end card starts at the board\'s top, and its button is in view', near(card.drawer, card.board, 1) && card.button?.[0] >= card.drawer && card.button[1] <= card.screen, JSON.stringify(card));
+
+      const boards = {};
+      for (const [game, start] of [['chapter', () => dealChapter(1)], ['continent', deal]]) {
+        await start();
+        await setSize(LANDSCAPE);
+        await new Promise(resolve => setTimeout(resolve, 400));
+        boards[game] = (await layout()).board;
+        await setSize(PHONES[0].size);
+      }
+      check('panel: held sideways, a chapter\'s board is as large as a continent\'s', boards.continent > 0 && boards.chapter >= boards.continent, JSON.stringify(boards));
+    };
+
     const lines = { ...hints.HINT_TEXT, STAYS_OUT: hints.STAYS_OUT };
     const long = Object.entries(lines).filter(([, text]) => text.length > hints.HINT_MAX);
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
@@ -404,6 +681,11 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     await checkWaiting();
     await checkRise(false);
     await checkRise(true);
+    await page('Emulation.setEmulatedMedia', { features: [] });
+    await checkChapterSizes();
+    await checkGates();
+    await checkMessages();
+    await checkDrawers();
     check('panel: the checks ran to the end', true);
   } catch (error) {
     check('panel: the checks ran to the end', false, error.message);

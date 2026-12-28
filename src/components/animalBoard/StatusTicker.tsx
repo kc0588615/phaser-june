@@ -1,4 +1,4 @@
-// The line of messages between the table and the board: new answers and notes, what just happened, and the round's teaching hint.
+// The line of messages between the table and the board, or in a chapter's picture panel: new answers and notes, what just happened, and the round's teaching hint.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Pause } from 'lucide-react';
 
@@ -20,17 +20,23 @@ const REST: Line = { kind: 'rest' };
 /** The board's keys: its description, and shown while it has keyboard focus (the status line, or under the grid). */
 export const BOARD_KEYS_HINT = 'Arrows move the cursor. Shift + arrows swap its gem that way.';
 
+/** `pill`: between the table and the board. `panel`: plain text in a chapter's picture panel, three larger lines when it's tall. */
+const LOOKS = {
+  pill: 'h-12 grow rounded-full px-m text-s [--lines:2]',
+  panel: 'min-h-0 flex-1 rounded-xs text-xs [--lines:2] tall-panel:text-s tall-panel:[--lines:3]',
+} as const;
+
 /**
  * The status line. New answers and witness notes each get a full turn (a burst queues up),
  * then they take turns round-robin with the rest line, each for its reading time. Other events
  * show at once unless a new fact is being read or the line is paused (then the latest waits its
  * turn); the player's own actions and the round's end always show at once. An event withdrawn
- * (`nowKey` back to one already in) never shows again. Text too long for two lines scrolls up to
+ * (`nowKey` back to one already in) never shows again. Text too long for its `--lines` scrolls up to
  * its end. A tap pauses; another resumes and moves on. While `held` (hidden or covered) lines
  * still change but nothing counts as read: a rest line is reported read (`onRestRead`) only after
  * a full, visible, unpaused turn.
  */
-export function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, keys = false }: { now: ReactNode; nowKey: string; nowKind: NowKind; facts: Fact[]; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean }) {
+export function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, held, keys = false, look }: { now: ReactNode; nowKey: string; nowKind: NowKind; facts: Fact[]; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean; look: keyof typeof LOOKS }) {
   const [at, setAt] = useState<Line>(REST);
   const [paused, setPaused] = useState(false);
   const [scroll, setScroll] = useState(0);
@@ -107,7 +113,7 @@ export function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, he
     : [`rest:${rest.key}`, rest.node];
   const restKey = at.kind === 'rest' ? rest.key : null;
 
-  // How far the text showing overflows its two lines.
+  // How far the text showing overflows its lines.
   useLayoutEffect(() => setScroll(Math.max(0, (text.current?.offsetHeight ?? 0) - (box.current?.clientHeight ?? 0))), [lineKey]);
   const scrollMs = scroll * 50;
   // Held while paused, while the board's keys show, or while hidden or covered; after, the line showing gets its full
@@ -137,9 +143,9 @@ export function StatusTicker({ now, nowKey, nowKind, facts, rest, onRestRead, he
       data-now={nowKey}
       onClick={onTap}
       // A witness note shows on the notes' purple, like the notes list.
-      className={`hidden h-12 min-w-0 grow select-none items-center gap-xs rounded-full px-m text-left text-s transition-colors roomy:flex md:flex ${index >= 0 && facts[index].note ? 'bg-notes/20 outline outline-1 -outline-offset-1 outline-notes/40 dark:bg-notes/25' : 'bg-neutral-2'}`}
+      className={`hidden min-w-0 select-none items-center gap-xs text-left transition-colors roomy:flex md:flex ${LOOKS[look]} ${index >= 0 && facts[index].note ? 'bg-notes/20 outline outline-1 -outline-offset-1 outline-notes/40 dark:bg-notes/25' : look === 'pill' ? 'bg-neutral-2' : ''}`}
     >
-      <span key={lineKey} ref={box} data-line={lineKey} aria-hidden="true" className="ev-fade block max-h-[2lh] min-w-0 grow overflow-hidden">
+      <span key={lineKey} ref={box} data-line={lineKey} aria-hidden="true" className="ev-fade block max-h-[calc(var(--lines)*1lh)] min-w-0 grow overflow-hidden">
         <span ref={text} className={`block ${scroll ? 'ev-scroll' : ''}`} style={scroll ? { '--scroll-y': `-${scroll}px`, '--scroll-ms': `${scrollMs}ms` } as CSSProperties : undefined}>
           {node}
         </span>

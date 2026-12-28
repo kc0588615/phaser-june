@@ -20,6 +20,15 @@ export function SuspectPhoto({ species, size = 120, loaded = false, alt = '' }: 
   return <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover object-[50%_25%]" />;
 }
 
+/** The red marker cross over a ruled-out animal's photo. Fills the positioned box it stands in. */
+export function CrossOut() {
+  return (
+    <svg className="animal-card-x" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M14 12 L86 84 M86 12 L14 84" />
+    </svg>
+  );
+}
+
 /** `number`: the animal's number this round (also picks its tilt). `loaded`: draw a photo the page has asked for (`SuspectPhoto`). */
 export function AnimalCard({ species, number, marked = false, picked = false, loaded = false }: {
   species: PoolSpecies | undefined; number?: number; marked?: boolean; picked?: boolean; loaded?: boolean;
@@ -29,11 +38,7 @@ export function AnimalCard({ species, number, marked = false, picked = false, lo
     <span className={`animal-card ${marked ? 'is-out' : ''} ${picked ? 'is-picked' : ''}`} style={{ '--tilt': `${tilt}deg` } as CSSProperties} aria-hidden="true">
       <span className="animal-card-photo"><SuspectPhoto species={species} size={loaded ? CARD_PHOTO_PX : undefined} loaded={loaded} /></span>
       <i className="animal-card-pin" />
-      {marked && (
-        <svg className="animal-card-x" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path d="M14 12 L86 84 M86 12 L14 84" />
-        </svg>
-      )}
+      {marked && <CrossOut />}
       {number !== undefined && <span className="animal-card-num">{number}</span>}
     </span>
   );

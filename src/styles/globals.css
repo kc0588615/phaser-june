@@ -91,25 +91,37 @@
    is still in each row's label and field guide): no room for words beside the cards. */
 @custom-variant narrow (@media (max-width: 351px));
 
+/* A chapter's picture panel (RoundPanel, `main[data-panel]`), 136px and up: room for larger words. It reads the panel's
+   own height (its padding aside), which follows the window's width too. */
+@custom-variant tall-panel (@container (min-height: 128px));
+
 /* Game screen, phone layout: the board is as tall as the screen is wide, so a tall phone's spare height goes to the
    evidence rows. --ev-spare: what the board, the grid's head and spacing (84px) and the camera and home bar (<main>'s
-   padding) leave of the screen. --ev-beside: what shares it with the five rows, the status row. */
+   padding) leave of the screen. --ev-beside: what shares it with the five rows: the status row, or a chapter's picture
+   panel. The panel takes what rows of 44px leave it (220px), from 98 to 150px. */
 :root {
   --ev-spare: calc(100dvh - 100vw - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   --ev-beside: 40px;
   --ev-row: clamp(34px, calc((var(--ev-spare) - var(--ev-beside)) / 5), 56px);
   --ev-photo: min(calc(var(--ev-row) - 4px), 44px);
 }
+:root:has(main[data-panel]) { --ev-beside: 42px; }
 @media (min-height: 560px) {
   :root { --ev-beside: 56px; }
+  :root:has(main[data-panel]) { --ev-beside: clamp(98px, calc(var(--ev-spare) - 220px), 150px); }
 }
 @media (min-width: 48rem) {
   :root { --ev-row: 34px; --ev-beside: 56px; }
+  :root:has(main[data-panel]) { --ev-beside: 150px; }
+}
+@media (min-width: 48rem) and (max-height: 740px) {
+  :root:has(main[data-panel]) { --ev-beside: 98px; }
 }
 /* lg (64rem): the grid always sits in the 460px sidebar, so its rows grow (48px photos); the board's column is unchanged.
    On a short window they shrink so the witness notes under them keep a whole note: 240px = the grid's head and spacing
    (100) + the notes' heading, padding and one note (140), measured at 1280x800. Under 40px a two-line name stretches its
-   row, so a window under 538px tall has no room for the notes: they are a drawer there (AnimalGame's WIDE). */
+   row, so a window under 538px tall has no room for the notes and a chapter's panel (98px): they are a drawer there, on every
+   board (AnimalGame's WIDE). */
 @media (min-width: 64rem) {
   :root { --ev-row: clamp(40px, calc((100dvh - 240px - var(--ev-beside)) / 5), 52px); --ev-photo: min(calc(var(--ev-row) - 4px), 48px); }
 }
