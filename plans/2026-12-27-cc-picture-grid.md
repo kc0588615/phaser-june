@@ -787,6 +787,17 @@ For each session: read the Brief, the design sections the step names, and its ow
   - Docs: `docs/CLUE_MATCH.md:9-16,73,107,113`; `CONTEXT.md:22,132`; `docs/CONTENT_SOURCES.md#writing-a-chapter` (a question or sign without a drawing shows its category mark; where a new drawing goes); `AGENTS.md` (Where Things Live: the panel's files, the map data and its script; Testing: `panel` in `E2E_PARTS`); comments in `globals.css`; `.claude/skills/playtest/SKILL.md` (key v6, no Camera row, stripes or "?", the panel, and that the strip's buttons are 24 px and up, not 44).
   - Checks: (Q) and (E) `panel` if any code changed. Every path, id and function the docs name exists. This prints only lines that are still true: `grep -rnE "On camera|data-mystery|how-to:v5|ev-stripes|striped" src docs/CLUE_MATCH.md CONTEXT.md AGENTS.md .claude/skills scripts`.
 
+- [ ] **S11 · A gem that lands shows only what has landed.** Code review, MUST-FIX 1. All boards.
+  - Fault: in `useShownOrders.ts`, `catchUp(i)` reads the order's latest total when any gem lands. A cascade's next clear comes 300 to 490 ms after the last (150 ms explode, 150 to 340 ms fall), and a flight takes 600 ms. So the first gem's landing also shows the next clear's gems, and can stamp an answer while its gem still flies.
+  - Fix: each flight carries the total as it stood once its own clear was counted, and its landing shows no more than that. Take that total from the rules' own count, not from the event's group sizes: the count also has the double bonus and the cap. Mind that `roundRef` still holds the old round while `gems-matched` is being handled. The settle catch-up, reduced motion, a missing flight target and the round's reset stay as they are.
+  - Check, in `panel`, written before the fix and seen to fail on today's code: one swap whose cascade clears the same question color twice within 600 ms, the second clear filling the order. `plannedBoard.mjs` lays out no cascade yet, so it needs one. Read the counts from the head at each landing, against the gems still in the air (`.ev-fly`) and the totals after each clear, **not** the panel against the head: they share the count, which is why S8's check can't see this. No stamp before the last gem lands; full count and stamp after it.
+  - Checks: (Q); (E) `panel`. `game` runs in the final Verification.
+- [ ] **S12 · The status line never tells an old gem count.** Code review, MUST-FIX 2.
+  - Fault: `onQuestion` in `AnimalGame.tsx` builds "6 of 20 gems." at the tap, and `StatusTicker` keeps an event as it came in. A move that only brings gems adds nothing to the log, so the line can say 6 of 20 beside a panel (or, on a continent, a ring) at 9.
+  - Fix: take the tapped question's line away as soon as that question's shown count changes, as `look` already does at the next tap. The panel and the ring show the new count. Not a new event for each gem: the live region would read every one.
+  - Check, in `panel`, seen to fail first: tap an open question, then make a move that brings only gems of its color. Once they land, neither the status line nor its live region has the old count, on a chapter's board and on a continent's. A move that brings that question nothing leaves the line.
+  - Checks: (Q); (E) `panel`.
+
 After S10 come the mission's own units: Astra's code review, its fixes as new steps, then the final Verification below. The Verification is **not** a step here, or it would run before the review as well as after it.
 
 ## Verification
@@ -902,6 +913,17 @@ node "$S/live-check.mjs" $P; echo "exit $?"
 
 ## Code review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/components/animalBoard/useShownOrders.ts:62–84` — An earlier gem landing reads the latest total, including same-color cascade gems still flying. This can reveal an answer prematurely. The E2E check at `scripts/e2e/panel.mjs:729–735` misses it because both displays share that count. Track each flight’s earned total and test overlapping cascades.
+2. `src/components/animalBoard/AnimalGame.tsx:362–369,415` — A tapped question’s count stays cached until the log grows. A gems-only move can leave the ticker saying 6/20 while the panel shows 9/20. Invalidate the cached message when its count changes.
+
+SHOULD-CONSIDER:
+1. `src/components/animalBoard/RoundPanel.tsx:50–57` — Include earlier on-map answers in the map’s accessible name.
+2. `src/components/animalBoard/StatusTicker.tsx:117` — Remeasure overflow on resize so rotating a phone cannot leave hints clipped.
+
+Reviewed `agent/cc-picture-grid` at `9e7fe5f8` against local `origin/main` at `eb8c249d`. Fetch was blocked by the read-only filesystem. All 13 new unit tests passed in memory. E2E was not rerun.
 
 ## Release
 
@@ -936,6 +958,8 @@ node "$S/live-check.mjs" $P; echo "exit $?"
 - **S10, a "no" on a ground keeps its waves or tufts,** in a round window on the hatching. Without them "Fresh water: No" and "Grassland: No" were one picture. This changes S6's plain hatched box.
 - **S10, the one-time "Slide to rule out" hint stays on the first animal.** It moved on to the next as animals were ruled out, and ended on the mystery. `main` does that too; fixed here, because the new how-to makes this round a first look for everyone. No e2e check covers it: the suite turns the hint off.
 - **S10, a line about one question beside a picture of another thing stays** (playtest, finding 3). It is true, it comes once per question, and the owner can judge it on the phone. For the Summary.
+- **Code review, both MUST-FIX items accepted** (S11 and S12). The lead read the code: a cascade's clears are closer together than a flight is long, and the status line keeps the text it was given. There is no second review.
+- **Code review, the two SHOULD-CONSIDER items go to the Summary,** not into the code: earlier answers on the map in its spoken name (a screen reader still gets them from the questions' heads), and measuring the status line again when the phone is turned.
 
 ## Log
 
@@ -956,5 +980,6 @@ node "$S/live-check.mjs" $P; echo "exit $?"
 - 2026-12-28 02:35 UTC: S8, the panel tells the round, proven. `panel` now has 58 checks more: one move that brings two answers, a note, a release and a late Auto rule-out shows the left answer, and still does 2 s later; every frame of it is read, and no count, answer, ✓ or ✗ comes before its gems have landed; notes, gems only, taps during and after a move, slide, notes and drawer, maps and captions of rounds 2 and 3, reloads, a win by release, reduced motion, axe on the five views in both themes. One fault in the app found and fixed: the gem count ran off the panel (see Decisions). Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 214/214 (254 s: the keyboard check now starts at the panel, which saves 30 s), `requests` 106/106; not `game` or `chapter`, since only that count's size changed in `src`. Saved: `$S/step-e2e/`, with `requests-run/`. The chapter's twelve screenshots looked at, both sizes. Faults (`$S/scripts/s8-faults.sh`, three sets, log `$S/s8-faults.log`), each seen: `before` taken as the board turns busy → "a note from a move's first clear is told"; full count before the gems land → "no count, answer, ✓ or ✗ … before"; caption dropped → the maps' captions; photo mounted anew → "the row's photo is the one that was there"; `before` refreshed at quiet → "still shows it 2 s later"; the right answer → "the panel shows the left answer"; oldest first → "the notes stand newest first". `$S/live-check.mjs` is ready: all OK here on the dev server, BAD on today's live site, which still has the old table. For S9: `panel` takes the panel's words from the app (`PANEL_TEXT`, `traitLabel`, `signPhrase`), but S7's older checks still spell out "Ruled out".
 - 2026-12-28 02:52 UTC: S9, Gemini's words. 30 lines asked with seven screenshots, two rounds (`$S/words/`: `lines.mjs` makes the prompt and checks a reply, `prompt-*.txt`, `reply-*.json`); all are in as written, 16 of them reworded. `$S/scripts/s9-words.mjs <base>` (44 s) finds the page and the source equal to the reply, letter for letter, plays to an answer and a note, and measures: the how-to needs no scrolling at 390x844 with Auto rule-out on or off, "Let's play" is in view at 360x640, and every hint fits at five phone sizes but 320x720, where the line scrolls. Looked at: how-to at 360x640, hints at 98 px and 150 px, round-end key (`$S/words/shots/`). Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 214/214 (261 s, `$S/step-e2e/`); not `game`, whose word checks run in the final Verification.
 - 2026-12-28 03:05 UTC: S10, playtest and docs. Seed 7, touch: the chapter's round 1 found in 19 of 30 moves with Auto rule-out, up to its review, and one Africa round found in 18, ruled out by hand; no console errors, no page scroll. Report `docs/playtests/2026-12-28-picture-panel.md`, contact sheets `$S/playtest/`, script `$S/scripts/s10-play.mjs`. Two faults fixed: a "no" on fresh water and on grassland were the same picture, and the one-time slide hint ended up on the mystery (also on `main`). Captions are now centred. After the fixes the chapter's round was played again at 375x667 up to move 18, not to its end: the hint stayed off the mystery. Docs, `CONTEXT.md`, `AGENTS.md` and the playtest skill describe the new screen; the grep prints only true lines; `globals.css` comments needed no change. Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 214/214 (254 s, `$S/step-e2e/`); `s6-sheet.mjs` all OK. Next: Astra's code review.
+- 2026-12-28 03:10 UTC: Astra's code review of `9e7fe5f8`: APPROVE_WITH_CHANGES, 2 MUST-FIX, 2 SHOULD-CONSIDER. Both MUST-FIX items hold in the code (read, not yet reproduced in the browser) and are now S11 and S12. No code changed, so no tests run.
 
 ## Summary
