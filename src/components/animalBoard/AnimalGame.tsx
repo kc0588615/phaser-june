@@ -106,8 +106,9 @@ function usePageHidden(): boolean {
 }
 
 type Sheet = { kind: 'suspect'; id: number } | { kind: 'notes' } | { kind: 'menu' } | null;
-/** A passing message in the status line, shown until the next event (`seen`: how many events were showing; `own`: answers the player's action). */
-interface Hint { id: number; text: ReactNode; seen: number; roundNo: number; own: boolean }
+/** A passing message in the status line, shown until the next event (`seen`: how many events were showing; `own`: answers the player's action).
+ *  One that tells question `i`'s gem count (`gems`) goes once that changes. */
+interface Hint { id: number; text: ReactNode; seen: number; roundNo: number; own: boolean; gems?: { i: number; have: number } }
 
 // The grid's corner: the menu and hearts, then each phrase on its own unbroken line ("Animal 1 of 5" or a chapter's
 // "Round 1 of 3", the place, "30 moves left"), so the corner stays no taller than a column header and the board keeps
@@ -318,7 +319,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
 
   const visibleLog = useMemo(() => (round?.log ?? []).filter(entry => entry.kind !== 'answer' || answerShown(entry.tag)), [round, answerShown]);
   const hintId = useRef(0);
-  const say = useCallback((text: ReactNode, own = true) => setHint({ id: ++hintId.current, text, seen: visibleLog.length, roundNo: roundNo ?? 0, own }), [visibleLog.length, roundNo]);
+  const say = useCallback((text: ReactNode, own = true, gems?: Hint['gems']) => setHint({ id: ++hintId.current, text, seen: visibleLog.length, roundNo: roundNo ?? 0, own, gems }), [visibleLog.length, roundNo]);
 
   // Plan 046: the first try at moving an animal's card in a round says why it doesn't move.
   const nudgedRound = useRef(0);
@@ -362,10 +363,11 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const onQuestion = useCallback((i: number) => {
     const order = round?.orders[i];
     if (!order) return;
+    const have = shown[i] ?? 0;
     look({ kind: 'question', tag: order.tag });
     say(<>{clueFace(order.tag)} {order.question} {answerShown(order.tag)
       ? <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>
-      : <span className="text-neutral-7">{shown[i] ?? 0} of {size} gems.</span>}</>);
+      : <span className="text-neutral-7">{have} of {size} gems.</span>}</>, true, { i, have });
   }, [round, answerShown, look, say, shown, size]);
 
   // A tap picks an animal, which the panel then shows, or drops it, which leaves the panel as it is.
@@ -412,7 +414,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   }, [markSuspect, nameOf, look, say]);
 
   const latest = visibleLog.at(-1);
-  const hinting = hint && hint.roundNo === roundNo && hint.seen === visibleLog.length;
+  const hinting = hint && hint.roundNo === roundNo && hint.seen === visibleLog.length && (!hint.gems || hint.gems.have === (shown[hint.gems.i] ?? 0));
   const status: ReactNode = hinting ? hint.text
     : latest && session && round ? <LogText entry={latest} nameOf={nameOf} count={round.suspects.length} pencil={session.pencil} />
     : ''; // the teaching live region reads the hint instead
