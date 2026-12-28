@@ -195,6 +195,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       await waitFor(() => Boolean(window.__globe?.isStyleLoaded()) && document.querySelectorAll('ul button').length > 0, 'the globe', 60_000);
       await settled('the globe loaded');
       await evaluate(name => [...document.querySelectorAll('ul button')].find(button => button.querySelector('span')?.textContent === name).click(), place.name);
+      await waitFor(name => [...document.querySelectorAll('h2')].some(title => title.textContent === name), 'the continent\'s card', 10_000, place.name); // it asks for a font of its own
       await settled('a continent was picked');
 
       await go(`/explore/?place=${encodeURIComponent(place.key)}&seed=${seed}`);

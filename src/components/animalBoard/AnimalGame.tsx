@@ -194,6 +194,9 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   }, [drawerUp]);
   useEffect(() => setSoundOnState(isSoundOn()), []);
   useEffect(() => wakeOnFirstGesture(), []);
+  // A fresh board draws nothing in this face; the field guide's numbers do. Asked for here, or opening a guide would be
+  // what asks for it. One that fails is drawn in the fallback, as any font.
+  useEffect(() => { document.fonts.load('400 1em "Open Runde"').catch(() => null); }, []);
   const toggleSound = useCallback(() => { setSoundOn(!soundOn); setSoundOnState(!soundOn); }, [soundOn]);
 
   useEffect(() => {
