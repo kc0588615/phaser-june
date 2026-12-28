@@ -69,6 +69,8 @@ const AUTO_KEY = 'critter-connect:auto-rule-out:v1';
 /** Longer than a hint and the witness intro take to be read, one after the other. */
 const INTRO_MS = 20_000;
 const RISE_MS = 800;
+/** A gem's flight to its question's head, and how long after the board settles the heads catch up (useShownOrders.ts). */
+const FLIGHT_MS = 600;
 /** Tries at one swipe: on a busy machine a scripted one can fall within a single long frame, and the board sees none. */
 const SWIPES = 3;
 /** The phones the screenshots are taken on. */
@@ -846,6 +848,90 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: with and without motion a move ends the same', endOf(ends['with motion']) === endOf(ends['with reduced motion']), JSON.stringify(Object.values(ends)));
     };
 
+    /** In the page: one question's head in every frame, with its gems in the air and how often its color has cleared, until `window.__stopLandings()`. */
+    const watchLandings = (tag, gem) => evaluate((tag, gem) => {
+      const since = Date.now();
+      const events = name => window.__cc.events(200).filter(event => event.name === name && event.at >= since);
+      const clears = () => events('gems-matched').filter(({ payload }) => payload.from.some(({ gemType }) => gemType === gem));
+      const read = () => {
+        const head = document.querySelector(`table[aria-label="Evidence"] thead th[data-tag="${tag}"]`);
+        const count = head.querySelector('[data-count]')?.dataset.count;
+        return {
+          clears: clears().length,
+          flying: document.querySelectorAll(`.ev-fly img[src$="/${gem}.svg"]`).length,
+          have: Number(head.dataset.have), count: count === undefined ? null : Number(count), stamp: head.querySelector('[data-stamp]')?.dataset.stamp ?? null,
+        };
+      };
+      const seen = [read()];
+      let on = true;
+      const tick = () => {
+        if (!on) return;
+        const now = read();
+        if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      // `gap`: from the first clear, or the board settling after it, to the second clear.
+      window.__stopLandings = () => {
+        on = false;
+        const [first, second] = clears().map(({ at }) => at);
+        return { frames: seen, gap: second - Math.max(first, ...events('clue-board-settled').map(({ at }) => at).filter(at => at < second)) };
+      };
+    }, tag, gem);
+    /** Once the board next settles, swaps at once, by the board's keys, for a match of this color: from the corner to its gem, then right or down. */
+    const swapOnSettle = gem => evaluate(gem => {
+      const cc = window.__cc;
+      const board = document.querySelector('section[aria-label="Game board"]');
+      const press = (key, times, shiftKey = false) => { for (let i = 0; i < times; i++) board.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })); };
+      const settled = () => cc.events(200).findLast(event => event.name === 'clue-board-settled');
+      const before = settled();
+      const wait = () => {
+        if (settled() === before) { requestAnimationFrame(wait); return; }
+        const move = cc.validMoves().find(({ colors }) => colors.includes(gem)); // the refill may have moved the planned one
+        if (!move) return;
+        const { from: [x, y], to } = move;
+        press('ArrowLeft', 7); press('ArrowUp', 7); press('ArrowRight', x); press('ArrowDown', y);
+        press(to[0] > x ? 'ArrowRight' : 'ArrowDown', 1, true);
+      };
+      requestAnimationFrame(wait);
+    }, gem);
+
+    /**
+     * One color clears twice, and the second clear, which fills its question, comes before the head has caught up with the
+     * first: within one move (a cascade), and in a next move made as soon as the board settles. Judged by the rules' count after
+     * each clear and the gems in the air, never by the panel, which has its count from the head.
+     */
+    const checkLandings = async () => {
+      const { orders, suspects, mysteryId } = dealt[1].session.round;
+      const [{ tag, gem, row }] = orders;
+      const answer = row[suspects.indexOf(mysteryId)] ? 'yes' : 'no';
+      for (const [label, moves] of [['a cascade', [{ gems: [gem], again: true }]], ['a quick next move', [{ gems: [gem] }, { gems: [gem] }]]]) {
+        const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves });
+        await resumeWith(save => {
+          const { round } = save.session;
+          save.board = board;
+          round.orders.find(order => order.tag === tag).have = round.rules.orderSize - 6;
+        }, BOARD_KEY, dealt[1]);
+        await steadyFrames();
+        await evaluate(() => window.__cc.speed(4)); // the board only: at its own speed a cascade's clears are 550 ms apart, too near a flight's 600 for a busy machine
+        await watchLandings(tag, gem);
+        if (moves[1]) await swapOnSettle(gem);
+        await playSwap(swap);
+        await evaluate(() => window.__cc.waitIdle(30_000));
+        await evaluate(() => window.__gridRest());
+        const { frames, gap } = await evaluate(() => window.__stopLandings());
+        // The count after each clear: gems land in the order they left, so those not in the air are the first ones.
+        const totals = frames.reduce((all, { clears, have }) => { all[clears] = Math.max(all[clears] ?? 0, have); return all; }, []);
+        const landed = ({ clears, flying }) => clears - flying;
+        const brief = JSON.stringify({ totals, gap, frames });
+        report.panel.landings = { ...report.panel.landings, [label]: JSON.parse(brief) };
+        check(`panel: ${label}: the same color clears twice within a gem's flight, and only the second clear fills the question`, gap < FLIGHT_MS && totals[0] === 14 && totals[1] < 20 && totals[2] === 20, brief);
+        const early = frames.filter(frame => frame.stamp ? totals[landed(frame)] < 20 : frame.count > totals[landed(frame)]);
+        check(`panel: ${label}: a landing shows the gems that have landed, and no answer before the last one`, early.length === 0, JSON.stringify({ totals, early }));
+        check(`panel: ${label}: the first landing shows its own clear's count, and the last the answer`, frames.some(({ clears, flying, count }) => clears === 2 && flying === 1 && count === totals[1]) && frames.at(-1).stamp === answer && frames.at(-1).flying === 0, brief);
+      }
+    };
+
     /** A note, then only gems; taps during a move and after one. Auto rule-out starts off, so an animal that differs is still in. */
     const checkTaps = async () => {
       const { orders, suspects, mysteryId } = dealt[1].session.round;
@@ -1016,7 +1102,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkTaps, checkWinByRelease, checkMaps,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkWinByRelease, checkMaps,
     })) {
       const since = Date.now();
       await run();

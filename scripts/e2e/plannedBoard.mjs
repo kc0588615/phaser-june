@@ -37,26 +37,29 @@ function runsOn(grid, pinned) {
 
 /**
  * `moves` (at most two, played in order): `gems`: the one or two colors a swap clears, three of each; `witness`: it takes
- * a witness gem too; `beside`, `above`: animals right next to the cleared run. `animals`: every animal on the board.
+ * a witness gem too; `beside`, `above`: animals right next to the cleared run; `again`: what falls into its place clears
+ * three more of the first color (only for a move alone, with no animal `above`). `animals`: every animal on the board.
  * Returns the `board` for a saved round, and each move's swap.
  */
 export function plannedBoard({ animals, moves, roundNo = 1 }) {
-  const placed = moves.flatMap(({ beside, above }, i) => [[[0, LANES[i]], beside], [[2, LANES[i] - 1], above]]).filter(([, id]) => id !== undefined);
+  const lanes = moves.map(({ again }, i) => LANES[again ? 1 : i]); // the upper lane has no room for what falls
+  const placed = moves.flatMap(({ beside, above }, i) => [[[0, lanes[i]], beside], [[2, lanes[i] - 1], above]]).filter(([, id]) => id !== undefined);
   const rest = animals.filter(id => !placed.some(([, other]) => other === id));
   const pins = [...placed, ...rest.map((id, i) => [ASIDE[i], id])];
   const pinned = new Set(pins.map(([cell]) => cell.join()));
-  const swaps = moves.map((_, i) => ({ from: [3, LANES[i]], to: [3, LANES[i] + 1] }));
+  const swaps = lanes.map(y => ({ from: [3, y], to: [3, y + 1] }));
   const random = numbers(1);
   for (let tries = 0; tries < 2000; tries++) {
     const grid = Array.from({ length: COLS }, () => []);
     for (let x = 0; x < COLS; x++) {
       for (let y = 0; y < ROWS; y++) grid[x][y] = COLORS.toSorted(() => random() - 0.5).find(color => color !== grid[x - 1]?.[y] && color !== grid[x][y - 1]);
     }
-    moves.forEach(({ gems: [color, other], witness }, i) => {
-      const y = LANES[i];
+    moves.forEach(({ gems: [color, other], witness, again }, i) => {
+      const y = lanes[i];
       grid[1][y] = grid[2][y] = grid[3][y + 1] = color;
       if (other) grid[1][y + 1] = grid[2][y + 1] = grid[3][y] = other;
       if (witness) grid[4][y] = WITNESS;
+      if (again) grid[0][y - 1] = grid[1][y - 2] = grid[2][y - 2] = color; // the last two fall beside the first
     });
     const fits = runsOn(grid, pinned).length === 0 && swaps.every(({ from, to }, i) => {
       const after = grid.map(column => [...column]);

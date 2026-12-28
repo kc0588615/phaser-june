@@ -2,10 +2,10 @@
 // match's gems the moment it clears, a beat before the board animates it, so the
 // grid trails them: each color cleared sends one gem flying from the board to its
 // column's head, and the count catches up when it lands, or once the board
-// settles (`landed` counts the gems that flew in, per order: the head flashes). The answer stamps when the count looks full. A collected witness gem flies to the
-// notes button. Reduced motion: no flight,
-// no lag. The rules' own counts stay on the head (data-have) for tests.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// settles, each time only to where it stood then: the next clear's gems may be in the air already. (`landed` counts the
+// gems that flew in, per order: the head flashes.) The answer stamps when the count looks full. A collected witness gem
+// flies to the notes button. Reduced motion: no flight, no lag. The rules' own counts stay on the head (data-have) for tests.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WITNESS_GEM, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { EventBus, type EventPayloads } from '@/game/EventBus';
@@ -48,7 +48,14 @@ export function useShownOrders(round: AnimalRound | undefined, roundNo: number |
   const [still, setStill] = useState(false);
   const roundRef = useRef(round);
   const shownRef = useRef(shown);
-  useEffect(() => { roundRef.current = round; }, [round]);
+  /** The gems that took off since the rules last counted: `have` becomes their order's count with their own clear in it. */
+  const uncounted = useRef<Array<{ i: number; have: number }>>([]);
+  // In the commit itself, so no clear can come between the rules' count and this.
+  useLayoutEffect(() => {
+    roundRef.current = round;
+    for (const flight of uncounted.current) flight.have = round?.orders[flight.i].have ?? 0;
+    uncounted.current = [];
+  }, [round]);
   useEffect(() => { shownRef.current = shown; }, [shown]);
   useEffect(() => {
     try { setStill(window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { /* animate */ }
@@ -59,8 +66,9 @@ export function useShownOrders(round: AnimalRound | undefined, roundNo: number |
 
   useEffect(() => {
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
-    const catchUp = (only?: number) => setShown(before => (roundRef.current?.orders ?? []).map((order, i) =>
-      (only === undefined || only === i ? Math.max(before[i] ?? 0, order.have) : before[i] ?? 0)));
+    /** Shows these counts (by order), never fewer than before, and never more than the round has: it may be a new one. */
+    const catchUp = (counts: Readonly<Record<number, number>>) => setShown(before => (roundRef.current?.orders ?? []).map((order, i) =>
+      Math.max(before[i] ?? 0, Math.min(counts[i] ?? 0, order.have))));
     const onMatched = ({ from = [] }: EventPayloads['gems-matched']) => {
       const current = roundRef.current;
       if (!current || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -74,14 +82,21 @@ export function useShownOrders(round: AnimalRound | undefined, roundNo: number |
         if (i < 0 || (shownRef.current[i] ?? 0) >= current.rules.orderSize) continue;
         const order = current.orders[i];
         const target = document.querySelector(`[data-flight-target="${order.tag}"]`);
-        if (target) void flyGem(point, target, order.gem, clueFace(order.tag)).then(() => {
-          catchUp(i);
+        if (!target) continue;
+        const flight = { i, have: order.have };
+        uncounted.current.push(flight);
+        void flyGem(point, target, order.gem, clueFace(order.tag)).then(() => {
+          catchUp({ [i]: flight.have });
           setLanded(before => Object.assign([...before], { [i]: (before[i] ?? 0) + 1 }));
         });
       }
     };
     // Whatever didn't fly (or is still flying) shows once the move is over.
-    const onSettled = () => { clearTimeout(settleTimer); settleTimer = setTimeout(() => catchUp(), FLIGHT_MS); };
+    const onSettled = () => {
+      const counts = (roundRef.current?.orders ?? []).map(order => order.have);
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => catchUp(counts), FLIGHT_MS);
+    };
     EventBus.on('gems-matched', onMatched);
     EventBus.on('clue-board-settled', onSettled);
     return () => {
