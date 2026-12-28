@@ -64,11 +64,13 @@ export type Ground = 'freshwater' | 'grassland';
 /** `mark`: no true picture, so its category's mark (its word stands beside every picture). */
 export type Picture = { kind: 'map'; region: string } | { kind: 'weight'; band: SizeBand } | { kind: 'ground'; ground: Ground }
   | { kind: 'sign'; sign: DrawnSign } | { kind: 'mark'; category: ChargeCategory };
+export type NotePicture = Extract<Picture, { kind: 'sign' | 'mark' }>;
+export type QuestionPicture = Exclude<Picture, { kind: 'sign' }>;
 
 const GROUNDS: Readonly<Record<string, Ground>> = { 'system:freshwater': 'freshwater', 'habitat:grassland': 'grassland' };
 
 /** A question's picture. Throws on a tag no question asks. */
-export function pictureOfQuestion(tag: string): Picture {
+export function pictureOfQuestion(tag: string): QuestionPicture {
   const category = categoryOf(tag), prefix = prefixOf(tag), value = tag.slice(prefix.length + 1);
   if (prefix === 'region' && REGION_SHAPES[value]) return { kind: 'map', region: value };
   const band = prefix === 'size' && SIZE_BANDS.find(name => name === value);
@@ -78,7 +80,7 @@ export function pictureOfQuestion(tag: string): Picture {
 }
 
 /** A witness note's picture. Throws on a tag missing from SIGNS. */
-export function pictureOfSign(sign: string): Picture {
+export function pictureOfSign(sign: string): NotePicture {
   const drawn = DRAWN_SIGNS.find(name => name === sign);
   return drawn ? { kind: 'sign', sign: drawn } : { kind: 'mark', category: signCategory(sign) };
 }
