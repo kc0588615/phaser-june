@@ -1,11 +1,8 @@
 // Plan 046: an animal's card, the same paper polaroid hung on a pin as its board tile
 // (BoardView.drawTile): the photo fills it, its number handwritten on a paper tag at
 // the top right. Ruled out, a red marker cross and a grey photo. It fills its box's
-// width; the look lives in globals.css (`.animal-card`). The mystery's card while
-// playing is a camera-trap frame with no photo (`TrapCard`): a photo, even blurred,
-// would let a player match it to a suspect without reading a clue.
+// width; the look lives in globals.css (`.animal-card`).
 import { useState, type CSSProperties } from 'react';
-import { Camera } from 'lucide-react';
 import type { PoolSpecies } from '@/clueGame/pool';
 import { CARD_PHOTO_PX, photoAt, speciesBadge } from '@/clueGame/speciesInfo';
 import { CARD_TILTS } from '@/game/constants';
@@ -38,15 +35,6 @@ export function AnimalCard({ species, number, marked = false, picked = false, lo
         </svg>
       )}
       {number !== undefined && <span className="animal-card-num">{number}</span>}
-    </span>
-  );
-}
-
-/** The mystery's card while playing: a camera-trap frame with a camera, not a "?" (a "?" card read as a sixth animal). */
-export function TrapCard() {
-  return (
-    <span className="trap-card">
-      <Camera className="h-1/2 w-1/2" aria-hidden="true" />
     </span>
   );
 }

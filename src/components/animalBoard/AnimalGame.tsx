@@ -24,7 +24,7 @@ import { explorePath } from '@/lib/explorePath';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
 import { NotesButton } from './NotesButton';
-import { HINT_TEXT, hintStage, hintText, witnessOnBoard } from './roundHint';
+import { HINT_TEXT, STAYS_OUT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { BOARD_KEYS_HINT, StatusTicker, type Fact, type NowKind } from './StatusTicker';
 import { useAnimalSession, type ChapterBoard } from './useAnimalSession';
 import { useShownOrders } from './useShownOrders';
@@ -374,7 +374,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     const changed = markSuspect(id, ruledOut);
     setSelected(null);
     say(ruledOut ? `You ruled out the ${nameOf(id)}. It will wander off the board, or clear a gem next to its card to release it now.`
-      : changed ? `The ${nameOf(id)} is back in.` : `Auto rule-out is on: the ${nameOf(id)} has an answer that doesn't match the camera's, so it stays out.`);
+      : changed ? `The ${nameOf(id)} is back in.` : STAYS_OUT);
   }, [markSuspect, nameOf, say]);
 
   const latest = visibleLog.at(-1);

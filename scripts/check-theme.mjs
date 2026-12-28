@@ -65,7 +65,7 @@ const PAIRS = [
   ['option-badge-foreground', ['option-badge-background'], 4.5],
   ['navigation-active-foreground', ['navigation-active-background'], 4.5],
   ['emphasis-icon-foreground', ['emphasis-icon-background'], 4.5],
-  ['control-edge', SURFACES, 3], // edges that must show (dashed cells, the Camera cell, empty hearts)
+  ['control-edge', SURFACES, 3], // edges that must show (the table's dots, the question rings, empty hearts)
   ['cte-focus', SURFACES, 3], // the focus ring
   // A selected fill (picked row, the field guide's yes): its text, green answer and dashed edge.
   ...[['neutral-7', 4.5], ['color-1', 4.5], ['control-edge', 3]].map(([fg, min]) => [fg, ['color-1-transparent over neutral-1'], min]),

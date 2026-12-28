@@ -21,11 +21,11 @@ import { PhotoCredit } from '@/components/clueGame/SpeciesPortrait';
 import { useEscapeKey } from '@/components/clueGame/useEscapeKey';
 import { backdropMotion, dialogMotion, drawerUpMotion, SMALL, useOverlayPresence } from '@/lib/motion';
 import { currentTheme, setTheme } from '@/lib/theme';
-import { SuspectPhoto, TrapCard } from './AnimalCard';
+import { SuspectPhoto } from './AnimalCard';
 import { CategoryMark } from './CategoryMark';
 import type { ChapterBoard } from './useAnimalSession';
 
-export const ANIMAL_HOW_TO_KEY = 'critter-connect:animal-board-how-to:v5';
+export const ANIMAL_HOW_TO_KEY = 'critter-connect:animal-board-how-to:v6';
 
 /** A section label inside a sheet (cc Menu label: XS, medium). */
 const LABEL = 'm-0 text-xs font-medium uppercase text-neutral-7';
@@ -167,7 +167,7 @@ export function SuspectSheet({ animal, species, speciesById, round, inChapter, t
         <>
           <button type="button" onClick={() => { onMark(!marked); onClose(); }} className={`btn flex-1 ${marked ? 'btn-outline' : 'btn-danger'}`}>
             {!marked && <Ban className="h-5 w-5" aria-hidden="true" />}
-            {marked ? 'Undo: not ruled out' : 'Rule out'}
+            {marked ? 'Bring back' : 'Rule out'}
           </button>
           {!marked && (
             <button type="button" onClick={() => setConfirming(true)} className="btn btn-primary flex-1" data-name-it>
@@ -721,18 +721,12 @@ export function RoundEndSheet({ session, animal, species, citations, chapterText
                 <>
                   <li className="flex items-center gap-s"><span className={`${SWATCH} ev-match`} aria-hidden="true" />Same answer as the camera</li>
                   <li className="flex items-center gap-s">
-                    <span className={`${SWATCH} ev-clash ev-stripes`} aria-hidden="true" />
-                    <span><b className="font-medium text-neutral-10">Striped red:</b> a different answer, so that animal is ruled out</span>
+                    <span className={`${SWATCH} ev-clash`} aria-hidden="true" />
+                    <span><b className="font-medium text-neutral-10">Red ring:</b> a different answer, so that animal is ruled out</span>
                   </li>
-                  {round.orders.some(order => !order.answer) && <li className="flex items-center gap-s"><span className={`${SWATCH} bg-neutral-3`} aria-hidden="true" />Never asked this round</li>}
+                  {round.orders.some(order => !order.answer) && <li className="flex items-center gap-s"><span className="w-7 shrink-0 text-center font-medium text-neutral-7" aria-hidden="true">–</span>Never answered this round</li>}
                 </>
               ) : <li>No question was answered this time.</li>}
-              {called < guesses.length && (
-                <li className="flex items-center gap-s">
-                  <span className="ev-missed grid h-5 w-7 shrink-0 place-items-center text-s!" aria-hidden="true">✓</span>
-                  Crossed out: your pencil guess was wrong
-                </li>
-              )}
             </ul>
           </section>
           {notes.length > 0 && (
@@ -786,13 +780,14 @@ function CompareExample() {
   const [pick, setPick] = useState<'yes' | 'no' | null>(null);
   return (
     <span className="mt-xs flex flex-col gap-xs rounded-s bg-neutral-2 p-s">
-      <span className="grid grid-cols-[1fr_64px] items-center gap-x-xs gap-y-xxs text-neutral-10" aria-label="Example: on camera, yes, active at night. Animal 2: no." role="img">
-        <span />
-        <span className="text-center text-xs text-neutral-7">🌙 Night?</span>
-        <span className="flex items-center gap-xs"><span className="block w-7 shrink-0"><TrapCard /></span>On camera</span>
-        <span className="rounded-xs bg-emphasis-icon py-xxs text-center text-s font-heavy text-on-emphasis-icon">✓ YES</span>
+      <span className="grid grid-cols-[1fr_64px] items-center gap-x-xs gap-y-xxs text-neutral-10" aria-label="Example: active at night? The camera says Yes. Animal 2: No." role="img">
+        <span className="text-neutral-7">The camera&apos;s answer</span>
+        <span className="flex flex-col items-center">
+          <span className="flex items-center gap-xxs">🌙 <span className="rounded-xs bg-emphasis-icon px-[3px] text-xs font-heavy text-on-emphasis-icon">Yes</span></span>
+          <span className="text-xs text-neutral-7">Night?</span>
+        </span>
         <span className="flex items-center gap-xs"><span className={`${TILE} h-7 w-7 font-data text-s`}>2</span>Animal 2</span>
-        <span className="rounded-xs bg-neutral-3 py-xxs text-center text-m font-heavy text-neutral-7">✗</span>
+        <span className="text-center text-m text-neutral-7">No</span>
       </span>
       <span>Can animal 2 be the one caught on camera?</span>
       <span className="flex gap-xs">
@@ -804,7 +799,7 @@ function CompareExample() {
         <span role="status" className={pick === 'no' ? 'text-neutral-10' : 'text-error'}>
           {pick === 'no'
             ? <><b>Right!</b> The camera saw a night animal, and animal 2 isn&apos;t one. Rule it out.</>
-            : <>Look again: in the 🌙 column the camera says <b>YES</b> and animal 2 says <b>NO</b>. They don&apos;t match, so it isn&apos;t the one.</>}
+            : <>Look again: in the 🌙 column the camera says <b>Yes</b> and animal 2 says <b>No</b>. They don&apos;t match, so it isn&apos;t the one.</>}
         </span>
       )}
     </span>
@@ -816,15 +811,15 @@ export function AnimalHowToPlay({ rules, autoRuleOut, inChapter, onClose }: { ru
   useEscapeKey(onClose);
   const presence = useOverlayPresence();
   const steps: ReactNode[] = [
-    <>Your trail camera caught one of the <b>{rules.suspects} animals</b> on the board. Which one? The top row of the grid, <b>On camera</b>, shows what the camera found out; the rows under it are the animals. Try it:<CompareExample /></>,
-    <>Swap gems to make a line of 3. Each picture gem fills its <b>question</b> in the On camera row. Fill it to get the camera&apos;s answer: <b>yes</b> or <b>no</b>.</>,
+    <>Your trail camera caught one of the <b>{rules.suspects} animals</b> on the board. Which one? Each column of the grid is a question. The <b>camera&apos;s answer</b> comes in at its top; the rows are the animals. Try it:<CompareExample /></>,
+    <>Swap gems to make a line of 3. Each picture gem fills the <b>ring</b> of its question. A full ring gives the camera&apos;s answer: <b>Yes</b> or <b>No</b>.</>,
     <>Match next to an animal on the board to see its own answer. {autoRuleOut
       ? <>If it doesn&apos;t match the camera&apos;s, it&apos;s not the one, and it&apos;s ruled out for you. Think one isn&apos;t it? <b>Drag its photo</b> right to rule it out yourself.</>
       : <>If it doesn&apos;t match the camera&apos;s, it&apos;s not the one: <b>drag its photo</b> in the grid to the right to rule it out.</>}</>,
   ];
   const tips: ReactNode[] = [
-    <>Each animal&apos;s own answers start hidden. <b>Scout</b> them: clear a gem next to an animal&apos;s card and its answer to that gem&apos;s question shows. Know it already? Tap a <b>?</b> to pencil your guess, then scout it to see if you called it.</>,
-    <>Hold a <b>?</b> to <b>highlight</b> it: that gem glows next to the animal&apos;s card on the board until you scout it. Hold a gem up top and every gem of it glows until its answer comes in. Hold an animal&apos;s picture to open its <b>field guide</b>, and pencil there as you read.</>,
+    <>Each animal&apos;s own answers start hidden, as <b>dots</b>. <b>Scout</b> them: clear a gem next to an animal&apos;s card and its answer to that gem&apos;s question shows. Know it already? Tap a dot to pencil your guess, then scout it to see if you called it.</>,
+    <>Hold a dot to <b>highlight</b> it: that gem glows next to the animal&apos;s card on the board until you scout it. Hold a gem up top and every gem of it glows until its answer comes in. Hold an animal&apos;s picture to open its <b>field guide</b>, and pencil there as you read.</>,
     <>After each move, <b>Auto rule-out</b> rules out every animal with a shown answer that doesn&apos;t match; turn it off in the menu to do it all yourself. Drag a ruled-out photo again to bring it back. A ruled-out animal <b>wanders</b> a step toward the edge after each move and leaves the board there (bring it back to stop it, unless Auto rule-out is on and it doesn&apos;t match). Clear a gem next to it to release it now: your own match leaves a <b>line gem</b> in its place. Release every look-alike: the last one is your find. <b>Rule out the one caught on camera and it escapes!</b></>,
     <>Sure already? Open its field guide and tap <b>It&apos;s this one!</b> You get one try a round, even when the moves run out: right is a find worth ★, wrong loses the round.{!inChapter && <> Once you&apos;ve ruled one out, a right name also scores your <b>pencil marks</b> on the other animals: each right one adds (harder kinds of questions more), each wrong one takes away, and calling more kinds, or naming it with more animals still in (the fewest you&apos;ve had in this round), multiplies it. A bonus of {PENCIL_POINTS.sharpAt} or more from {PENCIL_POINTS.sharpPencils} or more pencil marks, none wrong, earns a second ★ and a 🎯 <b>Sharp eye</b> badge on that animal&apos;s journal page.</>}</>,
     <>Glowing purple <b>witness gems</b> give a note about the camera&apos;s animal and how many of the {rules.suspects} share it.</>,

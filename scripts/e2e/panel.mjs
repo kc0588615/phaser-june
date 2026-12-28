@@ -1,6 +1,7 @@
 // The evidence table up close (plan 2026-12-27-cc-picture-grid): its sizes on every phone and window, a question filling
-// up to its answer, and the mystery's row rising when a round ends. The quick loop for the table; the game part plays
+// up to its answer, the answer cells in play and at the review, and the mystery's row rising when a round ends. The quick loop for the table; the game part plays
 // whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
+import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { CARD } from './chapterKeys.mjs';
 
@@ -32,8 +33,8 @@ const SWIPES = 3;
 /** The phones the screenshots are taken on. */
 const SHOT_SIZES = [[390, 844], [375, 667]];
 
-/** `watch(sessionId)` adds a tab to the run's console checks. */
-export async function checkPanel({ browser, base, seed, setUpPage, watch, check, report, screenshot }) {
+/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words. */
+export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, check, report, screenshot }) {
   const t0 = Date.now();
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   report.panel = { sizes: {} };
@@ -112,15 +113,20 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
     };
     const oneNotesButton = ({ notes }) => notes.count === 1 && notes.tag === 'BUTTON' && notes.inView && !notes.clipped && notes.size.every(side => Math.min(...side) >= 24);
 
-    /** What the player sees now, on both phones. */
+    /** What the player sees now, on both phones, in light (`name`) and dark (`name`-dark). */
     const shoot = async name => {
       for (const size of SHOT_SIZES) {
         await setSize(size);
         await new Promise(resolve => setTimeout(resolve, 500)); // the board draws itself again
-        await screenshot(`${name}-${size.join('x')}.png`, tab);
+        await inBothThemes(tab, theme => screenshot(`${name}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
       }
       await setSize(PHONES[0].size);
     };
+    /** axe on the page as it stands, in both themes. */
+    const checkAxe = label => inBothThemes(tab, async theme => {
+      const axe = await runAxe(tab, AXE_TAGS);
+      check(`panel: ${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
+    });
 
     const checkSizes = async () => {
       for (const want of PHONES) {
@@ -198,7 +204,6 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
       }
       const seen = await evaluate(() => window.__stopHeads());
       const { orders: after } = await evaluate(() => window.__cc.clue());
-      await shoot('31-table-mid');
       const last = seen.at(-1);
       const all = seen.flat();
       const size = after.length && 20;
@@ -216,6 +221,82 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
         const word = truth(order) ? 'Yes' : 'No';
         check(`panel: a full question the camera answers ${word} is stamped ${word}, and its name says so`, order.answer === word.toLowerCase() && head.stamp === word.toLowerCase() && head.word === word && head.name.includes(`The camera says ${word}`), JSON.stringify({ order: { have: order.have, answer: order.answer }, head }));
       }
+    };
+
+    /** Every answer cell as it stands: its words and names (`__cellWords`), its box and its ground. */
+    const cellsNow = () => evaluate(() => [...document.querySelectorAll('table tr[data-suspect] td[data-tag]')].map(td => {
+      const [style, button, dot, word] = [getComputedStyle(td), td.querySelector('button'), td.querySelector('[data-dot]'), td.querySelector('[data-word]')];
+      const box = el => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); };
+      return {
+        id: Number(td.closest('tr').dataset.suspect), tag: td.dataset.tag, hidden: td.hasAttribute('data-hidden'), ...window.__cellWords(td), text: td.textContent.trim(), name: button?.getAttribute('aria-label') ?? null,
+        dot: dot ? box(dot) : null, size: box(td), button: button ? box(button) : null, edges: [td, button].some(el => el && getComputedStyle(el).outlineStyle !== 'none') || style.boxShadow !== 'none',
+        ground: style.backgroundColor, ring: style.boxShadow, fits: !word || word.getBoundingClientRect().width <= td.getBoundingClientRect().width,
+      };
+    }));
+
+    /** The table mid-round, then at the review: two questions answered, one of them scouted on all five animals, one half scouted. */
+    const checkCells = async () => {
+      await deal();
+      const { orders, suspects, mysteryId } = await evaluate(() => window.__cc.clue());
+      const at = suspects.indexOf(mysteryId);
+      const yesOf = ({ id, tag }) => orders.find(order => order.tag === tag).row[suspects.indexOf(id)];
+      // Both answers of the camera's, and both kinds of animals' answers, so every look is on screen.
+      const answered = [true, false].map(yes => orders.find(order => order.row[at] === yes && order.row.some(other => other !== yes)));
+      check('panel: this deal has a question answered Yes and one answered No, each with an animal that differs', answered.every(Boolean), JSON.stringify(orders.map(order => [order.tag, order.row])));
+      const half = orders.find(order => !answered.includes(order));
+      const out = suspects.find((_, i) => answered[0].row[i] !== answered[0].row[at]);
+      await resumeWith(({ session: { round } }) => {
+        for (const order of round.orders) {
+          const i = answered.findIndex(({ tag }) => tag === order.tag);
+          if (i >= 0) Object.assign(order, { have: round.rules.orderSize, answer: order.row[at] ? 'yes' : 'no' });
+          if (i === 0) order.seen = order.seen.map(() => true);
+          if (i === 1 || order.tag === half.tag) order.seen = order.seen.map((_, n) => n % 2 === 0);
+        }
+        round.marked = [out];
+      });
+      await waitFor(() => document.querySelectorAll('[data-stamp]').length === 2, 'the two answers', 5000);
+      await new Promise(resolve => setTimeout(resolve, 1800)); // a landed column's flash
+      const cells = await cellsNow();
+      const [open, told] = [cells.filter(cell => cell.hidden), cells.filter(cell => !cell.hidden)];
+      check('panel: an unknown answer is a 6 px dot in a named button that fills its cell', open.length > 0 && open.every(cell => cell.dot?.join() === '6,6' && cell.button.join() === cell.size.join() && Math.min(...cell.size) >= 24 && /not scouted/.test(cell.name ?? '')), JSON.stringify(open));
+      check('panel: an unknown answer says neither yes nor no, in its words or its names', open.every(cell => !cell.tells), JSON.stringify(open.filter(cell => cell.tells)));
+      check('panel: a scouted answer is the word Yes or No, as in the records, and fits its cell', told.length >= 8 && told.every(cell => cell.text === (yesOf(cell) ? 'Yes' : 'No') && cell.word === cell.text && cell.fits), JSON.stringify(told));
+      check('panel: no cell has a box: no fill, no edge', cells.every(cell => cell.ground === 'rgba(0, 0, 0, 0)' && !cell.edges), JSON.stringify(cells.filter(cell => cell.ground !== 'rgba(0, 0, 0, 0)' || cell.edges)));
+      const ink = await evaluate(() => Object.fromEntries([...document.querySelectorAll('table tr[data-suspect]')].map(row => [row.dataset.suspect, [...new Set([...row.querySelectorAll('[data-name], [data-word]')].map(el => getComputedStyle(el).color))]])));
+      check('panel: a ruled-out animal\'s name and words are all one grey, and only its', ink[out].length === 1 && ink[mysteryId].length > 1, JSON.stringify(ink));
+      // The player's own guess, by tapping a dot: yes?, no?, the dot again.
+      const { id, tag } = open.find(cell => cell.id !== out);
+      const guesses = [];
+      for (let i = 0; i < 3; i++) {
+        await evaluate((id, tag) => document.querySelector(`tr[data-suspect="${id}"] td[data-tag="${tag}"] button`).click(), id, tag);
+        await new Promise(resolve => setTimeout(resolve, 150));
+        const cell = (await cellsNow()).find(other => other.id === id && other.tag === tag);
+        guesses.push({ text: cell.text, dot: Boolean(cell.dot), tells: cell.tells, named: /your guess (yes|no)/.exec(cell.name)?.[1] ?? null });
+        if (i === 0) await shoot('31-table-mid');
+      }
+      check('panel: tapping a dot pencils "yes?", then "no?", then the dot is back, and the name says the guess', JSON.stringify(guesses) === JSON.stringify([['yes?', false, 'yes'], ['no?', false, 'no'], ['', true, null]].map(([text, dot, named]) => ({ text, dot, tells: false, named }))), JSON.stringify(guesses));
+      await checkAxe('the table mid-round');
+
+      await evaluate(id => window.__nameIt(id), mysteryId);
+      await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+      await new Promise(resolve => setTimeout(resolve, 1800)); // the row's flash, the photo
+      const review = await cellsNow();
+      const isAnswered = cell => answered.some(order => order.tag === cell.tag);
+      const same = cell => yesOf(cell) === orders.find(order => order.tag === cell.tag).row[at];
+      const kinds = { same: review.filter(cell => isAnswered(cell) && same(cell)), other: review.filter(cell => isAnswered(cell) && !same(cell)), never: review.filter(cell => !isAnswered(cell)) };
+      const error = await evaluate(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--error)'; const color = getComputedStyle(probe).color; probe.remove(); return color; });
+      const ringed = cell => cell.ring.includes(error) && /0px 0px 0px 2px inset/.test(cell.ring);
+      const grounds = kind => [...new Set(kinds[kind].map(cell => cell.ground))];
+      report.panel.review = { same: kinds.same.length, other: kinds.other.length, never: kinds.never.length, grounds: Object.fromEntries(Object.keys(kinds).map(kind => [kind, grounds(kind)])) };
+      check('panel: at the review every cell says Yes or No, as in the records', review.length === 20 && review.every(cell => !cell.hidden && cell.text === (yesOf(cell) ? 'Yes' : 'No')), JSON.stringify(review.map(cell => [cell.id, cell.tag, cell.text])));
+      check('panel: at the review an answer unlike the camera\'s stands on a ground of its own with a 2 px red ring, and no other has that ring', kinds.other.length >= 2 && kinds.other.every(ringed) && ![...kinds.same, ...kinds.never].some(ringed)
+        && grounds('other').length === 1 && grounds('same').length === 1 && grounds('other')[0] !== grounds('same')[0], JSON.stringify(kinds));
+      check('panel: at the review a question never answered has plain cells and a dash at its top', kinds.never.length === 10 && grounds('never').join() === 'rgba(0, 0, 0, 0)' && kinds.never.every(cell => !cell.edges)
+        && (await evaluate(() => [...document.querySelectorAll('table thead [data-stamp="none"]')].map(stamp => stamp.closest('th').dataset.tag))).join() === orders.filter(order => !answered.includes(order)).map(order => order.tag).join(), JSON.stringify(kinds.never));
+      const key = await evaluate(card => document.querySelector(`${card} [aria-labelledby="end-key"]`)?.innerText ?? null, CARD);
+      check('panel: the round-end key explains the red ring and speaks of no stripes', /red ring/i.test(key ?? '') && !/stripe/i.test(key), key);
+      await checkAxe('the table at the review');
+      await shoot('31-table-end');
     };
 
     /** An animal ruled out just after the move, while its gems still fly to the heads: the row waits for them. */
@@ -297,7 +378,6 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
       await evaluate(id => window.__nameIt(id), suspects.find(id => id !== mysteryId));
       await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
       const { frames, ...end } = await evaluate(() => new Promise(resolve => setTimeout(() => resolve(window.__stopRise()), 300)));
-      if (!still) await shoot('31-table-end');
       const rising = frames.filter(frame => frame.raised);
       const others = rows => rows.filter(id => id !== mysteryId).join();
       const landed = frames.find(frame => frame.match);
@@ -314,8 +394,12 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, check,
       check(`panel: ${label}: at the round-end card the notes button is still there, disabled, and questions never answered say so with a dash`, end.notes.count === 1 && end.notes.disabled && end.stamps.length === 4 && end.stamps.every(stamp => stamp === 'none'), brief);
     };
 
+    const lines = { ...hints.HINT_TEXT, STAYS_OUT: hints.STAYS_OUT };
+    const long = Object.entries(lines).filter(([, text]) => text.length > hints.HINT_MAX);
+    check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     await deal();
     await checkSizes();
+    await checkCells();
     await checkFilling();
     await checkWaiting();
     await checkRise(false);

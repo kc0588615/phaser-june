@@ -119,7 +119,7 @@
    WCAG 2.2 AA (owner 2026-11-01): text tokens reach 4.5:1 on neutral-1 to -3 and edges 3:1, both modes (checked by
    scripts/check-theme.mjs). Local changes from the cc snapshot, kept over a reinstalled one: light color-1
    #00906c -> #00785a, neutral-7 #837e72 -> #6b665b, error #fc032d -> #d1002a, the small text steps' letter spacing
-   -0.04em -> -0.01em, and the new control-edge (edges that must show: dashed cells, the question rings, empty hearts).
+   -0.04em -> -0.01em, and the new control-edge (edges that must show: the table's dots, the question rings, empty hearts).
    neutral-6 stays below 4.5:1 in light: disabled states only (WCAG exempts them), never text that must be read.
    color-1-transparent is 10% here (cc default 20%): neutral-7, color-1 and control-edge on a selected fill still pass. */
 :root {
@@ -248,7 +248,7 @@
 /* Dark neutrals: a local change from the cc snapshot (gui/themes/cc.md, neutralTone "warm"). Each step keeps
    cc's lightness (so contrast is unchanged) with a cool green-teal hue (OKLCH h 180) between the board's navy
    and color-1, so the panels and the game board read as one surface instead of brown over navy.
-   WCAG 2.2 AA (2026-11-01): neutral-6 #768884 -> #8a9b97 (a "?" reads on neutral-2), a lighter color-1 #1fb38a
+   WCAG 2.2 AA (2026-11-01): neutral-6 #768884 -> #8a9b97 (reads on neutral-2), a lighter color-1 #1fb38a
    and error #ff565b (text on the raised neutral-2/-3 panels; dark labels on them pass too), control-edge. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 :root[data-theme="dark"] {
@@ -491,13 +491,19 @@ body {
    clips names and squeezes the board. */
 .ev-grid { --letter-spacing-xxs: -0.04em; --letter-spacing-xs: -0.04em; --letter-spacing-s: -0.04em; --letter-spacing-m: -0.04em; }
 .ev-lit { animation: ev-lit 1.6s ease-out; }
+/* Its cells have no boxes: a thin line over each row, in the 2px between them, is all that splits them. Each cell draws
+   its part, and the gap to its left (a pseudo-element on the row itself becomes a cell of its own). */
+.ev-grid tbody :is(th, td) { position: relative; }
+.ev-grid tbody :is(th, td)::before { content: ""; position: absolute; inset: -1.5px 0 auto -3px; height: 1px; background: var(--neutral-4); }
+.ev-grid tbody th::before { left: 0; }
 /* Round end: two-tone cells, a light square with darker text of the same hue (dark mode: a dim square, lighter text).
-   Green = same as the camera's animal / YES, red = not / NO; a suspect's red cell is also striped (not color alone).
-   The fills alone sit near 1.3:1 on the page, so answered cells get a control-edge (3:1+); text stays >= 5:1 both modes. */
-.ev-match, .ev-clash { box-shadow: inset 0 0 0 1px var(--control-edge); }
+   Green = the camera's answer, red = the other one. Each cell keeps its word, which against the camera's at the top says
+   the same without color, and a red one has a ring. The fills alone sit near 1.3:1 on the page, so both get an edge
+   (3:1+); text stays >= 5:1 both modes. */
+.ev-match { box-shadow: inset 0 0 0 1px var(--control-edge); }
+.ev-clash { box-shadow: inset 0 0 0 2px var(--error); }
 .ev-match { background-color: color-mix(in oklab, var(--color-1) 26%, var(--neutral-1)); color: color-mix(in oklab, var(--color-1) 75%, var(--neutral-10)); }
 .ev-clash { background-color: color-mix(in oklab, var(--error) 18%, var(--neutral-1)); color: color-mix(in oklab, var(--error) 75%, var(--neutral-10)); }
-.ev-stripes { background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--error) 5px 7px); }
 /* On desktop, the newest witness note pulses once when the notes button is tapped. */
 @keyframes ev-pulse {
   30% { box-shadow: 0 0 0 4px rgb(178 125 255 / 55%); } /* --color-notes; @theme inline leaves no runtime var */
@@ -609,7 +615,7 @@ body {
   background: #f6f1e4; box-shadow: 1px 2px 2px rgb(0 0 0 / 35%);
   font-family: "Patrick Hand", "Comic Sans MS", cursive; font-size: max(23cqw, 10px); line-height: 1; color: #1b2a2f;
 }
-/* A pencilled yes/no in the field guide: the cards' handwriting. */
+/* A pencilled yes/no, in the table and the field guide: the cards' handwriting. */
 .pencil-mark { font-family: "Patrick Hand", "Comic Sans MS", cursive; }
 .animal-card-pin {
   position: absolute; left: 50%; top: -6%; width: 20%; aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
@@ -617,22 +623,6 @@ body {
 }
 .animal-card-x { position: absolute; inset: 4%; width: 92%; height: 92%; pointer-events: none; }
 .animal-card-x path { fill: none; stroke: #e0262b; stroke-width: 9; stroke-linecap: round; }
-/* The mystery's card while playing: a camera-trap frame, corner marks and a red recording dot, no photo. */
-.trap-card {
-  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 3px;
-  background: #10181c; color: #8fb3a8; font-weight: 800; box-shadow: 1px 2px 3px rgb(0 0 0 / 45%);
-}
-.trap-card::before {
-  content: ""; position: absolute; inset: 12%;
-  background:
-    linear-gradient(currentColor, currentColor) top left / 30% 2px, linear-gradient(currentColor, currentColor) top left / 2px 30%,
-    linear-gradient(currentColor, currentColor) top right / 30% 2px, linear-gradient(currentColor, currentColor) top right / 2px 30%,
-    linear-gradient(currentColor, currentColor) bottom left / 30% 2px, linear-gradient(currentColor, currentColor) bottom left / 2px 30%,
-    linear-gradient(currentColor, currentColor) bottom right / 30% 2px, linear-gradient(currentColor, currentColor) bottom right / 2px 30%;
-  background-repeat: no-repeat;
-}
-.trap-card::after { content: ""; position: absolute; top: 14%; right: 16%; width: 12%; aspect-ratio: 1; border-radius: 50%; background: #e0262b; }
-
 /* The status line fades in each message it turns to. */
 @keyframes ev-fade {
   from { opacity: 0; transform: translateY(4px); }

@@ -3,19 +3,19 @@
 // a row per suspect with that animal's own answers and its number, the same
 // number its board card wears (plan 046: the same pinned card, AnimalCard). During play the rows re-order themselves, likeliest
 // first (suspectOrder, from what's showing only; useRowOrder, once a move settles and never under a finger): no cell points at a
-// contradiction, but its row sinks. The number stays the animal's wherever its row goes. Plan 045: a suspect's answer stays "?"
+// contradiction, but its row sinks. The number stays the animal's wherever its row goes. Plan 045: a suspect's answer stays a dot
 // until scouted (a move's clear of that clue's color next to its tile); tap a hidden
 // cell to pencil your own guess (yes, no, blank). Once scouted, a right guess's cell sparkles
 // for a moment and a wrong one shows the guess crossed out (the answer is showing by then, so
 // this concludes nothing). An
 // animal's name: tap to pick it (its tile pulses), hold for its field guide, drag its
 // photo right across the name to rule it out (again to undo). `review` (the round-end card) shows
-// every answer, outlines the mystery's own row; from its rise on, cells drop their ✓/✗: green where an animal's
-// answer matches the mystery's, red where not.
+// every answer, outlines the mystery's own row; from its rise on, an answered question's cells
+// say Yes or No on green (the camera's answer) or on red with a ring (the other one).
 // Hold a hidden answer cell (or press H on it) to highlight it (purple, "this one matters"): its gems next to that animal's
 // card glow on the board until it's scouted. Hold a question's gem up top (or press H): all its gems glow until the answer lands. A ruled-out animal's
 // cells take no pencil or highlight. Like pencil, the player's own mark: the rules never read it (liveHighlights).
-// Players see the mystery as "the one on camera"; a ruled-out animal's row dims (the player's own mark), and the caption
+// Players see the mystery as "the one on camera"; a ruled-out animal's row goes grey (the player's own mark), its words still 4.5:1, and the caption
 // counts them for screen readers. `landOn` (the round is over): the mystery's row rises to the top and is outlined, then
 // `onLanded`. `review` keeps it so. The other rows keep the order the round ended on (`endedOrder`: a reload's copy).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -183,8 +183,8 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   // The animal the camera caught, from the start of its rise; `matched` once its row is up.
   const raised = review ? round.mysteryId : standing ? landOn : null;
   const matched = review || risen ? raised : null;
-  // From the rise on: no ✓/✗ marks. An answered column's cells go green (same as the camera's animal) or red
-  // (striped, so it isn't color alone); unanswered columns stay grey.
+  // From the rise on: an answered column's words stand on green (the camera's answer) or on ringed red (the other one);
+  // the word against the head's stamp says it without color. An unanswered column's stay plain.
   const done = raised !== null;
   const truth = (order: AnimalRound['orders'][number]) => order.row[round.suspects.indexOf(round.mysteryId)];
   useEffect(() => {
@@ -220,6 +220,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
           const rising = raised === id && !match;
           const released = round.released.includes(id) && !review && raised !== id; // the mystery's row stays readable
           const marked = round.marked.includes(id) && !released && !match;
+          const dim = (released || marked) && !review && raised !== id;
           const picked = selected === id;
           const canSlide = Boolean(onMark) && !released;
           const out = round.marked.includes(id); // ruled out (or released): its cells take no pencil or highlight
@@ -238,7 +239,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
               data-match={match || undefined}
               onClick={onSelect ? () => pick(id) : undefined}
               // The rising row passes over the others: it draws on top, on a ground of its own.
-              className={`${rising ? 'relative z-30 [&>*]:bg-neutral-1' : ''} ${released ? 'opacity-30' : marked && !review && raised !== id ? '[&>td]:opacity-50 [&_[data-name]]:text-neutral-7' : ''} ${onSelect ? 'cursor-pointer' : ''}`}
+              className={`${rising ? 'relative z-30 [&>*]:bg-neutral-1' : ''} ${dim ? '[&_[data-dot]]:opacity-50 [&_[data-name]]:text-neutral-7' : ''} ${released ? '[&_[data-handle]]:opacity-30' : ''} ${onSelect ? 'cursor-pointer' : ''}`}
             >
               <th scope="row" className={`relative h-(--ev-row) rounded-xs p-0 text-left font-regular ${match ? 'ev-lit bg-color-3-transparent outline outline-2 outline-color-3' : picked ? 'bg-color-1-transparent outline outline-2 outline-color-1' : ''}`}>
                 {dx > 0 && (
@@ -283,7 +284,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                   const guess = pencil[`${id}:${order.tag}`];
                   const starred = highlighted.has(`${id}:${order.tag}`);
                   return (
-                    <td key={order.tag} data-tag={order.tag} data-hidden="" data-pencil={guess ?? ''} data-highlight={starred || undefined} {...(out ? {} : holdCell(id, order.tag))} className={`h-(--ev-row) select-none rounded-xs p-0 text-center [-webkit-touch-callout:none] ${starred ? 'ev-highlight' : picked ? 'bg-color-1-transparent' : 'bg-neutral-2'}`}>
+                    <td key={order.tag} data-tag={order.tag} data-hidden="" data-pencil={guess ?? ''} data-highlight={starred || undefined} {...(out ? {} : holdCell(id, order.tag))} className={`h-(--ev-row) select-none rounded-xs p-0 text-center [-webkit-touch-callout:none] ${starred ? 'ev-highlight' : picked ? 'bg-color-1-transparent' : ''}`}>
                       <button
                         type="button"
                         disabled={!onPencil || out}
@@ -295,9 +296,10 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                           }
                         }}
                         aria-label={`${name}, ${order.short.replace(/\?$/, '')}: not scouted${guess ? `, your guess ${guess}` : ''}${starred ? ', highlighted' : ''}${out ? '' : '. Tap to pencil a guess. Hold, or press H, to highlight.'}`}
-                        className={`h-full w-full rounded-xs outline-dashed outline-1 -outline-offset-2 outline-control-edge ${starred ? '' : 'enabled:active:bg-neutral-3'} ${guess ? 'text-m font-regular text-neutral-7' : 'font-data text-s text-neutral-7'}`}
+                        className={`grid h-full w-full place-items-center rounded-xs ${starred ? '' : 'enabled:hover:bg-neutral-3 enabled:active:bg-neutral-3'}`}
                       >
-                        <span aria-hidden="true">{guess === 'yes' ? '✓' : guess === 'no' ? '✗' : '?'}</span>
+                        {guess ? <span aria-hidden="true" className="pencil-mark text-m text-neutral-7">{guess}?</span>
+                          : <span aria-hidden="true" data-dot="" className={`block h-1.5 w-1.5 rounded-full ${starred ? 'bg-(--notes-edge)' : 'bg-control-edge'}`} />}
                       </button>
                     </td>
                   );
@@ -308,14 +310,16 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                 const fresh = !done && reveal.has(`${id}:${order.tag}`);
                 const miss = review && order.answer !== null && yes !== (order.answer === 'yes');
                 const lit = !done && answered[j];
-                const fill = done ? (!answered[j] ? 'bg-neutral-3' : yes === truth(order) ? 'ev-match' : 'ev-clash ev-stripes') : picked ? 'bg-color-1-transparent' : 'bg-neutral-3';
+                const judged = done && answered[j];
+                const fill = judged ? (yes === truth(order) ? 'ev-match' : 'ev-clash') : picked && !done ? 'bg-color-1-transparent' : '';
+                const ink = judged ? 'font-heavy' : yes && !done && !dim ? 'font-heavy text-color-1' : 'text-neutral-7';
                 return (
                   // Keyed by the answer showing, so the cell remounts and lights up once when it lands.
-                  <td key={`${order.tag}:${lit}:seen`} data-tag={order.tag} data-yes={yes} data-miss={miss || undefined} data-guess={guess ? (called ? 'right' : 'wrong') : undefined} className={`relative h-(--ev-row) rounded-xs p-0 text-center text-m font-heavy ${fill} ${lit ? 'ev-lit' : ''}`}>
+                  <td key={`${order.tag}:${lit}:seen`} data-tag={order.tag} data-yes={yes} data-miss={miss || undefined} data-guess={guess ? (called ? 'right' : 'wrong') : undefined} className={`relative h-(--ev-row) rounded-xs p-0 text-center text-m ${fill} ${lit ? 'ev-lit' : ''}`}>
                     {called && fresh && <span aria-hidden="true" className="ev-sparkle" />}
-                    {!done && <motion.span aria-hidden="true" className={`relative inline-block ${yes ? 'text-color-1' : 'text-neutral-7'} ${fresh ? 'ev-flash' : ''}`} style={fresh ? flashStyle([order.gem]) : undefined} initial={review ? false : { scale: 1.6 }} animate={{ scale: 1 }} transition={LARGE}>{yes ? '✓' : '✗'}</motion.span>}
-                    <span className="sr-only">{yes ? 'yes' : 'no'}{guess && (called ? ', you called it' : `, you guessed ${guess}`)}</span>
-                    {guess && !called && fresh && <span aria-hidden="true" className="ev-missed is-fresh absolute right-xxs top-px">{guess === 'yes' ? '✓' : '✗'}</span>}
+                    <motion.span data-word="" className={`relative inline-block ${ink} ${fresh ? 'ev-flash' : ''}`} style={fresh ? flashStyle([order.gem]) : undefined} initial={done ? false : { scale: 1.6 }} animate={{ scale: 1 }} transition={LARGE}>{yes ? 'Yes' : 'No'}</motion.span>
+                    {guess && <span className="sr-only">{called ? ', you called it' : `, you guessed ${guess}`}</span>}
+                    {guess && !called && fresh && <span aria-hidden="true" className="ev-missed is-fresh absolute right-xxs top-px">{guess}</span>}
                   </td>
                 );
               })}

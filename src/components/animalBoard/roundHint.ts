@@ -5,14 +5,18 @@ import type { SavedBoard } from './savedGame';
 
 export type HintStage = 'match' | 'scout' | 'compare';
 
+/** The most a line here may hold: two lines of the status line, or of the turtle chapter's panel. */
+export const HINT_MAX = 70;
 /** The one source for the teaching words (the ticker and its live region). */
 export const HINT_TEXT = {
-  match: '📷 Which animal did the camera see? Match gems to fill the On camera row.',
-  scout: "🔍 Now match that question's gems next to an animal's photo to see its answer.",
-  compareOff: '👀 Compare each column with On camera. No match? Drag its photo right to rule it out.',
-  compareOn: "👀 Compare each column with On camera. Animals that don't match are ruled out for you.",
-  witness: "See the glowing purple gem? Match next to it for a note about the camera's animal.",
+  match: '📷 Which animal did the camera see? Match gems to fill a question.',
+  scout: "🔍 Match those gems next to an animal's photo to see its own answer.",
+  compareOff: '👀 Not the answer at the top? Drag its photo right to rule it out.',
+  compareOn: '👀 Animals without the answer at the top are ruled out for you.',
+  witness: "Glowing purple gem? Match beside it for a note on the camera's animal.",
 } as const;
+/** Why an animal the player brings back stays out. */
+export const STAYS_OUT = "Its answer doesn't match the camera's: Auto rule-out keeps it out.";
 
 /**
  * The round's teaching stage: `compare` once an answered question has some animal's answer showing, else `scout`
