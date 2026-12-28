@@ -927,6 +927,14 @@ Reviewed `agent/cc-picture-grid` at `9e7fe5f8` against local `origin/main` at `e
 
 ## Release
 
+- 2026-12-28 05:03 UTC. PR #116 merged as `ae66e666`. `main` had not moved since the final Verification, so that one stands. CI: `check` and `e2e` both passed.
+- `deploy critter-connect`: exit 0, no `BAD`. Last line: `deploy critter-connect: live at https://critterconnect.org`.
+- Smoke: `version.txt` is `ae66e666`; the four game pages and the website answer 200; `check-live-board.mjs` OK; `live-check.mjs` 14 of 14 OK. Both live screenshots looked at: `$S/shots/live-{chapter,continent}-play-critterconnect-org.png`.
+- Logs: `/srv/critter-ai/agent-state/missions/cc-picture-grid/release-deploy.log` and `release-smoke.log`.
+- Handoff item H52 asks the owner to judge it on the phone.
+
+Result: done
+
 ## Decisions
 
 - **S1, the two world files stay as they are.** The live database draws `world-land.svg` and `world-land.geojson` slightly differently: 4 of the geojson's 5435 points are gone and none is new. Their queries are unchanged, so it is the server (GEOS), not our code. Not committed.
@@ -990,10 +998,11 @@ Reviewed `agent/cc-picture-grid` at `9e7fe5f8` against local `origin/main` at `e
 - 2026-12-28 03:23 UTC: S11, a landing shows only what has landed. In `useShownOrders.ts` each gem in the air carries its question's count with its own clear in it, set in the commit that counts that clear; the catch-up after a move shows the count as the board settled (see Decisions). New check in `panel`, six results: the same color clears twice within a flight, in a cascade and in a next move made at once, judged by the rules' count after each clear and the gems in the air. Seen to fail on the old code in both cases: "no" was stamped with a gem still flying (`$S/s11-red.log`). `plannedBoard.mjs` can now lay out a cascade (`again`). Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 220/220 (274 s, `$S/step-e2e/`). Not `game`: it runs in the final Verification.
 - 2026-12-28 03:37 UTC: S12, no old gem count on the status line. In `AnimalGame.tsx` a tapped question's line holds only while its shown count stands, in the same commit as the ring, so neither the line nor a live region has the old count once gems land. New check in `panel`, six results, on a continent's and a chapter's board: a move that brings the question nothing leaves the line, one that brings it gems takes it away. Seen to fail on the old code on both boards: the ring at 9, the line and the live region at 6 (`$S/s12-red.log`). One gap in an older check closed (see Decisions). Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 226/226 (288 s, `$S/step-e2e/`). Not `game`: it runs in the final Verification, which is next.
 - 2026-12-28 04:40 UTC: Final Verification. Typecheck 0, lint 0, unit tests 324/324. E2E, all four parts, seed 7: 2772/2774, nothing not reached; `chapter` and `panel` had no failure. The two failures were gaps in the checks (see Decisions), fixed in `scripts/e2e.mjs` and `scripts/e2e/requests.mjs`; `game` and `requests` whole again: 1644/1644, no console error. (K): the 14 kinds S3 names, each with its successor there. Production build 0, `live-check.mjs` 14 OK; website 444/444. The 16 screenshots and the 4 dark ones looked at. Next: the release.
+- 2026-12-28 05:05 UTC: Release. PR #116 merged (`ae66e666`) after CI's `check` and `e2e` passed, deployed, and the live smoke passed in full (see Release). Handoff item H52 added.
 
 ## Summary
 
-**The table is quiet on every board, and the turtle chapter has a picture panel above it.** Not live yet: the release is the next unit.
+**The table is quiet on every board, and the turtle chapter has a picture panel above it.** Live since 2026-12-28 05:03 UTC (PR #116, `ae66e666`); all live checks passed.
 
 **What changed for the player**
 
