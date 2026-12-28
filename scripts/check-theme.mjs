@@ -8,8 +8,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOTS = ['src/components', 'src/pages', 'src/site'];
-// Map paint (MapLibre/SVG range map) takes literal colours.
-const HEX_ALLOWED = new Set(['src/components/globe/Globe.tsx', 'src/components/clueGame/RangeMap.tsx']);
+// Map paint (MapLibre/SVG range map) and the clue drawings take literal colours. The last two hold SVG only: keep words and buttons out.
+const HEX_ALLOWED = new Set([
+  'src/components/globe/Globe.tsx', 'src/components/clueGame/RangeMap.tsx',
+  'src/components/animalBoard/CluePicture.tsx', 'src/components/animalBoard/RegionMap.tsx',
+]);
 
 const COLOR_UTIL = '(?:bg|text|border|ring|outline|fill|stroke|from|via|to|decoration|divide|placeholder|caret|accent|shadow)';
 const RULES = [
@@ -65,7 +68,7 @@ const PAIRS = [
   ['option-badge-foreground', ['option-badge-background'], 4.5],
   ['navigation-active-foreground', ['navigation-active-background'], 4.5],
   ['emphasis-icon-foreground', ['emphasis-icon-background'], 4.5],
-  ['control-edge', SURFACES, 3], // edges that must show (dashed cells, the Camera cell, empty hearts)
+  ['control-edge', SURFACES, 3], // edges that must show (the table's dots, the question rings, empty hearts)
   ['cte-focus', SURFACES, 3], // the focus ring
   // A selected fill (picked row, the field guide's yes): its text, green answer and dashed edge.
   ...[['neutral-7', 4.5], ['color-1', 4.5], ['control-edge', 3]].map(([fg, min]) => [fg, ['color-1-transparent over neutral-1'], min]),

@@ -89,7 +89,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
   const cases = [];
   report.requests = { cases };
   let stub = null;
-  /** By session, a tab's and its workers' alike: `ours`, what it asked our server (or any host but Wikimedia), by request id, `pending`, the ids of all requests on their way, and `stub`, its part of the stub. */
+  /** By session, a tab's and its workers' alike: `ours`, what it asked our server (or any host but Wikimedia), by request id, `pending`, the ids of all requests on their way, each with the page load it belongs to, and `stub`, its part of the stub. */
   const asked = new Map();
   browser.on(({ sessionId, method, params }) => {
     const tab = asked.get(sessionId);
@@ -98,7 +98,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       const { url, method: verb, postData } = params.request;
       const { protocol, hostname } = new URL(url);
       if (!protocol.startsWith('http') || HOT_RELOAD.test(url)) return;
-      tab.pending.add(params.requestId);
+      tab.pending.set(params.requestId, params.loaderId);
       if (!hostname.endsWith('.wikimedia.org')) tab.ours.push({ id: params.requestId, line: [verb, url.replace(base, ''), postData].filter(Boolean).join(' ') });
     } else if (method === 'Network.requestServedFromCache') {
       // Never sent. Chrome reports every font of a stylesheet it still has in memory, also ones the page doesn't draw.
@@ -106,6 +106,9 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       if (at >= 0) tab.ours.splice(at, 1);
     } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
       tab.pending.delete(params.requestId);
+    } else if (method === 'Page.frameNavigated' && !params.frame.parentId) {
+      // The page before is gone. What it still asked for while it went is never told to end.
+      for (const [id, loaderId] of tab.pending) if (loaderId !== params.frame.loaderId) tab.pending.delete(id);
     } else if (method === 'Fetch.requestPaused') {
       // Fails only when the tab has closed meanwhile.
       browser.send('Fetch.continueRequest', { requestId: params.requestId, url: tab.stub.addressFor(params.request.url) }, sessionId).catch(() => {});
@@ -139,7 +142,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       try {
         const tab = await openPage(browser, browserContextId);
         const { page, evaluate, waitFor, sessionId } = tab;
-        const ours = [], pending = new Set(), mine = stub.forTab(failing);
+        const ours = [], pending = new Map(), mine = stub.forTab(failing);
         asked.set(sessionId, { ours, pending, stub: mine });
         watch(sessionId);
         await setUpPage(page);
@@ -195,6 +198,12 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       await waitFor(() => Boolean(window.__globe?.isStyleLoaded()) && document.querySelectorAll('ul button').length > 0, 'the globe', 60_000);
       await settled('the globe loaded');
       await evaluate(name => [...document.querySelectorAll('ul button')].find(button => button.querySelector('span')?.textContent === name).click(), place.name);
+      // The card's name has a font of its own, asked for when it is first drawn. On a busy machine that can be long after the
+      // card is in the page, and `settled` would be over before it.
+      await waitFor(name => {
+        const title = [...document.querySelectorAll('h2')].find(heading => heading.textContent === name);
+        return Boolean(title) && document.fonts.check(getComputedStyle(title).font, name);
+      }, 'the continent\'s card in its own font', 60_000, place.name);
       await settled('a continent was picked');
 
       await go(`/explore/?place=${encodeURIComponent(place.key)}&seed=${seed}`);

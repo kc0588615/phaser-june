@@ -4,11 +4,25 @@ import { createRequire } from 'node:module';
 
 const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
-/** Runs axe's rules for `tags` on the tab's page as it stands: how many passed, and the violations. The dev server's own badge isn't the page. */
-export async function runAxe(tab, tags) {
+/** WCAG 2.2 AA. */
+export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/** Runs `run(theme)` in light and in dark, each once its colors have settled. */
+export async function inBothThemes({ evaluate }, run) {
+  for (const theme of ['light', 'dark']) {
+    await evaluate(async theme => {
+      document.documentElement.dataset.theme = theme;
+      await Promise.allSettled(document.getAnimations().filter(motion => motion instanceof CSSTransition).map(motion => motion.finished));
+    }, theme);
+    await run(theme);
+  }
+}
+
+/** Runs axe's rules for `tags` on the tab's page as it stands, or on `only` a part of it: how many passed, and the violations. The dev server's own badge isn't the page. */
+export async function runAxe(tab, tags, only = 'html') {
   await tab.page('Runtime.evaluate', { expression: AXE_SOURCE });
-  return tab.evaluate(async tags => {
-    const result = await window.axe.run({ exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } });
+  return tab.evaluate(async (tags, only) => {
+    const result = await window.axe.run({ include: [only], exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } });
     return { passes: result.passes.length, violations: result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(node => node.target.join(' ')) })) };
-  }, tags);
+  }, tags, only);
 }

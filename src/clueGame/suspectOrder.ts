@@ -1,5 +1,5 @@
 // The order the evidence grid draws its suspect rows in. Pure, and it reads only what the player can already see: an
-// answer counts once it shows in the Camera row (`answered`, which trails the rules while gems fly) and a suspect's cell
+// answer counts once it shows at the top of its column (`answered`, which trails the rules while gems fly) and a suspect's cell
 // once it's scouted (`seen`). Hidden cells and pencil guesses never count, so the order gives nothing away.
 import type { AnimalRound } from './animalBoard';
 

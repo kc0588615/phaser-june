@@ -19,7 +19,7 @@ One mystery animal to find, from the first move until it is found, escapes, or t
 _Avoid_: level, case, puzzle
 
 **Mystery animal**:
-The animal the round secretly picked from the suspects; the player must find it. Players see it as "the one caught on camera" (the grid's "On camera" row), never as a sixth animal: playtesters read "Mystery" as one.
+The animal the round secretly picked from the suspects; the player must find it. Players see it as "the one caught on camera" (its answers stand at the top of the grid's columns), never as a sixth animal: playtesters read "Mystery" as one.
 _Avoid_: answer, target
 
 **Suspect**:
@@ -129,7 +129,7 @@ The small icon and word for one of the five question categories (an eye for Body
 _Avoid_: category icon, badge
 
 **Scout**:
-Showing a suspect's own answer to a question by clearing that question's clue gem next to its tile. Until scouted, a suspect's answers are hidden ("?"). A line or blast gem whose clear reaches the tile also scouts its own color there (rules 047-1).
+Showing a suspect's own answer to a question by clearing that question's clue gem next to its tile. Until scouted, a suspect's answers are hidden (a small dot). A line or blast gem whose clear reaches the tile also scouts its own color there (rules 047-1).
 _Avoid_: reveal, inspect
 
 **Pencil mark**:

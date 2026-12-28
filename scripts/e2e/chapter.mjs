@@ -4,7 +4,7 @@
 // the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, what both pages say
 // when the chapter can't open, old links and what older code or a broken write left behind, and the times. The words are read from the chapter's copy file by id, so new words break nothing. Each part
 // has a browser context of its own.
-import { runAxe } from '../axe.mjs';
+import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 import { reviewRecords } from './chapterRecords.mjs';
@@ -14,7 +14,6 @@ const POOL_PATH = '/api/clue-game/pool/';
 /** What only a trail has. "Trail camera" is the game's story, and an animal's field notes may speak of scent trails. */
 const TRAIL_WORDS = /\b(hearts?|trails?|scores?|points?|streaks?)\b/i;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const MIN_TARGET_PX = 44;
 /** A clue grid's open column. */
 const SHEET = '[role="dialog"]:has([data-clue-sheet])';
@@ -253,16 +252,6 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   const setSize = async ({ page, waitFor }, width, height) => {
     await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
     await waitFor(width => innerWidth === width, `a screen ${width} px wide`, 5000, width);
-  };
-  /** Runs `run(theme)` in light and in dark, each once its colors have settled. */
-  const inBothThemes = async ({ evaluate }, run) => {
-    for (const theme of ['light', 'dark']) {
-      await evaluate(async theme => {
-        document.documentElement.dataset.theme = theme;
-        await Promise.allSettled(document.getAnimations().filter(motion => motion instanceof CSSTransition).map(motion => motion.finished));
-      }, theme);
-      await run(theme);
-    }
   };
   /** What reaches past the side, what a finger could miss, and how far the page could scroll behind its own scroller; an open column's sheet, which stands outside <main>, too. Links inside a credit or a citation are part of its text. */
   const misfits = ({ evaluate }) => evaluate((min, sheet) => {
