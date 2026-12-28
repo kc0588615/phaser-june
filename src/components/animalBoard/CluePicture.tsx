@@ -116,6 +116,9 @@ const GROUND_LINES: Record<Ground, { fill: string; line: string; d: (k: number) 
   freshwater: { fill: WATER, line: '#2f7596', d: k => repeat(10 * k, H, 11 * k, y => `M-4 ${y} ${`q${3 * k} ${-3.6 * k} ${6 * k} 0 t${6 * k} 0 `.repeat(Math.ceil(W / (12 * k)) + 1)}`) },
   grassland: { fill: GRASS, line: '#40602f', d: k => repeat(14 * k, H, 13 * k, (y, row) => repeat((row % 2 ? 4 : 11) * k, W, 14 * k, x => `M${x} ${y} l${-3 * k} ${-6 * k} M${x} ${y} v${-8 * k} M${x} ${y} l${3 * k} ${-6 * k}`)) },
 };
+/** What an answer's colour or hatching leaves white in the middle of a card, and where its sign then goes. */
+const WINDOW = { cx: W / 2, cy: H / 2, r: 30 };
+const cornerSign = (compact: boolean) => (compact ? { x: 96, y: 66 } : { x: 100, y: 72 });
 function repeat(from: number, to: number, step: number, draw: (at: number, i: number) => string): string {
   return Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => draw(from + i * step, i)).join(' ');
 }
@@ -133,18 +136,20 @@ function Card({ kind, state, compact, name, children }: { kind: string; state: P
 /** The edge every asked thing has: dashed while open. */
 const edge = (state: PictureState) => ({ stroke: ink, strokeWidth: 1.6, vectorEffect: 'non-scaling-stroke', strokeDasharray: state === 'open' ? '4 3' : undefined, strokeLinecap: 'butt' }) as const;
 
-/** A patch of ground: its marks alone while open, coloured in for a yes, hatched over for a no. */
+/** A patch of ground: its marks alone while open, coloured in for a yes. For a no it is hatched, and a round window keeps
+ *  the marks in sight, so that it still says which ground (as the category's mark does). */
 function GroundCard({ ground, state, compact, name }: { ground: Ground; state: PictureState; compact: boolean; name: string }) {
   const clip = useId(), { fill, line, d } = GROUND_LINES[ground], patch = { x: 3, y: 3, width: W - 6, height: H - 6, rx: 6 };
   return (
     <Card kind="ground" state={state} compact={compact} name={name}>{hatch => <>
-      <clipPath id={clip}><rect {...patch} /></clipPath>
+      <clipPath id={clip}>{state === 'no' ? <circle {...WINDOW} /> : <rect {...patch} />}</clipPath>
+      <rect {...patch} fill={state === 'open' ? paper : state === 'yes' ? fill : `url(#${hatch})`} />
       <g clipPath={`url(#${clip})`}>
-        <rect width={W} height={H} fill={state === 'open' ? paper : state === 'yes' ? fill : `url(#${hatch})`} />
-        {state !== 'no' && <path d={d(compact ? 2 : 1)} fill="none" stroke={line} strokeWidth={compact ? 3.4 : 1.8} />}
+        {state === 'no' && <circle {...WINDOW} fill={paper} />}
+        <path d={d(compact ? 2 : 1)} fill="none" stroke={line} strokeWidth={compact ? 3.4 : 1.8} />
       </g>
       <rect {...patch} fill="none" {...edge(state)} />
-      <StateSign state={state} x={W / 2} y={H / 2} r={signSize(W, compact)} />
+      <StateSign state={state} {...(state === 'no' ? cornerSign(compact) : { x: W / 2, y: H / 2 })} r={signSize(W, compact)} />
     </>}</Card>
   );
 }
@@ -172,9 +177,9 @@ function MarkCard({ category, state, compact, name }: { category: ChargeCategory
   return (
     <Card kind="mark" state={state} compact={compact} name={name}>{hatch => <>
       <rect x="3" y="3" width={W - 6} height={H - 6} rx="6" fill={state === 'open' ? paper : state === 'yes' ? PAINT.yes : `url(#${hatch})`} {...edge(state)} />
-      <circle cx={W / 2} cy={H / 2} r="30" fill={paper} />
+      <circle {...WINDOW} fill={paper} />
       <Icon category={category} x={W / 2} y={H / 2} size={42} />
-      <StateSign state={state} x={compact ? 96 : 100} y={compact ? 66 : 72} r={signSize(W, compact)} />
+      <StateSign state={state} {...cornerSign(compact)} r={signSize(W, compact)} />
     </>}</Card>
   );
 }

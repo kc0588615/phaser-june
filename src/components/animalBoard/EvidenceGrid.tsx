@@ -175,7 +175,8 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
     if (skipClick.current) { skipClick.current = false; return; }
     onSelect?.(id);
   };
-  const hinted = slideHint ? round.suspects.find(id => !round.marked.includes(id) && !round.released.includes(id)) : undefined;
+  // The first animal or none: never on to the next once that one is out, which may be the mystery.
+  const hinted = slideHint ? round.suspects.slice(0, 1).find(id => !round.marked.includes(id) && !round.released.includes(id)) : undefined;
   const size = round.rules.orderSize;
   const answered = round.orders.map((order, j) => order.answer !== null && (review || (shown[j] ?? 0) >= size));
   const { drawn, body, standing, risen, onPointerDownCapture } = useRowOrder(suspectOrder(round, answered), busy || review || landOn !== null, landOn, endedOrder);

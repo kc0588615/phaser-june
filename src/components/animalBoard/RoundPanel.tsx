@@ -88,7 +88,7 @@ export function RoundPanel(props: Props) {
   const out = animal !== null && known.ruledOut.includes(animal);
   const high = compact ? 'h-6' : 'h-7';
   // In one line, the last is the one cut short.
-  const captionLines = captions.map((caption, i) => <span key={i} data-panel-caption="" className={`truncate text-xs font-medium ${compact && i < captions.length - 1 ? 'shrink-0' : 'min-w-0'}`}>{caption}</span>);
+  const captionLines = captions.map((caption, i) => <span key={i} data-panel-caption="" className={`truncate text-center text-xs font-medium ${compact && i < captions.length - 1 ? 'shrink-0' : 'min-w-0'}`}>{caption}</span>);
   return (
     <div data-round-panel={focus.kind} className={`flex h-(--ev-beside) shrink-0 gap-xs px-xxs [container-type:size] [grid-area:panel] md:px-s ${compact ? 'py-px' : 'py-xxs'}`}>
       {/* The captions share the picture's box: the picture gives them the height they need. */}
