@@ -1666,7 +1666,7 @@ async function main() {
         check(`round ${n}: the evidence grid has a row per suspect and a column per clue`, screen.rows.join() === start.suspects.join() && screen.columns.join() === start.orders.map(order => order.tag).join(), JSON.stringify(screen));
         // A yes/no trait's `no` is recorded, never asked (plan 055: trees:no).
         check(`round ${n}: no column asks a "no" value`, screen.columns.every(tag => !tag.endsWith(':no')), screen.columns.join());
-        check(`round ${n}: the grid doesn't name the mystery while it's hidden`, screen.caption.startsWith('One of these 5 animals is the one on camera.') && !screen.caption.includes(mysteryName) && screen.matched === 0 && screen.named === 0, JSON.stringify({ caption: screen.caption, matched: screen.matched, named: screen.named }));
+        check(`round ${n}: the grid doesn't name the mystery while it's hidden`, screen.caption.startsWith('One of these 5 animals is on camera.') && !screen.caption.includes(mysteryName) && screen.matched === 0 && screen.named === 0, JSON.stringify({ caption: screen.caption, matched: screen.matched, named: screen.named }));
         const fitSizes = HEADER_VIEWPORTS.map(size => size.join('x')).join(', ');
         const misfitHeaders = await headerMisfitsAcross(null);
         check(`round ${n}: every evidence header fits two lines of its column at ${fitSizes}`, misfitHeaders.length === 0, JSON.stringify(misfitHeaders));

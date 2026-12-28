@@ -15,7 +15,7 @@ export function NotesButton({ count, onOpen, className = '' }: {
       onClick={onOpen}
       data-flight-target="notes"
       data-notes={count}
-      aria-label={count > 0 ? `${count} witness note${count === 1 ? '' : 's'}: open them` : 'No witness notes yet'}
+      aria-label={count > 0 ? `${count} witness ${count === 1 ? 'note: open it' : 'notes: open them'}` : 'No witness notes yet'}
       className={`relative flex shrink-0 items-center justify-center gap-xxs rounded-xs text-s font-medium tabular-nums outline outline-1 -outline-offset-1 outline-control-edge ${count > 0 ? 'bg-notes/10' : ''} ${className}`}
     >
       {/* Keyed by the count, so it pulses for 3 s each time a note comes in. */}

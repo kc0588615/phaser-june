@@ -196,7 +196,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
     <table aria-label={review ? 'How the evidence lined up' : 'Evidence'} className="ev-grid w-full table-fixed border-separate [border-spacing:3px_2px]">
       {/* Mounted all round: a caption adds a border-spacing to the table's height. */}
       <caption className="sr-only">
-        One of these {round.suspects.length} animals is the one on camera.{round.marked.length > 0 && ` ${round.marked.length} ruled out.`}
+        One of these {round.suspects.length} animals is on camera.{round.marked.length > 0 && ` ${round.marked.length} ruled out.`}
         {onMark && <> Drag an animal&apos;s photo right across its name, or press the right arrow on it, to rule it out (left arrow: back in). Hold it, or press Shift and Enter, for its field guide. Press H on an answer cell or a question to highlight it.</>}
       </caption>
       <colgroup>

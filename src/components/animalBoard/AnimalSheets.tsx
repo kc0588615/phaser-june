@@ -780,7 +780,7 @@ function CompareExample() {
   const [pick, setPick] = useState<'yes' | 'no' | null>(null);
   return (
     <span className="mt-xs flex flex-col gap-xs rounded-s bg-neutral-2 p-s">
-      <span className="grid grid-cols-[1fr_64px] items-center gap-x-xs gap-y-xxs text-neutral-10" aria-label="Example: active at night? The camera says Yes. Animal 2: No." role="img">
+      <span className="grid grid-cols-[1fr_64px] items-center gap-x-xs gap-y-xxs text-neutral-10" aria-label="Example: active at night? The camera says Yes. Animal 2 says No." role="img">
         <span className="text-neutral-7">The camera&apos;s answer</span>
         <span className="flex flex-col items-center">
           <span className="flex items-center gap-xxs">🌙 <span className="rounded-xs bg-emphasis-icon px-[3px] text-xs font-heavy text-on-emphasis-icon">Yes</span></span>
@@ -799,7 +799,7 @@ function CompareExample() {
         <span role="status" className={pick === 'no' ? 'text-neutral-10' : 'text-error'}>
           {pick === 'no'
             ? <><b>Right!</b> The camera saw a night animal, and animal 2 isn&apos;t one. Rule it out.</>
-            : <>Look again: in the 🌙 column the camera says <b>Yes</b> and animal 2 says <b>No</b>. They don&apos;t match, so it isn&apos;t the one.</>}
+            : <>Look again: in the 🌙 column, the camera says <b>Yes</b> and animal 2 says <b>No</b>. They don&apos;t match, so it can&apos;t be the one.</>}
         </span>
       )}
     </span>
@@ -811,15 +811,15 @@ export function AnimalHowToPlay({ rules, autoRuleOut, inChapter, onClose }: { ru
   useEscapeKey(onClose);
   const presence = useOverlayPresence();
   const steps: ReactNode[] = [
-    <>Your trail camera caught one of the <b>{rules.suspects} animals</b> on the board. Which one? Each column of the grid is a question. The <b>camera&apos;s answer</b> comes in at its top; the rows are the animals. Try it:<CompareExample /></>,
-    <>Swap gems to make a line of 3. Each picture gem fills the <b>ring</b> of its question. A full ring gives the camera&apos;s answer: <b>Yes</b> or <b>No</b>.</>,
-    <>Match next to an animal on the board to see its own answer. {autoRuleOut
-      ? <>If it doesn&apos;t match the camera&apos;s, it&apos;s not the one, and it&apos;s ruled out for you. Think one isn&apos;t it? <b>Drag its photo</b> right to rule it out yourself.</>
-      : <>If it doesn&apos;t match the camera&apos;s, it&apos;s not the one: <b>drag its photo</b> in the grid to the right to rule it out.</>}</>,
+    <>Your trail camera caught one of the <b>{rules.suspects} animals</b> on the board. Which one? Each column is a question, with the <b>camera&apos;s answer</b> at the top. Each row is an animal. Try it:<CompareExample /></>,
+    <>Swap gems to make a line of 3. Matching a question&apos;s gems fills its <b>ring</b>. A full ring reveals the camera&apos;s answer: <b>Yes</b> or <b>No</b>.</>,
+    <>Match gems next to an animal&apos;s card on the board to see its answer. If its answer doesn&apos;t match the camera&apos;s, {autoRuleOut
+      ? <>that animal is ruled out for you. To rule one out yourself, <b>drag its photo</b> to the right in the grid.</>
+      : <><b>drag its photo</b> to the right in the grid to rule it out.</>}</>,
   ];
   const tips: ReactNode[] = [
-    <>Each animal&apos;s own answers start hidden, as <b>dots</b>. <b>Scout</b> them: clear a gem next to an animal&apos;s card and its answer to that gem&apos;s question shows. Know it already? Tap a dot to pencil your guess, then scout it to see if you called it.</>,
-    <>Hold a dot to <b>highlight</b> it: that gem glows next to the animal&apos;s card on the board until you scout it. Hold a gem up top and every gem of it glows until its answer comes in. Hold an animal&apos;s picture to open its <b>field guide</b>, and pencil there as you read.</>,
+    <>Each animal&apos;s answers start hidden as <b>dots</b>. <b>Scout</b> them: clear a gem next to an animal&apos;s card to reveal its answer to that gem&apos;s question. Know one already? Tap a dot to pencil a guess, then scout it to check. Guesses rule nothing out.</>,
+    <>Hold a dot to <b>highlight</b> it: that question&apos;s gems glow next to the animal&apos;s card until you scout it. Hold a gem at the top of a column and all those gems glow until the camera answers. Hold an animal&apos;s photo to open its <b>field guide</b> and pencil guesses as you read.</>,
     <>After each move, <b>Auto rule-out</b> rules out every animal with a shown answer that doesn&apos;t match; turn it off in the menu to do it all yourself. Drag a ruled-out photo again to bring it back. A ruled-out animal <b>wanders</b> a step toward the edge after each move and leaves the board there (bring it back to stop it, unless Auto rule-out is on and it doesn&apos;t match). Clear a gem next to it to release it now: your own match leaves a <b>line gem</b> in its place. Release every look-alike: the last one is your find. <b>Rule out the one caught on camera and it escapes!</b></>,
     <>Sure already? Open its field guide and tap <b>It&apos;s this one!</b> You get one try a round, even when the moves run out: right is a find worth ★, wrong loses the round.{!inChapter && <> Once you&apos;ve ruled one out, a right name also scores your <b>pencil marks</b> on the other animals: each right one adds (harder kinds of questions more), each wrong one takes away, and calling more kinds, or naming it with more animals still in (the fewest you&apos;ve had in this round), multiplies it. A bonus of {PENCIL_POINTS.sharpAt} or more from {PENCIL_POINTS.sharpPencils} or more pencil marks, none wrong, earns a second ★ and a 🎯 <b>Sharp eye</b> badge on that animal&apos;s journal page.</>}</>,
     <>Glowing purple <b>witness gems</b> give a note about the camera&apos;s animal and how many of the {rules.suspects} share it.</>,

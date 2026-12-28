@@ -396,7 +396,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         await new Promise(resolve => setTimeout(resolve, 500)); // the slide down
         return { caption: document.querySelector('table[aria-label="Evidence"] caption').textContent, rows: window.__rows() };
       }, mysteryId);
-      check(`panel: ${label}: the table's caption says one of the 5 is on camera and counts the ruled out`, /One of these 5 animals is the one on camera\. 1 ruled out\./.test(ruledOut.caption), ruledOut.caption);
+      check(`panel: ${label}: the table's caption says one of the 5 is on camera and counts the ruled out`, /One of these 5 animals is on camera\. 1 ruled out\./.test(ruledOut.caption), ruledOut.caption);
       check(`panel: ${label}: a ruled-out animal's row goes to the bottom`, ruledOut.rows.at(-1) === mysteryId, JSON.stringify(ruledOut));
       await evaluate(id => {
         const all = () => [...document.querySelectorAll('table tr[data-suspect]')];

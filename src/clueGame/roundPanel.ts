@@ -89,7 +89,7 @@ export function pictureOfSign(sign: string): NotePicture {
 
 /** The panel's own words. Questions, signs and animals bring theirs: `traitLabel`, `signPhrase`, the name. */
 export const PANEL_TEXT = {
-  start: 'Who is on camera?',
+  start: "Who's on camera?",
   gems: (have: number, size: number) => `${have} of ${size} gems`,
   fits: (fits: number, count: number) => `${fits} of ${count} animals`,
   ruledOut: 'Ruled out',

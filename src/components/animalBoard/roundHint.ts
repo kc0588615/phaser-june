@@ -9,14 +9,14 @@ export type HintStage = 'match' | 'scout' | 'compare';
 export const HINT_MAX = 70;
 /** The one source for the teaching words (the ticker and its live region). */
 export const HINT_TEXT = {
-  match: '📷 Which animal did the camera see? Match gems to fill a question.',
-  scout: "🔍 Match those gems next to an animal's photo to see its own answer.",
-  compareOff: '👀 Not the answer at the top? Drag its photo right to rule it out.',
-  compareOn: '👀 Animals without the answer at the top are ruled out for you.',
-  witness: "Glowing purple gem? Match beside it for a note on the camera's animal.",
+  match: "📷 Match gems to fill a question's ring and get the camera's answer.",
+  scout: "🔍 Match that question's gems next to an animal to see its answer.",
+  compareOff: "👀 Animal's answer doesn't match the camera's? Drag its photo right.",
+  compareOn: "👀 Animals whose shown answer doesn't match are ruled out for you.",
+  witness: '✨ Match next to the glowing purple gem for a witness note.',
 } as const;
 /** Why an animal the player brings back stays out. */
-export const STAYS_OUT = "Its answer doesn't match the camera's: Auto rule-out keeps it out.";
+export const STAYS_OUT = "Its answer doesn't match the camera's, so Auto rule-out keeps it out.";
 
 /**
  * The round's teaching stage: `compare` once an answered question has some animal's answer showing, else `scout`
