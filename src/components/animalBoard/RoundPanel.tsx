@@ -53,7 +53,7 @@ function viewOf({ focus, known, speciesById, nameOf, orderSize, animals, compact
         picture: <CluePicture picture={picture} state={state} earlier={earlier} compact={compact} name={`${label}: ${PANEL_TEXT.state[state]}`} />,
         label,
         aside: answer ? <span data-panel-stamp={answer} className="shrink-0 rounded-xs bg-emphasis-icon px-xxs font-heavy text-on-emphasis-icon">{answer === 'yes' ? 'Yes' : 'No'}</span>
-          : <span data-panel-count={have} className="shrink-0 whitespace-nowrap text-neutral-7">{compact && <span aria-hidden="true">{have}/{orderSize}</span>}<span className={compact ? 'sr-only' : ''}>{PANEL_TEXT.gems(have, orderSize)}</span></span>,
+          : <span data-panel-count={have} className={`shrink-0 whitespace-nowrap text-neutral-7 ${compact ? '' : 'text-xs'}`}>{compact && <span aria-hidden="true">{have}/{orderSize}</span>}<span className={compact ? 'sr-only' : ''}>{PANEL_TEXT.gems(have, orderSize)}</span></span>,
         captions: earlier.filter(({ region }) => left.includes(region)).map(({ region, state: told }) => <><span aria-hidden="true">{told === 'yes' ? '✓' : '✗'} </span>{traitLabel(REGION + region)}<span className="sr-only">: {PANEL_TEXT.state[told]}</span></>),
       };
     }
@@ -97,7 +97,8 @@ export function RoundPanel(props: Props) {
         {!compact && captionLines}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between">
-        <p className={`m-0 flex shrink-0 items-baseline gap-x-xs ${compact ? 'h-4 text-s leading-[16px]' : 'text-s'}`}>
+        {/* A question's count goes under a long label where the panel is tall and narrow (360x800). */}
+        <p className={`m-0 flex shrink-0 items-baseline gap-x-xs ${compact ? 'h-4 text-s leading-[16px]' : 'text-s'} ${focus.kind === 'question' && !compact ? 'flex-wrap' : ''}`}>
           <b data-panel-label="" className={`font-heavy ${focus.kind === 'animal' ? 'narrow:text-xs' : compact ? '' : 'text-m narrow:text-s'} ${compact ? 'max-w-full shrink-0 truncate' : focus.kind === 'animal' ? 'line-clamp-2 min-w-0' : 'shrink-0'}`}>{label}</b>
           {aside}
           {compact && captionLines}

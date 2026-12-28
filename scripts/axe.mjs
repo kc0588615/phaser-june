@@ -18,11 +18,11 @@ export async function inBothThemes({ evaluate }, run) {
   }
 }
 
-/** Runs axe's rules for `tags` on the tab's page as it stands: how many passed, and the violations. The dev server's own badge isn't the page. */
-export async function runAxe(tab, tags) {
+/** Runs axe's rules for `tags` on the tab's page as it stands, or on `only` a part of it: how many passed, and the violations. The dev server's own badge isn't the page. */
+export async function runAxe(tab, tags, only = 'html') {
   await tab.page('Runtime.evaluate', { expression: AXE_SOURCE });
-  return tab.evaluate(async tags => {
-    const result = await window.axe.run({ exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } });
+  return tab.evaluate(async (tags, only) => {
+    const result = await window.axe.run({ include: [only], exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } });
     return { passes: result.passes.length, violations: result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(node => node.target.join(' ')) })) };
-  }, tags);
+  }, tags, only);
 }

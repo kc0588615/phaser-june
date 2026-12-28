@@ -1,10 +1,12 @@
 // The evidence table and a chapter's picture panel up close (plan 2026-12-27-cc-picture-grid). On a continent's board: the
 // table's sizes on every phone and window, a question filling up to its answer, the answer cells in play and at the review,
 // and the mystery's row rising when a round ends. On the chapter's: the panel's sizes and whether everything in it fits,
-// what can be used when, and its messages. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
+// what can be used when, its messages, and that it tells
+// what each move brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
+import { plannedBoard } from './plannedBoard.mjs';
 
 const EXPLORE_KEY = 'cc:explore:game';
 const CONTINENT = 'africa';
@@ -53,6 +55,17 @@ const LONGEST_NAME = 'Yangtze Giant Softshell Turtle';
 const LANDSCAPE = [844, 390];
 /** Notes put in the saved round: more than one row of the panel holds. */
 const NOTES = 5;
+/** What a region question's map shows once every region is answered (plan, Design 4): the regions on it, and those that
+ *  are captions beside it instead. The smallest panel's map holds only the asked one. */
+const MAPS = {
+  2: { 'usa-canada': { on: ['usa-canada'], left: ['australia-nz', 'east-asia'] }, 'australia-nz': { on: ['australia-nz', 'east-asia'], left: ['usa-canada'] }, 'east-asia': { on: ['australia-nz', 'east-asia'], left: ['usa-canada'] } },
+  3: { 'southeast-asia': { on: ['southeast-asia'], left: ['usa-canada'] }, 'usa-canada': { on: ['usa-canada'], left: ['southeast-asia'] } },
+};
+/** The phones that leave the least room beside the picture: it is large, or the screen is narrow. */
+const NARROW = [[390, 844], [360, 800], [320, 720]];
+/** How long after a move the panel must still show its news: a late mark comes well within it. */
+const STAYS_MS = 2000;
+const AUTO_KEY = 'critter-connect:auto-rule-out:v1';
 /** Longer than a hint and the witness intro take to be read, one after the other. */
 const INTRO_MS = 20_000;
 const RISE_MS = 800;
@@ -61,8 +74,8 @@ const SWIPES = 3;
 /** The phones the screenshots are taken on. */
 const SHOT_SIZES = [[390, 844], [375, 667]];
 
-/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words. */
-export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, check, report, screenshot }) {
+/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words; `importSrc`: a `src/` module's exports. */
+export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, importSrc, check, report, screenshot }) {
   const t0 = Date.now();
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   report.panel = { sizes: {} };
@@ -76,7 +89,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     const load = async start => {
       await evaluate(() => { window.__ccOldPage = true; });
       await start();
-      await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'the board', 60_000);
+      await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5 - window.__cc.clue().released.length, 'the board', 60_000);
     };
     const saved = key => evaluate(key => JSON.parse(sessionStorage.getItem(key)), key);
     /** Round 1 of this seed, before any move, saved in the tab (a ?seed= game never is; the first one is kept for the next deals): a save that fits no round is dropped, its seed kept. */
@@ -144,20 +157,25 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     };
     const oneNotesButton = ({ notes }) => notes.count === 1 && notes.tag === 'BUTTON' && notes.inView && !notes.clipped && notes.size.every(side => Math.min(...side) >= 24);
 
-    /** What the player sees now, on both phones, in light (`name`) and dark (`name`-dark). */
-    const shoot = async name => {
+    /** What the player sees now, on both phones, in light (`name`) and, unless `dark` is false, dark (`name`-dark). */
+    const shoot = async (name, { dark = true } = {}) => {
       for (const size of SHOT_SIZES) {
         await setSize(size);
         await new Promise(resolve => setTimeout(resolve, 500)); // the board draws itself again
-        await inBothThemes(tab, theme => screenshot(`${name}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+        const shot = theme => screenshot(`${name}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab);
+        if (dark) await inBothThemes(tab, shot);
+        else await shot('light');
       }
       await setSize(PHONES[0].size);
     };
-    /** axe on the page as it stands, in both themes. */
-    const checkAxe = label => inBothThemes(tab, async theme => {
-      const axe = await runAxe(tab, AXE_TAGS);
-      check(`panel: ${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
-    });
+    /** axe on the page as it stands, or on `only` a part of it, in both themes; it is light again after. */
+    const checkAxe = async (label, only) => {
+      await inBothThemes(tab, async theme => {
+        const axe = await runAxe(tab, AXE_TAGS, only);
+        check(`panel: ${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
+      });
+      await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    };
 
     const checkSizes = async () => {
       for (const want of PHONES) {
@@ -423,17 +441,20 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         check(`panel: ${label}: the row rises to the top in about ${RISE_MS} ms and never drops`, rising.length > 5 && near(rising.at(-1).at - rising[0].at, RISE_MS, 250) && rising.every((frame, i) => i === 0 || frame.top <= rising[i - 1].top + 1) && rising[0].top > landed.top + 100, brief);
       }
       check(`panel: ${label}: at the round-end card the notes button is still there, disabled, and questions never answered say so with a dash`, end.notes.count === 1 && end.notes.disabled && end.stamps.length === 4 && end.stamps.every(stamp => stamp === 'none'), brief);
+      await page('Emulation.setEmulatedMedia', { features: [] });
     };
 
     // ---- A chapter's picture panel ----
 
-    /** Round `n`'s board of this seed's run, from the deal. */
+    /** Round `n`'s board of this seed's run, from the deal. Kept in `dealt`, so a later case can start from it in one load. */
+    const dealt = {};
     const dealChapter = async n => {
       await load(async () => {
         await evaluate((runKey, boardKey, run) => window.addEventListener('pagehide', () => { sessionStorage.setItem(runKey, JSON.stringify(run)); sessionStorage.removeItem(boardKey); }), RUN_KEY, BOARD_KEY, { v: 1, chapter: CHAPTER, seed, at: (n - 1) * 3 + 1 });
         await page('Page.navigate', { url: `${base}${CHAPTER_PATH}` });
       });
       await waitFor((key, tags) => JSON.parse(sessionStorage.getItem(key))?.session.round.orders.map(order => order.tag).join() === tags, 'the chapter\'s round', 10_000, BOARD_KEY, (await evaluate(() => window.__cc.clue().orders.map(order => order.tag).join())));
+      dealt[n] = await saved(BOARD_KEY);
     };
     /** Collects the round's first `count` notes, as the rules write them down. */
     const collect = (round, count) => { for (const note of round.notesLeft.splice(0, count)) { round.notes.push(note); round.log.push({ kind: 'note', note }); } };
@@ -491,6 +512,8 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       const id = await evaluate(name => window.__cc.clue().suspects.find(id => document.querySelector(`tr[data-suspect="${id}"] [data-name]`).textContent.includes(name)), LONGEST_NAME);
       const start = await panelNow();
       check('panel: a chapter\'s round starts with a question of its own and an empty notes button, and has no status row', start.kind === 'start' && Boolean(start.label) && start.notes.count === 1 && start.chips.length === 0 && start.statusRow === false, JSON.stringify(start));
+      await checkAxe('a chapter\'s round at its start');
+      await shoot('30-panel-start', { dark: false });
       await click(pillOf(id));
       for (const want of CHAPTER_SIZES) {
         const at = want.size.join('x');
@@ -538,29 +561,28 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       requestAnimationFrame(tick);
       window.__stopGates = () => { on = false; return seen; };
     }, CARD);
-    /** Tab, once round the page: the panel's buttons that got the focus. (The row of notes gets it too: Chrome lets the keys scroll it.) */
+    /** Tab, from just before the panel until the focus leaves it: the strip's buttons that got it. (The row of notes gets it too: Chrome lets the keys scroll it.) */
     const tabbed = async () => {
-      const got = new Set();
-      await evaluate(() => document.activeElement?.blur());
-      for (let i = 0; i < 60; i++) {
+      const got = [];
+      await evaluate(() => { const before = document.querySelector('main h1'); before.tabIndex = -1; before.focus(); });
+      for (let i = 0; i < 30; i++) {
         for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-        const at = await evaluate(() => { const el = document.activeElement; return el === document.body ? null : { button: el.closest('[data-panel-strip]') && el.matches('button') ? el.textContent : null }; });
-        if (!at && i > 0) break;
-        if (at?.button) got.add(at.button);
+        const at = await evaluate(() => { const el = document.activeElement; return { panel: Boolean(el.closest('[data-round-panel]')), button: el.closest('[data-panel-strip]') && el.matches('button') ? el.textContent : null }; });
+        if (!at.panel) break;
+        if (at.button) got.push(at.button);
       }
-      return [...got];
+      return got;
     };
     const notesOff = seen => seen.notes.disabled && seen.chips.every(chip => chip.disabled);
 
     const checkGates = async () => {
       const screens = { 'a phone': PHONES[0].size, 'a wide window': [1280, 800] };
       await dealChapter(1);
-      const dealt = await saved(BOARD_KEY);
-      const { suspects, mysteryId } = dealt.session.round;
+      const { suspects, mysteryId } = dealt[1].session.round;
       const [out, wrong] = suspects.filter(id => id !== mysteryId);
       for (const [label, size] of Object.entries(screens)) {
         await setSize(size);
-        await resumeWith(({ session: { round } }) => { collect(round, NOTES); round.marked = [out]; }, BOARD_KEY, dealt);
+        await resumeWith(({ session: { round } }) => { collect(round, NOTES); round.marked = [out]; }, BOARD_KEY, dealt[1]);
         await click(pillOf(out));
         const playing = await panelWhen(seen => seen.kind === 'animal');
         const reach = await tabbed();
@@ -582,7 +604,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
 
         // Out of moves, from a reload: the panel tells an animal (its button is gone), then a note (the pictures are disabled).
         for (const [told, change] of [['animal', round => { round.marked = [out]; }], ['note', round => collect(round, NOTES)]]) {
-          await resumeWith(({ session: { round } }) => { change(round); outOfMoves(round); }, BOARD_KEY, dealt);
+          await resumeWith(({ session: { round } }) => { change(round); outOfMoves(round); }, BOARD_KEY, dealt[1]);
           await waitFor(() => Boolean(document.querySelector('[role=dialog][aria-label="Out of moves"]')), 'the out-of-moves sheet', 10_000);
           const seen = await panelWhen(now => now.kind === told);
           const reached = await tabbed();
@@ -671,21 +693,335 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: held sideways, a chapter\'s board is as large as a continent\'s', boards.continent > 0 && boards.chapter >= boards.continent, JSON.stringify(boards));
     };
 
+    // ---- What the panel tells ----
+
+    /** The app's own words: what each question, sign and state is called. */
+    const words = Object.assign({}, ...await Promise.all(['clueGame/roundPanel.ts', 'clueGame/questionMatch.ts', 'clueGame/signs.ts'].map(importSrc)));
+    const { PANEL_TEXT, traitLabel, signPhrase } = words;
+    const headOf = tag => `th[data-tag="${tag}"] button`;
+    const chipOf = sign => `[data-chip="${sign}"]`;
+
+    /** In the page: the panel and the questions' heads, whenever they change, from here until `window.__stopPanel()`. */
+    const watchPanel = () => evaluate(() => {
+      const read = () => {
+        const panel = document.querySelector('[data-round-panel]');
+        const picture = panel.querySelector('[data-panel-picture]');
+        return {
+          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').innerText, count: panel.querySelector('[data-panel-count]')?.dataset.panelCount ?? null, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
+          state: picture.querySelector('[data-picture]')?.dataset.state ?? null, regions: Object.fromEntries([...picture.querySelectorAll('[data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...picture.querySelectorAll('[data-sign]')].map(el => el.dataset.sign),
+          captions: [...panel.querySelectorAll('[data-panel-caption]')].map(el => el.textContent), rule: panel.querySelector('[data-panel-rule]')?.dataset.panelRule ?? null, moves: picture.getAnimations({ subtree: true }).length,
+          heads: Object.fromEntries([...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => [th.dataset.tag, { count: th.querySelector('[data-count]')?.dataset.count ?? null, stamp: th.querySelector('[data-stamp]')?.dataset.stamp ?? null }])),
+          resolving: window.__cc.state().isResolvingMove,
+        };
+      };
+      const seen = [read()];
+      let on = true;
+      const tick = () => {
+        if (!on) return;
+        const now = read();
+        if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      window.__stopPanel = () => { on = false; return seen; };
+    });
+    /** Whether the panel says no more than the heads do in this frame: a count as in the ring, an answer (a stamp, a filled or hatched picture, a ✓ or ✗) only where one is stamped. */
+    const saysNoMore = ({ kind, label, count, stamp, state, regions, signs, heads }) => {
+      if (kind !== 'question') return true;
+      const [tag] = Object.keys(heads).filter(other => traitLabel(other) === label);
+      const head = heads[tag];
+      const told = Object.entries(regions).filter(([, look]) => look !== 'open');
+      return Boolean(head) && stamp === head.stamp && state === (head.stamp ?? 'open') && (head.stamp !== null || count === head.count)
+        && told.every(([region, look]) => heads[`region:${region}`]?.stamp === look) && signs.length === (state === 'open' || Object.keys(regions).length > 0 ? told.length : 1);
+    };
+    /** The views in the order they came. */
+    const viewsOf = frames => frames.map(({ kind, label }) => `${kind} ${label}`).filter((view, i, all) => view !== all[i - 1]);
+
+    /** Plays a planned swap to its end, gems landed; `tap`: what to tap once its first clear is in, and the panel's label two frames later. */
+    const playSwap = async (swap, tap = null) => {
+      await steadyFrames();
+      const played = await evaluate(async (swap, tap, swipes) => {
+        const cc = window.__cc;
+        const cleared = () => cc.events(200).filter(event => event.name === 'gems-matched').length;
+        const before = cleared();
+        let result, tapped = null;
+        for (let tries = 1; tries <= swipes; tries++) {
+          const drag = cc.drag(swap, { input: 'touch', timeoutMs: 30_000 });
+          if (tap && tries === 1) void (async () => {
+            if (!await window.__until(() => cleared() > before, 5000)) return;
+            document.querySelector(tap).click();
+            for (let i = 0; i < 2; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+            tapped = { label: document.querySelector('[data-panel-label]').innerText, resolving: cc.state().isResolvingMove };
+          })();
+          result = await drag;
+          if (result.counted || result.blocked || result.timedOut) break;
+        }
+        await window.__gridRest();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return { counted: result.counted, blocked: result.blocked, timedOut: result.timedOut, tapped };
+      }, swap, tap, SWIPES);
+      if (!played.counted) throw new Error(`a planned swap didn't count: ${JSON.stringify({ swap, played })}`);
+      return played;
+    };
+    const clueNow = () => evaluate(() => { const { orders, marked, released, witness, status } = window.__cc.clue(); return { orders, marked, released, signs: witness.map(note => note.sign), status }; });
+    /** What a move that brought no answer, no note and no animal out is about: the question that grew most, the left one of a tie. */
+    const mostGrown = (before, after) => after.orders.map((order, i) => ({ tag: order.tag, more: order.have - before.orders[i].have })).reduce((best, other) => (other.more > best.more ? other : best));
+
+    /** One move that brings two answers, a witness note, a release and (from Auto rule-out, a moment later) an animal ruled out. With reduced motion the same, for the same end. */
+    const checkOneMove = async () => {
+      const { orders, suspects, mysteryId } = dealt[1].session.round;
+      const at = suspects.indexOf(mysteryId);
+      const [left, right] = orders.filter(({ tag }) => tag.startsWith('region:'));
+      const unlike = suspects.find((_, i) => left.row[i] !== left.row[at]);
+      const leaving = suspects.find(id => id !== mysteryId && id !== unlike);
+      const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: [left.gem, right.gem], witness: true, beside: unlike, above: leaving }] });
+      const ends = {};
+      for (const still of [false, true]) {
+        const label = still ? 'with reduced motion' : 'with motion';
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }] });
+        await resumeWith(save => {
+          const { round } = save.session;
+          save.board = board;
+          round.orders.find(({ tag }) => tag === left.tag).have = round.rules.orderSize - 1;
+          round.orders.find(({ tag }) => tag === right.tag).have = round.rules.orderSize - 5;
+          round.marked = [leaving];
+          collect(round, 1);
+        }, BOARD_KEY, dealt[1]);
+        await click(headOf(right.tag));
+        const open = await panelWhen(seen => seen.label === traitLabel(right.tag));
+        if (!still) {
+          check('panel: a question tapped shows open, with its count', open.kind === 'question' && open.facts.join() === PANEL_TEXT.gems(15, 20) && open.picture === `${traitLabel(right.tag)}: ${PANEL_TEXT.state.open}` && open.misfits.length === 0, JSON.stringify(open));
+          await checkAxe('an open question in the panel', '[data-round-panel]');
+          await shoot('30-panel-filling', { dark: false });
+        }
+        const before = await clueNow();
+        await watchPanel();
+        await playSwap(swap);
+        const after = await clueNow();
+        const told = await panelNow();
+        await new Promise(resolve => setTimeout(resolve, STAYS_MS));
+        const later = ends[label] = await panelNow();
+        const frames = await evaluate(() => window.__stopPanel());
+        const brief = JSON.stringify({ views: viewsOf(frames), told: told.label, later: later.label, after: { ...after, orders: after.orders.map(({ tag, have, answer }) => [tag, have, answer]) } });
+        report.panel[`oneMove${still ? 'Still' : ''}`] = JSON.parse(brief);
+        const answers = ({ orders }) => orders.filter(({ answer }) => answer).map(({ tag }) => tag).join();
+        check(`panel: ${label}: this move brings two answers, a note, a release and an animal ruled out by Auto rule-out`, answers(before) === '' && answers(after) === [left.tag, right.tag].join() && after.signs.length === 2 && after.released.join() === String(leaving) && after.marked.includes(unlike) && !before.marked.includes(unlike), brief);
+        check(`panel: ${label}: of all that, the panel shows the left answer, and nothing in between`, viewsOf(frames).join() === [right, left].map(({ tag }) => `question ${traitLabel(tag)}`).join() && told.label === traitLabel(left.tag) && told.facts[0] === (left.row[at] ? 'Yes' : 'No'), brief);
+        check(`panel: ${label}: it still shows it 2 s later, the animal ruled out by then`, later.kind === 'question' && later.label === traitLabel(left.tag), brief);
+        const early = frames.filter(frame => !saysNoMore(frame));
+        check(`panel: ${label}: no count, answer, ✓ or ✗ in the panel before the question's own gems have landed`, frames.length > 1 && early.length === 0, JSON.stringify(early.slice(0, 2)));
+        check(`panel: ${label}: the other answer keeps its mark on the map`, frames.at(-1).regions[right.tag.slice('region:'.length)] === (right.row[at] ? 'yes' : 'no') && frames.at(-1).signs.length === 2, JSON.stringify(frames.at(-1)));
+        check(`panel: ${label}: a new map ${still ? 'is there at once' : 'fades in'}`, still ? frames.every(frame => frame.moves === 0) : frames.some(frame => frame.moves > 0), JSON.stringify(frames.map(({ label, moves }) => [label, moves])));
+        if (still) continue;
+
+        await checkAxe('an answered question in the panel', '[data-round-panel]');
+        await shoot('30-panel-answer', { dark: false });
+        check('panel: the notes stand newest first', later.chips.map(({ sign }) => sign).join() === after.signs.toReversed().join(), JSON.stringify([later.chips, after.signs]));
+        const [oldest] = after.signs;
+        await click(chipOf(oldest));
+        const note = await panelWhen(seen => seen.kind === 'note');
+        const chip = await evaluate(selector => { const el = document.querySelector(selector); return { current: el.getAttribute('aria-current'), name: el.getAttribute('aria-label'), text: el.innerText, pictures: el.querySelectorAll('svg').length }; }, chipOf(oldest));
+        const { fits } = dealt[1].session.round.notesLeft[0];
+        check('panel: a tap on a note shows it big, with its word and how many animals it fits', note.kind === 'note' && note.label === signPhrase(oldest) && note.picture.startsWith(signPhrase(oldest)) && note.facts.join() === PANEL_TEXT.fits(fits, 5) && note.misfits.length === 0
+          && chip.current === 'true' && chip.name === `${signPhrase(oldest)}, ${PANEL_TEXT.fits(fits, 5)}` && chip.text === signPhrase(oldest) && chip.pictures > 0, JSON.stringify({ note, chip }));
+        await checkAxe('a note in the panel', '[data-round-panel]');
+        await shoot('30-panel-two-clues', { dark: false });
+        await click('[data-flight-target="notes"]');
+        const drawer = await waitFor(() => [...document.querySelectorAll('[role=dialog]')].find(dialog => /witness notes/i.test(dialog.textContent))?.querySelectorAll('ol > li').length, 'the notes drawer', 5000).catch(() => 0);
+        check('panel: the notes button opens the drawer with both notes', drawer === 2, String(drawer));
+        await evaluate(() => document.querySelector('[role=dialog] button[aria-label="Close"]')?.click());
+        await waitFor(() => !document.querySelector('[role=dialog]'), 'the drawer to close', 5000);
+
+        // The player's own slide: the animal with its ✗, and no row picked.
+        const slid = suspects.find(id => id !== unlike && id !== leaving && id !== mysteryId);
+        await evaluate(id => window.__slidePill(id, 120), slid);
+        const out = await panelWhen(seen => seen.kind === 'animal' && seen.crossed);
+        const picked = await evaluate(() => [...document.querySelectorAll('[data-pill][aria-pressed="true"]')].map(pill => pill.getAttribute('aria-label')));
+        const name = await evaluate(id => document.querySelector(`tr[data-suspect="${id}"] [data-handle]`).closest('button').getAttribute('aria-label'), slid);
+        check('panel: a slide shows the animal with its ✗ and picks no row', out.kind === 'animal' && out.crossed && name.includes(out.label) && out.facts.join() === PANEL_TEXT.ruledOut && out.rule?.words === 'Bring back' && picked.length === 0 && (await clueNow()).marked.includes(slid), JSON.stringify({ out, name, picked }));
+        await checkAxe('a ruled-out animal in the panel', '[data-round-panel]');
+      }
+      await page('Emulation.setEmulatedMedia', { features: [] });
+      const endOf = ({ kind, label, facts, picture, chips, notes, rows }) => JSON.stringify({ kind, label, facts, picture, chips, notes, rows });
+      check('panel: with and without motion a move ends the same', endOf(ends['with motion']) === endOf(ends['with reduced motion']), JSON.stringify(Object.values(ends)));
+    };
+
+    /** A note, then only gems; taps during a move and after one. Auto rule-out starts off, so an animal that differs is still in. */
+    const checkTaps = async () => {
+      const { orders, suspects, mysteryId } = dealt[1].session.round;
+      const at = suspects.indexOf(mysteryId);
+      const [asked, tapped, first, second] = [2, 3, 0, 1].map(i => orders[i]);
+      const unlike = suspects.find((_, i) => asked.row[i] !== asked.row[at]);
+      const longest = Number(await evaluate(name => document.querySelector(`tr[data-suspect]:has([data-pill][aria-label*="${name}"])`).dataset.suspect, LONGEST_NAME));
+      const other = suspects.find(id => id !== unlike && id !== longest); // not the picked one: a second tap on that drops it
+      const { board, swaps } = plannedBoard({ animals: suspects, moves: [{ gems: [first.gem], witness: true }, { gems: [second.gem] }] });
+      await evaluate(key => localStorage.setItem(key, 'off'), AUTO_KEY);
+      await resumeWith(save => {
+        const { round } = save.session;
+        save.board = board;
+        const order = round.orders.find(({ tag }) => tag === asked.tag);
+        Object.assign(order, { have: round.rules.orderSize, answer: order.row[at] ? 'yes' : 'no', seen: suspects.map(id => id === unlike) });
+        round.orders.find(({ tag }) => tag === second.tag).have = 9;
+      }, BOARD_KEY, dealt[1]);
+      const start = await panelWhen(seen => seen.kind === 'question');
+      await click(pillOf(longest));
+      await panelWhen(seen => seen.label === LONGEST_NAME);
+      await shoot('30-panel-animal', { dark: false });
+      const name = await evaluate(selector => document.querySelector(selector).getAttribute('aria-label'), pillOf(other));
+      await click(headOf(tapped.tag));
+      await watchPanel();
+      const { tapped: during } = await playSwap(swaps[0], pillOf(other));
+      const frames = await evaluate(() => window.__stopPanel());
+      const after = await clueNow();
+      const brief = JSON.stringify({ start: start.label, views: viewsOf(frames), during, after: { signs: after.signs, orders: after.orders.map(({ tag, have }) => [tag, have]) } });
+      check('panel: a tap during a move shows at once', Boolean(during?.resolving) && name.includes(during.label), brief);
+      check('panel: a note from a move\'s first clear is told when the move is done, before its gems and in place of that tap', after.signs.length === 1 && after.orders.find(({ tag }) => tag === first.tag).have > 0 && viewsOf(frames).length === 3 && viewsOf(frames).at(-1) === `note ${signPhrase(after.signs[0])}`, brief);
+      await shoot('30-panel-note', { dark: false });
+
+      // An animal ruled out after the move and after a tap: the panel stays on the tap.
+      await click(headOf(tapped.tag));
+      await click('button[aria-label="Menu"]');
+      await waitFor(() => { const row = [...document.querySelectorAll('[role=dialog] [role=switch]')].find(el => /auto rule-out/i.test(el.textContent)); row?.click(); return Boolean(row); }, 'the Auto rule-out switch', 5000);
+      await waitFor(id => window.__cc.clue().marked.includes(id), 'Auto rule-out', 5000, unlike);
+      await evaluate(() => document.querySelector('[role=dialog] button[aria-label="Close"]').click());
+      await waitFor(() => !document.querySelector('[role=dialog]'), 'the menu to close', 5000);
+      const kept = await panelNow();
+      check('panel: a tap after a move keeps the panel, also when Auto rule-out marks an animal later', kept.kind === 'question' && kept.label === traitLabel(tapped.tag), JSON.stringify(kept));
+
+      const before = await clueNow();
+      await playSwap(swaps[1]);
+      const grown = await clueNow();
+      const most = mostGrown(before, grown);
+      const gems = await panelNow();
+      check('panel: a move that brings only gems shows the question that got the most, with its count', grown.signs.length === before.signs.length && most.more >= 3 && gems.kind === 'question' && gems.label === traitLabel(most.tag) && gems.facts[0] === PANEL_TEXT.gems(grown.orders.find(({ tag }) => tag === most.tag).have, 20), JSON.stringify({ most, gems }));
+    };
+
+    /** The last look-alike leaves in a move's first clear, and that wins the round. */
+    const checkWinByRelease = async () => {
+      const { orders, suspects, mysteryId } = dealt[1].session.round;
+      const [last, ...gone] = suspects.filter(id => id !== mysteryId);
+      const { board, swaps: [swap] } = plannedBoard({ animals: [last, mysteryId], moves: [{ gems: ['black'], beside: last }] });
+      await resumeWith(save => {
+        const { round } = save.session;
+        save.board = board;
+        Object.assign(round.orders[0], { have: round.rules.orderSize, answer: orders[0].row[suspects.indexOf(mysteryId)] ? 'yes' : 'no' });
+        Object.assign(round, { released: gone, marked: [...gone, last], fewestIn: 1 });
+        for (const id of gone) round.log.push({ kind: 'released', id });
+      }, BOARD_KEY, dealt[1]);
+      await click(pillOf(last));
+      const up = await panelWhen(seen => seen.kind === 'animal' && seen.crossed);
+      check('panel: a ruled-out animal still on the board can be brought back', up.facts.join() === PANEL_TEXT.ruledOut && up.rule?.words === 'Bring back', JSON.stringify(up));
+      await evaluate((id, card) => {
+        const [row, since] = [document.querySelector(`tr[data-suspect="${id}"]`), performance.now()];
+        const photo = row.querySelector('img');
+        const seen = { lit: 0, outlined: 0, firstMatch: null, card: null };
+        let on = true;
+        const tick = () => {
+          if (!on) return;
+          const cell = document.querySelector('tr[data-suspect][data-match] > th');
+          if (cell) {
+            seen.firstMatch ??= Math.round(performance.now() - since);
+            if (getComputedStyle(cell).animationName === 'ev-lit') seen.lit++;
+            if (getComputedStyle(cell).outlineStyle === 'solid') seen.outlined++;
+          }
+          if (document.querySelector(card)) seen.card ??= Math.round(performance.now() - since);
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        window.__stopWin = () => {
+          on = false;
+          const now = document.querySelector('tr[data-suspect][data-match]');
+          return {
+            ...seen, matches: document.querySelectorAll('tr[data-suspect][data-match]').length, id: Number(now?.dataset.suspect), first: now === document.querySelector('tr[data-suspect]'), name: now?.querySelector('[data-pill]').getAttribute('aria-label'), samePhoto: Boolean(photo) && now === row && now.querySelector('img') === photo,
+            photos: performance.getEntriesByType('resource').filter(entry => entry.startTime >= since && entry.initiatorType === 'img' && !entry.name.startsWith(location.origin)).map(entry => entry.name),
+          };
+        };
+      }, mysteryId, CARD);
+      await watchPanel();
+      await playSwap(swap);
+      await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+      const win = await evaluate(() => window.__stopWin());
+      const frames = await evaluate(() => window.__stopPanel());
+      const { status } = await clueNow();
+      const brief = JSON.stringify({ status, win, views: viewsOf(frames), last: frames.at(-1) });
+      report.panel.win = JSON.parse(brief);
+      const left = frames.findIndex(({ captions }) => captions.join() === PANEL_TEXT.gone);
+      check('panel: an animal released in a move\'s first clear is told in its own view: "Left the board", and no Bring back', viewsOf(frames).length === 1 && left > 0 && frames[left].resolving && frames.slice(left).every(({ captions, rule }) => captions.join() === PANEL_TEXT.gone && rule === null), brief);
+      check('panel: a win by release: the mystery\'s row alone is outlined, first in the table, flashes before the card, and its name starts "On camera"', status === 'found' && win.matches === 1 && win.id === mysteryId && win.first && win.outlined > 0 && win.lit > 0 && win.card > win.firstMatch && win.name.startsWith('On camera: '), brief);
+      check('panel: a win by release: the row\'s photo is the one that was there, and no photo is asked for', win.samePhoto && win.photos.length === 0, brief);
+
+      await resumeWith(() => {}, BOARD_KEY);
+      await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card again', 10_000, CARD);
+      const again = await panelWhen(seen => seen.kind === 'question');
+      check('panel: reloaded on the round-end card, it tells the round so far, its answer first', again.kind === 'question' && again.label === traitLabel(orders[0].tag) && again.notes.disabled, JSON.stringify(again));
+    };
+
+    /** Every question of round `n` open, one gem short: its name and its count fit beside the picture. */
+    const checkOpen = async n => {
+      await resumeWith(({ session: { round } }) => { for (const order of round.orders) order.have = round.rules.orderSize - 1; }, BOARD_KEY, dealt[n]);
+      for (const size of NARROW) {
+        await setSize(size);
+        const views = [];
+        for (const { tag } of dealt[n].session.round.orders) {
+          await click(headOf(tag));
+          views.push(await panelWhen(seen => isSize(size)(seen) && seen.label === traitLabel(tag) && seen.misfits.length === 0));
+        }
+        check(`panel: round ${n} at ${size.join('x')}, every open question fits whole with its count`, views.every(({ label, facts, misfits }, i) => label === traitLabel(dealt[n].session.round.orders[i].tag) && facts[0] === PANEL_TEXT.gems(19, 20) && misfits.length === 0), JSON.stringify(views.map(({ label, facts, misfits }) => ({ label, facts, misfits }))));
+      }
+      await setSize(PHONES[0].size);
+    };
+
+    /** Every round's open questions; then rounds 2 and 3 with every region answered: the regions that share a map, and the captions for those that don't. */
+    const checkMaps = async () => {
+      await checkOpen(1);
+      for (const [n, maps] of Object.entries(MAPS)) {
+        await dealChapter(Number(n));
+        await checkOpen(n);
+        const { suspects, mysteryId } = dealt[n].session.round;
+        const answers = {};
+        await resumeWith(({ session: { round } }) => {
+          for (const order of round.orders) {
+            if (!order.tag.startsWith('region:')) continue;
+            answers[order.tag.slice('region:'.length)] = order.row[suspects.indexOf(mysteryId)] ? 'yes' : 'no';
+            Object.assign(order, { have: round.rules.orderSize, answer: order.row[suspects.indexOf(mysteryId)] ? 'yes' : 'no' });
+          }
+          collect(round, 2);
+        }, BOARD_KEY, dealt[n]);
+        const first = await panelWhen(seen => seen.kind === 'question');
+        const [leftmost] = Object.keys(answers);
+        check(`panel: round ${n} reloaded with notes and answers shows its left answer`, first.kind === 'question' && first.label === traitLabel(`region:${leftmost}`), JSON.stringify(first));
+        for (const size of [[375, 667], [375, 548]]) {
+          const compact = size[1] < 560;
+          await setSize(size);
+          for (const [region, want] of Object.entries(maps)) {
+            await click(headOf(`region:${region}`));
+            const label = traitLabel(`region:${region}`);
+            const seen = await panelWhen(now => isSize(size)(now) && now.label === label && now.height < 120 && (now.height < 60) === compact);
+            const map = await evaluate(() => ({
+              regions: Object.fromEntries([...document.querySelectorAll('[data-panel-picture] [data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...document.querySelectorAll('[data-panel-picture] [data-sign]')].map(el => el.dataset.sign),
+              captions: [...document.querySelectorAll('[data-panel-caption]')].map(el => el.textContent),
+            }));
+            const [on, left] = compact ? [[region], Object.keys(maps).filter(other => other !== region)] : [want.on, want.left];
+            const captions = left.map(other => `${answers[other] === 'yes' ? '✓' : '✗'} ${traitLabel(`region:${other}`)}: ${PANEL_TEXT.state[answers[other]]}`);
+            check(`panel: round ${n} at ${size.join('x')}, "${label}" shows ${on.length === 1 ? 'its own map' : 'its map with the earlier answer on it'} and ${left.length} caption${left.length === 1 ? '' : 's'}, whole, with the notes`, seen.label === label && seen.misfits.length === 0 && seen.chips.length === 2
+              && Object.keys(map.regions).sort().join() === [...on].sort().join() && on.every(other => map.regions[other] === answers[other]) && map.signs.length === on.length && map.captions.join() === captions.join(), JSON.stringify({ want, captions, map, seen }));
+          }
+        }
+        await setSize(PHONES[0].size);
+      }
+    };
+
     const lines = { ...hints.HINT_TEXT, STAYS_OUT: hints.STAYS_OUT };
     const long = Object.entries(lines).filter(([, text]) => text.length > hints.HINT_MAX);
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
-    await deal();
-    await checkSizes();
-    await checkCells();
-    await checkFilling();
-    await checkWaiting();
-    await checkRise(false);
-    await checkRise(true);
-    await page('Emulation.setEmulatedMedia', { features: [] });
-    await checkChapterSizes();
-    await checkGates();
-    await checkMessages();
-    await checkDrawers();
+    report.panel.ms = {};
+    for (const [name, run] of Object.entries({
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkTaps, checkWinByRelease, checkMaps,
+    })) {
+      const since = Date.now();
+      await run();
+      report.panel.ms[name] = Date.now() - since;
+    }
     check('panel: the checks ran to the end', true);
   } catch (error) {
     check('panel: the checks ran to the end', false, error.message);
