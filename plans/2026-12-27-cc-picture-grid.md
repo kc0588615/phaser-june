@@ -2,7 +2,7 @@
 mission: cc-picture-grid
 project: critter-connect
 branch: agent/cc-picture-grid
-status: active
+status: done
 started: 2026-12-27 20:23 UTC
 ---
 
@@ -964,6 +964,8 @@ Reviewed `agent/cc-picture-grid` at `9e7fe5f8` against local `origin/main` at `e
 - **S12, a paused status line may keep an old count.** The player's tap holds a line still, with a pause sign beside it. If a move then brings a note or an answer as well as gems, the held line stays until the next tap, as every held line does. The ring, the panel and the live regions show the new count. Not changed: holding the line is what the pause is for.
 - **S12, a gap in the `panel` part closed.** "Held sideways, a chapter's board is as large as a continent's" compared the chapter's board with itself: going back to the continent only reloaded the chapter's page. It now opens the continent's page, and still passes (both 390 px).
 - **Code review, the two SHOULD-CONSIDER items go to the Summary,** not into the code: earlier answers on the map in its spoken name (a screen reader still gets them from the questions' heads), and measuring the status line again when the phone is turned.
+- **Final Verification, two e2e checks corrected; the app is unchanged.** (1) "The intro gets a full turn" wanted 5.5 s, right for the old 15-word line. Gemini's line (S9) has 12 words, so its turn is 5.1 s, and the app gave it that. The check now works the turn out from the words, with the same 0.5 s margin. (2) "Our server gets the same requests with 117 found" missed one font, once. A trace on a slowed machine showed why, with **nothing** found: the check's quiet second ended 18 s before the continent card first drew its name and asked for its font. If the check goes to the next page in that gap, the font is never asked for. So it says nothing about finds. The check now waits until that font has loaded, in every case alike; under the same slowdown it held in 3 of 3 tabs.
+- **Final Verification, only `game` and `requests` ran again.** The app's code is the same in both runs, and the scripts of `chapter` and `panel` didn't change.
 
 ## Log
 
@@ -987,5 +989,44 @@ Reviewed `agent/cc-picture-grid` at `9e7fe5f8` against local `origin/main` at `e
 - 2026-12-28 03:10 UTC: Astra's code review of `9e7fe5f8`: APPROVE_WITH_CHANGES, 2 MUST-FIX, 2 SHOULD-CONSIDER. Both MUST-FIX items hold in the code (read, not yet reproduced in the browser) and are now S11 and S12. No code changed, so no tests run.
 - 2026-12-28 03:23 UTC: S11, a landing shows only what has landed. In `useShownOrders.ts` each gem in the air carries its question's count with its own clear in it, set in the commit that counts that clear; the catch-up after a move shows the count as the board settled (see Decisions). New check in `panel`, six results: the same color clears twice within a flight, in a cascade and in a next move made at once, judged by the rules' count after each clear and the gems in the air. Seen to fail on the old code in both cases: "no" was stamped with a gem still flying (`$S/s11-red.log`). `plannedBoard.mjs` can now lay out a cascade (`again`). Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 220/220 (274 s, `$S/step-e2e/`). Not `game`: it runs in the final Verification.
 - 2026-12-28 03:37 UTC: S12, no old gem count on the status line. In `AnimalGame.tsx` a tapped question's line holds only while its shown count stands, in the same commit as the ring, so neither the line nor a live region has the old count once gems land. New check in `panel`, six results, on a continent's and a chapter's board: a move that brings the question nothing leaves the line, one that brings it gems takes it away. Seen to fail on the old code on both boards: the ring at 9, the line and the live region at 6 (`$S/s12-red.log`). One gap in an older check closed (see Decisions). Typecheck 0, lint 0, unit tests 324/324; E2E `panel` 226/226 (288 s, `$S/step-e2e/`). Not `game`: it runs in the final Verification, which is next.
+- 2026-12-28 04:40 UTC: Final Verification. Typecheck 0, lint 0, unit tests 324/324. E2E, all four parts, seed 7: 2772/2774, nothing not reached; `chapter` and `panel` had no failure. The two failures were gaps in the checks (see Decisions), fixed in `scripts/e2e.mjs` and `scripts/e2e/requests.mjs`; `game` and `requests` whole again: 1644/1644, no console error. (K): the 14 kinds S3 names, each with its successor there. Production build 0, `live-check.mjs` 14 OK; website 444/444. The 16 screenshots and the 4 dark ones looked at. Next: the release.
 
 ## Summary
+
+**The table is quiet on every board, and the turtle chapter has a picture panel above it.** Not live yet: the release is the next unit.
+
+**What changed for the player**
+
+- All boards: an unknown answer is a small dot, a known one says Yes or No. The camera's answer stands at the top of its column, and the "On camera" row is gone. A notes button opens the witness notes.
+- Turtle chapter: the panel shows what just happened as a picture: a map, a ground, a weight scale, a witness note or an animal's photo. Notes stay as small pictures; a tap shows one big. A tapped animal has Rule out or Bring back.
+- All new words are Gemini's. No placeholder is left.
+
+**Checks** (`$S` = `/srv/critter-ai/agent-state/missions/cc-picture-grid`)
+
+- Typecheck and lint pass; unit tests 324/324; production build passes; website 444/444.
+- E2E: the full run gave 2772 of 2774. Both failures were faults in the checks, not in the game (see Decisions). After fixing them, the two parts they were in passed whole, 1644/1644. So every check has passed on this app code, but not all in one run.
+- Artifact: `$S/final-e2e/`, and the second run in `$S/final-e2e/game-requests-rerun/`. To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`.
+- Playtest: `docs/playtests/2026-12-28-picture-panel.md`. One chapter round and one Africa round, both won. It found two faults, both fixed.
+
+**Screenshots,** in `$S/shots/`, each at `390x844` and `375x667`: `30-panel-start`, `30-panel-filling`, `30-panel-answer`, `30-panel-note`, `30-panel-animal`, `30-panel-two-clues` (chapter); `31-table-mid`, `31-table-end` (continent, also `-dark`).
+
+**Reviews:** Fable, Astra and Gemini each said APPROVE_WITH_CHANGES on the design, and every must-fix was settled. Astra's code review said the same: two must-fix items, both fixed (S11, S12). Its two suggestions are not done:
+
+1. The map's spoken name doesn't list earlier answers. A screen reader still gets them from the questions.
+2. The status line isn't measured again when the phone is turned, so a long hint may be cut off until the next line.
+
+**For the owner to judge on the phone**
+
+- Three drawings contain a plain turtle outline: camouflage, giant tortoise, underwater breathing. All five animals share that shape, so it gives nothing away.
+- The exact gem count shows only after a tap. The ring shows it roughly.
+- On very low screens, a refused Bring back shows no message. A screen reader does say why.
+- In the chapter, the field guide and the round-end card are a little shorter, so they don't cover the table. Both scroll.
+- The how-to opens once more for returning players, because the screen it explains has changed.
+- The line beside a picture can be about something else: a note's picture beside a question's line.
+- The notes "grazer" and "feeds on ground" show the same paw, since they have no drawing yet.
+
+**Good to know**
+
+- The website's pictures still show the old table.
+- The deploy also ships PRs #111 to #115 (tests, docs, settings, and hiding Next's dev badge).
+- No database change and no content build are needed.

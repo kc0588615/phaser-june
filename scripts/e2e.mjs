@@ -1321,7 +1321,7 @@ async function main() {
           // (The board's idle caption may come first: it is an event, and the line shows the newest when it uncovers.)
           hints.steps.matchFirst = await sampleWhere(sample => sample.stage === 'match' || sample.intro, 15_000, shownAt);
           hints.steps.intro = await sampleWhere(sample => sample.intro, 20_000, shownAt);
-          // 3b. Held while the tab is hidden: the intro stays up past its 6 s dwell, then gets a full turn once the tab shows.
+          // 3b. Held while the tab is hidden: the intro stays up past its dwell, then gets a full turn once the tab shows.
           if (hints.steps.intro) {
             const tabHidden = hidden => evaluate(hidden => {
               if (hidden) {
@@ -1571,16 +1571,17 @@ async function main() {
         const introRuns = runs.filter(run => run.samples.some(sample => sample.intro));
         check('ux7 witness: the intro shows once on this page, then the line returns to a stage hint',
           introRuns.length === 1 && Boolean(steps.afterIntro), JSON.stringify({ runs: introRuns.length, after: steps.afterIntro }));
-        // A hidden tab holds the line: the intro is still up when the tab shows again (9 s later, past its 6 s dwell), and
-        // gets a full turn from there (5.5 s, as a fact's first showing).
+        // A hidden tab holds the line: the intro is still up when the tab shows again (9 s later, past its dwell), and gets
+        // a full turn from there: the reading time of its words (`dwellMs` in StatusTicker.tsx), less 0.5 s for the sampling.
+        const introTurn = Math.min(8000, Math.max(4000, 1500 + 300 * (intro?.introText ?? '').split(/\s+/).filter(Boolean).length));
         const tabHiddenAt = markAt('tab-hidden');
         const tabShownAt = markAt('tab-shown');
         const whileHidden = log.filter(sample => tabHiddenAt && tabShownAt && sample.t >= tabHiddenAt + 400 && sample.t < tabShownAt);
         const introAfter = tabShownAt ? log.filter(sample => sample.t >= tabShownAt) : [];
         const introLeft = introAfter.find(sample => !sample.intro)?.t ?? null;
         check('ux7 witness: while the tab is hidden the intro holds past its dwell, and gets a full turn once the tab shows',
-          whileHidden.length >= 30 && whileHidden.every(sample => sample.intro) && Boolean(introAfter[0]?.intro) && introLeft !== null && introLeft - tabShownAt >= 5500,
-          JSON.stringify({ hidden: whileHidden.length, introWhileHidden: whileHidden.filter(sample => sample.intro).length, introAtShow: introAfter[0]?.intro ?? null, introLeftMs: introLeft && tabShownAt ? introLeft - tabShownAt : null }));
+          whileHidden.length >= 30 && whileHidden.every(sample => sample.intro) && Boolean(introAfter[0]?.intro) && introLeft !== null && introLeft - tabShownAt >= introTurn - 500,
+          JSON.stringify({ hidden: whileHidden.length, introWhileHidden: whileHidden.filter(sample => sample.intro).length, introAtShow: introAfter[0]?.intro ?? null, introLeftMs: introLeft && tabShownAt ? introLeft - tabShownAt : null, introTurn }));
         // The notes drawer opened at 900 px, then the window grows to 1280 (no drawer there): the line moves on to a
         // non-event line within 18 s (a line's dwell is at most 8 s; the board's idle caption, an event, may come first).
         const wideAt = markAt('notes-wide');

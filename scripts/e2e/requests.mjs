@@ -198,7 +198,12 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       await waitFor(() => Boolean(window.__globe?.isStyleLoaded()) && document.querySelectorAll('ul button').length > 0, 'the globe', 60_000);
       await settled('the globe loaded');
       await evaluate(name => [...document.querySelectorAll('ul button')].find(button => button.querySelector('span')?.textContent === name).click(), place.name);
-      await waitFor(name => [...document.querySelectorAll('h2')].some(title => title.textContent === name), 'the continent\'s card', 10_000, place.name); // it asks for a font of its own
+      // The card's name has a font of its own, asked for when it is first drawn. On a busy machine that can be long after the
+      // card is in the page, and `settled` would be over before it.
+      await waitFor(name => {
+        const title = [...document.querySelectorAll('h2')].find(heading => heading.textContent === name);
+        return Boolean(title) && document.fonts.check(getComputedStyle(title).font, name);
+      }, 'the continent\'s card in its own font', 60_000, place.name);
       await settled('a continent was picked');
 
       await go(`/explore/?place=${encodeURIComponent(place.key)}&seed=${seed}`);
