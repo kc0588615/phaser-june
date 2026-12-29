@@ -21,12 +21,12 @@ interface Props {
   known: PanelKnown;
   speciesById: ReadonlyMap<number, PoolSpecies>;
   nameOf: (id: number) => string;
-  /** Gems a question needs. */
-  orderSize: number;
   /** Animals in the round. */
   animals: number;
   /** The smallest panel: one line of words, no status line. */
   compact: boolean;
+  /** Over the picture's top left corner, which the pictures leave free; null in the smallest panel, whose picture is too small. */
+  menuButton: ReactNode;
   /** The status line. */
   ticker: ReactNode;
   notesButton: ReactNode;
@@ -36,24 +36,23 @@ interface Props {
   onRule?: (id: number, ruledOut: boolean) => void;
 }
 
-/** What one view shows. `label`: the words beside the picture; `aside`: a stamp, a count or a second word after them. */
+/** What one view shows. `label`: the words beside the picture; `aside`: a stamp or a second word after them. */
 interface View { picture: ReactNode; label: string; aside?: ReactNode; captions?: ReactNode[] }
 
-function viewOf({ focus, known, speciesById, nameOf, orderSize, animals, compact }: Props): View {
+function viewOf({ focus, known, speciesById, nameOf, animals, compact }: Props): View {
   const start: View = { picture: <span role="img" aria-label={PANEL_TEXT.start} className="grid h-full place-items-center rounded-xs bg-neutral-3 text-neutral-7"><Camera className="h-1/2 w-1/2" aria-hidden="true" /></span>, label: PANEL_TEXT.start };
   switch (focus.kind) {
     case 'start': return start;
     case 'question': {
       const question = known.questions.find(({ tag }) => tag === focus.tag);
       if (!question) return start;
-      const { tag, have, answer } = question, picture = pictureOfQuestion(tag), state = answer ?? 'open', label = traitLabel(tag);
+      const { tag, answer } = question, picture = pictureOfQuestion(tag), state = answer ?? 'open', label = traitLabel(tag);
       const earlier = known.questions.flatMap(other => other.tag !== tag && other.answer && other.tag.startsWith(REGION) ? [{ region: other.tag.slice(REGION.length), state: other.answer }] : []);
       const left = picture.kind === 'map' ? regionsInView(picture.region, earlier.map(({ region }) => region), compact).left : [];
       return {
         picture: <CluePicture picture={picture} state={state} earlier={earlier} compact={compact} name={`${label}: ${PANEL_TEXT.state[state]}`} />,
         label,
-        aside: answer ? <span data-panel-stamp={answer} className="shrink-0 rounded-xs bg-emphasis-icon px-xxs font-heavy text-on-emphasis-icon">{answer === 'yes' ? 'Yes' : 'No'}</span>
-          : <span data-panel-count={have} className={`shrink-0 whitespace-nowrap text-neutral-7 ${compact ? '' : 'text-xs'}`}>{compact && <span aria-hidden="true">{have}/{orderSize}</span>}<span className={compact ? 'sr-only' : ''}>{PANEL_TEXT.gems(have, orderSize)}</span></span>,
+        aside: answer && <span data-panel-stamp={answer} className="shrink-0 rounded-xs bg-emphasis-icon px-xxs font-heavy text-on-emphasis-icon">{answer === 'yes' ? 'Yes' : 'No'}</span>,
         captions: earlier.filter(({ region }) => left.includes(region)).map(({ region, state: told }) => <><span aria-hidden="true">{told === 'yes' ? '✓' : '✗'} </span>{traitLabel(REGION + region)}<span className="sr-only">: {PANEL_TEXT.state[told]}</span></>),
       };
     }
@@ -82,7 +81,7 @@ function viewOf({ focus, known, speciesById, nameOf, orderSize, animals, compact
 }
 
 export function RoundPanel(props: Props) {
-  const { focus, known, compact, ticker, notesButton, onNote, onRule, animals } = props;
+  const { focus, known, compact, menuButton, ticker, notesButton, onNote, onRule, animals } = props;
   const { picture, label, aside, captions = [] } = viewOf(props);
   const animal = focus.kind === 'animal' && !known.gone.includes(focus.id) ? focus.id : null;
   const out = animal !== null && known.ruledOut.includes(animal);
@@ -92,12 +91,13 @@ export function RoundPanel(props: Props) {
   return (
     <div data-round-panel={focus.kind} className={`flex h-(--ev-beside) shrink-0 gap-xs px-xxs [container-type:size] [grid-area:panel] md:px-s ${compact ? 'py-px' : 'py-xxs'}`}>
       {/* The captions share the picture's box: the picture gives them the height they need. */}
-      <div data-panel-picture="" className={`flex aspect-[4/3] h-full shrink-0 flex-col ${compact ? '' : 'max-w-44'}`}>
+      <div data-panel-picture="" className={`relative flex aspect-[4/3] h-full shrink-0 flex-col ${compact ? '' : 'max-w-44'}`}>
+        {menuButton}
         <div className="min-h-0 flex-1">{picture}</div>
         {!compact && captionLines}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between">
-        {/* A question's count goes under a long label where the panel is tall and narrow (360x800). */}
+        {/* A question's answer goes under a long label where the panel is tall and narrow (360x800). */}
         <p className={`m-0 flex shrink-0 items-baseline gap-x-xs ${compact ? 'h-4 text-s leading-[16px]' : 'text-s'} ${focus.kind === 'question' && !compact ? 'flex-wrap' : ''}`}>
           <b data-panel-label="" className={`font-heavy ${focus.kind === 'animal' ? 'narrow:text-xs' : compact ? '' : 'text-m narrow:text-s'} ${compact ? 'max-w-full shrink-0 truncate' : focus.kind === 'animal' ? 'line-clamp-2 min-w-0' : 'shrink-0'}`}>{label}</b>
           {aside}

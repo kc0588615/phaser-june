@@ -41,9 +41,13 @@ export function regionsInView(shown: string, answered: readonly string[], compac
   return view;
 }
 
-/** The 4:3 viewBox [x, y, width, height] that shows `box` with some room around it. */
-export function viewOf([x1, y1, x2, y2]: Box): [number, number, number, number] {
-  const width = Math.max((x2 - x1) * ROOM, (y2 - y1) * ROOM * ASPECT, LEAST_WIDE);
-  const height = width / ASPECT;
-  return [(x1 + x2 - width) / 2, (y1 + y2 - height) / 2, width, height];
+/** The 4:3 viewBox [x, y, width, height] that shows `box` with some room around it. `corner`: the parts of the view's
+ *  width and height, from its top left, that something covers: the box then goes beside it or under it, whichever shows it larger. */
+export function viewOf([x1, y1, x2, y2]: Box, corner: readonly [number, number] = [0, 0]): [number, number, number, number] {
+  const views = [[corner[0], 0], [0, corner[1]]].map(([left, top]) => {
+    const width = Math.max((x2 - x1) * ROOM / (1 - left), (y2 - y1) * ROOM * ASPECT / (1 - top), LEAST_WIDE);
+    const height = width / ASPECT;
+    return [(x1 + x2 - width * (1 + left)) / 2, (y1 + y2 - height * (1 + top)) / 2, width, height] as [number, number, number, number];
+  });
+  return views[0][2] <= views[1][2] ? views[0] : views[1];
 }

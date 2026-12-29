@@ -98,7 +98,7 @@ function Icon({ category, x, y, size }: { category: ChargeCategory; x: number; y
 function Note({ picture, name }: { picture: NotePicture; name: string | null }) {
   const clip = useId();
   return (
-    <svg data-picture={picture.kind} viewBox="0 0 36 36" className="block h-full w-full" strokeLinecap="round" strokeLinejoin="round" {...spoken(name)}>
+    <svg data-picture={picture.kind} viewBox="0 0 36 36" preserveAspectRatio="xMaxYMid" className="block h-full w-full" strokeLinecap="round" strokeLinejoin="round" {...spoken(name)}>
       <clipPath id={clip}><circle cx="18" cy="18" r="17" /></clipPath>
       <circle cx="18" cy="18" r="17" fill={paper} />
       <g clipPath={`url(#${clip})`}>{picture.kind === 'sign' ? SIGN_DRAWINGS[picture.sign] : <Icon category={picture.category} x={18} y={18} size={24} />}</g>
@@ -117,7 +117,7 @@ const GROUND_LINES: Record<Ground, { fill: string; line: string; d: (k: number) 
   grassland: { fill: GRASS, line: '#40602f', d: k => repeat(14 * k, H, 13 * k, (y, row) => repeat((row % 2 ? 4 : 11) * k, W, 14 * k, x => `M${x} ${y} l${-3 * k} ${-6 * k} M${x} ${y} v${-8 * k} M${x} ${y} l${3 * k} ${-6 * k}`)) },
 };
 /** What an answer's colour or hatching leaves white in the middle of a card, and where its sign then goes. */
-const WINDOW = { cx: W / 2, cy: H / 2, r: 30 };
+const windowOf = (compact: boolean) => (compact ? { cx: W / 2, cy: H / 2, r: 30 } : { cx: 70, cy: 48, r: 30 }); // clear of the menu button, over a full-size card's top left
 const cornerSign = (compact: boolean) => (compact ? { x: 96, y: 66 } : { x: 100, y: 72 });
 function repeat(from: number, to: number, step: number, draw: (at: number, i: number) => string): string {
   return Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => draw(from + i * step, i)).join(' ');
@@ -139,13 +139,13 @@ const edge = (state: PictureState) => ({ stroke: ink, strokeWidth: 1.6, vectorEf
 /** A patch of ground: its marks alone while open, coloured in for a yes. For a no it is hatched, and a round window keeps
  *  the marks in sight, so that it still says which ground (as the category's mark does). */
 function GroundCard({ ground, state, compact, name }: { ground: Ground; state: PictureState; compact: boolean; name: string }) {
-  const clip = useId(), { fill, line, d } = GROUND_LINES[ground], patch = { x: 3, y: 3, width: W - 6, height: H - 6, rx: 6 };
+  const clip = useId(), { fill, line, d } = GROUND_LINES[ground], view = windowOf(compact), patch = { x: 3, y: 3, width: W - 6, height: H - 6, rx: 6 };
   return (
     <Card kind="ground" state={state} compact={compact} name={name}>{hatch => <>
-      <clipPath id={clip}>{state === 'no' ? <circle {...WINDOW} /> : <rect {...patch} />}</clipPath>
+      <clipPath id={clip}>{state === 'no' ? <circle {...view} /> : <rect {...patch} />}</clipPath>
       <rect {...patch} fill={state === 'open' ? paper : state === 'yes' ? fill : `url(#${hatch})`} />
       <g clipPath={`url(#${clip})`}>
-        {state === 'no' && <circle {...WINDOW} fill={paper} />}
+        {state === 'no' && <circle {...view} fill={paper} />}
         <path d={d(compact ? 2 : 1)} fill="none" stroke={line} strokeWidth={compact ? 3.4 : 1.8} />
       </g>
       <rect {...patch} fill="none" {...edge(state)} />
@@ -174,11 +174,12 @@ function WeightCard({ band, state, compact, name }: { band: SizeBand; state: Pic
 
 /** No true picture: the category's mark. */
 function MarkCard({ category, state, compact, name }: { category: ChargeCategory; state: PictureState; compact: boolean; name: string }) {
+  const view = windowOf(compact);
   return (
     <Card kind="mark" state={state} compact={compact} name={name}>{hatch => <>
       <rect x="3" y="3" width={W - 6} height={H - 6} rx="6" fill={state === 'open' ? paper : state === 'yes' ? PAINT.yes : `url(#${hatch})`} {...edge(state)} />
-      <circle {...WINDOW} fill={paper} />
-      <Icon category={category} x={W / 2} y={H / 2} size={42} />
+      <circle {...view} fill={paper} />
+      <Icon category={category} x={view.cx} y={view.cy} size={42} />
       <StateSign state={state} {...cornerSign(compact)} r={signSize(W, compact)} />
     </>}</Card>
   );
