@@ -4,6 +4,10 @@
 import { useId } from 'react';
 import { GALAPAGOS, GREENLAND, REGION_SHAPES, regionsInView, viewOf } from '@/clueGame/regionMap';
 
+/** The part of a full-size picture's width and height that the menu button covers, at the picture's top left (RoundPanel):
+ *  what is asked stays clear of it. A compact one has no button. */
+const MENU_CORNER = [0.3, 0.4] as const;
+
 /** `open`: the camera hasn't answered. Told apart without colour: a dashed edge; filled with ✓; hatched with ✗. */
 export type PictureState = 'open' | 'yes' | 'no';
 export const PAINT = { ink: '#383329', soft: '#8f897c', paper: '#fcfbfa', ground: '#f3efe5', yes: '#4fae8f' } as const;
@@ -45,14 +49,14 @@ export function RegionMap({ region, state, earlier, compact, name }: {
   const hatch = useId();
   const states = new Map<string, PictureState>([...earlier.map(other => [other.region, other.state] as const), [region, state]]);
   const { regions, box } = regionsInView(region, earlier.map(other => other.region), compact);
-  const view = viewOf(box), width = view[2];
+  const view = viewOf(box, compact ? undefined : MENU_CORNER), width = view[2];
   const looks = (now: PictureState) => ({
     fill: now === 'open' ? '#fff' : now === 'yes' ? PAINT.yes : `url(#${hatch})`,
     stroke: PAINT.ink, strokeWidth: 2.4, strokeDasharray: now === 'open' ? '4 3' : undefined, vectorEffect: 'non-scaling-stroke',
     paintOrder: 'stroke', // the outline goes under the fill, or it would paint small islands black
   }) as const;
   return (
-    <svg data-picture="map" data-state={state} role="img" aria-label={name} viewBox={view.join(' ')} className="block h-full w-full rounded-xs" style={{ background: SEA }}>
+    <svg data-picture="map" data-state={state} role="img" aria-label={name} viewBox={view.join(' ')} preserveAspectRatio="xMaxYMid" className="block h-full w-full rounded-xs" style={{ background: SEA }}>
       <defs><Hatch id={hatch} size={width * (compact ? 0.11 : 0.045)} /></defs>
       {/* A new key draws a new view, which fades in. */}
       <g key={view.join(' ')} className="motion-safe:transition-opacity motion-safe:duration-300 motion-safe:starting:opacity-0">

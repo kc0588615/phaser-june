@@ -227,13 +227,21 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     return evaluate(() => {
       window.__cc.speed(4);
       const { suspects, mysteryId, orders, marked, status, seed } = window.__cc.clue();
-      return { suspects, mysteryId, tags: orders.map(order => order.tag), marked, status, seed, corner: document.querySelector('[data-trail]')?.textContent ?? null, title: document.title };
+      return { suspects, mysteryId, tags: orders.map(order => order.tag), marked, status, seed, corner: document.querySelector('table[aria-label="Evidence"] thead td')?.innerText.replace(/\s+/g, ' ').trim() ?? null, title: document.title };
     });
   };
   const cardUp = ({ waitFor }) => waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 20_000, CARD);
   const menuUp = async tab => {
     await tap(tab, 'button[aria-label="Menu"]');
     await tab.waitFor(() => Boolean(document.querySelector('[role=dialog] nav[aria-label="Go to"]')), 'the menu', 5000);
+  };
+  /** Whether the menu has hearts; opens and closes it. */
+  const hasHearts = async tab => {
+    await menuUp(tab);
+    const hearts = await tab.evaluate(() => Boolean(document.querySelector('[role=dialog] [role=img][aria-label$=hearts]')));
+    await tab.evaluate(() => document.querySelector('[role=dialog] button[aria-label="Close"]').click());
+    await tab.waitFor(() => !document.querySelector('[role=dialog]'), 'the menu to close', 5000);
+    return hearts;
   };
   /** The field journal, opened from the menu: its count, and each animal with its mark when it is only met. */
   const journalOn = async tab => {
@@ -654,7 +662,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         const wanted = { suspects: sorted(animals.map(name => animalOf(name).id)), mystery: animalOf(mystery).id, tags: questions.map(({ tag }) => tag) };
         const isDeal = board => same({ suspects: sorted(board.suspects), mystery: board.mysteryId, tags: board.tags }, wanted) && board.seed === seed;
         check(`chapter: board ${n}: the round's animals and questions, and the seed's mystery`, isDeal(dealt) && dealt.status === 'playing' && dealt.marked.length === 0, JSON.stringify({ dealt, wanted }));
-        check(`chapter: board ${n}: the corner says which round it is`, dealt.corner === say('round.progress', { n, total }) && dealt.title.startsWith(say('chapter.name')), JSON.stringify([dealt.corner, dealt.title]));
+        check(`chapter: board ${n}: the corner says the moves left and nothing else`, dealt.corner === '30 moves left' && dealt.title.startsWith(say('chapter.name')), JSON.stringify([dealt.corner, dealt.title]));
         report.chapter.rounds.push({ round: n, mystery, tags: dealt.tags });
 
         if (round > 0) {
@@ -670,7 +678,9 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
           await screenshot('20-chapter-board.png', tab);
           await tap(tab, 'button[aria-label="Menu"]');
           const menu = await waitFor(() => document.querySelector('[role=dialog]:has(nav[aria-label="Go to"])')?.innerText, 'the menu', 5000);
-          check('chapter: the menu names the chapter, the round and the address of this very run', menu.startsWith(say('chapter.name')) && menu.includes(dealt.corner) && menu.includes(`${EXPLORE_PATH}&seed=${seed}`), menu.slice(0, 200));
+          const gems = await evaluate(() => [...document.querySelectorAll('[role=dialog] [data-menu-gem]')].map(el => [el.dataset.menuGem, el.querySelector('b').textContent]));
+          check('chapter: the menu counts each question\'s gems', same(gems, dealt.tags.map(tag => [tag, '0 of 20'])), JSON.stringify(gems));
+          check('chapter: the menu names the chapter, the round and the address of this very run', menu.startsWith(say('chapter.name')) && menu.includes(say('round.progress', { n, total })) && menu.includes(`${EXPLORE_PATH}&seed=${seed}`), menu.slice(0, 200));
           await checkNoTrail(tab, 'the menu');
           await press(tab, '[role=dialog]', 'How to play');
           await waitFor(() => { const tips = document.querySelector('details[data-more-tips]'); if (tips) tips.open = true; return Boolean(tips); }, 'how to play', 5000);
@@ -895,7 +905,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const place = continents.reduce((most, other) => (other.speciesIds.length > most.speciesIds.length ? other : most));
       await open(tab, `/explore/?place=${encodeURIComponent(place.key)}`);
       const other = await boardOn(tab);
-      check('chapter: a continent game in between is its own, with hearts', other.suspects.every(id => place.speciesIds.includes(id)) && other.seed !== dealt.seed && await evaluate(() => Boolean(document.querySelector('[role=img][aria-label$=hearts]'))), JSON.stringify(other));
+      check('chapter: a continent game in between is its own, with hearts', other.suspects.every(id => place.speciesIds.includes(id)) && other.seed !== dealt.seed && await hasHearts(tab), JSON.stringify(other));
       await evaluate(id => window.__nameIt(id), other.mysteryId);
       await cardUp(tab);
       check('chapter: the continent round leaves the chapter\'s board as it was', JSON.stringify(await inTab(tab, BOARD_KEY)) === kept);
@@ -1283,17 +1293,16 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     const oldLinks = () => inContext(async tab => {
       const { evaluate } = tab;
       const place = continents[0];
-      const hasHearts = () => evaluate(() => Boolean(document.querySelector('[role=img][aria-label$=hearts]')));
       await open(tab, `/explore/?place=${encodeURIComponent(place.key)}`);
       const there = await boardOn(tab);
-      check('chapter: ?place= still plays its continent', there.suspects.every(id => place.speciesIds.includes(id)) && await hasHearts(), JSON.stringify(there));
+      check('chapter: ?place= still plays its continent', there.suspects.every(id => place.speciesIds.includes(id)) && await hasHearts(tab), JSON.stringify(there));
       const kept = JSON.stringify(await inTab(tab, EXPLORE_KEY));
       const seeded = [];
       for (let i = 0; i < 2; i++) {
         await open(tab, `/explore/?seed=${seed}`);
         seeded.push(await boardOn(tab));
       }
-      check('chapter: ?seed= still names one game, and is never saved', same(seeded[0], seeded[1]) && seeded[0].seed === seed && await hasHearts() && JSON.stringify(await inTab(tab, EXPLORE_KEY)) === kept, JSON.stringify(seeded));
+      check('chapter: ?seed= still names one game, and is never saved', same(seeded[0], seeded[1]) && seeded[0].seed === seed && await hasHearts(tab) && JSON.stringify(await inTab(tab, EXPLORE_KEY)) === kept, JSON.stringify(seeded));
       await open(tab, `/explore/?place=${encodeURIComponent(place.key)}&chapter=${CHAPTER}&seed=${seed}`);
       checkPrimer(0, await screenOn(tab, 'primer'));
       await tap(tab, '[data-next]');

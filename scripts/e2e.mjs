@@ -941,9 +941,8 @@ async function main() {
         return { row: Boolean(row), play: shown };
       }, place.name).catch(error => ({ error: error.message }));
       const globePlayed = await waitFor(() => location.pathname.startsWith('/explore') && window.__cc?.state?.().ready, 'the board from the globe', 60_000).catch(() => false);
-      await waitFor(() => document.querySelector('[data-place]'), 'the top bar\'s place', 5000).catch(() => null);
-      const playedAt = await evaluate(() => ({ search: location.search, place: document.querySelector('[data-place]')?.textContent.trim() ?? null }));
-      check('ux5 globe: a continent picked from the list plays: the board is ready, the address names the place and the top bar shows its name', Boolean(globePlayed) && playedAt.search.includes('place=') && playedAt.place === place.name, JSON.stringify({ ...pickAndPlay, ready: Boolean(globePlayed), ...playedAt, want: place.name }));
+      const playedAt = await evaluate(() => ({ search: location.search, place: document.querySelector('main h1')?.textContent.trim() ?? null }));
+      check('ux5 globe: a continent picked from the list plays: the board is ready, the address and the page\'s heading name the place', Boolean(globePlayed) && playedAt.search.includes('place=') && playedAt.place === place.name, JSON.stringify({ ...pickAndPlay, ready: Boolean(globePlayed), ...playedAt, want: place.name }));
       await evaluate(() => sessionStorage.removeItem('cc:explore:game'));
 
       // 2. The animal board for that continent (plan 044).
@@ -1143,9 +1142,9 @@ async function main() {
         if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.row && seen.board && seen.ticker.top >= seen.row.top && seen.row.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
         check(`ux7 order: at ${width}x${height} the field guide starts at the status row's top and keeps its height (${guideHeight} px)`, Boolean(seen.row && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.row.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
       }
-      // ux6: the top bar says what its numbers are ("Animal 1 of 5", the place, "N moves left"), each phrase on one line in
-      // the grid's corner, and the corner no taller than a column header (so the board and the gem floors don't move).
-      // Narrow phones (under 352) keep "1 of 5" and "N moves"; at 320 the corner may grow to 80 px.
+      // ux6: the grid's corner holds the menu button and "N moves left", on one line, and nothing else; it is no taller than
+      // a column header (so the board and the gem floors don't move). Narrow phones (under 352) keep "N moves"; at 320 the
+      // corner may grow to 80 px. The menu says the rest: the place, which animal, the hearts, each question's gems.
       const topBar = () => evaluate(() => {
         // The text a reader sees: text nodes outside anything hidden or sr-only (a 1px absolute box), spaces collapsed.
         const hidden = (node, root) => {
@@ -1167,9 +1166,9 @@ async function main() {
         const corner = document.querySelector('button[aria-label="Menu"]')?.closest('td');
         const th = [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag] > button')].map(button => button.getBoundingClientRect().height);
         const box = corner?.getBoundingClientRect();
-        const parts = Object.fromEntries(['trail', 'place', 'moves'].map(key => [key, seen(corner?.querySelector(`[data-${key}]`))]));
-        for (const part of Object.values(parts)) if (part) part.inCorner = Boolean(box) && part.right <= box.right + 0.5;
-        return { ...parts, corner: corner?.firstElementChild ? Math.round(corner.firstElementChild.getBoundingClientRect().height * 10) / 10 : null, th: th.length ? Math.round(Math.max(...th) * 10) / 10 : null };
+        const moves = seen(corner?.querySelector('[data-moves]'));
+        if (moves) moves.inCorner = Boolean(box) && moves.right <= box.right + 0.5;
+        return { moves, all: seen(corner)?.text ?? null, corner: corner?.firstElementChild ? Math.round(corner.firstElementChild.getBoundingClientRect().height * 10) / 10 : null, th: th.length ? Math.round(Math.max(...th) * 10) / 10 : null };
       }).catch(error => ({ error: String(error) }));
       const trailRounds = RULES?.trailRounds ?? 5;
       const bars = {};
@@ -1178,15 +1177,30 @@ async function main() {
         await sleep(800);
         const bar = await topBar();
         bars[`${width}x${height}`] = bar;
-        const line = part => Boolean(part?.oneLine && part.fits && part.inCorner);
-        if (kind === 'full') {
-          check(`ux6 top bar: at ${width}x${height} it reads "Animal 1 of ${trailRounds}", "${place.name}" and "N moves left", each on one line in the corner`,
-            bar.trail?.text === `Animal 1 of ${trailRounds}` && bar.place?.text === place.name && /^\d+ moves? left$/.test(bar.moves?.text ?? '') && line(bar.trail) && line(bar.place) && line(bar.moves), JSON.stringify(bar));
-        } else {
-          check(`ux6 top bar: at ${width}x${height} it shows "1 of ${trailRounds}" and "N moves"${kind === 'narrow' ? ', each on one line' : ''}`,
-            bar.trail?.text === `1 of ${trailRounds}` && /^\d+ moves?$/.test(bar.moves?.text ?? '') && (kind !== 'narrow' || (line(bar.trail) && line(bar.moves))), JSON.stringify(bar));
-        }
-        check(`ux6 top bar: at ${width}x${height} the corner is ${kind === 'tiny' ? 'at most 80 px tall' : 'no taller than a column header'}`, bar.corner !== null && (kind === 'tiny' ? bar.corner <= 80 : bar.th !== null && bar.corner <= bar.th + 0.5), JSON.stringify({ corner: bar.corner, th: bar.th }));
+        const words = kind === 'full' ? 'N moves left' : 'N moves';
+        check(`ux6 corner: at ${width}x${height} it reads "${words}" on one line, and nothing else`,
+          (kind === 'full' ? /^\d+ moves? left$/ : /^\d+ moves?$/).test(bar.moves?.text ?? '') && bar.moves.oneLine && bar.moves.fits && bar.moves.inCorner && bar.all === bar.moves.text, JSON.stringify(bar));
+        check(`ux6 corner: at ${width}x${height} the corner is ${kind === 'tiny' ? 'at most 80 px tall' : 'no taller than a column header'}`, bar.corner !== null && (kind === 'tiny' ? bar.corner <= 80 : bar.th !== null && bar.corner <= bar.th + 0.5), JSON.stringify({ corner: bar.corner, th: bar.th }));
+        if (width !== 390 && kind !== 'tiny') continue;
+        const menu = await evaluate(async () => {
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          document.querySelector('button[aria-label="Menu"]').click();
+          await wait(500);
+          const sheet = document.querySelector('[role=dialog]:has(nav[aria-label="Go to"])');
+          const text = el => el?.innerText.replace(/\s+/g, ' ').trim() ?? null;
+          const seen = {
+            title: text(sheet.querySelector('h2')), stats: text(sheet.querySelector('h2 + p')), hearts: sheet.querySelector('h2 + p [role=img]')?.getAttribute('aria-label') ?? null,
+            gems: [...sheet.querySelectorAll('[data-menu-gem]')].map(el => ({ tag: el.dataset.menuGem, says: text(el.querySelector('b')), fits: el.scrollWidth <= el.clientWidth })),
+            rings: [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => ({ tag: th.dataset.tag, have: th.querySelector('[data-count]')?.dataset.count })),
+          };
+          sheet.querySelector('button[aria-label="Close"]').click();
+          await wait(500);
+          return { ...seen, closed: !document.querySelector('[role=dialog]') };
+        }).catch(error => ({ error: String(error) }));
+        const [allHearts, need] = [RULES?.hearts ?? 3, RULES?.orderSize ?? 20];
+        check(`ux6 menu: at ${width}x${height} it names the place, "Animal 1 of ${trailRounds}", the hearts, and each question's gems as its ring has them`,
+          menu.title === place.name && menu.stats?.startsWith(`Animal 1 of ${trailRounds}`) && menu.hearts === `${allHearts} of ${allHearts} hearts` && menu.gems?.length === 4 && menu.closed
+            && menu.gems.every((gem, i) => gem.fits && gem.tag === menu.rings[i].tag && gem.says === `${menu.rings[i].have} of ${need}`), JSON.stringify(menu));
       }
       // ux4: on wide screens (lg, the 460px sidebar) the photos grow to about 48 px, every animal's name still fits two
       // lines beside one, and so does every column label.
@@ -2712,7 +2726,7 @@ async function main() {
           check(`round ${n} move ${moves}: settles`, !result.timedOut);
           check(`round ${n} move ${moves}: nothing on screen covers the board`, !result.blocked, result.blocked ?? '');
           if (result.counted) check(`round ${n} move ${moves}: uses exactly one move`, state.movesLeft === before.movesLeft - 1, `${before.movesLeft} -> ${state.movesLeft}`);
-          // ux6: the first time a move leaves one move, the top bar says so in the singular.
+          // ux6: the first time a move leaves one move, the corner says so in the singular.
           if (state.movesLeft === 1 && lastMove === null) {
             lastMove = await evaluate(async () => {
               const moves = () => document.querySelector('[data-moves]');

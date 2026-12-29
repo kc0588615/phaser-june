@@ -5,13 +5,13 @@
 import Link from 'next/link';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowUpRight, Ban, BookOpen, Camera, ChevronLeft, ChevronRight, CircleHelp, Gem, Globe2, HeartCrack, ListTree, NotebookPen, Pause } from 'lucide-react';
+import { ArrowUpRight, Ban, BookOpen, Camera, ChevronLeft, ChevronRight, CircleHelp, Gem, Globe2, Heart, HeartCrack, ListTree, NotebookPen, Pause } from 'lucide-react';
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion, type PanInfo } from 'motion/react';
 import { PENCIL_POINTS, sharpEye, type AnimalRound } from '@/clueGame/animalBoard';
 import type { AnimalSession } from '@/clueGame/animalSession';
 import { clueFace } from '@/clueGame/clueFaces';
 import type { CluePool, PoolSpecies } from '@/clueGame/pool';
-import { CATEGORY_LABELS, CHARGE_CATEGORIES, categoryOf, prefixOf, type Animal, type ChargeCategory, type Sign } from '@/clueGame/questionMatch';
+import { CATEGORY_LABELS, CHARGE_CATEGORIES, categoryOf, columnLabel, prefixOf, type Animal, type ChargeCategory, type Sign } from '@/clueGame/questionMatch';
 import { signCategory, signPhrase } from '@/clueGame/signs';
 import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
 import { FactsWithSources } from '@/components/clueGame/FactsWithSources';
@@ -23,6 +23,7 @@ import { backdropMotion, dialogMotion, drawerUpMotion, SMALL, useOverlayPresence
 import { currentTheme, setTheme } from '@/lib/theme';
 import { SuspectPhoto } from './AnimalCard';
 import { CategoryMark } from './CategoryMark';
+import { FaceIcon } from './FaceIcon';
 import type { ChapterBoard } from './useAnimalSession';
 
 export const ANIMAL_HOW_TO_KEY = 'critter-connect:animal-board-how-to:v6';
@@ -475,6 +476,8 @@ export function NotesList({ round }: { round: AnimalRound }) {
   );
 }
 
+/** A small fact beside others in the menu's head. */
+const FACT = 'rounded-xs bg-neutral-3 px-xs py-xxs text-xs text-neutral-8';
 /** A grouped list of rows, cc Menu style: one surface, rows split by a line. */
 const GROUP = 'm-0 flex list-none flex-col overflow-hidden rounded-s bg-neutral-3 p-0';
 const MENU_ROW = 'flex min-h-13 w-full items-center gap-s px-s text-left text-m font-medium text-neutral-10 no-underline hover:bg-neutral-4 focus-visible:-outline-offset-2 [li:not(:last-child)>&]:shadow-[inset_0_-1px_0_0_var(--neutral-4)]';
@@ -498,11 +501,20 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
   );
 }
 
-/** The menu behind the grid's corner button: the place and trail, then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
-export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
+/** One question's gems, as the grid shows them. */
+interface MenuGem { tag: string; gem: AnimalRound['orders'][number]['gem']; have: number; answer: 'yes' | 'no' | null }
+
+/** The menu: the place and trail, each question's gems so far (or the camera's answer), then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
+export function GameMenu({ title, stats, hearts, gems, orderSize, seed, replayPath, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
   title: string;
   /** Where the trail stands ([label, value]), or a chapter's board ([line]); null while loading. */
   stats: Array<[label: string, value?: string | number]> | null;
+  /** Left, of how many; null on a chapter's board. */
+  hearts: [number, number] | null;
+  /** In column order. */
+  gems: MenuGem[];
+  /** Gems a question needs. */
+  orderSize: number;
   /** This session's seed, and the address that deals the same animals again. */
   seed: number;
   replayPath: string;
@@ -529,11 +541,31 @@ export function GameMenu({ title, stats, seed, replayPath, soundOn, onSound, aut
       title={title}
       detail={stats ? (
         <p className="m-0 flex flex-wrap gap-xxs">
-          {stats.map(([label, value]) => <span key={label} className="rounded-xs bg-neutral-3 px-xs py-xxs text-xs text-neutral-8">{label}{value !== undefined && <> <b className="font-data font-medium text-neutral-10">{value}</b></>}</span>)}
+          {stats.map(([label, value], i) => (
+            <Fragment key={label}>
+              <span className={FACT}>{label}{value !== undefined && <> <b className="font-data font-medium text-neutral-10">{value}</b></>}</span>
+              {i === 0 && hearts && (
+                <span className={`${FACT} flex items-center`} role="img" aria-label={`${hearts[0]} of ${hearts[1]} hearts`}>
+                  {Array.from({ length: hearts[1] }, (_, at) => <Heart key={at} className={`h-3 w-3 ${at < hearts[0] ? 'fill-error text-error' : 'text-control-edge'}`} aria-hidden="true" />)}
+                </span>
+              )}
+            </Fragment>
+          ))}
         </p>
       ) : <p className="m-0 text-xs text-neutral-7">Loading animals…</p>}
       onClose={onClose}
     >
+      {gems.length > 0 && (
+        <ul aria-label="Gems" className="m-0 mb-s flex list-none gap-xxs p-0">
+          {gems.map(({ tag, gem, have, answer }) => (
+            <li key={tag} data-menu-gem={tag} className="flex min-w-0 flex-1 flex-col items-center gap-xxs rounded-xs bg-neutral-3 px-xxs py-xs text-center text-xs text-neutral-8">
+              <FaceIcon gem={gem} face={clueFace(tag)} className="h-6 w-6 text-[13px]" />
+              <b className="font-medium text-neutral-10">{answer ? (answer === 'yes' ? 'Yes' : 'No') : `${have} of ${orderSize}`}</b>
+              <span lang="en">{columnLabel(tag)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <nav aria-label="Go to">
         <ul className={GROUP}>
           <MenuLink href="/" icon={<Globe2 className={icon} aria-hidden="true" />}>Back to the globe</MenuLink>

@@ -17,7 +17,7 @@ const PHONES = [
   { size: [360, 800], head: 64, row: 56, photo: 44, status: 56, board: 360 },
   { size: [375, 667], head: 53, row: 34, photo: 30, status: 56, board: 368 },
   { size: [360, 640], head: 53, row: 34, photo: 30, status: 56, board: 341 },
-  { size: [320, 720], head: 74, row: 52, photo: 44, status: 56, board: 310 },
+  { size: [320, 720], head: 60, row: 52, photo: 44, status: 56, board: 320 },
   { size: [375, 548], head: 53, row: 34, photo: 30, status: 40, board: 265 },
 ];
 /** And each window: `room` is what is left under the first witness note, null where the notes are a drawer. */
@@ -36,7 +36,7 @@ const CHAPTER_SIZES = [
   { size: [360, 800], panel: 136, row: 44, board: 360 },
   { size: [375, 667], panel: 98, row: 34, board: 326 },
   { size: [360, 640], panel: 98, row: 34, board: 299 },
-  { size: [320, 720], panel: 98, row: 43.6, board: 310 },
+  { size: [320, 720], panel: 98, row: 43.6, board: 320 },
   { size: [375, 548], panel: 42, row: 34, board: 263 },
   { size: [1024, 400], panel: 98, row: 40, photo: 36, room: null },
   { size: [1024, 520], panel: 98, row: 40, photo: 36, room: null },
@@ -482,15 +482,28 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       const ticker = document.querySelector('button[aria-label="Pause the clue line"]');
       const lineShown = ticker?.checkVisibility() ?? false;
       const text = ticker?.querySelector('[data-line]');
-      const facts = [...panel.querySelectorAll('[data-panel-stamp], [data-panel-count], [data-panel-caption]')];
+      const facts = [...panel.querySelectorAll('[data-panel-stamp], [data-panel-caption]')];
       const inside = el => box(el).left >= box(panel).left - 0.5 && box(el).right <= box(panel).right + 0.5 && box(el).top >= box(panel).top - 0.5 && box(el).bottom <= box(panel).bottom + 0.5;
       const whole = el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
       const parts = [label, ...(lineShown ? [ticker] : []), strip];
+      const menu = one('button[aria-label="Menu"]');
+      const meets = (a, b) => box(a).left < box(b).right - 0.5 && box(b).left < box(a).right - 0.5 && box(a).top < box(b).bottom - 0.5 && box(b).top < box(a).bottom - 0.5;
+      /** How much of an asked region lies under the menu button, in px. */
+      const under = region => {
+        const at = region.getScreenCTM().inverse(), { left, top, right, bottom } = box(menu);
+        let hidden = 0;
+        for (let x = left; x <= right; x++) for (let y = top; y <= bottom; y++) if (region.isPointInFill(new DOMPoint(x, y).matrixTransform(at))) hidden++;
+        return hidden;
+      };
       const misfits = [
+        ...(document.querySelectorAll('button[aria-label="Menu"]').length === 1 && Boolean(menu) === lineShown ? [] : ['the menu button is not on the picture, or, in the smallest panel, not in the table\'s corner alone']),
+        ...[label, rule, ...chips, ...facts, ...(lineShown ? [ticker] : []), ...panel.querySelectorAll('[data-panel-picture] [data-sign]')].filter(el => el && menu && meets(menu, el)).map(el => `under the menu button: ${el.dataset.sign ?? el.textContent}`),
+        ...[...panel.querySelectorAll('[data-panel-picture] [data-region]')].filter(el => menu && under(el) > 0).map(el => `under the menu button: ${el.dataset.region}`),
+        ...(/\d+ (of|\/) 20|\d+\/20/.test(panel.innerText) ? ['a gem count in the panel'] : []),
         ...[label, rule, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
-        ...[label, rule, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
+        ...[menu, label, rule, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
         ...parts.slice(1).filter((el, i) => box(el).top < box(parts[i]).bottom - 0.5).map(el => `overlaps: ${el.textContent.slice(0, 30)}`),
-        ...[rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
+        ...[menu, rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
       ];
       return {
         viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.innerText, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
@@ -714,7 +727,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         const panel = document.querySelector('[data-round-panel]');
         const picture = panel.querySelector('[data-panel-picture]');
         return {
-          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').innerText, count: panel.querySelector('[data-panel-count]')?.dataset.panelCount ?? null, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
+          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').innerText, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
           state: picture.querySelector('[data-picture]')?.dataset.state ?? null, regions: Object.fromEntries([...picture.querySelectorAll('[data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...picture.querySelectorAll('[data-sign]')].map(el => el.dataset.sign),
           captions: [...panel.querySelectorAll('[data-panel-caption]')].map(el => el.textContent), rule: panel.querySelector('[data-panel-rule]')?.dataset.panelRule ?? null, moves: picture.getAnimations({ subtree: true }).length,
           heads: Object.fromEntries([...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => [th.dataset.tag, { count: th.querySelector('[data-count]')?.dataset.count ?? null, stamp: th.querySelector('[data-stamp]')?.dataset.stamp ?? null }])),
@@ -732,13 +745,13 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       requestAnimationFrame(tick);
       window.__stopPanel = () => { on = false; return seen; };
     });
-    /** Whether the panel says no more than the heads do in this frame: a count as in the ring, an answer (a stamp, a filled or hatched picture, a ✓ or ✗) only where one is stamped. */
-    const saysNoMore = ({ kind, label, count, stamp, state, regions, signs, heads }) => {
+    /** Whether the panel says no more than the heads do in this frame: no gem count, and an answer (a stamp, a filled or hatched picture, a ✓ or ✗) only where one is stamped. */
+    const saysNoMore = ({ kind, label, stamp, state, regions, signs, heads }) => {
       if (kind !== 'question') return true;
       const [tag] = Object.keys(heads).filter(other => traitLabel(other) === label);
       const head = heads[tag];
       const told = Object.entries(regions).filter(([, look]) => look !== 'open');
-      return Boolean(head) && stamp === head.stamp && state === (head.stamp ?? 'open') && (head.stamp !== null || count === head.count)
+      return Boolean(head) && stamp === head.stamp && state === (head.stamp ?? 'open')
         && told.every(([region, look]) => heads[`region:${region}`]?.stamp === look) && signs.length === (state === 'open' || Object.keys(regions).length > 0 ? told.length : 1);
     };
     /** The views in the order they came. */
@@ -797,7 +810,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         await click(headOf(right.tag));
         const open = await panelWhen(seen => seen.label === traitLabel(right.tag));
         if (!still) {
-          check('panel: a question tapped shows open, with its count', open.kind === 'question' && open.facts.join() === PANEL_TEXT.gems(15, 20) && open.picture === `${traitLabel(right.tag)}: ${PANEL_TEXT.state.open}` && open.misfits.length === 0, JSON.stringify(open));
+          check('panel: a question tapped shows open, without a gem count', open.kind === 'question' && open.facts.length === 0 && open.picture === `${traitLabel(right.tag)}: ${PANEL_TEXT.state.open}` && open.misfits.length === 0, JSON.stringify(open));
           await checkAxe('an open question in the panel', '[data-round-panel]');
           await shoot('30-panel-filling', { dark: false });
         }
@@ -816,7 +829,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         check(`panel: ${label}: of all that, the panel shows the left answer, and nothing in between`, viewsOf(frames).join() === [right, left].map(({ tag }) => `question ${traitLabel(tag)}`).join() && told.label === traitLabel(left.tag) && told.facts[0] === (left.row[at] ? 'Yes' : 'No'), brief);
         check(`panel: ${label}: it still shows it 2 s later, the animal ruled out by then`, later.kind === 'question' && later.label === traitLabel(left.tag), brief);
         const early = frames.filter(frame => !saysNoMore(frame));
-        check(`panel: ${label}: no count, answer, ✓ or ✗ in the panel before the question's own gems have landed`, frames.length > 1 && early.length === 0, JSON.stringify(early.slice(0, 2)));
+        check(`panel: ${label}: no answer, ✓ or ✗ in the panel before the question's own gems have landed`, frames.length > 1 && early.length === 0, JSON.stringify(early.slice(0, 2)));
         check(`panel: ${label}: the other answer keeps its mark on the map`, frames.at(-1).regions[right.tag.slice('region:'.length)] === (right.row[at] ? 'yes' : 'no') && frames.at(-1).signs.length === 2, JSON.stringify(frames.at(-1)));
         check(`panel: ${label}: a new map ${still ? 'is there at once' : 'fades in'}`, still ? frames.every(frame => frame.moves === 0) : frames.some(frame => frame.moves > 0), JSON.stringify(frames.map(({ label, moves }) => [label, moves])));
         if (still) continue;
@@ -984,16 +997,16 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       const grown = await clueNow();
       const most = mostGrown(before, grown);
       const gems = await panelNow();
-      check('panel: a move that brings only gems shows the question that got the most, with its count', grown.signs.length === before.signs.length && most.more >= 3 && gems.kind === 'question' && gems.label === traitLabel(most.tag) && gems.facts[0] === PANEL_TEXT.gems(grown.orders.find(({ tag }) => tag === most.tag).have, 20), JSON.stringify({ most, gems }));
+      check('panel: a move that brings only gems shows the question that got the most', grown.signs.length === before.signs.length && most.more >= 3 && gems.kind === 'question' && gems.label === traitLabel(most.tag) && gems.facts.length === 0, JSON.stringify({ most, gems }));
     };
 
-    /** A tapped question's gem count on the status line, on both games: it goes once more of its gems are in, and only then. */
+    /** A tapped question's gem count: on a continent the status line says it, until more of its gems are in; on a chapter's board nothing does. */
     const checkOldCount = async () => {
       const GEMS = 6;
       const old = `${GEMS} of 20 gems.`;
       /** Whether the status line and a live region say the count, with what the line shows and the event it is on. */
       const told = tag => evaluate((tag, old) => ({
-        line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, lives: [...document.querySelectorAll('[aria-live]')].some(el => el.textContent.includes(old)),
+        line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, lives: [...document.querySelectorAll('[aria-live]')].some(el => el.textContent.includes(old)), counted: [document.querySelector('main').innerText, ...[...document.querySelectorAll('[aria-live]')].map(el => el.textContent)].some(text => /\d+ of 20/.test(text)),
         ring: document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count ?? null,
       }), tag, old);
       for (const [game, start, key, from] of [['a continent', deal, EXPLORE_KEY, firstDeal], ['a chapter', () => dealChapter(1), BOARD_KEY, dealt[1]]]) { // the chapter's last: the next check is on its page
@@ -1008,7 +1021,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         const seen = [];
         for (const swap of swaps) {
           await click(headOf(asked.tag));
-          await waitFor(old => document.querySelector('[data-line]').textContent.includes(old), 'the tapped question\'s count', 5000, old);
+          await waitFor(words => document.querySelector('[data-line]').textContent.includes(words), 'the tapped question\'s line', 5000, game === 'a continent' ? old : asked.question);
           const tapped = await told(asked.tag);
           const before = await clueNow();
           await playSwap(swap);
@@ -1017,6 +1030,11 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         }
         const [elsewhere, own] = seen;
         const brief = JSON.stringify(seen);
+        if (game === 'a chapter') {
+          check('panel: a chapter: a move that brings a tapped question nothing leaves its line', elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line === elsewhere.tapped.line, brief);
+          check('panel: a chapter: neither the screen nor a live region says a gem count, tapped or after the question\'s gems land', own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && seen.every(({ tapped, after }) => !tapped.counted && !after.counted), brief);
+          continue;
+        }
         check(`panel: ${game}: a move that brings a tapped question nothing leaves its line`, elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line.includes(old) && elsewhere.after.lives, brief);
         check(`panel: ${game}: once a tapped question's new gems land, the status line has not the old count`, own.tapped.line.includes(old) && own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && !own.after.line.includes(old), brief);
         check(`panel: ${game}: nor has a live region`, own.tapped.lives && !own.after.lives, brief);
@@ -1083,7 +1101,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: reloaded on the round-end card, it tells the round so far, its answer first', again.kind === 'question' && again.label === traitLabel(orders[0].tag) && again.notes.disabled, JSON.stringify(again));
     };
 
-    /** Every question of round `n` open, one gem short: its name and its count fit beside the picture. */
+    /** Every question of round `n` open, one gem short: its name fits beside the picture, and the menu button hides nothing of it. */
     const checkOpen = async n => {
       await resumeWith(({ session: { round } }) => { for (const order of round.orders) order.have = round.rules.orderSize - 1; }, BOARD_KEY, dealt[n]);
       for (const size of NARROW) {
@@ -1093,7 +1111,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
           await click(headOf(tag));
           views.push(await panelWhen(seen => isSize(size)(seen) && seen.label === traitLabel(tag) && seen.misfits.length === 0));
         }
-        check(`panel: round ${n} at ${size.join('x')}, every open question fits whole with its count`, views.every(({ label, facts, misfits }, i) => label === traitLabel(dealt[n].session.round.orders[i].tag) && facts[0] === PANEL_TEXT.gems(19, 20) && misfits.length === 0), JSON.stringify(views.map(({ label, facts, misfits }) => ({ label, facts, misfits }))));
+        check(`panel: round ${n} at ${size.join('x')}, every open question fits whole and clear of the menu button`, views.every(({ label, facts, misfits }, i) => label === traitLabel(dealt[n].session.round.orders[i].tag) && facts.length === 0 && misfits.length === 0), JSON.stringify(views.map(({ label, facts, misfits }) => ({ label, facts, misfits }))));
       }
       await setSize(PHONES[0].size);
     };

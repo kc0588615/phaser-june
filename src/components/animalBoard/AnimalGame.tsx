@@ -1,15 +1,16 @@
 // The animal board screen (plans 044, 045). Mobile-first: the evidence grid on top
-// (its corner, the TopBar: menu, hearts, which animal, the place and moves left), then the status row (the status line
+// (its corner: the moves left and the menu button), then the status row (the status line
 // when the phone is tall enough, globals.css `roomy`, and the witness notes' button), then the board, which is as tall as
 // the screen is wide; a tall phone's spare height grows the grid's rows. A chapter's board has no status row: its picture
-// panel (RoundPanel), above the grid, holds the status line and the notes' button.
+// panel (RoundPanel), above the grid, holds the status line, the notes' button and (over
+// its picture) the menu button.
 // From the md breakpoint the board takes the left, the grid and status the right; from
 // lg the witness notes fill the space below them (no notes drawer there, unless the window is too short for a note).
 // In the grid, an animal's name pill picks it (tap), opens its field guide (hold)
 // and rules it out (slide right).
 import Head from 'next/head';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Gem, Heart, Menu, NotebookPen } from 'lucide-react';
+import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
@@ -110,27 +111,18 @@ type Sheet = { kind: 'suspect'; id: number } | { kind: 'notes' } | { kind: 'menu
  *  One that tells question `i`'s gem count (`gems`) goes once that changes. */
 interface Hint { id: number; text: ReactNode; seen: number; roundNo: number; own: boolean; gems?: { i: number; have: number } }
 
-// The grid's corner: the menu and hearts, then each phrase on its own unbroken line ("Animal 1 of 5" or a chapter's
-// "Round 1 of 3", the place, "30 moves left"), so the corner stays no taller than a column header and the board keeps
-// its size. Sizes follow the corner's width (@container); short screens may only shrink them to the same step. Narrow
-// phones keep "1 of 5" and "30 moves"; under 5.5rem the menu and hearts share a row and the text wraps under them.
-function TopBar({ onMenu, hearts, progress, placeName, movesLeft }: { onMenu: () => void; hearts: [number, number] | null; progress: ReactNode; placeName: string | null; movesLeft: number }) {
+function MenuButton({ onMenu, className }: { onMenu: () => void; className: string }) {
+  return <button type="button" onClick={onMenu} aria-label="Menu" className={`btn btn-icon shrink-0 ${className}`}><Menu className="h-5 w-5" aria-hidden="true" /></button>;
+}
+
+// The grid's corner: the moves left, after the menu button where no picture panel holds it. It stays no taller than a
+// column header, so the board keeps its size. Sizes follow the corner's width (@container); narrow phones keep "30 moves".
+function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: number }) {
   return (
     <div className="@container">
-      <div className="flex flex-wrap items-start gap-xxs pb-xxs short:pb-zero">
-        <div className="flex flex-col items-center @max-[5.5rem]:flex-row">
-          <button type="button" onClick={onMenu} aria-label="Menu" className="btn btn-ghost btn-icon shrink-0 @max-[9rem]:p-xs short:p-xs"><Menu className="h-5 w-5" /></button>
-          {hearts && (
-            <span className="flex" role="img" aria-label={`${hearts[0]} of ${hearts[1]} hearts`}>
-              {Array.from({ length: hearts[1] }, (_, i) => <Heart key={i} className={`h-3 w-3 ${i < hearts[0] ? 'fill-error text-error' : 'text-control-edge'}`} aria-hidden="true" />)}
-            </span>
-          )}
-        </div>
-        <div className="min-w-0 whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs">
-          <div data-trail>{progress}</div>
-          {placeName && <div data-place className="truncate narrow:sr-only">{placeName}</div>}
-          <div data-moves><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
-        </div>
+      <div className="flex flex-wrap items-center gap-xxs pb-xxs short:pb-zero">
+        {menuButton}
+        <div data-moves className={`whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs ${menuButton ? '' : 'pl-xxs'}`}><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
       </div>
     </div>
   );
@@ -360,6 +352,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     });
   }, [round, roundNo, shown, say]);
 
+  // On a chapter's board the counts are in the menu, and a ring shows each.
   const onQuestion = useCallback((i: number) => {
     const order = round?.orders[i];
     if (!order) return;
@@ -367,8 +360,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     look({ kind: 'question', tag: order.tag });
     say(<>{clueFace(order.tag)} {order.question} {answerShown(order.tag)
       ? <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>
-      : <span className="text-neutral-7">{have} of {size} gems.</span>}</>, true, { i, have });
-  }, [round, answerShown, look, say, shown, size]);
+      : !inChapter && <span className="text-neutral-7">{have} of {size} gems.</span>}</>, true, inChapter ? undefined : { i, have });
+  }, [round, answerShown, look, say, shown, size, inChapter]);
 
   // A tap picks an animal, which the panel then shows, or drops it, which leaves the panel as it is.
   const pickAnimal = useCallback((id: number) => {
@@ -441,7 +434,6 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const chapterText = chapterBoard?.text ?? null;
   const trail = session?.trail;
   const inTrail = trail ? Math.min(rules.trailRounds, trail.rounds + (session?.end ? 0 : 1)) : 0;
-  const progress = chapterBoard?.progress ?? <><span className="narrow:sr-only">Animal </span>{inTrail} of {rules.trailRounds}</>;
   const pick = round && selected !== null && round.status === 'playing' ? selected : null;
 
   // Round over: the mystery's row rises to the top of the grid first, then the round-end card opens over the board and
@@ -467,10 +459,10 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     void newest.offsetWidth; // restart the pulse
     newest.classList.add('ev-pulse');
   };
-  const corner = (
-    <TopBar onMenu={() => setSheet({ kind: 'menu' })} hearts={trail && !inChapter ? [trail.hearts, rules.hearts] : null}
-      progress={progress} placeName={inChapter ? null : placeName} movesLeft={round?.movesLeft ?? 0} />
-  );
+  // One on a page: over a chapter's picture, or in the grid's corner where there is no picture, or only a tiny one.
+  const menuOnPicture = inChapter && tickerShown;
+  const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 tall-panel:h-10 tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
+  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} />;
 
   // One of each on a page: in the status row, or in a chapter's picture panel. The panel shows the answers and the notes
   // as pictures, so the line there has only the hints and what just happened.
@@ -486,8 +478,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
       <main data-panel={inChapter || undefined} className={`flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] overscroll-none bg-neutral-1 text-neutral-10 md:grid md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_460px] ${inChapter ? "md:[grid-template-areas:'board_panel'_'board_grid'_'board_.'] lg:[grid-template-areas:'board_panel'_'board_grid'_'board_side']" : "md:[grid-template-areas:'board_grid'_'board_status'_'board_.'] lg:[grid-template-areas:'board_grid'_'board_status'_'board_side']"}`}>
         <h1 className="sr-only">{placeName ?? 'Critter Connect'}</h1>
         {inChapter && (
-          <RoundPanel focus={focus} known={known} speciesById={speciesById} nameOf={nameOf} orderSize={size} animals={round?.suspects.length ?? 0} compact={!tickerShown}
-            ticker={ticker} notesButton={notesButton} onNote={playing ? sign => look({ kind: 'note', sign }) : undefined} onRule={playing ? rule : undefined} />
+          <RoundPanel focus={focus} known={known} speciesById={speciesById} nameOf={nameOf} animals={round?.suspects.length ?? 0} compact={!tickerShown}
+            menuButton={menuOnPicture ? menuButton : null} ticker={ticker} notesButton={notesButton} onNote={playing ? sign => look({ kind: 'note', sign }) : undefined} onRule={playing ? rule : undefined} />
         )}
         <div ref={gridBox} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
           {session && round ? (
@@ -546,6 +538,9 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
             key="menu"
             title={placeName ?? 'Critter Connect'}
             stats={!trail ? null : chapterBoard ? [[chapterBoard.progress]] : [['Animal', `${inTrail} of ${rules.trailRounds}`], ['Trail', session?.trailNo ?? 1], ['Score', session?.score ?? 0]]}
+            hearts={trail && !inChapter ? [trail.hearts, rules.hearts] : null}
+            gems={round?.orders.map(({ gem }, i) => ({ ...known.questions[i], gem })) ?? []}
+            orderSize={size}
             seed={seed}
             replayPath={chapterBoard?.replayPath ?? explorePath({ place: continent && `continent:${continent}`, seed })}
             soundOn={soundOn}
