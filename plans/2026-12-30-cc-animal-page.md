@@ -580,7 +580,7 @@ One box is one session. Read the Brief, the Architecture items the step names, t
 
 ### Part 1: the animal page
 
-- [ ] 1. **What a page says, as data.** Items 1, 2, 3 and 7, the pure code only. Nothing changes on screen.
+- [x] 1. **What a page says, as data.** Items 1, 2, 3 and 7, the pure code only. Nothing changes on screen.
   - **Tests first,** since only `npm test` can see these. Ways to fail: (a) a clue whose category no group holds isn't an error; (b) the same for a fact; (c) `taxonomy` and `key_fact` clues are reported by mistake; (d) today's content is reported; (e) the two doors give one note different categories. Put (a) to (d) in `tests/clueGame/validatePool.test.ts`, and add `note.category` to what `content.test.ts:270` compares. Run `npm test`, see (a), (b) and (e) red, keep the output as `$S/s1-red.log`, then write the code.
   - `categories.ts`: "Behavior & diet" becomes "Habits" (`validatePool.test.ts:49` follows), and its comment that no screen reads the labels goes. `validatePool.ts`: the new error. `questionMatch.ts`: `FieldNote.category`; `Animal.tags` no longer optional. `questionMatchContent.ts`: both doors carry the category, facts too (`:186-187`).
   - `profiles.ts`: `traitDetail`, the countries helper, the realm labels. New: `spoilers.ts`, `animalPage.ts`.
@@ -853,6 +853,9 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - D20. 13 facts on 9 animals (4, 8, 18, 19, 22, 24, 32, 58, 77) show their source as a name and a link, not a full citation, because our citation list lacks those pages. Adding them is content work for later.
 - D21. The Animal Diversity Web links are 82, not 81. Four of those pages use an older Latin name.
 
+**While building**
+- D22. On the journal page of an animal on the board, "not in trees" is left out in every round. It has no label, only the record's sentence, and sentences are kept back there (D2).
+
 ## Log
 
 - 2026-12-30 03:49 UTC · Baseline: typecheck, lint and 324 unit tests pass; full E2E 2776/2776 (seed 7, 29 min). Counts, notes and links measured on the live pool; ADW links are 82, not 81.
@@ -862,5 +865,6 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - 2026-12-30 04:33 UTC · Gemini review: APPROVE_WITH_CHANGES, three MUST-FIX (no source mark on the "lives in trees" row; family names that give away region or water questions; `inert` not limited to narrow screens). The lead checked each in the code and data: all hold. For the Revision stage. No code changed.
 - 2026-12-30 04:47 UTC · Revision: `architect` rewrote the Architecture as one design; all MUST-FIX items adopted (8, two of them the same), one suggestion (Astra 4) and parts of a few others declined with reasons (Revision notes), 21 decisions listed for the owner (D1 to D21). The lead spot-checked the new code claims (note groups, saved rounds, live regions, journal merge): they hold. No code changed.
 - 2026-12-30 05:01 UTC · Steps: `planner` wrote 15 steps (six for part 1, two for part 2, four for part 3, three to close) and the Verification. The lead checked their files, line numbers, E2E settings, report format and saved-game claims against the code: they hold. No code changed.
+- 2026-12-30 05:07 UTC · Step 1: `animalPage.ts` and `spoilers.ts` written; notes carry their category; the content check refuses a category no group holds. Tests seen red first (`$S/s1-red.log`; the "Habits" rename red too), then typecheck, lint and 327 tests pass. `$S/scripts/s1-pages.mjs`: every measured number matches, and no board page says what its round asks. Content check on the live rows: 0 errors. Nothing changes on screen, so no E2E.
 
 ## Summary

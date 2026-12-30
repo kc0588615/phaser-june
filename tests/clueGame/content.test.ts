@@ -247,6 +247,7 @@ describe('witnessNameProblems', () => {
   });
 });
 
+// Plan 2026-12-30-cc-animal-page adds a way: 4. the two doors give one note different categories, or none.
 // Plan 2026-11-24-witness-signs S8: field notes are whole (no censoring). Written down first, the ways it could break:
 //   1. A profile's `animal.notes` aren't exactly its hand-written clues (`profile.clues`) then its facts
 //      (`profile.facts`), in profile order and whole, through animalsFromProfiles or animalsFromPool.
@@ -267,7 +268,8 @@ describe('Whole field notes', () => {
       assert.ok(fromPool, `${profile.commonName}: in the pool`);
       assert.deepEqual(fromProfile.notes.map(note => note.text), expected(profile), `1 ${profile.commonName} (profiles)`);
       assert.deepEqual(fromPool.notes.map(note => note.text), expected(profile), `1 ${profile.commonName} (pool)`);
-      assert.deepEqual(fromPool.notes.map(note => [note.text, note.tags]), fromProfile.notes.map(note => [note.text, note.tags]), `1 ${profile.commonName}: doors agree`);
+      assert.deepEqual(fromPool.notes.map(note => [note.text, note.tags, note.category]), fromProfile.notes.map(note => [note.text, note.tags, note.category]), `1 and 4 ${profile.commonName}: doors agree`);
+      assert.deepEqual(fromPool.notes.map(note => note.category), [...profile.clues, ...profile.facts].map(item => item.category), `4 ${profile.commonName}: the record's own category`);
       for (const note of [...fromProfile.notes, ...fromPool.notes]) assert.ok(!note.text.includes('____'), `2 ${profile.commonName}: "${note.text}"`);
     });
   });
@@ -290,7 +292,7 @@ describe('Unknown signs at the doors', () => {
     const warnings: string[] = [];
     const [animal] = animalsFromPool(pool, text => warnings.push(text));
     assert.deepEqual(warnings.sort(), ['zz_unknown_one', 'zz_unknown_three', 'zz_unknown_two'].map(tag => `Blanding's Turtle: skipping unknown sign "${tag}" from pool`));
-    const tags = animal.tags ?? [];
+    const { tags } = animal;
     for (const tag of ['hinged_shell', 'tree_dweller', 'size:small', 'covering:shell']) assert.ok(tags.includes(tag), tag);
     assert.ok(!tags.some(tag => tag.startsWith('zz_')), tags.join(', '));
     // The generated size clue stays in the guide, not the notes; the tagless hand-written clue stays a note, its tag gone.

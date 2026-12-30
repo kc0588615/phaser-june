@@ -109,7 +109,7 @@ interface AnimalInput {
   /** Generated trait clues and hand-written clues, in the profile's order; hand-written ones become field notes. */
   clues: Array<{ category: string; text: string; tags: readonly string[]; source: Source; handWritten: boolean }>;
   /** Fun facts, in the profile's order; they become field notes after the hand-written clues. */
-  facts: Array<{ text: string; source: Source }>;
+  facts: Array<{ category: string; text: string; source: Source }>;
   countries: Array<{ code: string; name: string }>;
 }
 
@@ -149,8 +149,8 @@ function buildAnimal(input: AnimalInput, warn: (text: string) => void): Animal {
 
   // Field notes, whole, in profile order: the hand-written clues, then the facts (the reveal card lists them all).
   const notes: FieldNote[] = [];
-  const items: Array<{ text: string; source: Source; tags?: readonly string[] }> = [...input.clues.filter(clue => clue.handWritten), ...input.facts];
-  for (const item of items) notes.push({ text: item.text, source: item.source, ...(item.tags?.length ? { tags: [...item.tags] } : {}) });
+  const items: Array<{ category: string; text: string; source: Source; tags?: readonly string[] }> = [...input.clues.filter(clue => clue.handWritten), ...input.facts];
+  for (const item of items) notes.push({ text: item.text, category: item.category, source: item.source, ...(item.tags?.length ? { tags: [...item.tags] } : {}) });
 
   const allTags = [...new Set(input.clues.flatMap(clue => clue.tags))];
   return {
@@ -185,7 +185,7 @@ export function animalsFromPool(pool: CluePool, warn: (text: string) => void = (
         handWritten: isHandWrittenClue({ category: clue.category, text: clue.label, tags: clue.compareTags }),
       })),
       facts: pool.facts.filter(fact => fact.speciesId === species.id).sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
-        .map(fact => ({ text: fact.text, source: fact.source ?? unsourced })),
+        .map(fact => ({ category: fact.category, text: fact.text, source: fact.source ?? unsourced })),
       countries: codes.map(code => ({ code, name: countryName(code) ?? code })),
     }, warn);
   });
@@ -209,7 +209,7 @@ export function animalsFromProfiles(profiles: readonly AnimalProfile[], registry
       taxonomy: profile.taxonomy,
       photo: profile.photo?.url ?? null,
       clues: drafts.map((draft, index) => ({ category: draft.category, text: draft.text, tags: draft.tags, source: sourceOf(draft.source, draft.url), handWritten: index >= firstOwn })),
-      facts: profile.facts.map(fact => ({ text: fact.text, source: sourceOf(fact.source, fact.url) })),
+      facts: profile.facts.map(fact => ({ category: fact.category, text: fact.text, source: sourceOf(fact.source, fact.url) })),
       countries: presentCountries(profile),
     }, warn);
   });

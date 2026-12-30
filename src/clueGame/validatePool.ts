@@ -29,6 +29,12 @@ export function validatePool(pool: CluePool): PoolReport {
     if (!fact.text.trim()) errors.push(`fact for ${name(fact.speciesId)}: empty text`);
   }
 
+  // A note of a category no group holds would sit under "Other notes" on an animal's page.
+  const clueCategories = new Set<string>(GEM_CATEGORIES.flatMap(group => group.clueCategories));
+  const factCategories = new Set(GEM_CATEGORIES.flatMap(group => group.factCategories));
+  for (const clue of pool.clues) if (!clueCategories.has(clue.category)) errors.push(`clue ${clue.id} (${name(clue.speciesId)}): unknown category "${clue.category}"`);
+  for (const fact of pool.facts) if (!factCategories.has(fact.category)) errors.push(`fact (${name(fact.speciesId)}, ${fact.category} ${fact.sortOrder}): unknown category "${fact.category}"`);
+
   // Text a player would stumble on: placeholders, Red List codes, text an import
   // cut short (the full version survives in species_facts), numbers run together.
   const texts = [

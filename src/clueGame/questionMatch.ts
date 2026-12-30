@@ -27,8 +27,8 @@ export const FAMILY_TREE_RANKS = ['class', 'order', 'family'] as const;
 export type FamilyTreeRank = typeof FAMILY_TREE_RANKS[number];
 
 export interface Source { name: string; url: string | null }
-/** `text`: the whole note (for the reveal card); `tags`: the hand-written clue's tags. */
-export interface FieldNote { text: string; source: Source; tags?: readonly string[] }
+/** `text`: the whole note (for the reveal card); `category`: the record's own word (categories.ts groups them); `tags`: the hand-written clue's tags. */
+export interface FieldNote { text: string; category: string; source: Source; tags?: readonly string[] }
 /** A sign: one open tag of an animal's clues (digging_claws), as a phrase, under the question category it bears on (plan 055). */
 export interface Sign { tag: string; text: string; category: ChargeCategory }
 export interface RankName { latin: string; plain: string | null }
@@ -49,7 +49,7 @@ export interface Animal {
   /** Its signs, in tag order; every one shows beside the guide's photo in its category's group, never hidden (plans 055, 058). */
   signs: Sign[];
   /** Every tag on its clues, trait tags and open ones like digging_claws (plan 044: what its field guide records). */
-  tags?: readonly string[];
+  tags: readonly string[];
 }
 
 const QUESTION_TEXT: Record<string, string> = {

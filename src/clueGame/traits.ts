@@ -38,6 +38,8 @@ export const REALM_TAGS = [
   'realm:nearctic', 'realm:neotropical', 'realm:palearctic', 'realm:afrotropical',
   'realm:indomalayan', 'realm:australasian', 'realm:oceanian', 'realm:antarctic',
 ] as const;
+export type RealmTag = typeof REALM_TAGS[number];
+export const isRealmTag = (tag: string): tag is RealmTag => (REALM_TAGS as readonly string[]).includes(tag);
 
 export function prefixOf(tag: string): string | null {
   const colon = tag.indexOf(':');

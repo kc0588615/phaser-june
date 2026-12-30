@@ -183,7 +183,7 @@ test('every place has full-table questions for its sets', () => {
 // Small hand-built books, so these don't move with content edits.
 
 const rank = (latin: string) => ({ latin, plain: null });
-const NOTE = { text: 'Seen in a large group.', source: { name: 'Test', url: null }, tags: ['size:large'] };
+const NOTE = { text: 'Seen in a large group.', category: 'behavior', source: { name: 'Test', url: null }, tags: ['size:large'] };
 
 /** A synthetic book of five suspects (ids 1-5): per prefix, each suspect's value(s), tagged `prefix:value`. */
 function synth(columns: Record<string, Array<string | string[]>>, continents: ContinentKey[] = ['africa']): { book: Book; set: number[] } {
@@ -401,8 +401,8 @@ test('A7: trait tags match as written, with no closure; no tags fit only an unta
   assert.equal(animalFitsNote({ tags: ['trees:yes'] }, { tags: ['trees:yes'] }), true);
   assert.ok((SIGNS.seldom_on_ground.retired ? [] : SIGNS.seldom_on_ground.implies ?? []).includes('trees:yes'));
   assert.equal(animalFitsNote({ tags: ['seldom_on_ground'] }, { tags: ['trees:yes'] }), false);
-  assert.equal(animalFitsNote({ tags: undefined }, { tags: ['burrower'] }), false);
-  assert.equal(animalFitsNote({ tags: undefined }, { tags: [] }), true);
+  assert.equal(animalFitsNote({ tags: [] }, { tags: ['burrower'] }), false);
+  assert.equal(animalFitsNote({ tags: [] }, { tags: [] }), true);
   assert.equal(animalFitsNote({ tags: ['burrower'] }, { tags: undefined }), true);
 });
 
@@ -412,10 +412,10 @@ test('A8: a broader note counts the narrower holder as a fit, and keeps it possi
     .flatMap(([tag, entry]) => openImplies(entry).map(target => [tag, target] as [string, string]))
     .find(([, target]) => witnessSentence(target) !== null)!;
   const text = witnessSentence(broader)!;
-  const note = { text: 'Says the broader thing.', source: { name: 'Test', url: null }, tags: [broader] };
+  const note = { text: 'Says the broader thing.', category: 'behavior', source: { name: 'Test', url: null }, tags: [broader] };
   const held: Record<number, string[]> = { 1: [broader], 2: [narrower], 3: [broader], 4: [], 5: [] };
   const fixture = makeBook(asiaAnimals().map(animal => {
-    const tags = [...animal.tags!, ...held[animal.id]];
+    const tags = [...animal.tags, ...held[animal.id]];
     return { ...animal, notes: [note], tags, signs: signsOf(tags) };
   }));
   assert.deepEqual(witnessNotes(fixture, asia.set, 1).filter(witness => witness.sign === broader), [{ sign: broader, text, fits: 3, also: [narrower] }]);
@@ -560,10 +560,10 @@ test('W1-W7: on real content, witness notes deal the mystery\'s signs as standar
 
 test('W8: a retired sign shared by several suspects gets no witness note, and nothing throws', () => {
   assert.ok(SIGNS.tree_dweller?.retired, 'tree_dweller is retired');
-  const note = { text: 'Sleeps high in the trees.', source: { name: 'Test', url: null }, tags: ['tree_dweller'] };
+  const note = { text: 'Sleeps high in the trees.', category: 'behavior', source: { name: 'Test', url: null }, tags: ['tree_dweller'] };
   const held: Record<number, string[]> = { 1: ['tree_dweller'], 2: ['tree_dweller'], 3: ['tree_dweller'], 4: [], 5: [] };
   const fixture = makeBook(asiaAnimals().map(animal => {
-    const tags = [...animal.tags!, ...held[animal.id]];
+    const tags = [...animal.tags, ...held[animal.id]];
     return { ...animal, notes: [note], tags, signs: signsOf(tags) };
   }));
   assert.doesNotThrow(() => witnessNotes(fixture, asia.set, 1));

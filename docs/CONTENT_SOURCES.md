@@ -41,7 +41,7 @@ Every animal gets template clues from its shared traits, so decoys share them an
 | Habitat | land/fresh water/sea, IUCN habitat classes, their kinds, elevation |
 | Range | realms (≥10% of the range), then the globe countries (≥5% or 5,000 km²) |
 | Body | covering, size |
-| Behavior & diet | diet, activity, social life, lives in trees |
+| Habits | diet, activity, social life, lives in trees |
 | Life cycle | eggs or live birth, young per litter, lifespan |
 | Conservation | Red List category (year), trend |
 
