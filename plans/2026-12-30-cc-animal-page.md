@@ -100,7 +100,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -403,6 +403,32 @@ Not settled here: whether the four older-name pages still open on Animal Diversi
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **The note-category table isn't total, and it throws at load (item 3).** It lists no home for a hand-written clue of category `taxonomy` or `key_fact`. Both are valid content: `checkProfile` accepts them (`profiles.ts:342,393`), the table's CHECK allows them (`db/schema.sql:62`), and `keyFacts` already expects key-fact clues (`pool.ts:135`). None exists today (measured: the 2,663 hand-written clues are morphology, behavior, diet, habitat, reproduction, conservation, geography), so nothing fails now. The first such clue in a content build would stop the live game loading for every player. `species_facts.category` has no CHECK at all (`db/schema.sql:79`). It also breaks the pool door's own rule: data from a newer content build is skipped with a warning, never a crash (`questionMatchContent.ts:179-183`); only the profiles door is strict. Fix: two typed tables, `Record<SpeciesClueCategory, NoteCategory>` and `Record<FactCategory, NoteCategory>`, so the compiler proves every category has a home. At the pool door, an unknown category warns and falls into one group; the profiles door and `npm run content -- check` are where it fails loud.
+
+MISSED:
+1. **`inert`, the exit animation and focus (item 10).** `AnimatePresence` keeps the card mounted for 280 ms after it closes. If `inert` is cleared in the effect's unmount cleanup, `<main>` stays dead for that time, and "focus returns to what had it" fails silently, because `.focus()` on an element inside an inert tree does nothing. Tie `inert` to `useIsPresent()` and the `full` stop, clear it first, then focus. `useOverlayPresence` exists for the same reason. The same order applies when the round's end closes a full card, and when a hold opens the card with the finger still on a row that then turns inert: the lift must still land (`e2e.mjs` "the sort" checks). `ClueSheet.tsx:24-33` already has this inert-and-focus code; share it instead of writing a second copy.
+2. **There are five live regions in `<main>`, not three.** The board's own line (`AnimalGame.tsx:520`, what a move did, from `clue-board-announce`) and the load error (`role="alert"`, `:490`) are also inside. A cascade still running when the card opens full would lose its announcement.
+3. **Part 1's interim journal still gives the answers away.** "Today's list with each row a button" keeps printing class, order, the Red List link, the map and three facts on every row (finding 1) until part 2. In part 1 the rows should shrink to photo, name and record, with the rest on the page, so the spoiler check can be written in part 1 and the app is right after each part.
+4. **Departures and additions that aren't among the ten decisions.** All are defensible; record them under Decisions so the owner sees them:
+   - The guide closes when the round stops (finding 2). It is a real leak today, confirmed in the code, but it changes today's behaviour.
+   - Chips use the existing labels ("mostly bugs", "0.1–2 kg", "has a shell"), not the mockup's words ("eats insects", "lays eggs").
+   - New hand-written labels: `trees:no`, and the two realm names with no animals.
+   - Escape closes the card, as today; the mockup steps down one stop.
+   - More is kept back than the brief lists: the family, the countries, and every detail sentence on a board animal's page.
+   - Ranges are asked for once per page load, so a failed load is no longer retried when the journal opens.
+   - Also beyond the brief, though listed: decisions 1, 2, 4 and 5.
+5. **Decision 3 has one literal case.** "Meat-eating marsupials" beside "Only meat?" answers the question in words. I agree with not keeping the order back for `diet` (re-measured: order settles diet for 24 of 98 animals, against 93 for covering and 98 for birth; adding diet would hide the order in 138 of 239 rounds, against 55). It is the same kind of hint as an animal's own name. Record it as a known exception rather than leave it implied.
+
+SHOULD-CONSIDER:
+1. **One decision for a touch on the body.** `motion` calls `onPan` on the next frame (`asyncHandler`, `frame.update`), so the `touchmove` listener can't wait for the pan's 8 px choice and must decide by itself. That makes two detectors for one finger. On a slanted pull they can disagree: a dead gesture, or a card that starts moving and is cancelled. Let the listener's verdict be the kind for that touch, and have the pan follow it.
+2. **Leave `trees:no` out instead of adding a label.** `TRAIT_LABEL` is marked "by Gemini: don't reword by hand", the mockup shows no such chip or row, and `neverAsked` (`traits.ts:28`) already names these tags. It saves a "not in trees" chip on 74 of 117 cards. Filter before `traitLabel`, which throws on it today.
+3. **The countries helper must cut only the last full stop.** Country names hold dots: "Dem. Rep. Congo", "Eq. Guinea", "Central African Rep.". All 115 country clues fit `It lives in ….`; two animals have none.
+4. **`requests.mjs` changes more than item 6 says.** Every fresh board load gains the ranges and the land, not only the first board: `boardPages` loads boards 1 to 3 and `isBoardPart` admits only gems and fonts. `PORTRAIT_PX` is shared by the journal's photos (now 250) and the board pins (still 120), so it splits in two.
+5. **Give the name its width back.** Four 44 px buttons leave about 105 px at 320 px, so long names run to three lines and the body jumps between animals, which plan 048 fixed. The number row has room for the grid button.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -424,5 +450,6 @@ Not settled here: whether the four older-name pages still open on Animal Diversi
 
 - 2026-12-30 03:49 UTC · Baseline: typecheck, lint and 324 unit tests pass; full E2E 2776/2776 (seed 7, 29 min). Counts, notes and links measured on the live pool; ADW links are 82, not 81.
 - 2026-12-30 04:08 UTC · Architecture: eight findings and the target design for all three parts written by `architect`; the lead spot-checked its main code claims (journal spoilers, guide status, dead code, versions) and they hold. No code changed.
+- 2026-12-30 04:22 UTC · Fable review: APPROVE_WITH_CHANGES, one MUST-FIX (the note-category table misses `taxonomy` and `key_fact` clues and would stop the game loading), five missed points; all ten decisions accepted. The lead checked the MUST-FIX and the five live regions in the code: both hold. For the Revision stage. No code changed.
 
 ## Summary
