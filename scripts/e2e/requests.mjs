@@ -9,6 +9,7 @@
 import http from 'node:http';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
+import { JOURNAL, closeJournal, openJournal as openTheJournal } from './journalSheet.mjs';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 /** The width of a photo in the journal, and on a board's pin. */
@@ -21,7 +22,6 @@ const MAX_OUT_OF_PLACE = 6;
 const FAILING_PLACES = [2, 90];
 /** A step is over when nothing is on its way and nothing new was asked for this long. */
 const QUIET_MS = 1000;
-const JOURNAL = '[role=dialog][aria-labelledby="journal-title"]';
 const POOL_REQUEST = 'GET /api/clue-game/pool/';
 /** The range maps and the land under them: every page that gets a board asks for both, once. */
 const MAP_REQUESTS = ['GET /api/clue-game/ranges/', 'GET /assets/clue-match/world-land.svg'];
@@ -180,9 +180,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
           }
         };
         const openJournal = async () => {
-          await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
-          await waitFor(() => { const row = [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent === 'Field journal'); row?.click(); return Boolean(row); }, 'the menu', 5000);
-          await waitFor(selector => Boolean(document.querySelector(selector)), 'the journal', 5000, JOURNAL);
+          await openTheJournal(tab);
           await settled('the journal opened');
         };
         return await run({ ...tab, go, reload, mark, askedSince, settled, openJournal });
@@ -220,7 +218,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       const atJournal = mark();
       await openJournal();
       await evaluate(async selector => {
-        const list = document.querySelector(`${selector} ul`);
+        const list = document.querySelector(`${selector} [data-journal-scroller]`);
         // By screenfuls, as a player scrolls: a photo that waits to be seen is asked for on the way.
         for (let last = -1; list.scrollTop !== last;) {
           last = list.scrollTop;
@@ -229,11 +227,17 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         }
       }, JOURNAL);
       await settled('the journal was scrolled');
-      const portraits = await evaluate(selector => [...document.querySelectorAll(`${selector} ul > li > div:first-child > span[aria-hidden="true"]:first-child`)]
+      const portraits = await evaluate(selector => [...document.querySelectorAll(`${selector} [data-tile] > span[aria-hidden="true"]:first-child`)]
         .map(portrait => ({ src: portrait.querySelector('img')?.src ?? null, badge: portrait.textContent })), JOURNAL);
       await screenshot(`13-requests-journal-${found.length}.png`, tab);
-      await evaluate(() => document.querySelector('button[aria-label="Close journal"]').click());
-      await waitFor(selector => !document.querySelector(selector), 'the journal to close', 5000, JOURNAL);
+      // The first and the last find's page, notes open: with none found there is none to open, and the requests must be the same.
+      for (const at of found.length ? [0, -1] : []) {
+        await evaluate((selector, at) => [...document.querySelectorAll(`${selector} [data-tile]`)].at(at).click(), JOURNAL, at);
+        await waitFor(selector => { const button = document.querySelector(`${selector} [data-animal-page] [data-show-notes]`); button?.click(); return Boolean(button); }, 'an animal\'s page', 5000, JOURNAL);
+        await settled('an animal\'s page was opened');
+        await evaluate(selector => document.querySelector(`${selector} button[aria-label^="Back"]`).click(), JOURNAL);
+      }
+      await closeJournal(tab);
       await openJournal();
       const { ours, wikimedia } = askedSince(start), fromJournal = askedSince(atJournal);
       return { ours: ours.sort(), wikimedia: wikimedia.sort(), fromJournal: fromJournal.wikimedia, oursFromJournal: fromJournal.ours, suspects, portraits };
@@ -532,8 +536,7 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
       await step(`board ${n}`, next, playing);
       if (n === 2) {
         await step('the journal', openJournal, shows(JOURNAL));
-        await evaluate(() => document.querySelector('button[aria-label="Close journal"]').click());
-        await waitFor(selector => !document.querySelector(selector), 'the journal to close', 5000, JOURNAL);
+        await closeJournal(tab);
       }
       await step(`board ${n} reloaded`, () => reload(playing), playing);
       const { suspects } = await evaluate(() => window.__cc.clue());

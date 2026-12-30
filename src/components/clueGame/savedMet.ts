@@ -12,8 +12,8 @@ export const readMet = (): string[] => [...new Set([readDevice(MET_STORAGE_KEY),
 /** Adds to what storage holds at that moment, so another tab's animals are kept. */
 export const addMet = (names: readonly string[]): void => writeDevice(MET_STORAGE_KEY, [...new Set([...readMet(), ...names])]);
 
-/** What the journal says of an animal a chapter's review has shown this player ("Met in a chapter"); null for any other. */
-export function metWords(scientificName: string): string | null {
+/** What the journal says of an animal a chapter's review has shown this player ("Met in a chapter"); null for any other. `met`: a list read before. */
+export function metWords(scientificName: string, met: readonly string[] = readMet()): string | null {
   const chapter = chapterOf(scientificName);
-  return chapter && readMet().includes(scientificName) ? textOf(chapter, 'journal.met') : null;
+  return chapter && met.includes(scientificName) ? textOf(chapter, 'journal.met') : null;
 }

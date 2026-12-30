@@ -7,7 +7,7 @@
 //   e2e-artifacts/<run>/*.png         what the player saw
 //   (the newest 10 runs are kept)
 // Same seed and place, same mysteries and boards. Resume uses its own fixed seed.
-// Sources (plan 2026-11-07-fact-sources): every round-end card's and journal's fact numbers resolve to a closed
+// Sources (plan 2026-11-07-fact-sources): every round-end card's and journal page's fact numbers resolve to a closed
 // Sources list; an AmphibiaWeb-sourced animal (found by probing seeds) shows its full CC BY-NC citation.
 //
 //   npm run e2e:fresh  starts its own dev server (scripts/e2e-fresh.mjs)
@@ -313,10 +313,9 @@ async function main() {
         await new Promise(res => setTimeout(res, 500));
         return text;
       };
-      // Every list of facts in a scope, each with its Sources: an animal's page, or a list of the journal's.
-      window.__sourced = scope => [...document.querySelectorAll(\`\${scope} [data-animal-page], \${scope} ul[data-sourced-facts]\`)].map(at => at.matches('ul')
-        ? { lines: [...at.children], details: at.nextElementSibling?.matches('details[data-sources]') ? at.nextElementSibling : null }
-        : { lines: [...at.querySelectorAll('[data-fact], [data-field-note]')], details: at.querySelector('details[data-sources]') });
+      // Every animal's page in a scope: its facts and notes, and its Sources.
+      window.__sourced = scope => [...document.querySelectorAll(\`\${scope} [data-animal-page]\`)]
+        .map(at => ({ lines: [...at.querySelectorAll('[data-fact], [data-field-note]')], details: at.querySelector('details[data-sources]') }));
       // Polls instead of a fixed wait: a loaded machine runs a hold's timer late, and a finger lifted before it fires is a tap.
       window.__until = async (ok, ms = 4000) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await new Promise(res => setTimeout(res, 30)); return ok(); };
       // The live sort: the rows as drawn, and what the screen shows for each animal (the answers stamped at the top, the
@@ -499,8 +498,8 @@ async function main() {
     };
     /** The part `game`: the globe, then the continent game. */
     const checkGame = async () => {
-      // Sources (plan 2026-11-07-fact-sources §6). Every list of facts in `scope` (an animal's page, or a list of the
-      // journal's), in one DOM read: each line's source numbers, the Sources list's entries, whether it's open and its summary.
+      // Sources (plan 2026-11-07-fact-sources §6). Every animal's page in `scope`, in
+      // one DOM read: each line's source numbers, the Sources list's entries, whether it's open and its summary.
       const CARD = 'section[aria-labelledby="end-title"]';
       const JOURNAL = '[role=dialog]';
       const readSources = scope => evaluate(scope => window.__sourced(scope).map(({ lines, details }) => {
@@ -549,7 +548,7 @@ async function main() {
           return { target, open: details.open, focused: active?.dataset.sourceEntry ?? null, inSources: details.contains(active), inView: box.top >= Math.max(view.top, 0) - 1 && box.bottom <= Math.min(view.bottom, innerHeight) + 1 };
         }, { scope, target });
       };
-      /** The Sources checks on every fact list in `scope`, a page's notes opened; the jumps on its first. Returns how many lists it saw. */
+      /** The Sources checks on every animal's page in `scope`, its notes opened; the jumps on the first. Returns how many pages it saw. */
       const checkSources = async (label, scope, required = true) => {
         await evaluate(scope => { for (const button of document.querySelectorAll(`${scope} [data-show-notes][aria-expanded="false"]`)) button.click(); }, scope);
         const lists = await readSources(scope);
@@ -3022,10 +3021,17 @@ async function main() {
         await new Promise(resolve => setTimeout(resolve, 1200));
         return document.querySelector('[role=dialog] #journal-title')?.nextElementSibling?.textContent ?? '';
       });
+      /** Opens the page of the first row matching `selector` in the open journal; false when there is none. */
+      const openPageOf = selector => evaluate(async selector => {
+        const row = document.querySelector(`[role=dialog] ${selector}`);
+        row?.click();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return Boolean(row);
+      }, selector);
       const journal = await fieldJournalText();
       check('the journal counts the animals found (by release or by name)', journal.startsWith(`${journalFinds.size} of`), `${journal} (expected ${journalFinds.size})`);
       await screenshot('05-journal.png');
-      let journalSources = await checkSources('journal', JOURNAL, false);
+      let journalSources = await openPageOf('[data-tile]') ? await checkSources('journal', JOURNAL) : 0;
 
       // 4. Resume: a game without ?seed= is saved for the tab; a reload picks it up (marks, pencil, released animals, gems, toys).
       await goto(`${BASE}/`); // the globe starts the next game fresh
@@ -3351,16 +3357,13 @@ async function main() {
         const journalAfter = await evaluate(() => localStorage.getItem('clue-match:journal:v1'));
         check(`pencil bonus (${scenario}): the journal ${sharp ? 'adds a Sharp eye badge' : 'adds no badge'} to that animal`, eyes(journalAfter) === eyes(named.journalBefore) + (sharp ? 1 : 0), JSON.stringify({ before: eyes(named.journalBefore), after: eyes(journalAfter) }));
         if (scenario === 'sharp') {
-          const shown = await evaluate(async () => {
-            document.querySelector('button[aria-label="Menu"]')?.click();
-            await new Promise(resolve => setTimeout(resolve, 250));
-            [...document.querySelectorAll('[role=dialog] button')].find(b => b.textContent === 'Field journal')?.click();
-            await new Promise(resolve => setTimeout(resolve, 1200));
-            return Boolean(document.querySelector('[role=dialog] [data-sharp-eyes]'));
-          });
-          check('pencil bonus (sharp): the Field Journal shows the Sharp eye badge', shown);
+          await fieldJournalText();
+          const inList = await evaluate(() => Boolean(document.querySelector('[role=dialog] [data-tile] [data-sharp-eyes]')));
+          await openPageOf('[data-tile]:has([data-sharp-eyes])');
+          const onPage = await evaluate(() => Boolean(document.querySelector('[role=dialog] [data-animal-page] [data-sharp-eyes]')));
+          check('pencil bonus (sharp): the Field Journal shows the Sharp eye badge', inList && onPage, JSON.stringify({ inList, onPage }));
           await screenshot('09-journal-sharp-eye.png');
-          journalSources += await checkSources('journal (sharp eye)', JOURNAL, false);
+          journalSources += await checkSources('journal (sharp eye)', JOURNAL);
           await screenshot('11-journal-sources-open.png');
         }
         if (scenario === 'right') await screenshot('08-pencil-bonus-end.png');

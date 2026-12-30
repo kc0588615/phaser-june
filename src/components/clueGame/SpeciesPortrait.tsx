@@ -3,7 +3,7 @@ import { photoAt, speciesBadge } from '@/clueGame/speciesInfo';
 import { usePicture } from '@/lib/pictures';
 
 /** Wide enough for the journal's largest photo. One size for all: a larger one for the animal opened would tell what was found. */
-const PORTRAIT_PX = 250;
+export const PORTRAIT_PX = 250;
 
 /** The address of an animal's portrait photo, for `loadPictures`. */
 export const portraitUrl = (photo: NonNullable<PoolSpecies['photo']>) => photoAt(photo.url, PORTRAIT_PX);

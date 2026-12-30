@@ -569,7 +569,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={boardBox} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { nextRound(); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
-        {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} ranges={ranges} onClose={() => setJournalOpen(false)} />}
+        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} records={records} ranges={ranges} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>
   );
