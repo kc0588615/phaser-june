@@ -851,6 +851,16 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- PR: https://github.com/kc0588615/phaser-june/pull/118. `main` had not moved since the branch was cut (`2b57dae9`), so there was no rebase and the final Verification stands.
+- CI on `b60e7982`: `check` passed (3m42s), `e2e` passed (24m16s): https://github.com/kc0588615/phaser-june/actions/runs/52783239576.
+- Merge commit: `00c03894aa1550a86f9850271070042cd69a67d5`, 2026-12-30.
+- Deploy: no BAD line; last line `deploy critter-connect: live at https://critterconnect.org`. Log: `/srv/critter-ai/agent-state/missions/cc-animal-page/release-deploy.log`.
+- Smoke: `version.txt` is the merge commit; the five pages answer 200; the Africa board is drawn; `live-check.mjs` 10/10 on the live game. Log: `/srv/critter-ai/agent-state/missions/cc-animal-page/release-smoke.log`. To repeat: `scripts/release-smoke.sh <merge commit>` in that folder, run from the repo root.
+- No content build and no database change is needed.
+- The phone check is handoff item H53.
+
+Result: done
+
 ## Decisions
 
 Where this design departs from the brief, the mockups or today's game (Architecture, 2026-12-30).
@@ -948,6 +958,7 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - 2026-12-30 14:34 UTC · Step 16: where the grid leaves less than 240 px under it (a phone on its side), the mid-round card fills the screen or is closed, with no grid button, and is at the player's stop again once upright. The round-end card had the same fault and has the same rule (D53). One place decides it, in `AnimalGame.tsx`; the cards' box is now measured with no card open too, so one opened after a turn stands right at once. The `card` part checks a turtle round at 568×320 and Africa at 667×375, to the round's end and into the next round; seen to fail on the old code (`$S/s16-red.log`). Looked at the pictures of both cards: nothing to fix. Typecheck, lint and unit tests pass. E2E: `card` 182/182 (`$S/step-e2e/`, 336 s), `panel` with no failure (`$S/step-e2e/panel/`; the two failures of that run are in `card`: the new check left the tab on the turtle page, put right before the run above). Three faults were seen to fail (`$S/s16-faults.log`; `$S/scripts/s16-faults.sh` repeats them). (K): no check of `card` or `panel` is gone by this step.
 - 2026-12-30 14:55 UTC · Step 17: an arrow key from a pencil to a ruled-out animal, whose same pencil is off, now moves the focus to the card's words, so the arrows go on and Escape gives the focus back to the row (`GuideCard.tsx`, `onKeyDown`). The `card` part walks that way beside the grid and over the whole screen; both were seen to fail on the old code (`$S/s17-red.log`). Typecheck, lint and 326 tests pass. E2E: `card` 184/184 (`$S/step-e2e/`, 343 s). The run before it, started right after the unit tests with the machine at load 2, was 183/184: one timed touch, "a push up on the text, half", moved nothing (`$S/s17-flake.log`). It isn't in the code changed here, and it passed in the red run before and in the repeat on an idle machine: let the load fall before a `card` run. Every box is ticked and the code review is recorded, so the final Verification is next.
 - 2026-12-30 15:40 UTC · Final Verification on `cbb230c9`: typecheck, lint and 326 tests pass; full E2E 3621/3621, `notReached` empty (`$S/final-e2e/`); (K): the baseline kinds that are gone are those of steps 2, 9 and 10, each explained there; production build with `live-check.mjs` 10/10; `e2e:site` 444/444. Steps 16 and 17 changed the two cards, so their 52 screenshots were taken again and looked at: nothing to fix. The journal's 32 stay, since its code didn't change. `$S/step-e2e` and `.next` deleted. The release is next.
+- 2026-12-30 16:20 UTC · Release: PR #118, CI `check` and `e2e` passed, merged as `00c03894`, deployed with no BAD line, live smoke passed in full (`$S/release-smoke.log`). Handoff item H53 asks for the drag on a real phone.
 
 ## Summary
 
@@ -976,4 +987,6 @@ An animal's information now looks the same after a round and in the journal, the
 
 **Choices worth a look** (all under Decisions): the card closes when the moves run out (D1); a long flick down stops at the grid first (D14); the journal keeps back a little more than the brief lists (D2, D3); orders without a find have no name (D5); journal photos are sharper, so the first opening loads about 2.4 MB instead of 0.8 (D10); each round loads its maps and photos at the start, so a request never tells what you found (D11); 13 facts on 9 animals show a plain link as their source (D20).
 
-**Can't be tested here:** a real finger, and Safari's touch. The handoff item that comes with the release asks for that.
+**Can't be tested here:** a real finger, and Safari's touch. Handoff item H53 asks for that.
+
+**Released** 2026-12-30 as `00c03894` (PR #118): CI passed, the deploy printed no `BAD`, and the live smoke passed in full.
