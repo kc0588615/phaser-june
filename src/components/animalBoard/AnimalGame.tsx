@@ -38,6 +38,7 @@ import { RoundPanel } from './RoundPanel';
 import { HINT_TEXT, STAYS_OUT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { BOARD_KEYS_HINT, StatusTicker, type Fact, type NowKind } from './StatusTicker';
 import { useAnimalSession, type ChapterBoard } from './useAnimalSession';
+import { useCardCover, type Cover } from './useCardCover';
 import type { CardStop } from './useCardStops';
 import { usePanelFocus } from './usePanelFocus';
 import { useShownOrders } from './useShownOrders';
@@ -188,6 +189,11 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const playing = session?.round.status === 'playing';
   const picked = playing && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
   const isGuideOpen = picked !== undefined;
+  const page = useRef<HTMLElement>(null);
+  const guideCard = useRef<HTMLDivElement>(null);
+  const guideTitle = useRef<HTMLHeadingElement>(null);
+  const covers: Cover = !isGuideOpen || beside ? null : cardStop === 'full' ? 'page' : 'board';
+  useCardCover({ isOpen: isGuideOpen, covers, page, board, statusRow, card: guideCard, title: guideTitle });
   const drawerUp = isGuideOpen || Boolean(session?.end);
   useLayoutEffect(() => {
     if (!drawerUp) return;
@@ -506,7 +512,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   return (
     <>
       <Head><title>{placeName ? `${placeName} · Critter Connect` : 'Critter Connect'}</title></Head>
-      <main data-panel={inChapter || undefined} className={`flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] overscroll-none bg-neutral-1 text-neutral-10 md:grid md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_460px] ${inChapter ? "md:[grid-template-areas:'board_panel'_'board_grid'_'board_.'] lg:[grid-template-areas:'board_panel'_'board_grid'_'board_side']" : "md:[grid-template-areas:'board_grid'_'board_status'_'board_.'] lg:[grid-template-areas:'board_grid'_'board_status'_'board_side']"}`}>
+      <main ref={page} data-panel={inChapter || undefined} className={`flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] overscroll-none bg-neutral-1 text-neutral-10 md:grid md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-[auto_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_460px] ${inChapter ? "md:[grid-template-areas:'board_panel'_'board_grid'_'board_.'] lg:[grid-template-areas:'board_panel'_'board_grid'_'board_side']" : "md:[grid-template-areas:'board_grid'_'board_status'_'board_.'] lg:[grid-template-areas:'board_grid'_'board_status'_'board_side']"}`}>
         <h1 className="sr-only">{placeName ?? 'Critter Connect'}</h1>
         {inChapter && (
           <RoundPanel focus={focus} known={known} speciesById={speciesById} nameOf={nameOf} animals={round?.suspects.length ?? 0} compact={!tickerShown}
@@ -521,11 +527,6 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           {loadError && <p className="m-0 px-xs py-xxs text-s text-error" role="alert">{loadError}</p>}
           {/* Where the status line is hidden (short screens), the board's keys show here while it has keyboard focus. */}
           {boardFocus && <p className="m-0 px-xs py-xxs text-s font-medium roomy:hidden md:hidden" aria-hidden="true">{BOARD_KEYS_HINT}</p>}
-          <p className="sr-only" aria-live="polite">{session ? status : 'Loading animals…'}</p>
-          {/* The status line's teaching (a stage hint or the witness intro), said once per change wherever the line shows. */}
-          <p className="sr-only" aria-live="polite" data-teach-live>{teaching}</p>
-          {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
-          <p className="sr-only" aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterText) : ''}</p>
         </div>
 
         {!inChapter && (
@@ -548,7 +549,6 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         >
           <PhaserGame className="absolute inset-0" />
           <p id="board-keys" className="sr-only">{BOARD_KEYS_HINT}</p>
-          <p className="sr-only" aria-live="polite">{boardStatus}</p>
         </section>
 
         {/* Hidden during review: the card then shows the animal's own field notes (with sources); this list is the round's witness notes, one standard sentence per sign. */}
@@ -560,9 +560,19 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         )}
       </main>
 
+      {/* What is said aloud, beside the page and not in it: a field guide over the page makes it inert, which would silence them. */}
+      <div className="sr-only" data-spoken>
+        <p aria-live="polite">{session ? status : 'Loading animals…'}</p>
+        {/* The status line's teaching (a stage hint or the witness intro), said once per change wherever the line shows. */}
+        <p aria-live="polite" data-teach-live>{teaching}</p>
+        {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
+        <p aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterText) : ''}</p>
+        <p aria-live="polite">{boardStatus}</p>
+      </div>
+
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
-        {session && round && picked && <GuideCard key="suspect" animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={cardStop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
+        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={cardStop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
         {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu

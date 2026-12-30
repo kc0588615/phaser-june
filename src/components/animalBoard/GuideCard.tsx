@@ -2,7 +2,7 @@
 // photo with its class and order, then a section per question category, each question beside the traits and signs that bear
 // on it. It hides what answers the round's questions (spoilers.ts). Rule out and the round's one name (plan 053) are here.
 // On a phone it stands over the whole screen or under the grid (item 10, useCardStops); beside the grid it has one place.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { ArrowUpRight, Ban, Camera, ChevronLeft, ChevronRight, Grid3x3, Maximize2, X } from 'lucide-react';
 import { animate, motion, useMotionValue, useReducedMotion, type PanInfo } from 'motion/react';
 import { PENCIL_POINTS, type AnimalRound } from '@/clueGame/animalBoard';
@@ -34,7 +34,12 @@ const COLUMN = 'mx-auto w-full max-w-md';
 type PencilValue = 'yes' | 'no';
 
 /** Drawn only while the round plays (AnimalGame), so an answer not scouted yet is always still open. */
-export function GuideCard({ animal, speciesById, round, kept, inChapter, half, beside, stop, onStop, pencil, onPencil, onMark, onName, onShow, onClose }: {
+export function GuideCard({ card, title, isModal, animal, speciesById, round, kept, inChapter, half, beside, stop, onStop, pencil, onPencil, onMark, onName, onShow, onClose }: {
+  card: RefObject<HTMLDivElement>;
+  /** The animal's name: it takes the focus where the card covers what had it (useCardCover). */
+  title: RefObject<HTMLHeadingElement>;
+  /** Nothing else on the page can be used. */
+  isModal: boolean;
   animal: Animal; speciesById: Map<number, PoolSpecies>; round: AnimalRound;
   /** What the round keeps back of its animals. */
   kept: KeptBack | null;
@@ -116,7 +121,7 @@ export function GuideCard({ animal, speciesById, round, kept, inChapter, half, b
     if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(event.clientY - start.y)) step(dx < 0 ? 1 : -1);
   };
   return (
-    <div className="pointer-events-none fixed inset-0 z-[8200] flex items-end justify-center" {...presence} aria-modal={false} aria-labelledby={titleId}>
+    <div ref={card} className="pointer-events-none fixed inset-0 z-[8200] flex items-end justify-center" {...presence} aria-modal={isModal} aria-labelledby={titleId}>
       {/* The outer one opens and closes it, the inner one is its place. */}
       <motion.div className="w-full md:max-w-md" {...drawerUpMotion}>
         <motion.div data-guide-card={beside ? 'side' : stop} className="pointer-events-auto relative flex flex-col bg-neutral-1 text-s text-neutral-10 shadow-m" style={place} onKeyDown={onKeyDown}>
@@ -133,7 +138,7 @@ export function GuideCard({ animal, speciesById, round, kept, inChapter, half, b
               <button type="button" onClick={() => step(-1)} className="btn btn-ghost btn-icon row-start-1 md:row-end-3" aria-label="Previous animal"><ChevronLeft className="h-5 w-5" /></button>
               {/* At least two lines tall so the body doesn't jump between short and long names; never clipped (grades 6-12 must
                   read it whole). No number badge: the number tiles under it already show which animal this is. */}
-              <h2 id={titleId} className="col-start-2 row-start-1 m-0 flex justify-center text-center text-m font-medium"><span data-guide-name className="flex min-h-[2lh] items-center">{animal.name}</span></h2>
+              <h2 id={titleId} ref={title} tabIndex={-1} className="col-start-2 row-start-1 m-0 flex justify-center text-center text-m font-medium outline-none!"><span data-guide-name className="flex min-h-[2lh] items-center">{animal.name}</span></h2>
               <div className="col-start-1 col-end-5 row-start-2 grid grid-cols-[1fr_auto_1fr] items-center md:col-start-2 md:col-end-3">
                 <span className="col-start-2 flex gap-xxs" role="group" aria-label={`Animal ${index + 1} of ${suspects.length}`}>
                   {suspects.map((id, i) => (
