@@ -7,6 +7,7 @@ import { pageSources, type AnimalPageData, type PagePart, type PageRow } from '@
 import type { Citation } from '@/clueGame/citations';
 import type { JournalEntry } from '@/clueGame/journal';
 import type { PoolSpecies } from '@/clueGame/pool';
+import type { Count } from '@/clueGame/progress';
 import type { FieldNote, Source } from '@/clueGame/questionMatch';
 import { redListStatus } from '@/clueGame/speciesInfo';
 import type { SpeciesRange } from '@/clueGame/worldMap';
@@ -19,7 +20,7 @@ import { PhotoCredit } from './SpeciesPortrait';
 
 type MarkOf = (source: Source | null) => ReactNode;
 
-export function AnimalPage({ data, species, heading, photo, record, range, citations, beside, children }: {
+export function AnimalPage({ data, species, heading, photo, record, counts, gained = false, range, citations, beside, children }: {
   data: AnimalPageData; species: PoolSpecies;
   /** The animal's name, in the caller's own heading. */
   heading: ReactNode;
@@ -27,6 +28,10 @@ export function AnimalPage({ data, species, heading, photo, record, range, citat
   photo: ReactNode;
   /** The player's finds, or what the journal says of an animal only met; null for neither. */
   record: JournalEntry | string | null;
+  /** The player's progress by group, by the rows' tags. */
+  counts: ReadonlyMap<string, Count>;
+  /** Each count has just grown by this animal: "+1". */
+  gained?: boolean;
   /** As `RangeMap` takes it: undefined while loading, null without a map. */
   range: SpeciesRange | null | undefined;
   citations: Readonly<Record<string, Citation>>;
@@ -66,13 +71,13 @@ export function AnimalPage({ data, species, heading, photo, record, range, citat
       )}
       {record && <Finds record={record} />}
       <Section name="classification" title="Classification">
-        <Rows rows={data.classification} markOf={markOf} />
+        <Rows rows={data.classification} counts={counts} gained={gained} markOf={markOf} />
       </Section>
       {/* A round can keep back all of it: its map always, and every row when it asks for region, waters and habitat. */}
       {(data.map || data.places.length > 0) && (
         <Section name="places" title="Where it lives">
           {data.map && <RangeMap range={range} name={species.commonName} />}
-          <Rows rows={data.places} markOf={markOf} />
+          <Rows rows={data.places} counts={counts} gained={gained} markOf={markOf} />
           {data.map && (
             <p className="m-0 mt-xs text-xxs text-neutral-7" data-map-credit>
               {data.map.credit && <><CitationText citation={data.map.credit} />{' '}</>}{RANGE_MAPS_CREDIT}
@@ -126,7 +131,7 @@ function Finds({ record }: { record: JournalEntry | string }) {
   );
 }
 
-function Rows({ rows, markOf }: { rows: readonly PageRow[]; markOf: MarkOf }) {
+function Rows({ rows, counts, gained = false, markOf }: { rows: readonly PageRow[]; counts?: ReadonlyMap<string, Count>; gained?: boolean; markOf: MarkOf }) {
   return (
     <dl className="m-0 flex flex-col">
       {rows.map(row => (
@@ -135,9 +140,22 @@ function Rows({ rows, markOf }: { rows: readonly PageRow[]; markOf: MarkOf }) {
           <dd className="m-0 flex min-w-0 flex-1 flex-col gap-xxs">
             <Parts parts={row.parts} latin={row.latin} isLatin={row.key === 'genus'} markOf={markOf} />
           </dd>
+          <Progress count={row.tag ? counts?.get(row.tag) : undefined} gained={gained} />
         </div>
       ))}
     </dl>
+  );
+}
+
+/** "8 of 11", read out as "8 of 11 found"; with what this find added, "+1", read out as ", 1 new". */
+function Progress({ count, gained }: { count: Count | undefined; gained: boolean }) {
+  if (!count) return null;
+  const { found, total } = count;
+  return (
+    <dd className={`m-0 shrink-0 self-start whitespace-nowrap rounded-full px-xs py-xxs text-xs tabular-nums ${gained ? 'bg-color-1-transparent' : 'bg-neutral-3'}`} data-progress={`${found}/${total}`}>
+      {gained && <b className="mr-xxs font-heavy text-color-1" aria-hidden="true" data-gained>+1</b>}
+      {found} of {total}<span className="sr-only"> found{gained && ', 1 new'}</span>
+    </dd>
   );
 }
 

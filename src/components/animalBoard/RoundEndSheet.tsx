@@ -8,6 +8,7 @@ import { animalPage } from '@/clueGame/animalPage';
 import type { AnimalSession } from '@/clueGame/animalSession';
 import type { JournalEntry } from '@/clueGame/journal';
 import type { CluePool, PoolSpecies } from '@/clueGame/pool';
+import type { Count } from '@/clueGame/progress';
 import type { Animal } from '@/clueGame/questionMatch';
 import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
 import type { SpeciesRange } from '@/clueGame/worldMap';
@@ -36,10 +37,14 @@ export function roundEndAnnouncement(session: AnimalSession, animal: Animal, cha
 /** A grid-key swatch: a cell of the replay grid, small, with the answered cells' edge. */
 const SWATCH = 'h-5 w-7 shrink-0 rounded-xs shadow-[inset_0_0_0_1px_var(--control-edge)]';
 
-export function RoundEndSheet({ session, pool, animal, species, entry, range, chapterText, box, nameOf, onNext }: {
+export function RoundEndSheet({ session, pool, animal, species, entry, counts, isFirstFind, range, chapterText, box, nameOf, onNext }: {
   session: AnimalSession; pool: CluePool; animal: Animal; species: PoolSpecies;
   /** The player's finds of this animal, a find just made included. */
   entry: JournalEntry | undefined;
+  /** The player's progress by group (`countsByTag`), a find just made included. */
+  counts: ReadonlyMap<string, Count>;
+  /** This round's find was the animal's first on this device. */
+  isFirstFind: boolean;
   range: SpeciesRange | null | undefined;
   chapterText: ChapterText;
   /** The board's box (px, viewport): the card covers the board only, so the grid (above, or beside on desktop) shows the replay (plan 052). */
@@ -125,6 +130,8 @@ export function RoundEndSheet({ session, pool, animal, species, entry, range, ch
             )}
             photo={<motion.span className="block overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded /></motion.span>}
             record={entry ?? met}
+            counts={counts}
+            gained={found && isFirstFind}
             range={range}
             citations={pool.citations}
             beside={(

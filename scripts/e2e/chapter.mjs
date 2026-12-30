@@ -713,9 +713,16 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         check(`chapter: board ${n} ends as played`, outcome === (round === 0 ? 'lost' : 'found'), String(outcome));
         await checkNoTrail(tab, round === 0 ? 'the card of a lost round' : 'the card of a won round');
         await screenshot(`20-chapter-card-${n}.png`, tab);
+        // "+1" on each group a first find counts in, and none on a loss; what they count is the journal part's.
+        const gains = () => evaluate(card => [...document.querySelectorAll(`${card} [data-progress]`)].map(count => Boolean(count.querySelector('[data-gained]')) && count.textContent.endsWith(' found, 1 new')), CARD);
+        const isGain = counts => counts.length >= 4 && counts.every(gained => gained === (round > 0));
+        const gained = await gains();
+        check(`chapter: the card of a ${round === 0 ? 'lost round has no "+1"' : 'first find has "+1" on every count'}`, isGain(gained), gained.join());
         if (round < 2) {
           await reload(tab);
           await cardUp(tab);
+          const again = await gains();
+          check(`chapter: a reload on the ${round === 0 ? 'lost' : 'won'} card keeps that`, isGain(again), again.join());
           check(`chapter: a reload on the ${round === 0 ? 'lost' : 'won'} card keeps the card`, (await inTab(tab, RUN_KEY)).at === round * 3 + 1);
         }
         const finds = Object.values(await onDevice(tab, JOURNAL_STORAGE_KEY) ?? {});

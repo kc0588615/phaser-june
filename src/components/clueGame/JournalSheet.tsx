@@ -5,6 +5,7 @@ import { animalPage } from '@/clueGame/animalPage';
 import { GLOSSARY } from '@/clueGame/glossary';
 import type { Journal, JournalEntry, Records } from '@/clueGame/journal';
 import { playableSpeciesIds, type CluePool, type PoolSpecies } from '@/clueGame/pool';
+import type { Count } from '@/clueGame/progress';
 import type { Animal } from '@/clueGame/questionMatch';
 import type { KeptBack } from '@/clueGame/spoilers';
 import type { SpeciesRange } from '@/clueGame/worldMap';
@@ -23,11 +24,14 @@ import { useWordsLearned } from './useWordsLearned';
  * page. Opening the journal asks for every animal's photo, found or not, and what it shows only draws them: what the
  * servers are asked for never tells what a player has found.
  */
-export function JournalSheet({ pool, animals, journal, records, ranges, kept, onClose }: {
+export function JournalSheet({ pool, animals, journal, counts, records, ranges, kept, onClose }: {
   pool: CluePool | null;
   /** The pool's animals as the game knows them, by id: undefined while loading. */
   animals: ReadonlyMap<number, Animal> | undefined;
-  journal: Journal; records: Records;
+  journal: Journal;
+  /** The player's progress by group (`countsByTag`), without what the running round keeps back. */
+  counts: ReadonlyMap<string, Count>;
+  records: Records;
   /** Every animal's range (`useRanges`): undefined while loading. */
   ranges: ReadonlyMap<number, SpeciesRange> | undefined;
   /** What the running round keeps back, on the pages of its board's animals; null when none is running. */
@@ -92,7 +96,7 @@ export function JournalSheet({ pool, animals, journal, records, ranges, kept, on
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-journal-scroller>
         {pool && opened && openedAnimal && (
           <div className="px-l pb-[max(var(--space-l),env(safe-area-inset-bottom))] pt-m">
-            <JournalPage key={opened.id} pool={pool} species={opened} animal={openedAnimal} record={recordOf(opened)} range={ranges && (ranges.get(opened.id) ?? null)} kept={kept} title={title} />
+            <JournalPage key={opened.id} pool={pool} species={opened} animal={openedAnimal} record={recordOf(opened)} counts={counts} range={ranges && (ranges.get(opened.id) ?? null)} kept={kept} title={title} />
           </div>
         )}
         <ul className={`m-0 list-none flex-col gap-xs p-m ${opened ? 'hidden' : 'flex'}`}>
@@ -147,9 +151,9 @@ function RowRecord({ record }: { record: JournalEntry | string | null }) {
   );
 }
 
-function JournalPage({ pool, species, animal, record, range, kept, title }: {
+function JournalPage({ pool, species, animal, record, counts, range, kept, title }: {
   pool: CluePool; species: PoolSpecies; animal: Animal;
-  record: JournalEntry | string | null; range: SpeciesRange | null | undefined; kept: KeptBack | null;
+  record: JournalEntry | string | null; counts: ReadonlyMap<string, Count>; range: SpeciesRange | null | undefined; kept: KeptBack | null;
   title: RefObject<HTMLHeadingElement>;
 }) {
   const data = useMemo(() => animalPage(pool, species, animal, kept), [pool, species, animal, kept]);
@@ -161,6 +165,7 @@ function JournalPage({ pool, species, animal, record, range, kept, title }: {
       // The width every photo of the journal has: a larger one for the animal opened would tell what was found.
       photo={<span className="block overflow-hidden rounded-xs bg-neutral-3"><SuspectPhoto species={species} size={PORTRAIT_PX} loaded /></span>}
       record={record}
+      counts={counts}
       range={range}
       citations={pool.citations}
     />

@@ -22,6 +22,8 @@ export interface SavedGame {
   board: SavedBoard | null;
   /** The evidence grid's rows as last drawn, so a reload on the round-end card shows the order the round ended on. */
   rowOrder?: SavedRowOrder | null;
+  /** The number of the last round that found an animal for the first time: its end card's "+1", the same after a reload. */
+  firstFind?: number | null;
 }
 
 /** Null for a save that names a `chapter` too: a chapter's trail was once kept in the continent game's slot. */
@@ -44,7 +46,7 @@ function holdsKeys(saved: unknown, fresh: object): boolean {
 /** Whether a saved session is structurally compatible with today's code: the session, its round, the round's rules
  *  and the trail each hold every key a fresh round 1's holds (`book` aside), of the same JSON kind. Catches a field
  *  added without a rules version bump (the grid's row order, 2026-11-04). Not a full validation: values inside
- *  arrays and maps, `board` and `rowOrder` aren't checked. A save from before highlights (no `session.highlight`)
+ *  arrays and maps, `board`, `rowOrder` and `firstFind` aren't checked. A save from before highlights (no `session.highlight`)
  *  is dropped, so `restore`'s `highlight ?? []` is no longer reached from a load (it stays: out of scope). */
 export function fitsShape(saved: unknown, fresh: SavedGame['session']): boolean {
   const session = saved as Partial<Record<'round' | 'trail', { rules?: unknown }>> | null | undefined;
