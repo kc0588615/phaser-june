@@ -36,7 +36,7 @@ export function JournalSheet({ pool, animals, journal, counts, records, ranges, 
   records: Records;
   /** Every animal's range (`useRanges`): undefined while loading. */
   ranges: ReadonlyMap<number, SpeciesRange> | undefined;
-  /** What the running round keeps back, on the pages of its board's animals; null when none is running. */
+  /** What the running round keeps back, on the pages of its board's animals and by their place in the overview; null when none is running. */
   kept: KeptBack | null;
   onClose: () => void;
 }) {
@@ -102,7 +102,7 @@ export function JournalSheet({ pool, animals, journal, counts, records, ranges, 
         )}
         <div className={`flex-col gap-m p-m ${opened ? 'hidden' : 'flex'}`}>
           {isEmpty && <p className="m-0 px-m text-center text-s text-neutral-7">Find the animal the camera saw to start your journal.</p>}
-          {pool && animals && <JournalOverview animals={animals} speciesOf={id => playable.find(species => species.id === id)} counts={counts} recordOf={recordOf} onOpen={openPage} />}
+          {pool && animals && <JournalOverview animals={animals} speciesOf={id => playable.find(species => species.id === id)} counts={counts} kept={kept} recordOf={recordOf} onOpen={openPage} />}
           {words.length > 0 && (
             <details className="rounded-s bg-neutral-2 p-s">
               <summary className="cursor-pointer rounded-s py-xs text-s font-medium text-neutral-10">Words you&apos;ve learned ({words.length})</summary>

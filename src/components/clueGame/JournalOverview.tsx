@@ -1,6 +1,7 @@
 // The field journal's overview: the player's progress by family tree or by world region (plan 2026-12-30-cc-animal-page,
 // item 8). A class or region opens to its animals, each a tile that opens its page. An animal not found yet is a "?" that
-// says nothing of it, and an order without a find has no name.
+// says nothing of it, and an order without a find has no name. While a round asks what a group would tell, the animals of
+// its board stand in a row of their own, outside the groups.
 import { useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { JournalEntry } from '@/clueGame/journal';
@@ -8,10 +9,16 @@ import type { PoolSpecies } from '@/clueGame/pool';
 import { REALM_LABEL } from '@/clueGame/profiles';
 import { familyTree, worldRegions, type AnimalGroup, type ClassGroup, type Count } from '@/clueGame/progress';
 import type { Animal } from '@/clueGame/questionMatch';
+import { isKept, type KeptBack } from '@/clueGame/spoilers';
 import type { RealmTag } from '@/clueGame/traits';
 import { SpeciesPortrait } from './SpeciesPortrait';
 
-const VIEWS = [{ view: 'tree', label: 'Family tree' }, { view: 'regions', label: 'World regions' }] as const;
+/** `kinds`: what a tile's place in the view tells of its animal. */
+const VIEWS = {
+  tree: { label: 'Family tree', kinds: ['class', 'order'] },
+  regions: { label: 'World regions', kinds: ['realm'] },
+} as const;
+type View = keyof typeof VIEWS;
 
 interface Tiles {
   speciesOf: (id: number) => PoolSpecies | undefined;
@@ -21,24 +28,37 @@ interface Tiles {
   onOpen: (id: number, tile: HTMLElement) => void;
 }
 
-export function JournalOverview({ animals, counts, ...tiles }: Tiles & {
+export function JournalOverview({ animals, counts, kept, ...tiles }: Tiles & {
   animals: ReadonlyMap<number, Animal>;
   /** The player's progress by group (`countsByTag` of these animals). */
   counts: ReadonlyMap<string, Count>;
+  /** What the running round keeps back; null when none is running. */
+  kept: KeptBack | null;
 }) {
-  const [view, setView] = useState<typeof VIEWS[number]['view']>('tree');
-  const isShown = (animal: Animal) => tiles.recordOf(animal) !== null;
+  const [view, setView] = useState<View>('tree');
+  const isKnown = (animal: Animal) => tiles.recordOf(animal) !== null;
+  const isAway = (animal: Animal) => VIEWS[view].kinds.some(kind => isKept(kept, animal.id, kind));
+  // In its group an animal kept back is one more "?", as its count has it: a group short of one would tell where it belongs.
+  const isShown = (animal: Animal) => isKnown(animal) && !isAway(animal);
+  const away = [...animals.values()].filter(animal => isKnown(animal) && isAway(animal));
   return (
     <>
       {/* cc Tabs' look. The pressed one is heavier and ringed too, so it isn't told by its shade alone. */}
       <div role="group" aria-label="Sort the animals by" className="flex gap-xxs rounded-m bg-neutral-3 p-xxs">
-        {VIEWS.map(option => (
-          <button key={option.view} type="button" onClick={() => setView(option.view)} aria-pressed={view === option.view} className={`min-h-[40px] flex-1 cursor-pointer rounded-s px-s text-s ${view === option.view ? 'bg-neutral-1 font-heavy text-neutral-10 shadow-[inset_0_0_0_1px_var(--control-edge)]' : 'font-medium text-neutral-7 hover:text-neutral-10'}`}>
-            {option.label}
+        {(Object.keys(VIEWS) as View[]).map(option => (
+          <button key={option} type="button" onClick={() => setView(option)} aria-pressed={view === option} className={`min-h-[40px] flex-1 cursor-pointer rounded-s px-s text-s ${view === option ? 'bg-neutral-1 font-heavy text-neutral-10 shadow-[inset_0_0_0_1px_var(--control-edge)]' : 'font-medium text-neutral-7 hover:text-neutral-10'}`}>
+            {VIEWS[option].label}
           </button>
         ))}
       </div>
       <div key={view} className="relative flex flex-col gap-xs" data-journal-view={view}>
+        {away.length > 0 && (
+          <section className="rounded-s bg-neutral-2 p-s" data-on-board>
+            <h3 className="m-0 text-s font-medium">On this board</h3>
+            <p className="m-0 mb-s text-xs text-neutral-7">Back in their groups when this round ends.</p>
+            <TileGrid group={{ shown: away, unknown: 0 }} tiles={tiles} />
+          </section>
+        )}
         {view === 'tree'
           ? familyTree(animals.values(), counts, isShown).map(group => <ClassDetails key={group.tag} group={group} tiles={tiles} />)
           : <Regions {...worldRegions(animals.values(), counts, isShown)} total={animals.size} tiles={tiles} />}
@@ -106,7 +126,7 @@ function CountText({ count: { found, total } }: { count: Count }) {
 const GRID = 'm-0 grid list-none grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-xs p-0';
 
 /** A group's animals found or met, then a "?" for each one more. */
-function TileGrid({ group: { shown, unknown }, tiles: { speciesOf, recordOf, onOpen } }: { group: AnimalGroup; tiles: Tiles }) {
+function TileGrid({ group: { shown, unknown }, tiles: { speciesOf, recordOf, onOpen } }: { group: Pick<AnimalGroup, 'shown' | 'unknown'>; tiles: Tiles }) {
   return (
     <ul className={GRID}>
       {shown.map(({ id }) => {

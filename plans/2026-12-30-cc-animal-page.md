@@ -867,6 +867,9 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - D32. The mockup's small pictures beside the four classes are left out: the design doesn't name them, and the game's own picture for reptiles is a lizard, while all our reptiles are turtles.
 - D33. Switching between the two views closes the groups you had opened. Going back from an animal's page keeps them open.
 - D34. "N more animals to discover" is gone from the end of the list. Each group says it with its count and its "?"s, and the header has the total.
+- D35. While an animal stands in the row "On this board", its group shows one more "?" in its place. If the group just got shorter, the gap would tell where the animal belongs.
+- D36. One small hint stays. A player who has found nearly every animal can see from the lower counts how many of the board's animals belong to a group, but not which ones.
+- D37. The `journal` part has a fourth round, one that asks birth. None of the three planned rounds asks it, so nothing would have noticed if birth stopped hiding the class and order. It checks only up to the overview, to save time.
 
 ## Log
 

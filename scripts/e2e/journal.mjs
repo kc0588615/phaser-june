@@ -1,7 +1,7 @@
 // An animal's page (plan 2026-12-30-cc-animal-page), wherever it is drawn: what it holds, in which order, and where each
 // fact comes from, compared with the pool the server answers. On the round-end card, after a loss and after a find, and
 // in the field journal, for every animal, and what those of a running round's board hold back there. The journal's two
-// overviews, family tree and world regions. What each group counts, and the "+1" of a first find, with two tabs too.
+// overviews, family tree and world regions, and where they put a running round's board. What each group counts, and the "+1" of a first find, with two tabs too.
 // Wikimedia is answered here with one pixel, so a run doesn't load every animal's photo.
 import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
@@ -23,7 +23,7 @@ const CARD_SCROLLER = `${CARD} [role="region"]`, JOURNAL_SCROLLER = `${JOURNAL} 
 const MET_WORDS = 'Met in a chapter';
 const VIEW_LABEL = { tree: 'Family tree', regions: 'World regions' };
 const CLASS_NAME = { MAMMALIA: 'Mammals', AVES: 'Birds', AMPHIBIA: 'Amphibians', REPTILIA: 'Reptiles' };
-const KEPT_WORDS = 'The rest is back when this round ends.';
+const KEPT_WORDS = 'The rest is back when this round ends.', BOARD_WORDS = 'On this board: Back in their groups when this round ends.';
 /** What a round keeps back besides what it asks (the plan's item 7), written out here so that a change in the game's own table fails. */
 const ALSO_KEPT = { covering: ['class', 'order'], birth: ['class', 'order'], region: ['realm', 'country'] };
 /** The kinds of tag behind the rows that aren't ranks or realms, in the page's order. */
@@ -102,8 +102,10 @@ const readOverview = scope => {
       heard: [...unknowns].map(row => (row.getAttribute('aria-hidden') === 'true' ? words(row.nextElementSibling) : 'not hidden')),
     };
   };
+  const onBoard = root.querySelector('[data-on-board]');
   return {
     view: root.dataset.journalView,
+    onBoard: onBoard && { words: `${words(onBoard.querySelector('h3'))}: ${words(onBoard.querySelector('p'))}`, first: root.firstElementChild === onBoard, ...groupOf(onBoard, null) },
     pressed: [...document.querySelectorAll(`${scope} button[aria-pressed]`)].map(button => [words(button), button.getAttribute('aria-pressed')]),
     groups: [...root.querySelectorAll('details[data-group]')].map(el => ({
       tag: el.dataset.group, name: words(el.querySelector('h3')), detail: words(el.querySelector('[data-group-detail]')), ...groupOf(el, el.querySelector('summary')),
@@ -111,6 +113,7 @@ const readOverview = scope => {
       hidden: [...el.querySelectorAll('[data-hidden-orders]')].map(row => ({ text: words(row.querySelector('p')), ...groupOf(row, null) })),
     })),
     twoRegions: words(root.querySelector('[data-two-regions]')),
+    small: [...document.querySelectorAll(`${scope} :is(button, summary)`)].filter(el => { const { width, height } = el.getBoundingClientRect(); return el.checkVisibility() && Math.min(width, height) < 24; }).map(el => el.outerHTML.slice(0, 80)),
     // Every "?" of the view, each kind once: all the same, and with nothing on it but how it looks.
     marks: [...new Set([...root.querySelectorAll('[data-unknowns] > *')].map(mark => mark.outerHTML.replace(/ class="[^"]*"/g, '')))],
     html: document.querySelector(scope).outerHTML,
@@ -350,7 +353,8 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
         const scroller = document.querySelector(at), tile = [...scroller.querySelectorAll(`[data-tile="${id}"]`)].at(-1);
         const openNow = () => [...scroller.querySelectorAll('details[data-group][open]')].map(group => group.dataset.group).join();
         const backs = () => document.querySelectorAll(`${journal} button[aria-label^="Back"]`);
-        tile.closest('details').open = true;
+        const group = tile.closest('details'); // none in the row "On this board"
+        if (group) group.open = true;
         tile.scrollIntoView({ block: 'center' });
         const top = scroller.scrollTop, groups = openNow();
         tile.click();
@@ -370,15 +374,18 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       await evaluate((journal, label) => [...document.querySelectorAll(`${journal} button[aria-pressed]`)].find(button => button.textContent === label).click(), JOURNAL, VIEW_LABEL[view]);
       await waitFor((journal, view) => Boolean(document.querySelector(`${journal} [data-journal-view="${view}"]`)), `the view ${view}`, 5000, JOURNAL, view);
     };
-    /** Both views against the test's own sums over the pool, the tree last on screen again. `finds`, `met`: the Latin names in the journal, and those only met. */
-    const checkOverview = async (label, finds, met = []) => {
+    /** Both views against the test's own sums over the pool, the tree last on screen again. `finds`, `met`: the Latin names in the journal, and those only met.
+     *  `kept`: the running round's `{ suspects, kinds }`; those of its board leave the groups whose kind it keeps back, as if not found, for a row of their own. */
+    const checkOverview = async (label, finds, met = [], kept = null) => {
       const played = pool.species.filter(({ id }) => groupsOf.has(id));
-      const isFound = species => finds.has(species.scientificName), isShown = species => isFound(species) || met.includes(species.scientificName);
+      const isKnown = species => finds.has(species.scientificName) || met.includes(species.scientificName);
+      const isAway = (species, kind) => Boolean(kept?.suspects.includes(species.id) && kept.kinds.has(kind));
+      const isFound = (species, kind = 'class') => finds.has(species.scientificName) && !isAway(species, kind), isShown = (species, kind = 'class') => isKnown(species) && !isAway(species, kind);
       const number = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
       const by = keyOf => Map.groupBy(played.flatMap(species => keyOf(species).map(key => [key, species])), ([key]) => key).entries().map(([key, pairs]) => [key, pairs.map(([, species]) => species)]).toArray();
       /** What a group of these animals must show. */
-      const wanted = members => {
-        const [found, shown] = [members.filter(isFound), members.filter(isShown)], unknown = members.length - shown.length;
+      const wanted = (members, kind = 'class') => {
+        const [found, shown] = [members.filter(species => isFound(species, kind)), members.filter(species => isShown(species, kind))], unknown = members.length - shown.length;
         return { progress: `${found.length}/${members.length}`, says: `${found.length} of ${members.length} found`, ids: sorted(shown), unknown, heard: unknown ? [`${unknown} more to discover`] : [] };
       };
       const sorted = animals => animals.map(({ id }) => id).sort((a, b) => a - b);
@@ -392,10 +399,10 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const wrongClasses = classes.filter(([name, members]) => {
         const seen = tree.groups.find(({ tag }) => tag === `class:${name.toLowerCase()}`), want = wanted(members);
         const orders = [...new Set(members.map(species => species.taxonOrder))].map(order => [order, members.filter(species => species.taxonOrder === order)]);
-        const listed = orders.filter(([, own]) => own.some(isShown)), hidden = orders.filter(([, own]) => !own.some(isShown));
+        const listed = orders.filter(([, own]) => own.some(species => isShown(species))), hidden = orders.filter(([, own]) => !own.some(species => isShown(species)));
         const inHidden = hidden.flatMap(([, own]) => own).length;
         return !(seen && seen.name === CLASS_NAME[name] && seen.progress === want.progress && seen.says === want.says && same(sorted(seen.tiles), want.ids) && seen.unknown === want.unknown
-          && seen.detail === `${orders.filter(([, own]) => own.some(isFound)).length} of ${orders.length} orders`
+          && seen.detail === `${orders.filter(([, own]) => own.some(species => isFound(species))).length} of ${orders.length} orders`
           && seen.orders.length === listed.length && largestFirst(seen.orders) && listed.every(([order, own]) => { const at = seen.orders.find(({ tag }) => tag === `order:${order.toLowerCase()}`); return at && at.title === `${ORDER_NAMES[order]}${wanted(own).says}` && holds(at, wanted(own)); })
           && (hidden.length === 0 ? seen.hidden.length === 0 : seen.hidden.length === 1 && seen.hidden[0].text === `${number(hidden.length, listed.length ? 'more order' : 'order')} to discover` && seen.hidden[0].unknown === inHidden && same(seen.hidden[0].heard, [`${inHidden} more to discover`]) && seen.hidden[0].tiles.length === 0));
       }).map(([name]) => tree.groups.find(({ tag }) => tag === `class:${name.toLowerCase()}`) ?? name);
@@ -405,16 +412,24 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const realms = by(realmsOf);
       const wrongRealms = realms.filter(([tag, members]) => {
         const seen = regions.groups.find(group => group.tag === tag);
-        return !(seen && seen.name === REALM_LABEL[tag].plain && seen.detail === `${REALM_LABEL[tag].realm} realm` && holds(seen, wanted(members)) && seen.orders.length === 0 && seen.hidden.length === 0);
+        return !(seen && seen.name === REALM_LABEL[tag].plain && seen.detail === `${REALM_LABEL[tag].realm} realm` && holds(seen, wanted(members, 'realm')) && seen.orders.length === 0 && seen.hidden.length === 0);
       }).map(([tag]) => regions.groups.find(group => group.tag === tag) ?? tag);
       check(`${label}: world regions: every region counts and lists what the test's own sum says`, regions.groups.length === realms.length && largestFirst(regions.groups) && wrongRealms.length === 0, JSON.stringify(wrongRealms).slice(0, 1500));
       const inTwo = played.filter(species => realmsOf(species).length === 2).length;
       check(`${label}: one line says how many animals count in two regions`, inTwo > 1 && regions.twoRegions === `${inTwo} of the ${played.length} animals live in two regions and count in both.` && tree.twoRegions === null, JSON.stringify(regions.twoRegions));
       check(`${label}: each view's button is the one pressed`, same([regions.pressed, tree.pressed], [[['Family tree', 'false'], ['World regions', 'true']], [['Family tree', 'true'], ['World regions', 'false']]]), JSON.stringify([regions.pressed, tree.pressed]));
 
+      const wrongRows = [[tree, 'class'], [regions, 'realm']].filter(([{ onBoard }, kind]) => {
+        const away = played.filter(species => isKnown(species) && isAway(species, kind));
+        return !(away.length === 0 ? onBoard === null : onBoard && onBoard.words === BOARD_WORDS && onBoard.first && onBoard.progress === null && onBoard.unknown === 0 && same(sorted(onBoard.tiles), sorted(away))
+          && onBoard.tiles.every(({ id, met: mark }) => mark === (finds.has(nameOf(id)) ? null : MET_WORDS)));
+      }).map(([{ view, onBoard }]) => ({ view, onBoard }));
+      check(`${label}: the animals a running round keeps back stand in a row above the groups, and without any there is no row`, wrongRows.length === 0, JSON.stringify(wrongRows));
+      check(`${label}: every button is at least 24 px`, tree.small.length + regions.small.length === 0, [...tree.small, ...regions.small].join());
+
       // Nothing in the page tells which animals are still to find.
-      const unfound = played.filter(species => !isShown(species)), shownNames = played.filter(isShown).map(species => species.commonName).join('|');
-      const unfoundOrders = [...new Set(unfound.map(species => species.taxonOrder))].filter(order => !played.some(species => species.taxonOrder === order && isShown(species)));
+      const unfound = played.filter(species => !isKnown(species)), shownNames = played.filter(isKnown).map(species => species.commonName).join('|');
+      const unfoundOrders = [...new Set(played.map(species => species.taxonOrder))].filter(order => !played.some(species => species.taxonOrder === order && isShown(species)));
       const secrets = [
         ...unfound.flatMap(species => [...(shownNames.includes(species.commonName) ? [] : [species.commonName]), species.scientificName, `data-tile="${species.id}"`, ...(species.photo ? [species.photo.url, species.photo.page, species.photo.url.split('/').at(-1)] : [])]),
         ...unfoundOrders.flatMap(order => [ORDER_NAMES[order], order]),
@@ -422,7 +437,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const told = Object.values(views).flatMap(({ view, html }) => secrets.filter(secret => html.toLowerCase().includes(secret.toLowerCase())).map(secret => `${view}: ${secret}`));
       check(`${label}: no name, Latin name, photo or id of an animal still to find, and no name of its order if nothing of it was found`, told.length === 0, `${told.length} of ${secrets.length}: ${told.slice(0, 4).join(', ')}`);
       const marks = [...new Set([...tree.marks, ...regions.marks])];
-      check(`${label}: every "?" is the same and holds nothing else`, same(marks, unfound.length ? ['<span><span>?</span></span>'] : []), JSON.stringify(marks));
+      check(`${label}: every "?" is the same and holds nothing else`, same(marks, tree.marks.length + regions.marks.length > 0 || unfound.length ? ['<span><span>?</span></span>'] : []), JSON.stringify(marks));
     };
 
     // Every animal found: each page from its tile and back, on the narrowest phone. One check for all the pages, naming those that fail it.
@@ -543,6 +558,10 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     lap('looks');
     // ---- A round running: what its board's pages keep back ----
 
+    /** A find in each class, and one of an animal of two regions. */
+    const classes = [...new Set(pool.species.map(species => species.className))];
+    const known = [...classes.map(name => pool.species.find(species => species.className === name && species.id !== metAnimal.id)), pool.species.find(isTwoRealm)].map(species => species.scientificName);
+
     /** The first seed (null for none of SEEDS) whose first round on `continent` asks what `wanted` says, dealt as useAnimalSession.ts does, by the game's own functions. */
     const book = makeBook(animals);
     const seedFor = (continent, wanted) => {
@@ -572,7 +591,12 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       { name: 'a round that asks a region', start: roundOn('africa', kinds => ['region', 'system', 'habitat'].every(kind => kinds.includes(kind)) && !kinds.includes('covering') && !kinds.includes('birth')), key: EXPLORE_KEY, asks: ['region'] },
       { name: 'a round that asks covering', start: roundOn('north-america', kinds => kinds.includes('covering') && !kinds.includes('region')), key: EXPLORE_KEY, asks: ['covering'] },
       { name: 'turtle round 1', start: dealTurtles, key: BOARD_KEY, asks: ['system', 'region'], found: true },
+      // Only where its animals stand in the overview: the rest is as for covering.
+      { name: 'a round that asks birth', start: roundOn('oceania', kinds => kinds.includes('birth') && !kinds.includes('covering') && !kinds.includes('region')), key: EXPLORE_KEY, asks: ['birth'], overviewOnly: true },
     ];
+    /** The animals a chapter can have shown: the journal marks no other as met. */
+    const inChapter = new Set(chapterByKey(CHAPTER).rounds.flatMap(metIn));
+    const keepInDevice = (journal, met = []) => evaluate((journalKey, metKey, journal, met) => { localStorage.setItem(journalKey, JSON.stringify(journal)); localStorage.setItem(metKey, JSON.stringify(met)); }, JOURNAL_STORAGE_KEY, MET_KEY, journal, met);
     /** Plays the round's last move and opens the journal while it still plays: after it, the ask for a name covers the menu. */
     const lastMove = async swap => {
       await steadyFrames();
@@ -597,9 +621,9 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
         return { counted: result.counted, opened: await opening };
       }, swap, JOURNAL, SWIPES);
     };
-    await evaluate((key, journal) => localStorage.setItem(key, JSON.stringify(journal)), JOURNAL_STORAGE_KEY, everyFind);
+    await keepInDevice(everyFind);
     report.journal.running = {};
-    for (const { name, start, key, asks, found } of RUNNING) {
+    for (const { name, start, key, asks, found, overviewOnly } of RUNNING) {
       const label = `journal: ${name}`;
       await start();
       const { suspects, mysteryId, orders } = await evaluate(() => { const { suspects, mysteryId, orders } = window.__cc.clue(); return { suspects, mysteryId, orders: orders.map(order => order.tag) }; });
@@ -609,6 +633,9 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const speciesOf = id => pool.species.find(species => species.id === id);
       const kept = { suspects, kinds: keptKinds(asked) };
       const during = { ...everyone, kept };
+      /** The view with the row "On this board". */
+      const keptView = kept.kinds.has('realm') ? 'regions' : 'tree';
+      check(`${label}: one of the two views keeps its animals back`, kept.kinds.has('realm') !== kept.kinds.has('class'), [...kept.kinds].join());
       // The other animals' pages: one that shares a group with an animal of the board for each kind kept back, whose count would tell.
       const groupKeys = [...new Set(suspects.flatMap(id => Object.entries(groupsOf.get(id)).filter(([key]) => kept.kinds.has(rowKind(key))).map(([key, group]) => `${key} ${group}`)))];
       const relatives = groupKeys.flatMap(wanted => pool.species.find(({ id }) => !suspects.includes(id) && Object.entries(groupsOf.get(id) ?? {}).some(([key, group]) => `${key} ${group}` === wanted)) ?? []);
@@ -618,12 +645,40 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       for (const when of ['as dealt', 'after a reload']) {
         if (when === 'after a reload') await load(() => page('Page.reload'));
         await openJournal(tab);
+        await checkOverview(`${label}, ${when}`, everyone.finds, [], kept);
+        if (keptView === 'regions') {
+          await showView(keptView);
+          const fromRow = await visitAll(suspects);
+          check(`${label}, ${when}: from the row of the world regions its animals open their pages, and Back returns to the row`, fromRow.every(({ page: { seen }, back }, i) => seen.id === suspects[i] && back.to === back.from && back.sameTile), JSON.stringify(fromRow.map(({ page: { seen }, back }) => ({ id: seen?.id, back }))));
+          await showView('tree');
+        }
         checkPages(`${label}, ${when}: the pages of its animals`, await boardPages());
         checkPages(`${label}, ${when}: another animal's page is whole`, (await visitAll(others.map(({ id }) => id))).map(({ page: seen }, i) => [others[i], pageFindings(seen, others[i].id, recordOf(others[i]), during)]));
         const total = await evaluate(() => document.querySelector('#journal-title').nextElementSibling.textContent);
         check(`${label}, ${when}: the journal's total still counts every find`, total === `${pool.species.length} of ${pool.species.length} animals identified`, total);
         await closeJournal(tab);
       }
+      // A thin journal: one of its animals found, one only met if the chapter has it, the others neither; then none of them known. Where the
+      // family tree keeps them back, the one found is the only find of its order.
+      const elsewhere = known.filter(name => !suspects.map(nameOf).includes(name)), knownOrders = pool.species.filter(species => elsewhere.includes(species.scientificName)).map(species => species.taxonOrder);
+      const alone = suspects.find(id => !knownOrders.includes(speciesOf(id).taxonOrder));
+      const one = alone ?? suspects[0], other = suspects.find(id => id !== one && inChapter.has(nameOf(id)));
+      check(`${label}: the case is reached: a find alone in its order, an animal to meet`, (keptView === 'regions' || Boolean(alone)) && Boolean(other) === ['covering', 'system'].includes(asks[0]), JSON.stringify({ suspects, alone, other }));
+      for (const [which, finds, met] of [[`one of its animals found${other ? ' and one met' : ''}`, [...elsewhere, nameOf(one)], other ? [nameOf(other)] : []], ['none of its animals known', elsewhere, []]]) {
+        await keepInDevice(Object.fromEntries(finds.map(name => [name, everyFind[name]])), met);
+        await load(() => page('Page.reload'));
+        await openJournal(tab);
+        await checkOverview(`${label}, ${which}`, new Set(finds), met, kept);
+        if (met.length) {
+          await showView(keptView);
+          await evaluate(journal => window.__openGroups(journal), JOURNAL);
+          await checkAxe(`${label}, ${which}: ${VIEW_LABEL[keptView]}, every group open`, JOURNAL);
+          await shoot(`journal-board-${asks[0]}`, JOURNAL_SCROLLER, ['top']);
+        }
+        await closeJournal(tab);
+      }
+      await keepInDevice(everyFind);
+      if (overviewOnly) { lap(name); continue; }
       // Out of moves it still runs: the name is still to be given.
       const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: ['black'], again: true }] });
       await resumeWith(save => { save.board = board; Object.assign(save.session.round, { movesLeft: 1, movesUsed: save.session.round.rules.moves - 1 }); }, key);
@@ -632,6 +687,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const status = await evaluate(() => window.__cc.clue().status);
       check(`${label}: the journal opened while the last move played, and then the moves ran out`, last.counted && last.opened?.open && last.opened.status === 'playing' && status === 'out-of-moves', JSON.stringify({ last, status }));
       checkPages(`${label}, out of moves: the pages of its animals`, await boardPages());
+      await checkOverview(`${label}, out of moves`, everyone.finds, [], kept);
       await evaluate((at, id) => document.querySelector(`${at} [data-tile="${id}"]`).click(), JOURNAL_SCROLLER, mysteryId);
       if (key === BOARD_KEY) await checkAxe(`${label}: the page of an animal on the board`, JOURNAL);
       await shoot(`journal-kept-${asks[0]}`, JOURNAL_SCROLLER, ['top']);
@@ -645,6 +701,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const end = await evaluate(() => window.__cc.clue().status);
       check(`${label}: it ended ${found ? 'with a find' : 'with a loss'}`, end === (found ? 'found' : 'lost'), end);
       await openJournal(tab);
+      await checkOverview(`${label}, over`, everyone.finds);
       // The find has just been added to the mystery's record.
       const recordNow = id => (found && id === mysteryId ? /^found×\d+best move/ : recordOf(speciesOf(id)));
       checkPages(`${label}, over: the pages of its animals are whole again`, (await visitAll(suspects)).map(({ page: seen }, i) => [speciesOf(suspects[i]), pageFindings(seen, suspects[i], recordNow(suspects[i]), everyone)]));
@@ -664,9 +721,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const wrong = (await visitAll(listed)).flatMap(({ page: { seen } }, i) => wrongCounts(seen, listed[i], { finds }).map(row => ({ id: listed[i], ...row })));
       check(`${label}: every count on its pages is the test's own sum`, listed.length >= inPool.length && inPool.length > 0 && wrong.length === 0, JSON.stringify({ listed, wrong: wrong.slice(0, 3) }));
     };
-    // A find in each class, one animal of two regions, one only met, and one the game no longer has.
-    const classes = [...new Set(pool.species.map(species => species.className))];
-    const known = [...classes.map(name => pool.species.find(species => species.className === name && species.id !== metAnimal.id)), pool.species.find(isTwoRealm)].map(species => species.scientificName);
+    // With one only met too, and one the game no longer has.
     const GONE = 'Animalia nonexistens';
     check('journal: the known journal has a find in each of the four classes and an animal of two regions', classes.length === 4 && known.every(Boolean), known.join());
     await journalWith({ ...Object.fromEntries(known.map(name => [name, everyFind[name]])), [GONE]: { ...everyFind[known[0]], scientificName: GONE, commonName: 'Gone' } }, [metName]);

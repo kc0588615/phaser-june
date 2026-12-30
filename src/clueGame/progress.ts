@@ -29,7 +29,7 @@ export function countsByTag(animals: Iterable<Animal>, isFound: (animal: Animal)
   return counts;
 }
 
-/** An order or a world region as the journal lists it. `shown`: its animals found or met. `unknown`: how many more it has. */
+/** An order or a world region as the journal lists it. `shown`: its animals found or met, without those a running round keeps back. `unknown`: how many more it has. */
 export interface AnimalGroup { tag: string; name: string; count: Count; shown: Animal[]; unknown: number }
 /**
  * A class with its orders. `orders` counts those with a find. An order with only a met animal is listed without being one of
@@ -54,7 +54,7 @@ function byRank(animals: Iterable<Animal>, rank: FamilyTreeRank): Map<string, An
   return groups;
 }
 
-/** The classes, the largest first, each with its orders in the same way. `counts`: `countsByTag` of the same animals. `isShown`: found or met. */
+/** The classes, the largest first, each with its orders in the same way. `counts`: `countsByTag` of the same animals. `isShown`: found or met, and not kept back. */
 export function familyTree(animals: Iterable<Animal>, counts: ReadonlyMap<string, Count>, isShown: (animal: Animal) => boolean): ClassGroup[] {
   return [...byRank(animals, 'class')].map(([tag, members]): ClassGroup => {
     const orders = [...byRank(members, 'order')].map(([order, own]) => groupOf(order, rankLabel(own[0].familyTree.order), own, counts, isShown));
