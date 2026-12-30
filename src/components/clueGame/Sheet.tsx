@@ -3,8 +3,9 @@
 // a line under it, `center`: centre the title. `modeless`: no backdrop and a shorter drawer, so the page above stays
 // visible and tappable (the field guide over the evidence grid, plan 045). `top`: a modeless drawer reaches up to this y (px).
 // A modeless drawer keeps one height whatever it holds, so flipping through the field guide doesn't jump (plan 048).
-// `headerProps`: extra handlers on the title row (the field guide's swipe), `onKeyDown`: keys pressed inside the drawer.
-import { useId, type HTMLAttributes, type KeyboardEventHandler, type ReactNode } from 'react';
+// `headerProps`: extra handlers on the title row (the field guide's swipe), `bodyProps`: makes the body a region a keyboard
+// can reach and scroll, `onKeyDown`: keys pressed inside the drawer.
+import { useId, type ComponentPropsWithRef, type HTMLAttributes, type KeyboardEventHandler, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { backdropMotion, drawerUpMotion, useOverlayPresence } from '@/lib/motion';
@@ -15,10 +16,10 @@ export const LABEL = 'm-0 text-xs font-medium uppercase text-neutral-7';
 /** A one-line notice in a sheet: ruled out, released, a lost heart. */
 export const NOTICE = 'm-0 flex items-start gap-xs rounded-s px-s py-xs text-s';
 
-export function Sheet({ title, onClose, children, footer, before, after, detail, center = false, modeless = false, top, headerProps, onKeyDown }: {
+export function Sheet({ title, onClose, children, footer, before, after, detail, center = false, modeless = false, top, headerProps, bodyProps, onKeyDown }: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode;
   before?: ReactNode; after?: ReactNode; detail?: ReactNode; center?: boolean; modeless?: boolean; top?: number;
-  headerProps?: HTMLAttributes<HTMLDivElement>; onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
+  headerProps?: HTMLAttributes<HTMLDivElement>; bodyProps?: ComponentPropsWithRef<'div'>; onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
 }) {
   useEscapeKey(onClose);
   const titleId = useId();
@@ -38,7 +39,7 @@ export function Sheet({ title, onClose, children, footer, before, after, detail,
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-l pt-s ${footer ? 'pb-s' : 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]'}`}>
+        <div {...bodyProps} tabIndex={bodyProps ? 0 : undefined} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-l pt-s ${bodyProps ? 'outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)]' : ''} ${footer ? 'pb-s' : 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]'}`}>
           {children}
         </div>
         {footer && (

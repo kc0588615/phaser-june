@@ -192,7 +192,7 @@ function synth(columns: Record<string, Array<string | string[]>>, continents: Co
     return {
       id: animalId, name: `Synth ${animalId}`, scientificName: `Synthus ${animalId}`, photo: null, continents: [...continents], traits,
       familyTree: { class: rank('C'), order: rank('O'), family: rank('F'), genus: 'G', species: `s${animalId}` },
-      notes: [NOTE], guide: { body: [], habits: [], habitat: [], range: [], life: [], family: [] }, signs: [],
+      notes: [NOTE], signs: [],
       tags: Object.values(traits).flat(),
     };
   });

@@ -6,10 +6,10 @@
 import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
-import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, MET_KEY, RUN_KEY } from './chapterKeys.mjs';
+import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, savedRounds } from './savedRounds.mjs';
+import { EXPLORE_KEY, SEEDS, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -28,8 +28,6 @@ const KEPT_WORDS = 'The rest is back when this round ends.', BOARD_WORDS = 'On t
 const ALSO_KEPT = { covering: ['class', 'order'], birth: ['class', 'order'], region: ['realm', 'country'] };
 /** The kinds of tag behind the rows that aren't ranks or realms, in the page's order. */
 const ROW_KINDS = { countries: ['country'], habitat: ['system', 'habitat', 'trees'], covering: ['covering'], size: ['size'], diet: ['diet'], activity: ['activity', 'social'], young: ['birth', 'young'], lifespan: ['lifespan'] };
-/** Seeds tried for a round that asks what a check is about, and tries at one swipe (as in panel.mjs). */
-const SEEDS = 500, SWIPES = 3;
 /** The Animal Diversity Web pages kept under an animal's older Latin name, each opened and compared by hand (the plan's D27). Another one fails until someone has looked at it. */
 const OLDER_NAMES = { Geochelone_sulcata: 'Centrochelys sulcata', Manis_gigantea: 'Smutsia gigantea', Manis_temminckii: 'Smutsia temminckii', Zaglossus_bruijni: 'Zaglossus bruijnii' };
 
@@ -155,10 +153,11 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     };
     const tab = await newTab();
     const { page, evaluate, waitFor } = tab;
-    const { deal, load, resumeWith, steadyFrames } = savedRounds(tab, { base, seed, continent: CONTINENT });
-    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { ANIMAL_RULES, newAnimalRound, pickSuspectSet }, { makeBook, poolFor, traitLabel }, { mulberry32 }, { ORDER_NAMES }, { REALM_LABEL }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/animalBoard', 'clueGame/questionMatch', 'lib/seededRng', 'clueGame/speciesInfo', 'clueGame/profiles'].map(name => importSrc(`${name}.ts`)));
+    const { deal, dealTurtles, load, resumeWith, playAnd } = savedRounds(tab, { base, seed, continent: CONTINENT });
+    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { traitLabel }, { ORDER_NAMES }, { REALM_LABEL }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles'].map(name => importSrc(`${name}.ts`)));
     const pool = await (await fetch(`${base}/api/clue-game/pool/`)).json();
     const animals = animalsFromPool(pool);
+    const seedFor = await seedFinder(importSrc, animals);
     const notesOf = new Map(animals.map(({ id, notes }) => [id, notes]));
     const nameOf = id => pool.species.find(species => species.id === id).scientificName;
     const setSize = ([width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
@@ -562,25 +561,6 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const classes = [...new Set(pool.species.map(species => species.className))];
     const known = [...classes.map(name => pool.species.find(species => species.className === name && species.id !== metAnimal.id)), pool.species.find(isTwoRealm)].map(species => species.scientificName);
 
-    /** The first seed (null for none of SEEDS) whose first round on `continent` asks what `wanted` says, dealt as useAnimalSession.ts does, by the game's own functions. */
-    const book = makeBook(animals);
-    const seedFor = (continent, wanted) => {
-      const ids = poolFor(animals, continent);
-      const sets = ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
-      if (sets.length === 0) return null;
-      for (let tried = 1; tried <= SEEDS; tried++) {
-        const random = mulberry32(tried);
-        const suspects = sets[Math.floor(random() * sets.length)], mysteryId = suspects[Math.floor(random() * suspects.length)];
-        const { orders } = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId, place: continent });
-        if (wanted(orders.map(order => kindOf(order.tag)), mysteryId)) return tried;
-      }
-      return null;
-    };
-    /** The turtle chapter's first round, from the deal. */
-    const dealTurtles = () => load(async () => {
-      await evaluate((runKey, boardKey, run) => window.addEventListener('pagehide', () => { sessionStorage.setItem(runKey, JSON.stringify(run)); sessionStorage.removeItem(boardKey); }), RUN_KEY, BOARD_KEY, { v: 1, chapter: CHAPTER, seed, at: 1 });
-      await page('Page.navigate', { url: `${base}${CHAPTER_PATH}` });
-    });
     const roundOn = (continent, wanted) => () => {
       const dealt = seedFor(continent, wanted);
       if (!dealt) throw new Error(`none of ${SEEDS} seeds on ${continent} deals the round wanted`);
@@ -598,29 +578,14 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const inChapter = new Set(chapterByKey(CHAPTER).rounds.flatMap(metIn));
     const keepInDevice = (journal, met = []) => evaluate((journalKey, metKey, journal, met) => { localStorage.setItem(journalKey, JSON.stringify(journal)); localStorage.setItem(metKey, JSON.stringify(met)); }, JOURNAL_STORAGE_KEY, MET_KEY, journal, met);
     /** Plays the round's last move and opens the journal while it still plays: after it, the ask for a name covers the menu. */
-    const lastMove = async swap => {
-      await steadyFrames();
-      return evaluate(async (swap, journal, swipes) => {
-        const cc = window.__cc;
-        const cleared = () => cc.events(200).filter(event => event.name === 'gems-matched').length;
-        const before = cleared();
-        const opening = (async () => {
-          if (!await window.__until(() => cleared() > before, 20_000)) return null;
-          document.querySelector('button[aria-label="Menu"]').click();
-          const row = () => [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent === 'Field journal');
-          await window.__until(row);
-          row()?.click();
-          await window.__until(() => document.querySelector(journal));
-          return { open: Boolean(document.querySelector(journal)), status: cc.clue().status, resolving: cc.state().isResolvingMove };
-        })();
-        let result;
-        for (let tries = 1; tries <= swipes; tries++) {
-          result = await cc.drag(swap, { input: 'touch', timeoutMs: 30_000 });
-          if (result.counted || result.blocked || result.timedOut) break;
-        }
-        return { counted: result.counted, opened: await opening };
-      }, swap, JOURNAL, SWIPES);
-    };
+    const lastMove = swap => playAnd(swap, async journal => {
+      document.querySelector('button[aria-label="Menu"]').click();
+      const row = () => [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent === 'Field journal');
+      await window.__until(row);
+      row()?.click();
+      await window.__until(() => document.querySelector(journal));
+      return { open: Boolean(document.querySelector(journal)), status: window.__cc.clue().status, resolving: window.__cc.state().isResolvingMove };
+    }, JOURNAL);
     await keepInDevice(everyFind);
     report.journal.running = {};
     for (const { name, start, key, asks, found, overviewOnly } of RUNNING) {
@@ -685,7 +650,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const last = await lastMove(swap);
       await waitFor(() => window.__cc.clue().status !== 'playing', 'the round to run out of moves', 10_000);
       const status = await evaluate(() => window.__cc.clue().status);
-      check(`${label}: the journal opened while the last move played, and then the moves ran out`, last.counted && last.opened?.open && last.opened.status === 'playing' && status === 'out-of-moves', JSON.stringify({ last, status }));
+      check(`${label}: the journal opened while the last move played, and then the moves ran out`, last.counted && last.did?.open && last.did.status === 'playing' && status === 'out-of-moves', JSON.stringify({ last, status }));
       checkPages(`${label}, out of moves: the pages of its animals`, await boardPages());
       await checkOverview(`${label}, out of moves`, everyone.finds, [], kept);
       await evaluate((at, id) => document.querySelector(`${at} [data-tile="${id}"]`).click(), JOURNAL_SCROLLER, mysteryId);

@@ -29,8 +29,9 @@ import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
 import { explorePath } from '@/lib/explorePath';
 import { loadPictures } from '@/lib/pictures';
-import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, SuspectSheet } from './AnimalSheets';
+import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
+import { GuideCard } from './GuideCard';
 import { NotesButton } from './NotesButton';
 import { RoundEndSheet, roundEndAnnouncement } from './RoundEndSheet';
 import { RoundPanel } from './RoundPanel';
@@ -177,7 +178,11 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const statusRow = useRef<HTMLDivElement>(null);
   // The drawers' box: the top as above; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
   const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0 });
-  const drawerUp = sheet?.kind === 'suspect' || Boolean(session?.end);
+  // A field guide is drawn only while the round plays: out of moves, the name is still to be given.
+  const playing = session?.round.status === 'playing';
+  const picked = playing && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
+  const isGuideOpen = picked !== undefined;
+  const drawerUp = isGuideOpen || Boolean(session?.end);
   useLayoutEffect(() => {
     if (!drawerUp) return;
     const measure = () => {
@@ -205,25 +210,29 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     // A move drops the picked animal, so its events show.
     const onMatched = ({ cascade }: { cascade: boolean }) => { setBoardBusy(true); if (!cascade) setSelected(null); };
     const onSettled = () => setBoardBusy(false);
-    // A long-pressed tile opens its animal's field guide.
-    const onTileHold = ({ id }: { id: number }) => setSheet({ kind: 'suspect', id });
     EventBus.on('clue-board-announce', onAnnounce);
-    EventBus.on('clue-board-tile-hold', onTileHold);
     EventBus.on('gems-matched', onMatched);
     EventBus.on('clue-board-settled', onSettled);
     return () => {
       EventBus.off('clue-board-announce', onAnnounce);
-      EventBus.off('clue-board-tile-hold', onTileHold);
       EventBus.off('gems-matched', onMatched);
       EventBus.off('clue-board-settled', onSettled);
     };
   }, []);
+  // One left open as the round stops is put away, or it would open again with the next round.
+  useEffect(() => { if (!playing) setSheet(current => (current?.kind === 'suspect' ? null : current)); }, [playing]);
+  const openGuide = useCallback((id: number) => { if (playing) setSheet({ kind: 'suspect', id }); }, [playing]);
+  // A long-pressed tile opens its animal's field guide.
+  useEffect(() => {
+    const onTileHold = ({ id }: { id: number }) => openGuide(id);
+    EventBus.on('clue-board-tile-hold', onTileHold);
+    return () => { EventBus.off('clue-board-tile-hold', onTileHold); };
+  }, [openGuide]);
   useEffect(() => {
     try { if (!window.localStorage.getItem(ANIMAL_HOW_TO_KEY)) setHelpOpen(true); } catch { setHelpOpen(true); }
   }, []);
   // Once ever, after how to play: show the slide on the first animal (EvidenceGrid `slideHint`).
   const [slideHint, setSlideHint] = useState(false);
-  const playing = session?.round.status === 'playing';
   useEffect(() => {
     if (helpOpen || !playing) return;
     try {
@@ -394,15 +403,15 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   // With a field guide open (it leaves the grid tappable), a row switches the guide to that animal.
   const onSelect = useCallback((id: number) => {
     if (!playing) return;
-    if (sheet?.kind === 'suspect') { setSheet({ kind: 'suspect', id }); pickAnimal(id); return; }
+    if (isGuideOpen) { openGuide(id); pickAnimal(id); return; }
     pickOrDrop(id);
-  }, [playing, sheet?.kind, pickAnimal, pickOrDrop]);
+  }, [playing, isGuideOpen, openGuide, pickAnimal, pickOrDrop]);
 
   // The field guide's arrows, swipe and numbers switch it to another animal (and pick that row, like onSelect).
   const onShowGuide = useCallback((id: number) => {
-    setSheet({ kind: 'suspect', id });
-    if (playing) pickAnimal(id);
-  }, [playing, pickAnimal]);
+    openGuide(id);
+    pickAnimal(id);
+  }, [openGuide, pickAnimal]);
 
   // Pencil a guess in a hidden cell; the first time a round, say what it is (and isn't).
   const pencilled = useRef(0);
@@ -445,7 +454,6 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{teaching}</span> };
 
   const placeName = chapterBoard?.title ?? (continent ? CONTINENT_NAMES[continent] : null);
-  const picked = session && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
   const mystery = session && round ? session.book.byId.get(round.mysteryId) : undefined;
   const mysterySpecies = mystery && speciesById.get(mystery.id);
   const chapterText = chapterBoard?.text ?? null;
@@ -462,7 +470,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
   const notesOpen = !wide && sheet?.kind === 'notes';
   // The status line is hidden (short screens, a background tab) or covered: nothing on it counts as read.
-  const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || (sheet !== null && sheet.kind !== 'notes') || round?.status === 'out-of-moves' || reviewing;
+  const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || isGuideOpen || sheet?.kind === 'menu' || round?.status === 'out-of-moves' || reviewing;
   const landOn = round && end && !boardBusy && !reviewing ? round.mysteryId : null;
 
   // The notes button opens them: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
@@ -500,7 +508,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         )}
         <div ref={gridBox} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
           {session && round ? (
-            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : id => setSheet({ kind: 'suspect', id })} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} />
+            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : openGuide} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} />
           ) : (
             <div className="flex items-center">{corner}</div>
           )}
@@ -548,7 +556,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
 
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
-        {session && round && picked && <SuspectSheet key="suspect" animal={picked} species={speciesById.get(picked.id)} round={round} inChapter={inChapter} top={boardBox.top} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
+        {session && round && picked && <GuideCard key="suspect" animal={picked} round={round} kept={kept} inChapter={inChapter} top={boardBox.top} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
         {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu

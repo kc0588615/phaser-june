@@ -1,5 +1,5 @@
-// The signs: a note's open tags (no colon), shown beside the field guide's photo, each in its question category's group
-// (plans 055, 058). This table is the vocabulary and is authoritative: each active sign's `meaning` is its definition
+// The signs: a note's open tags (no colon), shown on the field guide, each in its question category's section
+// (plan 055). This table is the vocabulary and is authoritative: each active sign's `meaning` is its definition
 // (plan 2026-11-23-sign-audit); docs/research/2026-11-07-moves-and-signs/sign-map.csv is the research record it was built
 // from. It keeps every open tag ever shipped, retired ones included, so new code still loads rows an older content build
 // wrote. Pure: queries only.

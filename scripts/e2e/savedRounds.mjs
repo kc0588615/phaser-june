@@ -1,6 +1,30 @@
 // A continent's game put in the tab and dealt from a seed, then changed and loaded again: how a part reaches the case it is
 // about without playing to it. A game from ?seed= is never saved, so these start from a save.
+import { BOARD_KEY, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
+
 export const EXPLORE_KEY = 'cc:explore:game';
+/** Seeds tried for a round that asks what a check is about. */
+export const SEEDS = 500;
+/** Tries at one swipe (as in panel.mjs): one within a single long frame is no swipe. */
+const SWIPES = 3;
+
+/** The first seed (null for none of SEEDS) whose first round on `continent` asks what `wanted(kinds, mysteryId)` says, dealt as useAnimalSession.ts does, by the game's own functions. */
+export async function seedFinder(importSrc, animals) {
+  const [{ ANIMAL_RULES, newAnimalRound, pickSuspectSet }, { makeBook, poolFor, prefixOf }, { mulberry32 }] = await Promise.all(['clueGame/animalBoard', 'clueGame/questionMatch', 'lib/seededRng'].map(name => importSrc(`${name}.ts`)));
+  const book = makeBook(animals);
+  return (continent, wanted) => {
+    const ids = poolFor(animals, continent);
+    const sets = ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
+    if (sets.length === 0) return null;
+    for (let tried = 1; tried <= SEEDS; tried++) {
+      const random = mulberry32(tried);
+      const suspects = sets[Math.floor(random() * sets.length)], mysteryId = suspects[Math.floor(random() * suspects.length)];
+      const { orders } = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId, place: continent });
+      if (wanted(orders.map(order => prefixOf(order.tag)), mysteryId)) return tried;
+    }
+    return null;
+  };
+}
 
 /** For one tab (`openPage`): `deal()` starts round 1 of `seed` on `continent`, `resumeWith` loads a saved round with a change made to it. */
 export function savedRounds({ page, evaluate, waitFor }, { base, seed, continent }) {
@@ -49,5 +73,27 @@ export function savedRounds({ page, evaluate, waitFor }, { base, seed, continent
     }
   });
 
-  return { load, saved, resumeWith, deal, firstDeal: () => firstDeal, steadyFrames };
+  /** The turtle chapter's first round, from the deal. */
+  const dealTurtles = () => load(async () => {
+    await evaluate((runKey, boardKey, run) => window.addEventListener('pagehide', () => { sessionStorage.setItem(runKey, JSON.stringify(run)); sessionStorage.removeItem(boardKey); }), RUN_KEY, BOARD_KEY, { v: 1, chapter: CHAPTER, seed, at: 1 });
+    await page('Page.navigate', { url: `${base}${CHAPTER_PATH}` });
+  });
+  /** Plays a swap and, as soon as its first gems clear, runs `during(...args)` in the page: `did` is what that returns. */
+  const playAnd = async (swap, during, ...args) => {
+    await steadyFrames();
+    return evaluate(async (swap, swipes, during, args) => {
+      const cc = window.__cc;
+      const cleared = () => cc.events(200).filter(event => event.name === 'gems-matched').length;
+      const before = cleared();
+      const doing = window.__until(() => cleared() > before, 20_000).then(ok => (ok ? (0, eval)(`(${during})`)(...args) : null));
+      let result;
+      for (let tries = 1; tries <= swipes; tries++) {
+        result = await cc.drag(swap, { input: 'touch', timeoutMs: 30_000 });
+        if (result.counted || result.blocked || result.timedOut) break;
+      }
+      return { counted: result.counted, did: await doing };
+    }, swap, SWIPES, String(during), args);
+  };
+
+  return { load, saved, resumeWith, dealTurtles, playAnd, deal, firstDeal: () => firstDeal, steadyFrames };
 }

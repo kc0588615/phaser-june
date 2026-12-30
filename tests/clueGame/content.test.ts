@@ -295,8 +295,8 @@ describe('Unknown signs at the doors', () => {
     const { tags } = animal;
     for (const tag of ['hinged_shell', 'tree_dweller', 'size:small', 'covering:shell']) assert.ok(tags.includes(tag), tag);
     assert.ok(!tags.some(tag => tag.startsWith('zz_')), tags.join(', '));
-    // The generated size clue stays in the guide, not the notes; the tagless hand-written clue stays a note, its tag gone.
-    assert.ok(animal.guide.body.some(line => line.text === size.label), 'size clue in the guide');
+    // The generated size clue is a trait, not a note; the tagless hand-written clue stays a note, its tag gone.
+    assert.deepEqual(animal.traits.size, ['size:small'], 'size clue a trait');
     assert.ok(!animal.notes.some(note => note.text === size.label), 'size clue not a note');
     const note = animal.notes.find(entry => entry.text === scales.label);
     assert.ok(note, 'hand-written clue still a note');

@@ -46,9 +46,7 @@ export interface Animal {
   familyTree: Record<FamilyTreeRank, RankName> & { genus: string; species: string };
   /** Hand-written clues then facts, in profile order, whole: the reveal card's Field notes. */
   notes: FieldNote[];
-  /** Field guide lines by category, plus 'family' (class, order, family; never the genus), each with the question tags it records. */
-  guide: Record<ChargeCategory | 'family', Array<{ text: string; tags: readonly string[] }>>;
-  /** Its signs, in tag order; every one shows beside the guide's photo in its category's group, never hidden (plans 055, 058). */
+  /** Its signs, in tag order; every one shows on its field guide, in its category's section, never hidden (plan 055). */
   signs: Sign[];
   /** Every tag on its clues, trait tags and open ones like digging_claws (plan 044: what its field guide records). */
   tags: readonly string[];
@@ -103,7 +101,7 @@ const SHORT_TEXT: Record<string, string> = {
 
 export const prefixOf = (tag: string): string => tag.slice(0, tag.indexOf(':'));
 
-/** The question category of an asked tag, so its tile, answer row and guide heading share one mark. Throws on a tag no question asks. */
+/** The question category of an asked tag, so its tile, its mark and its section of the field guide agree. Throws on a tag no question asks. */
 export function categoryOf(tag: string): ChargeCategory {
   const category = PREFIX_CATEGORY[prefixOf(tag)];
   if (!category) throw new Error(`no question category for "${tag}"`);
