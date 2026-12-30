@@ -45,7 +45,7 @@ const GUIDE_SWIPE_HINT_KEY = 'critter-connect:guide-swipe-hint:v1';
 
 export function SuspectSheet({ animal, species, speciesById, round, inChapter, top, pencil, onPencil, onMark, onName, onShow, onClose }: {
   animal: Animal; species: PoolSpecies | undefined; speciesById: Map<number, PoolSpecies>; round: AnimalRound;
-  /** On a chapter's board: no score, and the page has already asked for the photos. */
+  /** On a chapter's board: no score. */
   inChapter: boolean;
   /** The board's top edge (px from the viewport top): the drawer reaches up to it. */
   top: number;
@@ -208,12 +208,12 @@ export function SuspectSheet({ animal, species, speciesById, round, inChapter, t
         onClickCapture={event => { if (dragged.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } }}
       >
         {/* The neighbours' photos peek in from the sheet's edges: there is more to either side. */}
-        <GuidePeek species={speciesById.get(at(-1))} side="left" loaded={inChapter} />
-        <GuidePeek species={speciesById.get(at(1))} side="right" loaded={inChapter} />
+        <GuidePeek species={speciesById.get(at(-1))} side="left" />
+        <GuidePeek species={speciesById.get(at(1))} side="right" />
         <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
           <span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3">
             <motion.span key={animal.id} className={`block h-full w-full ${marked || released ? 'grayscale' : ''}`} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} transition={SMALL}>
-              <SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded={inChapter} />
+              <SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded />
             </motion.span>
           </span>
           {species?.photo && <figcaption className="truncate text-xxs"><PhotoCredit photo={species.photo} /></figcaption>}
@@ -416,10 +416,10 @@ function GuideSigns({ signs }: { signs: readonly Sign[] }) {
 }
 
 /** A sliver of the previous (left) or next (right) animal's photo, in the sheet's side padding. */
-function GuidePeek({ species, side, loaded }: { species: PoolSpecies | undefined; side: 'left' | 'right'; loaded: boolean }) {
+function GuidePeek({ species, side }: { species: PoolSpecies | undefined; side: 'left' | 'right' }) {
   return (
     <span className={`pointer-events-none absolute top-0 aspect-[1/9] w-3 overflow-hidden bg-neutral-3 opacity-70 ${side === 'left' ? '-left-6 rounded-r-xs' : '-right-6 rounded-l-xs'}`} aria-hidden="true">
-      <span className={`absolute inset-y-0 w-36 ${side === 'left' ? 'right-0' : 'left-0'}`}><SuspectPhoto species={species} size={loaded ? CARD_PHOTO_PX : 120} loaded={loaded} /></span>
+      <span className={`absolute inset-y-0 w-36 ${side === 'left' ? 'right-0' : 'left-0'}`}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded /></span>
     </span>
   );
 }
@@ -715,7 +715,7 @@ export function RoundEndSheet({ session, animal, species, citations, chapterText
           {/* The name drops under the photo when there's no room beside it (320px phones). */}
           <div className="flex flex-wrap items-start gap-m">
             <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
-              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded={Boolean(chapterText)} /></motion.span>
+              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded /></motion.span>
               {species?.photo && <figcaption className="text-xs [overflow-wrap:anywhere]"><PhotoCredit photo={species.photo} /></figcaption>}
             </figure>
             <div className="flex min-w-[200px] flex-1 flex-col gap-xxs">

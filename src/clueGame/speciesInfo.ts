@@ -85,6 +85,10 @@ export function photoAt(url: string, width: number): string {
   return url.replace(/\/\d+px-([^/]+)$/, `/${width}px-$1`);
 }
 
+/** The addresses of these animals' photos at CARD_PHOTO_PX, in this order, for `loadPictures`. An animal without one is left out. */
+export const cardPhotoUrls = (animals: ReadonlyArray<Pick<PoolSpecies, 'photo'> | undefined>): string[] =>
+  animals.flatMap(animal => (animal?.photo ? [photoAt(animal.photo.url, CARD_PHOTO_PX)] : []));
+
 /** e.g. "Amphibian · Frogs and toads · Rhinodermatidae family". */
 export function taxonomyLine(species: PoolSpecies): string {
   const parts = [

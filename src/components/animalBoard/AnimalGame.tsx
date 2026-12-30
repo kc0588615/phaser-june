@@ -17,13 +17,16 @@ import { clueFace } from '@/clueGame/clueFaces';
 import { CONTINENT_NAMES } from '@/clueGame/regions';
 import { NOTHING, type PanelFocus, type PanelKnown } from '@/clueGame/roundPanel';
 import { signPhrase } from '@/clueGame/signs';
+import { cardPhotoUrls } from '@/clueGame/speciesInfo';
 import { EventBus, type BoardKey, type EventPayloads } from '@/game/EventBus';
 import { reducedMotion } from '@/game/motion';
 import { isSoundOn, setSoundOn, sfx, wakeOnFirstGesture } from '@/game/sfx';
 import { JournalSheet } from '@/components/clueGame/JournalSheet';
 import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
+import { useRanges } from '@/components/clueGame/useRanges';
 import { explorePath } from '@/lib/explorePath';
+import { loadPictures } from '@/lib/pictures';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
 import { NotesButton } from './NotesButton';
@@ -45,6 +48,9 @@ function onBoardKey(event: React.KeyboardEvent): void {
   EventBus.emit('clue-board-key', { key: event.key as BoardKey, shift: event.shiftKey });
 }
 
+/** Faces a fresh board draws nothing in, with a letter from each file. Asked for with the board, or opening a card would be
+ * what asks: the field guide's numbers, the round-end card's result and name, and cited authors such as Pašukonis. */
+const LATER_FONTS = [['400 1em "Open Runde"', '1'], ['800 1em "Nunito"', 'a'], ['400 1em "Nunito"', 'š']] as const;
 const NO_REVEAL: ReadonlySet<string> = new Set();
 const NO_FACTS: Fact[] = [];
 /** How long a just-scouted guess sparkles (or shows crossed out) in the grid; the sparkle runs 3 s. */
@@ -187,9 +193,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   }, [drawerUp]);
   useEffect(() => setSoundOnState(isSoundOn()), []);
   useEffect(() => wakeOnFirstGesture(), []);
-  // A fresh board draws nothing in this face; the field guide's numbers do. Asked for here, or opening a guide would be
-  // what asks for it. One that fails is drawn in the fallback, as any font.
-  useEffect(() => { document.fonts.load('400 1em "Open Runde"').catch(() => null); }, []);
+  // One that fails is drawn in the fallback, as any font.
+  useEffect(() => { for (const [font, text] of LATER_FONTS) document.fonts.load(font, text).catch(() => null); }, []);
   const toggleSound = useCallback(() => { setSoundOn(!soundOn); setSoundOnState(!soundOn); }, [soundOn]);
 
   useEffect(() => {
@@ -233,6 +238,11 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const nameOf = useCallback((id: number) => session?.book.byId.get(id)?.name ?? 'animal', [session?.book]);
   const round = session?.round;
   const roundNo = session?.roundNo;
+  // All that a field guide or the round-end card can need is asked for as the board is dealt, and they only draw it: asked
+  // for later, it would tell the servers which animal it was or how the round ended.
+  const ranges = useRanges(Boolean(session));
+  const suspects = round?.suspects;
+  useEffect(() => { if (suspects) loadPictures(cardPhotoUrls(suspects.map(id => speciesById.get(id)))); }, [suspects, speciesById]);
   const { shown, landed: gemsLanded } = useShownOrders(round, roundNo);
   useEffect(() => { setSheet(null); setSelected(null); setHint(null); setBoardBusy(false); }, [roundNo]);
   useEffect(() => { EventBus.emit('clue-board-select', { id: selected }); }, [selected, roundNo]);
@@ -557,7 +567,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} chapterText={chapterText} box={boardBox} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { nextRound(); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
-        {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} onClose={() => setJournalOpen(false)} />}
+        {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} ranges={ranges} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>
   );

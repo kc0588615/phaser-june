@@ -1,6 +1,6 @@
-// The only code that asks for the journal's pictures. A sheet or page asks for all it may need, whatever the player has
-// found; its rows draw from here and never ask. So neither the servers' requests nor their order tell what was found:
-// a visible <img> would jump the queue, or ask again for one that failed.
+// The only code that asks for the journal's, the field guide's and the round-end card's pictures. A sheet or page asks for
+// all it may need, whatever the player has found; its rows draw from here and never ask. So neither the servers' requests
+// nor their order tell what was found: a visible <img> would jump the queue, or ask again for one that failed.
 import { useSyncExternalStore } from 'react';
 
 /** By address: its `blob:` address, null when it failed, undefined on its way. Kept for the page's life. */

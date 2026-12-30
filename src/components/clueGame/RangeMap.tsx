@@ -1,4 +1,4 @@
-// Where the animal lives: its range on a small world map. It only draws: JournalSheet asks for the ranges and the land.
+// Where the animal lives: its range on a small world map. It only draws: `useRanges` asks for the ranges and the land.
 import { WORLD_LAND_URL, WORLD_VIEWBOX, rangePath, type SpeciesRange } from '@/clueGame/worldMap';
 import { usePicture } from '@/lib/pictures';
 
