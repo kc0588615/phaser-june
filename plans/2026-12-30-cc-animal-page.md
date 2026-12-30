@@ -102,7 +102,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -455,6 +455,27 @@ Freshness: fetched after the review; `origin/main` has nothing new.
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **`Habitat` omits attribution for `trees` (violates `CONTENT_SOURCES.md` and CC licences).** The design places `trees` inside `Where it lives → Habitat` (`plans/2026-12-30-cc-animal-page.md:207`) and omits source marks from `Habitat` on the assumption that it comes from the Red List (`plans/2026-12-30-cc-animal-page.md:217`). Unlike `systems` and `habitats`, `traits.trees` uses arbitrary sources (`src/clueGame/profiles.ts:312`): 66 of 89 `trees` records across `db/content/animals/*.json` are non-IUCN (48 ADW under CC BY-NC-SA 3.0, 1 Wikipedia CC BY-SA 4.0 on Maned Wolf, plus literature/NGO/government/news/Smithsonian/All About Birds; even excluding `trees:no`, 13 of 15 `trees:yes` records are non-IUCN). Leaving `trees` unsourced violates `docs/CONTENT_SOURCES.md:236` and CC attribution terms. Fix: render `trees`'s own source mark (either on its `PagePart` inside `Habitat`, or place `trees` in `Body and life` alongside the other `behavior` traits).
+2. **`family` plain names leak `region` and `system` answers on kept-back journal pages (violates the brief's no-spoilers rule).** `spoilers.ts` only keeps `family` back when `covering` or `birth` is asked (`plans/2026-12-30-cc-animal-page.md:276`). Six family plain names in `src/clueGame/speciesInfo.ts:27-48` explicitly name the animal's geographic region (`purple frogs of India`, `Asian river and leaf turtles`, `shrub frogs of Asia and Africa`, `monkeys of Africa and Asia`, `condors and vultures of the Americas`, `quails of the Americas`) and several explicitly name `system`/`habitat` (`land tortoises`, `pond and box turtles`). In the Turtles chapter alone (`src/clueGame/chapters.ts:267,295,313,315`), Round 1 asks `system:freshwater` while four board animals show `Land tortoises`, and Rounds 2–3 ask `region:east-asia`/`region:southeast-asia` while Spiny Hill Turtle shows `Asian river and leaf turtles`, breaking `plans/2026-12-30-cc-animal-page.md:79`. Fix: suppress `family` when `region`, `system`, or `habitat` is asked — or on all kept-back board-animal journal pages (the mid-round card never shows `family`).
+3. **Desktop / breakpoint-crossing `inert` trap and `28rem–48rem` full-stop exposure.** `cardStop` defaults to `'full'` on every new round (`plans/2026-12-30-cc-animal-page.md:322`) and `Full` sets `aria-modal="true"` and makes `<main>` `inert` (`plans/2026-12-30-cc-animal-page.md:349`), while `>= 48rem` removes the handle, grid button, and vertical drag to keep the grid beside the card interactive (`plans/2026-12-30-cc-animal-page.md:320`). Modal/`inert` must be gated on `below48rem && cardStop === 'full' && present`; otherwise opening the guide on wide screens or rotating across `48rem` from `full` leaves `<main>` (including `EvidenceGrid` at `src/components/animalBoard/AnimalGame.tsx:480`) permanently `inert` with no control to exit `full`. Additionally, between `28rem` (`max-w-md`, `src/components/clueGame/Sheet.tsx:24`) and `48rem` (e.g. landscape phones), a `max-w-md` full card with no backdrop leaves the inert grid and board visibly exposed on both sides; at `< 48rem` full stop, span the viewport width or add a backdrop.
+
+SHOULD-CONSIDER:
+1. **Unindexed trait citations:** 13 trait rows across 9 profiles (`db/content/animals/*.json`, ids 4, 8, 18, 19, 22, 24, 32, 58, 77) cite URLs absent from `db/content/citations.json` because `src/clueGame/profiles.ts:412` and `src/clueGame/validatePool.ts:47` exclude traits; they will fall back to bare hostnames in `src/components/clueGame/SourceList.tsx:50`. Record this gap (since content edits are out of scope) and follow up in `checkCitations`/`validatePool`.
+2. **Source numbering with collapsed notes:** Feed `SourceMarks` in visual display order (trait rows → first 3 notes → grouped rest) so visible marks start at `[1]` when "Show all N notes" is collapsed and never renumber on expand; decide explicitly whether `Sources (n)` counts all notes or only expanded ones.
+3. **Met-only order counts in `progress.ts`:** Separate `ordersWithFind` (for the class header's "M of K orders", excluding met-only orders per the brief) from `hiddenOrders` (for "N more orders to discover", `plans/2026-12-30-cc-animal-page.md:296`). After losing Turtle Chapter Round 1, Reptiles has 0 finds, 1 shown order (6 met turtles), and 0 hidden orders — subtracting `ordersWithFind` from `totalOrders` would falsely show "1 more order to discover".
+4. **Cross-trait spoiler edges & opener focus:** In `spoilers.ts`, decide (or record under Decisions) whether `habitat` should also suppress `trees:yes` (15/15 `trees:yes` animals live in `habitat:forest`). In `openGuide(id)` (`src/components/animalBoard/AnimalGame.tsx:201,486`), capture the opener element only when transitioning from closed to open so switching animals from the grid at `half` doesn't overwrite the return-focus target.
+5. **Context note:** Review based on branch `agent/cc-animal-page` at `61a83dbb`; remote freshness is unverified because network access was not used per review instructions.
+
+**Lead's check, for the Revision** (all three hold at `61a83dbb`; nothing decided here):
+1. Recounted: 89 `trees` records, 66 not from the Red List (48 of them Animal Diversity Web); of the 15 `trees:yes`, 13. The page as designed shows them with no source mark.
+2. The names are in `FAMILY_NAMES`, and family is kept back only for `covering` and `birth`. Turtle rounds 1 and 3 ask `system:freshwater`; rounds 2 and 3 ask about regions of Asia with the Spiny Hill Turtle ("Asian river and leaf turtles") on the board. No order name has a place word, so the order row is unaffected, on the card and the page.
+3. Section 10 limits the drag to below `48rem`, but never says that `inert` and `aria-modal` stop there too, and `cardStop` starts at `full` at every width. The `28rem` cap is real (`max-w-md`, `Sheet.tsx:24`).
+Its first SHOULD-CONSIDER was checked only in part: 5 trait rows with a page of their own (ids 4, 24, 32, 58, 77) are missing from `citations.json`; rows that use the profile's shared page weren't recounted.
+Freshness: fetched after the review; `origin/main` has nothing new.
+
 ## Revision notes
 
 ## Steps
@@ -474,5 +495,6 @@ Freshness: fetched after the review; `origin/main` has nothing new.
 - 2026-12-30 04:08 UTC · Architecture: eight findings and the target design for all three parts written by `architect`; the lead spot-checked its main code claims (journal spoilers, guide status, dead code, versions) and they hold. No code changed.
 - 2026-12-30 04:22 UTC · Fable review: APPROVE_WITH_CHANGES, one MUST-FIX (the note-category table misses `taxonomy` and `key_fact` clues and would stop the game loading), five missed points; all ten decisions accepted. The lead checked the MUST-FIX and the five live regions in the code: both hold. For the Revision stage. No code changed.
 - 2026-12-30 04:24 UTC · Astra review: APPROVE_WITH_CHANGES, four MUST-FIX (note categories, as Fable; source links on a kept-back page; "+1" with two tabs; the covered board still takes keys). The lead checked each in the code: all hold. For the Revision stage. No code changed.
+- 2026-12-30 04:33 UTC · Gemini review: APPROVE_WITH_CHANGES, three MUST-FIX (no source mark on the "lives in trees" row; family names that give away region or water questions; `inert` not limited to narrow screens). The lead checked each in the code and data: all hold. For the Revision stage. No code changed.
 
 ## Summary
