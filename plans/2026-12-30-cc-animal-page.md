@@ -98,7 +98,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -107,6 +107,26 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-30, branch `agent/cc-animal-page` `f2e3d0c7` = `origin/main` `2b57dae9` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-animal-page`.
+
+- `npm install` ran, no file changed. No migration: the repo has none, and the mission writes nothing to a database. `.env.local` points at live `phaser_june`, read only here.
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 324 pass, 0 fail. Logs `$S/baseline-{typecheck,lint,test}.log`. Not run: `npm run build` and `npm run e2e:site` (CI runs both).
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`, seed 7: **2776/2776, exit 0**, 29 min. Artifact `$S/baseline-e2e/full/` (`report.json`, screenshots), log `$S/baseline-e2e/run.log`.
+- **E2E time:** chapter 269 s, panel 297 s, requests 198 s, the rest (about 16 min) is the game part. For a step use `E2E_PARTS`. The parts never run side by side: loads are timed, there are 2 CPUs, and all write to `.next-e2e`. Consider a part of its own for the card's stops and one for the journal.
+- **Live before the change:** `version.txt` = `2b57dae9`, the same as `origin/main`.
+- Disk 6.8 GB free (85% used).
+
+Pointers for the design (measured or read; no conclusions):
+
+- **Counts, from the live pool** (`$S/pool.json`; animals in play = 117): Mammals 52, Birds 39, Amphibians 15, Reptiles 11. 38 orders (mammals 19, birds 16, amphibians 2, reptiles 1); 19 of them hold one animal. 75 families, 49 hold one. Realms: Afrotropical 35, Neotropical 32, Indomalayan 20, Australasian 15, Palearctic 12, Nearctic 11; 8 animals are in two realms, so these add up to 125.
+- **Labels in code today:** class (one animal: "Mammal"), order and family names in `speciesInfo.ts`; realm words exist only inside whole sentences (`profiles.ts:222`). The realm tags sit on the pool's Range clues (`REALM_TAGS`, `traits.ts:37`). The journal's saved `className` is read by no screen.
+- **Notes:** an animal's field notes are its hand-written clues, then its facts (`questionMatchContent.ts:150-153`): 18 to 44, median 28. A `FieldNote` has text, source and tags but **no category**, which the grouped list needs. All have a source. The journal today shows three `keyFacts` instead (`pool.ts:132`), a different list.
+- **Links:** Red List page for 117 of 117. Animal Diversity Web: **82**, one more than the brief's 81. 78 pages carry the animal's current name; 4 an older name or spelling (*Geochelone sulcata*, *Manis gigantea*, *Manis temminckii*, *Zaglossus bruijni*). The Ili Pika (47) cites only the page of its family, *Ochotonidae*, so it gets no link; six animals cite a genus or family page beside their own. The pages were matched by name, not opened.
+- **Requests:** only the globe and the journal ask for ranges (72.6 KB compressed, 357 KB raw) and only the journal for the land drawing (31 KB). A round asks for neither, so the end card's map needs them asked for in a way that is the same won or lost. Journal pictures go only through `loadPictures` (`src/lib/pictures.ts`). `requests.mjs` covers the journal's path and the chapter.
+- **The two cards:** `SuspectSheet` (`AnimalSheets.tsx:46-278`) and `RoundEndSheet` (`:640-798`) are in one 886-line file; the paged signs are `:281-417`. The guide's drawer reaches up to `boardBox.top` (`AnimalGame.tsx:164-189`), and the shared `Sheet.tsx` is used by others too. The guide already has two sideways gestures: the header's pointer handlers and the photo row's `drag="x"`. The journal is `JournalSheet.tsx` (145 lines), one scrolling list.
+- **A find is recorded in an effect after the round ends** (`AnimalGame.tsx`, `record(...)`), so the end card can render before and after the journal holds it, and again after a reload (`recordedRound`). "+1" must come out the same each time.
+- **Old journal fixture:** `tests/clueGame/old-journal.json`, used by `scripts/e2e.mjs:3422-3465`. Real touch in the harness: `Input.dispatchTouchEvent` through CDP (`e2e.mjs:689`, `:2286`).
 
 ## Architecture
 
@@ -130,5 +150,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 ## Decisions
 
 ## Log
+
+- 2026-12-30 03:49 UTC · Baseline: typecheck, lint and 324 unit tests pass; full E2E 2776/2776 (seed 7, 29 min). Counts, notes and links measured on the live pool; ADW links are 82, not 81.
 
 ## Summary
