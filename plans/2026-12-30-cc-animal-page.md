@@ -99,7 +99,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -130,6 +130,277 @@ Pointers for the design (measured or read; no conclusions):
 
 ## Architecture
 
+Read on `ae6bec2e`. Numbers marked *measured* come from `$S/pool.json` run through the app's own code (`animalsFromPool`, `pickSuspectSet`, `newAnimalRound`). Library facts come from the installed `motion` 14.0.0 source; Context7 wasn't available here.
+
+### Findings
+
+**1. The journal gives away a running round's answers.** `JournalSheet.tsx:83-121` prints class and order, the Red List link, the range map and three facts for every found animal. It opens from the game's menu while a round is playing (`AnimalGame.tsx:550`), so a suspect found before shows what the guide hides (`AnimalSheets.tsx:91`). *Breaks plan 045's rule and SRP: the rule lives inside one component.* Fix: one pure module decides what a round keeps back, and both screens use it.
+
+**2. The guide opens every answer once the status isn't `playing`, including `out-of-moves`** (`AnimalSheets.tsx:91,101`), when the player still has a try at the name. Nothing closes the guide when the round stops: `sheet` resets only on a new round (`AnimalGame.tsx:237`), so a guide left open beside the board on a wide screen shows the answers around the out-of-moves sheet, and one opened while a last cascade runs stays over the end card (z 8200 over 8000). *Fail fast: an invalid state passes unnoticed.* Full screen would make it worse, since the guide would hide the result. Fix: the guide is drawn only while the round is `playing`.
+
+**3. A map on the end card would break the request contract if it loaded there.** `requests.mjs` proves "the end of board n asks for nothing" and "a reload asks for the same while playing and on its card". The continent game already falls short: its end card asks Wikimedia for the mystery's 330 px photo (`AnimalSheets.tsx:718`, `loaded` only in chapters), and its guides ask per animal opened (`:216`). Fix: ask for all of it when the board is dealt, in both games.
+
+**4. A field note doesn't know its category.** `FieldNote` has text, source and tags (`questionMatch.ts:31`), and `buildAnimal` drops the category it had (`questionMatchContent.ts:150-153`; facts lose theirs even earlier, `:186-187`). Fix: carry it through.
+
+**5. "Any Animal Diversity Web URL" is the wrong link rule.** Six animals also cite a genus or family page, and the Ili Pika cites only its family's. Fix: match the page's species name (*measured*: 78 current names, 4 older ones, none for 47).
+
+**6. Progress by order can name an animal the player hasn't found.** 19 of 38 orders hold one animal, so "Aardvarks, 0 of 1" is the answer to a "?". Fix: an order with no find isn't named.
+
+**7. `AnimalSheets.tsx` (886 lines) holds six separate screens and their parts, and `Sheet.tsx` carries six props (`center`, `modeless`, `top`, `after`, `headerProps`, `onKeyDown`) that only the guide uses.** The guide also has two separate sideways gestures (`:133-144` by hand, `:194-222` by `drag="x"`). *SRP, DRY.* A third gesture on top would make three owners of one finger. Fix: move out the two cards this mission rewrites, give the guide its own shell and one gesture; leave the rest where it is.
+
+**8. The journal's photos are 120 px wide** (`SpeciesPortrait.tsx:6`), right for a 48 px circle, blurred at the page's 144 px on a phone's 2x or 3x screen. Asking for a bigger one when a page opens would tell Wikimedia what was found. Fix: one larger size for all (item 6).
+
+Dead after this change, so removed with it: sign paging (`AnimalSheets.tsx:280-416`, all but `SignChip` and its class, which the witness notes use), `keyFacts` (`pool.ts:132`), `taxonomyLine` (`speciesInfo.ts:89`, and its one test case, N4 in `birdNames.test.ts`), `Animal.guide` (`questionMatch.ts:46`; `content.test.ts:297` reads `traits` instead, and the made-up animal in `animalBoard.test.ts:186-196` drops it).
+
+**Fine as they are:** `journal.ts` (merge and storage), the record effect (`AnimalGame.tsx:240-251`), `numberSources`, `pictures.ts`, `RangeMap`, `getJson`, `savedMet.ts`, the session rules. **Out of scope, noted:** the globe counts journal entries (`GlobeScreen.tsx:47`), so an animal that left the pool would still count there; the journal counts pool animals. No such animal exists today.
+
+### Target design
+
+#### Files
+
+| File | Job |
+|---|---|
+| `src/clueGame/spoilers.ts` (new, pure) | What a running round keeps back |
+| `src/clueGame/animalPage.ts` (new, pure) | An animal's page as data: links, rows, notes in groups |
+| `src/clueGame/progress.ts` (new, pure) | Counts per class, order, family and realm; the overview's groups |
+| `src/clueGame/guideSections.ts` (new, pure) | The mid-round card's sections: questions, then chips |
+| `src/components/clueGame/AnimalPage.tsx` (new) | Draws a page. Knows nothing of rounds, storage or requests |
+| `src/components/clueGame/JournalOverview.tsx` (new, part 2) | Family tree and world regions |
+| `src/components/clueGame/JournalSheet.tsx` (rewritten) | The journal's shell: header, overview or page, words, credits |
+| `src/components/clueGame/useRanges.ts` (moved out of JournalSheet) | Asks for every range and the land, once |
+| `src/components/clueGame/SourceMarks.tsx` (was `FactsWithSources.tsx`) | One numbering for a page: marks in any row, one Sources list |
+| `src/components/animalBoard/RoundEndSheet.tsx` (moved out) | Result, record, `AnimalPage`, grid key, button |
+| `src/components/animalBoard/GuideCard.tsx` (was `SuspectSheet`, part 3) | The mid-round card |
+| `src/components/animalBoard/useCardStops.ts` (new, part 3) | Stops, the one gesture, the card's height |
+
+Data flows one way: pool, journal and round → pure functions → components. `AnimalGame` stays the only place that knows the round, the journal and the requests; it passes them down. `NotesSheet`, `NotesList`, `SignChip`, `GameMenu`, `OutOfMovesSheet` and how-to-play stay in `AnimalSheets.tsx`: nothing here changes them. The section heading's class (`LABEL`, copied in `AnimalSheets.tsx:32` and `ClueSheet.tsx:16`) is exported once from `Sheet.tsx`.
+
+### Part 1: the animal page
+
+#### 1. The page
+
+```ts
+// animalPage.ts
+export type NoteCategory = ChargeCategory | 'conservation' | 'key';
+export interface PagePart { text: string; detail: string | null; source: Source | null }  // "Over 10 young" · "A female lays 9 to 38 round eggs."
+export interface PageRow { key: string; label: string; parts: PagePart[]; tag?: string; latin?: string }  // tag: the one its count is kept under
+export interface AnimalPageData {
+  links: { label: string; url: string }[];
+  classification: PageRow[]; places: PageRow[]; body: PageRow[];
+  showMap: boolean;
+  notes: { total: number; first: FieldNote[]; groups: { category: NoteCategory; label: string; notes: FieldNote[] }[] } | null;
+  keptBack: boolean;           // say that the rest comes back when the round ends
+}
+export function animalPage(pool: CluePool, species: PoolSpecies, animal: Animal, kept: KeptBack | null): AnimalPageData;
+```
+
+What a round keeps back is left out **of the data**, so a component can't show it by mistake.
+
+`AnimalPage` props: `data`, `species`, `heading` (the caller's own heading element, since the levels and ids differ), `photo`, `record` (journal entry, or the "Met in a chapter" text, or null), `counts`, `gained` (the "+1"), `range`, `citations`, `credit`, and `children` (drawn under the name: the end card's pencil scores, Sharp eye line and loss notice). Two callers, no mode flag.
+
+| Section | Rows | From |
+|---|---|---|
+| Head | photo with credit, name, Latin name, Red List status | `species`, `redListStatus` |
+| Links | IUCN Red List, Animal Diversity Web | item 2 |
+| Record | ×N found, best moves, first found (en-GB, "27 Dec 2026"), Sharp eye | the journal entry. Left out if the animal was never found; a date that doesn't parse leaves out its tile |
+| Classification | Class, Order, Family: plain name, Latin name small beside it, count. Genus: Latin, no count | `animal.familyTree` (`plain` with "the " dropped and a capital, else the Latin name) |
+| Where it lives | map and its credit; Region, one line per realm, with count; Countries; Habitat | realm tags; the country clue's own words; `traitLabel` of `system`, `habitat` and `trees` |
+| Body and life | Covering, Size, Eats, Active (`activity`, `social`), Young (`birth`, `young`), Lifespan | `traitLabel`, plus the record's detail sentence |
+| Field notes | item 3 | `animal.notes` |
+
+- **Labels** are `traitLabel` (`questionMatch.ts:159`), the words the grid's columns and the chapter review already use. It has none for `trees:no` (74 animals), so `TRAIT_LABEL` gains `'trees:no': 'Not in trees'`. That's the only new trait word.
+- **The detail sentence.** A generated trait clue is a template plus the profile's own sentence ("It has a shell. *Its shell is soft, flat and leathery…*"). *Measured*: all 853 match their template and 570 have a detail. The mockup's rows ("9 to 38 eggs") come from these, and once the mid-round lines become chips they'd show nowhere else. `profiles.ts` owns the templates, so it exports the inverse beside `withNote`: `traitDetail(tag, text): string | null`. Text that doesn't start with its template is returned whole: shown, never lost.
+- **Countries** keep the rule the record already has (six or fewer: all; more: five "and N more countries"): the page takes the words between "It lives in " and the full stop, through a helper beside the template in `profiles.ts`.
+- **Realm labels**, a new table beside `REALM_TEXT` in `profiles.ts`, with the mockup's words: North America (Nearctic), Central and South America (Neotropical), Europe, North Africa, northern Asia (Palearctic), Africa south of the Sahara (Afrotropical), South and Southeast Asia (Indomalayan), Australia and New Guinea (Australasian). The other two tags in `REALM_TAGS` get "Pacific islands" and "Antarctica". `REALM_TEXT` stays untouched: it's content, already in the live rows.
+- The Latin family tree line on the end card (`AnimalSheets.tsx:735-741`) is replaced by the classification. Kingdom and phylum go: the brief lists class to genus.
+- Notes use `GlossaryText` on both screens (today only the journal does).
+- **Sources:** one numbering for the page. Trait rows and notes end in a mark (`CONTENT_SOURCES.md:236`: each fact line shown after a round ends in a source number). Class, realm, countries and habitat come from the Red List and the range maps; the link and the map's credit cover them. `SourceMarks` keeps `numberSources`, the jump and `SourceList` as they are; only the fixed `<ul>` goes.
+
+End card order: result line; head, with the pencil scores and Sharp eye beside the photo and the loss notice under it; the rest of the page; "Reading the grid above"; then the footer as today. `#end-title`, the focus on open and the live announcement don't change.
+
+Until part 2, the journal keeps today's list with each row a button that opens the page.
+
+#### 2. Links
+
+- **Red List:** `species.redlistUrl`.
+- **Animal Diversity Web:** among the source URLs of the animal's own clues and facts, the one matching `https://animaldiversity.org/accounts/<Genus>_<epithet>/` whose epithet equals the animal's, with a final "ii" read as "i". The genus may be an older one. A family or genus page has no underscore; another species' page has another epithet. No match, no link. *Measured*: 82 links (78 + *Geochelone sulcata*, *Manis gigantea*, *Manis temminckii*, *Zaglossus bruijni*), none for 47.
+- **Checking:** the journal E2E walks all 117 pages with a full journal and compares each link with its own reading of the pool: the URL's species against the animal's current name, plus the four older names above written out in the test as expected exceptions. The implementer opens those four once and records what each page says under Decisions. The suite never opens them: it must not depend on another site.
+
+#### 3. Notes
+
+- `FieldNote` gains `category: NoteCategory`, set in `buildAnimal` for both doors. Clues: morphology → body; behavior, diet → habits; habitat; geography → range; reproduction → life; conservation. Facts: `key_fact` → key; `behavior`, `diet_*` → habits; `life_description` → life; `threat` → conservation. A category with no home throws at load, as an unknown sign does.
+- **First three:** key facts first, then the profile's own order until there are three. So today's journal facts stay on top (`keyFacts` was the same rows), and the 33 animals with one or two key facts still show three.
+- **Show all N notes:** a button (`aria-expanded`) that opens the rest under Body, Habits, Habitat, Range, Life cycle, Conservation, Key facts, each with its count. An empty group is left out. Each note is on the page exactly once, so the first three plus the groups add up to N. "Show fewer" closes it.
+
+#### 4 and 5. Counts and "+1"
+
+```ts
+// progress.ts
+export interface Count { found: number; total: number }
+export function countsByTag(animals: readonly Animal[], isFound: (animal: Animal) => boolean, kept: KeptBack | null): ReadonlyMap<string, Count>;
+```
+
+- `Animal.tags` stops being optional (both doors always set it), so a missing list can't pass as "counts nowhere".
+- One pass over `animal.tags` for the prefixes `class`, `order`, `family`, `realm`. An animal in two realms has two realm tags, so it counts in both with no special case.
+- `isFound` = the saved journal has the scientific name. A saved name that's no longer in the pool stays saved and counts nowhere. Met animals are never passed in. Nothing new is stored, so an old journal counts in full.
+- **"+1"** shows on class, order, family and each realm when `end.outcome === 'found' && journal[name]?.timesSolved === 1`. It reads the saved result, not "before and after", so a re-render or a reload can't change it. The card is drawn only after the find is saved: `record` runs in the commit where `end` appears, and the card waits for the row to land (`reviewing`, `AnimalGame.tsx:444`). After a reload the journal comes from the device and `recordedRound` stops a second save. A repeat has 2 or more; a loss fails the first test. Chapter finds go through the same `record`, so they behave the same.
+- Read out as "8 of 11 found, 1 new". The mark is text, not only a colour.
+
+#### 6. Requests
+
+`AnimalGame` asks for everything an end card can need when a session first exists, before any outcome:
+
+| What | How | How often |
+|---|---|---|
+| every range (73 KB) | `useRanges(Boolean(session))` → `getJson(RANGES_URL)` | once per page load; usually in the browser's cache from the globe (`max-age=3600`) |
+| the land (31 KB) | the same hook → `loadPictures([WORLD_LAND_URL])` | once per page load |
+| the board's five 330 px photos (about 150 KB) | `loadPictures` in suspect order, per round | chapters have them already; the continent game now asks at the deal instead of when a guide or end card opens |
+
+- The end card and guide then only draw, so won, lost, any animal and any journal ask for the same: nothing. `loaded` is always on in both cards, and the guide's `inChapter` branches for photos go. If the ranges failed, `getJson` has forgotten them and the journal doesn't ask again; the page shows no map, as today.
+- `JournalSheet` gets `ranges` as a prop and asks only for the photos: all of them, in pool order, whatever was found.
+- **Journal photo size: 250 px, from 120,** for tile and page alike. *Measured on ten*: about 21 KB each against 7, so about 2.4 MB against 0.8 MB on the first opening, then the browser's cache.
+- **Proof in `requests.mjs`:** "the end of board n asks for nothing" and "a reload asks for the same" stay as they are. The first board's allowed list gains the ranges and the land. New: the continent game, same seed, named right with an empty journal and named wrong with a full one: the same requests from load to a settled end card, none after the deal, and the same on a reload. The journal's list changes to 250 px without ranges or land.
+
+#### 7. Spoilers
+
+```ts
+// spoilers.ts
+export interface KeptBack { onBoard: ReadonlySet<number>; kinds: ReadonlySet<string> }
+/** null once the round is found or lost. Out of moves still counts as running: the name is still to be given. */
+export function keptBack(round: AnimalRound | undefined): KeptBack | null;
+export function isKept(kept: KeptBack | null, animalId: number, kind: string): boolean;
+```
+
+`kinds` = the prefixes of the round's four questions, plus what else answers them:
+
+| Asked | Also kept back | Why |
+|---|---|---|
+| `covering`, `birth` | class, order, family | A bird has feathers and lays eggs. *Measured*: order settles covering for 93 of the 98 animals that share one, birth for all 98 |
+| `region` | realm, countries | The same fact in other words |
+
+- **Mid-round card:** leaves out chips, class and order of those kinds. Signs always show, as today.
+- **Journal page of an animal on this board:** leaves out the same rows, and always the map, links and notes, and the detail sentences (one can answer another question: "A female lays 9 to 38 eggs"). One line: "The rest is back when this round ends." The name, photo, Latin name, status and record stay.
+- **Any other animal's page:** whole.
+- **The overview (part 2)** would otherwise give the same answers by where a tile stands. While `region` is asked, this board's found or met animals leave the regions; while `covering` or `birth` is asked, they leave the family tree. They stand in one row above instead, "On this board", with "Back in their groups when this round ends.", and still open their page. `countsByTag` leaves them out of `found` too, so no count can be subtracted to find them, and another animal's page shows the same number as the overview. The total in the header stays whole.
+- `keptBack` reads the session's round, which a reload restores, so it holds after one. Chapter rounds are the same type.
+- *Measured* on 239 dealt rounds: `region` is asked in 71%, `covering` or `birth` in 23%.
+
+### Part 2: the journal's overview
+
+#### 8. Overview and navigation
+
+`JournalSheet` holds `view: { list: 'tree' | 'regions'; page: number | null }`, reset each time it opens.
+
+- **Header:** as today (title, "N of M animals identified", best score, bar). E2E and players know it. On a page it gains a Back button.
+- **Two buttons**, Family tree and World regions, with `aria-pressed`.
+- **Family tree:** four `<details>`, largest class first: name, "8 of 11", bar, "3 of 19 orders". Open, it lists the orders with a find or a met animal: name, "2 of 4", the animals' tiles, then its "?"s. The other orders come last as one line, "16 more orders to discover", with their "?"s and **no names** (finding 6).
+- **World regions:** six `<details>` in the same shape: plain name, realm small under it. Tiles and "?"s inside. Under them: "8 of the 117 animals live in two regions and count in both." (computed).
+- **A tile** is a button: photo circle and name, plus the chapter's own "Met in a chapter" text on a met one. A "?" is a circle with no data on it at all: same size, no id, no order. The row's "?"s are hidden from a screen reader, which hears "3 more to discover" once.
+- "?" = total − the animals shown, so a met animal takes its own place but isn't in the count.
+- **Below:** words learned, credits, and the empty journal's first line, as today.
+- **Focus:** opening a page focuses its name; Back focuses the tile it came from and restores the scroll. The overview stays mounted, hidden, so open groups stay open. Escape closes the journal from both, as today.
+
+`progress.ts` builds the groups (`familyTree(...)`, `worldRegions(...)`: `{ tag, count, shown, unknown }`), so the component only draws. The order names and realm labels come from the tables above.
+
+### Part 3: the mid-round card
+
+#### 9. Content
+
+`guideSections(animal, round.orders, kept)` returns `{ category, orders, chips }[]`: first the categories with a question, in the columns' order; then the others in `CHARGE_CATEGORIES` order. A category with neither question nor chip is left out.
+
+- **Top row:** ‹ name ›, the grid button (item 10), ✕; under it the 1 to 5 buttons.
+- **Photo row:** photo with credit, peeking neighbours; beside it the Latin name, Class and Order (missing when kept back). The signs leave this row.
+- **A section:** `CategoryMark` heading; each question as a row (gem face, `shortQuestionText`, then the yes/no stamp or the two pencil buttons, whose spoken label still has the whole question and "Not scouted"); then the chips: trait labels, then signs. All at once.
+- Chips are `traitLabel` with a small first letter, like the signs, except region names.
+- Kept as today: the pencil hint line, the notices, Rule out / Bring back, "It's this one!" and its second ask, arrows and arrow keys, the first-time nudge. The `flushSync` focus trick goes with the pause button it served.
+- The body is a focusable scrolling region, so a keyboard can read to the end.
+
+#### 10. The draggable card
+
+**Where it applies:** below `48rem`, where the grid is above the board. From `48rem` the grid is beside it: today's place and size, no handle, no grid button, no vertical drag.
+
+**State.** `cardStop: 'full' | 'half'` in `AnimalGame`, set to `full` on each new round, passed down with `onStop`. *Closed* isn't a third value: it's `onClose()`, the state that exists today. So a closed card comes back at the stop it was left at. Not saved over a reload: "the rest of that round" reads as this sitting, and the card is closed after a reload anyway.
+
+**One number.** `y`, a `MotionValue`: the card's top edge. Full = 0, half = `boardBox.top` (measured today), closed = the window's height.
+- Between full and half the card changes height, so the footer stays on screen at both. Below half it slides down whole: `height: calc(100dvh - min(y, half))`, `translateY(max(0, y - half))`.
+- Top padding is `max(0px, env(safe-area-inset-top) - y)`, so the notch is cleared only at full.
+- `drawerUpMotion` stays on an outer element for opening and closing; `y` is on the inner one. They don't fight over one transform.
+- Dragging sets `y` only. React renders when a stop is reached.
+
+**One gesture owner:** `onPan` on the card (`useCardStops`). It replaces both sideways gestures. The kind is chosen once, when the finger has moved 8 px, by its larger direction:
+
+| Starts on | Sideways | Up or down |
+|---|---|---|
+| handle, title row | changes the animal | moves the card |
+| photo row | changes the animal; the row follows, as today | as the body |
+| body | nothing | pulling down with `scrollTop <= 0`: moves the card. Otherwise the browser scrolls |
+| footer | nothing | nothing |
+
+- **Touch and the browser.** Handle and title row: `touch-action: pinch-zoom`. Body: `pan-y pinch-zoom`. For the pull at the top, a non-passive `touchmove` listener on the body looks at the first move: down, at the top, mostly vertical → it calls `preventDefault` for that whole touch, so the browser never starts scrolling and never cancels the pointer. In every other case it does nothing. A scroll that reaches the top stops there; the next pull moves the card.
+- A mouse drags by the handle and title row only, so text in the body can still be selected.
+- The click that ends a drag is swallowed, as the photo row does today.
+- `pointercancel` puts the card back where the gesture began.
+
+**Letting go** (pure, in the same file): `stopAfter({ from, y, velocity, half, closed })`. A flick (over 500 px/s, the mockup's 0.5 px/ms) moves exactly one stop from where the gesture **began**, in its direction. Anything slower goes to the nearest. `motion` works out velocity from its last recorded moves, not from now, so a finger that stops and then lifts still reports the old speed: no move in the last 100 ms counts as 0. `animate(y, target, LARGE)` settles; with `useReducedMotion()` it jumps (`MotionConfig` doesn't cover a direct `animate`). The card still follows the finger.
+
+**Button and keyboard.** A grid button in the title row: "Show the grid" at full, "Fill the screen" at half. ✕ and Escape close, as today. That's every stop without a drag (2.5.7). The handle is only a picture.
+
+**Reach and focus.**
+- *Full:* `aria-modal="true"` and `<main>` is `inert` (set from a layout effect: React 18 has no such prop). If focus isn't in the card, it moves to the name.
+- *Half:* `aria-modal="false"`, `<main>` live, focus left alone. Tapping a row switches the card and the grid takes pencils, exactly as today.
+- *Close:* if focus was in the card, it returns to what had it when the card opened. The two places that open the card (`AnimalGame.tsx:201,486`) go through one `openGuide(id)` that notes it.
+- The three spoken lines inside `<main>` (`AnimalGame.tsx`, status, teaching, round end) move out beside it, or `inert` would silence "You ruled out the…".
+
+**The board never moves.** Every touch on the card belongs to the card's own element until it lifts, even over the board. The board isn't paused: its rules have no clock, a running cascade finishes behind the card as it does today, and `picked` needs `playing`, so a round that ends closes the card (finding 2).
+
+**Resize and rotation:** `boardBox` is already measured again; a changed `half` puts `y` straight on the current stop. Crossing `48rem` switches layout.
+
+`Sheet.tsx` loses the six props only the guide used and goes back to one job.
+
+### 11. E2E
+
+Two new parts in `parts.mjs`, each its own module, so a step can run one: `journal` and `card`. No isolated tests: the pure functions are all visible on screen, and `npm test` only loses or edits the lines named under Findings.
+
+- **`journal`:** a known journal (finds in all four classes, one two-realm animal, one met animal, one name not in the pool) and `tests/clueGame/old-journal.json`: every class, order and realm count compared with the test's own sum over the pool. All 117 pages with a full journal: links, record, no empty row, every note's text once and with a source mark. An empty journal and the "?"s: no name, Latin name, photo, id or unfound order's name anywhere in the DOM. Back restores focus and scroll. In a round that asks a region and one that asks covering: the board animals' pages and the overview, before and after a reload, in a chapter round, and whole again after the end.
+- **`game`:** "+1" after a first find, the same after a reload, none after a repeat or a loss, in both games.
+- **`card`:** real touches through `Input.dispatchTouchEvent` with timed moves (`e2e.mjs:2286`; the mockup's `drag-test.mjs` has the moves): slow drags to each stop, a flick each way from each stop, a fast start that stops before lifting (nearest, not one on), a pull at the top, a pull when scrolled (body scrolls, card still), a sideways swipe on title and photo, a slanted one, a touch cancelled halfway, the button, Tab, arrows, Escape, remembered stop, new round back to full, rotation, reduced motion. After each: the board's pins, moves left and gem positions are unchanged. At half: tapping a row and pencilling in the grid. At full: nothing under it takes focus.
+- **`requests`:** item 6.
+- **Existing checks to change:** the guide helpers in `e2e.mjs` assume today's place, so they get a "to half" step; the paging checks (about 1807-1808, 1927-1990, 2056-2163, 2403-2496; read each first, some also check the rows and their marks, which stay checked) are deleted with the paging, which also saves their waits; the swipe checks (1866-1922) keep their cases with the new gesture; `ul[data-sourced-facts]`, `ol[aria-label="Family tree"]`, `end-notes` and `[data-guide-cat]` readers move to the new markup; `panel.mjs:695` (the guide starts at the board's top) holds at half.
+- **Time:** 29 min today. The new parts add minutes and the paging waits give some back; measure in the last step of each part.
+
+### 12. Docs
+
+`CONTEXT.md`: Field guide, Sign, Met, Journal, Source; new: World region, Stop. `docs/CLUE_MATCH.md`: lines 9-30 where they describe the guide, end card and journal, the request note (26), the file table (43-47), the E2E list (111-113). `docs/CONTENT_SOURCES.md:75,236`. How to play: "that animal's journal page" stays true; the guide's line needs no new words. `AGENTS.md`: file names under "Where Things Live" and the part names under Testing. `.claude/skills/playtest/SKILL.md` where it describes the end card.
+
+### Rejected alternatives
+
+- **`drag="y"` with `dragDirectionLock` on the card:** `motion` tests the vertical direction first, so a quick sideways swipe that drifts 11 px down moves the card; and it can't share a finger with the body's scroll.
+- **A CSS scroll-snap sheet:** the footer couldn't stay on screen at both stops, and an empty area over the grid would catch its taps.
+- **Stops inside `Sheet.tsx`:** the three other sheets (notes, menu, chapter clue) would carry a gesture they never use.
+- **Loading the map when the end card opens:** outcome-neutral, but breaks "the end asks for nothing" and the reload check for no gain.
+- **A range or a larger photo per animal opened:** tells the server what was found.
+- **A hand list of links:** goes stale with the next animal; the records already say it.
+- **Saving progress or a "new" flag:** a second truth beside the journal; it can be worked out.
+- **New short words for traits:** a third table beside the column labels and `TRAIT_LABEL`.
+- **Hiding the whole overview, or every group of a board animal, in any round:** safe, but the journal only opens from the game, so the owner would rarely see a true tree.
+- **Saving the stop over a reload:** one more stored thing for a card that's closed after a reload.
+- **Splitting all of `AnimalSheets.tsx`:** churn; only the two rewritten cards move.
+
+### Decisions made, for the reviewers to attack
+
+1. Journal photos go from 120 to 250 px: about 1.6 MB more on the first opening. The alternative is a blurred page photo.
+2. The continent game asks for five 330 px photos, the ranges and the land at the deal: up to about 250 KB on a first round, whether or not a guide is opened.
+3. `diet` doesn't keep the order back. "Carnivores" fits 6 of its 11 animals, so it's no answer, but "Meat-eating marsupials" (one animal, the Tasmanian Devil) is one. Adding `diet` would hide the order in more than half of all rounds instead of a quarter.
+4. While a question asks for it, the overview's counts drop by this board's finds. True counts would let a player subtract; the line above the groups says why they're lower.
+5. Orders without a find aren't named. The brief doesn't say; a name would often be the animal.
+6. The page's trait rows show the label and the record's own sentence, a bit longer than the mockup's hand-shortened words, because no words may be written by hand.
+7. The guide's question rows use the short question, as in the mockup.
+8. A pull on the body needs the non-passive `touchmove`. Chrome's real touch input can prove it here; iOS Safari can't be tested on this server, which is what the owner's phone check is for.
+9. The title row holds four 44 px buttons. At 320 px that leaves about 105 px for the name; long names wrap to three lines. The E2E's "never clipped" check covers it, and the implementer should look at it at 320 and 375.
+10. A flick from full never reaches closed, even a long one: "a flick moves one stop".
+
+Not settled here: whether the four older-name pages still open on Animal Diversity Web (matched by name only; the implementer opens them once), and how much time the new E2E parts add.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -152,5 +423,6 @@ Pointers for the design (measured or read; no conclusions):
 ## Log
 
 - 2026-12-30 03:49 UTC · Baseline: typecheck, lint and 324 unit tests pass; full E2E 2776/2776 (seed 7, 29 min). Counts, notes and links measured on the live pool; ADW links are 82, not 81.
+- 2026-12-30 04:08 UTC · Architecture: eight findings and the target design for all three parts written by `architect`; the lead spot-checked its main code claims (journal spoilers, guide status, dead code, versions) and they hold. No code changed.
 
 ## Summary
