@@ -218,6 +218,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       const atJournal = mark();
       await openJournal();
       await evaluate(async selector => {
+        for (const group of document.querySelectorAll(`${selector} details[data-group]`)) group.open = true;
         const list = document.querySelector(`${selector} [data-journal-scroller]`);
         // By screenfuls, as a player scrolls: a photo that waits to be seen is asked for on the way.
         for (let last = -1; list.scrollTop !== last;) {

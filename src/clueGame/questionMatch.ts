@@ -32,6 +32,8 @@ export interface FieldNote { text: string; category: string; source: Source; tag
 /** A sign: one open tag of an animal's clues (digging_claws), as a phrase, under the question category it bears on (plan 055). */
 export interface Sign { tag: string; text: string; category: ChargeCategory }
 export interface RankName { latin: string; plain: string | null }
+/** A group's name on its own: its plain one ("the land tortoises" -> "Land tortoises"), else the Latin one. */
+export const rankLabel = ({ latin, plain }: RankName): string => plain?.replace(/^the /, '').replace(/^./, first => first.toUpperCase()) ?? latin;
 
 export interface Animal {
   id: number;

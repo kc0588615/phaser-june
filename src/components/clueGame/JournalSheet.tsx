@@ -13,16 +13,18 @@ import { SuspectPhoto } from '@/components/animalBoard/AnimalCard';
 import { LARGE, backdropMotion, drawerSideMotion, useOverlayPresence } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
 import { AnimalPage } from './AnimalPage';
+import { JournalOverview } from './JournalOverview';
 import { RANGE_MAPS_CREDIT } from './RangeMap';
-import { PORTRAIT_PX, SpeciesPortrait, portraitUrl } from './SpeciesPortrait';
+import { PORTRAIT_PX, portraitUrl } from './SpeciesPortrait';
 import { metWords, readMet } from './savedMet';
 import { useEscapeKey } from './useEscapeKey';
 import { useWordsLearned } from './useWordsLearned';
 
 /**
- * Every animal this player has identified, and those a chapter showed them, marked so and not counted; each opens its
- * page. Opening the journal asks for every animal's photo, found or not, and what it shows only draws them: what the
- * servers are asked for never tells what a player has found.
+ * The field journal: its total and best score, then the overview (`JournalOverview`) of the animals this player has
+ * identified or a chapter showed them, or the page of the one opened there. Opening the journal asks for every animal's
+ * photo, found or not, and what it shows only draws them: what the servers are asked for never tells what a player has
+ * found.
  */
 export function JournalSheet({ pool, animals, journal, counts, records, ranges, kept, onClose }: {
   pool: CluePool | null;
@@ -46,29 +48,28 @@ export function JournalSheet({ pool, animals, journal, counts, records, ranges, 
   const playable = pool ? playableSpeciesIds(pool).flatMap(id => pool.species.find(species => species.id === id) ?? []) : [];
   const [met] = useState(readMet);
   /** The player's finds of an animal, or what the journal says of one only met; null for neither. */
-  const recordOf = ({ scientificName }: PoolSpecies) => journal[scientificName] ?? metWords(scientificName, met);
+  const recordOf = ({ scientificName }: Pick<PoolSpecies, 'scientificName'>) => journal[scientificName] ?? metWords(scientificName, met);
   const found = playable.filter(species => journal[species.scientificName]);
-  const listed = playable.filter(recordOf);
-  const hidden = playable.length - found.length;
+  const isEmpty = !playable.some(recordOf);
   const presence = useOverlayPresence();
 
-  // One scroller for the list and the page. The list stays in place, hidden, under a page, so Back returns to the same
-  // spot, on the row the page was opened from.
+  // One scroller for the overview and the page. The overview stays in place, hidden, under a page, so Back returns to the
+  // same spot with the same groups open, on the tile the page was opened from.
   const [openId, setOpenId] = useState<number | null>(null);
   const opened = openId === null ? undefined : playable.find(species => species.id === openId);
   const openedAnimal = opened && animals?.get(opened.id);
   const scroller = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const opener = useRef<{ row: HTMLElement; top: number } | null>(null);
-  const openPage = (id: number, row: HTMLElement) => {
-    opener.current = { row, top: scroller.current?.scrollTop ?? 0 };
+  const opener = useRef<{ tile: HTMLElement; top: number } | null>(null);
+  const openPage = (id: number, tile: HTMLElement) => {
+    opener.current = { tile, top: scroller.current?.scrollTop ?? 0 };
     setOpenId(id);
   };
   useLayoutEffect(() => {
     if (!scroller.current || !opener.current) return; // the journal has just opened
-    const { row, top } = opener.current;
+    const { tile, top } = opener.current;
     scroller.current.scrollTop = openId === null ? top : 0;
-    (openId === null ? row : title.current)?.focus({ preventScroll: true });
+    (openId === null ? tile : title.current)?.focus({ preventScroll: true });
   }, [openId]);
 
   return (
@@ -99,55 +100,27 @@ export function JournalSheet({ pool, animals, journal, counts, records, ranges, 
             <JournalPage key={opened.id} pool={pool} species={opened} animal={openedAnimal} record={recordOf(opened)} counts={counts} range={ranges && (ranges.get(opened.id) ?? null)} kept={kept} title={title} />
           </div>
         )}
-        <ul className={`m-0 list-none flex-col gap-xs p-m ${opened ? 'hidden' : 'flex'}`}>
-          {listed.length === 0 && <li className="p-m text-center text-s text-neutral-7">Find the animal the camera saw to start your journal.</li>}
-          {listed.map(species => (
-            <li key={species.id}>
-              <button type="button" onClick={event => openPage(species.id, event.currentTarget)} className="flex w-full items-center gap-s rounded-s bg-neutral-2 p-s text-left hover:bg-neutral-3" data-tile={species.id}>
-                <SpeciesPortrait species={species} className="h-12 w-12 bg-neutral-3 text-l" />
-                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{species.commonName}</span>
-                <RowRecord record={recordOf(species)} />
-              </button>
-            </li>
-          ))}
-          {hidden > 0 && listed.length > 0 && (
-            <li className="p-s text-center text-xs text-neutral-7">{hidden} more animal{hidden === 1 ? '' : 's'} to discover.</li>
-          )}
+        <div className={`flex-col gap-m p-m ${opened ? 'hidden' : 'flex'}`}>
+          {isEmpty && <p className="m-0 px-m text-center text-s text-neutral-7">Find the animal the camera saw to start your journal.</p>}
+          {pool && animals && <JournalOverview animals={animals} speciesOf={id => playable.find(species => species.id === id)} counts={counts} recordOf={recordOf} onOpen={openPage} />}
           {words.length > 0 && (
-            <li className="rounded-s bg-neutral-2 p-s">
-              <details>
-                <summary className="cursor-pointer rounded-s py-xs text-s font-medium text-neutral-10">Words you&apos;ve learned ({words.length})</summary>
-                <dl className="m-0 mt-xs flex flex-col gap-xs text-s text-neutral-8">
-                  {words.map(entry => (
-                    <div key={entry.term}>
-                      <dt className="inline font-medium text-neutral-10">{entry.term}: </dt>
-                      <dd className="m-0 inline">{entry.definition}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
-            </li>
+            <details className="rounded-s bg-neutral-2 p-s">
+              <summary className="cursor-pointer rounded-s py-xs text-s font-medium text-neutral-10">Words you&apos;ve learned ({words.length})</summary>
+              <dl className="m-0 mt-xs flex flex-col gap-xs text-s text-neutral-8">
+                {words.map(entry => (
+                  <div key={entry.term}>
+                    <dt className="inline font-medium text-neutral-10">{entry.term}: </dt>
+                    <dd className="m-0 inline">{entry.definition}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           )}
-          {listed.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">{RANGE_MAPS_CREDIT}</li>}
-        </ul>
+          {!isEmpty && <p className="m-0 pb-xs text-center text-xxs text-neutral-7">{RANGE_MAPS_CREDIT}</p>}
+        </div>
         </div>
       </motion.div>
     </div>
-  );
-}
-
-/** A row's record, short: its page has the whole of it. */
-function RowRecord({ record }: { record: JournalEntry | string | null }) {
-  if (record === null) return null;
-  if (typeof record === 'string') return <span className="shrink-0 text-xs text-neutral-7" data-met>{record}</span>;
-  const { timesSolved, bestMoves, sharpEyes } = record;
-  return (
-    <span className="flex shrink-0 flex-col items-end text-xs tabular-nums text-neutral-7">
-      <span>×{timesSolved}</span>
-      <span>best {bestMoves} move{bestMoves === 1 ? '' : 's'}</span>
-      {/* Plan 054: finds by name with a big pencil bonus. */}
-      {sharpEyes ? <span className="font-medium text-neutral-10" data-sharp-eyes={sharpEyes}><span aria-hidden="true">🎯 </span>Sharp eye{sharpEyes > 1 ? ` ×${sharpEyes}` : ''}</span> : null}
-    </span>
   );
 }
 

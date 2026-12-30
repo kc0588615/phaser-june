@@ -6,7 +6,7 @@ import { GEM_CATEGORIES, gemCategoryOf } from '@/clueGame/categories';
 import type { Citation } from '@/clueGame/citations';
 import { rangeCredit, type CluePool, type PoolClue, type PoolSpecies } from '@/clueGame/pool';
 import { REALM_LABEL, countryNamesIn, traitDetail } from '@/clueGame/profiles';
-import { FAMILY_TREE_RANKS, prefixOf, traitLabel, type Animal, type FieldNote, type Source } from '@/clueGame/questionMatch';
+import { FAMILY_TREE_RANKS, prefixOf, rankLabel, traitLabel, type Animal, type FieldNote, type Source } from '@/clueGame/questionMatch';
 import { isKept, type KeptBack } from '@/clueGame/spoilers';
 import { isRealmTag, neverAsked } from '@/clueGame/traits';
 
@@ -41,8 +41,6 @@ const BODY_ROWS: ReadonlyArray<{ key: string; label: string; traits: readonly st
 const OTHER_NOTES = 'Other notes';
 const FIRST_NOTES = 3;
 
-/** "the land tortoises" -> "Land tortoises". */
-const asLabel = (plain: string) => plain.replace(/^the /, '').replace(/^./, first => first.toUpperCase());
 const bare = (text: string): PagePart => ({ text, detail: null, source: null });
 const withParts = (rows: PageRow[]) => rows.filter(row => row.parts.length > 0);
 
@@ -100,9 +98,9 @@ export function animalPage(pool: CluePool, species: PoolSpecies, animal: Animal,
   const labelsOf = (kind: string) => (shows(kind) ? (animal.traits[kind] ?? []).map(tag => bare(traitLabel(tag))) : []);
 
   const classification = FAMILY_TREE_RANKS.filter(shows).map((rank): PageRow => {
-    const { latin, plain } = animal.familyTree[rank];
+    const name = animal.familyTree[rank];
     const tag = animal.tags.find(held => prefixOf(held) === rank);
-    return { key: rank, label: RANK_LABEL[rank], parts: latin ? [bare(plain ? asLabel(plain) : latin)] : [], ...(plain ? { latin } : {}), ...(tag ? { tag } : {}) };
+    return { key: rank, label: RANK_LABEL[rank], parts: name.latin ? [bare(rankLabel(name))] : [], ...(name.plain ? { latin: name.latin } : {}), ...(tag ? { tag } : {}) };
   });
   const { genus } = animal.familyTree;
   const realms = shows('realm') ? animal.tags.filter(isRealmTag) : [];
