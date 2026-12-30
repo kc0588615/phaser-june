@@ -101,7 +101,7 @@ That is the table's physical column order [03], and `db/schema.sql` lists the co
 
 ### `species_facts`
 
-The fun facts the field guide shows: 491 rows.
+The fun facts among the field notes on an animal's page: 491 rows.
 
 | Column | Type | Null | Default |
 |---|---|---|---|

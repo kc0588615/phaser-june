@@ -62,7 +62,7 @@ export interface AnimalProfile {
   range?: { realms: string[]; countries: Array<{ code: string; name: string }> };
   /** Clues only this animal has (tags make them deductive). */
   clues: Array<{ category: SpeciesClueCategory; text: string; tags?: string[]; source: string; url?: string }>;
-  /** Fun facts. They become field notes after the hand-written clues: listed with sources on the round-end card, the key_fact ones in the Field Journal; never witness notes (no tags). */
+  /** Fun facts. They become field notes after the hand-written clues: on the animal's page, the key_fact ones first; never witness notes (no tags). */
   facts: Array<{ category: FactCategory; text: string; source: string; url?: string }>;
   /** Source key (content_sources.key) -> the page used for this animal. */
   sources: Record<string, string>;
@@ -433,9 +433,10 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
 /**
  * Citation problems in a profile's clue and fact pages (db/content/citations.json). Errors: a page with no
  * entry, a full-citation source (`FULL_CITATION_KEYS`) missing a field, or bad data. Warnings: any other source
- * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. Traits show no citation (only the field
- * guide), so a trait on a full-citation source is an error unless a clue, fact or traced range in the profile on the
- * same source and page renders its citation. iucn_range isn't checked and never shows a trait. A traced range's page
+ * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. A trait shows its source on the animal's
+ * page, but its page isn't checked: without an entry it shows the source's name and a link. So a trait on a
+ * full-citation source is an error unless a clue, fact or traced range in the profile on the same source and page
+ * renders its citation. iucn_range isn't checked and never shows a trait. A traced range's page
  * (`sources[rangeCreditKey(profile)]`) is. Unknown sources and missing pages are checkProfile's.
  */
 export function checkCitations(profile: AnimalProfile, registry: readonly CitationSource[], pages: Readonly<Record<string, CitedPage>>): { errors: string[]; warnings: string[] } {
@@ -466,7 +467,7 @@ export function checkCitations(profile: AnimalProfile, registry: readonly Citati
   for (const [name, trait] of Object.entries(profile.traits ?? {})) {
     if (!trait || !FULL_CITATION_KEYS.includes(trait.source)) continue;
     const url = pageUrl(profile, trait.source, trait.url);
-    if (url && !shown.has(`${trait.source}|${url}`)) errors.push(`traits.${name}: no clue or fact cites ${trait.source} page ${url}, so its citation never shows`);
+    if (url && !shown.has(`${trait.source}|${url}`)) errors.push(`traits.${name}: no clue or fact cites ${trait.source} page ${url}, so its citation isn't checked`);
   }
   return { errors, warnings };
 }
