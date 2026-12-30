@@ -16,7 +16,7 @@ const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QD
 /** The traits a page shows, each with a source of its own. */
 const TRAITS = ['size', 'lifespan', 'diet', 'activity', 'birth', 'young', 'social', 'trees', 'covering'];
 const SECTIONS = ['head', 'links', 'record', 'classification', 'places', 'body', 'notes'];
-const PHONE = [390, 844], NARROW = [320, 720], SHORT = [375, 548];
+const PHONE = [390, 844], NARROW = [320, 720], SHORT = [375, 548], SMALL = [375, 667];
 /** What each phone's screenshots show of the page: its top, or a section at the top of the card. */
 const SHOTS = ['top', 'classification', 'body', 'notes'];
 const CARD_SCROLLER = `${CARD} [role="region"]`, JOURNAL_SCROLLER = `${JOURNAL} [data-journal-scroller]`;
@@ -36,6 +36,21 @@ const tooWide = selector => {
   const scroller = document.querySelector(selector);
   const edge = scroller.getBoundingClientRect().right;
   return { scrolls: scroller.scrollWidth > scroller.clientWidth, over: [...scroller.querySelectorAll('*')].filter(el => !el.closest('.sr-only') && el.getBoundingClientRect().right > edge + 0.5).map(el => el.outerHTML.slice(0, 80)).slice(0, 3) };
+};
+
+/** In the page: the words of the tiles' names that stand on more than one line; a hyphen written in a name may break it. */
+const brokenWords = selector => {
+  const tiles = [...document.querySelectorAll(selector)].filter(tile => tile.checkVisibility());
+  const words = tiles.flatMap(tile => {
+    const name = tile.querySelector('[data-tile-name]').firstChild;
+    return [...name.data.matchAll(/[^\s-]+/g)].filter(({ index, 0: word }) => {
+      const range = document.createRange();
+      range.setStart(name, index);
+      range.setEnd(name, index + word.length);
+      return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1;
+    }).map(([word]) => word);
+  });
+  return { tiles: tiles.length, words };
 };
 
 /** In the page: the animal's page inside `scope`, as it reads. */
@@ -401,7 +416,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
         const listed = orders.filter(([, own]) => own.some(species => isShown(species))), hidden = orders.filter(([, own]) => !own.some(species => isShown(species)));
         const inHidden = hidden.flatMap(([, own]) => own).length;
         return !(seen && seen.name === CLASS_NAME[name] && seen.progress === want.progress && seen.says === want.says && same(sorted(seen.tiles), want.ids) && seen.unknown === want.unknown
-          && seen.detail === `${orders.filter(([, own]) => own.some(species => isFound(species))).length} of ${orders.length} orders`
+          && seen.detail === `${orders.filter(([, own]) => own.some(species => isFound(species))).length} of ${orders.length} order${orders.length === 1 ? '' : 's'}`
           && seen.orders.length === listed.length && largestFirst(seen.orders) && listed.every(([order, own]) => { const at = seen.orders.find(({ tag }) => tag === `order:${order.toLowerCase()}`); return at && at.title === `${ORDER_NAMES[order]}${wanted(own).says}` && holds(at, wanted(own)); })
           && (hidden.length === 0 ? seen.hidden.length === 0 : seen.hidden.length === 1 && seen.hidden[0].text === `${number(hidden.length, listed.length ? 'more order' : 'order')} to discover` && seen.hidden[0].unknown === inHidden && same(seen.hidden[0].heard, [`${inHidden} more to discover`]) && seen.hidden[0].tiles.length === 0));
       }).map(([name]) => tree.groups.find(({ tag }) => tag === `class:${name.toLowerCase()}`) ?? name);
@@ -486,6 +501,10 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       await setSize(PHONE);
       await checkAxe(`journal: ${VIEW_LABEL[view]}, every group open`, JOURNAL);
       await shoot(`journal-${view}-full`, JOURNAL_SCROLLER, ['top']);
+      // Four tiles a row at their narrowest: a name's last letter could stand on a line of its own.
+      await setSize(SMALL);
+      const broken = await evaluate(brokenWords, `${JOURNAL} [data-tile]`);
+      check(`journal: ${VIEW_LABEL[view]}: at ${SMALL[0]} px every word of the animals' names stays whole`, broken.tiles >= pool.species.length && broken.words.length === 0, JSON.stringify(broken));
     }
 
     // By keyboard alone, from the button that closes the journal: a class, an animal's page, back, the other view; Escape closes from a page and from the overview.

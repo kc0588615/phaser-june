@@ -69,7 +69,7 @@ export function JournalOverview({ animals, counts, kept, ...tiles }: Tiles & {
 
 function ClassDetails({ group: { tag, name, count, orders, listed, hidden }, tiles }: { group: ClassGroup; tiles: Tiles }) {
   return (
-    <Group tag={tag} name={name} count={count} detail={`${orders.found} of ${orders.total} orders`}>
+    <Group tag={tag} name={name} count={count} detail={`${orders.found} of ${orders.total} order${orders.total === 1 ? '' : 's'}`}>
       {listed.map(order => (
         <section key={order.tag} data-group={order.tag}>
           <h4 className="m-0 mb-s flex items-baseline justify-between gap-s text-s font-medium">{order.name}<CountText count={order.count} /></h4>
@@ -135,9 +135,9 @@ function TileGrid({ group: { shown, unknown }, tiles: { speciesOf, recordOf, onO
         const record = recordOf(species);
         return (
           <li key={id}>
-            <button type="button" onClick={event => onOpen(id, event.currentTarget)} className="flex h-full w-full cursor-pointer flex-col items-center gap-xxs rounded-s p-xxs text-center text-xs hover:bg-neutral-3" data-tile={id}>
+            <button type="button" onClick={event => onOpen(id, event.currentTarget)} className="flex h-full w-full cursor-pointer flex-col items-center gap-xxs rounded-s py-xxs text-center text-xs hover:bg-neutral-3" data-tile={id}>
               <SpeciesPortrait species={species} className="h-12 w-12 bg-neutral-3 text-l" />
-              <span className="w-full hyphens-auto [overflow-wrap:anywhere]">{species.commonName}</span>
+              <span data-tile-name className="w-full hyphens-auto [overflow-wrap:anywhere]">{species.commonName}</span>
               <TileRecord record={record} />
             </button>
           </li>
