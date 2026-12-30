@@ -3,22 +3,28 @@
 // continent picked, a seeded round, the journal opened, scrolled to its end, closed and opened again.
 // Then the turtle chapter (plan 2026-12-25-cc-turtle-badge, What the servers see). Opening a board is the player's own
 // tap, so it may show which round's board is open; won or lost, the animal, score, badge, met turtles and journal may not.
+// The continent game keeps to the same: all an end card or a field guide can need is asked for as the board is dealt.
 // Our server's requests are read from CDP, workers' too. Wikimedia's go to a stub here, which logs what it receives:
 // CDP's own order can't prove the order a server sees, and Wikimedia is spared 3 x 115 photos.
 import http from 'node:http';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
+import { JOURNAL, closeJournal, openJournal as openTheJournal } from './journalSheet.mjs';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const PORTRAIT_PX = 120;
+/** The width of a photo in the journal, and on a board's pin. */
+const PORTRAIT_PX = 250, PIN_PX = 120;
+/** The fonts only a card draws in: also asked for with the board. The second holds cited authors such as Pašukonis. */
+const CARD_FONTS = ['nunito-latin-800-normal', 'nunito-latin-ext-400-normal'].map(name => `GET /fonts/nunito/${name}.woff2`);
 /** Chrome's connections per host: how far a photo may arrive from its place in the order asked. */
 const MAX_OUT_OF_PLACE = 6;
 /** Places in the order whose photos answer 429, besides the single find's: one early, one late. */
 const FAILING_PLACES = [2, 90];
 /** A step is over when nothing is on its way and nothing new was asked for this long. */
 const QUIET_MS = 1000;
-const JOURNAL = '[role=dialog][aria-labelledby="journal-title"]';
 const POOL_REQUEST = 'GET /api/clue-game/pool/';
+/** The range maps and the land under them: every page that gets a board asks for both, once. */
+const MAP_REQUESTS = ['GET /api/clue-game/ranges/', 'GET /assets/clue-match/world-land.svg'];
 /** The dev server's own hot-reload traffic. */
 const HOT_RELOAD = /\/_next\/(webpack-hmr|static\/(webpack|chunks)\/[^?]*hot-update)|\/__nextjs/;
 /** Runs the tasks in order, `lanes` at a time: most of a case is waiting until nothing more is asked. Their results, in order. */
@@ -122,7 +128,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
   });
 
   try {
-    const [{ photoAt }, { JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, recordSolve, updateRecords }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/journal.ts'].map(importSrc));
+    const [{ photoAt, cardPhotoUrls }, { JOURNAL_STORAGE_KEY, NO_RECORDS, RECORDS_STORAGE_KEY, recordSolve, updateRecords }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/journal.ts'].map(importSrc));
     const [{ species }, { places }] = await Promise.all(['/api/clue-game/pool/', '/api/places/'].map(async route => (await fetch(`${base}${route}`)).json()));
     const portraitOf = animal => new URL(photoAt(animal.photo.url, PORTRAIT_PX)).href;
     const photos = species.filter(animal => animal.photo).map(portraitOf);
@@ -174,9 +180,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
           }
         };
         const openJournal = async () => {
-          await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
-          await waitFor(() => { const row = [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent === 'Field journal'); row?.click(); return Boolean(row); }, 'the menu', 5000);
-          await waitFor(selector => Boolean(document.querySelector(selector)), 'the journal', 5000, JOURNAL);
+          await openTheJournal(tab);
           await settled('the journal opened');
         };
         return await run({ ...tab, go, reload, mark, askedSince, settled, openJournal });
@@ -206,7 +210,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       }, 'the continent\'s card in its own font', 60_000, place.name);
       await settled('a continent was picked');
 
-      await go(`/explore/?place=${encodeURIComponent(place.key)}&seed=${seed}`);
+      await go(`${placePath(place)}&seed=${seed}`);
       await waitFor(() => window.__cc?.clue?.() && window.__cc.state().ready, 'the round', 60_000);
       await settled('the round was dealt');
       const { suspects } = await evaluate(() => window.__cc.clue());
@@ -214,7 +218,8 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       const atJournal = mark();
       await openJournal();
       await evaluate(async selector => {
-        const list = document.querySelector(`${selector} ul`);
+        for (const group of document.querySelectorAll(`${selector} details[data-group]`)) group.open = true;
+        const list = document.querySelector(`${selector} [data-journal-scroller]`);
         // By screenfuls, as a player scrolls: a photo that waits to be seen is asked for on the way.
         for (let last = -1; list.scrollTop !== last;) {
           last = list.scrollTop;
@@ -223,13 +228,25 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         }
       }, JOURNAL);
       await settled('the journal was scrolled');
-      const portraits = await evaluate(selector => [...document.querySelectorAll(`${selector} ul > li > div:first-child > span[aria-hidden="true"]:first-child`)]
+      const portraits = await evaluate(selector => [...document.querySelectorAll(`${selector} [data-tile] > span[aria-hidden="true"]:first-child`)]
         .map(portrait => ({ src: portrait.querySelector('img')?.src ?? null, badge: portrait.textContent })), JOURNAL);
       await screenshot(`13-requests-journal-${found.length}.png`, tab);
-      await evaluate(() => document.querySelector('button[aria-label="Close journal"]').click());
-      await waitFor(selector => !document.querySelector(selector), 'the journal to close', 5000, JOURNAL);
+      // The first and the last find's page, notes open: with none found there is none to open, and the requests must be the same.
+      // The first can be an animal of the board, whose page keeps its notes back while the round runs; the last never is.
+      for (const at of found.length ? [0, -1] : []) {
+        await evaluate((selector, at) => [...document.querySelectorAll(`${selector} [data-tile]`)].at(at).click(), JOURNAL, at);
+        await waitFor((selector, mayKeepBack) => {
+          const animalPage = document.querySelector(`${selector} [data-animal-page]`), button = animalPage?.querySelector('[data-show-notes]');
+          button?.click();
+          return Boolean(button || (mayKeepBack && animalPage?.querySelector('[data-kept-back]')));
+        }, 'an animal\'s page', 5000, JOURNAL, at === 0);
+        await settled('an animal\'s page was opened');
+        await evaluate(selector => document.querySelector(`${selector} button[aria-label^="Back"]`).click(), JOURNAL);
+      }
+      await closeJournal(tab);
       await openJournal();
-      return { ours: askedSince(start).ours.sort(), wikimedia: askedSince(start).wikimedia.sort(), fromJournal: askedSince(atJournal).wikimedia, suspects, portraits };
+      const { ours, wikimedia } = askedSince(start), fromJournal = askedSince(atJournal);
+      return { ours: ours.sort(), wikimedia: wikimedia.sort(), fromJournal: fromJournal.wikimedia, oursFromJournal: fromJournal.ours, suspects, portraits };
     });
 
     const journalCases = async () => {
@@ -245,8 +262,12 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
           check(`${label}: our server gets the same requests as with none found`, isSame(ours), brief(ours));
           check(`${label}: Wikimedia gets the same requests as with none found`, isSame(wikimedia), brief(wikimedia));
         }
-        const problem = orderProblem(photos, seen.fromJournal);
-        check(`${label}: the journal asks for all ${photos.length} photos, each once, in pool order`, problem === null, problem ?? '');
+        // A photo kept as a whole file has one address at every width: one of the board's own is there already.
+        const onBoard = cardPhotoUrls(species.filter(animal => seen.suspects.includes(animal.id))).map(url => new URL(url).href);
+        const wanted = photos.filter(url => !onBoard.includes(url));
+        const problem = orderProblem(wanted, seen.fromJournal);
+        check(`${label}: the journal asks for all ${wanted.length} photos the board hasn't, each once, in pool order`, problem === null, problem ?? '');
+        check(`${label}: the journal asks our server for nothing`, seen.oursFromJournal.length === 0, seen.oursFromJournal.join(' '));
         check(`${label}: the journal shows one portrait per find`, seen.portraits.length === found.length, `${seen.portraits.length}`);
         if (found.length) {
           const shown = seen.portraits.flatMap(portrait => portrait.src ?? []);
@@ -261,6 +282,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
     // The two share nothing, so they run side by side: three tabs at once, with the chapter's two lanes.
     await Promise.all([journalCases(), checkChapterRequests({ inContext, finds, species, seed, importSrc, check, report })]);
     await checkReleases({ inContext, place, seed, check, report });
+    await checkContinentEnds({ inContext, finds, species, place, seed, check, report });
     check('requests: the checks ran to the end', true);
   } catch (error) {
     check('requests: the checks ran to the end', false, error.message);
@@ -307,11 +329,76 @@ const stepper = ({ waitFor, settled, mark, askedSince }, steps) => async (name, 
   steps[name] = { ours: ours.filter((line, at) => line !== POOL_REQUEST || ours.indexOf(line) === at), wikimedia };
 };
 
+/** Any board of five, before a move or an end. */
+const freshBoard = { until: () => Boolean(window.__cc?.clue?.()) && window.__cc.state().ready && window.__cc.state().pins.length === 5, args: [], what: 'a board of five' };
+const placePath = place => `/explore/?place=${encodeURIComponent(place.key)}`;
+const PLACE_KEY = 'cc:explore:game';
+
+/** Has the game at `path` ready to be dealt from this seed and saved: the next load deals it. A continent's own deal is random, and
+ *  one from ?seed= is never saved: another place drops the saved round but keeps its seed. Auto rule-out is off, so an
+ *  animal leaves only when told to. */
+async function seedSave({ evaluate, waitFor, go }, { path, saveKey, seed }) {
+  await go(path);
+  await waitFor(freshBoard.until, freshBoard.what, 60_000);
+  await waitFor(key => Boolean(sessionStorage.getItem(key)), 'the first save', 5000, saveKey);
+  await evaluate((key, seed) => {
+    localStorage.setItem('critter-connect:auto-rule-out:v1', 'off');
+    sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), seed, requested: null }));
+  }, saveKey, seed);
+}
+
+/** In the page: opens this animal's field guide, then every other one from it. */
+const openGuides = async id => {
+  await window.__holdPill(id);
+  for (const number of document.querySelectorAll('[role=dialog] [data-guide-number]')) {
+    number.click();
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+};
+const lastGuide = shows('[role=dialog] [data-guide-number="5"][aria-current]');
+
+/** A continent's round, dealt twice from one save: named right with an empty journal after a look at every field guide, and
+ *  named wrong with every animal found. Both ask for the same, for nothing once the board is there, and a reload of the
+ *  card for what a reload of the board asks. */
+async function checkContinentEnds({ inContext, finds, species, place, seed, check, report }) {
+  const kept = report.requests.continentEnds = {};
+  const play = ({ won, found }) => inContext({ device: finds(found) }, async tab => {
+    const { evaluate, reload, mark, askedSince } = tab;
+    const start = mark();
+    const steps = kept[won ? 'named right, none found' : 'named wrong, all found'] = {};
+    const step = stepper(tab, steps);
+    await seedSave(tab, { path: placePath(place), saveKey: PLACE_KEY, seed });
+    await step('the deal', () => reload(freshBoard), freshBoard);
+    // The tab keeps a font from its first load, so the reload doesn't ask for it again.
+    const fonts = askedSince(start).ours.filter(line => CARD_FONTS.includes(line));
+    const { mysteryId, suspects } = await evaluate(() => window.__cc.clue());
+    if (won) await step('the field guides', () => evaluate(openGuides, suspects[0]), lastGuide);
+    const ended = board(mysteryId, won ? 'found' : 'lost');
+    await step('the end', () => evaluate(id => window.__nameIt(id), won ? mysteryId : suspects.find(id => id !== mysteryId)), ended);
+    await step('the end reloaded', () => reload(ended), ended);
+    return { steps, fonts, mysteryId, suspects };
+  });
+  const [right, wrong] = await inLanes(2, [() => play({ won: true, found: [] }), () => play({ won: false, found: species })]);
+  const label = `requests: ${place.name}'s round`;
+  check(`${label}: the same deal in both runs`, right.mysteryId === wrong.mysteryId && right.suspects.join() === wrong.suspects.join(), JSON.stringify([right.suspects, wrong.suspects]));
+  check(`${label}: the deal asks for the range maps and the land, each once`, MAP_REQUESTS.every(line => right.steps['the deal'].ours.filter(other => other === line).length === 1), '');
+  check(`${label}: the board has asked for the cards' fonts, each once`, isSame(difference(CARD_FONTS, right.fonts)), right.fonts.join(' '));
+  for (const name of ['the deal', 'the end', 'the end reloaded']) {
+    const diffs = ['ours', 'wikimedia'].map(server => difference(right.steps[name][server], wrong.steps[name][server]));
+    check(`${label}: ${name}: the same requests named right with none found and named wrong with all found`, diffs.every(isSame), diffs.map(brief).join(' '));
+  }
+  for (const [run, steps] of [['named right', right.steps], ['named wrong', wrong.steps]]) {
+    const later = Object.entries(steps).filter(([name]) => name === 'the field guides' || name === 'the end').flatMap(([, { ours, wikimedia }]) => [...ours, ...wikimedia]);
+    check(`${label}, ${run}: nothing is asked for after the deal`, later.length === 0, later.slice(0, 4).join(' '));
+    const diffs = ['ours', 'wikimedia'].map(server => difference(steps['the deal'][server], steps['the end reloaded'][server]));
+    check(`${label}, ${run}: a reload asks for the same while playing and on its card`, diffs.every(isSame), diffs.map(brief).join(' '));
+  }
+}
+
 /** Animals leave a board in real moves; a reload then asks for the same as with all five on it, or the photos missing would
  *  tell who is left: after a win by elimination, the mystery alone. */
 async function checkReleases({ inContext, place, seed, check, report }) {
   const kept = report.requests.releases = {};
-  const fresh = { until: () => Boolean(window.__cc?.clue?.()) && window.__cc.state().ready && window.__cc.state().pins.length === 5, args: [], what: 'a board of five' };
   /** Rules these out and plays until all of them have left, or the round is over. */
   const release = async out => {
     const cc = window.__cc;
@@ -326,21 +413,13 @@ async function checkReleases({ inContext, place, seed, check, report }) {
     return cc.clue().released;
   };
   const play = (name, { path, session = {}, saveKey }, stages) => inContext({ session }, async tab => {
-    const { evaluate, waitFor, go, reload } = tab;
+    const { evaluate, waitFor, reload } = tab;
     const steps = kept[name] = {};
     const step = stepper(tab, steps);
-    await go(path);
-    await waitFor(fresh.until, fresh.what, 60_000);
-    await waitFor(key => Boolean(sessionStorage.getItem(key)), 'the first save', 5000, saveKey);
-    // A continent's own deal is random, and one from ?seed= is never saved: another place drops the saved round but keeps its
-    // seed. Auto rule-out is off, so only the animals told to leave do.
-    await evaluate((key, seed) => {
-      localStorage.setItem('critter-connect:auto-rule-out:v1', 'off');
-      sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), seed, requested: null }));
-    }, saveKey, seed);
-    await reload(fresh);
+    await seedSave(tab, { path, saveKey, seed });
+    await reload(freshBoard);
     const { mysteryId, suspects } = await evaluate(() => window.__cc.clue());
-    await step('none has left', () => reload(fresh), fresh);
+    await step('none has left', () => reload(freshBoard), freshBoard);
     for (const { what, outcome, leaving } of stages) {
       const label = `requests: ${name}, ${what}`;
       const out = leaving(mysteryId, suspects.filter(id => id !== mysteryId));
@@ -360,8 +439,7 @@ async function checkReleases({ inContext, place, seed, check, report }) {
   await inLanes(3, [
     () => play('board 1', chapterBoard, [twoGone, { what: 'won by elimination', outcome: 'found', leaving: (_mystery, others) => others }]),
     () => play('board 1 again', chapterBoard, [{ what: 'the mystery escaped', outcome: 'lost', leaving: mystery => [mystery] }]),
-    // Not its round's end: there the continent game's card asks for the mystery's own photo.
-    () => play(`${place.name}'s board`, { path: `/explore/?place=${encodeURIComponent(place.key)}`, saveKey: 'cc:explore:game' }, [twoGone]),
+    () => play(`${place.name}'s board`, { path: placePath(place), saveKey: PLACE_KEY }, [twoGone]),
   ]);
 }
 
@@ -374,11 +452,12 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
   const animalOf = name => species.find(animal => animal.scientificName === name);
   const photosOf = (names, px) => names.flatMap(name => (animalOf(name).photo ? [new URL(photoAt(animalOf(name).photo.url, px)).href] : []));
   const cardPhotos = photosOf(animals, CARD_PHOTO_PX);
-  const pinPhotos = round => photosOf(chapter.rounds[round].animals, PORTRAIT_PX);
+  const pinPhotos = round => photosOf(chapter.rounds[round].animals, PIN_PX);
   const mysteryIn = (round, runSeed = seed) => animalOf(mysteriesOf(chapter, runSeed)[round]).id;
   const unique = list => [...new Set(list)];
-  /** What any board needs of our server beyond a primer: the gems' pictures and its fonts. */
-  const isBoardPart = line => /^GET \/(assets\/evidence\/\w+\.svg|fonts\/[\w/-]+\.woff2)$/.test(line);
+  /** What any board needs of our server beyond a primer: the gems' pictures, its fonts and the maps for its end card. */
+  const isBoardPart = line => MAP_REQUESTS.includes(line) || /^GET \/(assets\/evidence\/\w+\.svg|fonts\/[\w/-]+\.woff2)$/.test(line);
+  const mapsIn = lines => lines.filter(line => MAP_REQUESTS.includes(line)).sort().join();
   const kept = report.requests.chapter = {};
 
   // What a tab or a device can hold.
@@ -463,19 +542,12 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
       await step(`board ${n}`, next, playing);
       if (n === 2) {
         await step('the journal', openJournal, shows(JOURNAL));
-        await evaluate(() => document.querySelector('button[aria-label="Close journal"]').click());
-        await waitFor(selector => !document.querySelector(selector), 'the journal to close', 5000, JOURNAL);
+        await closeJournal(tab);
       }
       await step(`board ${n} reloaded`, () => reload(playing), playing);
       const { suspects } = await evaluate(() => window.__cc.clue());
       if (opened) {
-        await step(`the field guides on board ${n}`, () => evaluate(async id => {
-          await window.__holdPill(id);
-          for (const number of document.querySelectorAll('[role=dialog] [data-guide-number]')) {
-            number.click();
-            await new Promise(resolve => setTimeout(resolve, 400));
-          }
-        }, suspects[0]), shows('[role=dialog] [data-guide-number="5"][aria-current]'));
+        await step(`the field guides on board ${n}`, () => evaluate(openGuides, suspects[0]), lastGuide);
       }
       await step(`the end of board ${n}`, () => evaluate(id => window.__nameIt(id), won ? mysteryId : suspects.find(id => id !== mysteryId)), ended);
       await step(`the end of board ${n} reloaded`, () => reload(ended), ended);
@@ -537,7 +609,7 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
   ]);
   for (const [round, seen] of boards.entries()) {
     const ours = difference(noBoard.ours, seen.ours);
-    check(`requests: board ${round + 1} asks our server for the gems' pictures and the board's fonts, and nothing else more than a primer`, ours.less.length === 0 && ours.more.length > 0 && ours.more.every(isBoardPart), brief(ours));
+    check(`requests: board ${round + 1} asks our server for the gems' pictures, the board's fonts, the range maps and the land, and nothing else more than a primer`, ours.less.length === 0 && ours.more.every(isBoardPart) && mapsIn(ours.more) === MAP_REQUESTS.join(), brief(ours));
   }
   kept.steps = { one, other };
   for (const [name, { ours, wikimedia }] of Object.entries(one)) {
@@ -551,7 +623,8 @@ async function checkChapterRequests({ inContext, finds, species, seed, importSrc
   }
   for (const n of [1, 2]) {
     const { ours, wikimedia } = one[`board ${n}`];
-    check(`requests: Play on primer ${n}: the gems' pictures, the board's fonts and five photos, nothing else`, ours.length > 0 && ours.every(isBoardPart) && isSame(difference(pinPhotos(n - 1), unique(wikimedia))), [...ours, ...wikimedia].join(' ').slice(0, 300));
+    // The page keeps the maps, so only its first board asks for them.
+    check(`requests: Play on primer ${n}: the gems' pictures, the board's fonts${n === 1 ? ', the range maps, the land' : ''} and five photos, nothing else`, ours.length > 0 && ours.every(isBoardPart) && mapsIn(ours) === (n === 1 ? MAP_REQUESTS.join() : '') && isSame(difference(pinPhotos(n - 1), unique(wikimedia))), [...ours, ...wikimedia].join(' ').slice(0, 300));
     const diffs = ['ours', 'wikimedia'].map(server => difference(one[`board ${n} reloaded`][server], one[`the end of board ${n} reloaded`][server]));
     check(`requests: board ${n}: a reload asks for the same while playing and on its card`, diffs.every(isSame), diffs.map(brief).join(' '));
   }

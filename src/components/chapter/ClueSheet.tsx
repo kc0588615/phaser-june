@@ -10,10 +10,8 @@ import type { CluePool } from '@/clueGame/pool';
 import { categoryOf, prefixOf, questionText } from '@/clueGame/questionMatch';
 import { countryName } from '@/clueGame/regions';
 import { CategoryMark } from '@/components/animalBoard/CategoryMark';
-import { Sheet } from '@/components/clueGame/Sheet';
+import { LABEL, Sheet } from '@/components/clueGame/Sheet';
 import { SourceEntries } from '@/components/clueGame/SourceList';
-
-const LABEL = 'm-0 text-xs font-medium uppercase text-neutral-7';
 
 /** `animals`: the grid's rows. `button`: the one that opened it; it gets the focus back. */
 export function ClueSheet({ chapter, pool, animals, nameOf, column, button, onClose }: {

@@ -32,6 +32,9 @@ export function useJournal() {
     showRecords(keptRecords());
   }, [showJournal, showRecords]);
 
+  /** Whether this device holds no find of this animal right now, another tab's included. */
+  const isNew = useCallback((scientificName: string) => !mergeJournals(journalRef.current, keptJournal())[scientificName], []);
+
   const record = useCallback((
     species: { scientificName: string; commonName: string; className?: string | null },
     moves: number,
@@ -48,5 +51,5 @@ export function useJournal() {
     showRecords(nextRecords);
   }, [showJournal, showRecords]);
 
-  return { journal, records, record };
+  return { journal, records, isNew, record };
 }

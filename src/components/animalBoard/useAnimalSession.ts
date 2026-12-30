@@ -46,6 +46,9 @@ export interface ChapterBoard {
   onDone: () => void;
 }
 
+/** A chapter board's own lines; null in a game with a trail, whose hearts, score and points then show. */
+export type ChapterText = ChapterBoard['text'] | null;
+
 interface Content {
   pool: CluePool;
   animals: Animal[];
@@ -78,6 +81,8 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
   useEffect(() => { sessionRef.current = session; }, [session]);
   const [board, setBoard] = useState<SavedBoard | null>(null);
   const [rowOrder, setRowOrder] = useState<SavedRowOrder | null>(null);
+  /** The number of the last round whose find was the animal's first (savedGame.ts). */
+  const [firstFind, setFirstFind] = useState<number | null>(null);
   const boardRef = useRef(board);
   useEffect(() => { boardRef.current = board; }, [board]);
   /** A resumed round that had already ended (its journal entry is already written). */
@@ -146,6 +151,7 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
             rng.current = mulberry32(hash32(`${seed}:${saved.session.roundNo}`));
             setBoard(saved.board);
             setRowOrder(saved.rowOrder ?? null);
+            setFirstFind(saved.firstFind ?? null);
             if (saved.session.end) setRecordedRound(saved.session.roundNo);
             dispatch({ type: 'restore', session: { ...saved.session, book: data.book } });
             return;
@@ -195,8 +201,8 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
   useEffect(() => {
     if (!session || replay || moving.current) return;
     const { book: _book, ...rest } = session;
-    writeSavedGame({ v: 1, seed, requested, session: rest, board: board?.roundNo === session.roundNo ? board : null, rowOrder }, saveKey);
-  }, [session, board, rowOrder, seed, requested, replay, saveKey]);
+    writeSavedGame({ v: 1, seed, requested, session: rest, board: board?.roundNo === session.roundNo ? board : null, rowOrder, firstFind }, saveKey);
+  }, [session, board, rowOrder, firstFind, seed, requested, replay, saveKey]);
 
   // A fresh board for every round: the tiles, this round's faces, and no marks (or the saved board, released animals gone).
   const roundNo = session?.roundNo;
@@ -316,6 +322,6 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
     board,
     pool: content?.pool ?? null,
     continent: content?.continent ?? null,
-    markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder,
+    markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind,
   };
 }

@@ -2,9 +2,6 @@
 // Red List status.
 import type { PoolSpecies } from '@/clueGame/pool';
 
-const CLASS_NAMES: Record<string, string> = {
-  AMPHIBIA: 'Amphibian', REPTILIA: 'Reptile', MAMMALIA: 'Mammal', AVES: 'Bird', ACTINOPTERYGII: 'Ray-finned fish', INSECTA: 'Insect',
-};
 export const ORDER_NAMES: Record<string, string> = {
   ANURA: 'Frogs and toads', TESTUDINES: 'Turtles and tortoises', CARNIVORA: 'Carnivores', ARTIODACTYLA: 'Even-toed hoofed mammals',
   CAUDATA: 'Salamanders and newts', SQUAMATA: 'Lizards and snakes', PRIMATES: 'Primates', PHOLIDOTA: 'Pangolins', CHIROPTERA: 'Bats',
@@ -75,8 +72,6 @@ export function redListStatus(code: string | null): RedListStatus | null {
   return known ? { code: key, ...known } : null;
 }
 
-const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
-
 /** The width a photo is drawn at in the field guide, on the round-end card and on a chapter's cards: one address for all, so a page that asked for it once serves them all. */
 export const CARD_PHOTO_PX = 330;
 
@@ -85,15 +80,9 @@ export function photoAt(url: string, width: number): string {
   return url.replace(/\/\d+px-([^/]+)$/, `/${width}px-$1`);
 }
 
-/** e.g. "Amphibian · Frogs and toads · Rhinodermatidae family". */
-export function taxonomyLine(species: PoolSpecies): string {
-  const parts = [
-    species.className ? CLASS_NAMES[species.className.toUpperCase()] ?? titleCase(species.className) : null,
-    species.taxonOrder ? ORDER_NAMES[species.taxonOrder.toUpperCase()] ?? titleCase(species.taxonOrder) : null,
-    species.family ? `${titleCase(species.family)} family` : null,
-  ];
-  return parts.filter(Boolean).join(' · ');
-}
+/** The addresses of these animals' photos at CARD_PHOTO_PX, in this order, for `loadPictures`. An animal without one is left out. */
+export const cardPhotoUrls = (animals: ReadonlyArray<Pick<PoolSpecies, 'photo'> | undefined>): string[] =>
+  animals.flatMap(animal => (animal?.photo ? [photoAt(animal.photo.url, CARD_PHOTO_PX)] : []));
 
 // Card portraits, most specific first: family, then order, then class.
 const FAMILY_EMOJI: Record<string, string> = {

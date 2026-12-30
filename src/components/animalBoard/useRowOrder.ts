@@ -43,7 +43,9 @@ export function useRowOrder(live: number[], hold: boolean, landOn: number | null
   }, []);
   const before = useRef<{ focused: Element | null; tops: Map<HTMLElement, number>; timing: KeyframeAnimationOptions } | null>(null);
   const reorder = (ids: number[], timing: KeyframeAnimationOptions) => {
-    before.current = { focused: document.activeElement, tops: new Map(rowsIn(body.current).map(row => [row, row.getBoundingClientRect().top])), timing };
+    // Only a focus in the grid: one on a field guide that is closing goes back to where it came from (useCardCover).
+    const { activeElement } = document;
+    before.current = { focused: body.current?.contains(activeElement) ? activeElement : null, tops: new Map(rowsIn(body.current).map(row => [row, row.getBoundingClientRect().top])), timing };
     setDrawn(ids);
   };
   useLayoutEffect(() => {

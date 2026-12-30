@@ -1,6 +1,6 @@
 # Critter Connect
 
-An educational animal game for grades 6–12. Pick a continent on a globe, then find the animal the camera saw among five look-alikes pinned on a small board: match gems to fill clue orders that answer yes/no questions, set off the toys big matches leave, rule look-alikes out in the evidence grid and release them from the board. Every animal you find glows on the globe and goes in your Field Journal; the round-end card shows its family tree and field notes with their sources, and the journal shows its range map.
+An educational animal game for grades 6–12. Pick a continent on a globe, then find the animal the camera saw among five look-alikes pinned on a small board: match gems to fill clue orders that answer yes/no questions, set off the toys big matches leave, rule look-alikes out in the evidence grid and release them from the board. Every animal you find glows on the globe and goes in your Field Journal; the round-end card and the journal both show its page (family tree, range map, field notes with their sources), and the journal counts what you've found by family tree and by world region.
 
 Next.js 16 (pages + API routes), Phaser 4 (the board), MapLibre GL (the globe), Drizzle + PostgreSQL/PostGIS (content, ranges, places).
 

@@ -10,7 +10,7 @@ import type { ContentRows } from '@/clueGame/pool';
 import { isoAliasTarget, regionOfCountry } from '@/clueGame/regions';
 import { signProblems } from '@/clueGame/signs';
 import { FAMILY_NAMES, ORDER_NAMES } from '@/clueGame/speciesInfo';
-import { COMPLETE_PREFIXES, EXCLUSIVE_PREFIXES, prefixOf } from '@/clueGame/traits';
+import { COMPLETE_PREFIXES, EXCLUSIVE_PREFIXES, prefixOf, type RealmTag } from '@/clueGame/traits';
 
 export type Size = 'tiny' | 'small' | 'medium' | 'large' | 'huge';
 export type Lifespan = 'short' | 'medium' | 'long';
@@ -62,7 +62,7 @@ export interface AnimalProfile {
   range?: { realms: string[]; countries: Array<{ code: string; name: string }> };
   /** Clues only this animal has (tags make them deductive). */
   clues: Array<{ category: SpeciesClueCategory; text: string; tags?: string[]; source: string; url?: string }>;
-  /** Fun facts. They become field notes after the hand-written clues: listed with sources on the round-end card, the key_fact ones in the Field Journal; never witness notes (no tags). */
+  /** Fun facts. They become field notes after the hand-written clues: on the animal's page, the key_fact ones first; never witness notes (no tags). */
   facts: Array<{ category: FactCategory; text: string; source: string; url?: string }>;
   /** Source key (content_sources.key) -> the page used for this animal. */
   sources: Record<string, string>;
@@ -230,6 +230,18 @@ const REALM_TEXT: Record<string, string> = {
   'realm:antarctic': 'It lives in Antarctica (the Antarctic realm).',
 };
 
+/** A realm as a label: where it is in plain words, and its own name. */
+export const REALM_LABEL: Record<RealmTag, { plain: string; realm: string }> = {
+  'realm:nearctic': { plain: 'North America', realm: 'Nearctic' },
+  'realm:neotropical': { plain: 'Central and South America', realm: 'Neotropical' },
+  'realm:palearctic': { plain: 'Europe, North Africa, northern Asia', realm: 'Palearctic' },
+  'realm:afrotropical': { plain: 'Africa south of the Sahara', realm: 'Afrotropical' },
+  'realm:indomalayan': { plain: 'South and Southeast Asia', realm: 'Indomalayan' },
+  'realm:australasian': { plain: 'Australia and New Guinea', realm: 'Australasian' },
+  'realm:oceanian': { plain: 'Pacific islands', realm: 'Oceanian' },
+  'realm:antarctic': { plain: 'Antarctica', realm: 'Antarctic' },
+};
+
 /** The confirmed extant range: the range maps' countries without redList.notPresent, in the same order. */
 export function presentCountries(profile: Pick<AnimalProfile, 'range' | 'redList'>): Array<{ code: string; name: string }> {
   const gone = new Set((profile.redList?.notPresent ?? []).map(entry => entry.code));
@@ -239,6 +251,22 @@ export function presentCountries(profile: Pick<AnimalProfile, 'range' | 'redList
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 /** A template sentence, then the profile's detail sentence. */
 const withNote = (text: string, note?: string) => (note ? `${text} ${note}` : text);
+/** Every shared trait's template sentences, by value. */
+const TRAIT_TEXT: Record<keyof AnimalProfile['traits'], Record<string, string>> = {
+  size: SIZE_TEXT, lifespan: LIFESPAN_TEXT, diet: DIET_TEXT, activity: ACTIVITY_TEXT, birth: BIRTH_TEXT, young: YOUNG_TEXT,
+  social: SOCIAL_TEXT, covering: COVERING_TEXT, trees: TREES_TEXT,
+};
+const isTrait = (prefix: string): prefix is keyof AnimalProfile['traits'] => prefix in TRAIT_TEXT;
+/** `withNote` undone: the profile's own detail sentence in a trait clue; null when it has none. A text that doesn't start with its tag's template comes back whole. */
+export function traitDetail(tag: string, text: string): string | null {
+  const prefix = prefixOf(tag) ?? '';
+  const template = isTrait(prefix) ? TRAIT_TEXT[prefix][tag.slice(prefix.length + 1)] : undefined;
+  if (template === undefined || !text.startsWith(template)) return text;
+  return text.slice(template.length).trim() || null;
+}
+const countryClue = (names: string) => `It lives in ${names}.`;
+/** `countryClue` undone: the countries a country clue names ("Kenya and Dem. Rep. Congo": only the last full stop goes). Any other text comes back whole. */
+export const countryNamesIn = (text: string): string => /^It lives in (.+)\.$/.exec(text)?.[1] ?? text;
 const listNames = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 type ClueDraft = { category: SpeciesClueCategory; text: string; tags: string[]; source: string; url?: string };
@@ -298,7 +326,7 @@ export function profileClues(profile: AnimalProfile): ClueDraft[] {
   if (countries.length > 0) {
     const names = countries.map(country => country.name);
     const shown = names.length > 6 ? `${names.slice(0, 5).join(', ')} and ${names.length - 5} more countries` : listNames(names);
-    add('geography', `It lives in ${shown}.`, countries.map(country => `country:${country.code.toLowerCase()}`), rangeSource);
+    add('geography', countryClue(shown), countries.map(country => `country:${country.code.toLowerCase()}`), rangeSource);
   }
 
   const trait = <T extends string>(category: SpeciesClueCategory, name: string, value: Sourced<T> | undefined, text: Record<T, string>) => {
@@ -333,11 +361,6 @@ export function isHandWrittenClue({ category, text, tags }: { category: string; 
   return true;
 }
 
-const TRAIT_VALUES: Record<keyof AnimalProfile['traits'], readonly string[]> = {
-  size: Object.keys(SIZE_TEXT), lifespan: Object.keys(LIFESPAN_TEXT), diet: Object.keys(DIET_TEXT), activity: Object.keys(ACTIVITY_TEXT),
-  birth: Object.keys(BIRTH_TEXT), young: Object.keys(YOUNG_TEXT), social: Object.keys(SOCIAL_TEXT), covering: Object.keys(COVERING_TEXT),
-  trees: Object.keys(TREES_TEXT),
-};
 const NOT_PRESENT_STATUSES: readonly string[] = ['uncertain', 'possibly-extinct', 'extinct'] satisfies NotPresentStatus[];
 const CLUE_CATEGORIES = ['habitat', 'morphology', 'diet', 'behavior', 'reproduction', 'taxonomy', 'key_fact', 'geography', 'conservation'];
 const FACT_CATEGORIES = ['key_fact', 'behavior', 'diet_prey', 'diet_flora', 'life_description', 'threat'];
@@ -383,7 +406,8 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
     if (habitat.includes(':') && !profile.habitats.includes(cls)) problems.push(`habitat "${habitat}" needs its class "${cls}" too`);
   }
   if (!profile.habitats?.length) problems.push('habitats are missing');
-  for (const [name, values] of Object.entries(TRAIT_VALUES) as Array<[keyof AnimalProfile['traits'], readonly string[]]>) {
+  for (const [name, texts] of Object.entries(TRAIT_TEXT) as Array<[keyof AnimalProfile['traits'], Record<string, string>]>) {
+    const values = Object.keys(texts);
     const trait = profile.traits?.[name];
     if (!trait) continue;
     if (!values.includes(trait.value)) problems.push(`traits.${name} must be one of ${values.join(', ')}`);
@@ -409,9 +433,10 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
 /**
  * Citation problems in a profile's clue and fact pages (db/content/citations.json). Errors: a page with no
  * entry, a full-citation source (`FULL_CITATION_KEYS`) missing a field, or bad data. Warnings: any other source
- * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. Traits show no citation (only the field
- * guide), so a trait on a full-citation source is an error unless a clue, fact or traced range in the profile on the
- * same source and page renders its citation. iucn_range isn't checked and never shows a trait. A traced range's page
+ * missing a field, which shows the `{name}. Accessed {accessed}.` fallback. A trait shows its source on the animal's
+ * page, but its page isn't checked: without an entry it shows the source's name and a link. So a trait on a
+ * full-citation source is an error unless a clue, fact or traced range in the profile on the same source and page
+ * renders its citation. iucn_range isn't checked and never shows a trait. A traced range's page
  * (`sources[rangeCreditKey(profile)]`) is. Unknown sources and missing pages are checkProfile's.
  */
 export function checkCitations(profile: AnimalProfile, registry: readonly CitationSource[], pages: Readonly<Record<string, CitedPage>>): { errors: string[]; warnings: string[] } {
@@ -442,7 +467,7 @@ export function checkCitations(profile: AnimalProfile, registry: readonly Citati
   for (const [name, trait] of Object.entries(profile.traits ?? {})) {
     if (!trait || !FULL_CITATION_KEYS.includes(trait.source)) continue;
     const url = pageUrl(profile, trait.source, trait.url);
-    if (url && !shown.has(`${trait.source}|${url}`)) errors.push(`traits.${name}: no clue or fact cites ${trait.source} page ${url}, so its citation never shows`);
+    if (url && !shown.has(`${trait.source}|${url}`)) errors.push(`traits.${name}: no clue or fact cites ${trait.source} page ${url}, so its citation isn't checked`);
   }
   return { errors, warnings };
 }

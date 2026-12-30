@@ -5,7 +5,6 @@
 //  N2 GLOSSARY lacks Aves or a list order or family, or a definition doesn't end in ".".
 //  N3 profileClues for a synthetic bird doesn't give "It belongs to the <plain> (order X)." and "Its family is X, <plain>."
 //     (for example, a lowercased proper noun).
-//  N4 taxonomyLine doesn't give "Bird · <Plain order> · <Family> family".
 //  N5 A new glossary pattern matches any non-bird animal's clue or fact text (contentPool). A bird's own clues name
 //     its class, order and family, so they're out of scope.
 //  N5a N5's text selection misses the case (`Aves` in profiles, `AVES` in rows) and keeps bird text, or drops everything.
@@ -13,7 +12,7 @@
 // so swapping in an alternate never needs a new name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FAMILY_NAMES, ORDER_NAMES, taxonomyLine } from '@/clueGame/speciesInfo';
+import { FAMILY_NAMES, ORDER_NAMES } from '@/clueGame/speciesInfo';
 import { GLOSSARY, glossaryParts } from '@/clueGame/glossary';
 import { profileClues, type AnimalProfile } from '@/clueGame/profiles';
 import type { CluePool } from '@/clueGame/pool';
@@ -68,15 +67,6 @@ test('N3: profileClues names every list order and family in plain words', () => 
   for (const family of FAMILIES) {
     const clue = profileClues(birdOf(ORDERS[0], family)).find(draft => draft.tags.includes(`family:${lower(family)}`));
     assert.equal(clue?.text, `Its family is ${family}, ${FAMILY_NAMES[family.toUpperCase()]}.`);
-  }
-});
-
-test('N4: taxonomyLine gives "Bird · <Plain order> · <Family> family"', () => {
-  for (const order of ORDERS) {
-    for (const family of FAMILIES.slice(0, 2)) {
-      const line = taxonomyLine({ id: 1, commonName: 'X', scientificName: 'Avis x', className: 'AVES', taxonOrder: order.toUpperCase(), family: family.toUpperCase(), genus: 'AVIS', conservationCode: 'LC' });
-      assert.equal(line, `Bird · ${ORDER_NAMES[order.toUpperCase()]} · ${family} family`);
-    }
   }
 });
 

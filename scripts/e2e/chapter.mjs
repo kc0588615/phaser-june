@@ -8,6 +8,7 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 import { reviewRecords } from './chapterRecords.mjs';
+import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 
 const EXPLORE_KEY = 'cc:explore:game';
 const POOL_PATH = '/api/clue-game/pool/';
@@ -243,19 +244,13 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     await tab.waitFor(() => !document.querySelector('[role=dialog]'), 'the menu to close', 5000);
     return hearts;
   };
-  /** The field journal, opened from the menu: its count, and each animal with its mark when it is only met. */
+  /** The field journal, opened from the menu: its count, and each animal's id with its mark when it is only met. */
   const journalOn = async tab => {
-    await menuUp(tab);
-    await press(tab, '[role=dialog]', 'Field journal');
-    await tab.waitFor(() => Boolean(document.querySelector('#journal-title')), 'the journal', 5000);
-    return tab.evaluate(() => ({
+    await openJournal(tab);
+    return tab.evaluate(selector => ({
       count: document.querySelector('#journal-title').nextElementSibling.textContent,
-      rows: [...document.querySelectorAll('[aria-labelledby="journal-title"] li > div:first-child p.italic')].map(name => [name.textContent, name.closest('li').querySelector('[data-met]')?.textContent ?? null]),
-    }));
-  };
-  const closeJournal = async tab => {
-    await tap(tab, 'button[aria-label="Close journal"]');
-    await tab.waitFor(() => !document.querySelector('#journal-title'), 'the journal to close', 5000);
+      rows: [...document.querySelectorAll(`${selector} [data-tile]`)].map(row => [Number(row.dataset.tile), row.querySelector('[data-met]')?.textContent ?? null]),
+    }), JOURNAL);
   };
   const setSize = async ({ page, waitFor }, width, height) => {
     await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
@@ -395,9 +390,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   /** The first trail word anywhere on the page, spoken labels included, with the words around it; null when there is none. */
   const trailWord = async ({ evaluate }) => {
     const text = await evaluate(() => {
-      const notes = document.querySelector('section[aria-labelledby="end-notes"]')?.innerText ?? '';
+      // Not the records' own sentences: an animal may live along hiking trails.
+      const told = [...document.querySelectorAll('[data-fact], [data-field-note]')].map(el => el.innerText);
       const labels = [...document.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label'));
-      return [document.body.innerText.replace(notes, ''), ...labels].join(' | ');
+      return [told.reduce((text, fact) => text.replace(fact, ''), document.body.innerText), ...labels].join(' | ');
     });
     return text.replace(/trail camera/gi, '').match(new RegExp(`.{0,40}${TRAIL_WORDS.source}.{0,40}`, 'i'))?.[0] ?? null;
   };
@@ -668,8 +664,9 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         if (round > 0) {
           const { count, rows } = await journalOn(tab);
           const finds = mysteries.slice(1, round);
+          const [metIds, findIds] = [metAfter(round), finds].map(names => names.map(name => animalOf(name).id));
           check(`chapter: board ${n}: the journal lists the ${metAfter(round).length} turtles met, marked, and counts ${finds.length} found`,
-            count.startsWith(`${finds.length} of`) && same(sorted(rows.map(([name]) => name)), metAfter(round)) && rows.every(([name, mark]) => mark === (finds.includes(name) ? null : say('journal.met'))), JSON.stringify({ count, rows }));
+            count.startsWith(`${finds.length} of`) && same(sorted(rows.map(([id]) => id)), sorted(metIds)) && rows.every(([id, mark]) => mark === (findIds.includes(id) ? null : say('journal.met'))), JSON.stringify({ count, rows }));
           await screenshot(`20-chapter-journal-${n}.png`, tab);
           await closeJournal(tab);
         }
@@ -716,9 +713,16 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         check(`chapter: board ${n} ends as played`, outcome === (round === 0 ? 'lost' : 'found'), String(outcome));
         await checkNoTrail(tab, round === 0 ? 'the card of a lost round' : 'the card of a won round');
         await screenshot(`20-chapter-card-${n}.png`, tab);
+        // "+1" on each group a first find counts in, and none on a loss; what they count is the journal part's.
+        const gains = () => evaluate(card => [...document.querySelectorAll(`${card} [data-progress]`)].map(count => Boolean(count.querySelector('[data-gained]')) && count.textContent.endsWith(' found, 1 new')), CARD);
+        const isGain = counts => counts.length >= 4 && counts.every(gained => gained === (round > 0));
+        const gained = await gains();
+        check(`chapter: the card of a ${round === 0 ? 'lost round has no "+1"' : 'first find has "+1" on every count'}`, isGain(gained), gained.join());
         if (round < 2) {
           await reload(tab);
           await cardUp(tab);
+          const again = await gains();
+          check(`chapter: a reload on the ${round === 0 ? 'lost' : 'won'} card keeps that`, isGain(again), again.join());
           check(`chapter: a reload on the ${round === 0 ? 'lost' : 'won'} card keeps the card`, (await inTab(tab, RUN_KEY)).at === round * 3 + 1);
         }
         const finds = Object.values(await onDevice(tab, JOURNAL_STORAGE_KEY) ?? {});

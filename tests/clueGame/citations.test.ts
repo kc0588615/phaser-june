@@ -2,7 +2,7 @@
 // plans/2026-11-07-fact-sources.md, written before the code; F19 in plans/2026-12-06-cc-birds-north-america.md):
 //  F19a A birdlife page with an entry but no cite passes (birdlife not in the registry, or not a full key).
 //  F19b renderCitation adds a licence or another date form to a birdlife citation.
-//  F19c A full-citation trait page that no clue or fact cites passes, so its citation never shows; or a non-full
+//  F19c A full-citation trait page that no clue or fact cites passes, so its citation isn't checked; or a non-full
 //       trait (adw) is flagged.
 //  F19d The page match is loose: a clue or fact on another page of the same source, or in another profile, clears it.
 //  CR1a An iucn_range clue on a full-citation trait's URL clears it, though iucn_range renders no citation.
@@ -141,7 +141,7 @@ test('F19b: a birdlife citation is "<cite> Accessed <d Mon yyyy>." with no licen
 test('F19c: a trait on a full-citation page no clue or fact cites is an error; a fact on the page clears it; adw is not checked', () => {
   const traits: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife' } };
   const pages = { [BL_URL]: { ...day, cite: BL_CITE }, [ADW]: { ...day, cite: 'X.' } };
-  assert.deepEqual(checkCitations(withBirdlife({ traits }), sources, pages).errors, [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation never shows`]);
+  assert.deepEqual(checkCitations(withBirdlife({ traits }), sources, pages).errors, [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation isn't checked`]);
   assert.deepEqual(checkCitations(withBirdlife({ traits, facts: [{ category: 'key_fact', text: 'B.', source: 'birdlife' }] }), sources, pages), { errors: [], warnings: [] });
   const adwTraits: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'adw' } };
   assert.deepEqual(checkCitations(withBirdlife({ traits: adwTraits }), sources, pages), { errors: [], warnings: [] });
@@ -151,20 +151,20 @@ test('F19d: only a clue or fact in the same profile, on the exact page, clears a
   const other = 'https://datazone.birdlife.org/species/factsheet/ocellated-turkey-meleagris-ocellata';
   const traits: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife' } };
   const pages = { [BL_URL]: { ...day, cite: BL_CITE }, [other]: { ...day, cite: 'Y.' } };
-  const error = [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation never shows`];
+  const error = [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation isn't checked`];
   // Same source, another page.
   assert.deepEqual(checkCitations(withBirdlife({ traits, facts: [{ category: 'key_fact', text: 'B.', source: 'birdlife', url: other }] }), sources, pages).errors, error);
   // Another profile can't clear it: checkCitations sees one profile (F19c's first case).
   // A trait with its own page override needs a clue or fact on that page.
   const overridden: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife', url: other } };
   assert.deepEqual(checkCitations(withBirdlife({ traits: overridden, facts: [{ category: 'key_fact', text: 'B.', source: 'birdlife' }] }), sources, pages).errors,
-    [`traits.diet: no clue or fact cites birdlife page ${other}, so its citation never shows`]);
+    [`traits.diet: no clue or fact cites birdlife page ${other}, so its citation isn't checked`]);
 });
 
 test('CR1a: an iucn_range clue on the same URL does not clear a full-citation trait', () => {
   const traits: AnimalProfile['traits'] = { diet: { value: 'meat', source: 'birdlife' } };
   const p = withBirdlife({ traits, clues: [{ category: 'geography', text: 'A.', source: 'iucn_range', url: BL_URL }] });
-  assert.deepEqual(checkCitations(p, sources, {}).errors, [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation never shows`]);
+  assert.deepEqual(checkCitations(p, sources, {}).errors, [`traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation isn't checked`]);
 });
 
 test('CR1b: a same-source clue whose citation fails to render does not clear the trait', () => {
@@ -172,7 +172,7 @@ test('CR1b: a same-source clue whose citation fails to render does not clear the
   const p = withBirdlife({ traits, clues: [{ category: 'behavior', text: 'A.', source: 'birdlife' }] });
   assert.deepEqual(checkCitations(p, sources, { [BL_URL]: day }).errors, [
     `clues[0]: no full birdlife citation for ${BL_URL} (missing cite)`,
-    `traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation never shows`,
+    `traits.diet: no clue or fact cites birdlife page ${BL_URL}, so its citation isn't checked`,
   ]);
 });
 

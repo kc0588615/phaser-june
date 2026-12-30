@@ -117,15 +117,19 @@ A recorded fact about an animal that questions can ask about, such as size, diet
 _Avoid_: tag
 
 **Field guide**:
-A suspect's own record: its traits and its answers to the round's questions, grouped under the five question categories (Body, Habits, Habitat, Range, Life cycle), and its signs beside its photo, one group per category led by that category's mark; a long list pages. While playing, its lines about the round's four questions are hidden; its signs never are. Opened by holding its photo.
+A suspect's own card while the round plays: a section for each question category (Body, Habits, Habitat, Range, Life cycle), those with a question first, each with the suspect's answers, then its traits and signs as short labels, all at once. It leaves out what would answer the round's four questions, but never a sign. Opened by holding the animal's photo; on a phone it has stops. It goes when the round stops.
 _Avoid_: profile, card, dossier
 
+**Stop**:
+A place where the field guide stands on a phone: over the whole screen, or under the grid with the grid in view. The player drags it, flicks it or uses its grid button; past the lower stop it closes. A small phone on its side has no room for the lower one. It opens over the whole screen in each new round, and otherwise where the player left it. Beside the grid (wide screens) it has one place and no stops.
+_Avoid_: snap point, position, mode
+
 **Sign**:
-A short phrase from a suspect's field guide about something it does or has (digging claws, raids termite mounds), shown beside the photo in the group of the category it helps answer. Evidence to weigh, never a question's answer in other words, and never hidden.
+A short phrase from a suspect's field guide about something it does or has (digging claws, raids termite mounds), shown as a label in the section of the category it helps answer. Evidence to weigh, never a question's answer in other words, and never hidden.
 _Avoid_: tag, hint
 
 **Category mark**:
-The small icon and word for one of the five question categories (an eye for Body, a paw for Habits, a mountain for Habitat, a pin for Range, a baby for Life cycle). The same mark sits on a question in the grid, the field guide's heading for that category, its "Its answers" row, each group of signs beside the photo and witness notes, linking a question to the signs that bear on it. Not the face, which names one question.
+The small icon and word for one of the five question categories (an eye for Body, a paw for Habits, a mountain for Habitat, a pin for Range, a baby for Life cycle). The same mark sits on a question in the grid, the field guide's section for that category and witness notes, linking a question to the signs that bear on it. Not the face, which names one question.
 _Avoid_: category icon, badge
 
 **Scout**:
@@ -175,14 +179,22 @@ A round's rating: one for a find, more for finding with moves to spare.
 **Streak**:
 Finds in a row; a lost round ends it.
 
+**Animal page**:
+Everything the records say about one animal, in the same order everywhere: photo, name and status, links, the player's record, classification, where it lives, body and life, field notes and sources. The round-end card and the journal both show it. In the journal, the page of an animal on the running round's board leaves out what would answer that round, until the round ends.
+_Avoid_: profile, card, entry, dossier
+
 **Journal**:
-The player's record of the animals they've found or named, kept on the device only.
+The player's record of the animals they've found or named, kept on the device only. It opens on an overview by family tree or by world region, with how many animals of each group are found; an animal opens its page. One not found yet is a "?" that says nothing about it.
 _Avoid_: collection, log, album
 
+**World region**:
+One of the six large parts of the world the journal sorts animals by, such as "Africa south of the Sahara", with the scientists' name (its realm, Afrotropical) small beside it. An animal that lives in two counts in both. Not a region, which is a part of a continent that questions ask about.
+_Avoid_: zone, biome, continent
+
 **Traced range**:
-An animal's range traced from a picture of its map, for animals IUCN publishes no range polygons for (birds): the map on its Red List page, or BirdLife's DataZone map where that one can't be traced. Players see it credited as "Range traced from the IUCN Red List map", with that map's own citation, under the Field Journal's range map; otherwise it plays like any range. All 39 traced birds carry that credit, by the owner's decision also the three traced from DataZone's map (Sage Grouse, Kori Bustard, Great Slaty Woodpecker). A "Range traced from the BirdLife DataZone map" credit stays possible; no animal uses it today.
+An animal's range traced from a picture of its map, for animals IUCN publishes no range polygons for (birds): the map on its Red List page, or BirdLife's DataZone map where that one can't be traced. Players see it credited as "Range traced from the IUCN Red List map", with that map's own citation, under the range map on the animal's page; otherwise it plays like any range. All 39 traced birds carry that credit, by the owner's decision also the three traced from DataZone's map (Sage Grouse, Kori Bustard, Great Slaty Woodpecker). A "Range traced from the BirdLife DataZone map" credit stays possible; no animal uses it today.
 _Avoid_: drawn range, estimated range
 
 **Source**:
-Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources after a round: the round-end card's field notes and the Field Journal's facts each end in a source number that opens the full citation under Sources. A chapter's primer, reviews, home and final match each end in a closed list of the photo credits and the pages their lines rest on; a column of the clue grid opens a sheet with the pages behind its answers.
+Where a trait's or witness note's fact comes from, such as the IUCN Red List or Animal Diversity Web. Players see sources on an animal's page: each trait and field note ends in a source number that opens the full citation under Sources. A chapter's primer, reviews, home and final match each end in a closed list of the photo credits and the pages their lines rest on; a column of the clue grid opens a sheet with the pages behind its answers.
 _Avoid_: citation, reference

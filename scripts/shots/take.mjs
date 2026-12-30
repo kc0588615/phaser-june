@@ -136,10 +136,11 @@ export async function take({ mode, base, outDir }) {
       await sleep(2000);
       const start = await evaluate(() => window.__cc.clue());
 
-      // Field guide of the first row's animal, the board behind it.
+      // Field guide of the first row's animal, at its lower stop: the grid above it.
       const guideId = start.suspects[0];
       await evaluate(id => window.__holdPill(id), guideId);
       await waitFor(() => document.querySelector('[role=dialog]') && [...document.images].every(img => img.complete), 'the field guide');
+      await evaluate(() => document.querySelector('[data-guide-card="full"] [data-guide-stop]')?.click());
       await sleep(1500);
       await shot('field-guide', start.suspects);
       if (!await closeDialog()) throw new Error('the field guide did not close');

@@ -1,6 +1,9 @@
-// Where the animal lives: its range on a small world map. It only draws: JournalSheet asks for the ranges and the land.
+// Where the animal lives: its range on a small world map. It only draws: `useRanges` asks for the ranges and the land.
 import { WORLD_LAND_URL, WORLD_VIEWBOX, rangePath, type SpeciesRange } from '@/clueGame/worldMap';
 import { usePicture } from '@/lib/pictures';
+
+/** The credit of every map and realm; a traced range has its own besides (`rangeCredit`). */
+export const RANGE_MAPS_CREDIT = 'Range maps: IUCN Red List and BirdLife International. Realms: One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org';
 
 /** Ranges smaller than this get a ring so they show up on a world map. */
 const SMALL_RANGE_KM2 = 200_000;

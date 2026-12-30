@@ -2,8 +2,11 @@ import type { PoolSpecies } from '@/clueGame/pool';
 import { photoAt, speciesBadge } from '@/clueGame/speciesInfo';
 import { usePicture } from '@/lib/pictures';
 
+/** Wide enough for the journal's largest photo. One size for all: a larger one for the animal opened would tell what was found. */
+export const PORTRAIT_PX = 250;
+
 /** The address of an animal's portrait photo, for `loadPictures`. */
-export const portraitUrl = (photo: NonNullable<PoolSpecies['photo']>) => photoAt(photo.url, 120);
+export const portraitUrl = (photo: NonNullable<PoolSpecies['photo']>) => photoAt(photo.url, PORTRAIT_PX);
 
 /** The animal's photo in a circle, or its emoji badge when there is no photo (or it isn't loaded). It only draws: the sheet around it asks. */
 export function SpeciesPortrait({ species, className }: {

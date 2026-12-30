@@ -234,8 +234,7 @@ export function pickSuspectSet(book: Book, pool: readonly number[], seedId: numb
 
 /** Whether a suspect's field guide records every tag of the note, or a narrower sign that states it. */
 export function animalFitsNote(suspect: Pick<Animal, 'tags'>, note: Pick<FieldNote, 'tags'>, table: SignTable = SIGNS): boolean {
-  const tags = suspect.tags ?? [];
-  const held = new Set([...tags, ...heldSigns(tags, table)]);
+  const held = new Set([...suspect.tags, ...heldSigns(suspect.tags, table)]);
   return (note.tags ?? []).every(tag => held.has(tag));
 }
 
@@ -327,7 +326,7 @@ export type Heading = 'up' | 'down' | 'left' | 'right';
 export const HEADING_STEP: Record<Heading, readonly [dx: number, dy: number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export function travelOf(animal: Pick<Animal, 'tags' | 'familyTree'>): Travel {
-  const tags = animal.tags ?? [];
+  const { tags } = animal;
   if (animal.familyTree.order.latin === 'Chiroptera' || tags.includes('glider')) return 'fly';
   if (animal.familyTree.class.latin === 'Aves') return tags.includes('flightless') ? 'walk' : 'fly';
   const inWater = tags.includes('system:freshwater') || tags.includes('system:marine');

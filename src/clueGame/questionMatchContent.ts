@@ -1,6 +1,6 @@
 // Content -> the Animal records the animal board plays with (questionMatch.ts): the traits
-// questions can ask about, regions and continents, family tree names, field guide lines,
-// signs, and field notes with their sources.
+// questions can ask about, regions and continents, family tree names, signs,
+// and field notes with their sources.
 // Two front doors, one builder: animalsFromPool for the game (database rows from
 // GET /api/clue-game/pool; it skips, with a warning, a sign this code doesn't know) and
 // animalsFromProfiles for the balance bot and the unit tests (db/content/animals/*.json; strict).
@@ -10,13 +10,9 @@ import type { CluePool } from '@/clueGame/pool';
 import { SIGNS, heldSigns, isKnownSign, signsOf, witnessSentence, type SignTable } from '@/clueGame/signs';
 import { FAMILY_NAMES, ORDER_NAMES } from '@/clueGame/speciesInfo';
 import { REGIONS, countryName, regionOfCountry, type ContinentKey } from '@/clueGame/regions';
-import { PREFIX_CATEGORY, prefixOf, type Animal, type ChargeCategory, type FieldNote, type Source } from '@/clueGame/questionMatch';
+import { PREFIX_CATEGORY, prefixOf, type Animal, type FieldNote, type Source } from '@/clueGame/questionMatch';
 
 const CLASS_PLAIN: Record<string, string> = { mammalia: 'mammals', amphibia: 'amphibians', reptilia: 'reptiles', aves: 'birds' };
-
-const GUIDE_CATEGORY: Record<string, ChargeCategory | 'family'> = {
-  taxonomy: 'family', morphology: 'body', diet: 'habits', behavior: 'habits', habitat: 'habitat', reproduction: 'life',
-};
 
 const title = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
@@ -109,32 +105,23 @@ interface AnimalInput {
   /** Generated trait clues and hand-written clues, in the profile's order; hand-written ones become field notes. */
   clues: Array<{ category: string; text: string; tags: readonly string[]; source: Source; handWritten: boolean }>;
   /** Fun facts, in the profile's order; they become field notes after the hand-written clues. */
-  facts: Array<{ text: string; source: Source }>;
+  facts: Array<{ category: string; text: string; source: Source }>;
   countries: Array<{ code: string; name: string }>;
 }
 
 function buildAnimal(input: AnimalInput, warn: (text: string) => void): Animal {
   const traits: Record<string, string[]> = {};
-  const guide: Animal['guide'] = { family: [], body: [], habits: [], habitat: [], range: [], life: [] };
 
   for (const clue of input.clues) {
     if (clue.handWritten) continue;
-    const section = GUIDE_CATEGORY[clue.category];
-    const askable = clue.tags.filter(tag => PREFIX_CATEGORY[prefixOf(tag)]);
-    for (const tag of askable) (traits[prefixOf(tag)] ??= []).push(tag);
-    // The field guide: family tree lines (never the genus), and every line a question can check.
-    if (section === 'family' && !clue.tags.some(tag => tag.startsWith('genus:'))) guide.family.push({ text: clue.text, tags: [] });
-    else if (section && section !== 'family' && askable.length > 0) guide[section].push({ text: clue.text, tags: askable });
+    for (const tag of clue.tags) if (PREFIX_CATEGORY[prefixOf(tag)]) (traits[prefixOf(tag)] ??= []).push(tag);
   }
 
   const { countries } = input;
   for (const country of countries) if (!regionOfCountry(country.code)) warn(`${input.commonName}: no region for country ${country.code} (${country.name})`);
   if (countries.length === 0) warn(`${input.commonName}: no countries, so no region or continent`);
   const regions = regionsOf(countries);
-  if (regions.length > 0) {
-    traits.region = regions.map(region => `region:${region}`);
-    guide.range.push({ text: `It lives in ${regions.map(region => REGIONS[region].name).join(', ')}.`, tags: traits.region });
-  }
+  if (regions.length > 0) traits.region = regions.map(region => `region:${region}`);
   const continents = [...new Set(regions.map(region => REGIONS[region].continent))] as ContinentKey[];
 
   const tax = input.taxonomy;
@@ -149,13 +136,13 @@ function buildAnimal(input: AnimalInput, warn: (text: string) => void): Animal {
 
   // Field notes, whole, in profile order: the hand-written clues, then the facts (the reveal card lists them all).
   const notes: FieldNote[] = [];
-  const items: Array<{ text: string; source: Source; tags?: readonly string[] }> = [...input.clues.filter(clue => clue.handWritten), ...input.facts];
-  for (const item of items) notes.push({ text: item.text, source: item.source, ...(item.tags?.length ? { tags: [...item.tags] } : {}) });
+  const items: Array<{ category: string; text: string; source: Source; tags?: readonly string[] }> = [...input.clues.filter(clue => clue.handWritten), ...input.facts];
+  for (const item of items) notes.push({ text: item.text, category: item.category, source: item.source, ...(item.tags?.length ? { tags: [...item.tags] } : {}) });
 
   const allTags = [...new Set(input.clues.flatMap(clue => clue.tags))];
   return {
     id: input.id, name: input.commonName, scientificName: input.scientificName, photo: input.photo,
-    continents, traits, familyTree, notes, guide,
+    continents, traits, familyTree, notes,
     // An unknown sign throws here, at load (plan 055), never in a render.
     signs: signsOf(allTags), tags: allTags,
   };
@@ -185,7 +172,7 @@ export function animalsFromPool(pool: CluePool, warn: (text: string) => void = (
         handWritten: isHandWrittenClue({ category: clue.category, text: clue.label, tags: clue.compareTags }),
       })),
       facts: pool.facts.filter(fact => fact.speciesId === species.id).sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
-        .map(fact => ({ text: fact.text, source: fact.source ?? unsourced })),
+        .map(fact => ({ category: fact.category, text: fact.text, source: fact.source ?? unsourced })),
       countries: codes.map(code => ({ code, name: countryName(code) ?? code })),
     }, warn);
   });
@@ -209,7 +196,7 @@ export function animalsFromProfiles(profiles: readonly AnimalProfile[], registry
       taxonomy: profile.taxonomy,
       photo: profile.photo?.url ?? null,
       clues: drafts.map((draft, index) => ({ category: draft.category, text: draft.text, tags: draft.tags, source: sourceOf(draft.source, draft.url), handWritten: index >= firstOwn })),
-      facts: profile.facts.map(fact => ({ text: fact.text, source: sourceOf(fact.source, fact.url) })),
+      facts: profile.facts.map(fact => ({ category: fact.category, text: fact.text, source: sourceOf(fact.source, fact.url) })),
       countries: presentCountries(profile),
     }, warn);
   });
