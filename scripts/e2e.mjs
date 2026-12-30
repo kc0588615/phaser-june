@@ -20,6 +20,7 @@ import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
 import { checkCard } from './e2e/card.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
+import { drag } from './e2e/drag.mjs';
 import { checkJournal } from './e2e/journal.mjs';
 import { checkPanel } from './e2e/panel.mjs';
 import { PARTS } from './e2e/parts.mjs';
@@ -1829,51 +1830,62 @@ async function main() {
           check('with the field guide open, tapping another row switches the guide to that animal', held.switched.endsWith(held.otherName), JSON.stringify(held));
           // Plan 048: the field guide's photo row follows a sideways drag and flips past a quarter of its width; a short or
           // up-and-down drag doesn't; its numbers, a swipe on its title row and ←/→ switch animals too; neighbours' photos peek.
-          const flip = await evaluate(async () => {
-            const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-            const heights = new Set();
-            const current = () => {
-              const h2 = document.querySelector('[role=dialog] h2');
-              // drawer height / top of the scrolling body (the photo row sits at its top)
-              heights.add(`${Math.round(h2.closest('[data-guide-card]').getBoundingClientRect().height)}/${Math.round(header().nextElementSibling.getBoundingClientRect().top)}`);
-              return Number(document.querySelector('[role=dialog] [data-guide-number][aria-current]')?.dataset.guideNumber);
-            };
-            const drag = async (el, dx, dy = 0, stepMs = 16) => {
-              const r = el.getBoundingClientRect();
-              const x0 = r.left + r.width / 2, y0 = r.top + 30, steps = 10;
-              const at = (type, f) => (type === 'pointerdown' ? el : window).dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x0 + dx * f, clientY: y0 + dy * f, pointerId: 7, pointerType: 'touch', isPrimary: true }));
-              at('pointerdown', 0);
-              for (let i = 1; i <= steps; i++) { at('pointermove', i / steps); await wait(stepMs); }
-              el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x0 + dx, clientY: y0 + dy, pointerId: 7, pointerType: 'touch', isPrimary: true }));
-              window.dispatchEvent(new PointerEvent('pointerup', { clientX: x0 + dx, clientY: y0 + dy, pointerId: 7, pointerType: 'touch', isPrimary: true }));
-              await wait(450);
-            };
+          // Real touches (what else a finger does on the card: the `card` part).
+          const heights = new Set(), flip = {};
+          /** The number shown; notes the card's height and the top of its text, where the photo row sits. */
+          const current = async () => {
+            const { number, height } = await evaluate(() => {
+              const card = document.querySelector('[data-guide-card]');
+              return { number: Number(card.querySelector('[data-guide-number][aria-current]').dataset.guideNumber), height: `${Math.round(card.getBoundingClientRect().height)}/${Math.round(card.querySelector('[role="region"]').getBoundingClientRect().top)}` };
+            });
+            heights.add(height);
+            return number;
+          };
+          const swipeOn = async (part, to, how) => {
+            const from = await evaluate(part => { const r = document.querySelector(`[data-guide-card] ${part}`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 30 }; }, part);
+            await drag(page, from, to, how);
+            await sleep(450);
+            return current();
+          };
+          const press = async (number, key = null) => { // taps a number, or presses a key on the one shown
+            await evaluate((number, key) => {
+              const button = document.querySelector(`[data-guide-card] [data-guide-number="${number}"]`);
+              if (key) button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); else button.click();
+            }, number, key);
+            await sleep(300);
+            return current();
+          };
+          Object.assign(flip, await evaluate(async () => {
             await window.__holdPill(document.querySelector('table[aria-label="Evidence"] tr[data-suspect]').dataset.suspect);
-            const row = () => document.querySelector('[role=dialog] [data-guide-swipe]');
-            const header = () => document.querySelector('[role=dialog] [data-guide-header]');
             const neighbours = [2, 5].filter(number => window.__pill(window.__cc.clue().suspects[number - 1])?.querySelector('img')).length;
-            const result = { start: current(), neighbours, peeks: row()?.querySelectorAll('[aria-hidden="true"] img').length ?? 0 };
-            await drag(row(), -15, 0, 60); result.short = current();
-            await drag(row(), -20, 160, 30); result.vertical = current();
-            await drag(row(), -160); result.left = current();
-            await drag(row(), 160); result.right = current();
-            document.querySelector('[role=dialog] [data-guide-number="4"]').click(); await wait(300); result.tapped = current();
-            await drag(header(), 120); result.header = current();
-            document.querySelector('[role=dialog] [data-guide-number][aria-current]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(300); result.key = current();
-            document.querySelector('[role=dialog] [data-guide-number="5"]').click(); await wait(300);
-            document.querySelector('[role=dialog] [data-guide-number="5"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(300); result.wrapped = current();
-            // The longest name in the content (30 chars) fits whole without moving the body.
-            const name = document.querySelector('[role=dialog] [data-guide-name]');
+            return { neighbours, peeks: document.querySelectorAll('[data-guide-swipe] [aria-hidden="true"] img').length };
+          }));
+          const PHOTO = '[data-guide-swipe]', STEADY = { px: 6, ms: 14 };
+          flip.start = await current();
+          flip.short = await swipeOn(PHOTO, [-20, 0], { px: 2, ms: 14 });
+          flip.vertical = await swipeOn(PHOTO, [-20, 160], { ...STEADY, rest: 150 });
+          flip.left = await swipeOn(PHOTO, [-160, 0], STEADY);
+          flip.right = await swipeOn(PHOTO, [160, 0], STEADY);
+          flip.tapped = await press(4);
+          flip.header = await swipeOn('[data-guide-header]', [120, 0], STEADY);
+          flip.key = await press(3, 'ArrowRight');
+          await press(5);
+          flip.wrapped = await press(5, 'ArrowRight');
+          // The longest name in the content (30 chars) fits whole without moving the body.
+          flip.longName = await evaluate(() => {
+            const name = document.querySelector('[data-guide-card] [data-guide-name]'), header = document.querySelector('[data-guide-card] [data-guide-header]');
             name.textContent = 'Yangtze Giant Softshell Turtle';
-            current();
-            result.longName = { clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight || header().scrollWidth > header().clientWidth };
-            result.heights = [...heights];
-            [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
+            return { clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight || header.scrollWidth > header.clientWidth };
+          });
+          await current();
+          flip.heights = [...heights];
+          await evaluate(async () => {
+            const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+            document.querySelector('[data-guide-card] button[aria-label="Close"]').click();
             await wait(300);
             const pressed = document.querySelector('table[aria-label="Evidence"] button[data-pill][aria-pressed="true"]');
             if (pressed) pressed.click(); // drop the pick the guide made
             await wait(150);
-            return result;
           });
           check('field guide: a short or up-and-down drag of the photo row doesn\'t flip; a long one flips next/previous', flip.start === 1 && flip.short === 1 && flip.vertical === 1 && flip.left === 2 && flip.right === 1, JSON.stringify(flip));
           check('field guide: its numbers jump, a swipe on the title row flips, ←/→ flip and wrap 5 -> 1', flip.tapped === 4 && flip.header === 3 && flip.key === 4 && flip.wrapped === 1, JSON.stringify(flip));

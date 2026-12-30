@@ -1,11 +1,12 @@
 // An animal's card during a round, its field guide (plan 2026-12-30-cc-animal-page, part 3): what it says of every animal
 // on a board that asks a region, one that asks covering and the turtle chapter's first, against the pool the server
 // answers; its pencils, notices and the ask for a name; the keyboard; where it stands (over the whole screen, under the grid,
-// beside it) and how a button and a real finger's hold get it there; what it covers, and where the focus goes; and that it
-// goes when the round stops.
+// beside it) and how a button and a real finger's hold get it there; what a finger does on it; what it covers, and where the focus
+// goes; and that it goes when the round stops.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD } from './chapterKeys.mjs';
+import { drag as dragFrom } from './drag.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { EXPLORE_KEY, SEEDS, savedRounds, seedFinder } from './savedRounds.mjs';
 
@@ -254,6 +255,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     {
       const label = 'card: where it stands';
       const touch = (type, point) => page('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ ...point, id: 1 }] : [] });
+      /** The board: its gems, its pins, the moves left and the keys it took. */
+      const gems = () => evaluate(() => { const { grid, pins } = window.__cc.state(); return JSON.stringify([grid, pins, window.__cc.clue().movesLeft, window.__cc.events(500).filter(event => event.name === 'clue-board-key').length]); });
       /** The middle of an element, or `x` px from its left. */
       const pointOf = (selector, x = null) => evaluate((selector, x) => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.left + (x ?? r.width / 2), y: r.top + r.height / 2 }; }, selector, x);
       const tap = async selector => { const point = await pointOf(selector); await touch('touchStart', point); await touch('touchEnd'); await sleep(300); };
@@ -261,10 +264,15 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       const setInsets = (top, bottom) => page('Emulation.setSafeAreaInsetsOverride', { insets: { top, topMax: top, bottom, bottomMax: bottom, left: 0, leftMax: 0, right: 0, rightMax: 0 } });
       /** The card once it stands still: its place, what is in view, and where its lower stop should be. */
       const place = async () => {
-        await waitFor(() => {
-          const top = document.querySelector('[data-guide-card]')?.getBoundingClientRect().top, was = window.__cardTop;
-          window.__cardTop = { top, still: was?.top === top ? was.still + 1 : 0 };
-          return top !== undefined && window.__cardTop.still >= 3;
+        await waitFor(async () => {
+          for (let i = 0, still = 0, last; i < 120; i++) {
+            const top = document.querySelector('[data-guide-card]')?.getBoundingClientRect().top;
+            still = top !== undefined && top === last ? still + 1 : 0;
+            if (still === 5) return true;
+            last = top;
+            await new Promise(resolve => requestAnimationFrame(resolve));
+          }
+          return false;
         }, 'the card to stand still', 5000);
         return evaluate(() => {
           const card = document.querySelector('[data-guide-card]'), box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => Math.round(n)); };
@@ -282,6 +290,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       const inReach = seen => seen.buttons >= 10 && seen.covered.length === 0;
       const isFull = (seen, [width, height]) => seen.stop === 'full' && same(seen.box, [0, 0, width, height]) && seen.handle && same(seen.grid, { says: 'Show the grid', size: [36, 36] });
       const isHalf = (seen, [width, height]) => seen.stop === 'half' && seen.half > 100 && same(seen.box, [0, seen.half, width, height - seen.half]) && seen.handle && same(seen.grid, { says: 'Fill the screen', size: [36, 36] });
+      const isSide = (seen, [width, height]) => seen.stop === 'side' && same(seen.box, [(width - 448) / 2, 0, 448, height]) && !seen.handle && seen.grid === null;
+      const SIDEWAYS = [844, 390, true];
 
       // A real finger holds a row while another row waits to move: the card opens under it, and its lift does nothing there.
       await setSize(PHONE);
@@ -345,8 +355,6 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       check(`${label}: Escape closes it at both stops, and it opens again where it was left`, reopened.every(([, gone]) => gone) && isFull(reopened[0][2], PHONE) && isHalf(reopened[1][2], PHONE), JSON.stringify(reopened));
 
       // Turned on its side, where the grid is beside the board, and back.
-      const SIDEWAYS = [844, 390, true];
-      const isSide = (seen, [width, height]) => seen.stop === 'side' && same(seen.box, [(width - 448) / 2, 0, 448, height]) && !seen.handle && seen.grid === null;
       const turned = {};
       for (const stop of ['half', 'full']) {
         if (stop === 'full') await tap(`${GUIDE} [data-guide-stop]`);
@@ -396,6 +404,213 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       check(`${label}: a new round starts it over the whole screen`, isHalf(left, PHONE) && isFull(next, PHONE), JSON.stringify({ left, next }));
       await closeCard();
 
+      // ---- The drag ----
+
+      {
+        const label = 'card: the drag';
+        await region.deal();
+        await evaluate(() => {
+          window.__clicks = [];
+          window.addEventListener('click', event => { const pressed = event.isTrusted && event.target.closest?.('button, a'); if (pressed) window.__clicks.push(pressed.outerHTML.slice(0, 120)); });
+          /** Until the finger lifts: the farthest the card, its photo row, its text and the page went, and the card's place at the lift. */
+          window.__watchDrag = () => {
+            const card = () => document.querySelector('[data-guide-card]');
+            const now = () => ({ card: card()?.getBoundingClientRect().top, row: card()?.querySelector('[data-guide-swipe]').getBoundingClientRect().left, text: card()?.querySelector('[role="region"]').scrollTop, page: scrollX + scrollY + (visualViewport?.scale ?? 1) });
+            const start = now(), far = { card: 0, row: 0, text: 0, page: 0 };
+            let on = true;
+            const look = () => { const at = now(); for (const part in far) if (Math.abs(at[part] - start[part]) > Math.abs(far[part])) far[part] = Math.round(at[part] - start[part]); return at; };
+            const tick = () => { if (!on) return; look(); requestAnimationFrame(tick); };
+            requestAnimationFrame(tick);
+            const lift = () => { if (!on) return; on = false; window.__drag = { far, top: Math.round(look().card) }; };
+            window.__drag = null;
+            for (const type of ['touchend', 'touchcancel', 'pointerup']) window.addEventListener(type, lift, { capture: true, once: true });
+          };
+        });
+        const mouse = (type, { x, y }) => page('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+        const { height } = await evaluate(() => ({ height: innerHeight }));
+        const ON = { handle: '[data-guide-handle]', title: '[data-guide-name]', number: '[data-guide-number="4"]', photo: '[data-guide-swipe] figure', question: '[data-answer-tag] > span:nth-child(2)', button: '[data-name-it]' };
+        /** Where a touch starts: the middle of a part, or `text`: the margin beside the words, in view however far they are scrolled. */
+        const startAt = on => (ON[on] ? pointOf(`${GUIDE} ${ON[on]}`) : evaluate(body => { const r = document.querySelector(body).getBoundingClientRect(); return { x: r.left + 8, y: r.top + 100 }; }, BODY));
+        /** One touch that starts `on` a part (drag.mjs). */
+        const drag = async ({ on, to, ...how }) => {
+          const from = await startAt(on);
+          await evaluate(() => { window.__clicks = []; window.__watchDrag(); });
+          await dragFrom(page, from, to, how);
+        };
+        const SLOW = { px: 6, ms: 14 }, QUICK = { px: 25, ms: 6 }, RESTED = { ...QUICK, rest: 250 }, LONG = { px: 50, ms: 4 };
+        const nameNow = () => evaluate(guide => document.querySelector(`${guide} [data-guide-name]`)?.textContent ?? null, GUIDE);
+        /** The card of the second animal at `stop`, its text scrolled by `scroll`. */
+        const standAt = async (stop, scroll = 0) => {
+          if (await nameNow() !== animalOf(second).name) await show(second);
+          if (await evaluate(() => document.querySelector('[data-guide-card]').dataset.guideCard) !== stop) await tap(`${GUIDE} [data-guide-stop]`);
+          const now = await place();
+          await evaluate((body, scroll) => { document.querySelector(body).scrollTop = scroll; }, BODY, scroll);
+          return now;
+        };
+        const { half } = await standAt('half');
+        const down = Math.round(half * 0.8), third3 = Math.round(half * 0.3), below = Math.round((height - half) * 0.75);
+        const names = [0, 1, 2, 3, 4].map(i => animalOf(suspects[i]).name);
+        const at = suspects.indexOf(second), nameAt = by => names[(at + by + 5) % 5];
+        /** Each: what it is, the stop it starts at, the touch, the stop after, the one part that moved, and the animal after (steps on). */
+        const MOVES = [
+          ['a slow drag down on the handle', 'full', { on: 'handle', to: [0, down], ...SLOW }, 'half', 'card'],
+          ['a slow drag up on the name', 'half', { on: 'title', to: [0, -down], ...SLOW }, 'full', 'card'],
+          ['a short slow drag', 'full', { on: 'handle', to: [0, third3], ...SLOW }, 'full', 'card'],
+          ['a drag from the whole screen to its foot', 'full', { on: 'number', to: [0, half + below], ...RESTED }, 'closed', 'card'],
+          ['a slow drag from the lower stop to the foot', 'half', { on: 'handle', to: [0, below], ...SLOW }, 'closed', 'card'],
+          ['a flick down', 'full', { on: 'title', to: [0, 100], ...QUICK }, 'half', 'card'],
+          ['a flick down that is long enough to pass the grid', 'full', { on: 'handle', to: [0, half + 60], ...LONG }, 'half', 'card'],
+          ['a flick down from the lower stop', 'half', { on: 'title', to: [0, 90], ...QUICK }, 'closed', 'card'],
+          ['a flick up from the lower stop', 'half', { on: 'title', to: [0, -90], ...QUICK }, 'full', 'card'],
+          ['a flick up at the whole screen', 'full', { on: 'number', to: [0, -75], ...QUICK }, 'full', null],
+          ['a quick start that rests before it lifts', 'full', { on: 'title', to: [0, third3], ...RESTED }, 'full', 'card'],
+          ['a pull on the text at its top', 'full', { on: 'text', to: [0, down], ...SLOW }, 'half', 'card'],
+          ['a pull on a question at the top', 'full', { on: 'question', to: [0, down], ...RESTED }, 'half', 'card'],
+          ['a pull on the photo at the top', 'full', { on: 'photo', to: [0, down], ...RESTED }, 'half', 'card'],
+          ['a flick on the text at its top', 'half', { on: 'text', to: [0, 90], ...QUICK }, 'closed', 'card'],
+          ['a pull on scrolled text, past its top', 'half', { on: 'text', to: [0, 200], ...SLOW, scroll: 60 }, 'half', 'text'],
+          ['a push up on the text', 'half', { on: 'text', to: [0, -90], ...SLOW }, 'half', 'text'],
+          ['a swipe left on the name', 'full', { on: 'title', to: [-120, 0], ...SLOW }, 'full', null, 1],
+          ['a swipe right on the name', 'half', { on: 'title', to: [120, 0], ...SLOW }, 'half', null, -1],
+          ['a swipe left on the photo', 'full', { on: 'photo', to: [-90, 0], ...QUICK }, 'full', 'row', 1],
+          ['a long slow drag right on the photo', 'half', { on: 'photo', to: [180, 0], ...SLOW }, 'half', 'row', -1],
+          ['a short slow drag on the photo', 'full', { on: 'photo', to: [-50, 0], ...RESTED }, 'full', 'row'],
+          ['a swipe on the text', 'full', { on: 'text', to: [160, 0], ...SLOW }, 'full', null],
+          ['a slanted swipe on the name', 'full', { on: 'title', to: [130, 90], ...SLOW }, 'full', null, -1],
+          ['a slanted drag on the name', 'full', { on: 'title', to: [90, down], ...RESTED }, 'half', 'card'],
+          ['a slanted swipe on the photo', 'full', { on: 'photo', to: [130, 90], ...SLOW }, 'full', 'row', -1],
+          ['a slanted pull on the photo', 'full', { on: 'photo', to: [90, down], ...RESTED }, 'half', 'card'],
+          ['a slanted push up on the photo', 'half', { on: 'photo', to: [40, -80], ...SLOW }, 'half', 'text'],
+          ['a slanted pull on the text', 'full', { on: 'text', to: [90, down], ...RESTED }, 'half', 'card'],
+          ['a slanted swipe on the text', 'full', { on: 'text', to: [150, 90], ...SLOW }, 'full', null],
+          ['a drag up from a button at the foot', 'half', { on: 'button', to: [0, -150], ...SLOW }, 'half', null],
+          ['a drag down from a button at the foot', 'full', { on: 'button', to: [0, 40], ...QUICK }, 'full', null],
+          ['a swipe on a button at the foot', 'full', { on: 'button', to: [-150, 0], ...SLOW }, 'full', null],
+          ['a drag the phone breaks off', 'full', { on: 'title', to: [0, down], ...SLOW, end: 'cancel' }, 'full', 'card'],
+          ['a drag up the phone breaks off', 'half', { on: 'title', to: [0, -down], ...SLOW, end: 'cancel' }, 'half', 'card'],
+          ['a swipe on the photo the phone breaks off', 'full', { on: 'photo', to: [160, 0], ...SLOW, end: 'cancel' }, 'full', 'row'],
+          ['a mouse on the handle', 'full', { on: 'handle', to: [0, down], ...SLOW, way: 'mouse' }, 'half', 'card'],
+          ['a mouse that lets go of a number', 'half', { on: 'number', to: [0, -down], ...RESTED, way: 'mouse' }, 'full', 'card'],
+          ['a mouse on the photo', 'full', { on: 'photo', to: [160, 0], ...SLOW, way: 'mouse' }, 'full', 'row', -1],
+          ['a mouse down the photo', 'full', { on: 'photo', to: [0, 150], ...SLOW, way: 'mouse' }, 'full', null],
+        ];
+        const board = await gems();
+        /** Makes one move and looks at all that could have moved. */
+        const runMove = async ([name, stop, { scroll, ...move }, stopAfter, part, by = 0], size = PHONE) => {
+          const before = await standAt(stop, scroll);
+          await drag(move);
+          const after = await cardGone300() ? { stop: 'closed' } : await place();
+          const seen = await evaluate(() => ({ ...window.__drag, clicks: window.__clicks }));
+          const shown = await nameNow();
+          const isThere = { full: () => isFull(after, size), half: () => isHalf(after, size), closed: () => true, side: () => isSide(after, size) }[stopAfter]();
+          const moved = Object.keys(seen.far).filter(part => Math.abs(seen.far[part]) > 2);
+          const rowBack = after.stop === 'closed' || await evaluate(guide => { const row = document.querySelector(`${guide} [data-guide-swipe]`); return Math.abs(row.getBoundingClientRect().left - row.parentElement.getBoundingClientRect().left - parseFloat(getComputedStyle(row.parentElement).paddingLeft)) < 1; }, GUIDE);
+          // A flick can be over before the page has drawn any of it.
+          const isWhole = same(moved, part ? [part] : []) || (moved.length === 0 && move.px === QUICK.px && !move.rest) || (moved.length === 0 && move.px === LONG.px);
+          const result = { before: before.stop, after: after.stop, box: after.box, moved, ...seen, shown, rowBack };
+          check(`${label}: ${name}, ${stop}: ${part ? `only the ${part} moves` : 'nothing follows it'}, ${by ? `${by > 0 ? 'the next' : 'the previous'} animal` : 'the same animal'}, then ${stopAfter}`,
+            before.stop === stop && after.stop === stopAfter && isThere && isWhole && (after.stop === 'closed' || shown === nameAt(by)) && rowBack && seen.clicks.length === 0, JSON.stringify(result));
+          const boardNow = await gems();
+          if (boardNow !== board) check(`${label}: ${name}: the board stays as it was`, false, boardNow);
+          return result;
+        };
+        /** Is the card gone, or going, a moment after the lift? */
+        const cardGone300 = async () => { await sleep(150); const leaving = await evaluate(() => !document.querySelector('[data-guide-card]') || Boolean(document.querySelector('[aria-hidden="true"] > * > [data-guide-card]'))); if (leaving) await cardGone(); return leaving; };
+        const results = {};
+        for (const move of MOVES) results[`${move[0]}, ${move[1]}`] = await runMove(move);
+        report.card.moves = results;
+        const dropped = results['a pull on a question at the top, full'].top;
+        check(`${label}: it follows the finger, without a jump where it starts to`, Math.abs(dropped - (down - 8)) <= 2, JSON.stringify({ dropped, down }));
+        // How it looks in the finger's hand, halfway between two stops.
+        await standAt('half');
+        const grip = await startAt('title');
+        await touch('touchStart', grip);
+        for (let up = 10; up <= half / 2; up += 10) await touch('touchMove', { x: grip.x, y: grip.y - up });
+        await screenshot('45-card-dragged.png', tab);
+        await touch('touchCancel');
+
+        // Dragged away, it comes back at the stop it was dragged from.
+        const again = [];
+        for (const [stop, move] of [['half', { on: 'handle', to: [0, 90], ...QUICK }], ['full', { on: 'number', to: [0, half + below], ...RESTED }]]) {
+          await standAt(stop);
+          await drag(move);
+          const gone = await cardGone300();
+          await show(second);
+          again.push([gone, await place()]);
+        }
+        check(`${label}: dragged away, it opens again at the stop it was dragged from`, again.every(([gone]) => gone) && isHalf(again[0][1], PHONE) && isFull(again[1][1], PHONE), JSON.stringify(again));
+        await standAt('half');
+        await evaluate(id => {
+          window.__left = { tops: [], again: null };
+          const tick = () => {
+            const card = document.querySelector('[data-guide-card]');
+            window.__left.tops.push(Math.round(card?.getBoundingClientRect().top ?? innerHeight));
+            if (card?.closest('[aria-hidden="true"]') && window.__left.tops.length > 3) {
+              window.__pill(id).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }));
+              window.__left.again = window.__left.tops.length;
+            } else if (card && window.__left.tops.length < 90) requestAnimationFrame(tick);
+          };
+          window.addEventListener('touchend', () => requestAnimationFrame(tick), { capture: true, once: true });
+        }, second);
+        await drag({ on: 'handle', to: [0, below], ...RESTED });
+        await sleep(300);
+        const [left, back] = [await evaluate(() => window.__left), await place()];
+        check(`${label}: dragged away it leaves from where it was let go, and opened again while it leaves it stands at its stop`,
+          left.again !== null && left.tops.every((top, i) => i === 0 || top >= left.tops[i - 1] - 1) && isHalf(back, PHONE), JSON.stringify({ left, back }));
+
+        // Its text scrolled while it still slides: it slides on to its stop. Tried until the finger is that quick.
+        let slid;
+        for (let tries = 1; tries <= 6 && !slid?.isCaught; tries++) {
+          await standAt('full');
+          await evaluate(() => { window.__slid = null; });
+          await drag({ on: 'handle', to: [0, 100], ...QUICK });
+          await evaluate(() => { window.addEventListener('touchmove', () => { window.__slid = document.querySelector('[data-guide-card]').getBoundingClientRect().top; }, { once: true }); });
+          await dragFrom(page, { x: 8, y: height - 150 }, [0, -90], QUICK);
+          const top = await evaluate(() => window.__slid);
+          slid = { tries, top, isCaught: top > 100 && top < half - 5, after: await place() };
+        }
+        check(`${label}: its text scrolled while it still slides, it slides on to its stop`, slid.isCaught && isHalf(slid.after, PHONE), JSON.stringify(slid));
+
+        // The words can be selected with a mouse.
+        await standAt('full');
+        const words = await evaluate(selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.left + 1, y: r.top + r.height / 2 }; }, `${GUIDE} ${ON.question}`);
+        await mouse('mousePressed', words);
+        for (const x of [20, 60, 100]) await mouse('mouseMoved', { x: words.x + x, y: words.y });
+        await mouse('mouseReleased', { x: words.x + 100, y: words.y });
+        const selected = await evaluate(() => { const text = String(getSelection()); getSelection().removeAllRanges(); return text; });
+        check(`${label}: a mouse selects its words, and the card stays`, selected.length > 3 && isFull(await place(), PHONE), JSON.stringify(selected));
+
+        // Reduced motion: it still follows the finger, then stands at once.
+        await closeCard();
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        await standAt('full');
+        await evaluate(() => {
+          window.__tops = [];
+          window.addEventListener('touchend', () => { const tick = () => { window.__tops.push(Math.round(document.querySelector('[data-guide-card]').getBoundingClientRect().top)); if (window.__tops.length < 30) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, { capture: true, once: true });
+        });
+        await drag({ on: 'handle', to: [0, down], ...RESTED });
+        await waitFor(() => window.__tops.length === 30, 'the frames after the lift', 5000);
+        const jumped = await evaluate(() => ({ ...window.__drag, tops: [...new Set(window.__tops)] }));
+        check(`${label}: with reduced motion it follows the finger and stands at its stop without a slide`, Math.abs(jumped.far.card - (down - 8)) <= 2 && jumped.tops.length <= 2 && jumped.tops.at(-1) === half && isHalf(await place(), PHONE), JSON.stringify(jumped));
+        await closeCard();
+        await page('Emulation.setEmulatedMedia', { features: [] });
+
+        // Beside the grid it has one place: only a sideways swipe does something.
+        const SIDE = [1024, 768, false];
+        await setSize(SIDE);
+        const besideMoves = [
+          ['a drag down on the name', 'side', { on: 'title', to: [0, 200], ...SLOW }, 'side', null],
+          ['a pull on the text', 'side', { on: 'text', to: [0, 200], ...SLOW }, 'side', null],
+          ['a swipe on the name', 'side', { on: 'title', to: [-120, 0], ...SLOW }, 'side', null, 1],
+          ['a swipe on the photo', 'side', { on: 'photo', to: [160, 0], ...SLOW }, 'side', 'row', -1],
+        ];
+        const sideBoard = await gems();
+        for (const move of besideMoves) await runMove(move, SIDE);
+        check(`${label}: after every one of them the board is as it was`, sideBoard === board && await gems() === board, await gems());
+        await closeCard();
+        await setSize(PHONE);
+      }
+
       // ---- What it covers ----
 
       const covers = 'card: what it covers';
@@ -425,7 +640,6 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         for (let i = 0; i < times; i++) { await press('Tab', { shift }); stops.push((await cover()).focus); }
         return stops;
       };
-      const gems = () => evaluate(() => { const { grid, pins } = window.__cc.state(); return JSON.stringify([grid, pins, window.__cc.clue().movesLeft, window.__cc.events(500).filter(event => event.name === 'clue-board-key').length]); });
       const openByKeys = async id => {
         await evaluate(id => { window.__pill(id).focus(); }, id);
         await press('Enter', { shift: true });

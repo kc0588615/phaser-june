@@ -4,7 +4,7 @@
 // On a phone it stands over the whole screen or under the grid (item 10, useCardStops); beside the grid it has one place.
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { ArrowUpRight, Ban, Camera, ChevronLeft, ChevronRight, Grid3x3, Maximize2, X } from 'lucide-react';
-import { animate, motion, useMotionValue, useReducedMotion, type PanInfo } from 'motion/react';
+import { animate, motion, useReducedMotion } from 'motion/react';
 import { PENCIL_POINTS, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { guideSections, type GuideSection } from '@/clueGame/guideSections';
@@ -21,8 +21,6 @@ import { CHIP, SignChip } from './AnimalSheets';
 import { CategoryMark } from './CategoryMark';
 import { useCardStops, type CardStop } from './useCardStops';
 
-/** Horizontal travel (px) that counts as a swipe on the title row. */
-const SWIPE = 40;
 /** Set once the photo row has nudged sideways, to show it swipes (plan 048). */
 const GUIDE_SWIPE_HINT_KEY = 'critter-connect:guide-swipe-hint:v1';
 /** The groups it names; the family's plain name can answer a question, so it is never here. */
@@ -70,17 +68,7 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
   const [dir, setDir] = useState<1 | -1>(1);
   const show = (id: number, by: 1 | -1) => { setDir(by); onShow(id); };
   const step = (by: 1 | -1) => show(at(by), by);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
-  // Plan 048: the photo row follows the finger; a drag past a quarter of its width (or a flick) flips.
-  const x = useMotionValue(0);
-  const dragged = useRef(false);
-  const row = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const onDragEnd = (_event: unknown, info: PanInfo) => {
-    const width = row.current?.offsetWidth ?? 300;
-    const dx = info.offset.x;
-    if (Math.abs(dx) > width / 4 || (Math.abs(info.velocity.x) > 400 && Math.abs(dx) > SWIPE / 2)) step(dx < 0 ? 1 : -1);
-  };
+  const { place, gestures, x, body, photoRow, foot } = useCardStops({ card, stop, half, beside, onStop, onClose, onStep: step });
   // Once ever: nudge the row sideways so the next photo peeks out further.
   const reduce = useReducedMotion();
   useEffect(() => {
@@ -101,7 +89,6 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
     && round.suspects.some((id, i) => id !== animal.id && !round.released.includes(id) && round.orders.some(order => !order.seen[i] && pencil[`${id}:${order.tag}`]));
   useEffect(() => setConfirming(false), [animal.id, marked]);
   const sections = guideSections(animal, round.orders, kept);
-  const place = useCardStops({ stop, half, beside });
   useEscapeKey(onClose);
   const titleId = useId();
   const presence = useOverlayPresence();
@@ -113,26 +100,13 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
     // The next animal can lack the button that had the focus (a pencil where its answer is known): the keys go on from the text.
     requestAnimationFrame(() => { if (!focused?.isConnected) body.current?.focus({ preventScroll: true }); });
   };
-  const onHeaderUp = (event: React.PointerEvent) => {
-    const start = swipe.current;
-    swipe.current = null;
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(event.clientY - start.y)) step(dx < 0 ? 1 : -1);
-  };
   return (
     <div ref={card} className="pointer-events-none fixed inset-0 z-[8200] flex items-end justify-center" {...presence} aria-modal={isModal} aria-labelledby={titleId}>
       {/* The outer one opens and closes it, the inner one is its place. */}
       <motion.div className="w-full md:max-w-md" {...drawerUpMotion}>
-        <motion.div data-guide-card={beside ? 'side' : stop} className="pointer-events-auto relative flex flex-col bg-neutral-1 text-s text-neutral-10 shadow-m" style={place} onKeyDown={onKeyDown}>
+        <motion.div data-guide-card={beside ? 'side' : stop} className="pointer-events-auto relative flex flex-col touch-pinch-zoom bg-neutral-1 text-s text-neutral-10 shadow-m" style={place} onKeyDown={onKeyDown} {...gestures}>
           {/* The arrows, name and ✕ over the numbers; beside the grid the arrows stand beside both. */}
-          <div
-            data-guide-header
-            className={`${COLUMN} touch-pan-y px-s md:pt-s`}
-            onPointerDown={event => { swipe.current = { x: event.clientX, y: event.clientY }; }}
-            onPointerUp={onHeaderUp}
-            onPointerCancel={() => { swipe.current = null; }}
-          >
+          <div data-guide-header className={`${COLUMN} select-none px-s md:pt-s`}>
             {!beside && <span data-guide-handle className="mx-auto my-xxs block h-1 w-10 rounded-full bg-control-edge" aria-hidden="true" />}
             <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-xxs md:gap-y-xxs">
               <button type="button" onClick={() => step(-1)} className="btn btn-ghost btn-icon row-start-1 md:row-end-3" aria-label="Previous animal"><ChevronLeft className="h-5 w-5" /></button>
@@ -165,7 +139,7 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
               <button type="button" onClick={onClose} className="btn btn-icon ml-xxs bg-neutral-3 text-neutral-10 col-start-4 row-start-1 md:row-end-3" aria-label="Close"><X className="h-5 w-5" /></button>
             </div>
           </div>
-          <div ref={body} role="region" aria-label={`About the ${animal.name}`} tabIndex={0} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)] ${released ? 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]' : 'pb-s'}`}>
+          <div ref={body} role="region" aria-label={`About the ${animal.name}`} tabIndex={0} className={`min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)] ${released ? 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]' : 'pb-s'}`}>
             <div className={`${COLUMN} px-l pt-s`}>
               {marked && !released && (
                 <p className={`${NOTICE} mb-s bg-error-transparent`} role="status">
@@ -179,21 +153,8 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
                   <span><b className="font-medium">Released:</b> not the one caught on camera.</span>
                 </p>
               )}
-              <motion.div
-                ref={row}
-                data-guide-swipe
-                className="relative flex select-none gap-s"
-                style={{ x }}
-                drag="x"
-                dragDirectionLock
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.5}
-                onPointerDownCapture={() => { dragged.current = false; }}
-                onDragStart={() => { dragged.current = true; }}
-                onDragEnd={onDragEnd}
-                // Swallow only the pointer click that ends a drag; keyboard clicks (detail 0) still reach the photo's credit.
-                onClickCapture={event => { if (dragged.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } }}
-              >
+              {/* Its photo's link is no drag of its own. */}
+              <motion.div ref={photoRow} data-guide-swipe className="relative flex select-none gap-s" style={{ x }} onDragStartCapture={event => event.preventDefault()}>
                 {/* The neighbours' photos peek in from the sheet's edges: there is more to either side. */}
                 <GuidePeek species={speciesById.get(at(-1))} side="left" />
                 <GuidePeek species={speciesById.get(at(1))} side="right" />
@@ -224,7 +185,7 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
             </div>
           </div>
           {!released && (
-            <div className="pb-[max(var(--space-m),env(safe-area-inset-bottom))] pt-s shadow-[inset_0_1px_0_0_var(--neutral-4)]">
+            <div ref={foot} className="pb-[max(var(--space-m),env(safe-area-inset-bottom))] pt-s shadow-[inset_0_1px_0_0_var(--neutral-4)]">
               <div className={`${COLUMN} flex gap-xs px-l`}>
                 {confirming ? (
                   <div className="flex flex-1 flex-col gap-xs" data-name-confirm>
