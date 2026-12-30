@@ -127,14 +127,18 @@ export function RoundEndSheet({ session, pool, animal, species, entry, range, ch
             record={entry ?? met}
             range={range}
             citations={pool.citations}
+            beside={(
+              <>
+                {(guesses.length > 0 || pencilBonus !== null) && <dl className="m-0 mt-xxs flex flex-col">
+                  {guesses.length > 0 && <Stat label="pencil guesses right" value={`${called}/${guesses.length}`} data-guesses={`${called}/${guesses.length}`} row />}
+                  {pencilBonus !== null && <Stat label="pencil bonus (in the points)" value={pencilBonus < 0 ? `−${-pencilBonus}` : `+${pencilBonus}`} data-pencil-bonus={pencilBonus} row />}
+                </dl>}
+                {sharpEye(round) && <p className="m-0 mt-xxs flex items-center gap-xs text-s font-medium" data-sharp-eye><span aria-hidden="true">🎯</span>Sharp eye! A badge for its journal page.</p>}
+              </>
+            )}
           >
-            {(guesses.length > 0 || pencilBonus !== null) && <dl className="m-0 mt-xxs flex flex-col">
-              {guesses.length > 0 && <Stat label="pencil guesses right" value={`${called}/${guesses.length}`} data-guesses={`${called}/${guesses.length}`} row />}
-              {pencilBonus !== null && <Stat label="pencil bonus (in the points)" value={pencilBonus < 0 ? `−${-pencilBonus}` : `+${pencilBonus}`} data-pencil-bonus={pencilBonus} row />}
-            </dl>}
-            {sharpEye(round) && <p className="m-0 mt-xxs flex items-center gap-xs text-s font-medium" data-sharp-eye><span aria-hidden="true">🎯</span>Sharp eye! A badge for its journal page.</p>}
             {!found && (
-              <p className={`${NOTICE} mt-xxs bg-error-transparent`}>
+              <p className={`${NOTICE} bg-error-transparent`}>
                 <LostIcon className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
                 <span>{chapterText?.lost ?? 'You lost a heart.'}{round.named && ` You named the ${nameOf(round.named.id)}.`}</span>
               </p>

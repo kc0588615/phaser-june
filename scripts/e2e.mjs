@@ -966,7 +966,7 @@ async function main() {
         const open = {};
         for (const clue of pool.clues) for (const tag of clue.compareTags) if (!tag.includes(':')) (open[clue.speciesId] ??= new Set()).add(tag);
         return {
-          species: pool.species.map(s => [s.id, { name: s.commonName, scientificName: s.scientificName, className: s.className, family: s.family, genus: s.genus }]),
+          species: pool.species.map(s => [s.id, { name: s.commonName, scientificName: s.scientificName, className: s.className, taxonOrder: s.taxonOrder, family: s.family, genus: s.genus }]),
           open: Object.entries(open).map(([id, tags]) => [Number(id), [...tags]]),
         };
       });

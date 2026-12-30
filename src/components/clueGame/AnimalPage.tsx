@@ -19,7 +19,7 @@ import { PhotoCredit } from './SpeciesPortrait';
 
 type MarkOf = (source: Source | null) => ReactNode;
 
-export function AnimalPage({ data, species, heading, photo, record, range, citations, children }: {
+export function AnimalPage({ data, species, heading, photo, record, range, citations, beside, children }: {
   data: AnimalPageData; species: PoolSpecies;
   /** The animal's name, in the caller's own heading. */
   heading: ReactNode;
@@ -30,7 +30,8 @@ export function AnimalPage({ data, species, heading, photo, record, range, citat
   /** As `RangeMap` takes it: undefined while loading, null without a map. */
   range: SpeciesRange | null | undefined;
   citations: Readonly<Record<string, Citation>>;
-  /** Under the name: what the round-end card adds. */
+  /** What the round-end card adds: under the name, and under the photo and name together. */
+  beside?: ReactNode;
   children?: ReactNode;
 }) {
   const { markOf, list } = useSourceMarks(pageSources(data), citations);
@@ -48,9 +49,10 @@ export function AnimalPage({ data, species, heading, photo, record, range, citat
           {heading}
           <p className="m-0 text-m italic text-neutral-7" lang="la">{species.scientificName}</p>
           {status && <span className={`rounded-full px-xs py-xxs text-xs font-medium ${status.badge}`} data-status={status.code}>{status.label}</span>}
-          {children}
+          {beside}
         </div>
       </div>
+      {children}
       {data.links.length > 0 && (
         <ul className="m-0 flex list-none flex-wrap gap-x-m gap-y-xs p-0" data-page-section="links">
           {data.links.map(({ label, url }) => (
