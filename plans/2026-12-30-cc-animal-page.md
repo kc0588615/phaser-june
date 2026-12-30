@@ -690,6 +690,23 @@ One box is one session. Read the Brief, the Architecture items the step names, t
   - Fix faults, with a check for each that an E2E can see. Matters of taste go to the Summary.
   - **Check:** (Q); the parts of what was fixed; the docs if a fix changed what they say.
 
+### Fixes from the code review (Astra)
+
+- [ ] 16. **The card on a phone on its side.** Must-fix 1. D52.
+  - Measured (`$S/scripts/review-check.mjs <base>`): at 667×375 in turtle round 1 the lower stop starts at 285, so its words get 12 px and its buttons stand at 405-449, off the screen. The same at 740×360 and 568×320, and in the continent game. The full stop is right there (words 96-303, buttons 315-359).
+  - Where the board's top leaves the card too little room (under about 240 px: head 96, foot 72, a few lines), there is no lower stop: the card is full or closed, without the grid button, and a flick or a drag down closes it. 375×548 leaves 263 and stays as it is. The stop the player chose is kept for when the phone is upright again. The grid covered in part, with the card higher up, was the other way: its hidden rows would still take the focus.
+  - One place decides it, for `useCardStops` (`stopAfter`, `target`), the button and `covers` in `AnimalGame.tsx`. Beside the grid (768 px and wider) nothing changes.
+  - The round-end card uses the same top (`boardBox.top`). Measure it at 667×375 too; if its button is off the screen, fix it with the same rule.
+  - **`card` part, written first and seen to fail:** at 667×375, turtle round and continent round: opens full, the buttons and ✕ on the screen, no grid button, a flick down closes it, and what it covers is inert. Left at the lower stop upright, turned on its side and back: it's at the lower stop again.
+  - `docs/CLUE_MATCH.md`: one line, where the stops are described.
+  - **Check:** (Q); then (E) with `E2E_PARTS=card`, and `panel` if the round-end card changed.
+
+- [ ] 17. **The arrow keys keep working when a pencil goes dead.** Must-fix 2.
+  - Measured with the same script: with the focus on a pencil button, → to a ruled-out animal turns that same button off. The focus falls to the page, the next → does nothing, and after Escape the focus isn't back on the row.
+  - `GuideCard.tsx`, `onKeyDown`: the focus goes to the words also when the focused button is now disabled, not only when it is gone.
+  - **`card` part, written first and seen to fail:** that very walk, at full and beside the grid: the focus is on the words, → goes on, Escape gives the focus back to the row.
+  - **Check:** (Q); then (E) with `E2E_PARTS=card`.
+
 **After step 15 there is no box for the Verification.** An open box would hold back Astra's code review, which starts once every box is ticked. So: 15 ticked → code review → its fixes as new boxes here → the final Verification → release.
 
 ## Verification
@@ -817,6 +834,20 @@ What changed for the player, part by part; the final results and where the artif
 
 ## Code review (Astra)
 
+Run on 2026-12-30 on `a5a0962c` against `origin/main` at `2b57dae9`.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/components/animalBoard/useCardStops.ts:80` — At 667×375 in a turtle round, the lower stop leaves about 90px for a 96px header and 72px footer. The body collapses and action buttons fall offscreen. Add a short-landscape layout and E2E coverage.
+2. `src/components/animalBoard/GuideCard.tsx:101` — Switching from a focused pencil to a ruled-out animal disables the same button without disconnecting it. Focus drops, arrow navigation stops, and Escape fails to restore the opener. Recover focus when the button becomes disabled too.
+
+SHOULD-CONSIDER:
+1. `src/components/clueGame/JournalSheet.tsx:68–76` — Keep keyboard focus inside the modal journal. Shift+Tab can reach obscured game controls.
+2. `src/components/animalBoard/GuideCard.tsx:275` — Give selected pencils a visible non-color indicator, as the brief requires.
+3. Review used `agent/cc-animal-page` at `a5a0962c` against local `origin/main` at `2b57dae9`. Fetch failed in the read-only environment. Existing test artifacts were inspected, but tests were not rerun.
+
+**Checked by the mission session:** both must-fix items are real, measured in the browser. The live site has both faults today, so this mission didn't bring them in; they are small and on the card it rebuilt, so they are fixed as steps 16 and 17. The two should-consider items are in the Summary, for the owner.
 
 ## Release
 
@@ -886,6 +917,7 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - D49. CI's `e2e` job may take 45 minutes instead of 30. The parts now add up to 37.4 minutes here (game 14.9, journal 5.1, card 4.9, panel 4.9, chapter 4.5, requests 3.3), just over the limit the step set.
 - D50. On a phone, an animal's tile in the journal has no space at its left and right any more, so long names keep their words whole. At 375 px "Woodpecker" broke before its last letter, and four names did in all.
 - D51. The website's screenshot script (`npm run site:shots -- play`) crashed once in three runs, with Chrome's "Promise was collected", just before the journal's picture. The page hadn't reloaded in the run that logged it, and the next two runs took all five pictures. The code that crashed (`cdp.mjs`) isn't from this mission. Left as it is: a gap in the harness, not in the game.
+- D52. Steps 16 and 17 fix two faults of the card that the live game has too. On a phone on its side with no room under the grid, the card will be full or closed, with no stop between.
 
 ## Log
 
@@ -911,5 +943,10 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - 2026-12-30 13:22 UTC · Step 13: the docs describe the new screens. `CONTEXT.md` has three new terms: Stop, World region and Animal page (the third isn't in item 12, but the others lean on it). Also corrected, beyond item 12's list: `README.md`, `docs/DATABASE_SCHEMA.md` (where the facts show), two comments in `profiles.ts`, and one error message of `checkCitations`, which said a trait's citation never shows: it now says it isn't checked (its five test lines follow). The how-to's words are all still true, so none changed. Searched for the old names: none left outside history; every file, mark and component the new lines name exists (`report.json` is a run's output). Typecheck, lint and 326 tests pass. No E2E: nothing on screen changed.
 - 2026-12-30 13:47 UTC · Step 14: the set of screenshots is in `$S/screens/` (84 pictures: the table's screens, plus `page`, the top of an animal's page; `$S/scripts/screens.mjs` repeats it, or only `card`, `end` or `journal` of it). Looked at every one beside the mockups. Two faults, both in the journal's overview and both fixed: names broken inside a word at 375 px (D50; "Sharp eye" needs one line there now, not two) and "1 of 1 orders", now "1 of 1 order". Nothing else is cut, past an edge or out of reach; only the photo's credit on the mid-round card is shortened, as before. The `journal` part has a new check for whole words and the new wording in its old one; both were seen to fail on the old code (`$S/s14-faults.log`; `$S/scripts/s14-trim.py` cuts the part to them, 25 s). `$S/live-check.mjs` is written, 10 checks: all OK on the dev server and on the production build (B), which was built before the "order" wording. `npm run site:shots -- play` works, with one crash of its own in three runs (D51); its output is deleted. Typecheck, lint and 326 tests pass. E2E: `journal` 675/675 (`$S/step-e2e/`). (K): no `journal` check is gone.
 - 2026-12-30 14:02 UTC · Step 15: played turtle round 1 and Africa's first animal to their ends (both found), then lost Africa's second on purpose, with real touches at 390×844 and a look at 375×548; report `docs/playtests/2026-12-30-animal-page.md`. No fault found, so no code changed. The drags, pencils, holds, Rule out and naming work as designed; the gem board was the same before and after the drags; "+1" showed on the two finds and not on the loss; the journal kept back what a round asks; no console error or failed request. Five small points are left for the Summary, three of them matters of `main` too (the ring on small ranges, the gap under the journal's progress bar, a turtle without a photo). `$S/scripts/s15-play.mjs` plays one step at a time and replays them all: replayed once, the same rounds and results (`$S/playtest/replay.log`, where step 12's tap on "World regions" misses, since the list is scrolled). Typecheck, lint and 326 tests pass. No E2E: nothing it covers changed.
+- 2026-12-30 14:07 UTC · Code review (Astra): APPROVE_WITH_CHANGES, two must-fix. Both were measured in the browser on this branch and on the live site: real on both. Added as steps 16 and 17. No code changed, so no tests were run.
 
 ## Summary
+
+From Astra's code review, for the owner to decide (both are the same in the live game):
+- In the journal, Shift+Tab can move the keyboard focus to the game behind it.
+- A chosen pencil answer on the card shows by its darker box only. Screen readers hear it, but a mark such as a tick would show it without shades.
