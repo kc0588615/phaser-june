@@ -1,22 +1,20 @@
 // The sheets over the animal board (plan 044): a suspect's field guide (with Rule
-// out, and plan 053's one name), the witness notes, the menu, out of moves (a last name), the
-// round's end over the board (and the trail's; the grid above replays the evidence, plan 052), and how to play (with a worked
-// comparison on made-up answers, never the live round's). Players see the mystery as "the one caught on camera".
+// out, and plan 053's one name), the witness notes, the menu, out of moves (a last name), and how to play (with a worked
+// comparison on made-up answers, never the live round's). The round's end is in RoundEndSheet. Players see the mystery as
+// "the one caught on camera".
 import Link from 'next/link';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowUpRight, Ban, BookOpen, Camera, ChevronLeft, ChevronRight, CircleHelp, Gem, Globe2, Heart, HeartCrack, ListTree, NotebookPen, Pause } from 'lucide-react';
-import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion, type PanInfo } from 'motion/react';
-import { PENCIL_POINTS, sharpEye, type AnimalRound } from '@/clueGame/animalBoard';
-import type { AnimalSession } from '@/clueGame/animalSession';
+import { ArrowUpRight, Ban, BookOpen, Camera, ChevronLeft, ChevronRight, CircleHelp, Gem, Globe2, Heart, HeartCrack, NotebookPen, Pause } from 'lucide-react';
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type PanInfo } from 'motion/react';
+import { PENCIL_POINTS, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
-import type { CluePool, PoolSpecies } from '@/clueGame/pool';
+import type { PoolSpecies } from '@/clueGame/pool';
 import { CATEGORY_LABELS, CHARGE_CATEGORIES, categoryOf, columnLabel, prefixOf, type Animal, type ChargeCategory, type Sign } from '@/clueGame/questionMatch';
 import { signCategory, signPhrase } from '@/clueGame/signs';
 import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
-import { FactsWithSources } from '@/components/clueGame/FactsWithSources';
 import { GlossaryText } from '@/components/clueGame/GlossaryText';
-import { Sheet } from '@/components/clueGame/Sheet';
+import { LABEL, NOTICE, Sheet } from '@/components/clueGame/Sheet';
 import { PhotoCredit } from '@/components/clueGame/SpeciesPortrait';
 import { useEscapeKey } from '@/components/clueGame/useEscapeKey';
 import { backdropMotion, dialogMotion, drawerUpMotion, SMALL, useOverlayPresence } from '@/lib/motion';
@@ -24,18 +22,14 @@ import { currentTheme, setTheme } from '@/lib/theme';
 import { SuspectPhoto } from './AnimalCard';
 import { CategoryMark } from './CategoryMark';
 import { FaceIcon } from './FaceIcon';
-import type { ChapterBoard } from './useAnimalSession';
+import type { ChapterText } from './useAnimalSession';
 
 export const ANIMAL_HOW_TO_KEY = 'critter-connect:animal-board-how-to:v6';
 
-/** A section label inside a sheet (cc Menu label: XS, medium). */
-const LABEL = 'm-0 text-xs font-medium uppercase text-neutral-7';
 /** The small category word under an answer or a witness note (plan 055). */
 const MARK_CAPTION = 'text-xxs font-medium uppercase text-neutral-7';
 /** A small square holding an animal's number this round, or a question's emoji. */
 const TILE = 'grid shrink-0 place-items-center rounded-xs bg-neutral-3';
-/** A one-line notice in a sheet: ruled out, released, a lost heart. */
-const NOTICE = 'm-0 flex items-start gap-xs rounded-s px-s py-xs text-s';
 const ROW_LINE = 'shadow-[inset_0_-1px_0_0_var(--neutral-4)]';
 
 /** Horizontal travel (px) that counts as a swipe on the field guide's title row. */
@@ -612,197 +606,6 @@ export function OutOfMovesSheet({ round, chapterText, nameOf, onName }: { round:
         </ul>
         <button type="button" onClick={() => onName(null)} className="btn btn-ghost mx-auto mt-xs flex">Skip</button>
       </motion.div>
-    </div>
-  );
-}
-
-/** The round-end card's headline: how the round ended. */
-function endKicker({ round, end }: AnimalSession): string {
-  if (end?.outcome === 'found') return round.named ? 'Named it!' : 'Found it!';
-  return end?.lostBy === 'escaped' ? 'It escaped!' : end?.lostBy === 'wrong-name' ? 'Wrong animal' : 'Out of moves';
-}
-
-/** A chapter board's own lines; null in a game with a trail, whose hearts, score and points then show. */
-type ChapterText = ChapterBoard['text'] | null;
-
-/** Read out once as the round-end card opens (AnimalGame's live region, there before the card mounts). */
-export function roundEndAnnouncement(session: AnimalSession, animal: Animal, chapterText: ChapterText): string {
-  const { end } = session;
-  if (!end) return '';
-  return end.outcome === 'found'
-    ? `${endKicker(session)} ${animal.name}. ${end.stars} of 3 stars${chapterText ? '' : `, ${end.points} points`}.`
-    : `${endKicker(session)} It was the ${animal.name}. ${chapterText?.lost ?? 'You lost a heart.'}`;
-}
-
-/** A grid-key swatch: a cell of the replay grid, small, with the answered cells' edge. */
-const SWATCH = 'h-5 w-7 shrink-0 rounded-xs shadow-[inset_0_0_0_1px_var(--control-edge)]';
-
-export function RoundEndSheet({ session, animal, species, citations, chapterText, box, nameOf, onNext }: {
-  session: AnimalSession; animal: Animal; species: PoolSpecies | undefined;
-  /** The pool's citations by page URL, for the field notes' Sources. */
-  citations: CluePool['citations'];
-  chapterText: ChapterText;
-  /** The board's box (px, viewport): the card covers the board only, so the grid (above, or beside on desktop) shows the replay (plan 052). */
-  box: { top: number; left: number; width: number };
-  nameOf: (id: number) => string; onNext: () => void;
-}) {
-  const { round, end, trail } = session;
-  const present = useIsPresent();
-  // Focus moves to the name as the card opens (the grid it came from stops taking input). On a narrow phone the name
-  // sits under the photo, so the card scrolls it into view; only the card scrolls (preventScroll keeps the page still).
-  const title = useRef<HTMLHeadingElement>(null);
-  const details = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const heading = title.current, scroller = details.current;
-    if (!heading || !scroller) return;
-    heading.focus({ preventScroll: true });
-    // The scroll padding stands for the footer's fade: the name stops above it.
-    const bottom = heading.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + parseFloat(getComputedStyle(scroller).scrollPaddingBottom);
-    if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
-  }, []);
-  if (!end) return null;
-  const tree = animal.familyTree;
-  const found = end.outcome === 'found';
-  // The player's pencilled guesses, each right or wrong (scouted or not).
-  const guesses = round.suspects.flatMap((id, i) => round.orders.flatMap(order => {
-    const guess = session.pencil[`${id}:${order.tag}`];
-    return guess ? [(guess === 'yes') === order.row[i]] : [];
-  }));
-  const called = guesses.filter(Boolean).length;
-  const answered = round.orders.some(order => order.answer);
-  const notes = animal.notes;
-  const pencilBonus = chapterText ? null : round.pencilBonus;
-  const LostIcon = chapterText ? BookOpen : HeartCrack;
-  // A find pops the photo in, then fills the stars one by one (MotionConfig turns this off for reduced motion).
-  const pop = (delay: number) => (found ? { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, transition: { type: 'spring' as const, stiffness: 420, damping: 18, delay } } : {});
-  return (
-    // Under the menu, help and journal (z 8100+), which stay reachable from the grid's corner. Not a dialog: the replay
-    // grid outside it is part of the reading. Animating out, it's hidden and lets taps through (like useOverlayPresence).
-    <div
-      className="fixed bottom-0 z-[8000] flex items-end justify-center"
-      aria-hidden={present ? undefined : true}
-      style={{ top: box.top, left: box.left, width: box.width || '100%', pointerEvents: present ? undefined : 'none' }}
-    >
-      <motion.div className="absolute inset-0 bg-neutral-10-transparent" aria-hidden="true" {...backdropMotion} />
-      <motion.section className="relative flex h-full w-full max-w-md flex-col rounded-t-m bg-neutral-1 text-s text-neutral-10 shadow-m" aria-labelledby="end-title" {...drawerUpMotion}>
-        {/* Focusable, so a keyboard can scroll to the notes; the padding keeps what scrolls into view clear of the footer's fade. */}
-        <div ref={details} tabIndex={0} role="region" aria-label="Round details" className="min-h-0 flex-1 scroll-pb-xl overflow-y-auto overscroll-contain rounded-t-m px-l pb-s pt-l outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)]">
-        {/* Its own box, so the scroller doesn't squeeze its rows. */}
-        <div className="flex flex-col gap-m">
-          {/* The reward reads together: stars, points, moves to spare (a loss always scores 0, so it shows none). */}
-          <p className="m-0 flex flex-wrap items-center gap-xs">
-            <span className={`text-s font-heavy uppercase tracking-[0.02em] ${found ? 'text-color-1' : 'text-error'}`}>{endKicker(session)}</span>
-            {found && (
-              <span className="flex rounded-xs bg-emphasis-icon px-xs text-m tracking-[0.08em] text-on-emphasis-icon">
-                {[0, 1, 2].map(i => <motion.span key={i} className="inline-block" aria-hidden="true" {...(i < end.stars ? pop(0.5 + i * 0.18) : {})}>{i < end.stars ? '★' : '☆'}</motion.span>)}
-                <span className="sr-only">{end.stars} of 3 stars</span>
-              </span>
-            )}
-            {found && !chapterText && (
-              <motion.span className="flex items-baseline gap-xxs whitespace-nowrap" {...pop(0.5 + end.stars * 0.18)}>
-                <b className="font-data text-m font-heavy text-color-1">+{end.points}</b>
-                <span className="text-s text-neutral-7">points</span>
-              </motion.span>
-            )}
-            {/* A find by name earns nothing for moves left (plan 053), so it shows none. */}
-            {found && !round.named && (
-              <span className="flex items-baseline gap-xxs whitespace-nowrap">
-                <b className="font-data text-m font-heavy">{round.movesLeft}/{round.rules.moves}</b>
-                <span className="text-s text-neutral-7">moves to spare</span>
-              </span>
-            )}
-          </p>
-          {/* The name drops under the photo when there's no room beside it (320px phones). */}
-          <div className="flex flex-wrap items-start gap-m">
-            <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
-              <motion.span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3" {...pop(0.25)}><SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded /></motion.span>
-              {species?.photo && <figcaption className="text-xs [overflow-wrap:anywhere]"><PhotoCredit photo={species.photo} /></figcaption>}
-            </figure>
-            <div className="flex min-w-[200px] flex-1 flex-col gap-xxs">
-              {/* By its number on the board and in the grid: the camera's animal was one of the five all along. */}
-              <h2 id="end-title" ref={title} tabIndex={-1} className="m-0 flex flex-col outline-none!">
-                <span className="text-s font-regular text-neutral-7">The camera saw #{round.suspects.indexOf(round.mysteryId) + 1}</span>
-                <span className="text-xl font-heavy [text-wrap:balance] [overflow-wrap:anywhere]">{animal.name}</span>
-              </h2>
-              <p className="m-0 text-m italic text-neutral-7" lang="la">{animal.scientificName}</p>
-              {(guesses.length > 0 || pencilBonus !== null) && <dl className="m-0 mt-xxs flex flex-col">
-                {guesses.length > 0 && <Stat label="pencil guesses right" value={`${called}/${guesses.length}`} data-guesses={`${called}/${guesses.length}`} row />}
-                {pencilBonus !== null && <Stat label="pencil bonus (in the points)" value={pencilBonus < 0 ? `−${-pencilBonus}` : `+${pencilBonus}`} data-pencil-bonus={pencilBonus} row />}
-              </dl>}
-              {sharpEye(round) && <p className="m-0 mt-xxs flex items-center gap-xs text-s font-medium" data-sharp-eye><span aria-hidden="true">🎯</span>Sharp eye! A badge for its journal page.</p>}
-            </div>
-          </div>
-          <div className="flex items-start gap-xs text-neutral-7">
-            <ListTree className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <ol aria-label="Family tree" className="m-0 flex list-none flex-wrap gap-x-xxs p-0 text-s">
-              {['Animalia', 'Chordata', tree.class.latin, tree.order.latin, tree.family.latin].map(rank => <li key={rank}>{rank} <span aria-hidden="true">›</span></li>)}
-              <li className="font-medium text-neutral-10">{tree.genus}</li>
-            </ol>
-          </div>
-          {!found && (
-            <p className={`${NOTICE} bg-error-transparent`}>
-              <LostIcon className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
-              <span>{chapterText?.lost ?? 'You lost a heart.'}{round.named && ` You named the ${nameOf(round.named.id)}.`}</span>
-            </p>
-          )}
-          {/* The key to the replay in the grid above: one row per kind of cell it shows. */}
-          <section aria-labelledby="end-key" className="flex flex-col gap-xs rounded-s bg-neutral-2 px-m py-s">
-            <h3 id="end-key" className={`${LABEL} tracking-[0.04em]`}>Reading the grid above</h3>
-            <ul className="m-0 flex list-none flex-col gap-xs p-0 text-s text-neutral-8">
-              {answered ? (
-                <>
-                  <li className="flex items-center gap-s"><span className={`${SWATCH} ev-match`} aria-hidden="true" />Same answer as the camera</li>
-                  <li className="flex items-center gap-s">
-                    <span className={`${SWATCH} ev-clash`} aria-hidden="true" />
-                    <span><b className="font-medium text-neutral-10">Red ring:</b> a different answer, so that animal is ruled out</span>
-                  </li>
-                  {round.orders.some(order => !order.answer) && <li className="flex items-center gap-s"><span className="w-7 shrink-0 text-center font-medium text-neutral-7" aria-hidden="true">–</span>Never answered this round</li>}
-                </>
-              ) : <li>No question was answered this time.</li>}
-            </ul>
-          </section>
-          {notes.length > 0 && (
-            <section aria-labelledby="end-notes">
-              <h3 id="end-notes" className={`${LABEL} mb-xs flex items-center gap-xs tracking-[0.04em]`}>
-                Field notes <span className="rounded-full bg-color-1-transparent px-xs font-data normal-case text-neutral-10">{notes.length}</span>
-              </h3>
-              <FactsWithSources
-                facts={notes.map((note, index) => ({ key: index, text: note.text, source: note.source }))}
-                citations={citations}
-                className="flex list-disc flex-col gap-s pl-m text-m text-neutral-8 marker:text-neutral-6"
-              />
-            </section>
-          )}
-        </div>
-        </div>
-        <div className="relative flex shrink-0 flex-col gap-s px-l pb-[max(var(--space-l),env(safe-area-inset-bottom))] pt-xs">
-          {/* No divider: the notes fade out under the button, so it sits on the card. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-full h-l bg-linear-to-t from-neutral-1 to-transparent" aria-hidden="true" />
-          {trail.over && !chapterText && (
-            <div className="flex items-center justify-between gap-s rounded-s bg-color-3-transparent px-s py-xs">
-              <div className="flex flex-col">
-                <b className="text-s font-medium">{trail.hearts > 0 ? 'Trail finished!' : 'Out of hearts: the trail is over.'}</b>
-                <span className="text-xs text-neutral-7">Trail {session.trailNo} total</span>
-              </div>
-              <dl className="m-0 flex gap-m text-center">
-                <Stat label="finds" value={`${trail.finds}/${trail.rounds}`} />
-                <Stat label="score" value={session.score} />
-              </dl>
-            </div>
-          )}
-          <button type="button" onClick={onNext} className="btn btn-primary min-h-xxl w-full text-m">{chapterText?.next ?? (trail.over ? 'New trail' : 'Next animal')}</button>
-        </div>
-      </motion.section>
-    </div>
-  );
-}
-
-/** A number over its label (the trail total), or before it on one line (`row`, the round-end card). */
-function Stat({ label, value, row = false, ...rest }: { label: string; value: ReactNode; row?: boolean; 'data-guesses'?: string; 'data-pencil-bonus'?: number }) {
-  return (
-    <div className={`flex ${row ? 'items-baseline gap-xxs' : 'flex-col'}`} {...rest}>
-      <dt className={`${row ? 'text-s' : 'text-xs'} text-neutral-7`}>{label}</dt>
-      <dd className="order-first m-0 font-data text-m font-heavy">{value}</dd>
     </div>
   );
 }

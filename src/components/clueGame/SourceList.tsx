@@ -1,5 +1,5 @@
 // The pages behind the lines on screen, one full citation each: as the closed "Sources (n)" list under an animal's facts
-// (FactsWithSources) and on a chapter's review, or as bare entries for a list with its own summary (ChapterCredits).
+// (SourceMarks) and on a chapter's review, or as bare entries for a list with its own summary (ChapterCredits).
 import type { RefObject } from 'react';
 import type { Citation } from '@/clueGame/citations';
 import type { Source } from '@/clueGame/questionMatch';

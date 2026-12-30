@@ -10,6 +10,11 @@ import { motion } from 'motion/react';
 import { backdropMotion, drawerUpMotion, useOverlayPresence } from '@/lib/motion';
 import { useEscapeKey } from './useEscapeKey';
 
+/** A section label inside a sheet (cc Menu label: XS, medium). */
+export const LABEL = 'm-0 text-xs font-medium uppercase text-neutral-7';
+/** A one-line notice in a sheet: ruled out, released, a lost heart. */
+export const NOTICE = 'm-0 flex items-start gap-xs rounded-s px-s py-xs text-s';
+
 export function Sheet({ title, onClose, children, footer, before, after, detail, center = false, modeless = false, top, headerProps, onKeyDown }: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode;
   before?: ReactNode; after?: ReactNode; detail?: ReactNode; center?: boolean; modeless?: boolean; top?: number;

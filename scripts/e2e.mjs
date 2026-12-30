@@ -11,7 +11,7 @@
 // Sources list; an AmphibiaWeb-sourced animal (found by probing seeds) shows its full CC BY-NC citation.
 //
 //   npm run e2e:fresh  starts its own dev server (scripts/e2e-fresh.mjs)
-//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, requests; all by default), CHROME_PATH
+//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, journal, requests; all by default), CHROME_PATH
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
+import { checkJournal } from './e2e/journal.mjs';
 import { checkPanel } from './e2e/panel.mjs';
 import { PARTS } from './e2e/parts.mjs';
 import { checkRequests } from './e2e/requests.mjs';
@@ -312,6 +313,10 @@ async function main() {
         await new Promise(res => setTimeout(res, 500));
         return text;
       };
+      // Every list of facts in a scope, each with its Sources: an animal's page, or a list of the journal's.
+      window.__sourced = scope => [...document.querySelectorAll(\`\${scope} [data-animal-page], \${scope} ul[data-sourced-facts]\`)].map(at => at.matches('ul')
+        ? { lines: [...at.children], details: at.nextElementSibling?.matches('details[data-sources]') ? at.nextElementSibling : null }
+        : { lines: [...at.querySelectorAll('[data-fact], [data-field-note]')], details: at.querySelector('details[data-sources]') });
       // Polls instead of a fixed wait: a loaded machine runs a hold's timer late, and a finger lifted before it fires is a tap.
       window.__until = async (ok, ms = 4000) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await new Promise(res => setTimeout(res, 30)); return ok(); };
       // The live sort: the rows as drawn, and what the screen shows for each animal (the answers stamped at the top, the
@@ -494,14 +499,13 @@ async function main() {
     };
     /** The part `game`: the globe, then the continent game. */
     const checkGame = async () => {
-      // Sources (plan 2026-11-07-fact-sources §6). Every fact list in `scope`, in one DOM read: each line's source numbers,
-      // the Sources list's entries, whether it's open and its summary.
+      // Sources (plan 2026-11-07-fact-sources §6). Every list of facts in `scope` (an animal's page, or a list of the
+      // journal's), in one DOM read: each line's source numbers, the Sources list's entries, whether it's open and its summary.
       const CARD = 'section[aria-labelledby="end-title"]';
       const JOURNAL = '[role=dialog]';
-      const readSources = scope => evaluate(scope => [...document.querySelectorAll(`${scope} ul[data-sourced-facts]`)].map(list => {
-        const details = list.nextElementSibling?.matches('details[data-sources]') ? list.nextElementSibling : null;
+      const readSources = scope => evaluate(scope => window.__sourced(scope).map(({ lines, details }) => {
         return {
-          lines: [...list.children].map(li => [...li.querySelectorAll('[data-source-mark]')].map(mark => Number(mark.dataset.sourceMark))),
+          lines: lines.map(li => [...li.querySelectorAll('[data-source-mark]')].map(mark => Number(mark.dataset.sourceMark))),
           entries: details ? [...details.querySelectorAll('[data-source-entry]')].map(entry => Number(entry.dataset.sourceEntry)) : [],
           open: details?.open ?? null, summary: details?.querySelector('summary')?.textContent ?? null,
         };
@@ -520,10 +524,10 @@ async function main() {
       // Sources opens, focus is on that number's entry, and the entry is in its scroller's view.
       const jumpToSource = async (scope, how) => {
         const target = await evaluate(({ scope, how }) => {
-          const list = document.querySelector(`${scope} ul[data-sourced-facts]`);
-          const marks = [...(list?.querySelectorAll('[data-source-mark]') ?? [])];
-          if (!list?.nextElementSibling?.matches('details[data-sources]') || marks.length === 0) return null;
-          list.nextElementSibling.open = false;
+          const [list] = window.__sourced(scope);
+          const marks = (list?.lines ?? []).flatMap(line => [...line.querySelectorAll('[data-source-mark]')]);
+          if (!list?.details || marks.length === 0) return null;
+          list.details.open = false;
           // Enter goes to another number than the tap's, when there is one.
           const mark = how === 'click' ? marks[0] : marks.findLast(other => other.dataset.sourceMark !== marks[0].dataset.sourceMark) ?? marks.at(-1);
           if (how === 'click') mark.click(); else mark.focus();
@@ -536,7 +540,7 @@ async function main() {
         }
         return evaluate(async ({ scope, target }) => {
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const details = document.querySelector(`${scope} ul[data-sourced-facts]`).nextElementSibling;
+          const { details } = window.__sourced(scope)[0];
           const active = document.activeElement;
           let scroller = active?.parentElement;
           while (scroller && !(/auto|scroll/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)) scroller = scroller.parentElement;
@@ -545,8 +549,9 @@ async function main() {
           return { target, open: details.open, focused: active?.dataset.sourceEntry ?? null, inSources: details.contains(active), inView: box.top >= Math.max(view.top, 0) - 1 && box.bottom <= Math.min(view.bottom, innerHeight) + 1 };
         }, { scope, target });
       };
-      /** The Sources checks on every fact list in `scope`; the jumps on its first. Returns how many lists it saw. */
+      /** The Sources checks on every fact list in `scope`, a page's notes opened; the jumps on its first. Returns how many lists it saw. */
       const checkSources = async (label, scope, required = true) => {
+        await evaluate(scope => { for (const button of document.querySelectorAll(`${scope} [data-show-notes][aria-expanded="false"]`)) button.click(); }, scope);
         const lists = await readSources(scope);
         if (required || lists.length) {
           const problems = lists.map(sourcesProblem);
@@ -2894,7 +2899,7 @@ async function main() {
         await screenshot(`04-round-${n}-landed.png`);
         const reveal = await waitFor(() => {
           const sheet = document.querySelector('section[aria-labelledby="end-title"]');
-          return sheet ? { name: sheet.querySelector('#end-title > :last-child')?.textContent ?? '', text: sheet.innerText.replace(/\s+/g, ' '), tree: sheet.querySelector('ol[aria-label="Family tree"]')?.innerText.replace(/\s+/g, ' ') ?? '', focused: document.activeElement?.id ?? '' } : null;
+          return sheet ? { name: sheet.querySelector('#end-title > :last-child')?.textContent ?? '', text: sheet.innerText.replace(/\s+/g, ' '), tree: Object.fromEntries([...sheet.querySelectorAll('[data-page-section="classification"] [data-page-row]')].map(row => [row.dataset.pageRow, row.querySelector('dd').textContent.toLowerCase()])), focused: document.activeElement?.id ?? '' } : null;
         }, 'the round-end card', 10_000);
         check(`round ${n}: the round-end card names the mystery`, reveal.name === mysteryName, reveal.name);
         check(`round ${n}: focus moves to the round-end card's name`, reveal.focused === 'end-title', reveal.focused);
@@ -2904,8 +2909,9 @@ async function main() {
         });
         check(`round ${n}: the mystery's row rises to the top (it alone is outlined, and its name starts "On camera")`, sameList(landed.matched, [start.mysteryId]) && landed.first === start.mysteryId && landed.name.startsWith('On camera: '), JSON.stringify(landed));
         check(`round ${n}: the round-end card says the camera saw that animal's number`, reveal.text.includes(`The camera saw #${start.suspects.indexOf(start.mysteryId) + 1}`), reveal.text.slice(0, 120));
-        const { family, genus } = poolSpecies.get(start.mysteryId);
-        check(`round ${n}: the round-end card shows that animal's family tree`, reveal.tree.startsWith('Animalia › Chordata') && reveal.tree.toLowerCase().endsWith(`${family} › ${genus}`.toLowerCase()), JSON.stringify({ tree: reveal.tree, family, genus }));
+        const { className, taxonOrder, family, genus } = poolSpecies.get(start.mysteryId);
+        const ranks = { class: className, order: taxonOrder, family, genus };
+        check(`round ${n}: the round-end card shows that animal's family tree`, Object.keys(reveal.tree).join() === Object.keys(ranks).join() && Object.entries(ranks).every(([rank, latin]) => reveal.tree[rank].includes(latin.toLowerCase())), JSON.stringify({ tree: reveal.tree, ranks }));
         // The game's own grid turns into the replay (plan 052): the mystery's row outlined, and red exactly where an earned answer rules a suspect out.
         const replay = await evaluate(() => {
           const grid = document.querySelector('table[aria-label="How the evidence lined up"]');
@@ -2950,10 +2956,10 @@ async function main() {
         await checkSources(`round ${n}`, CARD);
         if (state.notes > 0) {
           const field = await evaluate(() => {
-            const section = document.querySelector('section[aria-labelledby="end-notes"]');
+            const section = document.querySelector('section[aria-labelledby="end-title"] [data-page-section="notes"]'); // open since checkSources
             return {
               witness: window.__cc.clue().witness,
-              items: [...(section?.querySelectorAll('[data-sourced-facts] > li') ?? [])].map(li => li.textContent?.trim() ?? ''),
+              items: [...(section?.querySelectorAll('[data-field-note]') ?? [])].map(li => li.textContent?.trim() ?? ''),
               sectionText: section?.innerText ?? '',
             };
           });
@@ -3694,6 +3700,7 @@ async function main() {
     await page('Page.navigate', { url: 'about:blank' });
     if (PARTS.includes('chapter')) await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
     if (PARTS.includes('panel')) await checkPanel({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), hints: roundHint, importSrc, check, report, screenshot });
+    if (PARTS.includes('journal')) await checkJournal({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));

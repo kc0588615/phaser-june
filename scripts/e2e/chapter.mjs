@@ -395,9 +395,10 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
   /** The first trail word anywhere on the page, spoken labels included, with the words around it; null when there is none. */
   const trailWord = async ({ evaluate }) => {
     const text = await evaluate(() => {
-      const notes = document.querySelector('section[aria-labelledby="end-notes"]')?.innerText ?? '';
+      // Not the records' own sentences: an animal may live along hiking trails.
+      const told = [...document.querySelectorAll('[data-fact], [data-field-note]')].map(el => el.innerText);
       const labels = [...document.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label'));
-      return [document.body.innerText.replace(notes, ''), ...labels].join(' | ');
+      return [told.reduce((text, fact) => text.replace(fact, ''), document.body.innerText), ...labels].join(' | ');
     });
     return text.replace(/trail camera/gi, '').match(new RegExp(`.{0,40}${TRAIL_WORDS.source}.{0,40}`, 'i'))?.[0] ?? null;
   };

@@ -122,3 +122,9 @@ export function animalPage(pool: CluePool, species: PoolSpecies, animal: Animal,
     keptBack: onBoard,
   };
 }
+
+/** Every fact's source in the page's reading order: the rows, the first notes, then the groups. */
+export const pageSources = ({ classification, places, body, notes }: AnimalPageData): Array<Source | null> => [
+  ...[...classification, ...places, ...body].flatMap(row => row.parts.map(part => part.source)),
+  ...(notes ? [...notes.first, ...notes.groups.flatMap(group => group.notes)].map(note => note.source) : []),
+];

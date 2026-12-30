@@ -27,9 +27,10 @@ import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
 import { explorePath } from '@/lib/explorePath';
 import { loadPictures } from '@/lib/pictures';
-import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, RoundEndSheet, roundEndAnnouncement, SuspectSheet } from './AnimalSheets';
+import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet, SuspectSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
 import { NotesButton } from './NotesButton';
+import { RoundEndSheet, roundEndAnnouncement } from './RoundEndSheet';
 import { RoundPanel } from './RoundPanel';
 import { HINT_TEXT, STAYS_OUT, hintStage, hintText, witnessOnBoard } from './roundHint';
 import { BOARD_KEYS_HINT, StatusTicker, type Fact, type NowKind } from './StatusTicker';
@@ -441,6 +442,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const placeName = chapterBoard?.title ?? (continent ? CONTINENT_NAMES[continent] : null);
   const picked = session && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
   const mystery = session && round ? session.book.byId.get(round.mysteryId) : undefined;
+  const mysterySpecies = mystery && speciesById.get(mystery.id);
   const chapterText = chapterBoard?.text ?? null;
   const trail = session?.trail;
   const inTrail = trail ? Math.min(rules.trailRounds, trail.rounds + (session?.end ? 0 : 1)) : 0;
@@ -563,8 +565,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           />
         )}
         {round?.status === 'out-of-moves' && <OutOfMovesSheet key="out-of-moves" round={round} chapterText={chapterText} nameOf={nameOf} onName={name} />}
-        {session && pool && mystery && reviewing && (
-          <RoundEndSheet key={`end-${session.roundNo}`} session={session} animal={mystery} species={speciesById.get(mystery.id)} citations={pool.citations} chapterText={chapterText} box={boardBox} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { nextRound(); board.current?.focus({ preventScroll: true }); })} />
+        {session && pool && mystery && mysterySpecies && reviewing && (
+          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={boardBox} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { nextRound(); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} journal={journal} records={records} ranges={ranges} onClose={() => setJournalOpen(false)} />}

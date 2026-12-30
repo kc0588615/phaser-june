@@ -12,7 +12,7 @@ import { LARGE, backdropMotion, drawerSideMotion, useOverlayPresence } from '@/l
 import { loadPictures } from '@/lib/pictures';
 import { FactsWithSources } from './FactsWithSources';
 import { GlossaryText } from './GlossaryText';
-import { RangeMap } from './RangeMap';
+import { RANGE_MAPS_CREDIT, RangeMap } from './RangeMap';
 import { CitationText } from './SourceList';
 import { PhotoCredit, SpeciesPortrait, portraitUrl } from './SpeciesPortrait';
 import { readMet } from './savedMet';
@@ -123,7 +123,7 @@ export function JournalSheet({ pool, journal, records, ranges, onClose }: {
               </details>
             </li>
           )}
-          {listed.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">Range maps: IUCN Red List and BirdLife International. Realms: One Earth Bioregions Framework, One Earth. 2023. Los Angeles, CA. oneearth.org</li>}
+          {listed.length > 0 && <li className="pb-xs text-center text-xxs text-neutral-7">{RANGE_MAPS_CREDIT}</li>}
         </ul>
       </motion.div>
     </div>

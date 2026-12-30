@@ -46,6 +46,9 @@ export interface ChapterBoard {
   onDone: () => void;
 }
 
+/** A chapter board's own lines; null in a game with a trail, whose hearts, score and points then show. */
+export type ChapterText = ChapterBoard['text'] | null;
+
 interface Content {
   pool: CluePool;
   animals: Animal[];

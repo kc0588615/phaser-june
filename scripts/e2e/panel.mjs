@@ -7,10 +7,9 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
+import { EXPLORE_KEY, savedRounds } from './savedRounds.mjs';
 
-const EXPLORE_KEY = 'cc:explore:game';
 const CONTINENT = 'africa';
-const EXPLORE_PATH = `/explore/?place=continent:${CONTINENT}`;
 /** What the layout gives each phone (plan, Design 2), in px. The board's size wins; a changed number is a changed design. */
 const PHONES = [
   { size: [390, 844], head: 64, row: 56, photo: 44, status: 56, board: 390 },
@@ -87,52 +86,8 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     watch(tab.sessionId);
     await setUpPage(page);
 
-    // The mark on the old window stops the wait from matching the page before: a navigation resolves before it unloads.
-    const load = async start => {
-      await evaluate(() => { window.__ccOldPage = true; });
-      await start();
-      await waitFor(() => !window.__ccOldPage && document.readyState === 'complete' && window.__cc?.clue?.() && window.__cc.state().ready && window.__cc.state().pins.length === 5 - window.__cc.clue().released.length, 'the board', 60_000);
-    };
-    const saved = key => evaluate(key => JSON.parse(sessionStorage.getItem(key)), key);
-    /** Round 1 of this seed, before any move, saved in the tab (a ?seed= game never is; the first one is kept for the next deals): a save that fits no round is dropped, its seed kept. */
-    let firstDeal = null;
-    const deal = async () => {
-      if (firstDeal) {
-        // From a chapter's page a reload alone would bring the chapter back.
-        if (await evaluate(path => location.pathname + location.search !== path, EXPLORE_PATH)) await load(() => page('Page.navigate', { url: `${base}${EXPLORE_PATH}` }));
-        await resumeWith(() => {}, EXPLORE_KEY, firstDeal);
-        return;
-      }
-      await load(() => page('Page.navigate', { url: `${base}${EXPLORE_PATH}` }));
-      const stale = { v: 1, seed, requested: CONTINENT, session: { round: { place: null } }, board: null };
-      await load(async () => {
-        await evaluate((key, stale) => window.addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(stale))), EXPLORE_KEY, stale);
-        await page('Page.reload');
-      });
-      await waitFor((key, seed) => JSON.parse(sessionStorage.getItem(key))?.seed === seed, 'the seeded round', 10_000, EXPLORE_KEY, seed);
-      firstDeal = await saved(EXPLORE_KEY);
-    };
-    /** The round saved under `key`, or the one given as `from`, with `change(save)` made to it. */
-    const resumeWith = async (change, key = EXPLORE_KEY, from = null) => {
-      const save = structuredClone(from ?? await saved(key));
-      change(save);
-      await load(async () => {
-        await evaluate((key, save) => window.addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(save))), key, save);
-        await page('Page.reload');
-      });
-    };
+    const { load, saved, deal, firstDeal, resumeWith, steadyFrames } = savedRounds(tab, { base, seed, continent: CONTINENT });
     const setSize = ([width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 600 ? 2 : 1, mobile: width < 600 });
-
-    /** Once ten frames in a row come on time (or after 10 s): a swipe within one long frame, as a page just loaded has, is no swipe. */
-    const steadyFrames = () => evaluate(async () => {
-      let last = performance.now();
-      for (let good = 0, end = last + 10_000; good < 10 && last < end;) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const now = performance.now();
-        good = now - last < 50 ? good + 1 : 0;
-        last = now;
-      }
-    });
 
     /** The table, the status row and the board as they stand, in px. */
     const layout = () => evaluate(() => {
@@ -1009,7 +964,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, lives: [...document.querySelectorAll('[aria-live]')].some(el => el.textContent.includes(old)), counted: [document.querySelector('main').innerText, ...[...document.querySelectorAll('[aria-live]')].map(el => el.textContent)].some(text => /\d+ of 20/.test(text)),
         ring: document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count ?? null,
       }), tag, old);
-      for (const [game, start, key, from] of [['a continent', deal, EXPLORE_KEY, firstDeal], ['a chapter', () => dealChapter(1), BOARD_KEY, dealt[1]]]) { // the chapter's last: the next check is on its page
+      for (const [game, start, key, from] of [['a continent', deal, EXPLORE_KEY, firstDeal()], ['a chapter', () => dealChapter(1), BOARD_KEY, dealt[1]]]) { // the chapter's last: the next check is on its page
         await start();
         const { orders, suspects } = from.session.round;
         const [asked, other] = orders;
