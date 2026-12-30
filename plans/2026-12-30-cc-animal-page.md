@@ -2,7 +2,7 @@
 mission: cc-animal-page
 project: critter-connect
 branch: agent/cc-animal-page
-status: active
+status: done
 started: 2026-12-30 03:15 UTC
 ---
 
@@ -947,9 +947,33 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - 2026-12-30 14:07 UTC · Code review (Astra): APPROVE_WITH_CHANGES, two must-fix. Both were measured in the browser on this branch and on the live site: real on both. Added as steps 16 and 17. No code changed, so no tests were run.
 - 2026-12-30 14:34 UTC · Step 16: where the grid leaves less than 240 px under it (a phone on its side), the mid-round card fills the screen or is closed, with no grid button, and is at the player's stop again once upright. The round-end card had the same fault and has the same rule (D53). One place decides it, in `AnimalGame.tsx`; the cards' box is now measured with no card open too, so one opened after a turn stands right at once. The `card` part checks a turtle round at 568×320 and Africa at 667×375, to the round's end and into the next round; seen to fail on the old code (`$S/s16-red.log`). Looked at the pictures of both cards: nothing to fix. Typecheck, lint and unit tests pass. E2E: `card` 182/182 (`$S/step-e2e/`, 336 s), `panel` with no failure (`$S/step-e2e/panel/`; the two failures of that run are in `card`: the new check left the tab on the turtle page, put right before the run above). Three faults were seen to fail (`$S/s16-faults.log`; `$S/scripts/s16-faults.sh` repeats them). (K): no check of `card` or `panel` is gone by this step.
 - 2026-12-30 14:55 UTC · Step 17: an arrow key from a pencil to a ruled-out animal, whose same pencil is off, now moves the focus to the card's words, so the arrows go on and Escape gives the focus back to the row (`GuideCard.tsx`, `onKeyDown`). The `card` part walks that way beside the grid and over the whole screen; both were seen to fail on the old code (`$S/s17-red.log`). Typecheck, lint and 326 tests pass. E2E: `card` 184/184 (`$S/step-e2e/`, 343 s). The run before it, started right after the unit tests with the machine at load 2, was 183/184: one timed touch, "a push up on the text, half", moved nothing (`$S/s17-flake.log`). It isn't in the code changed here, and it passed in the red run before and in the repeat on an idle machine: let the load fall before a `card` run. Every box is ticked and the code review is recorded, so the final Verification is next.
+- 2026-12-30 15:40 UTC · Final Verification on `cbb230c9`: typecheck, lint and 326 tests pass; full E2E 3621/3621, `notReached` empty (`$S/final-e2e/`); (K): the baseline kinds that are gone are those of steps 2, 9 and 10, each explained there; production build with `live-check.mjs` 10/10; `e2e:site` 444/444. Steps 16 and 17 changed the two cards, so their 52 screenshots were taken again and looked at: nothing to fix. The journal's 32 stay, since its code didn't change. `$S/step-e2e` and `.next` deleted. The release is next.
 
 ## Summary
 
-From Astra's code review, for the owner to decide (both are the same in the live game):
-- In the journal, Shift+Tab can move the keyboard focus to the game behind it.
-- A chosen pencil answer on the card shows by its darker box only. Screen readers hear it, but a mark such as a tick would show it without shades.
+An animal's information now looks the same after a round and in the journal, the journal tracks what you have learned, and the card during a round is full screen and follows your finger. No database, schema or content change.
+
+**What changed for the player**
+- **The animal page.** The round-end card and the journal share one page: photo and names, links (Red List for all 117 animals, Animal Diversity Web for 82), your record, classification, where it lives, body and life, field notes. Three notes show first, and one button opens them all, by category, each with its source. Class, order, family and world region say how many of their animals you have found. After a first find the round-end card marks "+1".
+- **The journal** opens on the family tree, with world regions as a second view. Animals still to find are a plain "?". Old journals keep every find. During a round it keeps back what answers that round, and says so.
+- **The card during a round** has one section per kind of question, with every sign listed, and class and order under the name. On phones it has three stops: full screen, under the grid, closed. You can drag it, flick it, or use the grid button and the keyboard. It remembers its stop for the round. On wide screens it stays where it was.
+- **Also fixed,** both also wrong in the live game: on a phone on its side the card's buttons were off the screen, and the arrow keys stopped at a ruled-out animal.
+
+**Verification**, on the commit before this record
+- `npm run e2e:fresh`, all six parts, seed 7: **3621 of 3621 checks pass**, no case unreached, no console error, no failed request (37 minutes).
+- Artifact: `/srv/critter-ai/agent-state/missions/cc-animal-page/final-e2e/` (`report.json`, screenshots, `run.log`). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`.
+- Typecheck, lint and 326 unit tests pass. The production build passes its 10 browser checks, and the website's suite passes 444 of 444.
+- Every kind of check the baseline had is still there, or the Log says what replaced it (steps 2, 9 and 10).
+
+**Screenshots:** `/srv/critter-ai/agent-state/missions/cc-animal-page/screens/`, 84 pictures named `<screen>-<size>-<light|dark>.png`, at 390×844, 375×667, 375×548 and 1280×800. `card-full`, `card-half`, `card-closed` (phones) and `card-side` (desktop); `end-won` and `end-lost`, each also as `-page` (scrolled to the classification); `journal-tree`, `journal-regions`; `page`, `page-notes`.
+
+**Reviews:** Fable, Astra and Gemini on the architecture: approve with changes, all must-fix items adopted. Astra on the code: approve with changes, both must-fix items fixed (steps 16 and 17).
+
+**For the owner to decide.** None of it blocks anything.
+- From Astra's code review, both the same in the live game: in the journal, Shift+Tab can move the keyboard focus to the game behind it; and a chosen pencil answer on the card shows by its darker box only. Screen readers hear it, but a mark such as a tick would show it without shades.
+- The website's pictures of the guide, the round-end card and the journal still show the old screens.
+- From the playtest (`docs/playtests/2026-12-30-animal-page.md`): a sideways swipe works on the title and the photo, not on the words; on a 375×548 phone the lower stop shows little more than the photo. On `main` too: small ranges such as the Hairy Frog's are hard to see, there is no gap under the journal's progress bar, and the Floreana Giant Tortoise has no photo.
+
+**Choices worth a look** (all under Decisions): the card closes when the moves run out (D1); a long flick down stops at the grid first (D14); the journal keeps back a little more than the brief lists (D2, D3); orders without a find have no name (D5); journal photos are sharper, so the first opening loads about 2.4 MB instead of 0.8 (D10); each round loads its maps and photos at the start, so a request never tells what you found (D11); 13 facts on 9 animals show a plain link as their source (D20).
+
+**Can't be tested here:** a real finger, and Safari's touch. The handoff item that comes with the release asks for that.
