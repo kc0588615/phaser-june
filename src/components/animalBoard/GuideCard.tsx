@@ -98,8 +98,9 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
     event.preventDefault();
     const focused = document.activeElement;
     step(event.key === 'ArrowLeft' ? -1 : 1);
-    // The next animal can lack the button that had the focus (a pencil where its answer is known): the keys go on from the text.
-    requestAnimationFrame(() => { if (!focused?.isConnected) body.current?.focus({ preventScroll: true }); });
+    // The next animal can lack the button that had the focus (a pencil where its answer is known) or have it off (ruled out):
+    // the keys go on from the text.
+    requestAnimationFrame(() => { if (!focused?.isConnected || focused.matches(':disabled')) body.current?.focus({ preventScroll: true }); });
   };
   return (
     <div ref={card} className="pointer-events-none fixed inset-0 z-[8200] flex items-end justify-center" {...presence} aria-modal={isModal} aria-labelledby={titleId}>

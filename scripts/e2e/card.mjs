@@ -745,8 +745,25 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       await isAxeClean('beside the grid');
       await closeCard();
 
-      // Named from the whole screen.
+      // By arrow keys from a pencil to a ruled-out animal, whose same pencil is off.
+      await evaluate(id => window.__keyMark(id, true), third);
+      await sleep(800); // its row moves down
+      const walkPastRuledOut = async where => {
+        await openByKeys(second);
+        const from = await evaluate(pencil => { const button = document.querySelector(pencil); button.focus(); return document.activeElement === button; }, pencilNo);
+        const walk = [];
+        for (let i = 0; i < 2; i++) { await press('ArrowRight'); await sleep(300); walk.push(await focusNow()); }
+        const isOff = await evaluate(id => document.querySelector(`tr[data-suspect="${id}"] td[data-pencil] button`).disabled, third);
+        await press('Escape');
+        const closed = await cardGone(), { focus } = await cover();
+        check(`${covers}: ${where}, the arrow keys go on past a ruled-out animal from a pencil it turns off, and Escape gives the focus back to the row`, from && isOff && walk.every(at => at.onBody) && same(walk.map(at => at.name), [third, suspects[3]].map(id => animalOf(id).name)) && closed && focus === `row ${second}`, JSON.stringify({ from, isOff, walk, closed, focus }));
+      };
+      await walkPastRuledOut('beside the grid');
       await setSize(PHONE);
+      await walkPastRuledOut('over the whole screen');
+      await evaluate(id => window.__keyMark(id, false), third);
+
+      // Named from the whole screen.
       await openByKeys(mysteryId);
       const beforeName = await cover();
       await click(`${GUIDE} [data-name-it]`);
