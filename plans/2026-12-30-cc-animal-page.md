@@ -101,7 +101,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -431,6 +431,28 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Note categories (§3).** Valid `taxonomy` and `key_fact` clues lack mappings. Throwing during pool loading would prevent the entire game from opening. Cover every supported category and preserve compatibility with newer content.
+2. **Spoiler protection (§7).** Visible trait rows retain source links through `SourceList`, allowing players to reach hidden species information. Apply the spoiler policy to citations and map credits as well as primary links.
+3. **First-find tracking (§5).** `timesSolved === 1` cannot reliably identify what a particular round added. Another tab can record a repeat before the original result reloads. Preserve the first-find result with the saved round.
+4. **Keyboard isolation (§10).** At half height, the covered board remains focusable and accepts keyboard moves. Keep the visible grid interactive while making covered controls inert.
+
+SHOULD-CONSIDER:
+1. Reuse `GEM_CATEGORIES` for note grouping to avoid maintaining another category mapping.
+2. Give touch scrolling and dragging one shared gesture decision.
+3. Explicitly coordinate focus restoration with exit animations and automatic round completion.
+4. Match ADW links by full scientific name or verified aliases. An epithet alone does not establish species identity.
+5. Review based on `agent/cc-animal-page` at `27406485`. Remote freshness remains unverified because the read-only workspace blocked fetching.
+
+**Lead's check, for the Revision** (all four hold in the code at `27406485`; nothing decided here):
+1. The same finding as Fable's MUST-FIX. `GEM_CATEGORIES` (`categories.ts:18`) already groups every clue and fact category under the labels this page needs, but it puts behavior and diet together and names a "Family tree" group. Its fact categories are plain strings, so the compiler still can't prove those.
+2. A kept-back page drops links, map, notes and detail sentences, but its remaining trait rows keep their `source`, and `SourceList` prints the page's URL, often the animal's own page. The map's credit already goes with the map.
+3. Real but rare: tab A finds an animal (1), tab B finds it again (2), tab A reloads, and its "+1" is gone. `useJournal` merges with storage on every save, so the count alone can't say which round was first.
+4. True today as well: the board (`AnimalGame.tsx:507-521`) keeps `tabIndex=0` and `onBoardKey` under the open guide. Its own spoken line (`:520`) is inside it, so it has to move out before the board turns inert (Fable's missed point 2).
+Freshness: fetched after the review; `origin/main` has nothing new.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -451,5 +473,6 @@ SHOULD-CONSIDER:
 - 2026-12-30 03:49 UTC · Baseline: typecheck, lint and 324 unit tests pass; full E2E 2776/2776 (seed 7, 29 min). Counts, notes and links measured on the live pool; ADW links are 82, not 81.
 - 2026-12-30 04:08 UTC · Architecture: eight findings and the target design for all three parts written by `architect`; the lead spot-checked its main code claims (journal spoilers, guide status, dead code, versions) and they hold. No code changed.
 - 2026-12-30 04:22 UTC · Fable review: APPROVE_WITH_CHANGES, one MUST-FIX (the note-category table misses `taxonomy` and `key_fact` clues and would stop the game loading), five missed points; all ten decisions accepted. The lead checked the MUST-FIX and the five live regions in the code: both hold. For the Revision stage. No code changed.
+- 2026-12-30 04:24 UTC · Astra review: APPROVE_WITH_CHANGES, four MUST-FIX (note categories, as Fable; source links on a kept-back page; "+1" with two tabs; the covered board still takes keys). The lead checked each in the code: all hold. For the Revision stage. No code changed.
 
 ## Summary
