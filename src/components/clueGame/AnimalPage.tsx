@@ -68,19 +68,23 @@ export function AnimalPage({ data, species, heading, photo, record, range, citat
       <Section name="classification" title="Classification">
         <Rows rows={data.classification} markOf={markOf} />
       </Section>
-      <Section name="places" title="Where it lives">
-        {data.map && <RangeMap range={range} name={species.commonName} />}
-        <Rows rows={data.places} markOf={markOf} />
-        {data.map && (
-          <p className="m-0 mt-xs text-xxs text-neutral-7" data-map-credit>
-            {data.map.credit && <><CitationText citation={data.map.credit} />{' '}</>}{RANGE_MAPS_CREDIT}
-          </p>
-        )}
-      </Section>
+      {/* A round can keep back all of it: its map always, and every row when it asks for region, waters and habitat. */}
+      {(data.map || data.places.length > 0) && (
+        <Section name="places" title="Where it lives">
+          {data.map && <RangeMap range={range} name={species.commonName} />}
+          <Rows rows={data.places} markOf={markOf} />
+          {data.map && (
+            <p className="m-0 mt-xs text-xxs text-neutral-7" data-map-credit>
+              {data.map.credit && <><CitationText citation={data.map.credit} />{' '}</>}{RANGE_MAPS_CREDIT}
+            </p>
+          )}
+        </Section>
+      )}
       <Section name="body" title="Body and life">
         <Rows rows={data.body} markOf={markOf} />
       </Section>
       {data.notes && <Notes notes={data.notes} markOf={markOf} />}
+      {data.keptBack && <p className="m-0 text-s text-neutral-7" data-kept-back>The rest is back when this round ends.</p>}
       {list}
     </article>
   );
