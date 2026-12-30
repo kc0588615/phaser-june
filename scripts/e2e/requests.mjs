@@ -232,9 +232,14 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         .map(portrait => ({ src: portrait.querySelector('img')?.src ?? null, badge: portrait.textContent })), JOURNAL);
       await screenshot(`13-requests-journal-${found.length}.png`, tab);
       // The first and the last find's page, notes open: with none found there is none to open, and the requests must be the same.
+      // The first can be an animal of the board, whose page keeps its notes back while the round runs; the last never is.
       for (const at of found.length ? [0, -1] : []) {
         await evaluate((selector, at) => [...document.querySelectorAll(`${selector} [data-tile]`)].at(at).click(), JOURNAL, at);
-        await waitFor(selector => { const button = document.querySelector(`${selector} [data-animal-page] [data-show-notes]`); button?.click(); return Boolean(button); }, 'an animal\'s page', 5000, JOURNAL);
+        await waitFor((selector, mayKeepBack) => {
+          const animalPage = document.querySelector(`${selector} [data-animal-page]`), button = animalPage?.querySelector('[data-show-notes]');
+          button?.click();
+          return Boolean(button || (mayKeepBack && animalPage?.querySelector('[data-kept-back]')));
+        }, 'an animal\'s page', 5000, JOURNAL, at === 0);
         await settled('an animal\'s page was opened');
         await evaluate(selector => document.querySelector(`${selector} button[aria-label^="Back"]`).click(), JOURNAL);
       }
