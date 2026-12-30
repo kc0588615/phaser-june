@@ -9,6 +9,7 @@
 // In the grid, an animal's name pill picks it (tap), opens its field guide (hold)
 // and rules it out (slide right).
 import Head from 'next/head';
+import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
@@ -95,6 +96,10 @@ const WIDE = '(min-width: 64rem) and (min-height: 538px)';
 const BESIDE = '(min-width: 48rem)';
 /** Where the status line is drawn (its `roomy:flex md:flex`). */
 const TICKER_SHOWN = '(min-height: 560px), (min-width: 48rem)';
+
+/** The least height (px) of a card under the grid: its head, its buttons and a few lines. With less, as on a phone on its
+ *  side, it stands over the whole screen. */
+const MIN_CARD_PX = 240;
 
 function useMedia(query: string): boolean {
   const [matches, setMatches] = useState(false);
@@ -183,7 +188,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const board = useRef<HTMLElement>(null);
   const gridBox = useRef<HTMLDivElement>(null);
   const statusRow = useRef<HTMLDivElement>(null);
-  // The drawers' box: the top as above; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
+  // The drawers' box: the top as above, or 0 where that leaves less than MIN_CARD_PX; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
   const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0 });
   // A field guide is drawn only while the round plays: out of moves, the name is still to be given.
   const playing = session?.round.status === 'playing';
@@ -192,17 +197,18 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const page = useRef<HTMLElement>(null);
   const guideCard = useRef<HTMLDivElement>(null);
   const guideTitle = useRef<HTMLHeadingElement>(null);
-  const covers: Cover = !isGuideOpen || beside ? null : cardStop === 'full' ? 'page' : 'board';
-  useCardCover({ isOpen: isGuideOpen, covers, page, board, statusRow, card: guideCard, title: guideTitle });
+  /** A card on a phone has no room under the grid. The stop the player chose stays, for when it has. */
+  const isTight = !beside && boardBox.top === 0;
+  const stop = isTight ? 'full' : cardStop;
   const drawerUp = isGuideOpen || Boolean(session?.end);
+  // Measured with no drawer up too: one that opens finds the box of the screen as it is now.
   useLayoutEffect(() => {
-    if (!drawerUp) return;
     const measure = () => {
       const box = board.current?.getBoundingClientRect();
       if (!box) { setBoardBox({ top: 0, left: 0, width: window.innerWidth }); return; }
       const row = statusRow.current?.getBoundingClientRect();
       const top = row && row.bottom <= box.top + 0.5 ? row.top : box.top;
-      setBoardBox({ top, left: box.left, width: box.width });
+      setBoardBox({ top: window.innerHeight - top < MIN_CARD_PX ? 0 : top, left: box.left, width: box.width });
     };
     measure();
     // The grid above can change height (the board's keys under it on a short phone), moving the board.
@@ -479,6 +485,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const onLanded = useCallback(() => setLanded(roundNo ?? 0), [roundNo]);
   const onRowOrder = useCallback((ids: number[]) => setRowOrder({ roundNo: roundNo ?? 0, ids }), [roundNo, setRowOrder]);
   const reviewing = Boolean(end) && !boardBusy && landed === roundNo;
+  const covers: Cover = beside ? null : isGuideOpen ? (stop === 'full' ? 'page' : 'board') : reviewing && isTight ? 'page' : null;
+  useCardCover({ isOpen: isGuideOpen, covers, page, board, statusRow, card: guideCard, title: guideTitle });
   // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
   const notesOpen = !wide && sheet?.kind === 'notes';
   // The status line is hidden (short screens, a background tab) or covered: nothing on it counts as read.
@@ -572,7 +580,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
 
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
-        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={cardStop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
+        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={stop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
         {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu
@@ -595,7 +603,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         )}
         {round?.status === 'out-of-moves' && <OutOfMovesSheet key="out-of-moves" round={round} chapterText={chapterText} nameOf={nameOf} onName={name} />}
         {session && pool && mystery && mysterySpecies && reviewing && (
-          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={boardBox} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { nextRound(); board.current?.focus({ preventScroll: true }); })} />
+          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={boardBox} coversGrid={isTight} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}

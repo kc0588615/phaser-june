@@ -617,8 +617,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       const BOARD = 'section[aria-label="Game board"]';
       /** What is inert, whether the card says it is all there is, and where the focus is. */
       const cover = () => evaluate((guide, board) => window.__cover(guide, board), GUIDE, BOARD);
-      await region.deal();
-      await evaluate(() => {
+      /** For the page just loaded: what `cover` reads. */
+      const setUpCover = () => evaluate(() => {
         window.__focusAt = board => {
           const { activeElement: at } = document;
           if (at === document.body) return 'page';
@@ -633,6 +633,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           modal: document.querySelector(guide)?.getAttribute('aria-modal') ?? null, focus: window.__focusAt(board),
         });
       });
+      await region.deal();
+      await setUpCover();
       const PAGE = ['page'], UNDER = ['board', 'status row'];
       /** Where Tab goes, `times` times. */
       const tabs = async (times, shift = false) => {
@@ -754,6 +756,78 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       await sleep(400);
       const named = await cover();
       check(`${covers}: named from the whole screen, the page is free and the focus on the round-end card's name`, same(beforeName.inert, PAGE) && same(named, { inert: [], modal: null, focus: 'end-title' }), JSON.stringify({ beforeName, named }));
+
+      // ---- A phone on its side, where the grid leaves no room for a card under it ----
+
+      // The continent game last: what follows loads its page again.
+      for (const [name, start, LOW] of [['turtle round 1', dealTurtles, [568, 320, true]], ['the continent game', region.deal, [667, 375, true]]]) {
+        const label = `card: on its side at ${LOW.slice(0, 2).join('x')}, ${name}`;
+        await setSize(PHONE);
+        await start();
+        await setUpCover();
+        const { suspects: [one, two], mysteryId } = await clueNow();
+        const under = start === dealTurtles ? ['board'] : UNDER; // a chapter's board has no status row
+        /** Over the whole screen or closed: no grid button, and all its other buttons in view. */
+        const isWhole = seen => seen.stop === 'full' && same(seen.box, [0, 0, ...LOW.slice(0, 2)]) && seen.handle && seen.grid === null && seen.buttons >= 9 && seen.covered.length === 0;
+        const isCovered = seen => same(seen, { inert: PAGE, modal: 'true', focus: 'name' });
+        /** Drags its name down by `dy` and says whether it closed. */
+        const pull = async (dy, how) => {
+          await dragFrom(page, await pointOf(`${GUIDE} [data-guide-name]`), [0, dy], how);
+          await sleep(400);
+          return evaluate(guide => !document.querySelector(guide), GUIDE);
+        };
+        await openByKeys(one);
+        await tap(`${GUIDE} [data-guide-stop]`);
+        const upright = await place();
+        await setSize(LOW);
+        const low = await place(), lowCover = await cover();
+        check(`${label}: turned there from the lower stop it fills the screen, its buttons in view, with no grid button, and the page is inert`, isHalf(upright, PHONE) && isWhole(low) && isCovered(lowCover), JSON.stringify({ upright, low, lowCover }));
+        await screenshot(`45-card-low-${LOW[0]}.png`, tab);
+        await setSize(PHONE);
+        const back = await place(), backCover = await cover();
+        check(`${label}: turned back it stands at the lower stop again, the grid free`, isHalf(back, PHONE) && inReach(back) && same(backCover.inert, under), JSON.stringify({ back, backCover }));
+        await setSize(LOW);
+        await place();
+        const stayed = !await pull(60, { px: 6, ms: 14, rest: 250 }) && isWhole(await place());
+        const flicked = await pull(100, { px: 25, ms: 6 }), after = await cover();
+        check(`${label}: a short drag leaves it there, and a flick down closes it and frees the page`, stayed && flicked && isFree(after), JSON.stringify({ stayed, flicked, after }));
+        await setSize(PHONE);
+        const reopened = await openByKeys(two), reopenedCover = await cover();
+        check(`${label}: closed there and opened upright, it stands at the lower stop, and the focus stays on the row`, isHalf(reopened, PHONE) && same(reopenedCover, { inert: under, modal: 'false', focus: `row ${two}` }), JSON.stringify({ reopened, reopenedCover }));
+        await closeCard();
+        await setSize(LOW);
+        const opened = await openByKeys(two), openedCover = await cover();
+        check(`${label}: opened there it fills the screen, and the page is inert`, isWhole(opened) && isCovered(openedCover), JSON.stringify({ opened, openedCover }));
+        const dragged = await pull(LOW[1] * 0.7, { px: 6, ms: 14, rest: 250 });
+        check(`${label}: a slow drag to the foot closes it`, dragged && isFree(await cover()));
+
+        // The round's end there: the same rule.
+        await openByKeys(mysteryId);
+        await click(`${GUIDE} [data-name-it]`);
+        await waitFor(guide => Boolean(document.querySelector(`${guide} [data-name-confirm]`)), 'the ask', 3000, GUIDE);
+        await click(`${GUIDE} [data-name-confirm] .btn-primary`);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
+        await sleep(600);
+        const endCard = async () => ({
+          ...await evaluate(card => {
+            const root = document.querySelector(card), next = root.querySelector('.btn-primary').getBoundingClientRect();
+            return { top: Math.round(root.getBoundingClientRect().top), next: Math.round(innerHeight - next.bottom), words: root.querySelector('[role="region"]').clientHeight, key: Boolean(root.querySelector('#end-key')) };
+          }, CARD), ...await cover(),
+        });
+        const endLow = await endCard();
+        check(`${label}: the round-end card fills the screen, its button in view, without the key to the grid it covers, and the page is inert`, endLow.top === 0 && endLow.next >= 0 && endLow.words > 150 && !endLow.key && same(endLow.inert, PAGE) && endLow.focus === 'end-title', JSON.stringify(endLow));
+        await screenshot(`45-end-low-${LOW[0]}.png`, tab);
+        await setSize(PHONE);
+        const endUpright = await endCard();
+        check(`${label}: ... and upright it stands under the grid again, with the key and the page free`, endUpright.top === upright.half && endUpright.next >= 0 && endUpright.key && isFree(endUpright), JSON.stringify({ endUpright, half: upright.half }));
+        if (start === dealTurtles) continue; // its button leaves the board
+        await setSize(LOW);
+        await click(`${CARD} .btn-primary`);
+        await waitFor(() => window.__cc.clue().roundNo === 2 && window.__cc.clue().status === 'playing', 'the next round', 15_000);
+        const nextRound = await cover();
+        check(`${label}: its button starts the next round, with the page free and the focus on the board`, isFree(nextRound) && nextRound.focus === 'board', JSON.stringify(nextRound));
+      }
+      await setSize(PHONE);
     }
 
     // ---- It goes when the round stops ----

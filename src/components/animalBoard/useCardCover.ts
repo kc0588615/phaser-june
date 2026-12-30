@@ -1,10 +1,12 @@
 // What the open field guide covers takes no focus, no keys and no reading aloud (plan 2026-12-30-cc-animal-page, item 10),
-// and the focus goes into the card and back with it.
+// and the focus goes into the card and back with it. A round-end card over the whole screen covers the page too, but takes
+// the focus itself.
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** Over the whole screen, over the board and the status row above it, or over nothing that still counts. */
 export type Cover = 'page' | 'board' | null;
 
+/** `isOpen`: the field guide is. */
 export function useCardCover({ isOpen, covers, page, board, statusRow, card, title }: {
   isOpen: boolean;
   covers: Cover;

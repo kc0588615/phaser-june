@@ -43,7 +43,8 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
   kept: KeptBack | null;
   /** On a chapter's board: no score. */
   inChapter: boolean;
-  /** The board's top edge (px from the viewport top): the card reaches up to it, or on a phone over the whole screen. */
+  /** The board's top edge (px from the viewport top): the card reaches up to it, or on a phone over the whole screen.
+   *  0 on a phone: no room for a card under the grid, so it has no lower stop. */
   half: number;
   /** The grid is beside the board, not above it: the card has one place. */
   beside: boolean;
@@ -129,7 +130,7 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
                     </button>
                   ))}
                 </span>
-                {!beside && (
+                {!beside && half > 0 && (
                   <button type="button" data-guide-stop onClick={() => onStop(stop === 'full' ? 'half' : 'full')} className="btn btn-ghost btn-icon mr-xxs h-9 w-9 justify-self-end p-zero" aria-label={stop === 'full' ? 'Show the grid' : 'Fill the screen'}>
                     {stop === 'full' ? <Grid3x3 className="h-5 w-5" aria-hidden="true" /> : <Maximize2 className="h-5 w-5" aria-hidden="true" />}
                   </button>

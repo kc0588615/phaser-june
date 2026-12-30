@@ -121,7 +121,7 @@ A suspect's own card while the round plays: a section for each question category
 _Avoid_: profile, card, dossier
 
 **Stop**:
-A place where the field guide stands on a phone: over the whole screen, or under the grid with the grid in view. The player drags it, flicks it or uses its grid button; past the lower stop it closes. It opens over the whole screen in each new round, and otherwise where the player left it. Beside the grid (wide screens) it has one place and no stops.
+A place where the field guide stands on a phone: over the whole screen, or under the grid with the grid in view. The player drags it, flicks it or uses its grid button; past the lower stop it closes. A small phone on its side has no room for the lower one. It opens over the whole screen in each new round, and otherwise where the player left it. Beside the grid (wide screens) it has one place and no stops.
 _Avoid_: snap point, position, mode
 
 **Sign**:

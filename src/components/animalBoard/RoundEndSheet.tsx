@@ -37,7 +37,7 @@ export function roundEndAnnouncement(session: AnimalSession, animal: Animal, cha
 /** A grid-key swatch: a cell of the replay grid, small, with the answered cells' edge. */
 const SWATCH = 'h-5 w-7 shrink-0 rounded-xs shadow-[inset_0_0_0_1px_var(--control-edge)]';
 
-export function RoundEndSheet({ session, pool, animal, species, entry, counts, isFirstFind, range, chapterText, box, nameOf, onNext }: {
+export function RoundEndSheet({ session, pool, animal, species, entry, counts, isFirstFind, range, chapterText, box, coversGrid, nameOf, onNext }: {
   session: AnimalSession; pool: CluePool; animal: Animal; species: PoolSpecies;
   /** The player's finds of this animal, a find just made included. */
   entry: JournalEntry | undefined;
@@ -49,6 +49,8 @@ export function RoundEndSheet({ session, pool, animal, species, entry, counts, i
   chapterText: ChapterText;
   /** The board's box (px, viewport): the card covers the board only, so the grid (above, or beside on desktop) shows the replay (plan 052). */
   box: { top: number; left: number; width: number };
+  /** No room under the grid (a phone on its side): the card is over it, so its key says nothing. */
+  coversGrid: boolean;
   nameOf: (id: number) => string; onNext: () => void;
 }) {
   const { round, end, trail } = session;
@@ -152,7 +154,7 @@ export function RoundEndSheet({ session, pool, animal, species, entry, counts, i
             )}
           </AnimalPage>
           {/* The key to the replay in the grid above: one row per kind of cell it shows. */}
-          <section aria-labelledby="end-key" className="flex flex-col gap-xs rounded-s bg-neutral-2 px-m py-s">
+          {!coversGrid && <section aria-labelledby="end-key" className="flex flex-col gap-xs rounded-s bg-neutral-2 px-m py-s">
             <h3 id="end-key" className={`${LABEL} tracking-[0.04em]`}>Reading the grid above</h3>
             <ul className="m-0 flex list-none flex-col gap-xs p-0 text-s text-neutral-8">
               {answered ? (
@@ -166,7 +168,7 @@ export function RoundEndSheet({ session, pool, animal, species, entry, counts, i
                 </>
               ) : <li>No question was answered this time.</li>}
             </ul>
-          </section>
+          </section>}
         </div>
         </div>
         <div className="relative flex shrink-0 flex-col gap-s px-l pb-[max(var(--space-l),env(safe-area-inset-bottom))] pt-xs">

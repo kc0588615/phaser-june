@@ -44,9 +44,9 @@ function kindOf({ zone, dx, dy, atTop }: { zone: Zone; dx: number; dy: number; a
   return zone === 'head' || (dy > 0 && atTop) ? 'card' : 'none';
 }
 
-/** A flick goes one stop on from where the gesture began, however far it went; anything slower to the nearest. */
+/** A flick goes one stop on from where the gesture began, however far it went; anything slower to the nearest. `half` 0: no lower stop. */
 function stopAfter({ from, y, velocity, half, closed }: { from: CardStop; y: number; velocity: number; half: number; closed: number }): CardStop | 'closed' {
-  const stops = [{ stop: 'full', top: 0 }, { stop: 'half', top: half }, { stop: 'closed', top: closed }] as const;
+  const stops = ([{ stop: 'full', top: 0 }, { stop: 'half', top: half }, { stop: 'closed', top: closed }] as const).filter(at => at.stop !== 'half' || half > 0);
   if (Math.abs(velocity) > FLICK) {
     const next = stops.findIndex(({ stop }) => stop === from) + Math.sign(velocity);
     return stops[Math.min(Math.max(next, 0), stops.length - 1)].stop;
@@ -63,7 +63,7 @@ function speedAt(lift: number, moves: Move[]) {
   return seconds > 0 ? { x: (last.x - first.x) / seconds, y: (last.y - first.y) / seconds } : { x: 0, y: 0 };
 }
 
-/** `half`: the board's top edge, px from the viewport's. `card`: an element around the card. Returns the card's style and
+/** `half`: the board's top edge, px from the viewport's; 0 where there is no lower stop. `card`: an element around the card. Returns the card's style and
  *  gestures, `x` for the photo row, and refs for the parts a touch can start on. */
 export function useCardStops({ card, stop, half, beside, onStop, onClose, onStep }: {
   card: RefObject<HTMLElement>;
@@ -85,18 +85,18 @@ export function useCardStops({ card, stop, half, beside, onStop, onClose, onStep
   const place = { height, y: below, paddingTop, borderTopLeftRadius: radius, borderTopRightRadius: radius };
   const reduce = useReducedMotion();
   const isPresent = useIsPresent();
-  const last = useRef(stop);
+  const last = useRef({ stop, half });
   // A new stop slides there; a new size or layout stands there at once. One dragged away leaves from where it was let go,
   // and stands at its stop again if it is opened before it has left.
   // This effect stays below the values above: they listen to `y` anew after each render, and a jump before that is lost.
   useLayoutEffect(() => {
     if (!isPresent) return;
-    const moved = last.current !== stop;
-    last.current = stop;
+    const moved = last.current.stop !== stop && last.current.half === half;
+    last.current = { stop, half };
     if (!moved || beside || reduce) { y.jump(target); return; }
     const slide = animate(y, target, LARGE);
     return () => slide.stop();
-  }, [y, stop, target, beside, reduce, isPresent]);
+  }, [y, stop, half, target, beside, reduce, isPresent]);
 
   const body = useRef<HTMLDivElement>(null);
   const photoRow = useRef<HTMLDivElement>(null);
