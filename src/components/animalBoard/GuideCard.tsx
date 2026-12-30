@@ -1,8 +1,9 @@
 // An animal's field guide while its round plays (plan 045; its sections: plan 2026-12-30-cc-animal-page, item 9): the
 // photo with its class and order, then a section per question category, each question beside the traits and signs that bear
 // on it. It hides what answers the round's questions (spoilers.ts). Rule out and the round's one name (plan 053) are here.
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Ban, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
+// On a phone it stands over the whole screen or under the grid (item 10, useCardStops); beside the grid it has one place.
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowUpRight, Ban, Camera, ChevronLeft, ChevronRight, Grid3x3, Maximize2, X } from 'lucide-react';
 import { animate, motion, useMotionValue, useReducedMotion, type PanInfo } from 'motion/react';
 import { PENCIL_POINTS, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
@@ -11,12 +12,14 @@ import type { PoolSpecies } from '@/clueGame/pool';
 import { rankLabel, type Animal } from '@/clueGame/questionMatch';
 import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
 import { isKept, type KeptBack } from '@/clueGame/spoilers';
-import { LABEL, NOTICE, Sheet } from '@/components/clueGame/Sheet';
+import { LABEL, NOTICE } from '@/components/clueGame/Sheet';
 import { PhotoCredit } from '@/components/clueGame/SpeciesPortrait';
-import { SMALL } from '@/lib/motion';
+import { useEscapeKey } from '@/components/clueGame/useEscapeKey';
+import { SMALL, drawerUpMotion, useOverlayPresence } from '@/lib/motion';
 import { SuspectPhoto } from './AnimalCard';
 import { CHIP, SignChip } from './AnimalSheets';
 import { CategoryMark } from './CategoryMark';
+import { useCardStops, type CardStop } from './useCardStops';
 
 /** Horizontal travel (px) that counts as a swipe on the title row. */
 const SWIPE = 40;
@@ -25,17 +28,25 @@ const GUIDE_SWIPE_HINT_KEY = 'critter-connect:guide-swipe-hint:v1';
 /** The groups it names; the family's plain name can answer a question, so it is never here. */
 const RANKS = [{ rank: 'class', label: 'Class' }, { rank: 'order', label: 'Order' }] as const;
 
+/** Its contents keep to a phone's width in the middle of a wider card. */
+const COLUMN = 'mx-auto w-full max-w-md';
+
 type PencilValue = 'yes' | 'no';
 
 /** Drawn only while the round plays (AnimalGame), so an answer not scouted yet is always still open. */
-export function GuideCard({ animal, speciesById, round, kept, inChapter, top, pencil, onPencil, onMark, onName, onShow, onClose }: {
+export function GuideCard({ animal, speciesById, round, kept, inChapter, half, beside, stop, onStop, pencil, onPencil, onMark, onName, onShow, onClose }: {
   animal: Animal; speciesById: Map<number, PoolSpecies>; round: AnimalRound;
   /** What the round keeps back of its animals. */
   kept: KeptBack | null;
   /** On a chapter's board: no score. */
   inChapter: boolean;
-  /** The board's top edge (px from the viewport top): the drawer reaches up to it. */
-  top: number;
+  /** The board's top edge (px from the viewport top): the card reaches up to it, or on a phone over the whole screen. */
+  half: number;
+  /** The grid is beside the board, not above it: the card has one place. */
+  beside: boolean;
+  /** Where the card stands on a phone. */
+  stop: CardStop;
+  onStop: (stop: CardStop) => void;
   pencil: Readonly<Record<string, PencilValue>>;
   /** Pencil a guess for a hidden answer (null clears it), right here while reading the guide. */
   onPencil: (tag: string, value: PencilValue | null) => void;
@@ -85,134 +96,160 @@ export function GuideCard({ animal, speciesById, round, kept, inChapter, top, pe
     && round.suspects.some((id, i) => id !== animal.id && !round.released.includes(id) && round.orders.some(order => !order.seen[i] && pencil[`${id}:${order.tag}`]));
   useEffect(() => setConfirming(false), [animal.id, marked]);
   const sections = guideSections(animal, round.orders, kept);
+  const place = useCardStops({ stop, half, beside });
+  useEscapeKey(onClose);
+  const titleId = useId();
+  const presence = useOverlayPresence();
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const focused = document.activeElement;
+    step(event.key === 'ArrowLeft' ? -1 : 1);
+    // The next animal can lack the button that had the focus (a pencil where its answer is known): the keys go on from the text.
+    requestAnimationFrame(() => { if (!focused?.isConnected) body.current?.focus({ preventScroll: true }); });
+  };
+  const onHeaderUp = (event: React.PointerEvent) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(event.clientY - start.y)) step(dx < 0 ? 1 : -1);
+  };
   return (
-    <Sheet
-      // At least two lines tall so the body doesn't jump between short and long names; never clipped (grades 6-12 must
-      // read it whole). No number badge: the number tiles under it already show which animal this is.
-      title={<span data-guide-name className="flex min-h-[2lh] items-center">{animal.name}</span>}
-      center
-      before={<button type="button" onClick={() => step(-1)} className="btn btn-ghost btn-icon shrink-0" aria-label="Previous animal"><ChevronLeft className="h-5 w-5" /></button>}
-      after={<button type="button" onClick={() => step(1)} className="btn btn-ghost btn-icon shrink-0" aria-label="Next animal"><ChevronRight className="h-5 w-5" /></button>}
-      detail={(
-        <span className="flex gap-xxs" role="group" aria-label={`Animal ${index + 1} of ${suspects.length}`}>
-          {suspects.map((id, i) => (
-            <button
-              key={id}
-              type="button"
-              data-guide-number={i + 1}
-              aria-label={`Animal ${i + 1}`}
-              aria-current={i === index || undefined}
-              onClick={() => { if (i !== index) show(id, i > index ? 1 : -1); }}
-              className={`h-6 w-6 rounded-xs font-data text-xs ${i === index ? 'bg-neutral-10 text-neutral-1' : 'bg-neutral-3 text-neutral-8'}`}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </span>
-      )}
-      headerProps={{
-        className: 'touch-pan-y',
-        onPointerDown: event => { swipe.current = { x: event.clientX, y: event.clientY }; },
-        onPointerUp: event => {
-          const start = swipe.current;
-          swipe.current = null;
-          if (!start) return;
-          const dx = event.clientX - start.x;
-          if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(event.clientY - start.y)) step(dx < 0 ? 1 : -1);
-        },
-        onPointerCancel: () => { swipe.current = null; },
-      }}
-      bodyProps={{ ref: body, role: 'region', 'aria-label': `About the ${animal.name}` }}
-      onKeyDown={event => {
-        if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        event.preventDefault();
-        const focused = document.activeElement;
-        step(event.key === 'ArrowLeft' ? -1 : 1);
-        // The next animal can lack the button that had the focus (a pencil where its answer is known): the keys go on from the text.
-        requestAnimationFrame(() => { if (!focused?.isConnected) body.current?.focus({ preventScroll: true }); });
-      }}
-      onClose={onClose}
-      modeless
-      top={top}
-      footer={released ? undefined : confirming ? (
-        <div className="flex flex-1 flex-col gap-xs" data-name-confirm>
-          <p className="m-0 text-s text-neutral-8" role="status"><b className="font-medium text-neutral-10">One try only.</b> Right, and you find it (★){scored && `, plus a bonus for your pencil marks on the other animals: right ones add, wrong ones take away (${PENCIL_POINTS.sharpAt} or more from ${PENCIL_POINTS.sharpPencils}+ marks, none wrong: a second ★ and a Sharp eye badge)`}. Wrong, and the round is lost.</p>
-          <div className="flex gap-xs">
-            {/* Focus lands here: the button that opened the ask is gone. */}
-            <button type="button" onClick={() => setConfirming(false)} className="btn btn-outline flex-1" autoFocus>Back</button>
-            <button type="button" onClick={onName} className="btn btn-primary flex-1">Yes, it&apos;s this one</button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <button type="button" onClick={() => { onMark(!marked); onClose(); }} className={`btn flex-1 ${marked ? 'btn-outline' : 'btn-danger'}`}>
-            {!marked && <Ban className="h-5 w-5" aria-hidden="true" />}
-            {marked ? 'Bring back' : 'Rule out'}
-          </button>
-          {!marked && (
-            <button type="button" onClick={() => setConfirming(true)} className="btn btn-primary flex-1" data-name-it>
-              <Camera className="h-5 w-5" aria-hidden="true" />
-              It&apos;s this one!
-            </button>
-          )}
-        </>
-      )}
-    >
-      {marked && !released && (
-        <p className={`${NOTICE} mb-s bg-error-transparent`} role="status">
-          <Ban className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
-          <span><b className="font-medium">Ruled out:</b> it wanders a step toward the edge each move, or leaves at once when a gem next to it is cleared. If it&apos;s the one caught on camera, it escapes! Bring it back to stop it.</span>
-        </p>
-      )}
-      {released && (
-        <p className={`${NOTICE} mb-s bg-neutral-3`} role="status">
-          <ArrowUpRight className="mt-xxs h-4 w-4 shrink-0 text-neutral-7" aria-hidden="true" />
-          <span><b className="font-medium">Released:</b> not the one caught on camera.</span>
-        </p>
-      )}
-      <motion.div
-        ref={row}
-        data-guide-swipe
-        className="relative flex select-none gap-s"
-        style={{ x }}
-        drag="x"
-        dragDirectionLock
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.5}
-        onPointerDownCapture={() => { dragged.current = false; }}
-        onDragStart={() => { dragged.current = true; }}
-        onDragEnd={onDragEnd}
-        // Swallow only the pointer click that ends a drag; keyboard clicks (detail 0) still reach the photo's credit.
-        onClickCapture={event => { if (dragged.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } }}
-      >
-        {/* The neighbours' photos peek in from the sheet's edges: there is more to either side. */}
-        <GuidePeek species={speciesById.get(at(-1))} side="left" />
-        <GuidePeek species={speciesById.get(at(1))} side="right" />
-        <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
-          <span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3">
-            <motion.span key={animal.id} className={`block h-full w-full ${marked || released ? 'grayscale' : ''}`} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} transition={SMALL}>
-              <SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded />
-            </motion.span>
-          </span>
-          {species?.photo && <figcaption className="truncate text-xxs"><PhotoCredit photo={species.photo} /></figcaption>}
-        </figure>
-        <div className="flex min-w-0 flex-1 flex-col gap-xs [overflow-wrap:anywhere]">
-          <p className="m-0 italic text-neutral-7" lang="la">{animal.scientificName}</p>
-          <dl className="m-0 flex flex-col gap-xxs">
-            {RANKS.filter(({ rank }) => !isKept(kept, animal.id, rank)).map(({ rank, label }) => (
-              <div key={rank} data-guide-rank={rank}>
-                <dt className="text-xs text-neutral-7">{label}</dt>
-                <dd className="m-0">{rankLabel(animal.familyTree[rank])}</dd>
+    <div className="pointer-events-none fixed inset-0 z-[8200] flex items-end justify-center" {...presence} aria-modal={false} aria-labelledby={titleId}>
+      {/* The outer one opens and closes it, the inner one is its place. */}
+      <motion.div className="w-full md:max-w-md" {...drawerUpMotion}>
+        <motion.div data-guide-card={beside ? 'side' : stop} className="pointer-events-auto relative flex flex-col bg-neutral-1 text-s text-neutral-10 shadow-m" style={place} onKeyDown={onKeyDown}>
+          {/* The arrows, name and ✕ over the numbers; beside the grid the arrows stand beside both. */}
+          <div
+            data-guide-header
+            className={`${COLUMN} touch-pan-y px-s md:pt-s`}
+            onPointerDown={event => { swipe.current = { x: event.clientX, y: event.clientY }; }}
+            onPointerUp={onHeaderUp}
+            onPointerCancel={() => { swipe.current = null; }}
+          >
+            {!beside && <span data-guide-handle className="mx-auto my-xxs block h-1 w-10 rounded-full bg-control-edge" aria-hidden="true" />}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-xxs md:gap-y-xxs">
+              <button type="button" onClick={() => step(-1)} className="btn btn-ghost btn-icon row-start-1 md:row-end-3" aria-label="Previous animal"><ChevronLeft className="h-5 w-5" /></button>
+              {/* At least two lines tall so the body doesn't jump between short and long names; never clipped (grades 6-12 must
+                  read it whole). No number badge: the number tiles under it already show which animal this is. */}
+              <h2 id={titleId} className="col-start-2 row-start-1 m-0 flex justify-center text-center text-m font-medium"><span data-guide-name className="flex min-h-[2lh] items-center">{animal.name}</span></h2>
+              <div className="col-start-1 col-end-5 row-start-2 grid grid-cols-[1fr_auto_1fr] items-center md:col-start-2 md:col-end-3">
+                <span className="col-start-2 flex gap-xxs" role="group" aria-label={`Animal ${index + 1} of ${suspects.length}`}>
+                  {suspects.map((id, i) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-guide-number={i + 1}
+                      aria-label={`Animal ${i + 1}`}
+                      aria-current={i === index || undefined}
+                      onClick={() => { if (i !== index) show(id, i > index ? 1 : -1); }}
+                      className={`h-6 w-6 rounded-xs font-data text-xs ${i === index ? 'bg-neutral-10 text-neutral-1' : 'bg-neutral-3 text-neutral-8'}`}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                </span>
+                {!beside && (
+                  <button type="button" data-guide-stop onClick={() => onStop(stop === 'full' ? 'half' : 'full')} className="btn btn-ghost btn-icon mr-xxs h-9 w-9 justify-self-end p-zero" aria-label={stop === 'full' ? 'Show the grid' : 'Fill the screen'}>
+                    {stop === 'full' ? <Grid3x3 className="h-5 w-5" aria-hidden="true" /> : <Maximize2 className="h-5 w-5" aria-hidden="true" />}
+                  </button>
+                )}
               </div>
-            ))}
-          </dl>
-        </div>
+              <button type="button" onClick={() => step(1)} className="btn btn-ghost btn-icon col-start-3 row-start-1 md:row-end-3" aria-label="Next animal"><ChevronRight className="h-5 w-5" /></button>
+              <button type="button" onClick={onClose} className="btn btn-icon ml-xxs bg-neutral-3 text-neutral-10 col-start-4 row-start-1 md:row-end-3" aria-label="Close"><X className="h-5 w-5" /></button>
+            </div>
+          </div>
+          <div ref={body} role="region" aria-label={`About the ${animal.name}`} tabIndex={0} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)] ${released ? 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]' : 'pb-s'}`}>
+            <div className={`${COLUMN} px-l pt-s`}>
+              {marked && !released && (
+                <p className={`${NOTICE} mb-s bg-error-transparent`} role="status">
+                  <Ban className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
+                  <span><b className="font-medium">Ruled out:</b> it wanders a step toward the edge each move, or leaves at once when a gem next to it is cleared. If it&apos;s the one caught on camera, it escapes! Bring it back to stop it.</span>
+                </p>
+              )}
+              {released && (
+                <p className={`${NOTICE} mb-s bg-neutral-3`} role="status">
+                  <ArrowUpRight className="mt-xxs h-4 w-4 shrink-0 text-neutral-7" aria-hidden="true" />
+                  <span><b className="font-medium">Released:</b> not the one caught on camera.</span>
+                </p>
+              )}
+              <motion.div
+                ref={row}
+                data-guide-swipe
+                className="relative flex select-none gap-s"
+                style={{ x }}
+                drag="x"
+                dragDirectionLock
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.5}
+                onPointerDownCapture={() => { dragged.current = false; }}
+                onDragStart={() => { dragged.current = true; }}
+                onDragEnd={onDragEnd}
+                // Swallow only the pointer click that ends a drag; keyboard clicks (detail 0) still reach the photo's credit.
+                onClickCapture={event => { if (dragged.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } }}
+              >
+                {/* The neighbours' photos peek in from the sheet's edges: there is more to either side. */}
+                <GuidePeek species={speciesById.get(at(-1))} side="left" />
+                <GuidePeek species={speciesById.get(at(1))} side="right" />
+                <figure className="m-0 flex w-36 shrink-0 flex-col gap-xxs">
+                  <span className="block aspect-[4/3] overflow-hidden rounded-xs bg-neutral-3">
+                    <motion.span key={animal.id} className={`block h-full w-full ${marked || released ? 'grayscale' : ''}`} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} transition={SMALL}>
+                      <SuspectPhoto species={species} size={CARD_PHOTO_PX} loaded />
+                    </motion.span>
+                  </span>
+                  {species?.photo && <figcaption className="truncate text-xxs"><PhotoCredit photo={species.photo} /></figcaption>}
+                </figure>
+                <div className="flex min-w-0 flex-1 flex-col gap-xs [overflow-wrap:anywhere]">
+                  <p className="m-0 italic text-neutral-7" lang="la">{animal.scientificName}</p>
+                  <dl className="m-0 flex flex-col gap-xxs">
+                    {RANKS.filter(({ rank }) => !isKept(kept, animal.id, rank)).map(({ rank, label }) => (
+                      <div key={rank} data-guide-rank={rank}>
+                        <dt className="text-xs text-neutral-7">{label}</dt>
+                        <dd className="m-0">{rankLabel(animal.familyTree[rank])}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </motion.div>
+              {!marked && round.orders.some(order => !order.seen[index]) && <p className="m-0 mt-s text-xs text-neutral-7" data-pencil-hint>Pencil a guess where you haven&apos;t scouted</p>}
+              <div className="mt-s flex flex-col">
+                {sections.map(section => <Section key={section.category} section={section} index={index} disabled={marked} guessOf={tag => pencil[`${animal.id}:${tag}`]} onPencil={onPencil} />)}
+              </div>
+            </div>
+          </div>
+          {!released && (
+            <div className="pb-[max(var(--space-m),env(safe-area-inset-bottom))] pt-s shadow-[inset_0_1px_0_0_var(--neutral-4)]">
+              <div className={`${COLUMN} flex gap-xs px-l`}>
+                {confirming ? (
+                  <div className="flex flex-1 flex-col gap-xs" data-name-confirm>
+                    <p className="m-0 text-s text-neutral-8" role="status"><b className="font-medium text-neutral-10">One try only.</b> Right, and you find it (★){scored && `, plus a bonus for your pencil marks on the other animals: right ones add, wrong ones take away (${PENCIL_POINTS.sharpAt} or more from ${PENCIL_POINTS.sharpPencils}+ marks, none wrong: a second ★ and a Sharp eye badge)`}. Wrong, and the round is lost.</p>
+                    <div className="flex gap-xs">
+                      {/* Focus lands here: the button that opened the ask is gone. */}
+                      <button type="button" onClick={() => setConfirming(false)} className="btn btn-outline flex-1" autoFocus>Back</button>
+                      <button type="button" onClick={onName} className="btn btn-primary flex-1">Yes, it&apos;s this one</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => { onMark(!marked); onClose(); }} className={`btn flex-1 ${marked ? 'btn-outline' : 'btn-danger'}`}>
+                      {!marked && <Ban className="h-5 w-5" aria-hidden="true" />}
+                      {marked ? 'Bring back' : 'Rule out'}
+                    </button>
+                    {!marked && (
+                      <button type="button" onClick={() => setConfirming(true)} className="btn btn-primary flex-1" data-name-it>
+                        <Camera className="h-5 w-5" aria-hidden="true" />
+                        It&apos;s this one!
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </motion.div>
       </motion.div>
-      {!marked && round.orders.some(order => !order.seen[index]) && <p className="m-0 mt-s text-xs text-neutral-7" data-pencil-hint>Pencil a guess where you haven&apos;t scouted</p>}
-      <div className="mt-s flex flex-col">
-        {sections.map(section => <Section key={section.category} section={section} index={index} disabled={marked} guessOf={tag => pencil[`${animal.id}:${tag}`]} onPencil={onPencil} />)}
-      </div>
-    </Sheet>
+    </div>
   );
 }
 

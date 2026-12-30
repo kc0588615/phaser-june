@@ -1,6 +1,7 @@
 // An animal's card during a round, its field guide (plan 2026-12-30-cc-animal-page, part 3): what it says of every animal
 // on a board that asks a region, one that asks covering and the turtle chapter's first, against the pool the server
-// answers; its pencils, notices and the ask for a name; the keyboard; and that it goes when the round stops.
+// answers; its pencils, notices and the ask for a name; the keyboard; where it stands (over the whole screen, under the grid,
+// beside it) and how a button and a real finger's hold get it there; and that it goes when the round stops.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD } from './chapterKeys.mjs';
@@ -246,6 +247,154 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     check(`${label}: left alone for ${STILL_MS / 1000} s, nothing on it turns by itself`, same(...still));
     await press('Escape');
     check(`${label}: Escape closes it`, await cardGone());
+
+    // ---- Where it stands ----
+
+    {
+      const label = 'card: where it stands';
+      const touch = (type, point) => page('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ ...point, id: 1 }] : [] });
+      /** The middle of an element, or `x` px from its left. */
+      const pointOf = (selector, x = null) => evaluate((selector, x) => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.left + (x ?? r.width / 2), y: r.top + r.height / 2 }; }, selector, x);
+      const tap = async selector => { const point = await pointOf(selector); await touch('touchStart', point); await touch('touchEnd'); await sleep(300); };
+      const pill = id => `tr[data-suspect="${id}"] button[data-pill]`;
+      const setInsets = (top, bottom) => page('Emulation.setSafeAreaInsetsOverride', { insets: { top, topMax: top, bottom, bottomMax: bottom, left: 0, leftMax: 0, right: 0, rightMax: 0 } });
+      /** The card once it stands still: its place, what is in view, and where its lower stop should be. */
+      const place = async () => {
+        await waitFor(() => {
+          const top = document.querySelector('[data-guide-card]')?.getBoundingClientRect().top, was = window.__cardTop;
+          window.__cardTop = { top, still: was?.top === top ? was.still + 1 : 0 };
+          return top !== undefined && window.__cardTop.still >= 3;
+        }, 'the card to stand still', 5000);
+        return evaluate(() => {
+          const card = document.querySelector('[data-guide-card]'), box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => Math.round(n)); };
+          const reached = el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+          const board = document.querySelector('section[aria-label="Game board"]').getBoundingClientRect(), row = document.querySelector('[data-status-row]')?.getBoundingClientRect();
+          const grid = card.querySelector('[data-guide-stop]'), buttons = [...card.querySelectorAll('button')].filter(button => !button.closest('[role="region"]'));
+          return {
+            stop: card.dataset.guideCard, box: box(card), half: Math.round(row && row.bottom <= board.top + 0.5 ? row.top : board.top), name: card.querySelector('[data-guide-name]').textContent,
+            handle: Boolean(card.querySelector('[data-guide-handle]')), grid: grid && { says: grid.getAttribute('aria-label'), size: box(grid).slice(2) },
+            buttons: buttons.length, covered: buttons.filter(button => !reached(button)).map(button => button.getAttribute('aria-label') ?? button.textContent), headTop: Math.round(card.querySelector('button[aria-label="Close"]').getBoundingClientRect().top - card.getBoundingClientRect().top),
+            footBottom: Math.round(innerHeight - card.querySelector('[data-name-it]').getBoundingClientRect().bottom), column: Math.round(card.querySelector('[data-guide-header]').getBoundingClientRect().width),
+          };
+        });
+      };
+      const inReach = seen => seen.buttons >= 10 && seen.covered.length === 0;
+      const isFull = (seen, [width, height]) => seen.stop === 'full' && same(seen.box, [0, 0, width, height]) && seen.handle && same(seen.grid, { says: 'Show the grid', size: [36, 36] });
+      const isHalf = (seen, [width, height]) => seen.stop === 'half' && seen.half > 100 && same(seen.box, [0, seen.half, width, height - seen.half]) && seen.handle && same(seen.grid, { says: 'Fill the screen', size: [36, 36] });
+
+      // A real finger holds a row while another row waits to move: the card opens under it, and its lift does nothing there.
+      await setSize(PHONE);
+      await region.deal();
+      const [first, second, third] = suspects;
+      const rowsNow = () => evaluate(() => window.__rows());
+      const order = await rowsNow();
+      const guesses = () => evaluate(() => [...document.querySelectorAll('td[data-pencil]')].filter(td => td.dataset.pencil).length);
+      await evaluate(() => { window.__clicks = []; window.addEventListener('click', event => window.__clicks.push(event.target.outerHTML.slice(0, 120)), true); });
+      const finger = await pointOf(pill(third), 60);
+      await touch('touchStart', finger);
+      await evaluate(id => window.__keyMark(id, true), first);
+      await waitFor(() => Boolean(document.querySelector('[data-guide-card]')), 'the held card', 5000);
+      const opened = await place();
+      const [underFinger, whileHeld] = [await evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('[data-guide-card]')), finger), await rowsNow()];
+      await touch('touchEnd');
+      await sleep(700);
+      const lifted = await place(), clicks = await evaluate(() => window.__clicks);
+      check(`${label}: a finger's hold on a row opens it over the whole screen, all its buttons in reach`, isFull(opened, PHONE) && inReach(opened) && opened.name === animalOf(third).name, JSON.stringify(opened));
+      check(`${label}: lifting that finger, now over the card, presses and pencils nothing`, underFinger && clicks.length === 0 && same(lifted, opened) && await guesses() === 0, JSON.stringify({ underFinger, clicks, lifted }));
+      check(`${label}: ... and lets the grid sort`, same(whileHeld, order) && same(await rowsNow(), [...order.filter(id => id !== first), first]), JSON.stringify({ order, whileHeld, after: await rowsNow() }));
+      await evaluate(id => window.__keyMark(id, false), first);
+
+      // The grid button, and everything else, at both stops.
+      const flipThrough = async () => {
+        const names = [];
+        await tap(`${GUIDE} button[aria-label="Next animal"]`); names.push((await place()).name);
+        await tap(`${GUIDE} [data-guide-number="1"]`); names.push((await place()).name);
+        await evaluate(body => { document.querySelector(body).focus({ preventScroll: true }); }, BODY);
+        await press('ArrowRight'); await sleep(300); names.push((await place()).name);
+        return names;
+      };
+      const flipped = [suspects[(suspects.indexOf(third) + 1) % 5], suspects[0], suspects[1]].map(id => animalOf(id).name);
+      const atFull = await flipThrough();
+      await show(third);
+      await tap(`${GUIDE} [data-guide-stop]`);
+      const half = await place();
+      check(`${label}: the grid button puts it at the board's top, all its buttons in reach, and offers the way back`, isHalf(half, PHONE) && inReach(half) && half.name === animalOf(third).name, JSON.stringify(half));
+      await screenshot('45-card-half.png', tab);
+      const atHalf = await flipThrough();
+      check(`${label}: the arrow, the numbers and the arrow keys change the animal at both stops, which stay`, same(atFull, flipped) && same(atHalf, flipped) && isHalf(await place(), PHONE), JSON.stringify({ atFull, atHalf, flipped }));
+      await tap(pill(third));
+      const switched = await place();
+      const cell = `tr[data-suspect="${second}"] td[data-hidden]`;
+      await tap(`${cell} button`);
+      const pencil = await evaluate(cell => document.querySelector(cell).dataset.pencil, cell);
+      check(`${label}: with the grid in view, a tap on a row switches it and a cell takes a pencil`, isHalf(switched, PHONE) && switched.name === animalOf(third).name && pencil === 'yes' && (await place()).name === switched.name, JSON.stringify({ switched, pencil }));
+      await tap(`${GUIDE} [data-guide-stop]`);
+      const again = await place();
+      check(`${label}: the button fills the screen again`, isFull(again, PHONE) && inReach(again), JSON.stringify(again));
+
+      // It keeps its stop while it is closed.
+      const reopened = [];
+      for (const key of ['full', 'half']) {
+        if (key === 'half') await tap(`${GUIDE} [data-guide-stop]`);
+        await press('Escape');
+        const gone = await cardGone();
+        await show(second);
+        reopened.push([key, gone, await place()]);
+      }
+      check(`${label}: Escape closes it at both stops, and it opens again where it was left`, reopened.every(([, gone]) => gone) && isFull(reopened[0][2], PHONE) && isHalf(reopened[1][2], PHONE), JSON.stringify(reopened));
+
+      // Turned on its side, where the grid is beside the board, and back.
+      const SIDEWAYS = [844, 390, true];
+      const isSide = (seen, [width, height]) => seen.stop === 'side' && same(seen.box, [(width - 448) / 2, 0, 448, height]) && !seen.handle && seen.grid === null;
+      const turned = {};
+      for (const stop of ['half', 'full']) {
+        if (stop === 'full') await tap(`${GUIDE} [data-guide-stop]`);
+        await setSize(SIDEWAYS); turned[`${stop}, turned`] = await place();
+        await setSize(PHONE); turned[`${stop}, back`] = await place();
+      }
+      check(`${label}: turned on its side it stands beside the grid, and back at its stop`, isSide(turned['half, turned'], SIDEWAYS) && isSide(turned['full, turned'], SIDEWAYS) && isHalf(turned['half, back'], PHONE) && isFull(turned['full, back'], PHONE), JSON.stringify(turned));
+
+      // A camera's insets, and a wider phone.
+      const [TOP, BOTTOM] = [51, 48];
+      await setInsets(TOP, BOTTOM);
+      await sleep(500);
+      const clear = await place();
+      await tap(`${GUIDE} [data-guide-stop]`);
+      const clearHalf = await place();
+      await setInsets(0, 0);
+      check(`${label}: over the whole screen it clears the camera and the phone's buttons`, isFull(clear, PHONE) && clear.headTop === again.headTop + TOP && clear.footBottom >= BOTTOM, JSON.stringify(clear));
+      check(`${label}: under the grid it has no camera to clear`, isHalf(clearHalf, PHONE) && clearHalf.headTop === again.headTop && clearHalf.footBottom >= BOTTOM, JSON.stringify(clearHalf));
+      const BIG = [600, 800, true];
+      await setSize(BIG);
+      const bigHalf = await place();
+      await tap(`${GUIDE} [data-guide-stop]`);
+      const big = await place();
+      check(`${label}: at 600x800 it spans the screen at both stops, its text in a phone's width`, isFull(big, BIG) && isHalf(bigHalf, BIG) && big.column === 448 && bigHalf.column === 448, JSON.stringify({ big, bigHalf }));
+
+      // Beside the grid, as before the stops.
+      for (const size of [WIDE, [1024, 768, false]]) {
+        await setSize(size);
+        const side = await place();
+        check(`${label}: at ${size.slice(0, 2).join('x')} it has its one place, with no handle and no grid button`, isSide(side, size) && side.headTop === 28 && inReach(side), JSON.stringify(side));
+      }
+
+      // The next round starts at the whole screen, whatever was left.
+      await setSize(PHONE);
+      await tap(`${GUIDE} [data-guide-stop]`);
+      const left = await place();
+      await show(mysteryId);
+      await click(`${GUIDE} [data-name-it]`);
+      await waitFor(guide => Boolean(document.querySelector(`${guide} [data-name-confirm]`)), 'the ask', 3000, GUIDE);
+      await click(`${GUIDE} [data-name-confirm] .btn-primary`);
+      await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
+      await click(`${CARD} .btn-primary`);
+      await waitFor(() => window.__cc.clue().roundNo === 2 && window.__cc.clue().status === 'playing' && window.__cc.state().ready, 'the next round', 15_000);
+      await sleep(800);
+      await evaluate(() => window.__holdPill(window.__cc.clue().suspects[0]));
+      const next = await place();
+      check(`${label}: a new round starts it over the whole screen`, isHalf(left, PHONE) && isFull(next, PHONE), JSON.stringify({ left, next }));
+      await closeCard();
+    }
 
     // ---- It goes when the round stops ----
 

@@ -635,7 +635,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: with an animal up, the witness intro comes once, after the first hint, and the hint returns', JSON.stringify(lines) === JSON.stringify(['animal rest:stage-match', 'animal rest:witness', 'animal rest:stage-match']), JSON.stringify(lines));
     };
 
-    /** The round-end card and the field guide hang from the board's top, so the table and the panel stay in sight. */
+    /** The round-end card and the field guide's lower stop hang from the board's top, so the table and the panel stay in sight. */
     const checkDrawers = async () => {
       await setSize([375, 667]);
       await dealChapter(1);
@@ -645,10 +645,9 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         const button = [...document.querySelectorAll(`${selector} button`)].at(-1)?.getBoundingClientRect();
         return { drawer: drawer?.top, board: board.top, button: button && [button.top, button.bottom], screen: innerHeight };
       }, selector);
-      await evaluate(id => window.__holdPill(id), mysteryId);
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const guide = await tops('[role=dialog] > :last-child');
-      check('panel: at 375x667 the field guide starts at the board\'s top', near(guide.drawer, guide.board, 1), JSON.stringify(guide));
+      await evaluate(async id => { await window.__holdPill(id); await window.__toHalf(); }, mysteryId);
+      const guide = await tops('[data-guide-card="half"]');
+      check('panel: at 375x667 the field guide\'s lower stop starts at the board\'s top', near(guide.drawer, guide.board, 1), JSON.stringify(guide));
       await evaluate(() => [...document.querySelectorAll('[role=dialog] button')].find(button => /close/i.test(button.getAttribute('aria-label') ?? ''))?.click());
       await waitFor(() => !document.querySelector('[role=dialog]'), 'the guide to close', 5000);
       await evaluate(id => window.__nameIt(id), mysteryId);

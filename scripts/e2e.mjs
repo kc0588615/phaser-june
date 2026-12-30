@@ -258,6 +258,18 @@ async function main() {
         pill.click();
         await new Promise(res => setTimeout(res, 400));
       };
+      // Puts an open field guide at its lower stop, the grid in view above it, and waits for it to stand there.
+      window.__toHalf = async () => {
+        const card = () => document.querySelector('[data-guide-card]');
+        if (card()?.dataset.guideCard === 'full') card().querySelector('[data-guide-stop]').click();
+        for (let still = 0, last = null, i = 0; still < 3 && i < 90; i++) {
+          await new Promise(res => requestAnimationFrame(res));
+          const top = card()?.getBoundingClientRect().top ?? null;
+          still = top !== null && top === last ? still + 1 : 0;
+          last = top;
+        }
+        return card()?.dataset.guideCard === 'half';
+      };
       // Names an animal from its field guide ("It's this one!", then yes); returns the ask's text.
       window.__nameIt = async id => {
         await window.__holdPill(id);
@@ -1068,7 +1080,7 @@ async function main() {
       await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
       await sleep(800);
       // ux7: on phones the status row sits between the grid and the board, and the board keeps its height (390 at 390x844,
-      // 341 at 360x640); the field guide hangs from the status row's top, so it is 480 / 397 tall.
+      // 341 at 360x640); the field guide's lower stop is the status row's top, so it is 480 / 397 tall there.
       const phoneOrder = {};
       for (const [width, height, boardHeight, guideHeight] of [[390, 844, 390, 480], [360, 640, 341, 397]]) {
         await setViewport(width, height);
@@ -1082,16 +1094,8 @@ async function main() {
           let guide = null;
           if (id) {
             await window.__holdPill(id);
-            const drawer = () => document.querySelector('[role=dialog] > .rounded-t-m');
-            // The drawer slides up: wait until its top holds still for a few frames.
-            let last = null;
-            for (let still = 0, i = 0; still < 3 && i < 60; i++) {
-              await new Promise(res => requestAnimationFrame(res));
-              const top = drawer()?.getBoundingClientRect().top ?? null;
-              still = top !== null && top === last ? still + 1 : 0;
-              last = top;
-            }
-            guide = rect(drawer());
+            await window.__toHalf();
+            guide = rect(document.querySelector('[data-guide-card="half"]'));
             [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
             await window.__until(() => !document.querySelector('[role=dialog]'), 3000);
           }
@@ -1100,7 +1104,7 @@ async function main() {
         phoneOrder[`${width}x${height}`] = seen;
         check(`ux7 order: at ${width}x${height} the board keeps its height (${boardHeight} px)`, seen.board && Math.abs(seen.board.height - boardHeight) <= 0.5, JSON.stringify(seen));
         if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.row && seen.board && seen.ticker.top >= seen.row.top && seen.row.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
-        check(`ux7 order: at ${width}x${height} the field guide starts at the status row's top and keeps its height (${guideHeight} px)`, Boolean(seen.row && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.row.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
+        check(`ux7 order: at ${width}x${height} the field guide's lower stop starts at the status row's top and keeps its height (${guideHeight} px)`, Boolean(seen.row && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.row.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
       }
       // ux6: the grid's corner holds the menu button and "N moves left", on one line, and nothing else; it is no taller than
       // a column header (so the board and the gem floors don't move). Narrow phones (under 352) keep "N moves"; at 320 the
@@ -1799,7 +1803,8 @@ async function main() {
             document.querySelector('[role=dialog] button[data-pencil-guide="yes"]')?.click(); // again: clears it
             await wait(200);
             const cleared = cell()?.dataset.pencil;
-            // The grid stays tappable under the guide: pencil there (the guide stays open), and another row switches the guide.
+            // At the lower stop the grid is above the guide: pencil there (the guide stays open), and another row switches the guide.
+            const atHalf = await window.__toHalf();
             cell()?.querySelector('button')?.click();
             await wait(200);
             const gridPencil = cell()?.dataset.pencil;
@@ -1816,11 +1821,11 @@ async function main() {
             await wait(300);
             if (other.querySelector('button[data-pill]').getAttribute('aria-pressed') === 'true') other.querySelector('button[data-pill]').click(); // drop the pick
             await wait(150);
-            return { opened, tag, pencilled, stillOpen, cleared, gridPencil, openAfterGrid, switched, otherName };
+            return { opened, tag, pencilled, stillOpen, cleared, atHalf, gridPencil, openAfterGrid, switched, otherName };
           });
           check('a long press on an animal\'s row opens its field guide without picking it', held.opened, JSON.stringify(held));
           check('pencilling in the field guide marks the grid and keeps the guide open', held.pencilled === 'yes' && held.stillOpen && held.cleared === '', JSON.stringify(held));
-          check('with the field guide open, pencilling in the grid keeps it open', held.gridPencil === 'yes' && held.openAfterGrid, JSON.stringify(held));
+          check('with the field guide open, pencilling in the grid keeps it open', held.atHalf && held.gridPencil === 'yes' && held.openAfterGrid, JSON.stringify(held));
           check('with the field guide open, tapping another row switches the guide to that animal', held.switched.endsWith(held.otherName), JSON.stringify(held));
           // Plan 048: the field guide's photo row follows a sideways drag and flips past a quarter of its width; a short or
           // up-and-down drag doesn't; its numbers, a swipe on its title row and ←/→ switch animals too; neighbours' photos peek.
@@ -1830,7 +1835,7 @@ async function main() {
             const current = () => {
               const h2 = document.querySelector('[role=dialog] h2');
               // drawer height / top of the scrolling body (the photo row sits at its top)
-              heights.add(`${Math.round(h2.closest('.rounded-t-m').getBoundingClientRect().height)}/${Math.round(header().nextElementSibling.getBoundingClientRect().top)}`);
+              heights.add(`${Math.round(h2.closest('[data-guide-card]').getBoundingClientRect().height)}/${Math.round(header().nextElementSibling.getBoundingClientRect().top)}`);
               return Number(document.querySelector('[role=dialog] [data-guide-number][aria-current]')?.dataset.guideNumber);
             };
             const drag = async (el, dx, dy = 0, stepMs = 16) => {
@@ -1845,7 +1850,7 @@ async function main() {
             };
             await window.__holdPill(document.querySelector('table[aria-label="Evidence"] tr[data-suspect]').dataset.suspect);
             const row = () => document.querySelector('[role=dialog] [data-guide-swipe]');
-            const header = () => document.querySelector('[role=dialog] h2').parentElement.parentElement;
+            const header = () => document.querySelector('[role=dialog] [data-guide-header]');
             const neighbours = [2, 5].filter(number => window.__pill(window.__cc.clue().suspects[number - 1])?.querySelector('img')).length;
             const result = { start: current(), neighbours, peeks: row()?.querySelectorAll('[aria-hidden="true"] img').length ?? 0 };
             await drag(row(), -15, 0, 60); result.short = current();

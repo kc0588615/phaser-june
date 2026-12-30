@@ -140,6 +140,13 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
     }
     setSlide(null);
   };
+  // A finger's lift after a hold or a slide: its click would land on what is under the finger by then, the field guide the
+  // hold opened. Cancelled, there is none (a mouse's click still comes here, for `pick` to skip).
+  const lift = (event: React.TouchEvent) => {
+    if (!skipClick.current) return;
+    skipClick.current = false;
+    event.preventDefault();
+  };
   const cancel = () => {
     if (gesture.current) window.clearTimeout(gesture.current.timer);
     skipClick.current = false;
@@ -260,6 +267,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                   onPointerMove={onSelect ? event => move(event, canSlide) : undefined}
                   onPointerUp={onSelect ? event => release(event, marked) : undefined}
                   onPointerCancel={cancel}
+                  onTouchEnd={lift}
                   onContextMenu={onGuide ? event => event.preventDefault() : undefined}
                   onKeyDown={event => {
                     if (event.key === 'ArrowRight' && canSlide && !marked) { event.preventDefault(); onMark?.(id, true); }
