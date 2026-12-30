@@ -104,7 +104,7 @@ The mockups show layout and behaviour. Use the game's own cc theme and component
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -554,7 +554,264 @@ One pass by `architect`, 2026-12-30, on `368ea221`. "Item" means the numbered it
 
 ## Steps
 
+One box is one session. Read the Brief, the Architecture items the step names, the Decisions they mention, and **Commands** under Verification. The step doesn't repeat the design: where the two seem to differ, the Architecture wins.
+
+**Every step**
+
+- Read every file before changing it. Line numbers are those of `d34538b5` and drift.
+- A changed screen and its E2E checks go in one commit, old checks that break included. A deleted check needs a successor, or one line in the Log saying why it's gone: (K) lists them.
+- Then (Q), the parts named, (A) and (K). Look at the screenshots. Tick the box, add a Log line, commit code and plan together, push.
+- **"Faults"**: commit first, then break the code in each way named, one at a time, see the part fail, and restore the file with `git checkout -- <file>`. A check that stays green is fixed before the step ends.
+- What a check expects (how many animals, orders, notes) is worked out from the pool the server answers, never written as 117 or 82: CI plays the scrubbed copy.
+- **`?seed=` games are never saved** (`useAnimalSession.ts:69-71`). A check that reloads needs a game without it, opened from a saved seed: `deal` in `panel.mjs:100-125`, or the opening of `checkReleases` in `requests.mjs`.
+- `game` takes about 16 min. Use the small part named first as the loop and run `game` once, at the end.
+- No new database access, no content change. Reading the pool is enough.
+
+**Marks for the tests** (new `data-` attributes, so every session uses the same ones)
+
+| Where | Marks |
+|---|---|
+| Page | `data-animal-page="<id>"`, `data-page-section="<name>"`, `data-page-row="<key>"`, `data-progress="8/11"` on a count, `data-gained` on "+1", `data-fact` on each part that must end in a source mark, `data-field-note`, `data-note-group="<label>"`, `data-show-notes`, `data-kept-back` |
+| Journal | `data-tile="<id>"`, `data-journal-scroller`, `data-journal-view="tree"` or `"regions"`, `data-group="<tag>"`, `data-unknowns` on the row of "?"s only (a "?" itself carries nothing), `data-on-board` |
+| Card | `data-guide-card="full"`, `"half"` or `"side"`, `data-guide-handle`, `data-guide-stop` (the grid button), `data-guide-section="<category>"` |
+| Kept | `data-source-mark`, `data-sources`, `data-source-entry`, `data-sharp-eyes`, `data-met`, `#end-title`, `#journal-title` with its count line, `data-guide-name`, `data-guide-number`, `data-guide-swipe`, `data-answer-tag`, `data-pencil-guide`, `data-name-it`, `data-name-confirm`, `data-sign` |
+
+(`data-count` and `data-note` are taken: the grid's rings and the chapter's cards use them.)
+
+### Part 1: the animal page
+
+- [ ] 1. **What a page says, as data.** Items 1, 2, 3 and 7, the pure code only. Nothing changes on screen.
+  - **Tests first,** since only `npm test` can see these. Ways to fail: (a) a clue whose category no group holds isn't an error; (b) the same for a fact; (c) `taxonomy` and `key_fact` clues are reported by mistake; (d) today's content is reported; (e) the two doors give one note different categories. Put (a) to (d) in `tests/clueGame/validatePool.test.ts`, and add `note.category` to what `content.test.ts:270` compares. Run `npm test`, see (a), (b) and (e) red, keep the output as `$S/s1-red.log`, then write the code.
+  - `categories.ts`: "Behavior & diet" becomes "Habits" (`validatePool.test.ts:49` follows), and its comment that no screen reads the labels goes. `validatePool.ts`: the new error. `questionMatch.ts`: `FieldNote.category`; `Animal.tags` no longer optional. `questionMatchContent.ts`: both doors carry the category, facts too (`:186-187`).
+  - `profiles.ts`: `traitDetail`, the countries helper, the realm labels. New: `spoilers.ts`, `animalPage.ts`.
+  - **Check:** (Q). A script `$S/scripts/s1-pages.mjs` runs `animalPage` over `$S/pool.json` (it bundles `src/` as `importSrc` does, `scripts/e2e.mjs:109-123`: `run-typescript.mjs` only takes files under `scripts/`) and must print the measured numbers: 82 Animal Diversity Web links and none for 47; 853 trait clues on their template, 570 with a detail; 74 "not in trees", each with its sentence and no label; 115 country rows, 13 with a dot inside; 13 trait rows without a citation entry, on 9 animals; 18 to 44 notes each, first three plus groups = all; 78 maps without a credit of their own. Then `npm run content -- check` once: 0 errors (it only reads the live rows). No E2E: no screen reads the new code yet.
+
+- [ ] 2. **A round asks for everything at the deal.** Item 6, finding 3, D10 to D12.
+  - `useRanges.ts` (moved out of `JournalSheet.tsx`), called by `AnimalGame.tsx`, which also asks for the board's five 330 px photos at the deal in both games. `JournalSheet.tsx` takes `ranges` as a prop. `SpeciesPortrait.tsx`: 250 px in the journal, 120 px on the pins. `AnimalSheets.tsx`: `loaded` always on in both cards, the `inChapter` branches for photos gone.
+  - `requests.mjs`: `PORTRAIT_PX` splits in two; `isBoardPart`, `boardPages` (boards 1 to 3) and the first Play expect the ranges and the land; the journal's list is 250 px, without either. In the step-by-step chapter run only the **first** Play gains them, because the page then keeps them; every fresh load does.
+  - New there: the continent game from one saved seed, named right with an empty journal and named wrong with a full one, asks for the same from load to a settled end card, for nothing after the deal, and for the same on a reload. `inContext({ session })` writes its storage again on **every** load and would undo the ended round, so write the seed once, as `checkReleases` does. Its comment about the continent's end card goes.
+  - **Faults:** ranges asked for only after a find; the mystery's photo asked for as the end card opens.
+  - **Check:** (Q), then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=chapter,requests npm run e2e:fresh`. Must leave working: both cards show their photos, the journal still draws its maps.
+
+- [ ] 3. **The page on the round-end card.** Item 1. Counts and "+1" come in step 6.
+  - `SourceMarks.tsx`, `AnimalPage.tsx`, `RoundEndSheet.tsx` (moved out of `AnimalSheets.tsx`, in item 1's order). `LABEL` is exported from `Sheet.tsx` and its two copies go. `FactsWithSources.tsx` stays for the journal until step 4.
+  - **The `journal` part starts here:** `scripts/e2e/journal.mjs`, its name in `parts.mjs` after `panel`, its call beside the others in `e2e.mjs` (about 3695), its name in that file's header comment. Move `deal`, `resumeWith` and what they need out of `panel.mjs` into a small shared module both parts use. In this part's tabs the harness answers `https://*.wikimedia.org/*` itself, with one pixel and `access-control-allow-origin: *` (`Fetch.fulfillRequest`), so no run loads 117 photos from Wikimedia.
+  - **Its checks,** on a card after a find and after a loss: the sections in order; no empty row, and no record for an animal never found; map and credit line; every `data-fact` and note ends in a mark; first uses read 1, 2, 3 … in reading order, and "Show all N notes" changes none of them nor "Sources (n)"; three notes first, then every note once; "Reading the grid above" after the page and before the button; focus on `#end-title`; axe in both themes; no sideways scroll at 320 px.
+  - **Old checks that break:** `e2e.mjs` 497-575 (the source readers serve card and journal: let them read both markups until step 4), 2897-2908 (family tree line, now the classification rows), 2950-2963 (`#end-notes`: open the drop-down first), 3288-3363 and 3366-3419 (Sharp eye, sources). `chapter.mjs` 398-402: its search for "trails", "points" and such skips only `#end-notes`; it must skip the page's record-made text (`data-fact`, `data-field-note`), or a fact about hiking trails fails it.
+  - **Check:** (Q); loop with `E2E_PARTS=journal`; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=panel,journal,requests npm run e2e:fresh` (`requests` because a new font on the card would be a request at the round's end), then the same with `E2E_PARTS=game,chapter`.
+
+- [ ] 4. **The page in the journal, for every animal.** The end of item 1, and item 2.
+  - `JournalSheet.tsx`: rows shrink to a button with photo, name and record (`data-tile`); a page with Back in the header; focus on the name, and Back restores focus and scroll. One constant for the general map credit. Then delete what nothing reads: `keyFacts` (`pool.ts:132`), `taxonomyLine` (`speciesInfo.ts:89`) with N4 in `birdNames.test.ts` (lines 8, 16, 74-81), `FactsWithSources.tsx`.
+  - **`journal` part,** with every animal found: every page has its links, record and rows, no empty row, each note once, each note and trait ("lives in trees" included) with a mark, numbers in order. The test reads links from the pool by itself: Red List for all; for Animal Diversity Web the page's species must be the animal's current name, with *Geochelone sulcata*, *Manis gigantea*, *Manis temminckii* and *Zaglossus bruijni* written out as the only exceptions. A met animal's page says "Met in a chapter" and has no record.
+  - **Old checks that break:** `e2e.mjs` 3012-3022, 3422-3466 and 3560-3680 where they read the journal's rows; the source readers lose the old markup; `chapter.mjs` 247-254 (`journalOn`) and 669-674; `requests.mjs` 194-259 (the selector of the portraits and what it scrolls).
+  - Open those four Animal Diversity Web pages once, by hand, and write under Decisions what each says. If the site refuses, write that instead: the link is a page our record already cites.
+  - **Check:** (Q); `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=chapter,journal,requests npm run e2e:fresh`, then `E2E_PARTS=game`.
+
+- [ ] 5. **The journal gives no answers during a round.** Item 7 for pages, finding 1, D2.
+  - `AnimalGame.tsx` passes `keptBack(round)` to the journal, the journal to `animalPage`. The page draws the one line (`data-kept-back`).
+  - **`journal` part,** three rounds: one that asks a region, one that asks covering, turtle round 1. Work out in Node which seed deals the first two, with the app's own functions, since covering or birth comes in only about a quarter of rounds. In each, before and after a reload, and once the moves have run out (that sheet covers the menu, so open the journal while the last move still plays): a board animal's page has no family, no kept row, no detail sentence, no mark, no Sources list, no map, no credit but the photo's, no other link. Another animal's page is whole. After the end, all of it is back.
+  - **`journal` part, note categories:** item 11's hand-made clues and fact, added to the pool on the way in (as `chapter.mjs:1262-1269` does it).
+  - **Faults:** out of moves counts as over; the sources stay in the data; countries stay when a region is asked; an unknown category throws.
+  - **Check:** (Q); `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=journal npm run e2e:fresh`.
+
+- [ ] 6. **Counts and "+1".** Items 4 and 5, D19.
+  - `progress.ts` with `countsByTag`; `isNew` in `useJournal.ts`; `firstFind` in `useAnimalSession.ts` and `savedGame.ts`, beside `rowOrder`; the counts on both screens, "+1" on the end card. `savedGame.test.ts` must pass untouched: `fitsShape` doesn't change.
+  - **`journal` part:** item 11's known journal and `tests/clueGame/old-journal.json`: each count on the pages equals the test's own sum over the pool. During a round, no page counts a board animal under a kind kept back for it, and the header's total stays whole.
+  - **`game` and `chapter` parts:** "+1" on every row a first find counts in, two realms included, read out as "1 new"; the same after a reload; none after a repeat or a loss; none on a saved ended round with `firstFind` taken out. Two tabs: B finds A's animal again, A reloads and keeps its "+1", B has none. The block at `e2e.mjs:3468` uses `?seed=` addresses, which don't survive a reload, so these tabs need games from a saved seed.
+  - **Faults:** "+1" taken from `timesSolved === 1`; `isNew` asked after `record`; a met animal counted.
+  - **Check:** (Q); loop with `E2E_PARTS=journal`; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=game,chapter,journal npm run e2e:fresh`. Part 1 is done: write in the Log how long `journal` takes.
+
+### Part 2: the journal's overview
+
+- [ ] 7. **Family tree and world regions.** Item 8, D5. The row "On this board" comes in step 8; until then a tile's place can still hint at an answer, and nothing is released before that.
+  - `progress.ts`: `familyTree`, `worldRegions`. `JournalOverview.tsx`. `JournalSheet.tsx`: the view, both buttons, Back to the same tile and scroll, words and credits below as today.
+  - **`journal` part:** with the known journal and the old one: every class, order and realm count, "N of M orders", "N more orders", the "?"s (total minus shown) and the two-regions line, each against the test's own sum. A met animal alone in its order: the order is shown, not counted, not hidden. A saved name not in the pool counts nowhere. With an empty journal and beside every "?": no name, Latin name, photo, id or unfound order's name anywhere in the DOM. Back restores focus and scroll in both views, and open groups stay open. Escape closes from both. By keyboard alone: open a class, open a page, go back.
+  - **Old checks that break:** the same readers as in step 4, now inside groups that start closed (`e2e.mjs`, `chapter.mjs` `journalOn`, `requests.mjs`). The photos must still be asked for all at once, in pool order.
+  - **Faults:** an order with only a met animal counts as a find; the order's name is on a "?" group.
+  - **Check:** (Q); loop with `E2E_PARTS=journal`; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=chapter,journal,requests npm run e2e:fresh`, then `E2E_PARTS=game`.
+
+- [ ] 8. **The overview during a round, and its look.** Item 7 for the overview, D3.
+  - The row "On this board" (`data-on-board`); kept animals leave the groups and the counts first, so an order only they fill counts as hidden.
+  - **`journal` part:** in step 5's three rounds, before and after a reload: found and met board animals stand in that row and in no group a question asks about; they open their page; no count lets one be worked out; after the end they're back. With no such animal, no row.
+  - **Look:** both views at 390×844, 375×667, 375×548, 320×568 and 1280×800, light and dark, beside mockup 1. Long names wrap and nothing scrolls sideways; axe passes in both themes with groups open; targets are 24 px or more; the text holds at 200% zoom.
+  - **Faults:** the row is skipped for `birth`; counts ignore `kept`.
+  - **Check:** (Q); `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=journal npm run e2e:fresh`. Part 2 is done: the part's time in the Log.
+
+### Part 3: the mid-round card
+
+- [ ] 9. **What the card says.** Item 9, finding 2, D1, D6, D8. It keeps today's place and today's gestures.
+  - `guideSections.ts`; `GuideCard.tsx` (was `SuspectSheet`), still in `Sheet`. `picked` needs `playing`, and the box measuring, `onSelect` and `tickerHeld` ask `picked`. Delete the sign paging (all but `SignChip` and its class) and `Animal.guide` with its two test lines (`content.test.ts:297`, `animalBoard.test.ts:195`).
+  - **The `card` part starts here:** `scripts/e2e/card.mjs`, wired like `journal`, after it. For all five animals of a region round, a covering round and turtle round 1: every sign shows at once; each question stands in its category's section, those sections first; class and order show, or are missing when kept back; no chip answers one of the four questions; no "not in trees"; the pencil, "Not scouted", the notices and the second ask work; Tab reaches the scrolling body. A card open when the round ends, and one open beside the board at 1280×800 when the moves run out, both close.
+  - **Old checks,** in `e2e.mjs`: read each before touching it. Paging goes: helpers at 57-103, 1919-2128, 2403-2496, 2989-2995. The checks among them on rows, marks, category icons and leaked question words stay, on the new markup, and so do the board tile's long press (2129-2163) and the moved row (2221-2272). The readers of `[data-guide-cat]` and `[data-guide-signs]` (1798-1865) move.
+  - **Faults:** a card that stays while out of moves; a chip of an asked kind.
+  - **Check:** (Q); loop with `E2E_PARTS=card`; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=chapter,panel,card,requests npm run e2e:fresh`, then `E2E_PARTS=game`. (K) matters most here: every lost line gets a word in the Log.
+
+- [ ] 10. **The card's own shell, and its stops by button.** Item 10: "Where it applies", "State", "One number", "Button and keyboard", "Resize and rotation", and the row's `onTouchEnd`. D13, D16 to D18. No drag yet: the two sideways gestures stay as they are until step 12.
+  - First measure today's card at 1280×800, 1024×768 and 844×390 (it must be the same there afterwards).
+  - `useCardStops.ts` (the stop, `y`, heights, notch), `GuideCard.tsx` in its own shell, `beside` and `cardStop` in `AnimalGame.tsx`, `onTouchEnd` in `EvidenceGrid.tsx`. `onTouchEnd` must come in this step: full is now the first stop, so without it the lift of a hold lands on the card. `Sheet.tsx` loses its six guide-only props.
+  - **`card` part:** a hold opens it over the whole screen, 600×800 included; the grid button puts it at the board's top, and back; the footer is in view at both; names, 1 to 5, arrows and Escape work at both; closed and opened again it's at the stop it was left at; a new round starts full; at half a tap on another row switches it and the grid takes a pencil. At the three wide sizes: the measured box, no handle, no grid button. A **real** finger's hold (`Input.dispatchTouchEvent`, as at `e2e.mjs:2274-2292`) opens it, and lifting pencils nothing, presses nothing and lets the grid sort. Turned from 390×844 to 844×390 and back, it stands right.
+  - **Old checks that break:** those that need the grid or board behind the card get one shared "to half" step: `e2e.mjs` 1109-1144, 1798-1918, 2221-2292, 2517-2538, 3236-3262 and the insets block 3560-3680 (the notch is cleared at full, not at half); `panel.mjs` 683-703; `scripts/shots/take.mjs` 139-145.
+  - **Fault:** without `onTouchEnd`.
+  - **Check:** (Q); loop with `E2E_PARTS=card`; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=chapter,panel,card npm run e2e:fresh`, then `E2E_PARTS=game`.
+
+- [ ] 11. **What the card covers.** Item 10: "What the card covers", finding 9, D15.
+  - `useCardCover.ts`; `openGuide(id)` for both places that open the card; four live regions move out of `<main>`, the load error stays.
+  - **`card` part:** item 11's "`card`, cover" list, whole. It includes: Tab at full and at half; keys on the covered board move no gem; closed by ✕ the focus is back on the row at once, during the exit animation; named from full it ends on `#end-title`; "You ruled out…" is spoken from outside anything inert; at 1024×768, and after a full card is turned to 844×390, nothing is inert. Axe in both themes at full, half and beside.
+  - **Old checks that may break:** the readers of the live regions (`panel.mjs` 1007-1040, `e2e.mjs` where it reads `main [aria-live]`).
+  - **Faults:** `inert` freed when the card unmounts instead of when it closes; the opener noted on every switch; `covers` ignores `beside`.
+  - **Check:** (Q); loop with `E2E_PARTS=card`; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=chapter,panel,card npm run e2e:fresh`, then `E2E_PARTS=game`.
+
+- [ ] 12. **The drag.** Item 10: "One gesture owner", "Letting go", "The board never moves". D14.
+  - `kindOf`, `stopAfter`, the `touchmove` listener and the pan in `useCardStops.ts`. The header's pointer handlers and the photo row's `drag="x"` go.
+  - **`card` part:** item 11's "`card`, moves" list, whole, with real timed touches (moves: `/srv/critter-ai/agent-state/reviews/2026-12-30-field-journal/drag-test.mjs`). After **each** move: the pins, the moves left and the gems are as before, and the page hasn't scrolled. Also a mouse: the handle moves the card, text in the body can be selected. The checks count what moved, so "one thing, never two" is measured, not assumed.
+  - **Old checks:** the swipe checks (`e2e.mjs` 1866-1918) keep every case. They send made-up pointer events, which the new listener never sees for a finger, so turn them into real touches.
+  - **Faults:** no `preventDefault` on the pull at the top; the 100 ms rule taken out; a flick measured from where the finger is, not where it began; `pointercancel` ignored.
+  - **Check:** (Q); loop with `E2E_PARTS=card`, twice in a row at the end, since timed touches can be flaky; then `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=panel,card npm run e2e:fresh`, then `E2E_PARTS=game`.
+  - **CI's time.** Add up the latest time of each part. CI runs in about 0.7 of the time here, and its `e2e` job stops at 30 min. If the sum is over 37 min, set `timeout-minutes` to 45 in `.github/workflows/ci.yml` and record it under Decisions.
+
+### Close
+
+- [ ] 13. **Docs.** Item 12, whole.
+  - `CONTEXT.md`, `docs/CLUE_MATCH.md`, `docs/CONTENT_SOURCES.md`, `AGENTS.md`, `.claude/skills/playtest/SKILL.md`, the comment at `checkCitations` in `profiles.ts`. Check the how-to's words against the new screens; change them only if one is now untrue.
+  - Then `rg` in `docs`, `src`, `scripts`, `AGENTS.md`, `CONTEXT.md` and `.claude/skills` for `SuspectSheet`, `FactsWithSources`, `keyFacts`, `taxonomyLine`, `sourced-facts`, `data-guide-cat`, `data-guide-signs`, "Behavior & diet" and "a long list pages": nothing left but history (`plans/`, `docs/playtests/`, `docs/research/`).
+  - **Check:** (Q). Every path and mark named in the docs exists.
+
+- [ ] 14. **Screenshots, and a look at every screen.** Definition of done, second bullet.
+  - `$S/scripts/screens.mjs` takes the set under **Screenshots** below into `$S/screens/`, on the dev server, with real photos. Look at each one beside the mockups and `GUI.md`: clipped or wrapped text, a button out of view on the short phone, contrast, spacing, too many words. Fix what's wrong, then run the part that covers it.
+  - `$S/live-check.mjs <base>`, for a production build and for the live site, so without `window.__cc`. Model: `/srv/critter-ai/agent-state/missions/cc-picture-grid/live-check.mjs`. What it checks: **Release smoke** below. Run it with (B).
+  - `npm run site:shots -- play` once, to see that the changed script still works. Delete its output (`e2e-artifacts/shots-raw`) and `.next`. Don't convert or commit the website's pictures.
+  - **Check:** (Q); (B); the part of anything fixed.
+
+- [ ] 15. **Playtest: one turtle round and one continent round.** Definition of done, third bullet. The `playtest` skill, seed 7, touch, at 390×844, with a look at 375×548.
+  - Play as a player would: open the card by a hold, read, drag to the grid, pencil there, drag back, swipe to the next animal, name one. After the round read the page and open all notes. Open the journal during the next round and after it, both views. If no browser tool is there, use a script (model: `/srv/critter-ai/agent-state/missions/cc-picture-grid/scripts/s10-play.mjs`).
+  - Report: `docs/playtests/<date>-animal-page.md` (model: `2026-12-28-picture-panel.md`): what was played, findings by weight, what was fixed. Pictures stay in `$S/playtest/`.
+  - Fix faults, with a check for each that an E2E can see. Matters of taste go to the Summary.
+  - **Check:** (Q); the parts of what was fixed; the docs if a fix changed what they say.
+
+**After step 15 there is no box for the Verification.** An open box would hold back Astra's code review, which starts once every box is ticked. So: 15 ticked → code review → its fixes as new boxes here → the final Verification → release.
+
 ## Verification
+
+E2E first. One heavy job at a time (2 CPUs). From the repo root:
+
+```
+S=/srv/critter-ai/agent-state/missions/cc-animal-page; export CHROME_PATH=$HOME/.local/bin/chrome-nosandbox
+```
+
+### Commands
+
+- **(Q)** `npm run typecheck && npm run lint && npm test`: exit 0, 0 failed. The baseline had 324; step 1 adds a few, step 4 takes one away.
+- **(E)** Bash timeout 2 700 000 ms for some parts, 3 900 000 for all of them.
+  ```
+  E2E_PARTS=journal npm run e2e:fresh > /tmp/ccap-e2e.log 2>&1; echo "exit $?"; tail -25 /tmp/ccap-e2e.log
+  ```
+  Good: exit 0 and "n/n checks passed". Without that line the server failed: `tail .next-e2e/server.log`. How it's set: `E2E_PARTS` is a comma list (`parts.mjs`; none = all; always in the file's order); `E2E_SEED` is 7 unless given, so the same command repeats the run; the folder is always `e2e-artifacts/<time>-seed<seed>/` and can't be chosen, hence (A). `E2E_ROUNDS=1` saves only 3 min and turns off "a case not reached is a failure": don't use it. After a change in `globals.css`: `rm -rf .next-e2e` first, its cache has served old CSS.
+- **(A) Keep the run,** as `step-e2e`; the final one as `final-e2e`. Never more than these two folders.
+  ```
+  name=step-e2e; run=$(ls -1d e2e-artifacts/*-seed*/ | tail -1)
+  rm -rf "${S:?}/${name:?}" && mkdir -p "$S/$name" && cp -r "$run". "$S/$name/" && cp /tmp/ccap-e2e.log "$S/$name/run.log"
+  find "$S/baseline-e2e" -name '*.png' -delete; ls -1d e2e-artifacts/*/ | xargs -r rm -rf
+  ```
+  It keeps the baseline's `report.json` and log, not its pictures. `df -h /` before each run (7.1 GB free on 2026-12-30). Under 1.5 GB: delete `.next-e2e`, `.next`, `.test-dist` and `e2e-artifacts/*`.
+- **(K) Which kinds of checks are gone.** After each (A). Lines of a part that didn't run don't count.
+  ```
+  kinds() { jq -r '.checks[].name, .notReached[]' "$1" | sed -E 's/[0-9]+/N/g' | sort -u; }
+  kinds "$S/baseline-e2e/full/report.json" > "$S/baseline-kinds.txt"
+  comm -23 "$S/baseline-kinds.txt" <(kinds "$S/step-e2e/report.json")
+  ```
+- **(B) Production build,** port 3100.
+  ```
+  ss -ltn | grep -q ':3100 ' && echo 'port 3100 busy'
+  npm run build > "$S/final-build.log" 2>&1; echo "build exit $?"
+  (setsid npx next start -p 3100 > /tmp/ccap-serve.log 2>&1 &)
+  timeout 60 bash -c 'until curl -sfo /dev/null http://localhost:3100/api/places/; do sleep 1; done'
+  node "$S/live-check.mjs" http://localhost:3100; echo "exit $?"
+  fuser -sk 3100/tcp
+  ```
+  Build exit 0, every line `OK`.
+- **(W) The website,** as CI runs it. Port 3101.
+  ```
+  npm run site:build && (setsid npm run site:serve > /tmp/ccap-site.log 2>&1 &)
+  timeout 30 bash -c 'until curl -fs -o /dev/null http://127.0.0.1:3101/; do sleep 1; done'
+  npm run e2e:site; echo "exit $?"; fuser -sk 3101/tcp
+  ```
+
+### The final run
+
+After Astra's code review is recorded and its fix steps are ticked, on the commit that will be merged, in this order:
+
+1. (Q).
+2. (E) with **no** `E2E_PARTS`: exit 0, all six parts, "n/n checks passed", and `notReached` empty in `report.json`. Then (A) with `name=final-e2e`.
+3. (K) with `final-e2e`: every line has its word in the Log.
+4. (B), then (W).
+5. If `src/` changed since step 14, take `$S/screens/` again and look at what changed.
+6. Delete `$S/step-e2e` and `.next`. Write the Summary, set `status: done`, commit, push. The release is the next unit.
+
+The baseline had no failure, so no flake is known. If the only failure is a wait in `requests`, or one timed touch in `card`, run that part alone once: if it passes, keep that run in `$S/final-e2e/rerun/` and write both results in the Summary. The same failure twice is real. A gap in the harness, or a fault `main` has too, doesn't block the release: record it under Decisions and in the Summary.
+
+**Artifact:** `$S/final-e2e/` (`report.json`, screenshots, `run.log`). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`.
+
+### Screenshots
+
+`$S/screens/<screen>-<size>-<light|dark>.png`; sizes `390x844`, `375x667`, `375x548`, `1280x800`.
+
+| Screen | Shows |
+|---|---|
+| `card-full`, `card-half` | The card at its two stops (phones) |
+| `card-closed` | Back on the gems (phones) |
+| `card-side` | The card beside the grid (1280×800 only) |
+| `end-won`, `end-lost` | The round-end card, its top. `-page`: the same card scrolled to classification and map |
+| `journal-tree`, `journal-regions` | Both overviews, one group open |
+| `page-notes` | An animal's page with all its notes open |
+
+### What proves what
+
+| Definition of done, or rule | Shown by |
+|---|---|
+| `e2e:fresh` in full with its artifact; typecheck, lint | Final run, 1 and 2 |
+| Counts against a known journal and an old saved one | `journal` (steps 6, 7) |
+| "+1" on a first find, not on a repeat or a loss | `game`, `chapter` (step 6), after a reload and with two tabs too |
+| Every note reachable | `journal`: every page, each note once (steps 3, 4) |
+| The links | `journal`: every page against the pool (step 4); the four older names opened by hand (Decisions) |
+| The journal's spoiler rule in a round | `journal`: three rounds, before and after a reload, out of moves, after the end (steps 5, 8) |
+| Slow drag, a flick each way, pull at the top and when scrolled, sideways swipe | `card`, real touches (step 12) |
+| The button; the keyboard; a screen reader's page | `card` (steps 10, 11): grid button, Tab, arrows, Escape, focus, `inert`, live regions |
+| The board never moves from a touch on the card | `card`: pins, moves left and gems after each move (step 12) |
+| Remembers its stop; wide screens as today | `card` (step 10) |
+| What was found never shows in a request | `requests` (step 2) |
+| WCAG 2.2 AA, both themes, reduced motion | axe on end card, page, both overviews and the card at every stop; reduced motion in `card`; "1 new" in words |
+| Old journals and saved rounds still load | `journal` (old journal), `game` (a save without `firstFind`) |
+| Screenshots | `$S/screens/`, looked at one by one (step 14) |
+| Playtest of a turtle and a continent round | `docs/playtests/<date>-animal-page.md` (step 15) |
+| Docs | Step 13's `rg` finds no old name |
+| Released; the owner's phone | The release unit, below |
+
+### Release smoke
+
+For the release unit, after its CI, merge and `deploy critter-connect` (`~/.claude/CLAUDE.md`, step 8). Log: `$S/release-smoke.log`.
+
+1. `curl -s https://play.critterconnect.org/version.txt` is the merge commit (before: `2b57dae9`). The deploy's own `deploy/check.sh` shows no BAD.
+2. 200 for `https://play.critterconnect.org/`, `/explore/?chapter=turtles`, `/explore/?place=continent:africa`, `/review/?chapter=turtles`, and `https://critterconnect.org/`.
+3. `node scripts/check-live-board.mjs 'https://play.critterconnect.org/explore/?place=continent:africa'`: the board is drawn.
+4. `node "$S/live-check.mjs" https://play.critterconnect.org`, every line `OK`:
+   - a real finger's hold on a row opens the card over the whole screen; the grid button puts it at half; a drag up fills the screen again; ✕ closes it;
+   - naming an animal ends the round: the card has classification, map, three notes and "Show all", and the Red List link;
+   - the journal, with a find put in this browser's own storage: both views with their counts, and a page with links and notes;
+   - no console error and no failed request.
+5. No content build and no database change: this mission has neither.
+6. Then add the handoff item to `/srv/critter-ai/handoff/critter-connect.md`: try the drag on your phone. Ask for a slow drag, a flick each way, a pull on the text at its top, a sideways swipe, on the phone and browser they use; what to look for in each; blocks nothing.
+
+### The Summary holds
+
+What changed for the player, part by part; the final results and where the artifact is; the screenshots by name; the review verdicts; the playtest's findings; D1 to D21 and later calls worth the owner's eye; Astra's SHOULD-CONSIDER items; and the points below.
+
+### Risks and open points
+
+- **Safari's touch can't be tested here.** Chrome's can. The handoff item covers it.
+- **The website's pictures** of the guide, the end card and the journal (`src/site/shots/field-guide.webp`, `round-end.webp`, `journal.webp`) show the old screens after this. The brief doesn't ask for new ones: a line in the Summary, for the owner to decide.
+- **Checks go away with the paging.** (K) keeps the list honest.
+- **CI's 30 minutes** may not hold two more parts: step 12.
+- **A step that turns out too big** is split into new boxes, the first one done, never left half done.
 
 ## Code review (Astra)
 
@@ -604,5 +861,6 @@ Where this design departs from the brief, the mockups or today's game (Architect
 - 2026-12-30 04:24 UTC · Astra review: APPROVE_WITH_CHANGES, four MUST-FIX (note categories, as Fable; source links on a kept-back page; "+1" with two tabs; the covered board still takes keys). The lead checked each in the code: all hold. For the Revision stage. No code changed.
 - 2026-12-30 04:33 UTC · Gemini review: APPROVE_WITH_CHANGES, three MUST-FIX (no source mark on the "lives in trees" row; family names that give away region or water questions; `inert` not limited to narrow screens). The lead checked each in the code and data: all hold. For the Revision stage. No code changed.
 - 2026-12-30 04:47 UTC · Revision: `architect` rewrote the Architecture as one design; all MUST-FIX items adopted (8, two of them the same), one suggestion (Astra 4) and parts of a few others declined with reasons (Revision notes), 21 decisions listed for the owner (D1 to D21). The lead spot-checked the new code claims (note groups, saved rounds, live regions, journal merge): they hold. No code changed.
+- 2026-12-30 05:01 UTC · Steps: `planner` wrote 15 steps (six for part 1, two for part 2, four for part 3, three to close) and the Verification. The lead checked their files, line numbers, E2E settings, report format and saved-game claims against the code: they hold. No code changed.
 
 ## Summary
