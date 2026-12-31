@@ -202,7 +202,7 @@ A chapter is a set of related animals, played as rounds with fixed boards, a rev
 
 ## Adding a drawing
 
-The board's picture panel shows each question and each witness note as a picture (`src/clueGame/roundPanel.ts` says which). A region gets a map and a weight gets bars; the rest are drawings. A sign without a drawing shows its words on a card, and a question without one its category's mark. Both are true, so new content never waits for a drawing. Questions that rounds deal and that have none today ("Surprise me" only, 10 of 468 on 2026-12-31): at sea (`system:marine`, `habitat:marine`), by night (`activity:night`), in groups (`social:groups`) and scales (`covering:scales`).
+The board's picture panel shows each question and each witness note as a picture (`src/clueGame/roundPanel.ts` says which). A region gets a map and a weight gets bars; the rest are drawings. A sign without a drawing shows its words on a card, and a question without one its category's mark. Both are true, so new content never waits for a drawing. Only "under 5 years" (`lifespan:short`) has none today: no animal has it, so no round asks it.
 
 **In the code.** Add the key to its list in `roundPanel.ts`, and typecheck asks for the drawing:
 
@@ -230,7 +230,7 @@ The board's picture panel shows each question and each witness note as a picture
 3. It passes when both readers name it at full size, neither takes it for another on the grey sheet, and the third finds nothing false. Otherwise redraw it and test the whole group again with new agents.
 4. A sign that keeps failing stays on its words, a question on its category's mark.
 
-Then run the E2E's `panel` part, which makes the same pages. How the present ones did, and why some look as they do: `plans/2026-12-31-cc-continent-panel.md`, "Drawing tests" and Decisions.
+Then run the E2E's `panel` part, which makes the same pages. How the present ones did, and why some look as they do: `plans/2026-12-31-cc-continent-panel.md`, "Drawing tests" and Decisions; the eight drawn last (by night, in groups, scales, spines, coasts, sea, gives birth, 5–20 years) are in `plans/2026-12-31-cc-question-variety.md`.
 
 ## Research access
 

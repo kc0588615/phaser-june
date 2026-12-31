@@ -692,7 +692,7 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
     - **It can fail:** one run with the `habitat:marine` entry taken out of `spoilers.ts` and `last` ignored in `drawQuestions`, neither committed. Cases 6 and 3 fail, and no others. Put both back.
     - (Q); (E) `deals`, exit 0; (A). The report has the seeds it found and the question counts. Later steps use both.
 
-- [ ] **5. The eight drawings.** §2 all of it; A6, A7. The rules and the test with readers: `docs/CONTENT_SOURCES.md#adding-a-drawing`. How it went last time, and why some drawings look as they do: `plans/2026-12-31-cc-continent-panel.md`, "How a drawing is tested (R)" and "Drawing tests".
+- [x] **5. The eight drawings.** §2 all of it; A6, A7. The rules and the test with readers: `docs/CONTENT_SOURCES.md#adding-a-drawing`. How it went last time, and why some drawings look as they do: `plans/2026-12-31-cc-continent-panel.md`, "How a drawing is tested (R)" and "Drawing tests".
   - Files: `src/clueGame/roundPanel.ts` (`DRAWN_TAGS`), `src/components/animalBoard/tagDrawings.tsx`, `scripts/e2e/drawings.mjs` (`NO_PICTURE`), `docs/CONTENT_SOURCES.md:205`.
   - `NO_PICTURE`: "gives birth" goes, as §2 says. "coral reef" goes too: beside "Sea" and "Coasts & sea" it breaks the list's own rule, that no word says nearly the same as one with a picture. "pouch" stays: a reader who picks it for `birth:live` has found a real fault.
   - The word lists show "sea" and "coasts & sea", the labels the panel shows, not the columns' "In the sea?".
@@ -726,6 +726,27 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
     - What he may notice: a group asks other questions when it comes back.
     - Reply lines: the build's last two lines; drawings to redo, and why; Haiti yes or no.
   - Checks: `npm run lint`; `live-questions.mjs` passes on the dev server; `bash -n $S/release-smoke.sh`. A fault the playtest finds is fixed here, then (Q) and the E2E part that covers it.
+
+### Drawing tests
+
+How they were tested: `docs/CONTENT_SOURCES.md#adding-a-drawing`. The answers in full: `$S/drawings/<try>/answers.md`. Both readers also named every old drawing at full size.
+
+| Picture | Try | Reader 1 | Reader 2 | Small and grey | True of every holder | Verdict |
+|---|---|---|---|---|---|---|
+| activity:night | 1 | right | right | both right | yes, nothing wrong | pass |
+| social:groups | 1 | right, fairly sure (a cookie) | right, fairly sure (a cookie) | both right, fairly sure | yes, nothing wrong | pass |
+| covering:scales | 1 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | pass |
+| covering:spines | 1 | right | right | both right | yes; a remark | redrawn: dark and long, but one echidna's are white |
+| habitat:marine | 1 | right, fairly sure | right | both right, one unsure (soil layers) | yes; a remark | redrawn: looked like layers |
+| system:marine | 1 | right, unsure (fresh water) | right, fairly sure (fresh water) | both right, one unsure | yes; a remark | redrawn: could be fresh water |
+| birth:live | 1 | right, fairly sure (a pouch) | right | both right, one fairly sure | yes; a remark | redrawn: hoof-like legs, a large young |
+| lifespan:medium | 1 | right | right | both right | yes, nothing wrong | pass |
+| covering:scales | 2 | right | right | both right | yes, nothing wrong | pass |
+| covering:spines | 2 | right | right | both right | yes; one small remark (S11) | pass, by decision |
+| habitat:marine | 2 | right, fairly sure | right, fairly sure | both right, unsure (soil layers) | yes, nothing wrong | pass |
+| system:marine | 2 | right | right | both right | yes; one small remark (S11) | pass, by decision |
+| birth:live | 2 | right | right, fairly sure | both right, one fairly sure | yes; one small remark (S11) | pass, by decision |
+| lifespan:medium | 2 | right | right | both right | yes, nothing wrong | pass |
 
 ## Verification
 
@@ -791,6 +812,9 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - **S8.** The default seed stays 7: on the new pool the parts game, chapter, panel, journal and card reach every case. The live pool gets its check in the final run.
 - **S9.** `deals` gets three small shared modules: `roundDealer` in `savedRounds.mjs` (the search `seedFinder` had, plus a game's later rounds), `guideCard.mjs` (open the field guide) and `fetchAnswers.mjs` (answer the pool and the photos). `journal` and `card` use them in place of their own copies. `deal()` no longer loads a page twice when the tab is already on it.
 - **S10.** The seeds §5 gives as examples (188, 256, 8, 58) aren't the shipped code's: the prototype read the animals by file name, the game by id, and a seed picks its group by place in that list. The draw is the same. The server's pool and the one built from the profiles have the same order and differ only in 45 and 49, so S8 stands. Use the seeds in `deals.seeds` of the report.
+- **S11.** Three small remarks of the truth reader stay as they are. Spines: a little longer and denser than either echidna's, but shorter ones don't show when small. Sea: a breaking wave says rough sea; low waves were taken for fresh water. Gives birth: a stout body with one young inside. A body with less says nothing, and more young would say a litter. The word always stands beside the picture.
+- **S12.** The sea drawing isn't §2's (open sea to the horizon): both readers took that for fresh water, and the one holder keeps to the coast.
+- **S13.** In the life group's word list "gives birth" became "cub mane"; in places "coral reef" became "hollow logs".
 
 ## Log
 
@@ -805,5 +829,6 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - 2026-12-31 21:52 UTC · Step 2: `content -- ranges` on the dev copy (2 min 4 s, read only) changed two profiles: 45 has Comoros, 49 the Dominican Republic. In Node, Africa has 36 animals in 27 groups and North America 22 in 16, with both dealt. The two sea questions keep each other back; the game's table and the tests' own agree on all 3,364 pairs of question tags. No `PROBLEM` in the preview, one full stop in "It lives in Dominican Republic.". Typecheck, lint and 326 unit tests pass; `journal,card` on the new pool 867/867, nothing not reached. No round in this run asks a sea question: step 4's `deals` does.
 - 2026-12-31 22:43 UTC · Step 3: each round draws its four questions from the group's best decks (`dealer.ts`), the same code in the game and the E2E. The failure list and tests came first. Typecheck, lint and 329 unit tests pass; the best decks equal a search of every deck for every group. Bot: all six places give the prototype's output exactly, at most 2 points from before (`$S/balance-after/`). Question counts as in §1's table (`$S/deals-after.txt`, `deals-after-world.txt`). A round saved by `main`'s code, playing and ended, resumes with its animals, questions, answers and marks, though the new draw would ask "Has a shell?" in place of "Has feathers?" there; "Next animal" then deals a round (`$S/main-save/check.txt`). E2E on the new pool, `game,chapter,panel,journal,card`: 4048/4048, nothing not reached, seed 7.
 - 2026-12-31 23:10 UTC · Step 4: the `deals` part, 37 checks in 95 s, covers the seven cases. It can fail: with the coast's entry out of `spoilers.ts` and `last` ignored in the draw, exactly the three checks for those failed (`$S/deals-can-fail.log`); both put back. Typecheck, lint and 329 unit tests pass. E2E on the live pool, `journal,card,deals` (the first two because they now share helpers with it): 893/893, nothing not reached. Seeds and question counts are in `$S/step-e2e/report.json` under `deals`. `deal()` changed for `panel` too: step 5 runs that part. `$S/scripts/live-server.sh` keeps a dev server up for repeated runs.
+- 2026-12-31 23:28 UTC · Step 5: the eight questions have their drawings; none keeps its category's mark. Two tries, six new agents: the readers named all eight, large and small, and none is false (table under Steps). The 22 old drawings are unchanged, compared as markup. Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550, nothing not reached. The eight on one page: `$S/drawings/new-eight.png`, made by `$S/scripts/new-eight.mjs`.
 
 ## Summary

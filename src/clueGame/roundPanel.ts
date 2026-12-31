@@ -65,10 +65,10 @@ export const DRAWN_SIGNS = [
 export type DrawnSign = typeof DRAWN_SIGNS[number];
 /** The question tags with a drawing of their own, in a card's window. Add one here, and typecheck asks for its drawing. */
 export const DRAWN_TAGS = [
-  'covering:fur', 'covering:feathers', 'covering:shell', 'covering:skin', 'covering:armor',
-  'habitat:caves', 'system:terrestrial',
-  'diet:plants', 'diet:insects', 'diet:meat', 'diet:mixed', 'activity:day', 'activity:twilight', 'activity:any', 'social:alone', 'social:pairs', 'trees:yes',
-  'young:one', 'young:few', 'young:many', 'birth:eggs', 'lifespan:long',
+  'covering:fur', 'covering:feathers', 'covering:shell', 'covering:skin', 'covering:armor', 'covering:scales', 'covering:spines',
+  'habitat:caves', 'habitat:marine', 'system:terrestrial', 'system:marine',
+  'diet:plants', 'diet:insects', 'diet:meat', 'diet:mixed', 'activity:day', 'activity:night', 'activity:twilight', 'activity:any', 'social:alone', 'social:pairs', 'social:groups', 'trees:yes',
+  'young:one', 'young:few', 'young:many', 'birth:eggs', 'birth:live', 'lifespan:medium', 'lifespan:long',
 ] as const;
 export type DrawnTag = typeof DRAWN_TAGS[number];
 export type Ground = 'freshwater' | 'grassland' | 'savanna' | 'forest' | 'shrubland' | 'desert' | 'wetlands' | 'rocky';
