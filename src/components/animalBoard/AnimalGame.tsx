@@ -38,7 +38,7 @@ import { NotesButton } from './NotesButton';
 import { RoundEndSheet, roundEndAnnouncement } from './RoundEndSheet';
 import { RoundPanel } from './RoundPanel';
 import { HINT_TEXT, STAYS_OUT, hintStage, hintText, witnessOnBoard } from './roundHint';
-import { BOARD_KEYS_HINT, StatusTicker, type Fact, type NowKind } from './StatusTicker';
+import { BOARD_KEYS_HINT, StatusTicker, type NowKind } from './StatusTicker';
 import { useAnimalSession, type ChapterBoard } from './useAnimalSession';
 import { useCardCover, type Cover } from './useCardCover';
 import type { CardStop } from './useCardStops';
@@ -60,7 +60,6 @@ function onBoardKey(event: React.KeyboardEvent): void {
  * what asks: the field guide's numbers, the round-end card's result and name, and cited authors such as Pašukonis. */
 const LATER_FONTS = [['400 1em "Open Runde"', '1'], ['800 1em "Nunito"', 'a'], ['400 1em "Nunito"', 'š']] as const;
 const NO_REVEAL: ReadonlySet<string> = new Set();
-const NO_FACTS: Fact[] = [];
 /** How long a just-scouted guess sparkles (or shows crossed out) in the grid; the sparkle runs 3 s. */
 const REVEAL_MS = 3100;
 
@@ -127,9 +126,8 @@ function usePageHidden(): boolean {
 }
 
 type Sheet = { kind: 'suspect'; id: number } | { kind: 'notes' } | { kind: 'menu' } | null;
-/** A passing message in the status line, shown until the next event (`seen`: how many events were showing; `own`: answers the player's action).
- *  One that tells question `i`'s gem count (`gems`) goes once that changes. */
-interface Hint { id: number; text: ReactNode; seen: number; roundNo: number; own: boolean; gems?: { i: number; have: number } }
+/** A passing message in the status line, shown until the next event (`seen`: how many events were showing; `own`: answers the player's action). */
+interface Hint { id: number; text: ReactNode; seen: number; roundNo: number; own: boolean }
 
 function MenuButton({ onMenu, className }: { onMenu: () => void; className: string }) {
   return <button type="button" onClick={onMenu} aria-label="Menu" className={`btn btn-icon shrink-0 ${className}`}><Menu className="h-5 w-5" aria-hidden="true" /></button>;
@@ -328,12 +326,12 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     gone: round.released,
   } : NOTHING, [round, shown, size, answerShown]);
   const { focus, look: showInPanel } = usePanelFocus(known, quiet, Boolean(end));
-  // The line beside the picture mustn't go on answering the player's last tap once the panel shows something else.
+  // The status line mustn't go on answering the player's last tap once something else is up.
   const look = useCallback((next: PanelFocus) => {
     if (!playing) return;
     showInPanel(next);
-    if (inChapter) setHint(current => (current?.own ? null : current));
-  }, [playing, showInPanel, inChapter]);
+    setHint(current => (current?.own ? null : current));
+  }, [playing, showInPanel]);
 
   // Sounds: an answer when its stamp lands; a find or an escape when it happens; a sparkle when a scouted guess was right.
   const heard = useRef({ roundNo: 0, logLength: 0, answers: new Set<string>() });
@@ -370,7 +368,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
 
   const visibleLog = useMemo(() => (round?.log ?? []).filter(entry => entry.kind !== 'answer' || answerShown(entry.tag)), [round, answerShown]);
   const hintId = useRef(0);
-  const say = useCallback((text: ReactNode, own = true, gems?: Hint['gems']) => setHint({ id: ++hintId.current, text, seen: visibleLog.length, roundNo: roundNo ?? 0, own, gems }), [visibleLog.length, roundNo]);
+  const say = useCallback((text: ReactNode, own = true) => setHint({ id: ++hintId.current, text, seen: visibleLog.length, roundNo: roundNo ?? 0, own }), [visibleLog.length, roundNo]);
 
   // Plan 046: the first try at moving an animal's card in a round says why it doesn't move.
   const nudgedRound = useRef(0);
@@ -411,16 +409,13 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     });
   }, [round, roundNo, shown, say]);
 
-  // On a chapter's board the counts are in the menu, and a ring shows each.
+  // Its gem count is on the head's ring, in the head's name and in the menu, not here.
   const onQuestion = useCallback((i: number) => {
     const order = round?.orders[i];
     if (!order) return;
-    const have = shown[i] ?? 0;
     look({ kind: 'question', tag: order.tag });
-    say(<>{clueFace(order.tag)} {order.question} {answerShown(order.tag)
-      ? <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>
-      : !inChapter && <span className="text-neutral-7">{have} of {size} gems.</span>}</>, true, inChapter ? undefined : { i, have });
-  }, [round, answerShown, look, say, shown, size, inChapter]);
+    say(<>{clueFace(order.tag)} {order.question} {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
+  }, [round, answerShown, look, say]);
 
   // A tap picks an animal, which the panel then shows, or drops it, which leaves the panel as it is.
   const pickAnimal = useCallback((id: number) => {
@@ -466,15 +461,12 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   }, [markSuspect, nameOf, look, say]);
 
   const latest = visibleLog.at(-1);
-  const hinting = hint && hint.roundNo === roundNo && hint.seen === visibleLog.length && (!hint.gems || hint.gems.have === (shown[hint.gems.i] ?? 0));
+  const hinting = hint && hint.roundNo === roundNo && hint.seen === visibleLog.length;
   const status: ReactNode = hinting ? hint.text
     : latest && session && round ? <LogText entry={latest} nameOf={nameOf} count={round.suspects.length} pencil={session.pencil} />
     : ''; // the teaching live region reads the hint instead
-  // What the status line takes turns showing: the answers (once their gems land) and witness notes so far.
-  const facts = useMemo<Fact[]>(() => round ? round.log.flatMap((entry, key) => (entry.kind === 'answer' && answerShown(entry.tag)) || entry.kind === 'note'
-    ? [{ key, node: <LogText entry={entry} nameOf={nameOf} count={round.suspects.length} />, note: entry.kind === 'note' }] : []) : [], [round, answerShown, nameOf]);
   const nowKind: NowKind = hinting ? (hint.own ? 'urgent' : 'event') : latest && ['found', 'escaped', 'out-of-moves', 'named'].includes(latest.kind) ? 'urgent'
-    : latest?.kind === 'answer' || latest?.kind === 'note' ? 'fact' : 'event';
+    : latest?.kind === 'answer' || latest?.kind === 'note' ? 'shown' : 'event';
 
   // The status line's rest: the round's teaching stage while it plays, else its end (or loading).
   const stage = round ? hintStage(round.orders, answerShown) : 'match';
@@ -521,11 +513,10 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 tall-panel:h-10 tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
   const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} />;
 
-  // One of each on a page: in the status row, or in a chapter's picture panel. The panel shows the answers and the notes
-  // as pictures, so the line there has only the hints and what just happened.
+  // One of each on a page: in the status row, or in a chapter's picture panel.
   const ticker = (
     <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} look={inChapter ? 'panel' : 'pill'} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind}
-      facts={reviewing || inChapter ? NO_FACTS : facts} rest={rest} onRestRead={onRestRead} held={tickerHeld} />
+      rest={rest} onRestRead={onRestRead} held={tickerHeld} />
   );
   const notesButton = <NotesButton count={round?.notes.length ?? 0} onOpen={playing ? openNotes : undefined} className={inChapter ? 'h-full w-12' : 'ml-auto h-8 w-12 roomy:h-12 md:h-12'} />;
 

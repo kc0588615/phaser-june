@@ -579,7 +579,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
 
 ### Checklist
 
-- [ ] **1. The status line says only hints and what just happened.** §1 (`StatusTicker`, table rows :335, :422, :527), Finding 9, §6 rows `:1237-1595`, `:535-550` and `checkOldCount`. The old row stays for now, so the layout doesn't move.
+- [x] **1. The status line says only hints and what just happened.** §1 (`StatusTicker`, table rows :335, :422, :527), Finding 9, §6 rows `:1237-1595`, `:535-550` and `checkOldCount`. The old row stays for now, so the layout doesn't move.
   - Files: `StatusTicker.tsx`, `AnimalGame.tsx`, `scripts/e2e.mjs`, `scripts/e2e/panel.mjs`. Keep the `pill` look until step 2, because the row still uses it.
   - Trap: two checks that §6 keeps pass today only because facts take turns. With no facts, a paused line comes back to the same hint. Give them new forms:
     - "a tap pauses the line for 9 s" (`e2e.mjs:1487`): after the second tap the button is no longer pressed, and an event that came in during the pause is shown. This also replaces invariant (b), "an event waits its turn".
@@ -750,6 +750,20 @@ From the Steps (where the code differs from Architecture; each is handled in the
 - **A drawing that keeps failing:** a redraw ends on the words card, never on the old false drawing; a question tag gets a step of its own, then the category mark, and the owner is told.
 - **The website's test runs too,** because the website imports `globals.css`.
 
+From step 1 (the status line):
+
+- **E2E checks removed or changed,** with what covers the subject now:
+
+| Check | Now |
+|---|---|
+| "invariant (a): each fact's first showing lasts at least 5.5 s" | removed: the line shows no facts. The panel's checks cover what a landed answer or a note shows |
+| "invariant (b): an event that came in during a fresh fact ... is the next line shown" | replaced by "an event that comes in while the line is paused waits, and shows once a tap resumes it" |
+| "a tap pauses the line for 9 s ... another tap moves the line on" | same check, new end: the line is no longer paused. It may rest on the same hint |
+| "notes opened at 900 px, then the window widened past lg: ... the line moves on" | same check, new end: the board's idle caption comes and gives way to the teaching line, within 18 s |
+| "round N: sources: while the card is open the status line shows no 'Clue n of m' and there are no side notes" | removed. The first half has no subject. The second was always true at 390 px, where side notes are never drawn; "sources: at 1280 px, the round-end card open, there are no side notes" stays and tests it |
+| "panel: a continent: a move that brings a tapped question nothing leaves its line" | removed: one code path now, and the chapter's check of the same name stays |
+| "panel: a continent: once a tapped question's new gems land, the status line has not the old count", "nor has a live region" | removed: no line says a count. The chapter's check that neither the screen nor a live region says one stays |
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -759,5 +773,6 @@ From the Steps (where the code differs from Architecture; each is handled in the
 - 2026-12-31 04:50 UTC: Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (the words card is too small for "or …" and breaks the panel's label and e2e contract). Checked in the code; it waits for the Revision, as does "Surprise me", which the plan missed. Plan only; no tests run.
 - 2026-12-31 05:01 UTC: Revision by `architect`: all MUST-FIX items taken (the panel starts again each round, `high_mountains` without snow, the round-end card measures its room after the fold, the words card holds only the words). Every other review item is answered in Revision notes. The code claims behind the reset and the fold checked by reading. Plan only; no code changed, no tests run.
 - 2026-12-31 05:14 UTC: Steps by `planner`: 12 steps (layout 1 to 3, words card 4, file split and page of drawings 5, drawings 6 to 10, a look at everything 11, docs 12) and the Verification. The steps' counts match the brief (28 tags, 6 redraws, 20 signs); the paths, commands and code claims they rest on were spot-checked. Plan only; no code changed, no tests run.
+- 2026-12-31 05:37 UTC: Step 1. The status line says only hints and what just happened: the clue facts, "Clue n of m" and "N of 20 gems" are gone. Typecheck, lint and 326 unit tests pass; E2E `game,panel` 1747/1747, nothing unreached (`$S/step-e2e`). Against the baseline, the only status line, panel and game checks gone are the ones listed in Decisions.
 
 ## Summary

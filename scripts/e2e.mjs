@@ -532,19 +532,6 @@ async function main() {
         }
         return lists.length;
       };
-      // While the round-end card is open, the facts live on the card: the status line (sampled for one dwell, ~4 s) never
-      // rotates the clue facts, and the desktop witness notes aren't drawn.
-      const reviewHidesFacts = () => evaluate(async () => {
-        const seen = { samples: 0, ticker: false, clue: null, sideNotes: false };
-        for (const end = Date.now() + 4000; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 200))) {
-          const ticker = document.querySelector('button[aria-label="Pause the clue line"]');
-          seen.samples++;
-          seen.ticker ||= Boolean(ticker);
-          seen.clue ??= ticker?.textContent.match(/Clue \d+ of \d+/)?.[0] ?? null;
-          seen.sideNotes ||= Boolean(document.getElementById('side-notes'));
-        }
-        return seen;
-      });
       const sideNotesAt = async (width, height, mobile) => {
         await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
         await sleep(800);
@@ -1235,8 +1222,8 @@ async function main() {
       report.layout = { phone: fit, small, narrow, sizes, order: phoneOrder, bars, wide: { handles: wide.handles, misfits: wide.misfits }, rings, shortWide };
 
       // ux2 / ux7 witness: the status line teaches as the round goes (match -> scout -> compare), holds its teaching while
-      // covered or hidden, shows the witness intro once after the match hint's first read, and keeps its ticker promises
-      // (a)-(e). A fresh profile (how-to unseen, Auto rule-out on, the default), seed-7 round 1. Fails soft: every check below
+      // covered or hidden, shows the witness intro once after the match hint's first read, and keeps its invariants
+      // (c)-(e) below. A fresh profile (how-to unseen, Auto rule-out on, the default), seed-7 round 1. Fails soft: every check below
       // is recorded once, pass or fail, and the page is handed back at 390x844, Auto rule-out off, round 1 fresh.
       const hints = { steps: {}, error: null, log: [], marks: [] };
       {
@@ -1355,23 +1342,8 @@ async function main() {
               compareAlready: clue.orders.some(other => other.answer !== null && other.seen.some(Boolean)), status: clue.status,
             };
           }).catch(error => ({ error: String(error) }));
-          const steerDone = Date.now();
           await mark('steered');
-          // 4b. A queued event (invariant (b)): the stamp (and any fact before it not yet read) is a fresh fact on the line.
-          // Hidden 2.5 s (375x548 is no input, so the board's idle hint still comes 8 s after the move), the line then gives
-          // the fact its full turn again (≥ 6 s), so that hint's caption comes in during it and waits for the fresh facts.
-          if (hints.steps.steer?.stamped) {
-            const lineNow = () => evaluate(TICKER => document.querySelector(TICKER)?.querySelector('[data-line]')?.dataset.line ?? null, TICKER).catch(() => null);
-            await setViewport(375, 548);
-            await mark('fact-hidden');
-            const atHide = await lineNow();
-            await sleep(Math.max(0, steerDone + 2500 - Date.now()));
-            await setViewport(390, 844);
-            await mark('fact-shown');
-            hints.steps.queue = { atHide, atShow: await lineNow(), hiddenMs: Date.now() - steerDone };
-          }
           const steeredAt = Date.now();
-          // (After 4b the line still owes the unseen facts and the queued caption their turns.)
           hints.steps.scout = await sampleWhere(sample => sample.stage === 'scout', 30_000, steeredAt);
           // 5. Compare: scout X next to a card still in whose X answer matches the camera's (the camera animal's always does),
           // so Auto rule-out leaves the kept look-alike in. Failing that, clear next to those cards to bring new gems in.
@@ -1401,11 +1373,13 @@ async function main() {
           await mark('scouted');
           hints.steps.compareOn = await sampleWhere(sample => sample.stage === 'compare' && says(sample.stageText, 'compareOn'), 20_000);
           // 6. Pause: a tap holds the line for 9 s (the board's idle hint comes meanwhile; its caption waits). A tap on the board
-          // then hides that hint, which withdraws the waiting caption; a second tap on the line moves it on, with no caption.
+          // then hides that hint, which withdraws the waiting caption; a second tap on the line resumes it, with no caption.
           // A gem tapped twice (pick, drop) is board input: the idle hint's 8 s start again, so it comes during the pause.
-          await evaluate(async () => { const move = window.__cc.validMoves()[0]; if (move) { await window.__cc.tap(move.from, { input: 'touch' }); await window.__cc.tap(move.from, { input: 'touch' }); } }).catch(() => null);
+          const restartIdle = () => evaluate(async () => { const move = window.__cc.validMoves()[0]; if (move) { await window.__cc.tap(move.from, { input: 'touch' }); await window.__cc.tap(move.from, { input: 'touch' }); } }).catch(() => null);
+          const tapLine = () => evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+          await restartIdle();
           const pauseAt = Date.now();
-          await evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+          await tapLine();
           await mark('pause');
           await sleep(9000);
           const tapAt = Date.now();
@@ -1415,21 +1389,38 @@ async function main() {
             return shown;
           }).catch(() => null);
           const resumeAt = Date.now();
-          await evaluate(TICKER => document.querySelector(TICKER)?.click(), TICKER);
+          await tapLine();
           await mark('resume');
           await sleep(3000);
           const paused = (await samples()).filter(sample => sample.t >= pauseAt + 400 && sample.t < tapAt);
           const resumed = (await samples()).filter(sample => sample.t >= resumeAt + 400);
           hints.steps.pause = {
             lines: [...new Set(paused.map(sample => sample.line))], samples: paused.length, hintWhilePaused: paused.some(sample => sample.hint), boardHint,
-            after: [...new Set(resumed.map(sample => sample.line))], captionAfter: resumed.some(sample => sample.caption),
+            after: [...new Set(resumed.map(sample => sample.line))], stillPaused: resumed.some(sample => sample.paused), captionAfter: resumed.some(sample => sample.caption),
+          };
+          // 6b. The same pause, but the board's idle hint stays: its caption waits, and is what the line moves on to.
+          await restartIdle();
+          const waitAt = Date.now();
+          await tapLine();
+          await mark('pause-wait');
+          const waited = await sampleWhere(sample => sample.hint && sample.paused, 15_000, waitAt);
+          await sleep(1000);
+          const goOnAt = Date.now();
+          await tapLine();
+          await mark('resume-wait');
+          await sleep(1500);
+          const waiting = (await samples()).filter(sample => sample.t >= waitAt + 400 && sample.t < goOnAt);
+          const wentOn = (await samples()).filter(sample => sample.t >= goOnAt + 400);
+          hints.steps.waiting = {
+            hintAfterMs: waited ? waited.t - waitAt : null, lines: [...new Set(waiting.map(sample => sample.line))], event: waiting.at(-1)?.now ?? null,
+            after: [...new Set(wentOn.map(sample => sample.line))], stillPaused: wentOn.some(sample => sample.paused), caption: wentOn.some(sample => sample.caption),
           };
           // 7. Auto rule-out off (what the round loop expects): the compare hint says to drag the photo instead.
           await mark('auto-off');
           hints.steps.autoOff = await autoSwitch(false);
           hints.steps.compareOff = await sampleWhere(sample => sample.stage === 'compare' && says(sample.stageText, 'compareOff'), 20_000);
           // 8. Notes past lg: the notes drawer opened at 900 px wide, then the window grows to 1280, where the notes sit beside
-          // the board and the drawer isn't drawn. Nothing covers the line, so it runs on (facts are in by now).
+          // the board and the drawer isn't drawn. Nothing covers the line, so it runs on: the board's idle caption comes and goes.
           await setViewport(900, 844, false);
           await sleep(600);
           hints.steps.notesOpened = await evaluate(async () => {
@@ -1438,6 +1429,7 @@ async function main() {
           }).catch(() => false);
           await sleep(1000);
           await setViewport(1280, 844, false);
+          await restartIdle();
           await mark('notes-wide');
           await sleep(18_000);
         } catch (error) {
@@ -1483,17 +1475,18 @@ async function main() {
         check('ux2 hints: no hint or teaching text names an animal or holds a digit',
           teachTexts.length >= 3 && suspectNames.length === 5 && giveaways.length === 0, JSON.stringify({ texts: teachTexts, names: suspectNames, giveaways }));
         const pause = steps.pause;
-        check('ux2 hints: a tap pauses the line for 9 s (the idle caption waits); a caption withdrawn meanwhile never shows, and another tap moves the line on',
-          Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && pause.after[0] !== pause.lines[0] && !pause.captionAfter),
+        check('ux2 hints: a tap pauses the line for 9 s (the idle caption waits); another tap resumes it, and a caption withdrawn meanwhile never shows',
+          Boolean(pause && pause.samples >= 35 && pause.lines.length === 1 && pause.lines[0] !== null && pause.hintWhilePaused && pause.boardHint && pause.after.length > 0 && !pause.stillPaused && !pause.captionAfter),
           JSON.stringify(pause ?? null));
+        const { waiting } = steps;
+        check('ux2 hints: an event that comes in while the line is paused waits, and shows once a tap resumes it',
+          Boolean(waiting && waiting.hintAfterMs !== null && waiting.lines.length === 1 && waiting.lines[0] !== `event:${waiting.event}` && !waiting.stillPaused && waiting.caption && sameList(waiting.after, [`event:${waiting.event}`])),
+          JSON.stringify(waiting ?? null));
         // The board's idle hint, whenever it came up on a visible, unpaused line with nothing open, is captioned within 1.5 s.
-        // (Over a fact, within 1.5 s of the facts leaving the line: fresh facts keep their turns, and the caption comes right
-        // after them. Not a hint a scripted move hid within 400 ms of that: its caption is withdrawn with it, by design.)
+        // (Not a hint a scripted move hid within 400 ms: its caption is withdrawn with it, by design.)
         const lasted = i => (log.slice(i).find(sample => !sample.hint)?.t ?? Infinity) - log[i].t;
-        const due = i => log[i].line?.startsWith('fact:') ? (log.slice(i).find(sample => !sample.line?.startsWith('fact:'))?.t ?? Infinity) : log[i].t;
-        const hintStarts = log.map((sample, i) => ({ ...sample, from: due(i), i }))
-          .filter(({ i, from, ...sample }) => sample.hint && !log[i - 1]?.hint && Number.isFinite(from) && lasted(i) >= from - sample.t + 400 && sample.visible && !sample.paused && !sample.dialog);
-        const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.from + 1500));
+        const hintStarts = log.filter((sample, i) => sample.hint && !log[i - 1]?.hint && lasted(i) >= 400 && sample.visible && !sample.paused && !sample.dialog);
+        const uncaptioned = hintStarts.filter(start => !log.some(sample => sample.caption && sample.t >= start.t && sample.t <= start.t + 1500));
         check('ux2 hints: each time the board\'s idle hint shows, the status line captions it within 1.5 s',
           hintStarts.length >= 1 && uncaptioned.length === 0, JSON.stringify({ hints: hintStarts.length, uncaptioned: uncaptioned.map(sample => sample.t - log[0].t) }));
 
@@ -1503,24 +1496,6 @@ async function main() {
           if (runs.at(-1)?.line === sample.line) runs.at(-1).samples.push(sample);
           else runs.push({ line: sample.line, samples: [sample] });
         }
-        const last = log.at(-1);
-        const ended = run => run.samples.at(-1) !== last; // a run cut by the recording's end says nothing
-        const span = (run, i) => (runs[i + 1]?.samples[0].t ?? run.samples.at(-1).t) - run.samples[0].t;
-        const lineSeen = log.some(sample => sample.line);
-        // (a) a fact's first showing gets its full turn.
-        const firstFacts = runs.map((run, i) => ({ run, i })).filter(({ run, i }) => run.line?.startsWith('fact:') && ended(run) && runs.findIndex(other => other.line === run.line) === i);
-        const shortFacts = firstFacts.filter(({ run, i }) => span(run, i) < 5500).map(({ run, i }) => ({ line: run.line, ms: span(run, i) }));
-        check('ux2 hints: invariant (a): each fact\'s first showing lasts at least 5.5 s', firstFacts.length >= 1 && shortFacts.length === 0, JSON.stringify({ facts: firstFacts.length, short: shortFacts }));
-        // (b) an event (a said line, h-key) that came in during a fresh fact and is still current when it ends is the next non-fact line.
-        const queued = firstFacts.flatMap(({ run, i }) => {
-          const atStart = run.samples[0].now;
-          const atEnd = run.samples.at(-1).now;
-          if (!atEnd?.startsWith('h') || atEnd === atStart || runs[i + 1]?.samples[0].now !== atEnd) return [];
-          const next = runs.slice(i + 1).find(other => !other.line?.startsWith('fact:'));
-          return [{ fact: run.line, event: atEnd, next: next?.line ?? null }];
-        });
-        // Step 4b steers one in: the idle hint's caption, during the stamped answer's turn.
-        check('ux2 hints: invariant (b): an event that came in during a fresh fact, still current when it ends, is the next line shown', lineSeen && queued.length >= 1 && queued.every(entry => entry.next === `event:${entry.event}`), JSON.stringify({ lineSeen, queued, steer: steps.queue ?? null }));
         // (c) no event shows twice.
         const eventRuns = runs.filter(run => run.line?.startsWith('event:'));
         const repeated = [...new Set(eventRuns.map(run => run.line))].filter(line => eventRuns.filter(run => run.line === line).length > 1);
@@ -1533,10 +1508,9 @@ async function main() {
           if (sample.caption && !sample.hint && hintGoneAt !== null && sample.t - hintGoneAt > 300) lateCaptions.push(sample.t - hintGoneAt);
         }
         check('ux2 hints: invariant (d): no caption shows more than 300 ms after the board\'s hint went', log.some(sample => sample.caption) && lateCaptions.length === 0, JSON.stringify({ captions: log.filter(sample => sample.caption).length, late: lateCaptions }));
-        // (e) rest comes back within 16 s of each idle stretch's start (shown again, a move, a resume), till the next start, a hide or a pause. Step 4b's
-        // hide isn't followed by a start: the facts it held, then its queued caption, take their turns first, by design.
-        const starts = [shownAt, markAt('resume'), ...log.filter((sample, i) => i > 0 && sample.movesUsed !== log[i - 1].movesUsed).map(sample => sample.t)].filter(Boolean).sort((a, b) => a - b);
-        const stops = [...starts, markAt('fact-hidden'), markAt('pause'), markAt('auto-off'), last?.t].filter(Boolean);
+        // (e) rest comes back within 16 s of each idle stretch's start (shown again, a move, a resume), till the next start or a pause.
+        const starts = [shownAt, markAt('resume'), markAt('resume-wait'), ...log.filter((sample, i) => i > 0 && sample.movesUsed !== log[i - 1].movesUsed).map(sample => sample.t)].filter(Boolean).sort((a, b) => a - b);
+        const stops = [...starts, markAt('pause'), markAt('pause-wait'), markAt('auto-off'), log.at(-1)?.t].filter(Boolean);
         const stretches = starts.map(start => ({ start, end: Math.min(...stops.filter(stop => stop > start)) })).filter(({ start, end }) => end - start >= 16_000);
         const noRest = stretches.filter(({ start }) => !log.some(sample => sample.line?.startsWith('rest:') && sample.t >= start && sample.t <= start + 16_000)).map(({ start, end }) => ({ start: start - log[0].t, end: end - log[0].t }));
         check('ux2 hints: invariant (e): the teaching line comes back within 16 s of each idle stretch\'s start', stretches.length >= 1 && noRest.length === 0, JSON.stringify({ stretches: stretches.length, noRest }));
@@ -1561,14 +1535,15 @@ async function main() {
         check('ux7 witness: while the tab is hidden the intro holds past its dwell, and gets a full turn once the tab shows',
           whileHidden.length >= 30 && whileHidden.every(sample => sample.intro) && Boolean(introAfter[0]?.intro) && introLeft !== null && introLeft - tabShownAt >= introTurn - 500,
           JSON.stringify({ hidden: whileHidden.length, introWhileHidden: whileHidden.filter(sample => sample.intro).length, introAtShow: introAfter[0]?.intro ?? null, introLeftMs: introLeft && tabShownAt ? introLeft - tabShownAt : null, introTurn }));
-        // The notes drawer opened at 900 px, then the window grows to 1280 (no drawer there): the line moves on to a
-        // non-event line within 18 s (a line's dwell is at most 8 s; the board's idle caption, an event, may come first).
+        // The notes drawer opened at 900 px, then the window grows to 1280 (no drawer there): the board's idle caption comes
+        // after 8 s, has its 6 s, and gives way to the teaching line, within 18 s. (Still covered, it would never give way.)
         const wideAt = markAt('notes-wide');
         const afterWide = wideAt ? log.filter(sample => sample.t >= wideAt + 300) : [];
-        const movedOn = afterWide.find(sample => sample.line && sample.line !== afterWide[0].line && !sample.line.startsWith('event:'));
-        check('ux2 hints: notes opened at 900 px, then the window widened past lg: the drawer goes and the line moves on',
+        const captioned = afterWide.find(sample => sample.caption);
+        const movedOn = captioned && afterWide.find(sample => sample.t > captioned.t && sample.line?.startsWith('rest:'));
+        check('ux2 hints: notes opened at 900 px, then the window widened past lg: the drawer goes, and the idle caption comes and gives way to the teaching line',
           Boolean(steps.notesOpened) && afterWide.length >= 60 && afterWide.every(sample => !sample.dialog) && Boolean(movedOn),
-          JSON.stringify({ opened: steps.notesOpened, samples: afterWide.length, dialog: afterWide.some(sample => sample.dialog), lines: [...new Set(afterWide.map(sample => sample.line))], movedOnMs: movedOn ? movedOn.t - wideAt : null }));
+          JSON.stringify({ opened: steps.notesOpened, samples: afterWide.length, dialog: afterWide.some(sample => sample.dialog), lines: [...new Set(afterWide.map(sample => sample.line))], captionMs: captioned ? captioned.t - wideAt : null, movedOnMs: movedOn ? movedOn.t - wideAt : null }));
         // [data-teach-live] says each teaching line the ticker rests on (match hint, intro), apart from 400 ms after a change.
         const changes = runs.map(run => run.samples[0].t);
         const settled = sample => !changes.some(t => sample.t >= t && sample.t < t + 400);
@@ -2708,10 +2683,8 @@ async function main() {
             field.witness.length === state.notes && field.witness.every(entry => entry.behind.length > 0 && field.items.some(text => entry.behind.some(b => text.startsWith(b)))) && !field.sectionText.includes('____'),
             JSON.stringify(field));
         }
-        const review = await reviewHidesFacts();
-        check(`round ${n}: sources: while the card is open the status line shows no "Clue n of m" and there are no side notes`, review.ticker && review.clue === null && !review.sideNotes, JSON.stringify(review));
         if (n === 1) {
-          // At 390 px the side notes are never drawn, so the review check needs a desktop width once.
+          // While the round-end card is open, the notes are on the card. At 390 px the side notes are never drawn, so this needs a desktop width once.
           const desk = await sideNotesAt(1280, 800, false);
           await sideNotesAt(...PHONE);
           check('sources: at 1280 px, the round-end card open, there are no side notes', desk.wide && !desk.sideNotes, JSON.stringify(desk));

@@ -960,45 +960,35 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: a move that brings only gems shows the question that got the most', grown.signs.length === before.signs.length && most.more >= 3 && gems.kind === 'question' && gems.label === traitLabel(most.tag) && gems.facts.length === 0, JSON.stringify({ most, gems }));
     };
 
-    /** A tapped question's gem count: on a continent the status line says it, until more of its gems are in; on a chapter's board nothing does. */
+    /** A tapped question's line: it stays until something happens to say, and nothing says a gem count. */
     const checkOldCount = async () => {
       const GEMS = 6;
-      const old = `${GEMS} of 20 gems.`;
-      /** Whether the status line and a live region say the count, with what the line shows and the event it is on. */
-      const told = tag => evaluate((tag, old) => ({
-        line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, lives: [...document.querySelectorAll('[aria-live]')].some(el => el.textContent.includes(old)), counted: [document.querySelector('main').innerText, ...[...document.querySelectorAll('[aria-live]')].map(el => el.textContent)].some(text => /\d+ of 20/.test(text)),
+      /** What the status line shows and the event it is on, whether the screen or a live region says a count, and the ring's. */
+      const told = tag => evaluate(tag => ({
+        line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, counted: [document.querySelector('main').innerText, ...[...document.querySelectorAll('[aria-live]')].map(el => el.textContent)].some(text => /\d+ of 20/.test(text)),
         ring: document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count ?? null,
-      }), tag, old);
-      for (const [game, start, key, from] of [['a continent', deal, EXPLORE_KEY, firstDeal()], ['a chapter', () => dealChapter(1), BOARD_KEY, dealt[1]]]) { // the chapter's last: the next check is on its page
-        await start();
-        const { orders, suspects } = from.session.round;
-        const [asked, other] = orders;
-        const { board, swaps } = plannedBoard({ animals: suspects, moves: [{ gems: [other.gem] }, { gems: [asked.gem] }] });
-        // Every question has gems already: a question's first ones bring a line of their own.
-        await resumeWith(save => { save.board = board; for (const order of save.session.round.orders) order.have = GEMS; }, key, from);
-        await waitFor((tag, gems) => document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count === String(gems), 'the ring', 5000, asked.tag, GEMS);
-        await evaluate(() => window.__cc.speed(4)); // an event's line gives way after 6 s: the move must be over by then
-        const seen = [];
-        for (const swap of swaps) {
-          await click(headOf(asked.tag));
-          await waitFor(words => document.querySelector('[data-line]').textContent.includes(words), 'the tapped question\'s line', 5000, game === 'a continent' ? old : asked.question);
-          const tapped = await told(asked.tag);
-          const before = await clueNow();
-          await playSwap(swap);
-          const after = await clueNow();
-          seen.push({ tapped, after: await told(asked.tag), got: after.orders.map((order, i) => order.have - before.orders[i].have) });
-        }
-        const [elsewhere, own] = seen;
-        const brief = JSON.stringify(seen);
-        if (game === 'a chapter') {
-          check('panel: a chapter: a move that brings a tapped question nothing leaves its line', elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line === elsewhere.tapped.line, brief);
-          check('panel: a chapter: neither the screen nor a live region says a gem count, tapped or after the question\'s gems land', own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && seen.every(({ tapped, after }) => !tapped.counted && !after.counted), brief);
-          continue;
-        }
-        check(`panel: ${game}: a move that brings a tapped question nothing leaves its line`, elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line.includes(old) && elsewhere.after.lives, brief);
-        check(`panel: ${game}: once a tapped question's new gems land, the status line has not the old count`, own.tapped.line.includes(old) && own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && !own.after.line.includes(old), brief);
-        check(`panel: ${game}: nor has a live region`, own.tapped.lives && !own.after.lives, brief);
+      }), tag);
+      await dealChapter(1);
+      const { orders: [asked, other], suspects } = dealt[1].session.round;
+      const { board, swaps } = plannedBoard({ animals: suspects, moves: [{ gems: [other.gem] }, { gems: [asked.gem] }] });
+      // Every question has gems already: a question's first ones bring a line of their own.
+      await resumeWith(save => { save.board = board; for (const order of save.session.round.orders) order.have = GEMS; }, BOARD_KEY, dealt[1]);
+      await waitFor((tag, gems) => document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count === String(gems), 'the ring', 5000, asked.tag, GEMS);
+      await evaluate(() => window.__cc.speed(4)); // an event's line gives way after 6 s: the move must be over by then
+      const seen = [];
+      for (const swap of swaps) {
+        await click(headOf(asked.tag));
+        await waitFor(words => document.querySelector('[data-line]').textContent.includes(words), 'the tapped question\'s line', 5000, asked.question);
+        const tapped = await told(asked.tag);
+        const before = await clueNow();
+        await playSwap(swap);
+        const after = await clueNow();
+        seen.push({ tapped, after: await told(asked.tag), got: after.orders.map((order, i) => order.have - before.orders[i].have) });
       }
+      const [elsewhere, own] = seen;
+      const brief = JSON.stringify(seen);
+      check('panel: a chapter: a move that brings a tapped question nothing leaves its line', elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line === elsewhere.tapped.line, brief);
+      check('panel: a chapter: neither the screen nor a live region says a gem count, tapped or after the question\'s gems land', own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && seen.every(({ tapped, after }) => !tapped.counted && !after.counted), brief);
     };
 
     /** The last look-alike leaves in a move's first clear, and that wins the round. */
