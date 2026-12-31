@@ -55,7 +55,7 @@ New questions, rule or balance changes, the journal, the website.
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -374,6 +374,23 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. Scope panel focus and its history to each round. Continent rounds reuse `AnimalGame`, so stale focus can expose a working Rule out button for an animal from the previous round. Verify both Next animal and New trail transitions.
+2. Determine round-end card eligibility using the space available after the panel folds. At 375×568, the proposed layout leaves approximately 227 px before folding, below the 240 px threshold. The existing calculation would unnecessarily hide the replay grid and menu despite sufficient space after folding.
+
+SHOULD-CONSIDER:
+1. Restrict animal focus to current suspects as an additional safeguard against stale actions.
+2. Test viewport heights around the 560 px layout breakpoint and 240 px card threshold.
+3. Validate drawing semantics against the canonical sign definitions as well as all implied holders. `high_mountains` does not imply snow.
+4. Record the shared `young:one` drawing as an explicit exception to the turtle preservation requirement.
+
+Checked by the mission session, for the Revision:
+
+- MUST-FIX 1 is Fable's MUST-FIX 1. It adds the "New trail" path: it also goes through `nextRound` (`useAnimalSession.ts:315`), so a reset keyed on `roundNo` covers both.
+- MUST-FIX 2 holds in the code. `boardBox.top` becomes 0 from the space before the fold (`AnimalGame.tsx:225`), so `isTight` stays true and `endBox` never adds the fold back (`:518`). It is the same in a chapter today at that size, so the fix also reaches the turtle rounds there. The 227 px is worked out, not measured.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -394,5 +411,6 @@ SHOULD-CONSIDER:
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
 - 2026-12-31 04:31 UTC: Architecture written by `architect`: the chapter's layout for every round, 28 tag drawings, 6 redraws, 20 new signs, the words card. Plan only; no code changed, no tests run.
 - 2026-12-31 04:39 UTC: Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (the panel keeps the last round's picture into a continent's next round; snowy peaks are false for `high_mountains`). Both checked in the code or the data; they wait for the Revision. Plan only; no tests run.
+- 2026-12-31 04:40 UTC: Astra review: APPROVE_WITH_CHANGES, 2 MUST-FIX (panel focus per round, as Fable found; the round-end card on short phones must measure the space after the fold). Both checked in the code; they wait for the Revision. Plan only; no tests run.
 
 ## Summary
