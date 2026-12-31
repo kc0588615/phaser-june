@@ -6,12 +6,14 @@
 //   node scripts/check-theme.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { contrast } from './contrast.mjs';
 
 const ROOTS = ['src/components', 'src/pages', 'src/site'];
-// Map paint (MapLibre/SVG range map) and the clue drawings take literal colours. The last two hold SVG only: keep words and buttons out.
+// Map paint (MapLibre/SVG range map) and the clue drawings take literal colours. Those in animalBoard/ hold SVG only: keep words and buttons out.
 const HEX_ALLOWED = new Set([
   'src/components/globe/Globe.tsx', 'src/components/clueGame/RangeMap.tsx',
   'src/components/animalBoard/CluePicture.tsx', 'src/components/animalBoard/RegionMap.tsx',
+  'src/components/animalBoard/signDrawings.tsx', 'src/components/animalBoard/tagDrawings.tsx',
 ]);
 
 const COLOR_UTIL = '(?:bg|text|border|ring|outline|fill|stroke|from|via|to|decoration|divide|placeholder|caret|accent|shadow)';
@@ -46,11 +48,6 @@ const css = readFileSync('src/styles/globals.css', 'utf8');
 const tokens = re => Object.fromEntries([...css.matchAll(re)].flatMap(([, body]) => [...body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)\b/g)].map(([, name, hex]) => [name, hex])));
 const light = tokens(/(?:^|\n)\s*:root\s*\{([^}]*)\}/g);
 const dark = { ...light, ...tokens(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/g) };
-const luminance = hex => {
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 // A token's colour as it renders: 'name', or 'name over base' (a translucent token composited on base).
 const color = (t, name) => {
   const [top, base] = name.split(' over ');

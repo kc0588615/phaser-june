@@ -16,8 +16,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 import { openPage, startBrowser } from './cdp.mjs';
+import { bundleSrc } from './e2e/bundleSrc.mjs';
 import { checkCard } from './e2e/card.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
 import { drag } from './e2e/drag.mjs';
@@ -65,11 +65,6 @@ const sameList = (a, b) => a.join() === b.join();
 /** Plan 2026-11-20 S5: the phone sizes the evidence headers must fit. */
 const HEADER_VIEWPORTS = [[390, 844], [375, 548], [320, 720]];
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** `src/` code bundled as run-tests.mjs does (`@` -> src), as a `data:` address that Node and a page can import. `options`: esbuild's `entryPoints` or `stdin`. */
-const bundleSrc = async options => {
-  const { outputFiles } = await build({ ...options, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node20', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') } });
-  return `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`;
-};
 /** A `src/` module's exports, so checks read the app's own constants, never a copy; null when the file is missing or
  * doesn't build (a check reading it then fails). */
 const importSrc = async file => {
@@ -3409,7 +3404,7 @@ async function main() {
     // Blocks in files of their own, each in browser contexts of its own. The game's page is done: left running, it slows them.
     await page('Page.navigate', { url: 'about:blank' });
     if (PARTS.includes('chapter')) await checkChapters({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, bundleSrc, loadTimes, check, report, screenshot });
-    if (PARTS.includes('panel')) await checkPanel({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), hints: roundHint, importSrc, check, report, screenshot });
+    if (PARTS.includes('panel')) await checkPanel({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), hints: roundHint, importSrc, outDir, check, report, screenshot });
     if (PARTS.includes('journal')) await checkJournal({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('card')) await checkCard({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });

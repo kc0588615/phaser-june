@@ -4,11 +4,12 @@
 // the room for the two cards, the panel starting anew with each round (a chapter loads a new board for each), and what only a
 // continent or "Surprise me" deals: the longest name, the words of a sign that has no drawing, and four regions asked at once.
 // On the chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
-// brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game
-// saved in the tab, changed where a case needs it, then reloaded.
+// brought, never early. Last, the page of every drawing (drawings.mjs). The quick loop for both; the game part plays whole
+// rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
+import { checkDrawings } from './drawings.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
@@ -66,8 +67,8 @@ const SWIPES = 3;
 /** The phones the screenshots are taken on. */
 const SHOT_SIZES = [[390, 844], [375, 667]];
 
-/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words; `importSrc`: a `src/` module's exports. */
-export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, importSrc, check, report, screenshot }) {
+/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words; `importSrc`: a `src/` module's exports; `outDir`: the run's folder. */
+export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, importSrc, outDir, check, report, screenshot }) {
   const t0 = Date.now();
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   report.panel = { sizes: {} };
@@ -1257,6 +1258,9 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       }
     };
 
+    /** The page of every drawing, in a tab of its own. */
+    const checkPictures = async () => checkDrawings({ tab: await openPage(browser, browserContextId), seed, outDir, check, report, screenshot });
+
     const { animalsFromPool } = await importSrc('clueGame/questionMatchContent.ts');
     const animals = animalsFromPool(await (await fetch(`${base}/api/clue-game/pool/`)).json());
     const seedFor = await seedFinder(importSrc, animals);
@@ -1265,7 +1269,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps, checkPictures,
     })) {
       const since = Date.now();
       await run();

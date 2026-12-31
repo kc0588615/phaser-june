@@ -615,7 +615,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - A long "or …" on its own line is for drawn notes too.
   - Ends with: (Q); (E) `panel`; (A). Look at the card in light and dark at 390x844, 375x667 and 320x568: no word cut, none under the menu button.
 
-- [ ] **5. Split the drawings, and make their page.** §4 "Code" and "Size", §6 "The page of drawings". **No drawing changes.**
+- [x] **5. Split the drawings, and make their page.** §4 "Code" and "Size", §6 "The page of drawings". **No drawing changes.**
   - Files: new `src/components/animalBoard/signDrawings.tsx` and `tagDrawings.tsx`; `CluePicture.tsx`; `scripts/check-theme.mjs` (`HEX_ALLOWED` and its comment); new `scripts/e2e/bundleSrc.mjs` and `scripts/e2e/drawings.mjs`; `scripts/e2e.mjs`, `panel.mjs`.
   - Before touching anything, two "before" records:
     - **Bundle size.** `npm run build`, then `find .next/static -name '*.js' -exec sh -c 'gzip -c "$1" | wc -c' _ {} \; | awk '{s+=$1} END {print s}'`. Write the sum in Decisions, then `rm -rf .next`.
@@ -810,6 +810,16 @@ From step 4 (the words card):
 - **E2E checks changed, none removed:** "a tap on a note shows it big ..." and "a note from a move's first clear is told ..." now hold whether the sign is drawn or not, and also ask that everything fits.
 - **The `panel` part takes about 7.5 minutes now** (288 s in the baseline); the words card is 1 minute of it.
 
+From step 5 (the drawings' files and page):
+
+- **Bundle size before the new drawings:** 1,130,194 bytes, every `.js` in `.next/static` gzipped and summed. Taken before the split; step 10 compares with it (at most 10 KB more).
+- **The split changed no picture.** 102 pictures (the ten signs, both live grounds, the weights and the category marks, in every state and both sizes) have the same markup before and after: `$S/drawings/markup.mjs`, `before.json`, `after.json`.
+- **"Small" on the grey pages** is a note 28 px high, the strip's height on most phones, and a question 40 px, as in the smallest panel, in its compact look (its window is 27 px). A question never appears at 28 px.
+- **Blind questions are shown open,** as when a player first taps them: marks without the ground's colour, which is the harder test. The word lists are in small letters, so they don't tell a question from a sign.
+- **The five words without a drawing** need not be the app's: "coral reef" isn't. A check fails if one of them ever gets a drawing.
+- **`scripts/contrast.mjs`** holds the contrast formula, taken from `check-theme.mjs`, so the theme's check and the drawings' share it.
+- **`cdp.mjs`:** Chrome's 20 s start limit kept every short script waiting 20 s at its end. It no longer does, so `drawings.mjs` takes about a second.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -823,5 +833,6 @@ From step 4 (the words card):
 - 2026-12-31 06:27 UTC: Step 2. Every round, continent or chapter, has the one layout: the panel, the grid, the board. The panel starts again each round, the grid unfolds without a slide, and each card measures its own room. Typecheck, lint and 326 unit tests pass; E2E `game,chapter,panel,card` 2962/2962, nothing unreached (`$S/step-e2e`). Sizes before and after, and every check changed, are in Decisions.
 - 2026-12-31 07:12 UTC: Step 3. The longest continent name fits at every size with Rule out and Bring back; "Surprise me" with four answered regions shows three whole captions at 375x667 and 320x720. The new requests check found a fault: the witness gem's flight asked the server for its picture, so a note could be told from the requests. Fixed. Typecheck, lint and 326 unit tests pass; E2E `panel,journal,card,requests` 1327/1327, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 07:37 UTC: Step 4. A sign without a drawing shows its words on a card in the picture's place, with "or …" and "N of 5 animals" beside it; a drawn note's long "or …" gets its own line in a tall panel. Looked at in light and dark at 390x844, 375x667, 360x800 and 320x568. Typecheck, lint and 326 unit tests pass; E2E `panel` 422/422, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 07:49 UTC: Step 5. The drawings are in files of their own (`signDrawings.tsx`, `tagDrawings.tsx`), with the same markup as before; `scripts/e2e/drawings.mjs` puts every one on a page, with blind sheets for the readers. The pages looked at. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
 
 ## Summary
