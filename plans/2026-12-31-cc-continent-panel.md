@@ -626,7 +626,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Its checks: no two drawings have the same markup; each ground's line is at least 3 to 1 on its fill and on the paper. Freshwater (2.69) is the one exception, by name.
   - Ends with: the markup script again, `after.json` identical to `before.json`; (Q); (E) `panel`; (A), with the pages in `step-e2e`.
 
-- [ ] **6. The six redraws.** §4 "Six redraws" and "Rules for a drawing". Group: body.
+- [x] **6. The six redraws.** §4 "Six redraws" and "Rules for a drawing". Group: body.
   - Files: `signDrawings.tsx`. `Turtle` is deleted: only these drawings use it.
   - The readers see all ten old signs of the body group, these six among them. `giant_tortoise` must not be taken for `flat_shell`, nor `flat_body` for `flat_shell`.
   - Ends with: (R); (Q); (E) `panel`; (A).
@@ -674,6 +674,14 @@ Every step with drawings also checks that a mark that carries the meaning is at 
 
 | Picture | Step | Try | Reader A | Reader B | Small and grey | True of every holder | Verdict |
 |---|---|---|---|---|---|---|---|
+| camouflage | 6 | 1 | right | right | both right | yes, nothing wrong | pass |
+| giant_tortoise | 6 | 1 | right | right | both right | yes, nothing wrong | pass |
+| underwater_breathing | 6 | 1 | right | right | both right | yes, nothing wrong | pass |
+| flat_body | 6 | 1 | right, unsure (flat shell) | right, slightly unsure (flat shell) | both right, unsure (flat shell) | yes, nothing wrong | pass |
+| strong_bite | 6 | 1 | right | right | both right | yes, nothing wrong | pass |
+| yellow_legs | 6 | 1 | right | right | both right, unsure without the colour | yes; one small remark (Decisions) | pass, by decision |
+
+The answers in full: `$S/drawings/<step>-<try>/answers.md`. The four old drawings of the body group were named right too, large and small.
 
 ## Verification
 
@@ -721,7 +729,7 @@ Run once, after every step and the code review, in this order, one at a time. `S
    - `node $S/live-check.mjs https://play.critterconnect.org`: all OK. Run it alone: its touches misfire on a busy server.
 10. **The handoff item,** only once the smoke test passes, because its links must show the new game. Add it to `/srv/critter-ai/handoff/critter-connect.md` as **H54** (check "Last number used" first) and update that line. Title: "Judge the new clue drawings on your phone". It must have:
     - links to the page of drawings on GitHub, two continents and the turtle chapter;
-    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name);
+    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6);
     - the turtle rounds' four changes beyond items 4 and 5, from Decisions;
     - any tag or sign that has no drawing after all;
     - the smaller boards, measured: 375x667, which he accepted, and the ones he hasn't seen;
@@ -820,6 +828,13 @@ From step 5 (the drawings' files and page):
 - **`scripts/contrast.mjs`** holds the contrast formula, taken from `check-theme.mjs`, so the theme's check and the drawings' share it.
 - **`cdp.mjs`:** Chrome's 20 s start limit kept every short script waiting 20 s at its end. It no longer does, so `drawings.mjs` takes about a second.
 
+From step 6 (the six redraws):
+
+- **`yellow_legs` passes with one remark.** The truth agent found it false for no holder, but said that exactly two legs could be read as a two-legged animal, and only the Kori Bustard is one; it called this minor and not blocking. Kept: every holder has a pair of legs, the design says two, and one leg alone would be a count too, and false to "legs". The rule for a pass says "finds nothing", so this is a judgement: the handoff item names it for the owner.
+- **`yellow_legs` needs its colour.** On the grey sheet both readers named it, but said they might not have without seeing the coloured one first. The word stands beside it in the panel.
+- **`flat_body` and `flat_shell`** are the closest pair: both readers told them apart on both sheets, but not with full certainty. Step 8 tests them again, in the larger body group.
+- **Contrast:** every line that carries a meaning is at least 5.1 to 1 on what is behind it (the lowest is camouflage's edge on a blotch).
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -834,5 +849,6 @@ From step 5 (the drawings' files and page):
 - 2026-12-31 07:12 UTC: Step 3. The longest continent name fits at every size with Rule out and Bring back; "Surprise me" with four answered regions shows three whole captions at 375x667 and 320x720. The new requests check found a fault: the witness gem's flight asked the server for its picture, so a note could be told from the requests. Fixed. Typecheck, lint and 326 unit tests pass; E2E `panel,journal,card,requests` 1327/1327, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 07:37 UTC: Step 4. A sign without a drawing shows its words on a card in the picture's place, with "or …" and "N of 5 animals" beside it; a drawn note's long "or …" gets its own line in a tall panel. Looked at in light and dark at 390x844, 375x667, 360x800 and 320x568. Typecheck, lint and 326 unit tests pass; E2E `panel` 422/422, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 07:49 UTC: Step 5. The drawings are in files of their own (`signDrawings.tsx`, `tagDrawings.tsx`), with the same markup as before; `scripts/e2e/drawings.mjs` puts every one on a page, with blind sheets for the readers. The pages looked at. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 08:03 UTC: Step 6. The six false drawings are redrawn and the turtle figure is gone. Two fresh readers named all ten body signs, large and in small grey; a third agent found none false for any holder. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
 
 ## Summary

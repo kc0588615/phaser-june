@@ -7,16 +7,6 @@ import { PAINT } from './RegionMap';
 const { ink, soft, paper, water } = PAINT;
 const SKIN = '#e9e5df';
 
-/** A turtle from above, 100 x 70 units, plain enough to fit all of them: no feet, no flippers, no height. */
-function Turtle({ x, y, width, fill = SKIN, line = 1.5 }: { x: number; y: number; width: number; fill?: string; line?: number }) {
-  const scale = width / 100;
-  return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`} fill={fill} stroke={ink} strokeWidth={line / scale}>
-      <path d="M66 16 L78 4 Q86 2 85 10 L76 25Z M66 54 L78 66 Q86 68 85 60 L76 45Z M28 17 L18 6 Q10 4 12 12 L20 26Z M28 53 L18 64 Q10 66 12 58 L20 44Z M72 28 L84 26 Q98 27 98 35 Q98 43 84 44 L72 42Z" />
-      <ellipse cx="46" cy="35" rx="34" ry="27" />
-    </g>
-  );
-}
 const dots = (list: ReadonlyArray<readonly [number, number, number]>, look: { fill: string; stroke?: string }) => list.map(([cx, cy, r]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} {...look} />);
 const STAR = Array.from({ length: 10 }, (_, i) => {
   const [x, y] = [Math.cos(0.31 + i * Math.PI / 5), Math.sin(0.31 + i * Math.PI / 5)];
@@ -28,14 +18,12 @@ export const SIGN_DRAWINGS: Record<DrawnSign, ReactNode> = {
   camouflage: <>
     <circle cx="18" cy="18" r="17" fill="#d9cfae" />
     {BLOTS.map(([x, y, rx, ry], i) => <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} fill="#b3a676" transform={`rotate(${i * 37 % 60 - 30} ${x} ${y})`} />)}
-    <Turtle x={2.5} y={7} width={31} fill="none" line={1.2} />
+    <path d="M7 20 Q6 11 15 10 Q24 7.5 28.5 14 Q32 21 25.5 25 Q18 29.5 11 26.5 Q7.5 25 7 20Z" fill="none" stroke={ink} strokeWidth="1.5" strokeDasharray="2.6 2.6" />
   </>,
   flat_body: <>
-    <path d="M8 20 L6 25 h4.5 L12 21Z M28 20 L30 25 h-4.5 L24 21Z" fill={SKIN} stroke={ink} strokeWidth="1.3" />
-    <path d="M3.5 18.5 Q18 10.5 32.5 18.5 Q18 25 3.5 18.5Z" fill={SKIN} stroke={ink} strokeWidth="1.5" />
-    <ellipse cx="18" cy="20" rx="3.6" ry="2.7" fill={SKIN} stroke={ink} strokeWidth="1.4" />
-    {dots([[16.6, 19.6, 0.6], [19.4, 19.6, 0.6]], { fill: ink })}
-    <path d="M5.5 29 L30.5 29 M27.7 27.1 L30.5 29 L27.7 30.9 M8.3 27.1 L5.5 29 L8.3 30.9" fill="none" stroke={ink} strokeWidth="1.4" />
+    <path d="M3.5 19.5 Q3.5 16 8 16 H23 Q27.5 16 27.5 19.5 Q27.5 21 26 21 H5 Q3.5 21 3.5 19.5Z" fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    <path d="M4 27 H27 M6.8 24.8 L4 27 L6.8 29.2 M24.2 24.8 L27 27 L24.2 29.2" fill="none" stroke={ink} strokeWidth="1.4" />
+    <path d="M31 15.6 V21.4 M29.4 15.6 H32.6 M29.4 21.4 H32.6" fill="none" stroke={ink} strokeWidth="1.4" />
   </>,
   star_pattern: <>
     <path d="M18 3.5 L30.5 10.75 V25.25 L18 32.5 L5.5 25.25 V10.75Z" fill={SKIN} stroke={ink} strokeWidth="1.5" />
@@ -48,33 +36,28 @@ export const SIGN_DRAWINGS: Record<DrawnSign, ReactNode> = {
     <path d="M4 26 Q6 20.5 18 20.5 Q30 20.5 32 26Z" fill={SKIN} stroke={ink} strokeWidth="1.6" />
   </>,
   giant_tortoise: <>
-    <Turtle x={2.5} y={4} width={31} />
-    {[15, 20.5].map(x => <path key={x} d={`M${x} 25 q2.6 -0.6 2.8 2.4 q0 1.6 -0.5 2.9 h-3.6 q-1 -5 1.3 -5.3Z M${x - 1.1} 31.3 h3.2 q0.4 3 -1.6 3 q-2 0 -1.6 -3Z`} fill={ink} />)}
+    <ellipse cx="14.2" cy="18" rx="11.2" ry="13.8" fill={SKIN} stroke={ink} strokeWidth="1.6" />
+    <path d="M14.2 7.6 L18.2 10 V14 L14.2 16 L10.2 14 V10Z M10.2 14 L14.2 16 L18.2 14 M14.2 16 L18.2 18 V22.4 L14.2 24.6 L10.2 22.4 V18Z M14.2 24.6 V31.6 M14.2 7.6 V4.4 M18.2 10 L22 7.8 M10.2 10 L6.4 7.8 M18.2 16 H25.2 M10.2 16 H3.2 M18.2 22.4 L23.6 25.6 M10.2 22.4 L4.8 25.6" fill="none" stroke={ink} strokeWidth="1.2" />
+    {[[27.2, 11.5], [31, 15.5]].map(([x, y]) => <path key={x} d={`M${x + 0.9} ${y} q1.9 0 1.7 3 q-0.2 1.8 -0.6 2.9 h-2.6 q-1.2 -5.9 1.5 -5.9Z M${x - 0.4} ${y + 7} h2.4 q0.3 2.9 -1.2 2.9 q-1.5 0 -1.2 -2.9Z`} fill={ink} />)}
   </>,
   yellow_legs: <>
-    <path d="M3 13 Q18 3 33 13 M3 13 Q18 17 33 13" fill="none" stroke={soft} strokeWidth="1.4" />
-    {[7, 21].map(x => (
-      <g key={x} stroke={ink}>
-        <path d={`M${x} 14.5 L${x - 0.5} 30 h9 L${x + 8} 14.5Z`} fill="#f2c230" strokeWidth="1.5" />
-        <path d={`M${x + 2} 19 q1.5 2 3 0 M${x + 4} 23 q1.5 2 3 0 M${x + 1} 26 q1.5 2 3 0`} fill="none" strokeWidth="1" />
-      </g>
-    ))}
+    <path d="M2 29.5 H34" stroke={soft} strokeWidth="1.5" />
+    {[7.2, 20.8].map(x => <path key={x} d={`M${x} -1 L${x + 1.2} 29.5 H${x + 6.8} L${x + 8} -1Z`} fill="#f2c230" stroke={ink} strokeWidth="1.5" />)}
   </>,
   spots: <>
     <circle cx="18" cy="18" r="17" fill={SKIN} />
     {dots([[10, 9, 2.4], [19, 7, 1.8], [27, 11, 2.4], [7, 18, 1.9], [15, 16, 2.5], [23, 19, 2], [30, 20, 1.7], [11, 25, 2.2], [19, 27, 2.5], [27, 27, 1.9]], { fill: ink })}
   </>,
   strong_bite: <>
-    <path d="M2.5 9 Q12 5 19 9.5 Q24 12.5 24 16.5 L13 18 L23 20.5 Q22 25 15 26 Q8 27 2.5 26" fill={SKIN} stroke={ink} strokeWidth="1.5" />
-    <circle cx="14.5" cy="12.5" r="1.2" fill={ink} />
-    <path d="M21 3 L22 17 M21.5 20.5 L24.5 33" fill="none" stroke={ink} strokeWidth="3" />
-    <path d="M27 15 L31 12.5 M28 18.5 h5 M27 22 L31 24.5" fill="none" stroke={ink} strokeWidth="1.5" />
+    <path d="M-1 11 H7.5 A4.6 4.6 0 0 0 11 18.4 A4.6 4.6 0 0 0 18 21.4 A4.6 4.6 0 0 0 25 18.4 A4.6 4.6 0 0 0 28.5 11 H37 V30 H-1Z" fill="#c9c6bf" stroke={ink} strokeWidth="1.6" />
+    <path d="M9 17 L5.5 19.5 L5.8 23 L2.6 25.4 M14.2 22 L12.4 24.6 L14 27 M21.8 22 L23.4 24.4 L21.6 27 M27 17 L30 19.8 L29.4 23 L32.6 25.2" fill="none" stroke={ink} strokeWidth="1.3" />
   </>,
   underwater_breathing: <>
-    <path d="M0 10 q3 -3 6 0 t6 0 t6 0 t6 0 t6 0 t6 0 V36 H0Z" fill={water} />
-    <path d="M0 10 q3 -3 6 0 t6 0 t6 0 t6 0 t6 0 t6 0" fill="none" stroke={ink} strokeWidth="1.3" />
-    <Turtle x={8.5} y={15.5} width={19} line={1.3} />
-    {dots([[5, 17, 1.9], [31, 16, 1.9], [11, 32, 1.9], [25, 32, 1.9]], { fill: paper, stroke: ink })}
+    <path d="M0 8 q3 -3 6 0 t6 0 t6 0 t6 0 t6 0 t6 0 V36 H0Z" fill={water} />
+    <path d="M0 8 q3 -3 6 0 t6 0 t6 0 t6 0 t6 0 t6 0" fill="none" stroke={ink} strokeWidth="1.3" />
+    <circle cx="24" cy="21.5" r="7" fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    {dots([[5.5, 16, 2.2], [10.5, 19, 1.7], [5, 25.5, 1.9], [10, 24.5, 1.5]], { fill: paper, stroke: ink })}
+    <path d="M13.5 21.5 H22 M19.4 19 L22 21.5 L19.4 24" fill="none" stroke={ink} strokeWidth="1.5" />
   </>,
   webbed_feet: <>
     <path d="M14.5 2 V10 H21.5 V2" fill={SKIN} stroke={ink} strokeWidth="1.5" />
