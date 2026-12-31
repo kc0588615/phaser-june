@@ -727,6 +727,17 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
     - Reply lines: the build's last two lines; drawings to redo, and why; Haiti yes or no.
   - Checks: `npm run lint`; `live-questions.mjs` passes on the dev server; `bash -n $S/release-smoke.sh`. A fault the playtest finds is fixed here, then (Q) and the E2E part that covers it.
 
+- [ ] **7. The short lifespan question says what its record means (code review 1).** `SHORT_TEXT['lifespan:medium']` in `src/clueGame/questionMatch.ts`: "Lives 5 to 20 years?" becomes "Oldest known lived 5 to 20 years?". The field guide and the screen-reader labels show it.
+  - The column label "5–20 years?" stays: a column takes two short lines, and a tap on it gives the full question.
+  - Checks: (Q); (E) `deals,card`. Look at the field guide of an animal in a round that asks it (South America, seed 6: the Jaguar), light and dark: the row wraps cleanly beside its answer.
+
+- [ ] **8. An answer of "no such tab" can't end the run (code review 2).** In `scripts/cdp.mjs`, `ws.onmessage` rejects a command answered with `-32001` by itself, without the empty handler. Send that case through `giveUp`, as §4 says. Every other error stays loud.
+  - Checks: `node $S/scripts/no-session.mjs` from the repo root: today exit 1 with an uncaught `Gone`; then exit 0 with "still running; an awaited command fails with Gone". `hang.mjs`, `lanes.mjs` and `killed.mjs` as in §4's table. `node scripts/check-live-board.mjs` OK. `npm run site:build`, `npm run site:serve` in the background, `npm run e2e:site`: exit 0. (Q).
+
+- [ ] **9. A request still on its way when a wait times out is named (code review 3).** In `inContext` (`scripts/e2e/requests.mjs`), when `run` throws and the part isn't already stopping, put each address in `pending` in `unended`, with the error's message as its step, before the context is disposed.
+  - Checks: with a pool request held back and the round's wait cut short (not committed), (E) `requests` fails both "the checks ran to the end" and "every request ended", and the second names the pool's address. Take that out again, then (Q), and (E) `requests` green with `unended` empty; (A).
+  - `requests.mjs` has changed, so the photo proof runs again, as Verification says: `$S/scripts/run-fixed-long.sh`, all loads "asked 15 received 15".
+
 ### Drawing tests
 
 How they were tested: `docs/CONTENT_SOURCES.md#adding-a-drawing`. The answers in full: `$S/drawings/<try>/answers.md`. Both readers also named every old drawing at full size.
@@ -797,6 +808,20 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 
 ## Code review (Astra)
 
+Of `280fb25c`, against `origin/main` at `2f3d5872`.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/clueGame/questionMatch.ts:95` — The short lifespan question still asks “Lives 5 to 20 years?” South America seed 6 gives the Jaguar a misleading No in the field guide and screen-reader labels. Specify the oldest known age, as the full question now does.
+2. `scripts/cdp.mjs:45` — Chrome’s `-32001` response bypasses `giveUp`. An unawaited command can terminate Node before the test report is written. Reproduced with a simulated WebSocket response. Handle it through `giveUp`.
+3. `scripts/e2e/requests.mjs:358–362` — A stalled pool request can time out during `waitFor` before `settled` records its URL. The report then incorrectly passes “every request ended.” Record pending requests on readiness timeouts before disposing the context.
+
+SHOULD-CONSIDER:
+1. `scripts/e2e/deals.mjs:97` — Report unexpected interception failures instead of swallowing every rejection.
+2. `scripts/balance-044.ts:291–325` — Include the individual best decks in `--deals`, as promised by the plan.
+3. Remote freshness is unverified. The read-only filesystem blocked fetching. Reviewed `280fb25c` against cached `origin/main` at `2f3d5872`.
+
 
 ## Release
 
@@ -818,6 +843,8 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - **S14.** "Does it live 5 to 20 years?" is now "Did the oldest one known live 5 to 20 years?". The record is the longest known age, so the old words were false for the Jaguar, the Tiger and Grévy's Zebra. No round on `main` asks it, so only its text changes. The short forms stay.
 - **S15.** Three arguable answers stay as they are, and are in the playtest report: the Pygmy Three-toed Sloth isn't "in the Caribbean islands" (its island is Panama's; the owner's item asks him); the Jaguar and the Spiny Softshell aren't "along coasts or in the sea" (the Red List's habitats; only "Surprise me" asks it of them, as on `main`).
 - **S16.** The playtest has two more rounds than planned, both "Surprise me": the five continents can't ask all eight tags and deal 45 and 49 in one round each.
+- **S17.** All three MUST-FIX items of the code review are accepted, as steps 7 to 9. The first ends S14's "the short forms stay". The second was reproduced (`$S/scripts/no-session.mjs`: Node exits 1). The third is narrower than written: such a run fails anyway, by "the checks ran to the end", but "every request ended" passes and the address isn't named.
+- **S18.** The review's note on freshness is settled: `git fetch` worked in this session, and `origin/main` is still `2f3d5872`.
 - **Counts and difficulty,** in full in `$S/question-counts.md` (made by `$S/scripts/counts.py`):
 
   | In 100 rounds on the continents | Before | After |
@@ -849,5 +876,11 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - 2026-12-31 23:10 UTC · Step 4: the `deals` part, 37 checks in 95 s, covers the seven cases. It can fail: with the coast's entry out of `spoilers.ts` and `last` ignored in the draw, exactly the three checks for those failed (`$S/deals-can-fail.log`); both put back. Typecheck, lint and 329 unit tests pass. E2E on the live pool, `journal,card,deals` (the first two because they now share helpers with it): 893/893, nothing not reached. Seeds and question counts are in `$S/step-e2e/report.json` under `deals`. `deal()` changed for `panel` too: step 5 runs that part. `$S/scripts/live-server.sh` keeps a dev server up for repeated runs.
 - 2026-12-31 23:28 UTC · Step 5: the eight questions have their drawings; none keeps its category's mark. Two tries, six new agents: the readers named all eight, large and small, and none is false (table under Steps). The 22 old drawings are unchanged, compared as markup. Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550, nothing not reached. The eight on one page: `$S/drawings/new-eight.png`, made by `$S/scripts/new-eight.mjs`.
 - 2026-12-31 23:55 UTC · Step 6: seven rounds played on the new pool, one a continent and two "Surprise me", asking all eight new questions and the Caribbean, with 45 and 49 dealt; all found, no fault, every screenshot looked at, light and dark (`docs/playtests/2026-12-31-question-variety.md`). Every answer to a newly asked question was compared with the animal's page, in every group that can ask it (`$S/new-answers.txt`): no wrong record, one wrong wording, fixed (S14). Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550. For the release: `$S/scripts/live-questions.mjs` passes on the dev server (seeds 208 and 192), `$S/release-smoke.sh` parses, and the owner's item is drafted in `$S/handoff-item.md`.
+- 2026-12-31 23:59 UTC · Code review (Astra): APPROVE_WITH_CHANGES, 3 MUST-FIX, all checked against the code and accepted: the short lifespan question, an uncaught "no such tab" answer in `cdp.mjs` (reproduced), and a stalled request that isn't named. They are steps 7 to 9. No app code changed.
 
 ## Summary
+
+To be written after the Verification. From the code review, for the owner (suggestions, not done):
+
+- `scripts/e2e/deals.mjs`: report an interception that fails for another reason than a closed page; today every failure there is let go.
+- `scripts/balance-044.ts --deals`: list each best deck, as the design says; today it prints their number, the counts per question and a fingerprint of all of them.
