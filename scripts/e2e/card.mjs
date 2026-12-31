@@ -7,11 +7,11 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD } from './chapterKeys.mjs';
 import { drag as dragFrom } from './drag.mjs';
+import { GUIDE, showGuide } from './guideCard.mjs';
 import { keptKinds } from './keptKinds.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
-const GUIDE = '[role=dialog]:has([data-guide-section])';
 const BODY = `${GUIDE} [role="region"]`;
 const PHONE = [390, 844, true], WIDE = [1280, 800, false];
 /** Each category and the kinds of trait its section holds, in order: written out here, so that a change in the game's own table fails. */
@@ -87,9 +87,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     const cardGone = () => waitFor(guide => !document.querySelector(guide), 'the card to close', 3000, GUIDE).then(() => true, () => false);
     /** Opens an animal's card from its row, or switches the open one to it. */
     const show = async id => {
-      if (await evaluate(guide => Boolean(document.querySelector(guide)), GUIDE)) await click(`${GUIDE} [data-guide-number="${(await clueNow()).suspects.indexOf(id) + 1}"]`);
-      else await evaluate(id => window.__holdPill(id), id);
-      await waitFor((guide, name) => window.__readCard(guide)?.name === name, 'the card', 5000, GUIDE, animalOf(id).name);
+      await showGuide(tab, id, animalOf(id).name);
       return read();
     };
     const closeCard = async () => { await click(`${GUIDE} button[aria-label="Close"]`); return cardGone(); };

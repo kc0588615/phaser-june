@@ -7,13 +7,13 @@ import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
+import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
-const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 /** The traits a page shows, each with a source of its own. */
 const TRAITS = ['size', 'lifespan', 'diet', 'activity', 'birth', 'young', 'social', 'trees', 'covering'];
 const SECTIONS = ['head', 'links', 'record', 'classification', 'places', 'body', 'notes'];
@@ -143,11 +143,9 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
   try {
     /** What the pool's answer becomes on its way in, once it is asked for (at the end). */
     let addToPool = null;
-    const WIKIMEDIA = { urlPattern: 'https://*.wikimedia.org/*' };
     const changedPool = async (page, requestId) => {
       const { body, base64Encoded } = await page('Fetch.getResponseBody', { requestId });
-      const answer = addToPool(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body));
-      await page('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(answer)).toString('base64') });
+      await answerJson(page, requestId, addToPool(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body)));
     };
     const newTab = async () => {
       const tab = await openPage(browser, browserContextId);
@@ -156,9 +154,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       browser.on(({ sessionId: from, method, params }) => {
         if (from !== sessionId || method !== 'Fetch.requestPaused') return;
         if (new URL(params.request.url).pathname.startsWith('/api/')) { changedPool(page, params.requestId).catch(error => check('journal: the changed pool is answered', false, error.message)); return; }
-        const responseHeaders = [['content-type', 'image/png'], ['access-control-allow-origin', '*']].map(([name, value]) => ({ name, value }));
-        // Fails only when the page has gone meanwhile.
-        page('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders, body: PIXEL }).catch(() => {});
+        answerPixel(page, params.requestId);
       });
       await page('Fetch.enable', { patterns: [WIKIMEDIA] });
       await setUpPage(page);

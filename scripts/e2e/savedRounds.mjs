@@ -6,30 +6,53 @@ import { BOARD_KEY, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './cha
 export const CONTINENTS = ['africa', 'asia', 'north-america', 'south-america', 'oceania'];
 export const EXPLORE_KEY = 'cc:explore:game';
 /** Seeds tried for a round that is what a check is about. */
-const SEEDS = 500;
+export const SEEDS = 500;
 /** Tries at one swipe (as in panel.mjs): one within a single long frame is no swipe. */
 const SWIPES = 3;
 
-/** The first seed whose first round on `continent` (null: animals from everywhere) is what `wanted(kinds, mysteryId, round)` says, `kinds`
- *  being those of its questions: dealt as useAnimalSession.ts does, by the game's own dealer (one per continent, kept). Throws when none of `seeds` is, or gives null with `orNull`. */
-export async function seedFinder(importSrc, animals) {
-  const [{ ANIMAL_RULES }, { dealRound, dealerFor }, { makeBook, poolFor, prefixOf }, { mulberry32 }] = await Promise.all(['clueGame/animalBoard', 'clueGame/dealer', 'clueGame/questionMatch', 'lib/seededRng'].map(name => importSrc(`${name}.ts`)));
+/** What a game deals, by the game's own dealer (one per continent, kept), as useAnimalSession.ts asks it. `continent` null: animals from everywhere. */
+export async function roundDealer(importSrc, animals) {
+  const [{ ANIMAL_RULES, bestDecks, newAnimalRound }, { dealRound, dealerFor, drawQuestions, rngAfter }, { makeBook, poolFor, prefixOf }, { mulberry32 }] = await Promise.all(['clueGame/animalBoard', 'clueGame/dealer', 'clueGame/questionMatch', 'lib/seededRng'].map(name => importSrc(`${name}.ts`)));
   const book = makeBook(animals);
   const dealers = new Map();
   const dealerOn = continent => {
     if (!dealers.has(continent)) dealers.set(continent, dealerFor(book, poolFor(animals, continent), continent, ANIMAL_RULES));
     return dealers.get(continent);
   };
-  return (continent, wanted, { seeds = SEEDS, orNull = false } = {}) => {
-    const dealer = dealerOn(continent);
-    for (let tried = 1; tried <= seeds && dealer.sets.length > 0; tried++) {
-      const { round } = dealRound(book, ANIMAL_RULES, dealer, { seed: tried, roundNo: 1, recent: [], last: [] }, mulberry32(tried));
-      if (wanted(round.orders.map(order => prefixOf(order.tag)), round.mysteryId, round)) return tried;
+  const tagsOf = round => round.orders.map(order => order.tag);
+  /** The first `count` rounds of `seed`'s game, `{ round, boardSeed }` each. `reloaded`: the tab is loaded again on each round's end card. */
+  const roundsOf = (continent, seed, { count = 1, reloaded = false } = {}) => {
+    const rounds = [];
+    let rng = mulberry32(seed);
+    for (let roundNo = 1; roundNo <= count; roundNo++) {
+      if (reloaded && roundNo > 1) rng = rngAfter(seed, roundNo - 1);
+      const last = rounds.length > 0 ? tagsOf(rounds.at(-1).round) : [];
+      rounds.push(dealRound(book, ANIMAL_RULES, dealerOn(continent), { seed, roundNo, recent: rounds.map(({ round }) => round.mysteryId), last }, rng));
+    }
+    return rounds;
+  };
+  /** The first seed whose first round is what `wanted(kinds, mysteryId, round, seed)` says, `kinds` being those of its questions. Throws when none of `seeds` is, or gives null with `orNull`. */
+  const seedFor = (continent, wanted, { seeds = SEEDS, orNull = false } = {}) => {
+    for (let tried = 1; tried <= seeds && dealerOn(continent).sets.length > 0; tried++) {
+      const [{ round }] = roundsOf(continent, tried);
+      if (wanted(tagsOf(round).map(prefixOf), round.mysteryId, round, tried)) return tried;
     }
     if (orNull) return null;
     throw new Error(`none of ${seeds} seeds on ${continent ?? 'any continent'} deals the round wanted`);
   };
+  return {
+    roundsOf, seedFor, tagsOf,
+    /** Every deck a group's round may ask, as tags. */
+    decksOf: (continent, suspects) => bestDecks(book, suspects, continent, ANIMAL_RULES.clues).map(deck => deck.map(clue => clue.tag)),
+    /** The questions a dealt round would ask if the round before it didn't count. */
+    drawnAlone: (continent, { round, boardSeed }) => drawQuestions(book, ANIMAL_RULES, dealerOn(continent), round.suspects, boardSeed, []),
+    /** A dealt round, before any move, with other questions. */
+    withQuestions: ({ suspects, mysteryId, place }, questions) => newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId, place, questions }),
+  };
 }
+
+/** Only the search of `roundDealer`. */
+export const seedFinder = async (importSrc, animals) => (await roundDealer(importSrc, animals)).seedFor;
 
 /** For one tab (`openPage`): `deal()` starts round 1 of `seed` on `continent` (null: "Surprise me"), `resumeWith` loads a saved round with a change made to it. */
 export function savedRounds({ page, evaluate, waitFor }, { base, seed, continent }) {
@@ -56,14 +79,10 @@ export function savedRounds({ page, evaluate, waitFor }, { base, seed, continent
   };
   /** Round 1 of this seed, before any move, saved in the tab; the first one is kept for the next deals. A save that fits no round is dropped, its seed kept. */
   const deal = async () => {
-    if (firstDeal) {
-      // From a chapter's page a reload alone would bring the chapter back.
-      if (await evaluate(path => location.pathname + location.search !== path, path)) await load(() => page('Page.navigate', { url: `${base}${path}` }));
-      await reloadWith(EXPLORE_KEY, firstDeal);
-      return;
-    }
-    await load(() => page('Page.navigate', { url: `${base}${path}` }));
-    await reloadWith(EXPLORE_KEY, { v: 1, seed, requested: continent, session: { round: {} }, board: null });
+    // From another page, a chapter's too, a reload alone would bring that page back.
+    if (await evaluate(path => location.pathname + location.search !== path, path)) await load(() => page('Page.navigate', { url: `${base}${path}` }));
+    await reloadWith(EXPLORE_KEY, firstDeal ?? { v: 1, seed, requested: continent, session: { round: {} }, board: null });
+    if (firstDeal) return;
     await waitFor((key, seed) => JSON.parse(sessionStorage.getItem(key))?.seed === seed, 'the seeded round', 10_000, EXPLORE_KEY, seed);
     firstDeal = await saved(EXPLORE_KEY);
   };
