@@ -670,6 +670,22 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - `docs/CONTENT_SOURCES.md`: how to add a drawing, with (R) in short, so new content can use it.
   - Ends with: (Q). `grep -rnEi "status row|chapter's (picture )?panel|chapter's board only" docs/*.md AGENTS.md CONTEXT.md .claude/skills src scripts tests` finds nothing that is no longer true.
 
+- [ ] **13. The panel's controls fit at 320x800** (Astra's code review, MUST-FIX 1). Measured there: the picture takes 176 px and leaves 128. "Bring back" ends at 322 px, 2 px off the screen, the notes strip is 0 px wide with its buttons still in the Tab order, and "underwater breathing" needs 143 px.
+  - Files: `RoundPanel.tsx` (a narrower picture under `narrow`, at its `max-w-44`), `scripts/e2e/panel.mjs`. No other size changes, turtle rounds included.
+  - Check first, seen to fail, then the fix: add `[320, 800]` to `SIZES` (measure its row, as in step 2) and to `NARROW`. With a note collected and an animal ruled out, "Bring back" is whole and on screen, and the strip has room to see and scroll its notes. The longest drawn sign's label is whole.
+  - Trap: a narrower picture box holds the map with its captions, the words card and the menu button. Look at each at 320x800 in light and dark: no word cut, none under the button.
+  - Also look at 340x800 and 351x800: they have the same tall panel and little more room.
+  - Ends with: (Q); `rm -rf .next-e2e` if `globals.css` changed; (E) `panel`; (A).
+
+- [ ] **14. The board takes no focus under the round-end card** (Astra's code review, MUST-FIX 2). Measured: with the card open, Tab reaches "Game board" at 390x844, where the card covers all of it, and at 1280x800, where the card stands over most of it.
+  - Files: `AnimalGame.tsx` (`covers`), `useCardCover.ts` (its header comment), `scripts/e2e/card.mjs`.
+  - While `reviewing`: the whole page is inert where the card fills the screen, as now; elsewhere the board alone, beside the grid too. The round is over, so the board has nothing to do. The grid stays free, because the card shows it for looking back.
+  - Trap: `covers` is null whenever `beside`, and that must stay so for the field guide, which covers nothing there.
+  - Trap: `card.mjs`'s "named from the whole screen, the page is free" expects `inert: []`; it becomes the board alone. Look for other checks made while the card is up.
+  - Check first, seen to fail, then the fix: with the round-end card up at 390x844 and 1280x800, Tab never lands on the board. After "Next animal" the board is free again and takes the keys.
+  - `$S/scripts/review-probe.mjs <base>` measures both faults on a dev server in under a minute.
+  - Ends with: (Q); (E) `card`; (A).
+
 ### Drawing tests
 
 | Picture | Step | Try | Reader A | Reader B | Small and grey | True of every holder | Verdict |
@@ -840,6 +856,21 @@ Run once, after every step and the code review, in this order, one at a time. `S
     - the reply lines: which drawings to redo and why; are the turtle changes fine; does he want the five "Surprise me" tags drawn too.
 
 ## Code review (Astra)
+
+Run on `7cd295dc` against `origin/main` at `951eb379`.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/components/animalBoard/RoundPanel.tsx:104–125` — At 320×800, the picture leaves only 128 px for controls. “Bring back” collapses the note strip to zero width, leaving invisible tabbable buttons. Long labels such as “underwater breathing” also clip. Limit the picture width and add E2E coverage for this viewport.
+2. `src/components/animalBoard/AnimalGame.tsx:488` — When the round-end card leaves the replay grid visible, the covered board remains keyboard-focusable. Make the board inert during review and verify Tab skips it.
+
+SHOULD-CONSIDER:
+1. `scripts/e2e/panel.mjs:567–569` — Report missing drawings across all continents and Surprise me. Currently only Africa is sampled.
+2. `scripts/e2e/panel.mjs:529–557` — Run the exhaustive words-card check independently of `hasOr`, preventing future content changes from silently skipping it.
+3. Review used `agent/cc-continent-panel` at `7cd295dc` against cached `origin/main` at `951eb379`. Read-only access blocked fetching. Existing test artifacts were inspected without rerunning tests.
+
+Both MUST-FIX items are real, measured in the browser: steps 13 and 14.
 
 
 ## Release
@@ -1016,6 +1047,12 @@ From step 12 (docs):
 - **How to add a drawing has a section of its own** in `docs/CONTENT_SOURCES.md` ("Adding a drawing"), not a line under "Writing a chapter": it is for every round now. It holds the rules, the readers' test in short, and the five question tags still on the category mark.
 - **Two comments outside the step's list** also spoke of the turtle chapter's panel and were put right: `HINT_MAX` in `roundHint.ts` and a heading in `panel.mjs`. No code changed.
 
+From the code review (Astra):
+
+- **Both MUST-FIX items are taken,** one step each (13 and 14). Both were measured on a dev server before they were accepted.
+- **Neither fault began here.** The turtle rounds had the same picture width, and the board could already take focus under a half-height round-end card. The first now reaches every continent round, so both are fixed here.
+- **The two SHOULD-CONSIDER items on the tests are left for the owner,** in the Summary.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -1037,5 +1074,11 @@ From step 12 (docs):
 - 2026-12-31 09:27 UTC: Step 10. Twelve habit signs, from scent marks to dung piles: all 28 tags and 20 new signs are drawn. The first test found none false; three were redrawn to be clearer, then two new readers named all 22 habits pictures, large and in small grey, and a third agent found none false. Bundle +7.2 KB gzipped; every continent question has a picture. Typecheck, lint and 326 unit tests pass; E2E `panel` 509/509, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 09:57 UTC: Step 11. Looked at the turtle rounds beside the baseline (same but for the giant tortoise) and at continent rounds at six sizes in light and dark: start, question open and answered, note drawn and in words, animal, end, next round. No fault; no code changed. Three rounds played to the next one (Africa twice, Asia), no console errors. The scripts for the end are written: `play.mjs`, `live-check.mjs` (6/6 on a dev server), `release-smoke.sh` (syntax checked only: it needs the merge commit). Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430 and `card` 198/198, nothing unreached (`$S/step-e2e`). Contact sheets: `$S/look/`.
 - 2026-12-31 10:00 UTC: Step 12. The docs, `AGENTS.md` and the playtest skill describe one screen for every round, and `docs/CONTENT_SOURCES.md` says how to add and test a drawing. The step's search for old wording finds nothing. Typecheck, lint and 326 unit tests pass; the drawings command as documented runs without a failure. Only docs and comments changed, so no E2E. Every step is checked: next is the final code review (Astra).
+- 2026-12-31 10:05 UTC: Final code review (Astra): approve with changes. Its two MUST-FIX items were measured on a dev server and are real: at 320x800 "Bring back" runs off the screen and the notes strip has no width; the board takes focus under the round-end card. Steps 13 and 14 fix them. No code changed, so no tests ran.
 
 ## Summary
+
+For the owner, from Astra's code review (optional, both about the tests):
+
+- The E2E's list of questions without a drawing covers Africa only. Step 10's count covered every continent (none missing) and "Surprise me" (five tags).
+- The check that every undrawn sign's words fit on the card runs only if the longest undrawn note has no "or ...". It runs today, but a content change could skip it silently.
