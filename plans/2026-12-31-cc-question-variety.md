@@ -56,7 +56,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -443,6 +443,28 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **A11 changes the `spoilers.ts` contract to tag-keyed trait-chip hiding, breaking `card.mjs` and leaving `journal.mjs` incomplete.** Today `spoilers.ts:10-23` only maps prefixes (`covering`, `birth`, `region`) to non-chip metadata (`class`, `order`, `realm`, `country`). Adding `'habitat:marine': ['system']` and `'system:marine': ['habitat']` hides sibling trait chips in `guideSections.ts:22` and `animalPage.ts:115`, but:
+   - `card.mjs:103-118` computes expected field-guide chips strictly from asked prefixes (`!asked.includes(kind)` at `:109`) with no cross-kind hiding for `KINDS`, and the plan does not update `card.mjs`. Any round dealt by `card.mjs` that asks `habitat:marine` without `system` (e.g. Africa at `:123`, where Radiated Tortoise holds `habitat:marine`) will fail `:115`.
+   - The plan only updates `ALSO_KEPT` at `journal.mjs:28`, but `keptKinds` (`journal.mjs:196`) is called with `asked` (prefixes only, `:606`, `:609`, `:249`), never full tags (`orders`), so tag keys in `ALSO_KEPT` are never matched. Update both `card.mjs` and `journal.mjs` to derive kept kinds from full `orders` tags.
+2. **F4's `cdp.mjs` fix does not close the multi-lane teardown race inside `requests.mjs`.** When one lane throws inside `inLanes` (`requests.mjs:33-42`) or `Promise.all` (`requests.mjs:240`), `Promise.all` rejects immediately while sibling lanes stay active — and `inLanes`'s `while (next < tasks.length)` loop (`:36-39`) keeps starting queued tasks. `checkRequests`'s `finally` (`:247-248`) then closes the stub (`server.closeAllConnections()`, `:61`) and clears `asked` (`:248`) while the browser is still open (`e2e.mjs:3461`). Orphaned sibling tabs stop getting `Fetch.requestPaused` replies (`:98`, `:115`), fail against the closed stub on `watch`ed sessions (`:153`) right before `no console errors` / `no failed requests` (`e2e.mjs:3417-3418`), and will overlap with any E2E part placed after `requests` in `parts.mjs:3` (such as `deals`). Make `inLanes` and `checkRequests` stop dispatching new tasks on error and settle/dispose in-flight lanes before `finally` tears down `stub` and `asked`.
+
+SHOULD-CONSIDER:
+1. **Keep `boardSeedOf` preserving the given `suspects` order.** `ChapterPlay.tsx:24` passes unsorted suspect IDs (e.g. `[15, 20, 21, 18, 19]` in round 1) to `useAnimalSession.ts:113`; sorting inside `boardSeedOf` would alter turtle chapter boards and violate the brief's "turtle rounds don't change" rule.
+2. **Specify fail-fast behavior in `drawQuestions` when `bestDecks` returns `[]`.** The plan notes throwing on a tag missing from `askable`, but should also explicitly throw if no valid deck exists for `suspects`.
+3. **Keep `countryNamesIn` and `journal.mjs:215` in sync if fixing profile 49's double period.** No existing profile's last listed country ends in `.`, so changing `countryClue` (`profiles.ts:267`) to emit `It lives in Dominican Rep.` causes `countryNamesIn` (`profiles.ts:269`) to strip the period from `Rep.` and affects `journal.mjs:215`.
+4. **Cache `dealerFor` per place inside `seedFinder` (`savedRounds.mjs:15-20`).** Multiple E2E parts call `seedFor` repeatedly on the same continent/world; caching avoids rebuilding `dealer.sets` and `askable` on every search.
+5. **Check `panel.mjs`'s Africa Yes/No invariant (`panel.mjs:170, 222`) when verifying the default seed.** A valid 4-question deck can give the mystery all-Yes or all-No answers, which `checkFilling` and `checkCells` reject (branch `agent/cc-question-variety` at `555c5869`; remote freshness unverified per no-network constraint).
+
+**Checked by the lead, for the Revision** (against the code; links in the review turned into plain paths, words unchanged):
+
+- MUST-FIX 1 is real. `card.mjs:109` leaves out only the asked kinds, so in a round that asks `habitat:marine` it would still want the "system" chips that A11 hides. `keptKinds` in `journal.mjs:210` gets kinds, never tags, so the plan's change to `ALSO_KEPT` alone would do nothing. It fails only if one of these parts is dealt such a round.
+- MUST-FIX 2 is real. `checkRequests` catches the error (`requests.mjs:288`), closes the stub and forgets the tabs, and the run goes on to the closing checks, or to a later part, with the other lanes still at work. F4's fix acts only when the browser closes, which is later. It matters only in a run that has failed already: it adds false failures and hides the first.
+- SHOULD-CONSIDER 1: the design already keeps today's text and order. SHOULD-CONSIDER 3 is right: `countryNamesIn` would turn "It lives in Dominican Rep." into "Dominican Rep", and no profile today ends its list in a full stop. This belongs with Fable's MISSED 1.
+- SHOULD-CONSIDER 5 is right: `panel.mjs` needs a Yes and a No among the camera's answers in its Africa deal, so the default seed must give both.
+
 ## Revision notes
 
 ## Steps
@@ -462,5 +484,6 @@ SHOULD-CONSIDER:
 - 2026-12-31 20:18 UTC · Architecture: findings and design written, with a working prototype in `$S/proto/`. Checked against the saved output: the bot moves by at most 2 points, only profiles 45 and 49 change, and the repeated photo request comes with `loading="lazy"` (4 bad loads in 134, none in 270 without it). No app code changed.
 - 2026-12-31 20:29 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (an unended request must fail a check; test `cdp.mjs` on the deploy's path; the draw must not follow the browser's language). Checked by hand against the code: the sort in Lithuanian and Latvian, the deploy path, the double full stop in profile 49's clue, and seed 7 in `DEFAULT_RUN` are as the review says. The Revision stage takes them. No app code changed.
 - 2026-12-31 20:31 UTC · Astra review: APPROVE_WITH_CHANGES, 2 MUST-FIX, both also in Fable's (the draw must not follow the browser's language; an unended request must fail a check). Checked on the prototype: both the Uzbek order and the `diet:meat` count are as it says. The Revision stage takes them. No app code changed.
+- 2026-12-31 20:38 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX, both new (the `card` and `journal` parts must know the marine rule by tag; a failed lane in the `requests` part must stop the others before the stub closes). Both checked against the code and real. The Revision stage takes them. No app code changed.
 
 ## Summary
