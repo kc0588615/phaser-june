@@ -64,4 +64,22 @@ export const SIGN_DRAWINGS: Record<DrawnSign, ReactNode> = {
     <path d="M18 9 L4 20 Q8.5 22 9.5 28 Q14.5 26.5 18 31 Q21.5 26.5 26.5 28 Q27.5 22 32 20 Z" fill="#cdbfa6" stroke={ink} strokeWidth="1.3" />
     <path d="M18 9 L4 20 M18 9 L9.5 28 M18 9 L18 31 M18 9 L26.5 28 M18 9 L32 20" fill="none" stroke={ink} strokeWidth="2.6" />
   </>,
+  town_dweller: <>
+    <path d="M3 27 V17 L10 10.5 L17 17 V27Z M19 27 V14.5 L25.5 8 L32 14.5 V27Z" fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    <path d="M8 27 V21.5 H12 V27 M23 17 H28 V21 H23Z" fill="none" stroke={ink} strokeWidth="1.3" />
+    <path d="M1 27 H35 M7 34 V29.5 M12.5 34 V29.5 M18 34 V29.5 M23.5 34 V29.5 M29 34 V29.5 M5 31.5 H31" fill="none" stroke={ink} strokeWidth="1.4" />
+  </>,
+  high_mountains: <>
+    <path d="M-2 37 L10.5 11 L14.5 17.5 L21.5 3.5 L38 37Z" fill="#c9c6bf" stroke={ink} strokeWidth="1.6" />
+    <path d="M4 28.5 Q0.5 28.5 0.8 25.3 Q1.5 22.3 5 22.8 Q6.5 19 10.8 20 Q13.5 17.6 17 20.3 Q21 17.8 24 21 Q28.5 19.3 30.3 22.8 Q34.8 22.3 35.2 25.5 Q35.3 28.5 32 28.5Z" fill={paper} stroke={ink} strokeWidth="1.5" />
+  </>,
+  snowy_winters: <>
+    <path d="M18 3 V22 M9.8 7.8 L26.2 17.2 M26.2 7.8 L9.8 17.2 M15.5 5 L18 7.5 L20.5 5 M15.5 20 L18 17.5 L20.5 20 M9.5 11 L13 10 L12 6.5 M24 18.5 L23 15 L26.5 14 M26.5 11 L23 10 L24 6.5 M12 18.5 L13 15 L9.5 14" fill="none" stroke={ink} strokeWidth="1.5" />
+    <path d="M-1 29 Q8 23.5 17 27.5 Q27 23 37 28 V37 H-1Z" fill="#dcebf2" stroke={ink} strokeWidth="1.5" />
+  </>,
+  one_island: <>
+    <circle cx="18" cy="18" r="17.5" fill={water} />
+    <path d="M10 14 Q13 9.5 18.5 11 Q24.5 9.5 26 15 Q28.5 20 24 23.5 Q20 27.5 15 25 Q8.5 24 9.5 19 Q8.5 16.5 10 14Z" fill="#ead9a8" stroke={ink} strokeWidth="1.6" />
+    <path d="M3 9 q1.5 -1.6 3 0 t3 0 M26 7 q1.5 -1.6 3 0 t3 0 M2.5 27 q1.5 -1.6 3 0 t3 0 M27 28 q1.5 -1.6 3 0 t3 0 M15 31.5 q1.5 -1.6 3 0 t3 0 M15 5.5 q1.5 -1.6 3 0 t3 0" fill="none" stroke="#2f7596" strokeWidth="1.3" />
+  </>,
 };

@@ -2,7 +2,8 @@
 // are the same in a continent's rounds and a chapter's. On both: their sizes on every phone and window. On a continent's board:
 // a question filling up to its answer, the answer cells in play and at the review, the mystery's row rising when a round ends,
 // the room for the two cards, the panel starting anew with each round (a chapter loads a new board for each), and what only a
-// continent or "Surprise me" deals: the longest name, the words of a sign that has no drawing, and four regions asked at once.
+// continent or "Surprise me" deals: the longest name, the words of a sign that has no drawing, a drawn question in its three
+// states, and four regions asked at once.
 // On the chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
 // brought, never early. Last, the page of every drawing (drawings.mjs). The quick loop for both; the game part plays whole
 // rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
@@ -11,7 +12,7 @@ import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
 import { checkDrawings } from './drawings.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
+import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
 /** The phone most checks are made on. */
@@ -559,6 +560,47 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await setSize(PHONE);
     };
 
+    /** A question with a drawing, on the ground (its card is the drawing) and in the window: open, answered Yes and answered No. Each on the
+     *  first continent that deals it: Africa may not. */
+    const checkDrawnQuestion = async () => {
+      const yes = (tag, mystery, { orders, suspects }) => orders.find(order => order.tag === tag).row[suspects.indexOf(mystery)];
+      const asked = new Map(); // every question Africa asks in these seeds, with its picture
+      seedFor(CONTINENT, (_kinds, _mystery, { orders }) => { for (const { tag } of orders) asked.set(tag, pictureOfQuestion(tag)); return false; }, { orNull: true });
+      report.panel.drawnQuestions = { continent: CONTINENT, asked: asked.size, undrawn: [...asked].filter(([, { kind }]) => kind === 'mark').map(([tag]) => tag).sort(), shown: {} };
+      for (const kind of ['ground', 'tag']) {
+        for (const answer of ['yes', 'no']) {
+          let tag, continent, seed = null;
+          for (continent of CONTINENTS) {
+            seed = seedFor(continent, (_kinds, mystery, round) => {
+              tag = round.orders.map(order => order.tag).find(other => pictureOfQuestion(other).kind === kind && yes(other, mystery, round) === (answer === 'yes'));
+              return tag !== undefined;
+            }, { orNull: true });
+            if (seed) break;
+          }
+          if (!seed) throw new Error(`no continent deals a question whose picture is a ${kind} and whose answer is ${answer}`);
+          const game = savedRounds(tab, { base, continent, seed });
+          await game.deal();
+          for (const state of ['open', answer]) {
+            await game.resumeWith(({ session: { round } }) => { const order = round.orders.find(other => other.tag === tag); order.have = round.rules.orderSize - (state === 'open' ? 1 : 0); if (state !== 'open') order.answer = state; });
+            await click(headOf(tag));
+            for (const { size, panel } of SIZES.filter(({ size: [width] }) => width < 600)) {
+              const at = `a drawn question (${tag}), ${state}, at ${size.join('x')}`;
+              await setSize(size);
+              const look = async () => ({ ...await panelNow(), drawing: await evaluate(() => { const svg = document.querySelector('[data-panel-picture] [data-picture]'); return svg && { kind: svg.dataset.picture, state: svg.dataset.state, signs: [...svg.querySelectorAll('[data-sign]')].map(el => el.dataset.sign).join() }; }) });
+              const fits = seen => isSize(size)(seen) && near(seen.height, panel) && seen.kind === 'question' && seen.label === traitLabel(tag) && seen.picture === `${traitLabel(tag)}: ${PANEL_TEXT.state[state]}` && seen.misfits.length === 0
+                && seen.facts.join() === { open: '', yes: 'Yes', no: 'No' }[state] && seen.drawing?.kind === kind && seen.drawing.state === state && seen.drawing.signs === (state === 'open' ? '' : state);
+              const seen = await panelWhen(fits, look);
+              report.panel.drawnQuestions.shown[at] = seen.drawing;
+              check(`panel: ${at}: its drawing in that state, with ${state === 'open' ? 'no answer' : 'its ✓ or ✗'}, whole and clear of the menu button`, fits(seen), JSON.stringify(seen));
+              if (size === PHONE) await checkAxe(at, '[data-round-panel]');
+              if (size === PHONE || panel === COMPACT_PANEL) await inBothThemes(tab, theme => screenshot(`31-panel-drawn-${kind}-${state === 'open' ? `open-${answer}` : state}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+            }
+            await setSize(PHONE);
+          }
+        }
+      }
+    };
+
     /** In the page: the panel's controls, whenever they change, until `window.__stopGates()`. */
     const watchGates = () => evaluate(card => {
       const read = () => ({
@@ -787,7 +829,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
 
     /** The app's own words: what each question, sign and state is called. */
     const words = Object.assign({}, ...await Promise.all(['clueGame/roundPanel.ts', 'clueGame/questionMatch.ts', 'clueGame/signs.ts'].map(importSrc)));
-    const { PANEL_TEXT, SIGNS, pictureOfSign, traitLabel, signPhrase, witnessSentence } = words;
+    const { PANEL_TEXT, SIGNS, pictureOfQuestion, pictureOfSign, traitLabel, signPhrase, witnessSentence } = words;
     /** What the panel shows for a note (section 5 of the plan): its drawing beside its words, or, for a sign without one, a card with its words beside how many it fits. The
      *  smallest panel has no card. */
     const noteView = ({ sign, also, fits }, { compact = false } = {}) => {
@@ -1269,7 +1311,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps, checkPictures,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkDrawnQuestion, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps, checkPictures,
     })) {
       const since = Date.now();
       await run();

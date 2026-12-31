@@ -631,7 +631,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - The readers see all ten old signs of the body group, these six among them. `giant_tortoise` must not be taken for `flat_shell`, nor `flat_body` for `flat_shell`.
   - Ends with: (R); (Q); (E) `panel`; (A).
 
-- [ ] **7. Places: twelve drawings.** §4. Six grounds (savanna, forest, shrubland, desert, wetlands, rocky), `habitat:caves`, `system:terrestrial`, `town_dweller`, `high_mountains`, `snowy_winters`, `one_island`. Group: places. `one_island` is the only drawn range sign, so range and habitat share a sheet.
+- [x] **7. Places: twelve drawings.** §4. Six grounds (savanna, forest, shrubland, desert, wetlands, rocky), `habitat:caves`, `system:terrestrial`, `town_dweller`, `high_mountains`, `snowy_winters`, `one_island`. Group: places. `one_island` is the only drawn range sign, so range and habitat share a sheet.
   - Files: `roundPanel.ts` (`Ground`, `GROUNDS`, `DRAWN_TAGS`, `kind: 'tag'`, `DRAWN_SIGNS`), `tagDrawings.tsx`, `signDrawings.tsx`, `CluePicture.tsx` (`MarkCard` becomes `WindowCard`), `panel.mjs`.
   - Earlier forest, savanna and wetlands drawings: `/srv/critter-ai/agent-state/missions/cc-field-hud/mockups/src/pictures.mjs`. The prototype's desert is too pale (2.80).
   - The readers see the live freshwater and grassland beside wetlands and savanna.
@@ -680,8 +680,32 @@ Every step with drawings also checks that a mark that carries the meaning is at 
 | flat_body | 6 | 1 | right, unsure (flat shell) | right, slightly unsure (flat shell) | both right, unsure (flat shell) | yes, nothing wrong | pass |
 | strong_bite | 6 | 1 | right | right | both right | yes, nothing wrong | pass |
 | yellow_legs | 6 | 1 | right | right | both right, unsure without the colour | yes; one small remark (Decisions) | pass, by decision |
+| habitat:savanna | 7 | 1 | right | right | both right | yes; a remark | redrawn: umbrella trees say "Africa" |
+| habitat:forest | 7 | 1 | right | right | both right | yes, nothing wrong | pass |
+| habitat:shrubland | 7 | 1 | right, fairly sure | right, fairly sure | both right, A unsure (leaf litter) | yes, nothing wrong | redrawn: looked like clouds |
+| habitat:desert | 7 | 1 | right | right | both right | yes; a remark | redrawn: only dunes |
+| habitat:wetlands | 7 | 1 | right | right | both right | yes; a remark | redrawn: only marsh |
+| habitat:rocky | 7 | 1 | right | right | both right | yes, nothing wrong | pass |
+| habitat:caves | 7 | 1 | right, fairly sure | right, fairly sure | both right, A unsure (borrowed burrows) | yes, nothing wrong | redrawn: looked like a solid lump |
+| system:terrestrial | 7 | 1 | right, fairly sure | right, fairly sure | both right, unsure (fresh water) | yes; a remark | redrawn: the land wasn't marked |
+| town_dweller | 7 | 1 | right | right | both right | yes, nothing wrong | pass |
+| high_mountains | 7 | 1 | right | right | both right | yes, nothing wrong | pass |
+| snowy_winters | 7 | 1 | right | right | both right | yes, nothing wrong | pass |
+| one_island | 7 | 1 | right | right | both right | yes, nothing wrong | pass |
+| habitat:savanna | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| habitat:forest | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| habitat:shrubland | 7 | 2 | right, fairly sure (forests) | right, fairly sure (forests) | both right | yes, nothing wrong | pass |
+| habitat:desert | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| habitat:wetlands | 7 | 2 | right | right | both right | yes; one optional remark (Decisions) | pass, by decision |
+| habitat:rocky | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| habitat:caves | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| system:terrestrial | 7 | 2 | right, fairly sure (one island) | right, fairly sure (one island) | both right, unsure (one island) | yes, nothing wrong | pass |
+| town_dweller | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| high_mountains | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| snowy_winters | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| one_island | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
 
-The answers in full: `$S/drawings/<step>-<try>/answers.md`. The four old drawings of the body group were named right too, large and small.
+The answers in full: `$S/drawings/<step>-<try>/answers.md`. The four old drawings of the body group, and the live freshwater and grassland in the places group, were named right too, large and small. A reader who gave no "sure" is noted only where it was the large sheet or "unsure".
 
 ## Verification
 
@@ -729,7 +753,7 @@ Run once, after every step and the code review, in this order, one at a time. `S
    - `node $S/live-check.mjs https://play.critterconnect.org`: all OK. Run it alone: its touches misfire on a busy server.
 10. **The handoff item,** only once the smoke test passes, because its links must show the new game. Add it to `/srv/critter-ai/handoff/critter-connect.md` as **H54** (check "Last number used" first) and update that line. Title: "Judge the new clue drawings on your phone". It must have:
     - links to the page of drawings on GitHub, two continents and the turtle chapter;
-    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6);
+    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); and `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7);
     - the turtle rounds' four changes beyond items 4 and 5, from Decisions;
     - any tag or sign that has no drawing after all;
     - the smaller boards, measured: 375x667, which he accepted, and the ones he hasn't seen;
@@ -835,6 +859,20 @@ From step 6 (the six redraws):
 - **`flat_body` and `flat_shell`** are the closest pair: both readers told them apart on both sheets, but not with full certainty. Step 8 tests them again, in the larger body group.
 - **Contrast:** every line that carries a meaning is at least 5.1 to 1 on what is behind it (the lowest is camouflage's edge on a blotch).
 
+From step 7 (places):
+
+- **Six of the twelve were redrawn once.** The first try was named right by both readers, but the truth agent had remarks on four, and the readers' doubts about two more were the same. They differ from Architecture's table now:
+  - savanna: round, uneven crowns, not flat ones (flat ones say "Africa"; half the holders live elsewhere);
+  - desert: low dunes behind bare, stony ground (some holders live on rock and gravel, not sand);
+  - wetlands: more open water, fewer reeds;
+  - land: a map marker stands on the land, and there is less water, so it doesn't say "at the shore". Step 9's `trees:yes` uses the same marker;
+  - shrubland: small leaves on several stems; caves: a dark mouth in a rock with an outline.
+- **`habitat:wetlands` passes with one remark.** It shows a marsh, and the question says "rivers, lakes, marshes". The truth agent called it "not false" and a change "optional". Kept: without reeds it would be the fresh water drawing. The handoff item names it.
+- **`system:terrestrial` is the weakest one:** right on both sheets, but unsure in small grey. Its word stands beside it.
+- **In the smallest panel** every pattern has one whole bush, tree, boulder or reed clump in the round window of a "no"; otherwise only pieces of it would show.
+- **The "drawn question" check** takes the first continent that deals what it needs. Africa asks neither land nor caves.
+- **Contrast:** the six new grounds are 3.98 to 5.76 to 1 on their fill, and at least 5.2 on the paper.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -850,5 +888,6 @@ From step 6 (the six redraws):
 - 2026-12-31 07:37 UTC: Step 4. A sign without a drawing shows its words on a card in the picture's place, with "or …" and "N of 5 animals" beside it; a drawn note's long "or …" gets its own line in a tall panel. Looked at in light and dark at 390x844, 375x667, 360x800 and 320x568. Typecheck, lint and 326 unit tests pass; E2E `panel` 422/422, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 07:49 UTC: Step 5. The drawings are in files of their own (`signDrawings.tsx`, `tagDrawings.tsx`), with the same markup as before; `scripts/e2e/drawings.mjs` puts every one on a page, with blind sheets for the readers. The pages looked at. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 08:03 UTC: Step 6. The six false drawings are redrawn and the turtle figure is gone. Two fresh readers named all ten body signs, large and in small grey; a third agent found none false for any holder. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 08:27 UTC: Step 7. Twelve places drawings: six grounds, caves, land, and four signs. Six were redrawn after a first test; then two new readers named all twelve, large and in small grey, and a third agent found none false. New E2E check: a drawn question in its three states, on every phone size. Typecheck, lint and 326 unit tests pass; E2E `panel,journal` 1171/1171, nothing unreached (`$S/step-e2e`). On Africa 13 question tags still have no drawing (steps 8 and 9).
 
 ## Summary

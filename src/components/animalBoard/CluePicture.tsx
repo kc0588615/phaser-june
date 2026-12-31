@@ -9,7 +9,7 @@ import type { ChargeCategory } from '@/clueGame/questionMatch';
 import { CATEGORY_ICON } from './CategoryMark';
 import { Hatch, PAINT, type PictureState, RegionMap, signSize, StateSign } from './RegionMap';
 import { SIGN_DRAWINGS } from './signDrawings';
-import { GROUND_LINES, H, W } from './tagDrawings';
+import { GROUND_LINES, H, TAG_DRAWINGS, W } from './tagDrawings';
 
 const { ink, soft, paper } = PAINT;
 
@@ -89,14 +89,18 @@ function WeightCard({ band, state, compact, name }: { band: SizeBand; state: Pic
   );
 }
 
-/** No true picture: the category's mark. */
-function MarkCard({ category, state, compact, name }: { category: ChargeCategory; state: PictureState; compact: boolean; name: string }) {
-  const view = windowOf(compact);
+/** A tag's drawing in a white window, which the answer's colour or hatching goes round; without one, its category's mark. */
+function WindowCard({ picture, state, compact, name }: { picture: Extract<QuestionPicture, { kind: 'tag' | 'mark' }>; state: PictureState; compact: boolean; name: string }) {
+  const clip = useId(), view = windowOf(compact);
   return (
-    <Card kind="mark" state={state} compact={compact} name={name}>{hatch => <>
+    <Card kind={picture.kind} state={state} compact={compact} name={name}>{hatch => <>
       <rect x="3" y="3" width={W - 6} height={H - 6} rx="6" fill={state === 'open' ? paper : state === 'yes' ? PAINT.yes : `url(#${hatch})`} {...edge(state)} />
       <circle {...view} fill={paper} />
-      <Icon category={category} x={view.cx} y={view.cy} size={42} />
+      {picture.kind === 'mark' ? <Icon category={picture.category} x={view.cx} y={view.cy} size={42} /> : <>
+        <clipPath id={clip}><circle {...view} /></clipPath>
+        {/* A drawing's round, 17 units in radius, fills the window. */}
+        <g clipPath={`url(#${clip})`}><g transform={`translate(${view.cx} ${view.cy}) scale(${view.r / 17}) translate(-18 -18)`}>{TAG_DRAWINGS[picture.tag]}</g></g>
+      </>}
       <StateSign state={state} {...cornerSign(compact)} r={signSize(W, compact)} />
     </>}</Card>
   );
@@ -114,7 +118,8 @@ export function CluePicture(props: Props): ReactElement {
     case 'map': return <RegionMap region={picture.region} earlier={earlier} {...look} />;
     case 'weight': return <WeightCard band={picture.band} {...look} />;
     case 'ground': return <GroundCard ground={picture.ground} {...look} />;
-    case 'mark': return <MarkCard category={picture.category} {...look} />;
+    case 'tag':
+    case 'mark': return <WindowCard picture={picture} {...look} />;
     default: throw new Error(`no picture for ${JSON.stringify(picture satisfies never)}`);
   }
 }

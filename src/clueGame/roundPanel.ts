@@ -57,17 +57,24 @@ export type SizeBand = typeof SIZE_BANDS[number];
 /** The signs with a drawing of their own. Another one: add it here, and typecheck asks for its drawing. */
 export const DRAWN_SIGNS = [
   'camouflage', 'flat_body', 'star_pattern', 'flat_shell', 'giant_tortoise', 'yellow_legs', 'spots', 'strong_bite', 'underwater_breathing', 'webbed_feet',
+  'town_dweller', 'high_mountains', 'snowy_winters', 'one_island',
 ] as const;
 export type DrawnSign = typeof DRAWN_SIGNS[number];
-export type Ground = 'freshwater' | 'grassland';
+/** The question tags with a drawing of their own, in a card's window. Add one here, and typecheck asks for its drawing. */
+export const DRAWN_TAGS = ['habitat:caves', 'system:terrestrial'] as const;
+export type DrawnTag = typeof DRAWN_TAGS[number];
+export type Ground = 'freshwater' | 'grassland' | 'savanna' | 'forest' | 'shrubland' | 'desert' | 'wetlands' | 'rocky';
 
 /** `mark`: no true picture, so its category's mark (its word stands beside every picture). */
 export type Picture = { kind: 'map'; region: string } | { kind: 'weight'; band: SizeBand } | { kind: 'ground'; ground: Ground }
-  | { kind: 'sign'; sign: DrawnSign } | { kind: 'mark'; category: ChargeCategory };
+  | { kind: 'tag'; tag: DrawnTag } | { kind: 'sign'; sign: DrawnSign } | { kind: 'mark'; category: ChargeCategory };
 export type NotePicture = Extract<Picture, { kind: 'sign' | 'mark' }>;
 export type QuestionPicture = Exclude<Picture, { kind: 'sign' }>;
 
-const GROUNDS: Readonly<Record<string, Ground>> = { 'system:freshwater': 'freshwater', 'habitat:grassland': 'grassland' };
+const GROUNDS: Readonly<Record<string, Ground>> = {
+  'system:freshwater': 'freshwater', 'habitat:grassland': 'grassland', 'habitat:savanna': 'savanna', 'habitat:forest': 'forest',
+  'habitat:shrubland': 'shrubland', 'habitat:desert': 'desert', 'habitat:wetlands': 'wetlands', 'habitat:rocky': 'rocky',
+};
 
 /** A question's picture. Throws on a tag no question asks. */
 export function pictureOfQuestion(tag: string): QuestionPicture {
@@ -76,7 +83,9 @@ export function pictureOfQuestion(tag: string): QuestionPicture {
   const band = prefix === 'size' && SIZE_BANDS.find(name => name === value);
   if (band) return { kind: 'weight', band };
   const ground = GROUNDS[tag];
-  return ground ? { kind: 'ground', ground } : { kind: 'mark', category };
+  if (ground) return { kind: 'ground', ground };
+  const drawn = DRAWN_TAGS.find(name => name === tag);
+  return drawn ? { kind: 'tag', tag: drawn } : { kind: 'mark', category };
 }
 
 /** A witness note's picture. Throws on a tag missing from SIGNS. */

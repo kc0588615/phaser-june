@@ -9,7 +9,7 @@ import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
+import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -717,7 +717,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
 
     // A first find of an animal of two regions, the same round in two tabs: a game from ?seed= wouldn't survive the reload.
     let place = null, twoRealmSeed = null;
-    for (const continent of ['africa', 'asia', 'north-america', 'south-america', 'oceania']) {
+    for (const continent of CONTINENTS) {
       if (twoRealmSeed) break;
       [place, twoRealmSeed] = [continent, seedFor(continent, (kinds, mysteryId) => isTwoRealm({ id: mysteryId }), { orNull: true })];
     }

@@ -2,6 +2,8 @@
 // changed and loaded again: how a part reaches the case it is about without playing to it. A game from ?seed= is never saved, so these start from a save.
 import { BOARD_KEY, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
 
+/** In the order a check tries them that needs a round only some deal. */
+export const CONTINENTS = ['africa', 'asia', 'north-america', 'south-america', 'oceania'];
 export const EXPLORE_KEY = 'cc:explore:game';
 /** Seeds tried for a round that is what a check is about. */
 const SEEDS = 500;
