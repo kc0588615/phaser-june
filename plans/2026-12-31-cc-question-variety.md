@@ -704,7 +704,7 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
   - Put the results in a table, `### Drawing tests`, under this checklist: one row for each drawing and try.
   - Checks: (Q); (E) `panel`; (A). `drawings.png` in the artifact shows the eight.
 
-- [ ] **6. Play a round on each continent, write up the counts, and draft the owner's item.** §5 "Then", "Open risks" (facts never asked before).
+- [x] **6. Play a round on each continent, write up the counts, and draft the owner's item.** §5 "Then", "Open risks" (facts never asked before).
   - **Playtest,** one round on each continent, with the `playtest` skill. Copy `play.mjs`, `play-all.sh` and `sheet.mjs` from `/srv/critter-ai/agent-state/missions/cc-continent-panel/scripts/` to `$S/scripts/` and change their paths. Play on the pool with the new countries: `dev-server.sh`, `placed-pool-proxy.mjs` in front of it, base `http://localhost:3102`.
     - Seeds from `deals`' report or `seedFinder`: Africa deals 45, North America deals 49, Oceania asks about spines if it can. Together the five rounds ask as many of the eight tags as they can.
     - For each question that was never asked before, compare every animal's answer with its page. A wrong record would show here for the first time.
@@ -815,6 +815,24 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - **S11.** Three small remarks of the truth reader stay as they are. Spines: a little longer and denser than either echidna's, but shorter ones don't show when small. Sea: a breaking wave says rough sea; low waves were taken for fresh water. Gives birth: a stout body with one young inside. A body with less says nothing, and more young would say a litter. The word always stands beside the picture.
 - **S12.** The sea drawing isn't §2's (open sea to the horizon): both readers took that for fresh water, and the one holder keeps to the coast.
 - **S13.** In the life group's word list "gives birth" became "cub mane"; in places "coral reef" became "hollow logs".
+- **S14.** "Does it live 5 to 20 years?" is now "Did the oldest one known live 5 to 20 years?". The record is the longest known age, so the old words were false for the Jaguar, the Tiger and Grévy's Zebra. No round on `main` asks it, so only its text changes. The short forms stay.
+- **S15.** Three arguable answers stay as they are, and are in the playtest report: the Pygmy Three-toed Sloth isn't "in the Caribbean islands" (its island is Panama's; the owner's item asks him); the Jaguar and the Spiny Softshell aren't "along coasts or in the sea" (the Red List's habitats; only "Surprise me" asks it of them, as on `main`).
+- **S16.** The playtest has two more rounds than planned, both "Surprise me": the five continents can't ask all eight tags and deal 45 and 49 in one round each.
+- **Counts and difficulty,** in full in `$S/question-counts.md` (made by `$S/scripts/counts.py`):
+
+  | In 100 rounds on the continents | Before | After |
+  |---|---|---|
+  | different questions that come up | 46 | 54 |
+  | lifespan:medium | 0 | 6.9 |
+  | social:groups | 0 | 3.1 |
+  | covering:scales | 0 | 2.5 |
+  | activity:night | 0 | 2.3 |
+  | birth:live | 0 | 1.9 |
+  | habitat:marine | 0 | 1.0 |
+  | covering:spines | 0 | 0.6 |
+  | region:caribbean | 0 | 0.6 |
+
+  No question is gone. `size:tiny` and `system:marine` still never come up on a continent. The bot finds the mystery as often as before, within 1 point; three stars move by at most 2 points (Oceania and "Surprise me", careful).
 
 ## Log
 
@@ -830,5 +848,6 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - 2026-12-31 22:43 UTC · Step 3: each round draws its four questions from the group's best decks (`dealer.ts`), the same code in the game and the E2E. The failure list and tests came first. Typecheck, lint and 329 unit tests pass; the best decks equal a search of every deck for every group. Bot: all six places give the prototype's output exactly, at most 2 points from before (`$S/balance-after/`). Question counts as in §1's table (`$S/deals-after.txt`, `deals-after-world.txt`). A round saved by `main`'s code, playing and ended, resumes with its animals, questions, answers and marks, though the new draw would ask "Has a shell?" in place of "Has feathers?" there; "Next animal" then deals a round (`$S/main-save/check.txt`). E2E on the new pool, `game,chapter,panel,journal,card`: 4048/4048, nothing not reached, seed 7.
 - 2026-12-31 23:10 UTC · Step 4: the `deals` part, 37 checks in 95 s, covers the seven cases. It can fail: with the coast's entry out of `spoilers.ts` and `last` ignored in the draw, exactly the three checks for those failed (`$S/deals-can-fail.log`); both put back. Typecheck, lint and 329 unit tests pass. E2E on the live pool, `journal,card,deals` (the first two because they now share helpers with it): 893/893, nothing not reached. Seeds and question counts are in `$S/step-e2e/report.json` under `deals`. `deal()` changed for `panel` too: step 5 runs that part. `$S/scripts/live-server.sh` keeps a dev server up for repeated runs.
 - 2026-12-31 23:28 UTC · Step 5: the eight questions have their drawings; none keeps its category's mark. Two tries, six new agents: the readers named all eight, large and small, and none is false (table under Steps). The 22 old drawings are unchanged, compared as markup. Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550, nothing not reached. The eight on one page: `$S/drawings/new-eight.png`, made by `$S/scripts/new-eight.mjs`.
+- 2026-12-31 23:55 UTC · Step 6: seven rounds played on the new pool, one a continent and two "Surprise me", asking all eight new questions and the Caribbean, with 45 and 49 dealt; all found, no fault, every screenshot looked at, light and dark (`docs/playtests/2026-12-31-question-variety.md`). Every answer to a newly asked question was compared with the animal's page, in every group that can ask it (`$S/new-answers.txt`): no wrong record, one wrong wording, fixed (S14). Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550. For the release: `$S/scripts/live-questions.mjs` passes on the dev server (seeds 208 and 192), `$S/release-smoke.sh` parses, and the owner's item is drafted in `$S/handoff-item.md`.
 
 ## Summary

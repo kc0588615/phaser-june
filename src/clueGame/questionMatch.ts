@@ -67,7 +67,7 @@ const QUESTION_TEXT: Record<string, string> = {
   'trees:yes': 'Does it live in trees?',
   'birth:eggs': 'Does it lay eggs?', 'birth:live': 'Does it give birth to live young?',
   'young:one': 'Does it have just 1 or 2 young at a time?', 'young:few': 'Does it have 3 to 10 young at a time?', 'young:many': 'Does it have more than 10 young at once?',
-  'lifespan:short': 'Does it live less than 5 years?', 'lifespan:medium': 'Does it live 5 to 20 years?', 'lifespan:long': 'Can it live more than 20 years?',
+  'lifespan:short': 'Does it live less than 5 years?', 'lifespan:medium': 'Did the oldest one known live 5 to 20 years?', 'lifespan:long': 'Can it live more than 20 years?',
   'system:terrestrial': 'Does it live on land?', 'system:freshwater': 'Does it live in fresh water?', 'system:marine': 'Does it live in the sea?',
   'habitat:forest': 'Does it live in forests?', 'habitat:savanna': 'Does it live in savanna (grassland with scattered trees)?',
   'habitat:shrubland': 'Does it live in shrubland (land covered in bushes)?', 'habitat:grassland': 'Does it live in grassland?',
