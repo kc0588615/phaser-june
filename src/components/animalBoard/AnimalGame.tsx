@@ -507,7 +507,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const endBox = { left: boardBox.left, width: boardBox.width, top: boardBox.endTop, high: boardBox.endTop === 0 ? 0 : boardBox.row - boardBox.fold };
   // One on a page: over the picture, or in the grid's corner where the picture is tiny or folded away.
   const menuOnPicture = tickerShown && !folded;
-  const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 tall-panel:h-10 tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
+  const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 not-narrow:tall-panel:h-10 not-narrow:tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
   const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} />;
 
   const ticker = (

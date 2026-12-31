@@ -670,7 +670,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - `docs/CONTENT_SOURCES.md`: how to add a drawing, with (R) in short, so new content can use it.
   - Ends with: (Q). `grep -rnEi "status row|chapter's (picture )?panel|chapter's board only" docs/*.md AGENTS.md CONTEXT.md .claude/skills src scripts tests` finds nothing that is no longer true.
 
-- [ ] **13. The panel's controls fit at 320x800** (Astra's code review, MUST-FIX 1). Measured there: the picture takes 176 px and leaves 128. "Bring back" ends at 322 px, 2 px off the screen, the notes strip is 0 px wide with its buttons still in the Tab order, and "underwater breathing" needs 143 px.
+- [x] **13. The panel's controls fit at 320x800** (Astra's code review, MUST-FIX 1). Measured there: the picture takes 176 px and leaves 128. "Bring back" ends at 322 px, 2 px off the screen, the notes strip is 0 px wide with its buttons still in the Tab order, and "underwater breathing" needs 143 px.
   - Files: `RoundPanel.tsx` (a narrower picture under `narrow`, at its `max-w-44`), `scripts/e2e/panel.mjs`. No other size changes, turtle rounds included.
   - Check first, seen to fail, then the fix: add `[320, 800]` to `SIZES` (measure its row, as in step 2) and to `NARROW`. With a note collected and an animal ruled out, "Bring back" is whole and on screen, and the strip has room to see and scroll its notes. The longest drawn sign's label is whole.
   - Trap: a narrower picture box holds the map with its captions, the words card and the menu button. Look at each at 320x800 in light and dark: no word cut, none under the button.
@@ -1053,6 +1053,16 @@ From the code review (Astra):
 - **Neither fault began here.** The turtle rounds had the same picture width, and the board could already take focus under a half-height round-end card. The first now reaches every continent round, so both are fixed here.
 - **The two SHOULD-CONSIDER items on the tests are left for the owner,** in the Summary.
 
+From step 13 (320x800):
+
+- **The picture is at most 128 px wide on a screen up to 351 px wide** (`narrow:max-w-32`), 176 px elsewhere as before. At 320x800 the column beside it is 176 px, where it was 128: "Bring back" is whole, 38 px are left for the notes strip (a note's small picture is 28), and "underwater breathing" (143 px) is whole. At 340 and 351 px the strip has 58 and 69 px.
+- **The menu button stays 32 px there,** as at 320x720, where a tall panel makes it 40. The E2E found why: a map keeps its left 30% clear for the button, and 40 px on a 128 px picture covered a bit of Southeast Asia. This is a second file, `AnimalGame.tsx`, which the step doesn't name.
+- **Only tall phones change:** at 320x720, 320x568 and the smallest panel the picture was already narrower than 128 px. The turtle rounds get the same change at the same sizes.
+- **New in the E2E, for every size:** the notes strip must have room for a note's whole small picture, and the words of every sign with a drawing must fit beside it. 320x800 joins the sizes, the open questions and the four regions.
+- **The axe helper holds the status line's fade at its end** (`scripts/axe.mjs`). One run failed two contrast checks on the board's hint, one at a size this step doesn't change: axe had caught a message halfway through its 240 ms fade. Measured: frozen at 20 and 60 ms, the old helper reports the fault and the new one doesn't; text that is really too pale is still reported at any moment.
+- **`$S/scripts/narrow-look.mjs <base>`** puts ten views at 320, 351 and 360 px, light and dark, on one sheet in about a minute. All were looked at, and 340 px before the menu button changed.
+- **Seen and not explained:** on that sheet the note chips were missing from one view in dark ("never climbs"), in both runs. Two probes of the same view, one of them in the same order, showed the chips in place at every moment up to 2 s, and the page had them where they belong. Taken for a fault of the quick screenshots. The final playtest looks at dark notes again.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -1075,6 +1085,7 @@ From the code review (Astra):
 - 2026-12-31 09:57 UTC: Step 11. Looked at the turtle rounds beside the baseline (same but for the giant tortoise) and at continent rounds at six sizes in light and dark: start, question open and answered, note drawn and in words, animal, end, next round. No fault; no code changed. Three rounds played to the next one (Africa twice, Asia), no console errors. The scripts for the end are written: `play.mjs`, `live-check.mjs` (6/6 on a dev server), `release-smoke.sh` (syntax checked only: it needs the merge commit). Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430 and `card` 198/198, nothing unreached (`$S/step-e2e`). Contact sheets: `$S/look/`.
 - 2026-12-31 10:00 UTC: Step 12. The docs, `AGENTS.md` and the playtest skill describe one screen for every round, and `docs/CONTENT_SOURCES.md` says how to add and test a drawing. The step's search for old wording finds nothing. Typecheck, lint and 326 unit tests pass; the drawings command as documented runs without a failure. Only docs and comments changed, so no E2E. Every step is checked: next is the final code review (Astra).
 - 2026-12-31 10:05 UTC: Final code review (Astra): approve with changes. Its two MUST-FIX items were measured on a dev server and are real: at 320x800 "Bring back" runs off the screen and the notes strip has no width; the board takes focus under the round-end card. Steps 13 and 14 fix them. No code changed, so no tests ran.
+- 2026-12-31 10:55 UTC: Step 13. On phones up to 351 px wide the panel's picture is at most 128 px and its menu button 32 px, so at 320x800 "Bring back", the notes strip and every drawn sign's words are whole. The new checks failed first (7), then passed; they also found a map under the menu button and a test that measured a message mid-fade, both fixed. Looked at in light and dark at 320, 340, 351 and 360 px. Typecheck, lint and 326 unit tests pass; E2E `panel` 548/548, nothing unreached (`$S/step-e2e`).
 
 ## Summary
 
@@ -1082,3 +1093,7 @@ For the owner, from Astra's code review (optional, both about the tests):
 
 - The E2E's list of questions without a drawing covers Africa only. Step 10's count covered every continent (none missing) and "Surprise me" (five tags).
 - The check that every undrawn sign's words fit on the card runs only if the longest undrawn note has no "or ...". It runs today, but a content change could skip it silently.
+
+Seen in step 13 and left (not from this mission):
+
+- On a 320 px wide screen, four-letter initials in the grid are cut at the end (Africa's animal 2, "DWG…"). The row's spoken label and the field guide have the full name.

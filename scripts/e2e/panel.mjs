@@ -25,6 +25,7 @@ const SIZES = [
   { size: [375, 667], panel: 98, head: 53, row: 34, photo: 30, board: 326 },
   { size: [360, 640], panel: 98, head: 53, row: 34, photo: 30, board: 299 },
   { size: [320, 720], panel: 98, head: 53, row: 43.6, photo: 39.6, board: 320 },
+  { size: [320, 800], panel: 150, head: 64, row: 49.2, photo: 44, board: 320 },
   { size: [375, 548], panel: 42, head: 53, row: 34, photo: 30, board: 263 },
   { size: [375, 568], panel: 98, head: 53, row: 34, photo: 30, board: 227 },
   { size: [320, 568], panel: 98, head: 53, row: 34, photo: 30, board: 227 },
@@ -54,7 +55,7 @@ const MAPS = {
   3: { 'southeast-asia': { on: ['southeast-asia'], left: ['usa-canada'] }, 'usa-canada': { on: ['usa-canada'], left: ['southeast-asia'] } },
 };
 /** The phones that leave the least room beside the picture: it is large, or the screen is narrow. */
-const NARROW = [[390, 844], [360, 800], [320, 720]];
+const NARROW = [[390, 844], [360, 800], [320, 720], [320, 800]];
 /** How long after a move the panel must still show its news: a late mark comes well within it. */
 const STAYS_MS = 2000;
 const AUTO_KEY = 'critter-connect:auto-rule-out:v1';
@@ -425,6 +426,8 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         ...(/\d+ (of|\/) 20|\d+\/20/.test(panel.innerText) ? ['a gem count in the panel'] : []),
         ...[label, rule, words, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
         ...[menu, label, rule, words, also, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
+        // Each note stays reachable by Tab, so its small picture (as wide as the strip is high) must have room to show whole.
+        ...(chips.length > 0 && chips[0].closest('ul').clientWidth < Math.floor(box(strip).height) ? [`no room for the notes: ${chips[0].closest('ul').clientWidth} px`] : []),
         ...parts.slice(1).filter((el, i) => box(el).top < box(parts[i]).bottom - 0.5).map(el => `overlaps: ${el.textContent.slice(0, 30)}`),
         ...[menu, rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
       ];
@@ -556,6 +559,37 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
           }, undrawn);
           check(`panel: at ${size.join('x')} the words of every sign without a drawing fit on the card, clear of the menu button`, undrawn.length > 0 && tight.length === 0, JSON.stringify(tight));
         }
+      }
+      await setSize(PHONE);
+    };
+
+    /** The words beside a drawn sign's picture: a note Africa deals, then every drawn sign's words put in its place. */
+    const checkDrawnNote = async () => {
+      const isDrawnAlone = note => !isUndrawn(note.sign) && note.also.length === 0;
+      const drawn = Object.keys(SIGNS).filter(sign => witnessSentence(sign) !== null && !isUndrawn(sign)).map(signPhrase);
+      const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => isDrawnAlone(notesLeft[0])) });
+      await game.deal();
+      const [note] = game.firstDeal().session.round.notesLeft;
+      await game.resumeWith(({ session: { round } }) => collect(round, 1));
+      await click(chipOf(note.sign));
+      report.panel.drawnNote = { sign: note.sign, drawn: drawn.length, room: {} };
+      for (const { size, panel } of SIZES.filter(({ size: [width] }) => width < 600)) {
+        const at = size.join('x');
+        await setSize(size);
+        const fits = now => isSize(size)(now) && near(now.height, panel) && showsNote(now, note, { compact: panel === COMPACT_PANEL });
+        const seen = await panelWhen(fits);
+        // Put in and taken out within one task, so the app never sees it.
+        const { room, cut } = await evaluate(all => {
+          const label = document.querySelector('[data-panel-label]'), column = label.closest('p'), was = label.textContent;
+          const cut = all.filter(phrase => {
+            label.firstChild.data = phrase;
+            return label.scrollWidth > label.clientWidth + 1 || label.getBoundingClientRect().right > column.getBoundingClientRect().right + 0.5;
+          });
+          label.firstChild.data = was;
+          return { room: column.clientWidth, cut };
+        }, drawn);
+        report.panel.drawnNote.room[at] = room;
+        check(`panel: at ${at} a drawn note fits, and so would the words of every other sign with a drawing`, fits(seen) && drawn.length > 0 && cut.length === 0, JSON.stringify({ room, cut, seen }));
       }
       await setSize(PHONE);
     };
@@ -1253,7 +1287,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       const answers = {};
       await game.resumeWith(({ session: { round } }) => { answerRegions(round, answers); collect(round, 2); });
       const regions = Object.keys(answers);
-      for (const size of [[375, 667], [320, 720]]) {
+      for (const size of [[375, 667], [320, 720], [320, 800]]) {
         await setSize(size);
         const views = [];
         for (const region of regions) {
@@ -1311,7 +1345,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkDrawnQuestion, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps, checkPictures,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkDrawnNote, checkDrawnQuestion, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps, checkPictures,
     })) {
       const since = Date.now();
       await run();

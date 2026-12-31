@@ -103,7 +103,7 @@ export function RoundPanel(props: Props) {
   return (
     <div data-round-panel={focus.kind} className={`flex h-(--ev-beside) shrink-0 gap-xs px-xxs [container-type:size] [grid-area:panel] md:px-s ${compact ? 'py-px' : 'py-xxs'} ${folded ? 'invisible' : ''}`}>
       {/* The captions share the picture's box: the picture gives them the height they need. */}
-      <div data-panel-picture="" className={`relative flex aspect-[4/3] h-full shrink-0 flex-col ${compact ? '' : 'max-w-44'}`}>
+      <div data-panel-picture="" className={`relative flex aspect-[4/3] h-full shrink-0 flex-col ${compact ? '' : 'max-w-44 narrow:max-w-32'}`}>
         {menuButton}
         <div className="min-h-0 flex-1">{picture}</div>
         {!compact && captionLines}
