@@ -23,23 +23,37 @@ const MAX_OUT_OF_PLACE = 6;
 const FAILING_PLACES = [2, 90];
 /** A step is over when nothing is on its way and nothing new was asked for this long. */
 const QUIET_MS = 1000;
+/** A request still on its way when nothing has started or ended for this long never ends: the step goes on without it, and the run fails. */
+const UNENDED_MS = 30_000;
+/** A step whose requests keep coming for this long is given up. */
+const STEP_MS = 60_000;
 const POOL_REQUEST = 'GET /api/clue-game/pool/';
 /** The range maps and the land under them: every page that gets a board asks for both, once. */
 const MAP_REQUESTS = ['GET /api/clue-game/ranges/', 'GET /assets/clue-match/world-land.svg'];
 /** The dev server's own hot-reload traffic. */
 const HOT_RELOAD = /\/_next\/(webpack-hmr|static\/(webpack|chunks)\/[^?]*hot-update)|\/__nextjs/;
-/** Runs the tasks in order, `lanes` at a time: most of a case is waiting until nothing more is asked. Their results, in order. */
-async function inLanes(lanes, tasks) {
-  const results = [];
-  let next = 0;
-  const lane = async () => {
-    while (next < tasks.length) {
-      const at = next++;
-      results[at] = await tasks[at]();
-    }
+/** Lanes that stop together: the first that fails aborts `signal`, so the others can end before what they share is closed. */
+function lanesThatStop() {
+  const stop = new AbortController();
+  /** Waits until all have ended, then throws the first failure, if any. */
+  const allOrStop = async running => {
+    await Promise.allSettled(running.map(one => one.catch(error => stop.abort(error))));
+    stop.signal.throwIfAborted();
   };
-  await Promise.all(Array.from({ length: lanes }, lane));
-  return results;
+  /** Runs the tasks in order, `lanes` at a time: most of a case is waiting until nothing more is asked. Their results, in order. */
+  const inLanes = async (lanes, tasks) => {
+    const results = [];
+    let next = 0;
+    const lane = async () => {
+      while (next < tasks.length && !stop.signal.aborted) {
+        const at = next++;
+        results[at] = await tasks[at]();
+      }
+    };
+    await allOrStop(Array.from({ length: lanes }, lane));
+    return results;
+  };
+  return { signal: stop.signal, allOrStop, inLanes };
 }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -93,10 +107,11 @@ function orderProblem(photos, arrived) {
 /** `screenshot(name, tab)`; `watch(sessionId)` adds a tab to the run's console checks; `importSrc` loads a `src/` module. */
 export async function checkRequests({ browser, base, seed, setUpPage, watch, importSrc, check, report, screenshot }) {
   const t0 = Date.now();
-  const cases = [];
-  report.requests = { cases };
+  const cases = [], unended = [];
+  report.requests = { cases, unended };
+  const { signal, allOrStop, inLanes } = lanesThatStop();
   let stub = null;
-  /** By session, a tab's and its workers' alike: `ours`, what it asked our server (or any host but Wikimedia), by request id, `pending`, the ids of all requests on their way, each with the page load it belongs to, and `stub`, its part of the stub. */
+  /** By session, a tab's and its workers' alike: `ours`, what it asked our server (or any host but Wikimedia), by request id, `pending`, all requests on their way by id, each with its address and the page load it belongs to, `changedAt`, when one last started or ended, and `stub`, its part of the stub. */
   const asked = new Map();
   browser.on(({ sessionId, method, params }) => {
     const tab = asked.get(sessionId);
@@ -105,17 +120,18 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       const { url, method: verb, postData } = params.request;
       const { protocol, hostname } = new URL(url);
       if (!protocol.startsWith('http') || HOT_RELOAD.test(url)) return;
-      tab.pending.set(params.requestId, params.loaderId);
+      tab.pending.set(params.requestId, { url, loaderId: params.loaderId });
+      tab.changedAt = Date.now();
       if (!hostname.endsWith('.wikimedia.org')) tab.ours.push({ id: params.requestId, line: [verb, url.replace(base, ''), postData].filter(Boolean).join(' ') });
     } else if (method === 'Network.requestServedFromCache') {
       // Never sent. Chrome reports every font of a stylesheet it still has in memory, also ones the page doesn't draw.
       const at = tab.ours.findLastIndex(({ id }) => id === params.requestId);
       if (at >= 0) tab.ours.splice(at, 1);
     } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
-      tab.pending.delete(params.requestId);
+      if (tab.pending.delete(params.requestId)) tab.changedAt = Date.now();
     } else if (method === 'Page.frameNavigated' && !params.frame.parentId) {
       // The page before is gone. What it still asked for while it went is never told to end.
-      for (const [id, loaderId] of tab.pending) if (loaderId !== params.frame.loaderId) tab.pending.delete(id);
+      for (const [id, { loaderId }] of tab.pending) if (loaderId !== params.frame.loaderId) tab.pending.delete(id);
     } else if (method === 'Fetch.requestPaused') {
       // Fails only when the tab has closed meanwhile.
       browser.send('Fetch.continueRequest', { requestId: params.requestId, url: tab.stub.addressFor(params.request.url) }, sessionId).catch(() => {});
@@ -143,14 +159,22 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
     stub = await startStub();
 
     /** Runs `run` on a tab in a context of its own, where the app finds `device` and `session` stored on every load. The tab also has
-     *  `go(path)`, `reload(on)`, `settled(what)`, `openJournal()`, and `askedSince(mark)`: what it asked of both servers since `mark()`. */
+     *  `go(path)`, `reload(on)`, `settled(what)`, `openJournal()`, and `askedSince(mark)`: what it asked of both servers since `mark()`.
+     *  A lane that fails elsewhere closes the context, so whatever `run` waits for fails too. */
     const inContext = async ({ device = {}, session = {}, failing = new Set() }, run) => {
+      signal.throwIfAborted();
       const { browserContextId } = await browser.send('Target.createBrowserContext');
+      let disposed = null;
+      const dispose = () => (disposed ??= browser.send('Target.disposeBrowserContext', { browserContextId }));
+      const onStop = () => { dispose().catch(() => {}); };
+      signal.addEventListener('abort', onStop);
       try {
+        signal.throwIfAborted(); // aborted while the context was made: the listener came too late
         const tab = await openPage(browser, browserContextId);
         const { page, evaluate, waitFor, sessionId } = tab;
         const ours = [], pending = new Map(), mine = stub.forTab(failing);
-        asked.set(sessionId, { ours, pending, stub: mine });
+        const traffic = { ours, pending, changedAt: Date.now(), stub: mine };
+        asked.set(sessionId, traffic);
         watch(sessionId);
         await setUpPage(page);
         await page('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
@@ -173,11 +197,19 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         const askedSince = from => ({ ours: ours.slice(from.ours).map(({ line }) => line), wikimedia: mine.received.slice(from.wikimedia) });
         const settled = async what => {
           const count = () => ours.length + mine.received.length;
+          const onTheirWay = () => [...pending.values()].map(({ url }) => url);
           let last = count(), since = Date.now();
-          for (const end = Date.now() + 60_000; Date.now() - since < QUIET_MS;) {
-            if (Date.now() > end) throw new Error(`requests never stopped after ${what} (${pending.size} on their way)`);
-            await sleep(100);
-            if (pending.size || count() !== last) { last = count(); since = Date.now(); }
+          for (const end = Date.now() + STEP_MS;; await sleep(100)) {
+            signal.throwIfAborted();
+            if (count() !== last) { last = count(); since = Date.now(); }
+            const quietFor = Date.now() - Math.max(since, traffic.changedAt);
+            if (pending.size === 0 && quietFor >= QUIET_MS) return;
+            if (quietFor >= UNENDED_MS) {
+              unended.push(...onTheirWay().map(url => ({ step: what, url })));
+              pending.clear();
+              return;
+            }
+            if (Date.now() > end) throw new Error(`requests never stopped after ${what} (on their way: ${onTheirWay().join(' ') || 'none'})`);
           }
         };
         const openJournal = async () => {
@@ -186,7 +218,8 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         };
         return await run({ ...tab, go, reload, mark, askedSince, settled, openJournal });
       } finally {
-        await browser.send('Target.disposeBrowserContext', { browserContextId });
+        signal.removeEventListener('abort', onStop);
+        await dispose();
       }
     };
     /** What the device holds of a player who has found these. */
@@ -281,13 +314,15 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       }
     };
     // The two share nothing, so they run side by side: three tabs at once, with the chapter's two lanes.
-    await Promise.all([journalCases(), checkChapterRequests({ inContext, finds, species, seed, importSrc, check, report })]);
-    await checkReleases({ inContext, place, seed, check, report });
-    await checkContinentEnds({ inContext, finds, species, place, seed, check, report });
+    await allOrStop([journalCases(), checkChapterRequests({ inContext, inLanes, finds, species, seed, importSrc, check, report })]);
+    await checkReleases({ inContext, inLanes, place, seed, check, report });
+    await checkContinentEnds({ inContext, inLanes, finds, species, place, seed, check, report });
     check('requests: the checks ran to the end', true);
   } catch (error) {
     check('requests: the checks ran to the end', false, error.message);
   } finally {
+    // What was compared while a request was on its way can't be trusted, so the run must not pass.
+    check('requests: every request ended', unended.length === 0, unended.map(({ step, url }) => `after ${step}: ${url}`).join(' '));
     stub?.close();
     asked.clear();
     report.requests.seconds = Math.round((Date.now() - t0) / 1000);
@@ -338,10 +373,11 @@ const PLACE_KEY = 'cc:explore:game';
 /** Has the game at `path` ready to be dealt from this seed and saved: the next load deals it. A continent's own deal is random, and
  *  one from ?seed= is never saved: another place drops the saved round but keeps its seed. Auto rule-out is off, so an
  *  animal leaves only when told to. */
-async function seedSave({ evaluate, waitFor, go }, { path, saveKey, seed }) {
+async function seedSave({ evaluate, waitFor, go, settled }, { path, saveKey, seed }) {
   await go(path);
   await waitFor(freshBoard.until, freshBoard.what, 60_000);
   await waitFor(key => Boolean(sessionStorage.getItem(key)), 'the first save', 5000, saveKey);
+  await settled('a random deal'); // or what it still asks for would count as the next load's
   await evaluate((key, seed) => {
     localStorage.setItem('critter-connect:auto-rule-out:v1', 'off');
     sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), seed, requested: null }));
@@ -392,7 +428,7 @@ async function readPanel({ evaluate, reload }, step, check, label) {
 /** A continent's round, dealt twice from one save: named right with an empty journal after a look at the panel and every field guide, and
  *  named wrong with every animal found. Both ask for the same, for nothing once the board is there, and a reload of the
  *  card for what a reload of the board asks. */
-async function checkContinentEnds({ inContext, finds, species, place, seed, check, report }) {
+async function checkContinentEnds({ inContext, inLanes, finds, species, place, seed, check, report }) {
   const kept = report.requests.continentEnds = {};
   /** The steps that load the page, and so ask for all of it. */
   const LOADS = ['the deal', 'the planned board', 'the end reloaded'];
@@ -434,7 +470,7 @@ async function checkContinentEnds({ inContext, finds, species, place, seed, chec
 
 /** Animals leave a board in real moves; a reload then asks for the same as with all five on it, or the photos missing would
  *  tell who is left: after a win by elimination, the mystery alone. */
-async function checkReleases({ inContext, place, seed, check, report }) {
+async function checkReleases({ inContext, inLanes, place, seed, check, report }) {
   const kept = report.requests.releases = {};
   /** Rules these out and plays until all of them have left, or the round is over. */
   const release = async out => {
@@ -450,11 +486,12 @@ async function checkReleases({ inContext, place, seed, check, report }) {
     return cc.clue().released;
   };
   const play = (name, { path, session = {}, saveKey }, stages) => inContext({ session }, async tab => {
-    const { evaluate, waitFor, reload } = tab;
+    const { evaluate, waitFor, reload, settled } = tab;
     const steps = kept[name] = {};
     const step = stepper(tab, steps);
     await seedSave(tab, { path, saveKey, seed });
     await reload(freshBoard);
+    await settled('the seeded deal');
     const { mysteryId, suspects } = await evaluate(() => window.__cc.clue());
     await step('none has left', () => reload(freshBoard), freshBoard);
     for (const { what, outcome, leaving } of stages) {
@@ -482,7 +519,7 @@ async function checkReleases({ inContext, place, seed, check, report }) {
 
 /** The chapter's part of the contract: each load against the same page with nothing saved, and two runs that differ in all
  *  a player can do against each other, tap by tap. */
-async function checkChapterRequests({ inContext, finds, species, seed, importSrc, check, report }) {
+async function checkChapterRequests({ inContext, inLanes, finds, species, seed, importSrc, check, report }) {
   const [{ photoAt, CARD_PHOTO_PX }, { chapterByKey }, { textOf }, { mysteriesOf }] = await Promise.all(['clueGame/speciesInfo.ts', 'clueGame/chapters.ts', 'clueGame/chapterCopy.ts', 'clueGame/chapterRun.ts'].map(importSrc));
   const chapter = chapterByKey(CHAPTER);
   const animals = Object.keys(chapter.animals);
