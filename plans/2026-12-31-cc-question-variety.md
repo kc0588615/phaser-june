@@ -58,7 +58,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -609,7 +609,170 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
 
 ## Steps
 
+"§" is a numbered section of Architecture. One item is one session. Read "How every step runs" first.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-question-variety`. One heavy job at a time (2 CPUs). Line numbers here and in Architecture are those of `2f3d5872`. Earlier steps move them, so search by name.
+
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint` and `npm test`, all exit 0. `npm test` has 326 tests today.
+- **(E) E2E on the live pool,** only the parts the step names. It only reads the database. It starts its own dev server.
+
+  ```sh
+  df -h /      # under 1.5 GB free: rm -rf .next-e2e .next .test-dist e2e-artifacts/*
+  CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=deals npm run e2e:fresh > $S/step-e2e.log 2>&1; echo "exit $?"
+  grep -E "FAIL|not reached|checks passed" $S/step-e2e.log
+  ```
+
+- **(P) E2E on the pool with the new countries** (§5, "How to check them"): `$S/scripts/run-placed.sh journal,card > $S/step-e2e.log 2>&1; echo "exit $?"`, from the repo root, then the same `grep`. Bash timeout 5700000 ms. It uses the dev copy, ports 3100 and 3102 and `.next-e2e`, so never beside (E). It works only once step 2 is in.
+- **Both must exit 0 with nothing "not reached".**
+- **(A) Keep one intermediate artifact.** After (E) or (P), move the run over the last one:
+
+  ```sh
+  r=$(ls -d e2e-artifacts/*-seed* | tail -1); [ -f "$r/report.json" ] && rm -rf $S/step-e2e && mv "$r" $S/step-e2e && rm -rf e2e-artifacts/*
+  ```
+
+  With step 1's deletion of `$S/baseline-e2e`, the mission never holds more than `step-e2e` and `e2e-final`.
+- **Database.** `.env.local` is the **live** database: read only. A command that needs the dev copy runs like this, and never without the check:
+
+  ```sh
+  ( set -a; . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy || exit 1; set +a
+    [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_dev/phaser_june_dev ] || { echo 'not the dev copy'; exit 1; }
+    <the command> )
+  ```
+
+- **If a step is too big,** split it here at a point where (Q) and its E2E pass, and do the first half.
+
+### Checklist
+
+- [ ] **1. Each photo is asked for once, and a failed E2E lane stops the run cleanly.** §4, all of it. F3, F4, F5; A9, A10, A15, A16.
+  - **First, before any app change: one real save from `main`'s code** (§5 "Once, by hand"). `git diff --quiet origin/main -- src` must hold. On `$S/scripts/dev-server.sh` (port 3100), a small script in `$S/scripts/` plays a seeded Oceania round (started from a save, as `savedRounds.mjs` does: a `?seed=` game is never saved) until at least one question is answered and one animal is ruled out. It saves `sessionStorage['cc:explore:game']`, a screenshot and the commit in `$S/main-save/`. Then it ends the round and saves the same on the round-end card.
+  - Then `cp $S/baseline-e2e/full/report.json $S/baseline-report.json`, and `rm -rf $S/baseline-e2e` (90 MB, not needed again).
+  - Files: `scripts/cdp.mjs` (from `$S/proto/scripts/cdp.mjs`), `scripts/e2e/requests.mjs`, `src/components/animalBoard/AnimalCard.tsx`.
+  - Checks:
+    - `node $S/scripts/hang.mjs` with `E2E_COMMAND_TIMEOUT_MS=8000`: the process ends right after "closed", not 40 s later.
+    - `$S/proto/scripts/lanes.mjs` and `killed.mjs`, copied to `$S/scripts/` with their import pointed at the repo's `scripts/cdp.mjs`: as in §4's table.
+    - **The photo proof** (§5 "The proof again"). Copy `$S/scripts/run-eager-long.sh` to `run-fixed-long.sh`, with `900` seconds, `lazy` in place of `eager` (then the script leaves the page as the app makes it), limits to match, and `repeat-fixed.txt` as its output. 900, because the proof's rate gives only about 269 loads in 800 s. Keep it a script: its `pkill -f` would also hit a shell command with the same text. Expected: at least 270 loads, all "asked 15 received 15". If not, A9's fallback.
+    - **The stop:** a line that makes one lane throw, not committed, then (E) `requests`. The report has that one failure and no other from the part, and the process ends by itself. Remove the line.
+    - `cdp.mjs`'s other users: `node scripts/check-live-board.mjs` (one page load of the live game) prints OK, exit 0. `npm run site:build`, `npm run site:serve` in the background (port 3101), `npm run e2e:site`: exit 0. All with `CHROME_PATH`.
+    - (Q); (E) `requests`, green, `report.requests.unended` empty; (A).
+
+- [ ] **2. What the draw needs first: countries for 45 and 49, and the two sea questions keep each other back.** §3 all of it, and §5 "The spoiler rule in the tests". F2, F7; A8, A11, A14. Only "Surprise me" asks a sea question today, so on the continents nothing changes yet.
+  - Files, countries: `scripts/content.ts`, `src/clueGame/regions.ts`, `src/clueGame/profiles.ts` and `scripts/trace-range.ts` (comments), `db/content/animals/45-*.json` and `49-*.json` (by the script only), `tests/clueGame/chapterCompare.test.ts` (V2).
+  - Files, spoilers: `src/clueGame/spoilers.ts`, new `scripts/e2e/keptKinds.mjs`, `scripts/e2e/card.mjs`, `scripts/e2e/journal.mjs`.
+  - Docs: `docs/SHAPEFILE_BEST_PRACTICES.md:159` and step 4 of its list (:56, "a country needs two animals"), and `docs/CONTENT_SOURCES.md:26`, which states the old rule too and isn't in §3's list.
+  - Run `npm run content -- ranges` on the dev copy, as above. It only reads the database.
+  - Checks:
+    - `git status --short db/content` lists the two profiles and nothing else. `diff -r db/content/animals $S/proto/db/content/animals` differs only in "Dominican Republic".
+    - `npm run content -- preview > $S/preview-after.txt`: no `PROBLEM`, and `It lives in Dominican Republic.` with one full stop.
+    - `docs/SHAPEFILE_BEST_PRACTICES.md` asks for one more thing when a profile gains a country: the animal's Red List assessment must list it as extant (step 4 there; routes in `docs/CONTENT_SOURCES.md#research-access`). Look up Comoros for 45 and the Dominican Republic for 49. If the page can't be reached, the profile's own cited note is enough. Record it.
+    - (Q); (P) `journal,card`; (A). The journal visits every animal's page, 45 and 49 with their countries.
+
+- [ ] **3. A group's questions are drawn, not fixed.** §1 all of it, and §5's table, "Existing tests to change" and "The default seed". F1, F6, F8; A1 to A5, A13. This is the riskiest step, and its code lands in one commit: `newAnimalRound` always takes its questions, so every caller changes with it.
+  - **Order:** the list of failures (§5's table) at the top of the dealer's block in `tests/clueGame/animalBoard.test.ts`, then the tests, then the code. That file already has the made-up groups they need.
+  - Files: `src/clueGame/animalBoard.ts`, new `src/clueGame/dealer.ts`, `src/components/animalBoard/useAnimalSession.ts`, `scripts/e2e/savedRounds.mjs`, `scripts/balance-044.ts`, `tests/clueGame/animalBoard.test.ts`, `tests/animalBoard/savedGame.test.ts`.
+  - Docs: the header of `animalBoard.ts`, `docs/CLUE_MATCH.md` (a group's questions vary; the "Rules (pure)" row gets `dealer.ts`), `CONTEXT.md` "Question", `AGENTS.md` (`dealer` in the rules line).
+  - Trap: `boardSeedOf` never sorts, or the turtle boards change.
+  - Trap: the hook still says "Not enough animals …" when `dealer.sets` is empty, before it deals.
+  - Trap: the prototype is a source for the search and the draw, not for the shape of the code. `$S/proto/src/clueGame/animalBoard.ts` holds three ways to draw; only the sum of §1 goes in.
+  - Checks:
+    - (Q).
+    - **Difficulty:** `$S/scripts/balance.sh $S/balance-after`. It should give `$S/balance-proto-fixed/` again, the prototype with the same rule and the same profiles; explain any difference. Against `$S/balance-before/`, no place moves careful, novice or random by more than 3 points (found, ★★★). If one does, tune the draw, not the rules' numbers, before going on.
+    - **Counts:** `node scripts/run-typescript.mjs scripts/balance-044.ts --deals --places africa,asia,north-america,south-america,oceania > $S/deals-after.txt`, and `--places world` to `$S/deals-after-world.txt`. The expected counts agree with §1's table.
+    - **The save from `main`:** a script in `$S/scripts/` puts each file of `$S/main-save/` in the tab on `dev-server.sh` and reloads. The round has the same animals, the same four questions in their order, the same answers and marks. The new draw would give that group another deck for that seed, or the check shows nothing: say which. After "Next animal" on the ended one, a round starts. Screenshots go in the same folder.
+    - (P) `game,chapter,panel,journal,card`; (A). `chapter` is there because the hook's chapter branch changes.
+    - **The default seed:** if seed 7 misses a case, choose another as §5 says. `E2E_SEED=<n> $S/scripts/run-placed.sh game` lists what it misses under `notReached` instead of failing. Then `E2E_SEED=<n>` with (E) `game` too, since the live pool must reach every case as well.
+
+- [ ] **4. A new E2E part, `deals`.** §5 "New E2E part `deals`", its seven cases.
+  - Files: new `scripts/e2e/deals.mjs`; `scripts/e2e/parts.mjs`; `scripts/e2e.mjs` (the import, the call after `card`, the header at :14).
+  - Docs: `docs/CLUE_MATCH.md` (the `E2E_PARTS` list at :126, and a bullet for the part beside the others), `AGENTS.md` (the `E2E_PARTS` list).
+  - Trap: `importSrc` (`e2e.mjs`) gives null for a module that doesn't build. Check the pool from `contentPool.ts` before using it, or case 5 fails without saying why.
+  - Trap: CI stops its `e2e` job after 45 minutes, and `main`'s last run took 33. Deal by saves, as the other parts do, and never play a round out.
+  - Checks:
+    - **It can fail:** one run with the `habitat:marine` entry taken out of `spoilers.ts` and `last` ignored in `drawQuestions`, neither committed. Cases 6 and 3 fail, and no others. Put both back.
+    - (Q); (E) `deals`, exit 0; (A). The report has the seeds it found and the question counts. Later steps use both.
+
+- [ ] **5. The eight drawings.** §2 all of it; A6, A7. The rules and the test with readers: `docs/CONTENT_SOURCES.md#adding-a-drawing`. How it went last time, and why some drawings look as they do: `plans/2026-12-31-cc-continent-panel.md`, "How a drawing is tested (R)" and "Drawing tests".
+  - Files: `src/clueGame/roundPanel.ts` (`DRAWN_TAGS`), `src/components/animalBoard/tagDrawings.tsx`, `scripts/e2e/drawings.mjs` (`NO_PICTURE`), `docs/CONTENT_SOURCES.md:205`.
+  - `NO_PICTURE`: "gives birth" goes, as §2 says. "coral reef" goes too: beside "Sea" and "Coasts & sea" it breaks the list's own rule, that no word says nearly the same as one with a picture. "pouch" stays: a reader who picks it for `birth:live` has found a real fault.
+  - The word lists show "sea" and "coasts & sea", the labels the panel shows, not the columns' "In the sea?".
+  - Two drawings in each group: body (scales, spines), habits (night, groups), places (both sea ones), life (`birth:live`, `lifespan:medium`). Every sheet shows its group's old drawings too.
+  - Order: draw all eight, look at the pages yourself, then test the four groups with one set of pages. Each try gets a folder, `$S/drawings/<try>/`. Readers get copies of only their group's two blind sheets and its word list.
+  - The truth reader needs every holder: write `$S/drawings/held.txt` from the profiles, for each of the eight the question and its animals.
+  - A drawing that fails twice keeps its category's mark (A7). Record it, and tell the owner.
+  - For the owner, a page with only the eight, each open, yes and no, with its words: a small script in `$S/scripts/` that draws with the app's own `CluePicture`, as `drawings.mjs` does. Save it as `$S/drawings/new-eight.png`.
+  - Put the results in a table, `### Drawing tests`, under this checklist: one row for each drawing and try.
+  - Checks: (Q); (E) `panel`; (A). `drawings.png` in the artifact shows the eight.
+
+- [ ] **6. Play a round on each continent, write up the counts, and draft the owner's item.** §5 "Then", "Open risks" (facts never asked before).
+  - **Playtest,** one round on each continent, with the `playtest` skill. Copy `play.mjs`, `play-all.sh` and `sheet.mjs` from `/srv/critter-ai/agent-state/missions/cc-continent-panel/scripts/` to `$S/scripts/` and change their paths. Play on the pool with the new countries: `dev-server.sh`, `placed-pool-proxy.mjs` in front of it, base `http://localhost:3102`.
+    - Seeds from `deals`' report or `seedFinder`: Africa deals 45, North America deals 49, Oceania asks about spines if it can. Together the five rounds ask as many of the eight tags as they can.
+    - For each question that was never asked before, compare every animal's answer with its page. A wrong record would show here for the first time.
+    - Look at every screenshot, light and dark. Report: `docs/playtests/<date>-question-variety.md`. Commit `$S/drawings/new-eight.png` beside it as `<date>-question-variety-drawings.png`, under 1 MB, so the owner can open it on his phone.
+  - **Difficulty and counts,** one table each, in `$S/question-counts.md` and in Decisions:
+    - The bot: `$S/balance-before/summary.txt` against `$S/balance-after/summary.txt`. Run the bot again only if `src/clueGame`, `db/content` or `scripts/balance-044.ts` changed after step 3 in a way that moves a number.
+    - Questions per 100 rounds. Before: the `today` column of `$S/freq.txt`, blocks `fixed continents` and `fixed world` (today's dealer, 45 and 49 placed, so only the draw differs). After: `$S/deals-after*.txt`.
+  - **For the release:** `$S/scripts/live-questions.mjs <base>` and `$S/release-smoke.sh`, as Verification describes them.
+  - **The owner's item,** as a draft in `$S/handoff-item.md`, in `~/AGENTS.md`'s format. It goes into `/srv/critter-ai/handoff/critter-connect.md` only at the release, after the smoke test and the dev copy's build: adding it pushes it to his phone, and before the merge his commands would build the old content. It has:
+    - The content build from WSL, on the model of H43 in the archive, stopping at the first step that refuses:
+      1. `curl https://play.critterconnect.org/version.txt` shows `<merge commit>` or a later one.
+      2. A fresh dump, `ssh root@play.critterconnect.org /opt/critter-connect/deploy/backup/pg-backup.sh`, until it prints `backup ok: <file>`.
+      3. `git checkout main && git pull --ff-only && npm ci`, then `git diff --stat <merge commit> HEAD -- db/content src/clueGame scripts/content.ts`, which must print nothing.
+      4. `npm run content -- build`. No view refresh: no range and no animal is new.
+      5. `npm run content -- check`: exactly the two lines the dev copy printed.
+      6. Two links with `&seed=`, from `deals`' report: Africa with Livingstone's Flying Fox, North America with the Hispaniolan Solenodon.
+    - The link to the page of the eight drawings on GitHub, with each one's remarks from the truth reader, and any that kept its mark.
+    - The Solenodon's page will name the Dominican Republic and not Haiti (0.8% of its range, under the 5% line). He can overrule it.
+    - What he may notice: a group asks other questions when it comes back.
+    - Reply lines: the build's last two lines; drawings to redo, and why; Haiti yes or no.
+  - Checks: `npm run lint`; `live-questions.mjs` passes on the dev server; `bash -n $S/release-smoke.sh`. A fault the playtest finds is fixed here, then (Q) and the E2E part that covers it.
+
 ## Verification
+
+After every step: the final code review (Astra), in its own session, then its fixes as steps above. Then this, once, in this order, one at a time. A failure is fixed and its command run again before going on. No unit test is written after the code.
+
+1. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0.
+2. **`npm run build`:** exit 0. Then `node_modules/.bin/next start -p 3100` in the background, and `CHROME_PATH=~/.local/bin/chrome-nosandbox node $S/scripts/live-questions.mjs http://localhost:3100`: all OK, exit 0. Stop the server and `rm -rf .next`.
+   - `live-questions.mjs` needs no dev bridge. It opens `/explore/?place=continent:oceania&seed=<n>` for two seeds that deal one group with different decks, from `deals`' report, and reads the animals (`tr[data-suspect]`) and the questions (`table[aria-label="Evidence"] thead th[data-tag]`). Same five animals, other questions; the first seed again gives its first questions; no photo in the grid has a `loading` attribute; no console error, no failed request. One OK or BAD line each, exit 1 on any BAD.
+3. **The full E2E, once, on the live pool.** Bash timeout 5400000 ms.
+
+   ```sh
+   rm -rf .next-e2e e2e-artifacts/*; df -h /
+   CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=75 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   rm -rf $S/e2e-final && mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests, unended: .requests.unended}' $S/e2e-final/report.json
+   ```
+
+   - Expected: exit 0, all five lists empty. The parts are game, chapter, panel, journal, card, deals and requests. The photo check of item 4 passes.
+   - Named scenarios: a group dealt from six seeds asks different, valid questions; the same seed gives the same round; no deck twice in a row, a reload included; a save keeps its questions; 45 and 49 are dealt on their continents; a round that asks the Caribbean, the coast or the sea shows no answer; every photo is asked for once.
+   - Seed 7 (or step 3's choice) must reach every case here, on the live pool, as it did on the new one. If it misses one, choose a seed as §5 says, on both pools, and run this again.
+   - A failure that is only a gap in the test doesn't hold the release: record it with what `report.requests.unended` names.
+4. **No check lost by accident.** Every line this prints is explained in Decisions (a name with another animal, tag or seed in it is fine):
+
+   ```sh
+   kinds() { jq -r '.checks[].name' "$1" | sed -E 's/[0-9]+/N/g' | sort -u; }
+   comm -23 <(kinds $S/baseline-report.json) <(kinds $S/e2e-final/report.json)
+   ```
+
+5. **The artifact,** `$S/e2e-final/`: from the run, `report.json`, `run.log`, the screenshots and `drawings.png` (every drawing, the eight among them). Copy in `$S/drawings/new-eight.png`, `$S/question-counts.md`, `$S/balance-before/` and `balance-after/`, `$S/main-save/` and `$S/repeat-fixed.txt`. Then `rm -rf $S/step-e2e .next-e2e e2e-artifacts/*`. To repeat it: the second line of 3, on the same commit.
+6. **The Summary names:** the questions per 100 rounds before and after; the bot's largest move; the default seed; the cause of the repeated photos and the number of clean loads; what became of the request that never ends; each drawing's result; that `size:tiny` and `system:marine` still never come up on a continent; Haiti left out; that 45 and 49 wait for the owner's content build.
+
+`npm run e2e:site`, `check-live-board.mjs` and the photo proof ran in step 1. They run again only if `cdp.mjs`, `AnimalCard.tsx` or `requests.mjs` changed after it. CI runs `e2e:site` on the PR.
+
+**The release,** in its own session, after `status: done`, as `~/.claude/CLAUDE.md` step 8 says: rebase, PR, CI (`check` must pass, `e2e` is advice), merge, `deploy critter-connect`. Then, in this order:
+
+1. **Smoke test:** `$S/release-smoke.sh <merge commit>`, all OK. It is the last mission's (`/srv/critter-ai/agent-state/missions/cc-continent-panel/release-smoke.sh`) with `live-questions.mjs https://play.critterconnect.org` in place of `live-check.mjs`:
+   - `version.txt` is the merge commit;
+   - 200 for `/`, `/explore/`, `/explore/?chapter=turtles`, `/review/?chapter=turtles`, `/explore/?place=continent:` with each of the five continents, and `https://critterconnect.org/`;
+   - `check-live-board.mjs` on Africa: board drawn;
+   - `live-questions.mjs`, alone, after the others.
+2. **The dev copy's content build** (§3 "What goes live when"; `docs/SHAPEFILE_BEST_PRACTICES.md`, step 9), only once `main`'s CI run on the merge has ended, because its `e2e` plays the dev copy: `gh run list -R kc0588615/phaser-june --branch main --commit <merge commit>`, then `gh run watch <id>`. From a checkout whose `db`, `src` and `scripts` are the merge commit's, in the dev-copy block of "How every step runs":
+   - `npm run content -- build && npm run content -- check`. No view refresh. Expected: 117 of 117 playable, `0 errors, 0 warnings.`
+   - Keep the two lines of `check` for the owner's item. Never run this without the block: `.env.local` is live.
+   - If it fails, the live game isn't touched and the release stands. Record it, and say so in the owner's item.
+3. **The owner's item:** `$S/handoff-item.md`, with the merge commit and the two lines filled in, goes into `/srv/critter-ai/handoff/critter-connect.md` under the next number (today "Last number used: H54", so H55; update that line). If H54 is still open, take out of it the sentence about the five questions without a drawing and the reply line that asks for them, with a note that the new item answers it. The rest of H54 stays open.
+
+If a check, the deploy or the smoke test fails, the mission rules say what to do. The live content isn't changed by this release, so a revert is code only.
 
 ## Code review (Astra)
 
@@ -617,6 +780,11 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
 ## Release
 
 ## Decisions
+
+- **S1.** The spoiler rule for the two sea questions lands with the countries (step 2), before the draw can ask them.
+- **S2.** The bot runs in step 3, since tuning the draw later would change every step after it. "A few points" is read as 3.
+- **S3.** The owner's item is drafted in step 6 and posted at the release. Posted earlier, its commands would build the old content.
+- **S4.** The photo proof runs 900 s, not 800: at the proof's rate 800 s gives only about 269 loads.
 
 ## Log
 
@@ -626,5 +794,6 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
 - 2026-12-31 20:31 UTC · Astra review: APPROVE_WITH_CHANGES, 2 MUST-FIX, both also in Fable's (the draw must not follow the browser's language; an unended request must fail a check). Checked on the prototype: both the Uzbek order and the `diet:meat` count are as it says. The Revision stage takes them. No app code changed.
 - 2026-12-31 20:38 UTC · Gemini review: APPROVE_WITH_CHANGES, 2 MUST-FIX, both new (the `card` and `journal` parts must know the marine rule by tag; a failed lane in the `requests` part must stop the others before the stub closes). Both checked against the code and real. The Revision stage takes them. No app code changed.
 - 2026-12-31 20:57 UTC · Revision: all 7 MUST-FIX items (5 different ones) are in the design; one suggestion is rejected (count rarity over best decks: under one question in 100 rounds gained, for all the load time won). New in the design: the order of questions no longer follows the browser's language, a request that never ends fails a named check, a failed lane stops the others, the tests share one spoiler table, and "Dominican Republic" gets its full name. Checked by hand: all 643 country names in the profiles match the game's table, and the design's `cdp.mjs` and lane changes fit every caller. No app code changed.
+- 2026-12-31 21:06 UTC · Steps: six steps, and the Verification with the release's smoke test and the dev copy's build. Checked: the scripts, saved outputs and arguments they name exist, and the dev-copy guard answers `critter_dev/phaser_june_dev`. No app code changed.
 
 ## Summary
