@@ -657,7 +657,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
     - **The count:** in `$S/revision/count-world.ts` empty `NEW20`, so it counts only what the code draws; then `node $S/revision/run.mjs count-world && node $S/revision/count-world.cjs` from the repo root. Expected on continents: 0 of 488 questions with a mark, and about 429 of 1062 notes drawn. "Surprise me": 10 of 468 questions with a mark, the five tags in Decisions.
   - Ends with: (R); (Q); (E) `panel`; (A).
 
-- [ ] **11. Look at everything, and write the scripts for the end.** No new feature.
+- [x] **11. Look at everything, and write the scripts for the end.** No new feature.
   - **Turtle rounds:** put the chapter and panel screenshots of `$S/baseline-e2e/full/` (`20-*`, `30-*`, `31-*`, `46-end-*-turtle`) beside those of a new run. The only differences allowed are items 4 and 5 of the brief and the four in Decisions.
   - **Continent rounds:** look at start, question, note drawn, note in words, animal, end and next round at 390x844, 375x667, 360x640, 320x568, 844x390 and 1280x800, light and dark.
   - **`$S/scripts/play.mjs <base> <outdir> <africa|asia|north-america|oceania|south-america> [WxH]`:** plays one round by what the screen shows, and takes each screenshot in light and dark. Start from `/srv/critter-ai/agent-state/missions/cc-picture-grid/scripts/s10-play.mjs`. The `playtest` skill describes the chrome-devtools MCP, which this server doesn't have; the script does the same job. Try it on Africa.
@@ -816,7 +816,7 @@ Run once, after every step and the code review, in this order, one at a time. `S
    ```
 
 7. **The website's test.** It is needed: `src/site/site.css:3` imports `globals.css`. `npm run site:build`, `npm run site:serve` in the background (port 3101), `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:site`: exit 0. Stop the server. Copy only its `report.json`, as `e2e-final/site-report.json`.
-8. **One playtest round on each continent:** Africa, Asia, North America, Oceania, South America. `$S/scripts/play.mjs` against a dev server on port 3100, at 390x844 (Oceania and South America at 375x667), each screenshot in light and dark.
+8. **One playtest round on each continent:** Africa, Asia, North America, Oceania, South America. `$S/scripts/play.mjs` against a dev server on port 3100, at 390x844 (Oceania and South America at 375x667), each screenshot in light and dark. A round takes about a minute and a half; two may run side by side, never beside the E2E or `live-check.mjs`.
    - Look at every screenshot. No fault, no console error, no page scroll, each round played to its card and on to the next round's start.
    - Judge: does the panel tell what just happened; does a player miss the clue sentences that used to take turns (Risk 5); is the board big enough at 375x667; do the words cards read well beside the drawings.
    - Report: `docs/playtests/<date>-continent-panel.md`, on the model of `docs/playtests/2026-12-28-picture-panel.md`. Commit `drawings.png` beside it as `<date>-continent-panel-drawings.png` (under 1 MB), so the owner can open it on GitHub from his phone. Contact sheets go in `$S/playtest/`.
@@ -1001,6 +1001,16 @@ From step 10 (habits, the signs):
 - **Weakest:** `digging_claws` in small grey (tusks or fangs at first sight), then `scent_marks` (a steaming stone). All four readers named them right.
 - **Contrast:** the ink lines are at least 3.2 to 1 on what is behind them. The claws' edge is 2.3 on their own dark fill, but the claw itself is 5.3 on the paper.
 
+From step 11 (looking at everything):
+
+- **The turtle rounds are the same as before,** compared pixel by pixel with the baseline (`$S/scripts/compare.mjs`): the primers, the board, the reviews, the journal and the round-end card differ in nothing but a photo's or a star's moment in an animation. The panel differs only in the redrawn giant tortoise, large and small.
+- **No fault found, so no code changed.** Three small things seen and left, none new:
+  - a hint longer than its lines scrolls to its end, as before. When the window changes size while such a hint is up, its scroll keeps the old length until the next line;
+  - "Slide to rule out" wraps to two lines at 375 px. It shows once per device, on the first animal, which here was the mystery. Choosing another animal would tell the player something;
+  - beside the round-end card on a wide screen the panel stays up, with the last thing it showed.
+- **`play.mjs` was made faster** after its first run: it waits for the page's own transitions, not fixed times, and `KINDS` and `STOP` limit it to the views asked for. It still plays at real speed, because the playtest judges the pace.
+- **The `card` part ran too,** which the step doesn't name: only it takes the `46-end-*` pictures.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -1020,5 +1030,6 @@ From step 10 (habits, the signs):
 - 2026-12-31 08:48 UTC: Step 8. Eight body drawings: fur, feathers, shell, bare skin, bony armor, toothless, long tongue and feather crest. Three tests, each with new agents: the first found three false for some animals, so five were redrawn, then two more. All six readers named every picture, large and in small grey, and the last truth check found none false. Typecheck, lint and 326 unit tests pass; E2E `panel` 507/507, nothing unreached (`$S/step-e2e`). On Africa 11 question tags still have no drawing (step 9).
 - 2026-12-31 09:09 UTC: Step 9. Fifteen question drawings (food, time of day, company, trees, young, eggs, long life) and the sign eggs on land: all 28 tags are drawn. The first test found two false and three that looked like something else, so eight were redrawn; then two new readers named all 16, large and in small grey, and a third agent found none false. Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 09:27 UTC: Step 10. Twelve habit signs, from scent marks to dung piles: all 28 tags and 20 new signs are drawn. The first test found none false; three were redrawn to be clearer, then two new readers named all 22 habits pictures, large and in small grey, and a third agent found none false. Bundle +7.2 KB gzipped; every continent question has a picture. Typecheck, lint and 326 unit tests pass; E2E `panel` 509/509, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 09:57 UTC: Step 11. Looked at the turtle rounds beside the baseline (same but for the giant tortoise) and at continent rounds at six sizes in light and dark: start, question open and answered, note drawn and in words, animal, end, next round. No fault; no code changed. Three rounds played to the next one (Africa twice, Asia), no console errors. The scripts for the end are written: `play.mjs`, `live-check.mjs` (6/6 on a dev server), `release-smoke.sh` (syntax checked only: it needs the merge commit). Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430 and `card` 198/198, nothing unreached (`$S/step-e2e`). Contact sheets: `$S/look/`.
 
 ## Summary
