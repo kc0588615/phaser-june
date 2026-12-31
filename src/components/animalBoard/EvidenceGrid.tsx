@@ -183,7 +183,9 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
     onSelect?.(id);
   };
   // The first animal or none: never on to the next once that one is out, which may be the mystery.
-  const hinted = slideHint ? round.suspects.slice(0, 1).find(id => !round.marked.includes(id) && !round.released.includes(id)) : undefined;
+  // Gone once it has played: its row moving would start the animation again.
+  const [slideShown, setSlideShown] = useState(false);
+  const hinted = slideHint && !slideShown ? round.suspects.slice(0, 1).find(id => !round.marked.includes(id) && !round.released.includes(id)) : undefined;
   const size = round.rules.orderSize;
   const answered = round.orders.map((order, j) => order.answer !== null && (review || (shown[j] ?? 0) >= size));
   const { drawn, body, standing, risen, onPointerDownCapture } = useRowOrder(suspectOrder(round, answered), busy || review || landOn !== null, landOn, endedOrder);
@@ -285,7 +287,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                   </span>
                   {/* Keyed by its flash, so a later move's scouting flashes it again. */}
                   <span key={flashGems.join()} data-name="" className={`line-clamp-2 min-w-0 text-xs [hyphens:auto] lg:text-s ${released ? 'line-through' : ''} ${flashGems.length > 0 ? 'ev-flash' : ''}`} style={{ ...(flashGems.length > 0 ? flashStyle(flashGems) : {}), ...(dx > 0 ? { opacity: Math.max(0.15, 1 - dx / 80) } : {}) }} lang="en"><GridName name={name} /></span>
-                  {hinted === id && <span aria-hidden="true" className="ev-hint pointer-events-none absolute inset-y-0 left-[calc(var(--ev-photo)+8px)] right-0 flex items-center bg-neutral-1 text-xs font-medium text-error narrow:right-auto narrow:w-max narrow:pr-xs">Slide to rule out →</span>}
+                  {hinted === id && <span aria-hidden="true" onAnimationEnd={() => setSlideShown(true)} className="ev-hint pointer-events-none absolute inset-y-0 left-[calc(var(--ev-photo)+8px)] right-0 flex items-center bg-neutral-1 text-xs font-medium text-error narrow:right-auto narrow:w-max narrow:pr-xs">Slide to rule out →</span>}
                 </button>
               </th>
               {round.orders.map((order, j) => {

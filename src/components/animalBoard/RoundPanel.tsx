@@ -3,7 +3,7 @@
 // and holds no rule of the game. One layout for every view, so nothing moves or unmounts when the picture changes: the
 // status line stays, whatever is up. Its height is `--ev-beside` (globals.css); not a live region, since AnimalGame's
 // say what changed. The drawings are CluePicture's and RegionMap's; words and buttons stay here, on theme tokens.
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Camera } from 'lucide-react';
 import type { PoolSpecies } from '@/clueGame/pool';
 import { traitLabel } from '@/clueGame/questionMatch';
@@ -98,6 +98,9 @@ export function RoundPanel(props: Props) {
   const animal = focus.kind === 'animal' && !known.gone.includes(focus.id) ? focus.id : null;
   const out = animal !== null && known.ruledOut.includes(animal);
   const high = compact ? 'h-6' : 'h-7';
+  // A new note is the strip's first: back to the start, wherever the player had scrolled it.
+  const strip = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => { if (strip.current) strip.current.scrollLeft = 0; }, [known.notes.length]);
   // In one line, the last is the one cut short.
   const captionLines = captions.map((caption, i) => <span key={i} data-panel-caption="" className={`truncate text-center text-xs font-medium ${compact && i < captions.length - 1 ? 'shrink-0' : 'min-w-0'}`}>{caption}</span>);
   return (
@@ -122,7 +125,7 @@ export function RoundPanel(props: Props) {
             <button type="button" data-panel-rule={out ? 'back' : 'out'} onClick={() => onRule(animal, !out)} className={`btn h-full shrink-0 whitespace-nowrap px-s py-zero text-xs ${out ? 'btn-outline' : 'btn-danger'}`}>{out ? 'Bring back' : 'Rule out'}</button>
           )}
           {/* Newest first, each with its word: many signs share a category's mark. */}
-          <ul aria-label="Witness notes" className="m-0 flex h-full min-w-0 flex-1 list-none gap-xxs overflow-x-auto overscroll-x-contain p-0 [scrollbar-width:none]">
+          <ul ref={strip} aria-label="Witness notes" className="m-0 flex h-full min-w-0 flex-1 list-none gap-xxs overflow-x-auto overscroll-x-contain p-0 [scrollbar-width:none]">
             {[...known.notes].reverse().map(({ sign, fits }) => (
               <li key={sign} className="h-full shrink-0">
                 <button

@@ -2,7 +2,7 @@
 mission: cc-continent-panel
 project: critter-connect
 branch: agent/cc-continent-panel
-status: active
+status: done
 started: 2026-12-31 03:24 UTC
 ---
 
@@ -1070,6 +1070,15 @@ From step 14 (the board under the round-end card):
 - **New in the E2E,** on a phone and at 1280x800: Tab goes all the way round without the board, and the next round's board has the focus and answers an arrow key. When a round ends from the keyboard, the focus goes from the board to the card and the board's keys are no longer told.
 - **The turtle rounds get the same,** as they share the card.
 
+From the final Verification:
+
+- **Two faults the playtest found are fixed here,** though both are on `main` in the turtle rounds too:
+  - after the player had scrolled the notes strip, each new note came in cut at its start. The strip goes back to its start when a note comes (`RoundPanel.tsx`);
+  - "Slide to rule out" played again whenever the first animal's row moved, in the middle of a round. It now plays once and leaves the page (`EvidenceGrid.tsx`).
+- **Each has a check in the `panel` part,** which failed on the old code. After the fixes that part ran again (550/550), not the whole suite: Verification 8 asks for the part that covers a fix.
+- **The E2E ran whole and alone,** not split over parallel runs: 2 CPUs, one heavy job at a time, and its timed touches misfire on a busy server.
+- **Every check gone since the baseline** (30 kinds) is in the tables above, or has a new name: the longest name's checks now say which game they are for, and the card's inert checks were renamed in steps 2 and 14.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -1094,14 +1103,52 @@ From step 14 (the board under the round-end card):
 - 2026-12-31 10:05 UTC: Final code review (Astra): approve with changes. Its two MUST-FIX items were measured on a dev server and are real: at 320x800 "Bring back" runs off the screen and the notes strip has no width; the board takes focus under the round-end card. Steps 13 and 14 fix them. No code changed, so no tests ran.
 - 2026-12-31 10:55 UTC: Step 13. On phones up to 351 px wide the panel's picture is at most 128 px and its menu button 32 px, so at 320x800 "Bring back", the notes strip and every drawn sign's words are whole. The new checks failed first (7), then passed; they also found a map under the menu button and a test that measured a message mid-fade, both fixed. Looked at in light and dark at 320, 340, 351 and 360 px. Typecheck, lint and 326 unit tests pass; E2E `panel` 548/548, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 11:11 UTC: Step 14. Under the round-end card the board takes no focus, on a phone and beside the grid; the next round's board is free again and takes the keys. The new checks failed first on the old code, then passed. Typecheck, lint and 326 unit tests pass; E2E `card` 203/203, nothing unreached (`$S/step-e2e`). Every step is checked: next is the final Verification and the Summary.
+- 2026-12-31 12:23 UTC: Final Verification. Typecheck, lint, 326 unit tests, the build and the live check (6/6) pass. Full E2E 3963/3963, nothing unreached, no console errors (`$S/e2e-final`); website E2E 444/444. Five continents played, one round each, in light and dark: two small faults found and fixed, then typecheck, lint, unit tests and E2E `panel` 550/550 passed again, and Asia and North America were replayed clean. Report: `docs/playtests/2026-12-31-continent-panel.md`. Next: the release.
 
 ## Summary
 
-For the owner, from Astra's code review (optional, both about the tests):
+**Every round, continent or chapter, now has the same screen:** the picture panel, the evidence grid, the board. The status row under the grid is gone, and at the end of a round the panel folds away.
 
-- The E2E's list of questions without a drawing covers Africa only. Step 10's count covered every continent (none missing) and "Surprise me" (five tags).
-- The check that every undrawn sign's words fit on the card runs only if the longest undrawn note has no "or ...". It runs today, but a content change could skip it silently.
+**Checked:** typecheck, lint, 326 unit tests, build; full E2E 3963/3963; website E2E 444/444; after two last fixes, E2E `panel` 550/550. One round played on each continent, light and dark. The full E2E ran before those two fixes; the part that covers them ran after.
 
-Seen in step 13 and left (not from this mission):
+- Artifact: `/srv/critter-ai/agent-state/missions/cc-continent-panel/e2e-final/` (`report.json`, screenshots, `drawings.png`, `rerun-panel/`, `site-report.json`).
+- To repeat it: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=75 npm run e2e:fresh` (seed 7).
+- Playtest: `docs/playtests/2026-12-31-continent-panel.md`, with every drawing on one page beside it.
 
-- On a 320 px wide screen, four-letter initials in the grid are cut at the end (Africa's animal 2, "DWG…"). The row's spoken label and the field guide have the full name.
+**Pictures:**
+
+- All 28 question tags of the brief are drawn, and all 488 continent questions have a picture (167 before).
+- 20 new signs are drawn and 6 redrawn (the five you named, and yellow legs). 429 of the 1062 notes have a drawing. The others show their words on a card.
+- No tag or sign of the brief ended without a drawing.
+- "Surprise me" can still ask five questions without one (10 of 468): sea animals, active at night, lives in the ocean, lives in groups, has scales. **An offer: draw these five too.**
+- The download grew by about 7 KB, from 1,130 to 1,137 KB (all scripts, gzipped).
+
+**Boards, measured (px):**
+
+| Phone | Board | Gems |
+|---|---|---|
+| 390x844, 360x800, 320x720 | no change | no change |
+| 375x667 (you accepted this) | 368 to 326 | 50 to 44 |
+| 360x640 | 341 to 299 | 46 to 40 |
+| 375x568 | 269 to 227 | 36 to 30 |
+| 320x568 | 262 to 227 | 35 to 30 |
+| Installed app on a 360x640 phone | 242 to 200 | 32 to 26 |
+
+**The turtle rounds changed in more than your items 4 and 5:**
+
+1. "Yellow legs" is redrawn. The old one was false for two of its four animals.
+2. Round 3's "1-2 young" question has a drawing.
+3. The first frame has the right layout at once.
+4. On phones about 560 to 585 px tall, the round-end card leaves the grid in sight.
+5. Later fixes, for every round: a narrower picture on phones up to 351 px wide; the keyboard stays off the board under the round-end card; a new note is never cut at its start; "Slide to rule out" shows once.
+
+**A leak closed:** a move that brought a note asked our server for a picture, so the requests told of it. They no longer do.
+
+**Left for you (nothing blocks):**
+
+- The live "fresh water" drawing has a contrast of 2.69 to 1, a little under 3. It stays as it was, because the turtle rounds must look the same, and its word stands beside it.
+- The website's screenshots still show the old continent screen. The website was out of scope.
+- The "x10" on the gem for "Over 10 young" runs off the leaf here. It is older than this mission. A phone may draw it narrower.
+- On a 320 px wide screen, four-letter initials in the grid are cut at the end. Not from this mission.
+- From Astra's code review, both about tests: the E2E's list of undrawn questions covers Africa only (step 10 counted every continent: none); and the check that every undrawn sign's words fit runs only while the longest one has no "or ...".
+- After the release, a handoff item (H54) asks you to judge the drawings on your phone.

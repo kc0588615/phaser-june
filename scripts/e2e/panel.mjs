@@ -1108,6 +1108,32 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       }
     };
 
+    /** A new note is the strip's first, and stands whole at its start, wherever the player had scrolled the older ones. */
+    const checkStrip = async () => {
+      const { orders, suspects, notesLeft } = dealt[1].session.round;
+      const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: [orders[0].gem], witness: true }] });
+      await resumeWith(save => { save.board = board; collect(save.session.round, 3); }, BOARD_KEY, dealt[1]);
+      const strip = scrollTo => evaluate(scrollTo => {
+        const list = document.querySelector('[data-panel-strip] ul'), first = list.querySelector('[data-chip]');
+        if (scrollTo !== null) list.scrollLeft = scrollTo;
+        return { left: list.scrollLeft, first: first.dataset.chip, whole: first.getBoundingClientRect().left >= list.getBoundingClientRect().left - 0.5 };
+      }, scrollTo);
+      const before = await strip(9999);
+      await playSwap(swap);
+      const after = await strip(null);
+      check('panel: a new note stands whole at the start of the notes strip, though the player had scrolled it', before.left > 0 && !before.whole && after.first === notesLeft[3].sign && after.left === 0 && after.whole, JSON.stringify({ before, after }));
+    };
+
+    /** A new player's "Slide to rule out" plays once: left in the page, it would play again whenever its row moves. */
+    const checkSlideHint = async () => {
+      const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.removeItem('critter-connect:slide-hint:v1'); } catch {}" });
+      await deal();
+      await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      const came = await waitFor(() => document.querySelectorAll('.ev-hint').length, 'the slide hint', 5000).catch(() => 0);
+      const went = await waitFor(() => !document.querySelector('.ev-hint, .ev-nudge'), 'the slide hint to end', 8000).catch(() => false);
+      check('panel: a new player sees "Slide to rule out" on one animal, once', came === 1 && went, JSON.stringify({ came, went }));
+    };
+
     /** A note, then only gems; taps during a move and after one. Auto rule-out starts off, so an animal that differs is still in. */
     const checkTaps = async () => {
       const { orders, suspects, mysteryId } = dealt[1].session.round;
@@ -1345,7 +1371,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkDrawnNote, checkDrawnQuestion, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps, checkPictures,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkDrawnNote, checkDrawnQuestion, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkStrip, checkOldCount, checkWinByRelease, checkMaps, checkSlideHint, checkPictures,
     })) {
       const since = Date.now();
       await run();
