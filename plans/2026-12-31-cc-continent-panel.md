@@ -875,6 +875,20 @@ Both MUST-FIX items are real, measured in the browser: steps 13 and 14.
 
 ## Release
 
+- **Merged:** PR #120 (https://github.com/kc0588615/phaser-june/pull/120), merge commit `2f3d5872d56b2920a3f268f3e38e232cc4f0260c`. `origin/main` had not moved, so no rebase and the final Verification stands.
+- **CI:** `check` passed. `e2e` failed twice, 3962/3965 each time, only in the `requests` part (https://github.com/kc0588615/phaser-june/actions/runs/52964141340, first run and one rerun). Merged anyway, as the owner's rule says. The failing checks:
+  - both runs: "Africa's board, two gone: a reload asks for the same as with all five there";
+  - both runs: "Africa's round: the end reloaded: the same requests named right with none found and named wrong with all found";
+  - "a reload asks for the same while playing and on its card": the round named right in the first run, the round named wrong in the second.
+- **Why it is not a leak:** in the second run's report every failing step asks for the same photo addresses; only how often one address is asked differs. The extra requests came in the round named right in one run and named wrong in the other, and on a board no animal had left yet. Nothing is asked for after the deal.
+- **Not found:** what makes the page ask for a photo once more on some loads. It was first seen in this mission (step 3); the baseline and `main`'s last CI run passed.
+- **The part alone, here, on the released code:** first run stopped on the known flake ("requests never stopped after the end of board 2 reloaded", 35/38) and its process hung; second run 120/120.
+- **Deploy:** `deploy critter-connect: live at https://critterconnect.org`, no `BAD`. Log: `/srv/critter-ai/agent-state/missions/cc-continent-panel/deploy.log`.
+- **Smoke:** pass, all of it: `version.txt` is the merge commit, 10 pages answer 200, Africa's board drawn, live check 6/6. Log: `/srv/critter-ai/agent-state/missions/cc-continent-panel/release-smoke.log`.
+- **Handoff:** H54 asks the owner to judge the drawings.
+
+Result: done
+
 ## Decisions
 
 From the Revision (reasons in Architecture and Revision notes):
@@ -1104,8 +1118,11 @@ From the final Verification:
 - 2026-12-31 10:55 UTC: Step 13. On phones up to 351 px wide the panel's picture is at most 128 px and its menu button 32 px, so at 320x800 "Bring back", the notes strip and every drawn sign's words are whole. The new checks failed first (7), then passed; they also found a map under the menu button and a test that measured a message mid-fade, both fixed. Looked at in light and dark at 320, 340, 351 and 360 px. Typecheck, lint and 326 unit tests pass; E2E `panel` 548/548, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 11:11 UTC: Step 14. Under the round-end card the board takes no focus, on a phone and beside the grid; the next round's board is free again and takes the keys. The new checks failed first on the old code, then passed. Typecheck, lint and 326 unit tests pass; E2E `card` 203/203, nothing unreached (`$S/step-e2e`). Every step is checked: next is the final Verification and the Summary.
 - 2026-12-31 12:23 UTC: Final Verification. Typecheck, lint, 326 unit tests, the build and the live check (6/6) pass. Full E2E 3963/3963, nothing unreached, no console errors (`$S/e2e-final`); website E2E 444/444. Five continents played, one round each, in light and dark: two small faults found and fixed, then typecheck, lint, unit tests and E2E `panel` 550/550 passed again, and Asia and North America were replayed clean. Report: `docs/playtests/2026-12-31-continent-panel.md`. Next: the release.
+- 2026-12-31 13:28 UTC: Release. PR #120 merged as `2f3d5872` and deployed; the live smoke passed in full. CI's `e2e` failed twice in the `requests` part (3962/3965): repeated photo requests, not a leak; merged anyway. H54 filed.
 
 ## Summary
+
+**Released** 2026-12-31 as `2f3d5872`; the live smoke passed in full.
 
 **Every round, continent or chapter, now has the same screen:** the picture panel, the evidence grid, the board. The status row under the grid is gone, and at the end of a round the panel folds away.
 
@@ -1151,4 +1168,5 @@ From the final Verification:
 - The "x10" on the gem for "Over 10 young" runs off the leaf here. It is older than this mission. A phone may draw it narrower.
 - On a 320 px wide screen, four-letter initials in the grid are cut at the end. Not from this mission.
 - From Astra's code review, both about tests: the E2E's list of undrawn questions covers Africa only (step 10 counted every continent: none); and the check that every undrawn sign's words fit runs only while the longest one has no "or ...".
-- After the release, a handoff item (H54) asks you to judge the drawings on your phone.
+- H54 in the handoff file asks you to judge the drawings on your phone.
+- **CI's `e2e` failed twice, and I merged anyway** (https://github.com/kc0588615/phaser-june/actions/runs/52964141340). Three checks in the `requests` part count photo requests, and some page loads ask for a photo once more. The addresses are the same whatever the player found, so it gives nothing away. Why some loads ask again is not known. Left alone, it may keep turning CI red: the test should compare addresses, not counts, or the cause should be found.
