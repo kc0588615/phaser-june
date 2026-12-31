@@ -54,7 +54,7 @@ New questions, rule or balance changes, the journal, the website.
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -353,6 +353,25 @@ It checks that no two drawings have the same markup. The words card needs the ap
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **The panel keeps the last round's picture into the next round of a trail.** A chapter mounts a new `AnimalGame` for every board (`ChapterPlay.tsx:59`, `key={run.at}`), so `usePanelFocus` always starts fresh there. A continent plays "Next animal" in the same mount (`AnimalGame.tsx:618`, `nextRound`), and nothing resets the hook: the per-round reset at `:295` doesn't touch it, and the hook's `last` and `before` still hold round 1. Checked with the app's own `focusAfter`: round 1's known, round 2's deal and a shown animal give back the same animal. So round 2 opens on round 1's animal, not on "Who's on camera?". `RoundPanel.tsx:88,111` then draws a live "Rule out" button for an animal that isn't on the board, and `rule` says "You ruled out the …" though `mark` changes nothing. An animal is the usual last focus, because ruling out and naming both set it. Fix: the hook starts again for each round (focus `start`, `last` and `before` back to `NOTHING`), keyed on `roundNo`. Add "the next round of a trail" to the States list. Add an e2e check on a continent, on a phone and beside the board: after "Next animal" the panel shows the start view with no Rule out button, it is visible again, the grid is back under it, and the menu button is back on the picture. That unfold is a path no chapter runs today, so the claim that the fold "already works" covers only half of it.
+2. **`high_mountains` as "snowy peaks" is false for many holders.** The sign means upper slopes, high plateaus or alpine zones. Its 23 holders include the Chimpanzee, Cheetah, both savanna and Asian elephants, Baird's Tapir, Klipspringer and Axolotl, which don't live in snow. It is also a second snow picture beside `snowy_winters`, the pair most likely to be mixed up small and in grey. Draw height without snow (for example peaks over a cloud line), and keep snow for `snowy_winters` only.
+
+MISSED:
+1. `scripts/e2e/panel.mjs:963-1000` (`checkOldCount`) asserts that a continent's status line and a live region say "N of 20 gems." after a tap. The plan removes that hint (`AnimalGame.tsx:422`) but the e2e table doesn't list this check. Its continent branch takes the chapter's assertions.
+2. The smallest phones aren't in any size table. At 320x568 the panel is 98 px (the screen is over 560 px tall), so the board goes from about 269 to about 227 px and the gems from about 36 to about 30 px. This is worked out from the tables and `globals.css`, not measured. It is a bigger loss than the one the owner accepted (50 to 44). Measure it and record it in Decisions and the Summary.
+
+Everything else I checked holds. Findings 1 to 7 match the code at the cited lines. The held-sign counts for all 20 new signs match a fresh count through `heldSigns` (42, 35, 28, 28, 27, 26, 25, 24, 24, 23, 23, 22, 22, 17, 16, 16, 15, 15, 12, 9), and so does 429 of 1062 drawn notes. The gem floors hold by the formula at every size in `e2e.mjs:1068`. The spoiler and request reasoning is right. The reader test matches the one in `field-hud.md`.
+
+SHOULD-CONSIDER:
+1. State the contrast number for the new grounds and check it in `drawings.mjs` from the `groundLines` data. The live freshwater lines are 2.69 to 1 on their fill, and the prototype's desert is 2.80. The brief says AA, and earlier missions used 3 to 1 for marks with meaning.
+2. Three new signs use a bar (`never_climbs`, `toothless`, `poor_eyesight`). The plan's own rule keeps ✗ and hatching out of a drawing because they mean an answer. Ask the readers what the bar says, or it may read as a "No".
+3. Don't run every chapter panel check a second time on the continent: the code path is the same and the part already takes 288 s. Run what differs there: sizes, fit with the longest name and the words card, a drawn tag in its three states, the next round, the end's fold.
+4. Three changes reach the turtle rounds beyond the brief's items 4 and 5: the `yellow_legs` redraw, the `young:one` drawing in round 3, and the first-paint fix. All three are reasonable. Record them under Decisions and name them in the handoff item, so the owner judges them with the drawings.
+5. `groundLines.ts` is a third new file for eight entries. It can live in `tagDrawings.tsx`, which makes one less file in `HEX_ALLOWED`.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -374,5 +393,6 @@ It checks that no two drawings have the same markup. The words card needs the ap
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
 - 2026-12-31 04:31 UTC: Architecture written by `architect`: the chapter's layout for every round, 28 tag drawings, 6 redraws, 20 new signs, the words card. Plan only; no code changed, no tests run.
+- 2026-12-31 04:39 UTC: Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (the panel keeps the last round's picture into a continent's next round; snowy peaks are false for `high_mountains`). Both checked in the code or the data; they wait for the Revision. Plan only; no tests run.
 
 ## Summary
