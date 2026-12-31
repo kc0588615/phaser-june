@@ -463,7 +463,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         ...[menu, rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
       ];
       return {
-        viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.innerText, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
+        viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.textContent, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
         rows: [...document.querySelectorAll('tr[data-suspect]')].map(el => tenth(box(el).height)), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
         facts: facts.map(el => el.innerText), picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
         rule: rule && { words: rule.textContent, disabled: rule.disabled }, chips: chips.map(el => ({ sign: el.dataset.chip, disabled: el.disabled })),
@@ -687,7 +687,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         const panel = document.querySelector('[data-round-panel]');
         const picture = panel.querySelector('[data-panel-picture]');
         return {
-          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').innerText, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
+          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').textContent, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
           state: picture.querySelector('[data-picture]')?.dataset.state ?? null, regions: Object.fromEntries([...picture.querySelectorAll('[data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...picture.querySelectorAll('[data-sign]')].map(el => el.dataset.sign),
           captions: [...panel.querySelectorAll('[data-panel-caption]')].map(el => el.textContent), rule: panel.querySelector('[data-panel-rule]')?.dataset.panelRule ?? null, moves: picture.getAnimations({ subtree: true }).length,
           heads: Object.fromEntries([...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => [th.dataset.tag, { count: th.querySelector('[data-count]')?.dataset.count ?? null, stamp: th.querySelector('[data-stamp]')?.dataset.stamp ?? null }])),

@@ -800,7 +800,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
             };
           }, CARD);
         };
-        const pinned = seen => seen.bottom === seen.screen && seen.next && seen.menu && seen.headShown && seen.head < 10;
+        const panel = label.includes('turtle') ? 'hidden' : 'visible'; // only a chapter has one
+        const pinned = seen => seen.panel === panel && seen.bottom === seen.screen && seen.next && seen.menu && seen.headShown && seen.head < 10;
         const isHigh = seen => seen.stop === 'full' && seen.rowsShown === 1 && seen.top - seen.firstRow <= 4 && seen.top / seen.screen < 0.2 && pinned(seen);
         const isLow = seen => seen.stop === 'half' && seen.rowsShown === 5 && seen.top - seen.lastRow < 12 && pinned(seen);
         const dragEnd = async (on, dy, how) => { await dragFrom(page, on === 'text' ? await evaluate(card => { const r = document.querySelector(`${card} [role="region"]`).getBoundingClientRect(); return { x: r.left + 8, y: r.top + 60 }; }, CARD) : await pointOf(`${CARD} [data-end-handle]`), [0, dy], how); return endPlace(); };
