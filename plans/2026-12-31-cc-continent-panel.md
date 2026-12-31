@@ -53,7 +53,7 @@ New questions, rule or balance changes, the journal, the website.
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -86,6 +86,271 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
+Read at `29b0f14e` (code = `951eb379`). `$S` as in Baseline. "Panel" is `RoundPanel`.
+
+### Findings
+
+Ranked by impact. All were checked in the code or the data.
+
+1. **Two layouts for one screen** (DRY, KISS). `AnimalGame.tsx:335,422,520,527,528,530,535,537,552` and `globals.css:108,111,115,118` fork on "is it a chapter", and the e2e keeps two size tables (`scripts/e2e/panel.mjs:14-31` and `:33-50`). Fix: keep the chapter's branch of each, delete the other.
+2. **Five sign drawings are false for some holders** (a wrong clue, and a hint at the mystery's kind). `CluePicture.tsx:34-38` camouflage (34 holders) and `:79-84` underwater breathing are a turtle seen from above. `:39-45` flat body is an animal with two eyes and legs, `:73-78` strong bite is a beak-like head. The fifth isn't in the brief: `:60-68` yellow legs shows scaly legs under a shell's edge, and is also the Kori Bustard's and the Golden Poison Frog's. `:56-59` giant tortoise is true of its three holders, but uses the same plain turtle, so it reads as "a turtle". Fix: redraw all six; only giant tortoise may show a shell.
+3. **Most continent pictures would be a category symbol.** 321 of 488 questions and 992 of 1062 possible notes have no drawing (`count.txt`). Fix: draw the 28 tags and 20 signs, and show words for the other signs.
+4. **`holders.md` misses holders.** It lists animals whose own clue names the sign, not those that hold it by implication (`heldSigns`), who still count in "N of 5 animals". Climber has 27 holders with a turtle and a pangolin among them, scent marks 42 (not 32), high mountains 23, one island 15. Fix: check truth against held signs. The build remakes that list from `heldSigns` into `$S/drawings/held.txt`.
+5. **An undrawn note's label can't wrap** (`RoundPanel.tsx:104`, `shrink-0`). Turtle notes are short enough; continent ones reach 21 characters ("sucker mouth tadpoles"). Fix: item 5's words card takes them out of that line.
+6. **`StatusTicker`'s facts queue serves only the old row.** `Fact`, `seen`, `last`, `latest`, the round robin, "Clue n of m" and the `pill` look (`StatusTicker.tsx:12,25,47-50,67-83,108-112,146,153-155`) are dead once the row goes. Fix: delete.
+7. **The first paint is the wrong layout** (small). `useMedia` starts `false` (`AnimalGame.tsx:106`), so the first frame has the compact panel with the menu in the corner, then both jump. The page is client only (`explore.tsx`, `ssr: false`). Fix: start from `window.matchMedia(query).matches`.
+
+**Fine as they are:** `spoilers.ts` and `PanelKnown` (no place for the mystery or an unseen answer); `focusAfter` and `usePanelFocus`; requests (photos load at the deal, drawings are inline SVG); the fold and `endBox` maths, which already work once a panel exists; `WIDE` (538 px already allows for the panel); the live regions; the region maps (every region dealt has a shape, and all are in view in the 5 rounds with two or more).
+
+### 1. The one layout
+
+The chapter's layout, for every round. No new component and no new flag.
+
+**`inChapter` in `AnimalGame.tsx`**
+
+| Line | Now | After |
+|---|---|---|
+| :335 `look` | clears the player's own hint in a chapter only | always |
+| :422 question tap | "N of 20 gems." on continents | never. The ring, the head's spoken name and the menu say it. `Hint.gems`, `say`'s `gems` parameter and the gems test in `hinting` go too |
+| :520 `menuOnPicture` | `inChapter && tickerShown && !folded` | `tickerShown && !folded` |
+| :527-528 ticker | `look`, `facts` | both props go, with the `facts` memo, `NO_FACTS` and the `Fact` import |
+| :530 notes button | two class strings | `h-full w-12` |
+| :535 `<main>` | `data-panel` and two grid templates | the chapter's template; no `data-panel` |
+| :537 panel | chapter only | always |
+| :552-557 status row | continent only | deleted, with the `statusRow` ref (:191) |
+| :220-221 `boardBox.top` | the status row's top, else the board's | the board's |
+| :309 journal score, :595 `GuideCard` (pencil score), :602 hearts, :620 how-to | | **stay** |
+| `chapterBoard` at :490, :493, :601, :606, :616, :618 | title, end texts, stats, replay address | **stay** |
+
+- `AnimalSheets.tsx:259-275` and `GuideCard.tsx:89` stay: they speak of the pencil score and hearts, which a chapter doesn't have.
+- `useCardCover` loses its `statusRow` argument: under a half-open card only the board is inert.
+- `StatusTicker` keeps the rest line, events, one waiting event, pause, overflow scroll, `keys` and `held`. `NowKind` becomes `'urgent' | 'event' | 'shown'`. `'shown'` is an answer or a note, which the panel draws: the line goes back to its hint, as in a chapter today.
+- Comments that describe two layouts are rewritten (`AnimalGame.tsx:1-10,98,187-193,207,323,414,519,524`, `StatusTicker.tsx:1`, `RoundPanel.tsx:1`, `roundPanel.ts:1`).
+
+**`globals.css`.** The four `:root:has(main[data-panel])` rules become the plain `:root` values and the old values go: `--ev-beside` 42px; from 560 px tall `clamp(98px, calc(var(--ev-spare) - 220px), 150px)`; from 48rem 150px; from 48rem and up to 740 px tall 98px. `--ev-row` and `--ev-photo` keep their formulas. The comments at `:94-103` and `:120-124` follow.
+
+**States**
+
+- **Loading:** the panel stands with its start view ("Who's on camera?") and "Loading animals…" in its line. A load error stays under the corner.
+- **Reload mid-round:** `usePanelFocus` starts from `NOTHING`, so the panel shows the round's most important news, as in a chapter. The strip shows every note.
+- **Round's end:** PR #119's fold, unchanged. On phones the grid slides over the panel and the menu button returns to the corner. Beside the board nothing folds.
+- **Under 560 px tall (and under 48rem wide):** the 42 px one-line panel, no status line, menu in the corner. Known gap, the same as in a chapter: when Auto rule-out refuses "Bring back", the reason is only spoken.
+- **Desktop:** the panel stands over the grid in the side column, the board on the left. The room under the first note shrinks to the chapter's figures (1280x600: 2 px, the note still whole).
+- **Keyboard:** Tab goes menu, status line, notes, Rule out, note chips, grid, board. The order follows the screen.
+- **Screen readers:** the live regions (`:584-591`) don't change. The panel is not a live region.
+
+**Where the old row's information goes**
+
+| In the row | Now |
+|---|---|
+| A landed answer | the panel's picture with Yes or No, and the column's head |
+| A note's sentence | the notes drawer or side list, and spoken. The panel shows its drawing or words |
+| The question in full | still in the status line after a tap |
+| The gem count | ring, menu, spoken name |
+| "Clue n of m" | gone; the strip shows all notes at once |
+
+The field guide's lower stop is now the board's top: 390 px tall at 390x844 (was 480), 299 at 360x640 (was 397), 263 at 375x548. All are over `MIN_CARD_PX` (240).
+
+### 2. The data path
+
+Nothing new is fetched, and no content changes. `known` (`AnimalGame`) gives the panel its questions, notes and marks, as for a chapter.
+
+| Panel part | From |
+|---|---|
+| Question title | `traitLabel(tag)`; the longest of the 28 is "Plants & animals" |
+| Question picture | `pictureOfQuestion(tag)` |
+| Note title, count | `signPhrase(sign)`, `PANEL_TEXT.fits` |
+| Animal | name and photo from the pool, loaded at the deal |
+| Hints | `roundHint.ts`, already shared |
+
+What continent rounds hit that turtle rounds don't:
+
+- **Long names.** "Southern Yellow-billed Hornbill" is one letter longer than the longest turtle. The two-line clamp exists; the e2e checks it.
+- **Many-valued tags** (an animal with several habitats): a question asks about one value, so nothing changes.
+- **Lifespan:** only "Over 20 years" is dealt. **Weight:** five bands, drawn already.
+- **Few or no notes:** the strip is empty and the button says 0, as at a chapter's start.
+- **A tag dealt later without a drawing** (new content): the framed category mark stays as the fallback. It is truthful, and new content must not need a drawing to ship. The e2e report lists such tags; that isn't a failure.
+- **No turtle copy is used.** The panel's words are in `PANEL_TEXT`; `turtles.copy.json` isn't touched.
+
+### 3. Spoilers
+
+`spoilers.ts` stays the only place that decides what is kept back, and doesn't change. The panel never needs it, because it says nothing `keptBack` could hold:
+
+- **A tapped animal:** photo, name, and "Ruled out" or "Left the board". No class, order or trait.
+- **A question:** its label and picture, and the answer only once the grid shows it (`answer` is null until the last gem has landed).
+- **A note:** its sign and how many of the five fit.
+
+A drawing gets a tag and an answer, never an animal. Drawings are static imports. They must never be `next/dynamic`: a chunk fetched on first use would tell which clue came up. `requests.mjs` already checks that a board's end and its field guides ask for nothing. Add the same check for a continent move that brings a note, and for a tap on a question and on a note.
+
+### 4. The drawings
+
+**Code**
+
+- `roundPanel.ts` keeps the lists. `Ground` grows by six, with `GROUNDS` entries. `DRAWN_TAGS` (22) joins `DRAWN_SIGNS` (30). `Picture` gains `{ kind: 'tag'; tag: DrawnTag }`. Both lists type a `Record`, so typecheck asks for each drawing.
+- `CluePicture.tsx` keeps the frames only: `Note`, `Card`, `GroundCard`, `WeightCard`, and `MarkCard`, which becomes `WindowCard`: same frame, states, white window and corner sign, with a drawing or, as the fallback, the category's icon in the window.
+- New `signDrawings.tsx`, `tagDrawings.tsx` and `groundLines.ts` beside it hold only drawings. Every sign and tag drawing is in the same 36-unit round, so one format serves the note, the chip and the window. The two `.tsx` files and `groundLines.ts` go into `HEX_ALLOWED` (`scripts/check-theme.mjs`).
+- `Turtle` is deleted.
+- **Size:** `CluePicture.tsx` is 5 KB gzipped as source today. Target: at most 10 KB more, gzipped. The build measures it.
+- **Colour:** literal, on the drawings' own light paper in both themes, as now. The state is told by fill, hatching and dash with ✓ or ✗, never by colour alone.
+
+**Rules for a drawing:** draw the clue, not an animal (giant tortoise is the one sign that is an animal); true of every holder in `held.txt`; no ✓, ✗ or hatching inside it (they mean an answer); marks of at least 1.2 units, so they hold at 28 px.
+
+**The 28 tags**
+
+Six grounds, as line patterns over a colour (`{ fill, line, d(k) }`):
+
+| Tag | Drawing |
+|---|---|
+| habitat:savanna | straw ground, grass tufts, a few separate flat trees |
+| habitat:forest | closed rows of tree crowns |
+| habitat:shrubland | low round bushes without trunks |
+| habitat:desert | dune lines and small stones; no cactus (America only) |
+| habitat:wetlands | reeds standing in water lines |
+| habitat:rocky | piled angular boulders |
+
+Twenty-two in the window:
+
+| Tag | Drawing |
+|---|---|
+| habitat:caves | a dark cave mouth in rock |
+| system:terrestrial | a shore from the side, the land part filled |
+| covering:fur | close-up of hair strokes |
+| covering:feathers | overlapping feathers |
+| covering:shell | an empty shell with its rim and neck opening; no head, legs or scutes |
+| covering:skin | smooth bare skin with a few folds |
+| covering:armor | curved bands of bony plates |
+| diet:plants | a leafy sprig |
+| diet:insects | a beetle and a worm |
+| diet:meat | meat on a bone |
+| diet:mixed | the sprig beside the meat |
+| activity:day | the sun high over a horizon |
+| activity:twilight | half a sun on the horizon |
+| activity:any | one disc, half sun and half moon |
+| social:alone | one dot in a wide ring |
+| social:pairs | two dots of one size in the ring |
+| young:one | a large dot with one small one, and a second dashed |
+| young:few | a large dot with about five small ones |
+| young:many | a large dot with a crowd of small ones |
+| birth:eggs | one plain egg |
+| trees:yes | one tree, a marker up in its crown |
+| lifespan:long | a calendar page that says "20+" |
+
+**Six redraws**
+
+| Sign | Drawing |
+|---|---|
+| camouflage | a plain blob with the same blotches as the ground round it, only its dashed edge telling it apart |
+| giant_tortoise | a domed shell with its plates from above, beside two shoe prints for scale. True of all three holders, so this one may show a shell |
+| underwater_breathing | under the surface, bubbles going into a plain round body |
+| flat_body | a low, wide, featureless body with a long sideways and a short upright measure |
+| strong_bite | a thick branch bitten through: a bite-shaped gap and cracks, no head |
+| yellow_legs | two plain yellow legs; no shell edge, scales or feet |
+
+Kept: `webbed_feet` (a foot with skin between the toes, true of the Tiger and the Giant Otter too), `star_pattern`, `flat_shell`, `spots`.
+
+**Twenty new signs** (holders)
+
+| Sign | Drawing |
+|---|---|
+| scent_marks (42) | a stone with wavy scent lines; no dung |
+| loud_calls (35) | sound arcs spreading over far hills |
+| fruit_eater (28) | a bitten fruit |
+| never_climbs (28) | a trunk with a barred up-arrow |
+| climber (27) | a dotted trail up a trunk and up a rock |
+| town_dweller (26) | houses with a garden |
+| leaf_eater (25) | one bitten leaf |
+| toothless (24) | a tooth with one diagonal bar |
+| burrower (24) | a hole with thrown-up earth |
+| swimmer (23) | a wake through waves |
+| high_mountains (23) | snowy peaks |
+| poor_eyesight (22) | a clouded eye with a bar |
+| seed_spreader (22) | a fruit, a dotted arc, a seedling |
+| digging_claws (17) | one long curved claw in soil |
+| long_tongue (16) | a long tongue curling in from the edge; no insect or leaf |
+| dung_piles (16) | a heap of droppings |
+| eggs_on_land (15) | eggs on dry ground, the water's edge far off |
+| one_island (15) | one plain island in the sea |
+| feather_crest (12) | a few feathers rising from a plain curve |
+| snowy_winters (9) | a snowflake over snowy ground |
+
+Drawn notes go from 70 to 429 of 1062 (7% to 40%).
+
+**Reserves, in order:** basker, forest_streams, mud_bather, raids_termite_mounds, stripes. A sign that fails the tests twice is dropped for the next reserve; when none is left it gets the words card. A question tag that fails twice is redrawn again: item 3 needs all 28.
+
+**Rejected signs**
+
+- Nothing to see, or too close to another picture: territorial, feeds_on_ground, forest_floor, often_in_trees, roosts_in_trees, shallow_wetlands, fast_streams, rests_on_bottom, salt_licks, rarely_drinks, buries_itself, grazer.
+- Needs a head or body whose shape differs between holders: face_markings, throat_patch, five_front_claws, bare_face, big_ears, large_eyes, long_tail, stubby_tail, pointed_snout, long_legs, super_hearing, stands_on_hind_legs, carries_young_on_back, mother_carries_young, ever_growing_teeth, black_coat.
+- Sounds that can't be told apart: chirps, squeaker, hisses, screecher.
+
+**Turtle rounds.** They change in the six redraws, any newly drawn sign, the words card, and **one question**: round 3 asks `young:one` (`chapters.ts:314`), which gets its drawing in place of the category mark. The brief names only items 4 and 5 as shared. Keeping an old picture there needs a chapter fork, which item 2 forbids, so the drawing is used.
+
+### 5. The words card
+
+- In `RoundPanel.tsx`, as HTML on theme tokens. `CluePicture` stays SVG only.
+- `viewOf` uses it when a note's picture is `kind: 'mark'` and the panel isn't compact. It fills the picture's box: `bg-neutral-3`, a `notes-edge` outline, so it reads as a witness note.
+- The words are `signPhrase`, heavy, in `text-neutral-10`, up to two lines, at the box's foot, clear of the menu button. An "or …" goes under them on one line.
+- The words are shown once. They carry `data-panel-label`, and "N of 5 animals" stands in the line beside the card, where the title would be.
+- It is plain text, so it is read out as it is; no `role="img"`.
+- Compact panel: no card. The words stay in the one line, as now.
+- The strip's chips keep the small category mark beside their word. The brief asks only for the large symbol to go.
+
+### 6. E2E
+
+**Sizes.** One table for both games: today's `CHAPTER_SIZES`, with `head` and `photo` from the old tables. `PHONES` and `WINDOWS` go.
+
+**Gem floors.** Gem = floor((board - 16) / 7), which fits all eight baseline measurements. **No floor goes down:** at 375x667 the gems go from 50 to 44 px, and the floor there is 44 already. At 375x548 the board loses 2 px and the gem stays 35. The other sizes keep a full-width board. Add 360x640 at 40 (46 today), the other phone that loses board. The build confirms these by measuring.
+
+| File | Change |
+|---|---|
+| `scripts/e2e.mjs:1068` | add `[360, 640, 40]` |
+| `:1083-1108` "ux7 order" | the status line is in the panel, over the grid; board 390 and 299; the field guide's lower stop is the board's top, 390 and 299 tall |
+| `:1113` `topBar` | find the corner by `[data-moves]`; the menu button is on the picture |
+| `:1237-1595` status line | drop the checks about facts taking turns and "Clue n of m". Keep: hints by stage, events, pause and resume, held while covered |
+| `:535-550`, `:2712` | drop the "Clue n of m" half; keep "no side notes under the end card" |
+| `card.mjs:280,633-644,708,834` | the lower stop is the board's top; under it only the board is inert |
+| `card.mjs`, the panel at the end | folded on every phone round, not only turtles |
+| `panel.mjs:104,470,491` | no status row in either game |
+| `requests.mjs` | a note, a question's tap and a note's tap on a continent ask for nothing |
+
+**The `panel` part on continents.** The chapter-only checks (sizes, fit, what shows after each move, taps, covers, drawers, reload, the end's fold) take a "deal" and run for the chapter and for one continent (Africa, as now). Added for the continent: the longest name, the longest undrawn sign on the words card, and a drawn question in all three states. The other continents are covered by the playtest rounds. This adds about one more run of those checks to the part.
+
+**The page of drawings.** New `scripts/e2e/drawings.mjs`, called by the `panel` part. It bundles the real `CluePicture` with `react-dom/server.browser` through `bundleSrc` (tried: it renders) and lays out every entry of `DRAWN_TAGS`, `DRAWN_SIGNS` and the new grounds from the lists, so none can be left out. It saves:
+
+- `drawings.png`: every new and redrawn picture with its word; questions open, yes and no.
+- `drawings-small-grey.png`: at 28 px, in grey.
+- `drawings-blind.png` and `drawings-key.json`: numbered, shuffled by the seed, without words.
+
+It checks that no two drawings have the same markup. The words card needs the app's styles, so its screenshots come from real rounds, light and dark.
+
+**Two fresh readers.** As in cc-field-hud. Two new subagents get only the blind page and the word list of the picture's category, and pick a word for each number. Then they do it on the small grey page. A drawing passes when both name it at full size and neither takes it for a neighbour on the grey page. A third fresh agent checks each drawing against `held.txt` for truth. Pages, answers and verdicts go in `$S/drawings/`; the result table goes in this plan.
+
+### 7. Docs and risks
+
+**Docs:** `docs/CLUE_MATCH.md:10,12,17,18,20` (one panel for every round), `:47` (new files), `:121` (what the panel part covers); `docs/CONTENT_SOURCES.md:188` (which pictures exist, the words card, how to add one); `AGENTS.md`, "Game UI" ("a chapter's picture panel") and the "Rules" entry for `roundPanel`. `CONTEXT.md` doesn't name the panel or the row.
+
+**Risks**
+
+1. **Drawings that fail the readers.** Likeliest: feather_crest, poor_eyesight, covering:skin, scent_marks, social:alone against social:pairs in grey. The reserves cover signs, not tags.
+2. **The status line's e2e block** is long and mostly about facts. Cutting it can hide a real loss. Each removed check is listed in Decisions with what covers its subject now.
+3. **Smaller board** at 375x667 (accepted by the owner) and at 360x640 (341 to 299 px, gems 46 to 40), which the brief doesn't name. It is the turtle round's size there.
+4. **Less reading under the grid:** the field guide's lower stop loses about 90 px. It still opens over the whole screen first.
+5. **Players lose the rotating clue sentences.** They are in the notes drawer. The playtest should watch for this.
+
+**Order for the steps:** the layout with its e2e first (it works with today's pictures); then the words card; then the file split and drawings in batches (redraws, grounds, tags, signs), each batch through the readers; docs last.
+
+### Rejected alternatives
+
+- **A 98 px panel everywhere, to keep more board:** turtle rounds must look the same, and the owner accepted the trade-off.
+- **Keep `data-panel` as a permanent flag:** a switch with one position.
+- **Keep the facts rotating in the panel's line:** says in words what the picture and strip already show, and differs from the chapter.
+- **Load drawings on demand:** the request would tell which clue came up.
+- **A picture of the holder's kind (a frog's camouflage, a cat's):** gives the mystery away.
+- **A PNG set or an icon library:** no new library, and no state colours.
+- **Lifespan as rising bars, like weight:** in the smallest panel, without its labels, it looks like the weight card.
+- **Caves and land as ground patterns:** a cave mouth and a shore are scenes; the ground form stays lines only.
+- **Fail the e2e when a dealt tag has no drawing:** it would block content work, and the fallback is truthful.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -108,5 +373,6 @@ Pointers for the design (facts, no conclusions):
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
+- 2026-12-31 04:31 UTC: Architecture written by `architect`: the chapter's layout for every round, 28 tag drawings, 6 redraws, 20 new signs, the words card. Plan only; no code changed, no tests run.
 
 ## Summary
