@@ -428,7 +428,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         });
         const mouse = (type, { x, y }) => page('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
         const { height } = await evaluate(() => ({ height: innerHeight }));
-        const ON = { handle: '[data-guide-handle]', title: '[data-guide-name]', number: '[data-guide-number="4"]', photo: '[data-guide-swipe] figure', question: '[data-answer-tag] > span:nth-child(2)', button: '[data-name-it]' };
+        const ON = { handle: '[data-guide-handle]', title: '[data-guide-name]', number: '[data-guide-number="4"]', photo: '[data-guide-swipe] figure', question: '[data-answer-tag] > span:nth-child(2)', pencil: '[data-pencil-guide="yes"]', button: '[data-name-it]' };
         /** Where a touch starts: the middle of a part, or `text`: the margin beside the words, in view however far they are scrolled. */
         const startAt = on => (ON[on] ? pointOf(`${GUIDE} ${ON[on]}`) : evaluate(body => { const r = document.querySelector(body).getBoundingClientRect(); return { x: r.left + 8, y: r.top + 100 }; }, BODY));
         /** One touch that starts `on` a part (drag.mjs). */
@@ -475,14 +475,19 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           ['a swipe left on the photo', 'full', { on: 'photo', to: [-90, 0], ...QUICK }, 'full', 'row', 1],
           ['a long slow drag right on the photo', 'half', { on: 'photo', to: [180, 0], ...SLOW }, 'half', 'row', -1],
           ['a short slow drag on the photo', 'full', { on: 'photo', to: [-50, 0], ...RESTED }, 'full', 'row'],
-          ['a swipe on the text', 'full', { on: 'text', to: [160, 0], ...SLOW }, 'full', null],
+          ['a swipe right on the text', 'full', { on: 'text', to: [160, 0], ...SLOW }, 'full', 'row', -1],
+          ['a swipe left on a question', 'half', { on: 'question', to: [-90, 0], ...QUICK }, 'half', 'row', 1],
+          ['a swipe left on scrolled text', 'full', { on: 'question', to: [-120, 0], ...SLOW, scroll: 60 }, 'full', 'row', 1],
+          ['a swipe that starts on a pencil button', 'full', { on: 'pencil', to: [-120, 0], ...SLOW }, 'full', 'row', 1],
+          ['a short slow drag on the text', 'full', { on: 'question', to: [-50, 0], ...RESTED }, 'full', 'row'],
+          ['a swipe on the text the phone breaks off', 'full', { on: 'text', to: [160, 0], ...SLOW, end: 'cancel' }, 'full', 'row'],
           ['a slanted swipe on the name', 'full', { on: 'title', to: [130, 90], ...SLOW }, 'full', null, -1],
           ['a slanted drag on the name', 'full', { on: 'title', to: [90, down], ...RESTED }, 'half', 'card'],
           ['a slanted swipe on the photo', 'full', { on: 'photo', to: [130, 90], ...SLOW }, 'full', 'row', -1],
           ['a slanted pull on the photo', 'full', { on: 'photo', to: [90, down], ...RESTED }, 'half', 'card'],
           ['a slanted push up on the photo', 'half', { on: 'photo', to: [40, -80], ...SLOW }, 'half', 'text'],
           ['a slanted pull on the text', 'full', { on: 'text', to: [90, down], ...RESTED }, 'half', 'card'],
-          ['a slanted swipe on the text', 'full', { on: 'text', to: [150, 90], ...SLOW }, 'full', null],
+          ['a slanted swipe on the text', 'full', { on: 'text', to: [150, 90], ...SLOW }, 'full', 'row', -1],
           ['a drag up from a button at the foot', 'half', { on: 'button', to: [0, -150], ...SLOW }, 'half', null],
           ['a drag down from a button at the foot', 'full', { on: 'button', to: [0, 40], ...QUICK }, 'full', null],
           ['a swipe on a button at the foot', 'full', { on: 'button', to: [-150, 0], ...SLOW }, 'full', null],
@@ -504,7 +509,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           const shown = await nameNow();
           const isThere = { full: () => isFull(after, size), half: () => isHalf(after, size), closed: () => true, side: () => isSide(after, size) }[stopAfter]();
           const moved = Object.keys(seen.far).filter(part => Math.abs(seen.far[part]) > 2);
-          const rowBack = after.stop === 'closed' || await evaluate(guide => { const row = document.querySelector(`${guide} [data-guide-swipe]`); return Math.abs(row.getBoundingClientRect().left - row.parentElement.getBoundingClientRect().left - parseFloat(getComputedStyle(row.parentElement).paddingLeft)) < 1; }, GUIDE);
+          const rowBack = after.stop === 'closed' || await evaluate(guide => { const page = document.querySelector(`${guide} [data-guide-page]`), box = page.getBoundingClientRect(), around = page.parentElement.getBoundingClientRect(); return Math.abs(box.left - around.left - (page.parentElement.clientWidth - box.width) / 2) < 1; }, GUIDE);
           // A flick can be over before the page has drawn any of it.
           const isWhole = same(moved, part ? [part] : []) || (moved.length === 0 && move.px === QUICK.px && !move.rest) || (moved.length === 0 && move.px === LONG.px);
           const result = { before: before.stop, after: after.stop, box: after.box, moved, ...seen, shown, rowBack };
@@ -603,6 +608,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           ['a pull on the text', 'side', { on: 'text', to: [0, 200], ...SLOW }, 'side', null],
           ['a swipe on the name', 'side', { on: 'title', to: [-120, 0], ...SLOW }, 'side', null, 1],
           ['a swipe on the photo', 'side', { on: 'photo', to: [160, 0], ...SLOW }, 'side', 'row', -1],
+          ['a swipe on the text', 'side', { on: 'text', to: [160, 0], ...SLOW }, 'side', 'row', -1],
         ];
         const sideBoard = await gems();
         for (const move of besideMoves) await runMove(move, SIDE);
@@ -777,6 +783,47 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       // ---- A phone on its side, where the grid leaves no room for a card under it ----
 
       // The continent game last: what follows loads its page again.
+      /** The round-end card's two stops on a phone: up to the mystery's row, or with the whole table in sight. It never closes. */
+      const checkEndStops = async label => {
+        const endPlace = async () => {
+          await sleep(500);
+          return evaluate(card => {
+            const root = document.querySelector(card), top = root?.getBoundingClientRect().top;
+            const rows = [...document.querySelectorAll('tr[data-suspect]')].map(row => row.getBoundingClientRect());
+            const menu = document.querySelector('main button[aria-label="Menu"]')?.getBoundingClientRect(), head = document.querySelector('thead').getBoundingClientRect();
+            const isOnTop = box => Boolean(box) && Boolean(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('main'));
+            const next = root?.querySelector('.btn-primary').getBoundingClientRect();
+            return {
+              stop: root?.dataset.endCard ?? null, top: Math.round(top), bottom: root && Math.round(root.getBoundingClientRect().bottom), head: Math.round(head.top),
+              rowsShown: rows.filter(row => row.bottom <= top + 1).length, lastRow: Math.round(rows.at(-1).bottom), firstRow: Math.round(rows[0].bottom),
+              menu: isOnTop(menu), headShown: isOnTop(head), next: Boolean(next) && next.bottom <= innerHeight, screen: innerHeight, panel: getComputedStyle(document.querySelector('[data-round-panel]') ?? document.body).visibility,
+            };
+          }, CARD);
+        };
+        const pinned = seen => seen.bottom === seen.screen && seen.next && seen.menu && seen.headShown && seen.head < 10;
+        const isHigh = seen => seen.stop === 'full' && seen.rowsShown === 1 && seen.top - seen.firstRow <= 4 && seen.top / seen.screen < 0.2 && pinned(seen);
+        const isLow = seen => seen.stop === 'half' && seen.rowsShown === 5 && seen.top - seen.lastRow < 12 && pinned(seen);
+        const dragEnd = async (on, dy, how) => { await dragFrom(page, on === 'text' ? await evaluate(card => { const r = document.querySelector(`${card} [role="region"]`).getBoundingClientRect(); return { x: r.left + 8, y: r.top + 60 }; }, CARD) : await pointOf(`${CARD} [data-end-handle]`), [0, dy], how); return endPlace(); };
+        const SLOW = { px: 6, ms: 14, rest: 250 }, QUICK = { px: 25, ms: 6 };
+        const high = await endPlace();
+        check(`${label}: the card leaves only the questions and the mystery's row in sight, with the menu button`, isHigh(high), JSON.stringify(high));
+        await screenshot(`46-end-high-${label.includes('turtle') ? 'turtle' : 'continent'}.png`, tab);
+        await tap(`${CARD} [data-end-stop]`);
+        const low = await endPlace();
+        check(`${label}: its grid button shows the whole table`, isLow(low), JSON.stringify(low));
+        await screenshot(`46-end-low-${label.includes('turtle') ? 'turtle' : 'continent'}.png`, tab);
+        await tap(`${CARD} [data-end-stop]`);
+        const again = await endPlace();
+        check(`${label}: ... and once more brings it back up`, isHigh(again), JSON.stringify(again));
+        const far = low.top - high.top, results = [];
+        for (const [name, on, dy, how, ends] of [
+          ['a slow drag down on the handle', 'handle', Math.round(far * 0.8), SLOW, isLow], ['a drag down to the foot', 'handle', 500, SLOW, isLow],
+          ['a flick down at the lower stop', 'handle', 100, QUICK, isLow], ['a slow drag up on the handle', 'handle', -Math.round(far * 0.8), SLOW, isHigh],
+          ['a pull on the text at its top', 'text', Math.round(far * 0.8), SLOW, isLow], ['a flick up on the handle', 'handle', -90, QUICK, isHigh], ['a flick down on the handle', 'handle', 90, QUICK, isLow],
+        ]) { const seen = await dragEnd(on, dy, how); results.push([name, ends(seen), seen]); }
+        check(`${label}: a finger moves it between the two, and never away`, results.every(([, holds]) => holds), JSON.stringify(results.filter(([, holds]) => !holds)));
+        await tap(`${CARD} [data-end-stop]`);
+      };
       for (const [name, start, LOW] of [['turtle round 1', dealTurtles, [568, 320, true]], ['the continent game', region.deal, [667, 375, true]]]) {
         const label = `card: on its side at ${LOW.slice(0, 2).join('x')}, ${name}`;
         await setSize(PHONE);
@@ -836,7 +883,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         await screenshot(`45-end-low-${LOW[0]}.png`, tab);
         await setSize(PHONE);
         const endUpright = await endCard();
-        check(`${label}: ... and upright it stands under the grid again, with the key and the page free`, endUpright.top === upright.half && endUpright.next >= 0 && endUpright.key && isFree(endUpright), JSON.stringify({ endUpright, half: upright.half }));
+        check(`${label}: ... and upright it stands under the grid again, with the key and the page free`, endUpright.top > 0 && endUpright.top < upright.half && endUpright.next >= 0 && endUpright.key && isFree(endUpright), JSON.stringify({ endUpright, half: upright.half }));
+        await checkEndStops(label.replace(LOW.slice(0, 2).join('x'), PHONE.slice(0, 2).join('x')).replace('on its side at', 'round end at'));
         if (start === dealTurtles) continue; // its button leaves the board
         await setSize(LOW);
         await click(`${CARD} .btn-primary`);

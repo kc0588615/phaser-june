@@ -21,7 +21,7 @@ import { CHIP, SignChip } from './AnimalSheets';
 import { CategoryMark } from './CategoryMark';
 import { useCardStops, type CardStop } from './useCardStops';
 
-/** Set once the photo row has nudged sideways, to show it swipes (plan 048). */
+/** Set once the photo and the text have nudged sideways, to show they swipe (plan 048). */
 const GUIDE_SWIPE_HINT_KEY = 'critter-connect:guide-swipe-hint:v1';
 /** The groups it names; the family's plain name can answer a question, so it is never here. */
 const RANKS = [{ rank: 'class', label: 'Class' }, { rank: 'order', label: 'Order' }] as const;
@@ -70,7 +70,7 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
   const show = (id: number, by: 1 | -1) => { setDir(by); onShow(id); };
   const step = (by: 1 | -1) => show(at(by), by);
   const { place, gestures, x, body, photoRow, foot } = useCardStops({ card, stop, half, beside, onStop, onClose, onStep: step });
-  // Once ever: nudge the row sideways so the next photo peeks out further.
+  // Once ever: nudge the page sideways so the next photo peeks out further.
   const reduce = useReducedMotion();
   useEffect(() => {
     if (reduce) return;
@@ -141,8 +141,8 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
               <button type="button" onClick={onClose} className="btn btn-icon ml-xxs bg-neutral-3 text-neutral-10 col-start-4 row-start-1 md:row-end-3" aria-label="Close"><X className="h-5 w-5" /></button>
             </div>
           </div>
-          <div ref={body} role="region" aria-label={`About the ${animal.name}`} tabIndex={0} className={`min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)] ${released ? 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]' : 'pb-s'}`}>
-            <div className={`${COLUMN} px-l pt-s`}>
+          <div ref={body} role="region" aria-label={`About the ${animal.name}`} tabIndex={0} className={`min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-contain outline-none! focus-visible:shadow-[inset_0_0_0_2px_var(--color-1)] ${released ? 'pb-[max(var(--space-l),env(safe-area-inset-bottom))]' : 'pb-s'}`}>
+            <motion.div data-guide-page className={`${COLUMN} px-l pt-s`} style={{ x }}>
               {marked && !released && (
                 <p className={`${NOTICE} mb-s bg-error-transparent`} role="status">
                   <Ban className="mt-xxs h-4 w-4 shrink-0 text-error" aria-hidden="true" />
@@ -156,7 +156,7 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
                 </p>
               )}
               {/* Its photo's link is no drag of its own. */}
-              <motion.div ref={photoRow} data-guide-swipe className="relative flex select-none gap-s" style={{ x }} onDragStartCapture={event => event.preventDefault()}>
+              <div ref={photoRow} data-guide-swipe className="relative flex select-none gap-s" onDragStartCapture={event => event.preventDefault()}>
                 {/* The neighbours' photos peek in from the sheet's edges: there is more to either side. */}
                 <GuidePeek species={speciesById.get(at(-1))} side="left" />
                 <GuidePeek species={speciesById.get(at(1))} side="right" />
@@ -179,12 +179,12 @@ export function GuideCard({ card, title, isModal, animal, speciesById, round, ke
                     ))}
                   </dl>
                 </div>
-              </motion.div>
+              </div>
               {!marked && round.orders.some(order => !order.seen[index]) && <p className="m-0 mt-s text-xs text-neutral-7" data-pencil-hint>Pencil a guess where you haven&apos;t scouted</p>}
               <div className="mt-s flex flex-col">
                 {sections.map(section => <Section key={section.category} section={section} index={index} disabled={marked} guessOf={tag => pencil[`${animal.id}:${tag}`]} onPencil={onPencil} />)}
               </div>
-            </div>
+            </motion.div>
           </div>
           {!released && (
             <div ref={foot} className="pb-[max(var(--space-m),env(safe-area-inset-bottom))] pt-s shadow-[inset_0_1px_0_0_var(--neutral-4)]">
