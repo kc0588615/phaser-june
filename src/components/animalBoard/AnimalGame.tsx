@@ -485,7 +485,10 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const pick = round && selected !== null && round.status === 'playing' ? selected : null;
 
   const onRowOrder = useCallback((ids: number[]) => setRowOrder({ roundNo: roundNo ?? 0, ids }), [roundNo, setRowOrder]);
-  const covers: Cover = beside ? null : isGuideOpen ? (stop === 'full' ? 'page' : 'board') : reviewing && boardBox.endTop === 0 ? 'page' : null;
+  const guideCovers: Cover = beside ? null : stop === 'full' ? 'page' : 'board';
+  // The round-end card stands on the board beside the grid too.
+  const endCovers: Cover = !beside && boardBox.endTop === 0 ? 'page' : 'board';
+  const covers: Cover = isGuideOpen ? guideCovers : reviewing ? endCovers : null;
   useCardCover({ isOpen: isGuideOpen, covers, page, board, card: guideCard, title: guideTitle });
   // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
   const notesOpen = !wide && sheet?.kind === 'notes';

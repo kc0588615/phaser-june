@@ -1,6 +1,6 @@
 // What the open field guide covers takes no focus, no keys and no reading aloud (plan 2026-12-30-cc-animal-page, item 10),
-// and the focus goes into the card and back with it. A round-end card over the whole screen covers the page too, but takes
-// the focus itself.
+// and the focus goes into the card and back with it. A round-end card covers the page where it fills the screen, else the
+// board, whose round is over: the grid stays free, for looking back. It takes the focus itself.
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** Over the whole screen, over the board, or over nothing that still counts. */

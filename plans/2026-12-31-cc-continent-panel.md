@@ -677,7 +677,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Also look at 340x800 and 351x800: they have the same tall panel and little more room.
   - Ends with: (Q); `rm -rf .next-e2e` if `globals.css` changed; (E) `panel`; (A).
 
-- [ ] **14. The board takes no focus under the round-end card** (Astra's code review, MUST-FIX 2). Measured: with the card open, Tab reaches "Game board" at 390x844, where the card covers all of it, and at 1280x800, where the card stands over most of it.
+- [x] **14. The board takes no focus under the round-end card** (Astra's code review, MUST-FIX 2). Measured: with the card open, Tab reaches "Game board" at 390x844, where the card covers all of it, and at 1280x800, where the card stands over most of it.
   - Files: `AnimalGame.tsx` (`covers`), `useCardCover.ts` (its header comment), `scripts/e2e/card.mjs`.
   - While `reviewing`: the whole page is inert where the card fills the screen, as now; elsewhere the board alone, beside the grid too. The round is over, so the board has nothing to do. The grid stays free, because the card shows it for looking back.
   - Trap: `covers` is null whenever `beside`, and that must stay so for the field guide, which covers nothing there.
@@ -1063,6 +1063,13 @@ From step 13 (320x800):
 - **`$S/scripts/narrow-look.mjs <base>`** puts ten views at 320, 351 and 360 px, light and dark, on one sheet in about a minute. All were looked at, and 340 px before the menu button changed.
 - **Seen and not explained:** on that sheet the note chips were missing from one view in dark ("never climbs"), in both runs. Two probes of the same view, one of them in the same order, showed the chips in place at every moment up to 2 s, and the page had them where they belong. Taken for a fault of the quick screenshots. The final playtest looks at dark notes again.
 
+From step 14 (the board under the round-end card):
+
+- **The board is inert from the moment the round-end card opens until the next round,** beside the grid too, where the card stands on the board. Where the card fills the screen the whole page is, as before. The field guide covers what it did.
+- **Two checks expected a page with nothing inert under the round-end card.** They now expect the board alone: "named from the whole screen" and "upright it stands under the grid again".
+- **New in the E2E,** on a phone and at 1280x800: Tab goes all the way round without the board, and the next round's board has the focus and answers an arrow key. When a round ends from the keyboard, the focus goes from the board to the card and the board's keys are no longer told.
+- **The turtle rounds get the same,** as they share the card.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -1086,6 +1093,7 @@ From step 13 (320x800):
 - 2026-12-31 10:00 UTC: Step 12. The docs, `AGENTS.md` and the playtest skill describe one screen for every round, and `docs/CONTENT_SOURCES.md` says how to add and test a drawing. The step's search for old wording finds nothing. Typecheck, lint and 326 unit tests pass; the drawings command as documented runs without a failure. Only docs and comments changed, so no E2E. Every step is checked: next is the final code review (Astra).
 - 2026-12-31 10:05 UTC: Final code review (Astra): approve with changes. Its two MUST-FIX items were measured on a dev server and are real: at 320x800 "Bring back" runs off the screen and the notes strip has no width; the board takes focus under the round-end card. Steps 13 and 14 fix them. No code changed, so no tests ran.
 - 2026-12-31 10:55 UTC: Step 13. On phones up to 351 px wide the panel's picture is at most 128 px and its menu button 32 px, so at 320x800 "Bring back", the notes strip and every drawn sign's words are whole. The new checks failed first (7), then passed; they also found a map under the menu button and a test that measured a message mid-fade, both fixed. Looked at in light and dark at 320, 340, 351 and 360 px. Typecheck, lint and 326 unit tests pass; E2E `panel` 548/548, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 11:11 UTC: Step 14. Under the round-end card the board takes no focus, on a phone and beside the grid; the next round's board is free again and takes the keys. The new checks failed first on the old code, then passed. Typecheck, lint and 326 unit tests pass; E2E `card` 203/203, nothing unreached (`$S/step-e2e`). Every step is checked: next is the final Verification and the Summary.
 
 ## Summary
 
