@@ -27,6 +27,8 @@ interface Props {
   compact: boolean;
   /** Over the picture's top left corner, which the pictures leave free; null in the smallest panel, whose picture is too small. */
   menuButton: ReactNode;
+  /** The round is over and the table stands in its place (AnimalGame): it keeps its room, unseen. */
+  folded: boolean;
   /** The status line. */
   ticker: ReactNode;
   notesButton: ReactNode;
@@ -81,7 +83,7 @@ function viewOf({ focus, known, speciesById, nameOf, animals, compact }: Props):
 }
 
 export function RoundPanel(props: Props) {
-  const { focus, known, compact, menuButton, ticker, notesButton, onNote, onRule, animals } = props;
+  const { focus, known, compact, folded, menuButton, ticker, notesButton, onNote, onRule, animals } = props;
   const { picture, label, aside, captions = [] } = viewOf(props);
   const animal = focus.kind === 'animal' && !known.gone.includes(focus.id) ? focus.id : null;
   const out = animal !== null && known.ruledOut.includes(animal);
@@ -89,7 +91,7 @@ export function RoundPanel(props: Props) {
   // In one line, the last is the one cut short.
   const captionLines = captions.map((caption, i) => <span key={i} data-panel-caption="" className={`truncate text-center text-xs font-medium ${compact && i < captions.length - 1 ? 'shrink-0' : 'min-w-0'}`}>{caption}</span>);
   return (
-    <div data-round-panel={focus.kind} className={`flex h-(--ev-beside) shrink-0 gap-xs px-xxs [container-type:size] [grid-area:panel] md:px-s ${compact ? 'py-px' : 'py-xxs'}`}>
+    <div data-round-panel={focus.kind} className={`flex h-(--ev-beside) shrink-0 gap-xs px-xxs [container-type:size] [grid-area:panel] md:px-s ${compact ? 'py-px' : 'py-xxs'} ${folded ? 'invisible' : ''}`}>
       {/* The captions share the picture's box: the picture gives them the height they need. */}
       <div data-panel-picture="" className={`relative flex aspect-[4/3] h-full shrink-0 flex-col ${compact ? '' : 'max-w-44'}`}>
         {menuButton}

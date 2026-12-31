@@ -306,6 +306,8 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         && (await evaluate(() => [...document.querySelectorAll('table thead [data-stamp="none"]')].map(stamp => stamp.closest('th').dataset.tag))).join() === orders.filter(order => !answered.includes(order)).map(order => order.tag).join(), JSON.stringify(kinds.never));
       const key = await evaluate(card => document.querySelector(`${card} [aria-labelledby="end-key"]`)?.innerText ?? null, CARD);
       check('panel: the round-end key explains the red ring and speaks of no stripes', /red ring/i.test(key ?? '') && !/stripe/i.test(key), key);
+      await click(`${CARD} [data-end-stop]`); // the whole table in sight
+      await new Promise(resolve => setTimeout(resolve, 500));
       await checkAxe('the table at the review');
       await shoot('31-table-end');
     };
@@ -461,7 +463,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         ...[menu, rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
       ];
       return {
-        viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.innerText, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
+        viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.textContent, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
         rows: [...document.querySelectorAll('tr[data-suspect]')].map(el => tenth(box(el).height)), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
         facts: facts.map(el => el.innerText), picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
         rule: rule && { words: rule.textContent, disabled: rule.disabled }, chips: chips.map(el => ({ sign: el.dataset.chip, disabled: el.disabled })),
@@ -635,7 +637,8 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: with an animal up, the witness intro comes once, after the first hint, and the hint returns', JSON.stringify(lines) === JSON.stringify(['animal rest:stage-match', 'animal rest:witness', 'animal rest:stage-match']), JSON.stringify(lines));
     };
 
-    /** The round-end card and the field guide's lower stop hang from the board's top, so the table and the panel stay in sight. */
+    /** The field guide's lower stop hangs from the board's top, so the table and the panel stay in sight. The round-end card's
+     *  hangs from the table, which then stands in the panel's place. */
     const checkDrawers = async () => {
       await setSize([375, 667]);
       await dealChapter(1);
@@ -653,8 +656,11 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await evaluate(id => window.__nameIt(id), mysteryId);
       await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
       await new Promise(resolve => setTimeout(resolve, 800));
+      const room = await evaluate(() => document.querySelector('[data-round-panel]').getBoundingClientRect().height);
+      await click(`${CARD} [data-end-stop]`);
+      await new Promise(resolve => setTimeout(resolve, 500));
       const card = await tops(CARD);
-      check('panel: at 375x667 the round-end card starts at the board\'s top, and its button is in view', near(card.drawer, card.board, 1) && card.button?.[0] >= card.drawer && card.button[1] <= card.screen, JSON.stringify(card));
+      check('panel: at 375x667 the round-end card\'s lower stop is the board\'s top less the panel\'s height, and its button is in view', near(card.drawer, card.board - room, 1) && card.button?.[0] >= card.drawer && card.button[1] <= card.screen, JSON.stringify(card));
 
       const boards = {};
       for (const [game, start] of [['continent', deal], ['chapter', () => dealChapter(1)]]) { // the chapter's last: the next check is on its page
@@ -681,7 +687,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         const panel = document.querySelector('[data-round-panel]');
         const picture = panel.querySelector('[data-panel-picture]');
         return {
-          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').innerText, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
+          kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').textContent, stamp: panel.querySelector('[data-panel-stamp]')?.dataset.panelStamp ?? null,
           state: picture.querySelector('[data-picture]')?.dataset.state ?? null, regions: Object.fromEntries([...picture.querySelectorAll('[data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...picture.querySelectorAll('[data-sign]')].map(el => el.dataset.sign),
           captions: [...panel.querySelectorAll('[data-panel-caption]')].map(el => el.textContent), rule: panel.querySelector('[data-panel-rule]')?.dataset.panelRule ?? null, moves: picture.getAnimations({ subtree: true }).length,
           heads: Object.fromEntries([...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => [th.dataset.tag, { count: th.querySelector('[data-count]')?.dataset.count ?? null, stamp: th.querySelector('[data-stamp]')?.dataset.stamp ?? null }])),

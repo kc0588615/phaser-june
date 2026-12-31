@@ -2681,13 +2681,18 @@ async function main() {
         check(`round ${n}: the round-end card keeps the order the round ended on, the mystery first`, Boolean(replay) && rowsAt.end !== null && sameList(replay.rows, [start.mysteryId, ...endRows]), JSON.stringify({ rows: replay?.rows, endRows }));
         if (rowsAt.end !== null && !sameList(endRows, start.suspects.filter(id => id !== start.mysteryId))) sortSaw.frozenOutOfOrder = true;
         check(`round ${n}: the round-end card marks every guess right or wrong and counts them`, Boolean(replay) && replay.guessesWrong === 0 && replay.tally === replay.shownTally, JSON.stringify(replay));
-        const below = await evaluate(() => {
-          const grid = document.querySelector('table[aria-label="How the evidence lined up"]')?.getBoundingClientRect();
+        await sleep(1500); // the card is up, the photo pops in
+        const cardAt = () => evaluate(() => {
+          const rows = [...document.querySelectorAll('table[aria-label="How the evidence lined up"] tr[data-suspect]')].map(row => Math.round(row.getBoundingClientRect().bottom));
           const card = document.querySelector('section[aria-labelledby="end-title"]')?.getBoundingClientRect();
-          return grid && card ? { gridBottom: Math.round(grid.bottom), cardTop: Math.round(card.top) } : null;
+          return { rows, cardTop: card && Math.round(card.top) };
         });
-        check(`round ${n}: the round-end card covers the board only, the replay grid stays in view`, Boolean(below) && below.cardTop >= below.gridBottom - 1, JSON.stringify(below));
-        await sleep(1500); // the photo pops in
+        const toggle = async () => { await evaluate(() => document.querySelector('section[aria-labelledby="end-title"] [data-end-stop]').click()); await sleep(500); };
+        const high = await cardAt();
+        await toggle();
+        const low = await cardAt();
+        check(`round ${n}: the round-end card stands under the mystery's row, and its button brings the whole replay into view`, high.cardTop >= high.rows[0] - 1 && high.cardTop < high.rows[1] && low.cardTop >= low.rows[4] - 1, JSON.stringify({ high, low }));
+        await toggle();
         await screenshot(`04-round-${n}-end.png`);
         await checkSources(`round ${n}`, CARD);
         if (state.notes > 0) {

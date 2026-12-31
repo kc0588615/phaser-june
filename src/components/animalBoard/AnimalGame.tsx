@@ -12,7 +12,7 @@ import Head from 'next/head';
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Gem, Menu, NotebookPen } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { countsByTag } from '@/clueGame/progress';
@@ -29,6 +29,7 @@ import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
 import { explorePath } from '@/lib/explorePath';
+import { LARGE } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet } from './AnimalSheets';
 import { EvidenceGrid } from './EvidenceGrid';
@@ -189,7 +190,8 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const gridBox = useRef<HTMLDivElement>(null);
   const statusRow = useRef<HTMLDivElement>(null);
   // The drawers' box: the top as above, or 0 where that leaves less than MIN_CARD_PX; the round-end card also keeps to the board's left and width (desktop: the grid is beside it).
-  const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0 });
+  // `fold`: the height over the grid (a chapter's picture panel). `row`: the bottom of the mystery's row, once it is up.
+  const [boardBox, setBoardBox] = useState({ top: 0, left: 0, width: 0, fold: 0, row: 0 });
   // A field guide is drawn only while the round plays: out of moves, the name is still to be given.
   const playing = session?.round.status === 'playing';
   const picked = playing && sheet?.kind === 'suspect' ? session.book.byId.get(sheet.id) : undefined;
@@ -201,14 +203,29 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const isTight = !beside && boardBox.top === 0;
   const stop = isTight ? 'full' : cardStop;
   const drawerUp = isGuideOpen || Boolean(session?.end);
+  // Round over: the mystery's row rises to the top of the grid first, then the round-end card opens and the grid itself
+  // turns into the replay (plan 052). On a phone the card leaves only the questions and that row in sight, and the grid
+  // takes the place of the picture panel; the board under the card keeps its size.
+  const roundNo = session?.roundNo;
+  const [landed, setLanded] = useState(0);
+  const onLanded = useCallback(() => setLanded(roundNo ?? 0), [roundNo]);
+  const reviewing = Boolean(session?.end) && !boardBusy && landed === roundNo;
+  const folded = reviewing && !beside;
   // Measured with no drawer up too: one that opens finds the box of the screen as it is now.
   useLayoutEffect(() => {
     const measure = () => {
       const box = board.current?.getBoundingClientRect();
-      if (!box) { setBoardBox({ top: 0, left: 0, width: window.innerWidth }); return; }
-      const row = statusRow.current?.getBoundingClientRect();
-      const top = row && row.bottom <= box.top + 0.5 ? row.top : box.top;
-      setBoardBox({ top: window.innerHeight - top < MIN_CARD_PX ? 0 : top, left: box.left, width: box.width });
+      const grid = gridBox.current;
+      if (!box || !grid || !page.current) { setBoardBox({ top: 0, left: 0, width: window.innerWidth, fold: 0, row: 0 }); return; }
+      const status = statusRow.current?.getBoundingClientRect();
+      const top = status && status.bottom <= box.top + 0.5 ? status.top : box.top;
+      // The grid can be on its way up or down: its place in the page (offsetTop) and the row's place in it hold still.
+      const row = grid.querySelector('tr[data-match]')?.getBoundingClientRect().bottom;
+      setBoardBox({
+        top: window.innerHeight - top < MIN_CARD_PX ? 0 : top, left: box.left, width: box.width,
+        fold: grid.offsetTop - parseFloat(getComputedStyle(page.current).paddingTop),
+        row: row === undefined ? 0 : grid.offsetTop + row - grid.getBoundingClientRect().top,
+      });
     };
     measure();
     // The grid above can change height (the board's keys under it on a short phone), moving the board.
@@ -216,7 +233,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     if (gridBox.current) grid.observe(gridBox.current);
     window.addEventListener('resize', measure);
     return () => { grid.disconnect(); window.removeEventListener('resize', measure); };
-  }, [drawerUp]);
+  }, [drawerUp, reviewing]);
   useEffect(() => setSoundOnState(isSoundOn()), []);
   useEffect(() => wakeOnFirstGesture(), []);
   // One that fails is drawn in the fallback, as any font.
@@ -267,7 +284,6 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const speciesById = useMemo(() => new Map((pool?.species ?? []).map(species => [species.id, species])), [pool]);
   const nameOf = useCallback((id: number) => session?.book.byId.get(id)?.name ?? 'animal', [session?.book]);
   const round = session?.round;
-  const roundNo = session?.roundNo;
   // All that a field guide or the round-end card can need is asked for as the board is dealt, and they only draw it: asked
   // for later, it would tell the servers which animal it was or how the round ended.
   const ranges = useRanges(Boolean(session));
@@ -479,12 +495,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const inTrail = trail ? Math.min(rules.trailRounds, trail.rounds + (session?.end ? 0 : 1)) : 0;
   const pick = round && selected !== null && round.status === 'playing' ? selected : null;
 
-  // Round over: the mystery's row rises to the top of the grid first, then the round-end card opens over the board and
-  // the grid itself turns into the replay (plan 052).
-  const [landed, setLanded] = useState(0);
-  const onLanded = useCallback(() => setLanded(roundNo ?? 0), [roundNo]);
   const onRowOrder = useCallback((ids: number[]) => setRowOrder({ roundNo: roundNo ?? 0, ids }), [roundNo, setRowOrder]);
-  const reviewing = Boolean(end) && !boardBusy && landed === roundNo;
   const covers: Cover = beside ? null : isGuideOpen ? (stop === 'full' ? 'page' : 'board') : reviewing && isTight ? 'page' : null;
   useCardCover({ isOpen: isGuideOpen, covers, page, board, statusRow, card: guideCard, title: guideTitle });
   // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
@@ -504,8 +515,9 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     void newest.offsetWidth; // restart the pulse
     newest.classList.add('ev-pulse');
   };
+  const endBox = isTight ? { ...boardBox, high: 0 } : { ...boardBox, top: boardBox.top - (folded ? boardBox.fold : 0), high: boardBox.row - boardBox.fold };
   // One on a page: over a chapter's picture, or in the grid's corner where there is no picture, or only a tiny one.
-  const menuOnPicture = inChapter && tickerShown;
+  const menuOnPicture = inChapter && tickerShown && !folded;
   const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 tall-panel:h-10 tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
   const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} />;
 
@@ -524,9 +536,9 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         <h1 className="sr-only">{placeName ?? 'Critter Connect'}</h1>
         {inChapter && (
           <RoundPanel focus={focus} known={known} speciesById={speciesById} nameOf={nameOf} animals={round?.suspects.length ?? 0} compact={!tickerShown}
-            menuButton={menuOnPicture ? menuButton : null} ticker={ticker} notesButton={notesButton} onNote={playing ? sign => look({ kind: 'note', sign }) : undefined} onRule={playing ? rule : undefined} />
+            menuButton={menuOnPicture ? menuButton : null} folded={folded} ticker={ticker} notesButton={notesButton} onNote={playing ? sign => look({ kind: 'note', sign }) : undefined} onRule={playing ? rule : undefined} />
         )}
-        <div ref={gridBox} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
+        <motion.div ref={gridBox} initial={false} animate={{ y: folded ? -boardBox.fold : 0 }} transition={LARGE} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
           {session && round ? (
             <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : openGuide} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} />
           ) : (
@@ -535,7 +547,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           {loadError && <p className="m-0 px-xs py-xxs text-s text-error" role="alert">{loadError}</p>}
           {/* Where the status line is hidden (short screens), the board's keys show here while it has keyboard focus. */}
           {boardFocus && <p className="m-0 px-xs py-xxs text-s font-medium roomy:hidden md:hidden" aria-hidden="true">{BOARD_KEYS_HINT}</p>}
-        </div>
+        </motion.div>
 
         {!inChapter && (
           <div ref={statusRow} data-status-row className="flex min-w-0 shrink-0 items-center gap-xs px-xs py-xxs [grid-area:status] md:px-s">
@@ -603,7 +615,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         )}
         {round?.status === 'out-of-moves' && <OutOfMovesSheet key="out-of-moves" round={round} chapterText={chapterText} nameOf={nameOf} onName={name} />}
         {session && pool && mystery && mysterySpecies && reviewing && (
-          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={boardBox} coversGrid={isTight} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
+          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={endBox} beside={beside} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
         {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
