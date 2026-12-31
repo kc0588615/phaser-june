@@ -54,7 +54,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -391,6 +391,24 @@ Write the unit tests' failure list into the test file before the code. The brute
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **A10 lets an unknown fault pass.** A request that never ends would only be listed in `report.requests.unended`. Its cause is unknown, so it may be the app's. And "none gets weaker" doesn't hold: `settled` also waits for what a request brings next (the pool brings the photos), so a step read while one is still on its way can compare two short lists and pass. Keep the 15 s rule and the addresses, so the run goes on and nothing hangs, but record it as a failed check that names the addresses. A harness fault doesn't block the release, so nothing is lost, and the owner's rule (fail loud) is kept.
+2. **`cdp.mjs` is on the deploy's path, and the plan doesn't test it there.** `deploy/deploy.sh:87` runs `deploy/check.sh`, which runs `scripts/check-live-board.mjs` on this file; `e2e-site.mjs`, `shots/` and `drawings.mjs` use it too. A `close()` that rejects waiting commands can end any of them with an unhandled rejection, and a failed check after the merge means a revert. Add to the Verification, after the change: `node scripts/check-live-board.mjs https://play.critterconnect.org/explore/` (one page load, read only) and `npm run e2e:site`. Say how "a rejection nobody waits for" is kept from ending a run: in `close()`, give each waiting command's promise a handler before rejecting it. No process-wide `unhandledRejection` handler: that would hide every other failure.
+3. **The draw would follow the browser's language, so "same seed, same round" breaks.** `questionGroups` orders tags with `localeCompare` (`animalBoard.ts:107`). Measured on the 58 askable tags: in Lithuanian and Latvian `trees:yes` comes before `trees:no`; 12 other languages tried give today's order. Today that only changes which of the two a split keeps. With the weighted pick, the place in the list of best decks decides the deck, so such a player gets other questions from the same seed, and the E2E (en-US) can't see it. Fix: compare tags by code units in `questionGroups`. Measured: that gives exactly today's order in en-US, so nothing else moves. For the same reason write the weight as `1 / (n * n)`, not `n ** -2`: division is exact in every engine, `**` is not promised to be.
+
+MISSED:
+1. The regenerated profile 49 makes the game's first clue sentence with two full stops: "It lives in Dominican Rep.." (`$S/preview-fixed.txt:3493`; none in `preview-now.txt`). The animal's page strips one (`countryNamesIn`), the stored row keeps both. Fix `countryClue` for a name that ends in a full stop, or record that it is accepted.
+2. `DEFAULT_RUN` names seed 7 in the code (`scripts/e2e.mjs:49`). The mission's E2E plays the live pool and CI plays the dev copy, which gets 45 and 49 at the release. "Surprise me" then has other counts (best decks 7,092 → 7,180, measured), so a seed can reach every case under one pool and miss one under the other. Whatever seed is kept must reach them all under both pools, checked in Node before the full run.
+
+SHOULD-CONSIDER:
+1. Requests: say how many loads `repeat-photos.mjs` must show clean (270 or more with the two busy processes, as in the proof; five runs of the part say little at 3 bad loads in 100). Name the fallback if a double request still shows: the brief's, compare addresses.
+2. E2E item 5: build the pool with the builder `tests/clueGame/contentPool.ts` already has, not a second copy.
+3. The bot keeps its own draw of group and mystery, so F6 is closed for two callers of three. Say so in `dealer.ts`, or it reads as a copy someone forgot.
+4. Docs and handoff: `AGENTS.md`'s `E2E_PARTS` list gets `deals`; the handoff item says the Solenodon's page will show the Dominican Republic only (A8), so the owner can overrule it.
+5. E2E for A11: also one "Surprise me" round that asks `system:marine`, since the rule has two directions and the plan tests one.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -412,5 +430,6 @@ Write the unit tests' failure list into the test file before the code. The brute
 
 - 2026-12-31 19:29 UTC · Baseline: typecheck, lint and 326 unit tests pass. E2E 3964/3965: the one failure is the repeated photo request of item 4; the `requests` part alone passes 120/120. Balance bot and question counts saved for the before and after.
 - 2026-12-31 20:18 UTC · Architecture: findings and design written, with a working prototype in `$S/proto/`. Checked against the saved output: the bot moves by at most 2 points, only profiles 45 and 49 change, and the repeated photo request comes with `loading="lazy"` (4 bad loads in 134, none in 270 without it). No app code changed.
+- 2026-12-31 20:29 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (an unended request must fail a check; test `cdp.mjs` on the deploy's path; the draw must not follow the browser's language). Checked by hand against the code: the sort in Lithuanian and Latvian, the deploy path, the double full stop in profile 49's clue, and seed 7 in `DEFAULT_RUN` are as the review says. The Revision stage takes them. No app code changed.
 
 ## Summary
