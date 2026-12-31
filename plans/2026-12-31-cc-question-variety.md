@@ -55,7 +55,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -411,6 +411,36 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Seeded deals depend on locale.** I reproduced different decks for Asia seed 7 under English and Uzbek. Define a locale-independent ordering for deck enumeration.
+2. **A10 permits false privacy-test passes.** An unfinished request can trigger later requests after comparison. Keep the timeout bounded, but fail the affected check and report outstanding addresses.
+
+SHOULD-CONSIDER:
+1. Count rarity across groups whose best decks actually contain the question. In Asia, `diet:meat` qualifies for nine groups but appears in only one group's best decks.
+2. Cover unexpected browser disconnection alongside explicit CDP shutdown. Verify the shared client's deployment and website consumers.
+3. Test both directions of the marine spoiler rule.
+4. Verify the default E2E seed against both content pools.
+5. Review used `agent/cc-question-variety` at `9eabc013`. Remote freshness remains unverified because the read-only filesystem blocked fetching.
+
+**Checked by the lead, for the Revision** (`$S/scripts/astra-count.ts`, run from `$S/proto/`; prototype, today's profiles):
+
+- MUST-FIX 1 is real, and the same as Fable's 3. Uzbek also moves `covering:shell` and `habitat:shrubland`. Code-unit order equals en-US order inside every prefix, so Fable's fix covers it.
+- MUST-FIX 2 is the same as Fable's 1.
+- SHOULD-CONSIDER 1 is real: in Asia 9 groups can ask `diet:meat`, 1 has it in a best deck. Counting n over best decks asks slightly more different questions everywhere. It needs every group's best decks at load, which the design avoids, so the Revision weighs the load time against the gain:
+
+| Different questions after 25 / 100 rounds | n = groups that can ask it (A1) | n = groups with it in a best deck |
+|---|---|---|
+| Africa | 34.0 / 40.7 | 34.4 / 41.1 |
+| Asia | 26.3 / 34.2 | 27.0 / 35.1 |
+| North America | 28.7 / 33.3 | 28.9 / 33.5 |
+| South America | 25.1 / 30.3 | 25.2 / 30.4 |
+| Oceania | 23.0 / 26.7 | 23.3 / 26.9 |
+| "Surprise me" | 37.8 / 50.6 | 38.2 / 51.2 |
+
+- SHOULD-CONSIDER 5: `git fetch` ran afterwards. `origin/main` is still `2f3d5872`, this branch's base.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -431,5 +461,6 @@ SHOULD-CONSIDER:
 - 2026-12-31 19:29 UTC · Baseline: typecheck, lint and 326 unit tests pass. E2E 3964/3965: the one failure is the repeated photo request of item 4; the `requests` part alone passes 120/120. Balance bot and question counts saved for the before and after.
 - 2026-12-31 20:18 UTC · Architecture: findings and design written, with a working prototype in `$S/proto/`. Checked against the saved output: the bot moves by at most 2 points, only profiles 45 and 49 change, and the repeated photo request comes with `loading="lazy"` (4 bad loads in 134, none in 270 without it). No app code changed.
 - 2026-12-31 20:29 UTC · Fable review: APPROVE_WITH_CHANGES, 3 MUST-FIX (an unended request must fail a check; test `cdp.mjs` on the deploy's path; the draw must not follow the browser's language). Checked by hand against the code: the sort in Lithuanian and Latvian, the deploy path, the double full stop in profile 49's clue, and seed 7 in `DEFAULT_RUN` are as the review says. The Revision stage takes them. No app code changed.
+- 2026-12-31 20:31 UTC · Astra review: APPROVE_WITH_CHANGES, 2 MUST-FIX, both also in Fable's (the draw must not follow the browser's language; an unended request must fail a check). Checked on the prototype: both the Uzbek order and the `diet:meat` count are as it says. The Revision stage takes them. No app code changed.
 
 ## Summary
