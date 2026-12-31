@@ -52,7 +52,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -61,6 +61,43 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-31, branch `agent/cc-question-variety` `48609b55` = `origin/main` `2f3d5872` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-question-variety`.
+
+- `npm install` ran, no tracked file changed. No migration: the repo has none. `.env.local` points at live `phaser_june` (its comment says "dev copy", which is wrong), so it is read only here. Item 3 needs the dev copy: its settings are in `/srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy`.
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 326 pass, 0 fail. Logs `$S/baseline-{typecheck,lint,test}.log`. Not run: `npm run build`, `npm run e2e:site` (CI runs both).
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=75 npm run e2e:fresh`, seed 7: **3964/3965, exit 1**. The one failure is item 4's: "Africa's board, two gone: a reload asks for the same as with all five there". Nothing in `notReached`, no console errors. `E2E_PARTS=requests` alone, same code and seed: 120/120, exit 0. So every check has passed once, but not in one run. Artifacts `$S/baseline-e2e/full/` and `$S/baseline-e2e/requests-rerun/` (`report.json`, screenshots, `run.log`).
+- **E2E time** (about 40 min in all): chapter 272 s, panel 580 s, journal 302 s, card 410 s, requests 233 s, the rest is the game part. For a step, use `E2E_PARTS`. The parts never run side by side: 2 CPUs, timed loads, one `.next-e2e`.
+- **Live before the change:** `version.txt` = `2f3d5872`, the same as `origin/main`, so the release ships only this mission.
+- Disk 3.9 GB free (92% used).
+
+**Balance bot, before** (`$S/scripts/balance.sh $S/balance-before`, from the repo root: 400 rounds a place, seed 44, players careful, novice and random; about 3 min, two places at a time, which changes no number because each place is seeded). Full tables in `$S/balance-before/`. Compare only with a run of the same script.
+
+| Place | Careful: found, ★★★, moves left | Novice: found, ★★★, moves left | Random: found |
+|---|---|---|---|
+| World | 98%, 78%, 18.3 | 97%, 79%, 18.6 | 20% |
+| Africa | 99%, 82%, 19.4 | 99%, 84%, 19.5 | 20% |
+| Asia | 99%, 84%, 19.4 | 99%, 82%, 19.2 | 20% |
+| North America | 98%, 83%, 18.9 | 98%, 82%, 18.8 | 20% |
+| South America | 99%, 82%, 18.9 | 99%, 81%, 19.0 | 20% |
+| Oceania | 99%, 83%, 18.8 | 99%, 83%, 19.0 | 20% |
+
+**Question counts, before:** `$S/questions-before.txt` (times each question is asked, continents and world). Deck listing of every group, with region spread and timing: `$S/baseline-deals.txt` (fingerprint `f70223bb`; `dealClues` 139 ms for 175 groups, worst 9.9 ms). The counting scripts are copied to `$S/scripts/`.
+
+Pointers for the design (facts, no conclusions):
+
+- **The dealer:** `dealClues` `src/clueGame/animalBoard.ts:172` (rank `compareRanks` :159, tie on a hash of the set :209, cut-off :200), `questionGroups` :101 (one question a category per split :118), `fullTable` :126, `newAnimalRound` :415.
+- **Who calls `dealClues`:** `pickSuspectSet` :231 (only to ask whether a deck exists, once per animal at load), `newAnimalRound` :418, the bot `scripts/balance-044.ts:256`, and tests in `tests/clueGame/animalBoard.test.ts` (:276 deck the same for any order of ids; :332 the same as brute force; :753 a round's orders equal `dealClues`).
+- **The rng:** `useAnimalSession.ts:100-118`. `draw` takes the set, then the mystery, from `rng.current`, with up to 30 retries that depend on the recent mysteries; the board's seed comes from seed, round number and set. A chapter passes `given.questions` and skips the dealer.
+- **Saves:** a save resumes only if its rules version is today's (`useAnimalSession.ts:147`, now `055-2`), so a version bump drops rounds in progress at the release. The save holds the round's questions. After a restore the rng is reseeded from seed and round number (:151). A key added to the session drops older saves too (`fitsShape`, `savedGame.ts`).
+- **The trail:** `history` holds past mysteries only; nothing records past decks. `nextRound` :311.
+- **Countries:** `RANGES_SQL` `scripts/content.ts:52`; the rule is `HAVING count(*) >= 2` (:78). Only profiles 45 and 49 have `"countries": []`. What a running round keeps back: `src/clueGame/spoilers.ts` (`country` is kept only when a region is asked). Shown or used in `regions.ts`, `animalPage.ts`, `places.ts`, `questionMatchContent.ts`, `GlobeScreen.tsx`.
+- **Drawings:** lists in `src/clueGame/roundPanel.ts`, pictures in `src/components/animalBoard/tagDrawings.tsx`, frames in `CluePicture.tsx`. How the last mission tested with readers: `plans/2026-12-31-cc-continent-panel.md`, step 5. The owner's H54 still asks whether to draw five of these eight; the brief of this mission is a yes.
+- **Repeated photo requests, what the reports say.** Each pin's 120 px photo is normally asked for twice a load: by the grid's `<img>` (`AnimalCard.tsx:20`, `loading="lazy"`) and by the board (`BoardView.loadPhoto` :743, a CORS load). Its 330 px one is asked for once, by `loadPictures`. The Madagascar Tomato Frog's photo has one address at every size, so it is asked for three times.
+  - In the failed run here it was asked for 4 times in "none has left" (so the *reference* load had the extra), and 3 times in "two gone". CI's run failed the same check on the same photo.
+  - CI's run also had all five photos once more in "the end reloaded", named wrong (5 more, none less). That run and this one share seed 7.
+  - It comes and goes on one commit and one seed. The checks compare lists with counts (`difference`, `scripts/e2e/requests.mjs:398-475`).
+- **"requests never stopped":** `requests.mjs:174-182`: `settled` throws after 60 s while `pending` still holds a request. `pending` is cleared at a `go` or `reload` (:161, :167). It did not happen in either run.
 
 ## Architecture
 
@@ -84,5 +121,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 ## Decisions
 
 ## Log
+
+- 2026-12-31 19:29 UTC · Baseline: typecheck, lint and 326 unit tests pass. E2E 3964/3965: the one failure is the repeated photo request of item 4; the `requests` part alone passes 120/120. Balance bot and question counts saved for the before and after.
 
 ## Summary
