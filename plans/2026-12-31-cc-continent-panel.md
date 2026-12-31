@@ -52,7 +52,7 @@ New questions, rule or balance changes, the journal, the website.
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -61,6 +61,28 @@ New questions, rule or balance changes, the journal, the website.
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2026-12-31, branch `agent/cc-continent-panel` `d1ab064b` = `origin/main` `951eb379` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-continent-panel`.
+
+- `npm install` ran, no tracked file changed. No migration: the repo has none, and the mission writes nothing to the database. `.env.local` points at live `phaser_june` (read only here).
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 326 pass, 0 fail. Logs `$S/baseline-{typecheck,lint,test}.log`. Not run: `npm run build`, `npm run e2e:site` (CI runs both).
+- `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:fresh`, seed 7: **3543/3544, exit 1**. The one failure: "requests never stopped after the end of board 2 reloaded (1 on their way)". Nothing in `notReached`, no console errors. `E2E_PARTS=requests` alone, same code: 119/119, exit 0. So every check has passed once, but not in one run. It is the same flake as in cc-picture-grid's baseline, and was there before this mission. Artifacts `$S/baseline-e2e/full/` and `$S/baseline-e2e/requests-rerun/` (`report.json`, screenshots, `run.log`).
+- **E2E time** (38 min in all): chapter 271 s, panel 288 s, journal 301 s, card 381 s, requests 146 to 246 s, the rest is the game part. For a step, use `E2E_PARTS`. The parts never run side by side: 2 CPUs, timed loads, one `.next-e2e`.
+- **Live before the change:** `version.txt` = `951eb379`, the same as `origin/main`, so the release ships only this mission.
+- Disk 5.0 GB free (89% used).
+
+Pointers for the design (facts, no conclusions):
+
+- **Who has each sign:** `$S/holders.md` (made by `$S/holders.py` from `db/content/animals`): the 60 most common signs and the 28 question tags, each with every animal that has it. Check "true of every animal" there.
+- **The five note drawings the brief names:** camouflage: 34 animals (frogs, birds, cats, sloths, pangolins, turtles). Strong bite: 13. Flat body: 6 (3 turtles, 2 salamanders, 1 toad). Underwater breathing: 5 (3 turtles, 2 salamanders). Giant tortoise: 3, all giant tortoises.
+- **Two of the other five, not in the brief:** yellow legs is drawn as scaly legs under a shell's edge, and is also the Kori Bustard's and the Golden Poison Frog's. Webbed feet (18 animals) is also the Tiger's and the Giant Otter's.
+- **`inChapter`:** `AnimalGame.tsx` 16 lines besides its definition (:154), `GuideCard.tsx:89` (pencil score), `AnimalSheets.tsx:259-275` (how-to). `main[data-panel]`: `globals.css:94,108-118`.
+- **What reads the status row,** which goes: `AnimalGame.tsx:191,220,500,553`, `useCardCover.ts:10-40`; `scripts/e2e.mjs:1092-1108` (the "ux7 order" checks), `scripts/e2e/panel.mjs:104,470,491`, `scripts/e2e/card.mjs:280,633-638`. The gem floors: `scripts/e2e.mjs:1068`.
+- **Board size, continent today and with the chapter's panel** (px, the size tables in `scripts/e2e/panel.mjs`: `PHONES` and `WINDOWS`, `CHAPTER_SIZES`): 390x844 390 and 390; 360x800 360 and 360; 375x667 368 and 326; 360x640 341 and 299; 320x720 320 and 320; 375x548 265 and 263. The rows go from 56 to 44 on the tall phones.
+- **What only the status row used:** `StatusTicker`'s `pill` look and its `facts`, and the "N of 20 gems" hint on a question's tap (`AnimalGame.tsx:422`).
+- **Docs that call the panel a chapter's:** `docs/CLUE_MATCH.md:12,17,18`, `docs/CONTENT_SOURCES.md:188`, `AGENTS.md:52`.
+- **The prototype diff** was made before PR #119, which rewrote the round's end (`folded`, `endBox`), so its end-of-round part is out of date.
+- **The drawing tests:** `/srv/critter-ai/vault/research/critter-connect/field-hud.md` and `calm-panel.md`.
 
 ## Architecture
 
@@ -84,5 +106,7 @@ New questions, rule or balance changes, the journal, the website.
 ## Decisions
 
 ## Log
+
+- 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
 
 ## Summary
