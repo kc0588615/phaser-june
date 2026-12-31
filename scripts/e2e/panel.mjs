@@ -374,7 +374,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await page('Emulation.setEmulatedMedia', { features: [] });
     };
 
-    // ---- A chapter's picture panel ----
+    // ---- The picture panel, played on the chapter's boards ----
 
     /** Round `n`'s board of this seed's run, from the deal. Kept in `dealt`, so a later case can start from it in one load. */
     const dealt = {};

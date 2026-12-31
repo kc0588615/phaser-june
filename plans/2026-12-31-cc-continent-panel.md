@@ -666,7 +666,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Fix what you find. A fault gets an E2E check where the suite can see it, written before the fix.
   - Ends with: (Q); (E) `chapter,panel`; (A). `live-check.mjs` passes against a dev server on port 3100 (`node_modules/.bin/next dev -p 3100`; stop it after). What you looked at and found is in the Log.
 
-- [ ] **12. Docs.** §7 "Docs", and three it doesn't list: `docs/CLUE_MATCH.md`'s bullet on the grid ("a tap says '4 of 20 gems'"), `.claude/skills/playtest/SKILL.md` (sections 3 and 4 give the panel to a chapter only), and the header comments of `scripts/e2e/panel.mjs` and `tests/clueGame/roundPanel.test.ts`.
+- [x] **12. Docs.** §7 "Docs", and three it doesn't list: `docs/CLUE_MATCH.md`'s bullet on the grid ("a tap says '4 of 20 gems'"), `.claude/skills/playtest/SKILL.md` (sections 3 and 4 give the panel to a chapter only), and the header comments of `scripts/e2e/panel.mjs` and `tests/clueGame/roundPanel.test.ts`.
   - `docs/CONTENT_SOURCES.md`: how to add a drawing, with (R) in short, so new content can use it.
   - Ends with: (Q). `grep -rnEi "status row|chapter's (picture )?panel|chapter's board only" docs/*.md AGENTS.md CONTEXT.md .claude/skills src scripts tests` finds nothing that is no longer true.
 
@@ -1011,6 +1011,11 @@ From step 11 (looking at everything):
 - **`play.mjs` was made faster** after its first run: it waits for the page's own transitions, not fixed times, and `KINDS` and `STOP` limit it to the views asked for. It still plays at real speed, because the playtest judges the pace.
 - **The `card` part ran too,** which the step doesn't name: only it takes the `46-end-*` pictures.
 
+From step 12 (docs):
+
+- **How to add a drawing has a section of its own** in `docs/CONTENT_SOURCES.md` ("Adding a drawing"), not a line under "Writing a chapter": it is for every round now. It holds the rules, the readers' test in short, and the five question tags still on the category mark.
+- **Two comments outside the step's list** also spoke of the turtle chapter's panel and were put right: `HINT_MAX` in `roundHint.ts` and a heading in `panel.mjs`. No code changed.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -1031,5 +1036,6 @@ From step 11 (looking at everything):
 - 2026-12-31 09:09 UTC: Step 9. Fifteen question drawings (food, time of day, company, trees, young, eggs, long life) and the sign eggs on land: all 28 tags are drawn. The first test found two false and three that looked like something else, so eight were redrawn; then two new readers named all 16, large and in small grey, and a third agent found none false. Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 09:27 UTC: Step 10. Twelve habit signs, from scent marks to dung piles: all 28 tags and 20 new signs are drawn. The first test found none false; three were redrawn to be clearer, then two new readers named all 22 habits pictures, large and in small grey, and a third agent found none false. Bundle +7.2 KB gzipped; every continent question has a picture. Typecheck, lint and 326 unit tests pass; E2E `panel` 509/509, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 09:57 UTC: Step 11. Looked at the turtle rounds beside the baseline (same but for the giant tortoise) and at continent rounds at six sizes in light and dark: start, question open and answered, note drawn and in words, animal, end, next round. No fault; no code changed. Three rounds played to the next one (Africa twice, Asia), no console errors. The scripts for the end are written: `play.mjs`, `live-check.mjs` (6/6 on a dev server), `release-smoke.sh` (syntax checked only: it needs the merge commit). Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430 and `card` 198/198, nothing unreached (`$S/step-e2e`). Contact sheets: `$S/look/`.
+- 2026-12-31 10:00 UTC: Step 12. The docs, `AGENTS.md` and the playtest skill describe one screen for every round, and `docs/CONTENT_SOURCES.md` says how to add and test a drawing. The step's search for old wording finds nothing. Typecheck, lint and 326 unit tests pass; the drawings command as documented runs without a failure. Only docs and comments changed, so no E2E. Every step is checked: next is the final code review (Astra).
 
 ## Summary

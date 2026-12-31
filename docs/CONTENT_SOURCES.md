@@ -185,7 +185,7 @@ A chapter is a set of related animals, played as rounds with fixed boards, a rev
 - **Look-alikes** share a sign (`shared`), with a page for each of the two. Animals too alike for one board go in `apart` and can be shown as `twins`.
 - **`photo.shows`** lists what the photo shows, written by looking at it, for whoever writes its description. Someone can replace a photo under the same Commons page, so look again when you touch a chapter.
 - **`sources`** holds each page once, with the words relied on (`says`, verbatim).
-- **Pictures.** The board's picture panel draws a region, a weight, fresh water and grassland as questions, and ten signs as witness notes (`DRAWN_SIGNS` in `src/clueGame/roundPanel.ts`). Any other question or sign shows its category's mark beside its word, so a new chapter needs no drawing. To add one: a sign goes in `DRAWN_SIGNS` and `SIGN_DRAWINGS` (`src/components/animalBoard/signDrawings.tsx`), a ground in `GROUNDS` and `GROUND_LINES` (`tagDrawings.tsx` beside it). `CHROME_PATH=... node scripts/e2e/drawings.mjs <folder> <seed>` puts every drawing on one page. A drawing is the same for every animal with that sign, and never shows which kind of animal is the mystery.
+- **Pictures.** A question or a sign without a drawing still shows truly in the picture panel, so a new chapter needs none ([Adding a drawing](#adding-a-drawing)).
 
 **Not authored: how the five compare.** Beside the board's four questions, each review shows extra columns in its clue grid, the mystery's traits and one or two notes, all picked from the records (`src/clueGame/chapterCompare.ts`). Extra columns are up to four unasked traits that split the board, with at most one animal without a record. The notes are the first cited fact and the first hand-written clue, in the profile's order, that are 120 characters at most, aren't about threats and hold none of the `words` of the lines beside them. What has no cited page isn't shown as an answer or a note, so a gap in these never closes a chapter; a gap in an asked answer does.
 
@@ -199,6 +199,38 @@ A chapter is a set of related animals, played as rounds with fixed boards, a rev
 - that a line says no more than its quotes: go through it word by word;
 - that a photo description fits the photo: open it at phone size;
 - that the picked columns and notes suit: play each review, and open the home's. An answer can be true to our records and still surprise (a region is the game's map rule), and a note can be about trade, not the animal. A content build can change both.
+
+## Adding a drawing
+
+The board's picture panel shows each question and each witness note as a picture (`src/clueGame/roundPanel.ts` says which). A region gets a map and a weight gets bars; the rest are drawings. A sign without a drawing shows its words on a card, and a question without one its category's mark. Both are true, so new content never waits for a drawing. Questions that rounds deal and that have none today ("Surprise me" only, 10 of 468 on 2026-12-31): at sea (`system:marine`, `habitat:marine`), by night (`activity:night`), in groups (`social:groups`) and scales (`covering:scales`).
+
+**In the code.** Add the key to its list in `roundPanel.ts`, and typecheck asks for the drawing:
+
+| What | List | Drawing, in `src/components/animalBoard/` |
+|---|---|---|
+| a sign | `DRAWN_SIGNS` | `SIGN_DRAWINGS`, `signDrawings.tsx` |
+| a question | `DRAWN_TAGS` | `TAG_DRAWINGS`, `tagDrawings.tsx` |
+| a kind of ground | `Ground` and `GROUNDS` | `GROUND_LINES`, `tagDrawings.tsx` |
+
+`CluePicture.tsx` frames it and colours it by the camera's answer.
+
+**Rules.**
+
+- Draw the clue, not an animal. It must be true of its definition (`signs.ts`, or the question) and of **every** animal that has the tag, those that hold it only by another sign included (`heldSigns`).
+- It is the same for every animal, and never hints at the mystery or its kind: no colour, shape or place that fits only some holders.
+- No ✓, ✗ or hatching in it: they are the camera's answer. A bar only where the word itself says no or never (`toothless`, `never_climbs`).
+- Lines at least 1.2 units wide in the round of 36, so they hold when small.
+- A mark that carries the meaning is at least 3 to 1 against what is behind it, and the state is never told by colour alone.
+- Import it as the others are, never with `next/dynamic`: a file fetched on first use would tell which clue came up.
+
+**The test.** `node scripts/e2e/drawings.mjs <folder> <seed>` (with `CHROME_PATH` on the VPS) makes the pages, for each group (body, habits, places, life) with its old drawings too, since a new one must be told apart from those.
+
+1. Two fresh readers (new agents, told nothing) each get only the group's blind sheet, its small grey sheet and its word list, never `drawings-key.json`. They name every number, or say "don't know". If the sheet has a barred drawing, ask at the end what the bar means.
+2. A third fresh agent gets `drawings.png`, the definition and the list of every holder. It says whether the drawing is false for any, says more than the definition, or points at one kind.
+3. It passes when both readers name it at full size, neither takes it for another on the grey sheet, and the third finds nothing false. Otherwise redraw it and test the whole group again with new agents.
+4. A sign that keeps failing stays on its words, a question on its category's mark.
+
+Then run the E2E's `panel` part, which makes the same pages. How the present ones did, and why some look as they do: `plans/2026-12-31-cc-continent-panel.md`, "Drawing tests" and Decisions.
 
 ## Research access
 
