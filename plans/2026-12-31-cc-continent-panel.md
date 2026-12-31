@@ -643,7 +643,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Likely mix-ups: shell with `flat_shell` and `giant_tortoise`, feathers with `feather_crest`. Ask about the bar in `toothless`.
   - Ends with: (R); (Q); (E) `panel`; (A).
 
-- [ ] **9. Habits and life, the questions: fifteen tags and one sign.** §4. `diet:plants`, `:insects`, `:meat`, `:mixed`; `activity:day`, `:twilight`, `:any`; `social:alone`, `:pairs`; `trees:yes`; `young:one`, `:few`, `:many`; `birth:eggs`; `lifespan:long`; and `eggs_on_land`. Groups: habits (10 pictures) and life (6).
+- [x] **9. Habits and life, the questions: fifteen tags and one sign.** §4. `diet:plants`, `:insects`, `:meat`, `:mixed`; `activity:day`, `:twilight`, `:any`; `social:alone`, `:pairs`; `trees:yes`; `young:one`, `:few`, `:many`; `birth:eggs`; `lifespan:long`; and `eggs_on_land`. Groups: habits (10 pictures) and life (6).
   - Files as in step 8. This completes the 28 tags.
   - `young:one` changes the turtles' round 3 (it is in Decisions already).
   - Likely mix-ups: alone with pairs in grey, day with twilight, `birth:eggs` with `eggs_on_land`.
@@ -728,6 +728,38 @@ Every step with drawings also checks that a mark that carries the meaning is at 
 | toothless | 8 | 3 | right, the bar is "no teeth" | the same | both right | yes, nothing wrong | pass |
 | long_tongue | 8 | 3 | right, fairly sure | right, fairly sure | both right, unsure (a tail) | yes; one small remark (Decisions) | pass, by decision |
 | feather_crest | 8 | 3 | right | right | both right | yes, nothing wrong | pass |
+| diet:plants | 9 | 1 | right | right | both right | yes; a remark | not redrawn |
+| diet:insects | 9 | 1 | right | right | both right | yes, nothing wrong | pass |
+| diet:meat | 9 | 1 | right | right | both right | yes; a remark | not redrawn |
+| diet:mixed | 9 | 1 | right | right | both right | false: only a drumstick, and many holders eat bugs | redrawn |
+| activity:day | 9 | 1 | right | right | both right | yes, nothing wrong | pass |
+| activity:twilight | 9 | 1 | right | right | both right | yes, nothing wrong | pass |
+| activity:any | 9 | 1 | right | right | both right | yes, nothing wrong | pass |
+| social:alone | 9 | 1 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | redrawn with pairs |
+| social:pairs | 9 | 1 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; a remark | redrawn: looked like a pig's snout |
+| trees:yes | 9 | 1 | right | right | both right | yes, nothing wrong | pass |
+| young:one | 9 | 1 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | redrawn with the other two |
+| young:few | 9 | 1 | right | right | both right, B fairly sure | yes, nothing wrong | redrawn: looked like a paw print |
+| young:many | 9 | 1 | right | right | both right, fairly sure | yes, nothing wrong | redrawn: looked like a shower head |
+| birth:eggs | 9 | 1 | right | right | both right | yes; a remark | redrawn: a hen's egg, now rounder |
+| lifespan:long | 9 | 1 | right | right | both right | yes, nothing wrong | pass |
+| eggs_on_land | 9 | 1 | right | right | both right, fairly sure | false: a nest on a beach, wrong for frogs and dry-land tortoises | redrawn |
+| diet:plants | 9 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
+| diet:insects | 9 | 2 | right | right | both right | yes, nothing wrong | pass |
+| diet:meat | 9 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
+| diet:mixed | 9 | 2 | right | right | both right, B fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| activity:day | 9 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | pass |
+| activity:twilight | 9 | 2 | right | right | both right, A fairly sure | yes, nothing wrong | pass |
+| activity:any | 9 | 2 | right | right | both right | yes, nothing wrong | pass |
+| social:alone | 9 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| social:pairs | 9 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| trees:yes | 9 | 2 | right | right | both right | yes, nothing wrong | pass |
+| young:one | 9 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | pass |
+| young:few | 9 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | pass |
+| young:many | 9 | 2 | right | right | both right, B fairly sure | yes, nothing wrong | pass |
+| birth:eggs | 9 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
+| lifespan:long | 9 | 2 | right | right | both right | yes, nothing wrong | pass |
+| eggs_on_land | 9 | 2 | right | right | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
 
 The answers in full: `$S/drawings/<step>-<try>/answers.md`. The four old drawings of the body group, and the live freshwater and grassland in the places group, were named right too, large and small. A reader who gave no "sure" is noted only where it was the large sheet or "unsure".
 
@@ -777,7 +809,7 @@ Run once, after every step and the code review, in this order, one at a time. `S
    - `node $S/live-check.mjs https://play.critterconnect.org`: all OK. Run it alone: its touches misfire on a busy server.
 10. **The handoff item,** only once the smoke test passes, because its links must show the new game. Add it to `/srv/critter-ai/handoff/critter-connect.md` as **H54** (check "Last number used" first) and update that line. Title: "Judge the new clue drawings on your phone". It must have:
     - links to the page of drawings on GitHub, two continents and the turtle chapter;
-    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7); and shell, bare skin and long tongue, each with one small remark (Decisions, step 8);
+    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7); shell, bare skin and long tongue (Decisions, step 8), and only plants, only meat, plants & animals, lives alone, lives in pairs, lays eggs and eggs on land (Decisions, step 9), each with one small remark;
     - the turtle rounds' four changes beyond items 4 and 5, from Decisions;
     - any tag or sign that has no drawing after all;
     - the smaller boards, measured: 375x667, which he accepted, and the ones he hasn't seen;
@@ -915,6 +947,20 @@ From step 8 (body):
 - **Contrast:** every line is the ink colour, at least 7.7 to 1 on its fill.
 - **For the owner, about the data, not changed here:** the tapirs have "bare skin" but a short, sparse coat; the Golden Poison Frog has "long tongue"; no bird has "toothless".
 
+From step 9 (habits and life):
+
+- **All 28 question tags of the brief have a drawing now,** and the report lists no tag dealt on Africa without one.
+- **Differs from Architecture's table:**
+  - `diet:mixed` has a bug beside the sprig and the meat: with the meat alone it was false for the many that eat plants and bugs (Gambel's Quail, Sage Grouse, Plains-wanderer).
+  - `eggs_on_land` has no water. Eggs before a far shore were read as a nest on a beach, false for the four frogs and the dry-land tortoises. They lie on bare earth now.
+  - `social:alone` and `:pairs`: the ring is an uneven patch of ground, and the two dots stand aslant. Two dots side by side in a ring looked like a pig's snout.
+  - `young:*`: the young are beside the parent, not under it. Under it they looked like a paw print and a shower head.
+  - `diet:meat` is a drumstick; `lifespan:long` has two more sheets under the "20+" page, for the years.
+- **Seven pass with one small remark,** none false for a holder: only plants (leaves, though three holders eat mostly fruit, seeds or nectar); only meat (a drumstick, though the Giant Otter and the Shoebill eat fish); plants & animals (three things, though some eat no larger animals); alone (can look like a cell); pairs (the question also says "or small families"); lays eggs (a bird's egg, though frogs' are soft); eggs on land (eggs with a shell). Each is the usual sign for its word, and the word stands beside it. The handoff item names them.
+- **Weakest:** the social and the young dots. All four readers named them right, but said they needed the word list and the pictures beside each other. In the game the word stands beside the picture. "Mainly by day" was only "fairly sure" in the last test: its ground looks a little like a bowl.
+- **Contrast:** every line that carries the meaning is the ink colour, at least 4.8 to 1 on its fill (the lowest is the meat). The tree's trunk is 2.5, with its edge at 12 to 1 on the paper.
+- **For the owner, about the data, not changed here:** Kori Bustard, Great Indian Bustard, Sage Grouse and Malleefowl also lay on or in the ground, but don't have the sign `eggs on land`.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -932,5 +978,6 @@ From step 8 (body):
 - 2026-12-31 08:03 UTC: Step 6. The six false drawings are redrawn and the turtle figure is gone. Two fresh readers named all ten body signs, large and in small grey; a third agent found none false for any holder. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 08:27 UTC: Step 7. Twelve places drawings: six grounds, caves, land, and four signs. Six were redrawn after a first test; then two new readers named all twelve, large and in small grey, and a third agent found none false. New E2E check: a drawn question in its three states, on every phone size. Typecheck, lint and 326 unit tests pass; E2E `panel,journal` 1171/1171, nothing unreached (`$S/step-e2e`). On Africa 13 question tags still have no drawing (steps 8 and 9).
 - 2026-12-31 08:48 UTC: Step 8. Eight body drawings: fur, feathers, shell, bare skin, bony armor, toothless, long tongue and feather crest. Three tests, each with new agents: the first found three false for some animals, so five were redrawn, then two more. All six readers named every picture, large and in small grey, and the last truth check found none false. Typecheck, lint and 326 unit tests pass; E2E `panel` 507/507, nothing unreached (`$S/step-e2e`). On Africa 11 question tags still have no drawing (step 9).
+- 2026-12-31 09:09 UTC: Step 9. Fifteen question drawings (food, time of day, company, trees, young, eggs, long life) and the sign eggs on land: all 28 tags are drawn. The first test found two false and three that looked like something else, so eight were redrawn; then two new readers named all 16, large and in small grey, and a third agent found none false. Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430, nothing unreached (`$S/step-e2e`).
 
 ## Summary

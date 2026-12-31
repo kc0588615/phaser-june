@@ -98,4 +98,10 @@ export const SIGN_DRAWINGS: Record<DrawnSign, ReactNode> = {
     <path d="M10 14 Q13 9.5 18.5 11 Q24.5 9.5 26 15 Q28.5 20 24 23.5 Q20 27.5 15 25 Q8.5 24 9.5 19 Q8.5 16.5 10 14Z" fill="#ead9a8" stroke={ink} strokeWidth="1.6" />
     <path d="M3 9 q1.5 -1.6 3 0 t3 0 M26 7 q1.5 -1.6 3 0 t3 0 M2.5 27 q1.5 -1.6 3 0 t3 0 M27 28 q1.5 -1.6 3 0 t3 0 M15 31.5 q1.5 -1.6 3 0 t3 0 M15 5.5 q1.5 -1.6 3 0 t3 0" fill="none" stroke="#2f7596" strokeWidth="1.3" />
   </>,
+  // On bare earth: a shore, a nest or sand would be true of the turtles only, and some that have it are frogs.
+  eggs_on_land: <>
+    <path d="M-1 22.5 Q8 21 18 22.5 T37 22 V37 H-1Z" fill="#a98a62" stroke={ink} strokeWidth="1.6" />
+    <path d="M7 27.5 h2.4 M15.5 30.5 h2.4 M23.5 27 h2.4 M27 31 h1.6" stroke={ink} strokeWidth="1.3" />
+    {[[10.4, 17.4], [25.6, 17.6], [18, 18.4]].map(([cx, cy]) => <ellipse key={cx} cx={cx} cy={cy} rx="4.7" ry="5.3" fill={paper} stroke={ink} strokeWidth="1.5" />)}
+  </>,
 };

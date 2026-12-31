@@ -45,6 +45,12 @@ export const GROUND_LINES: Record<Ground, { fill: string; line: string; d: (k: n
   },
 };
 
+const SUN = '#f2c230';
+const WORM = 'M9.5 29 Q12 26 15 28.6 T21.5 28 T27 24.5 Q29 22.5 29.5 18.5';
+const PATCH = 'M9 7.6 Q15 2.6 22 5.2 Q30.4 6 31.8 13.6 Q34 21 28.6 26.6 Q23.6 32.6 16.4 30.2 Q7.4 30.6 5.4 23 Q1.6 14.6 9 7.6Z';
+
+const young = (at: ReadonlyArray<readonly [number, number]>, r: number) => at.map(([cx, cy]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} fill={ink} />);
+
 /** The drawing of each other tag that has one, in a round of 36 units, as the signs' (signDrawings.tsx). */
 export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
   // A patch of coat, combed down, with its ragged edge. A coat, a skin and a shell have no colour in particular here: each is right for some only.
@@ -86,10 +92,126 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
     <path d="M22 26 H37 V37 H20Z" fill="#d3e8f1" />
     <path d="M23.5 26 q2.2 -2.2 4.4 0 t4.4 0 t4.4 0 t4.4 0 M27.5 31 q2.2 -2.2 4.4 0 t4.4 0" fill="none" stroke="#2f7596" strokeWidth="1.3" />
     <path d="M-1 20.5 H18.5 Q22.5 20.5 24 26.5 Q25.5 32 31 37 H-1Z" fill="#8a6a45" stroke={ink} strokeWidth="1.6" />
-    <path d="M13 18.5 L8.7 11.5 A5 5 0 1 1 17.3 11.5Z" fill={ink} />
-    <circle cx="13" cy="9" r="1.9" fill={paper} />
+    <Marker x={13} y={18.5} />
   </g>,
+  'diet:plants': <Sprig />,
+  // Not only insects: "bugs and other small animals without backbones".
+  'diet:insects': <>
+    <path d="M8.5 9.5 L4.5 7 M7.5 14 H3 M8.5 18.5 L4.8 21.5 M17.5 9.5 L21.5 7 M18.5 14 H23 M17.5 18.5 L21.2 21.5 M11 5 L9 2.4 M15 5 L17 2.4" fill="none" stroke={ink} strokeWidth="1.5" />
+    <circle cx="13" cy="6.5" r="3" fill={ink} />
+    <path d="M13 8 Q19 8.5 19 15 Q18.5 22 13 22.5 Q7.5 22 7 15 Q7 8.5 13 8Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
+    <path d="M13 8 V22.5 M8.2 11.2 H17.8" stroke={ink} strokeWidth="1.4" />
+    <path d={WORM} fill="none" stroke={ink} strokeWidth="5.6" />
+    <path d={WORM} fill="none" stroke="#dfa99a" strokeWidth="2.8" />
+  </>,
+  'diet:meat': <Meat />,
+  // A bug too: it is what many of them eat besides plants.
+  'diet:mixed': <>
+    <g transform="translate(-4.6 3.6) scale(.8)"><Sprig line={1.7} /></g>
+    <g transform="translate(13.4 2.2) scale(.5)"><Meat line={2.6} /></g>
+    <path d="M20 22.5 L17.6 21 M19.6 25.5 H16.8 M20 28 L17.8 29.8 M26 22.5 L28.4 21 M26.4 25.5 H29.2 M26 28 L28.2 29.8" stroke={ink} strokeWidth="1.2" />
+    <circle cx="23" cy="20.6" r="1.8" fill={ink} />
+    <ellipse cx="23" cy="25.6" rx="3.6" ry="4.4" fill="#cfcac0" stroke={ink} strokeWidth="1.3" />
+    <path d="M23 21.4 V30" stroke={ink} strokeWidth="1.2" />
+  </>,
+  'activity:day': <>
+    <path d={rays(18, 13.5, 8.2, 11, 36, 0, 324)} stroke={ink} strokeWidth="1.6" />
+    <circle cx="18" cy="13.5" r="5.8" fill={SUN} stroke={ink} strokeWidth="1.6" />
+    <path d="M-2 28.5 H38 V38 H-2Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
+  </>,
+  'activity:twilight': <>
+    <path d={rays(18, 24, 11.6, 15, 30, 180, 360)} stroke={ink} strokeWidth="1.6" />
+    <path d="M9 24 A9 9 0 0 1 27 24Z" fill={SUN} />
+    <path d="M9 24 A9 9 0 0 1 27 24" fill="none" stroke={ink} strokeWidth="1.6" />
+    <path d="M-2 24 H38 V38 H-2Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
+  </>,
+  // One disc in a sky that is half day, half night.
+  'activity:any': <>
+    <path d="M18 -1 H37 V37 H18Z" fill={ink} />
+    <path d={rays(18, 18, 11, 14.2, 36, 108, 252)} stroke={ink} strokeWidth="1.6" />
+    <path d="M18 9.5 A8.5 8.5 0 0 0 18 26.5Z" fill={SUN} stroke={ink} strokeWidth="1.6" />
+    <path d="M18 9.5 A8.5 8.5 0 0 1 18 26.5 Q23 18 18 9.5Z" fill={paper} />
+    <path d="M28.5 10 h.1 M31.5 17 h.1 M26 28 h.1 M24 5.5 h.1" stroke={paper} strokeWidth="2" />
+  </>,
+  // A piece of ground, and a dot for each that lives there. Not a round one: with two dots it is a snout.
+  'social:alone': <>
+    <path d={PATCH} fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    <circle cx="19" cy="17.5" r="3.4" fill={ink} />
+  </>,
+  'social:pairs': <>
+    <path d={PATCH} fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    <circle cx="16.2" cy="20.6" r="3.4" fill={ink} />
+    <circle cx="21.4" cy="14.4" r="3.4" fill={ink} />
+  </>,
+  // The marker is up in the crown: it is where they live, not the tree, that is asked.
+  'trees:yes': <>
+    <path d="M15.5 36 V22 H20.5 V36Z" fill="#8a6a45" stroke={ink} strokeWidth="1.5" />
+    <path d="M10 25.5 Q3 25 3.6 18.5 Q2.6 12.5 8.5 10.6 Q10.5 3 18 3.2 Q25.5 3 27.5 10.6 Q33.4 12.5 32.4 18.5 Q33 25 26 25.5Z" fill="#b5d19b" stroke={ink} strokeWidth="1.6" />
+    <Marker x={18} y={21.5} />
+  </>,
+  // A parent and its young, beside it: under it they are a paw. The second of "1 or 2" is only an edge.
+  'young:one': <>
+    <circle cx="11.5" cy="18" r="7" fill={ink} />
+    <circle cx="25.2" cy="12.6" r="3.5" fill={ink} />
+    <circle cx="25.2" cy="23.4" r="3.4" fill="none" stroke={ink} strokeWidth="1.4" strokeDasharray="2.1 1.46" strokeLinecap="butt" />
+  </>,
+  'young:few': <>
+    <circle cx="10" cy="18" r="6.6" fill={ink} />
+    {young([[21, 8.4], [28.6, 12.6], [21.6, 17.4], [29.4, 21.4], [21.4, 26.6]], 2.6)}
+  </>,
+  'young:many': <>
+    <circle cx="9" cy="18" r="6" fill={ink} />
+    {young([[17.5, 6.5], [22.3, 5.2], [26.8, 8.2], [20.6, 10.2], [30.4, 12.4], [25, 12.8], [19.6, 14.8], [28.8, 17.2], [23.6, 17.8], [33, 17.6], [19.2, 20.4], [27.4, 22], [31.6, 23.2], [23, 24.2], [18.2, 26], [27.4, 27], [22.2, 29], [17.2, 30.8]], 1.6)}
+  </>,
+  'birth:eggs': <path d="M18 4.4 C24 4.4 28.4 13 28.4 20 C28.4 27 24 31.4 18 31.4 C12 31.4 7.6 27 7.6 20 C7.6 13 12 4.4 18 4.4Z" fill={SKIN} stroke={ink} strokeWidth="1.7" />,
+  // The sheets under it are the years gone by.
+  'lifespan:long': <>
+    <path d="M12 11.4 H30 V29 H12Z" fill={SKIN} stroke={ink} strokeWidth="1.3" />
+    <path d="M9.4 9.4 H27.6 V27 H9.4Z" fill={SKIN} stroke={ink} strokeWidth="1.3" />
+    <path d="M5.8 7.4 H25.2 V25 H5.8Z" fill={paper} stroke={ink} strokeWidth="1.5" />
+    <path d="M5.8 7.4 H25.2 V11.4 H5.8Z" fill={ink} />
+    <path d="M10.6 5.2 V8.6 M20.4 5.2 V8.6" stroke={ink} strokeWidth="2.8" />
+    <text x="15.5" y="21.8" textAnchor="middle" fontSize="9.8" fontWeight="700" fill={ink}>20+</text>
+  </>,
 };
+
+/** Where they live, its point at (x, y). */
+function Marker({ x, y }: { x: number; y: number }) {
+  return <>
+    <path d={`M${x} ${y} L${x - 4.3} ${y - 7} A5 5 0 1 1 ${x + 4.3} ${y - 7}Z`} fill={ink} />
+    <circle cx={x} cy={y - 9.5} r="1.9" fill={paper} />
+  </>;
+}
+
+/** A stem with leaves on both sides. `line`: thicker where it is drawn smaller, as the meat's. */
+function Sprig({ line = 1.5 }: { line?: number }) {
+  const leaf = (x: number, y: number, turn: number) => <path key={`${x} ${y} ${turn}`} transform={`translate(${x} ${y}) rotate(${turn})`} d="M0 0 Q-5 -5 0 -12 Q5 -5 0 0Z M0 0 V-7" />;
+  return (
+    <g fill="#a3c585" stroke={ink} strokeWidth={line}>
+      <path d="M18 34 Q17 24 18 13" fill="none" strokeWidth="1.8" />
+      {[leaf(17.6, 28, -62), leaf(17.6, 25, 62), leaf(17.7, 20.5, -52), leaf(17.7, 17.5, 52), leaf(18, 14.5, 0)]}
+    </g>
+  );
+}
+
+/** Meat on a bone. */
+function Meat({ line = 1.7 }: { line?: number }) {
+  return (
+    <g transform="translate(1.6 -.4) scale(.94)" stroke={ink} strokeWidth={line}>
+      <path d="M15 17.5 L7.5 25 Q3.6 24 3.4 27.2 Q3.6 29.6 6.2 29.4 Q6.2 32.2 8.6 32.2 Q11.8 32 10.8 28.2 L18.3 20.8Z" fill={paper} />
+      <path d="M12 24 Q9.4 14.6 16.6 8 Q24.4 1.8 30.4 6.6 Q35 13 28.4 20 Q21.6 26.6 12 24Z" fill="#dd8b78" />
+      <path d="M17.6 13.4 Q20 9.8 24 8.8" fill="none" stroke={paper} />
+    </g>
+  );
+}
+
+/** Lines out from (x, y), one every `step` degrees between two angles: 0 is right, then clockwise. */
+function rays(x: number, y: number, near: number, far: number, step: number, first: number, last: number): string {
+  return Array.from({ length: (last - first) / step + 1 }, (_, i) => {
+    const angle = (first + i * step) * Math.PI / 180, at = (r: number) => `${(x + r * Math.cos(angle)).toFixed(2)} ${(y + r * Math.sin(angle)).toFixed(2)}`;
+    return `M${at(near)} L${at(far)}`;
+  }).join(' ');
+}
 
 /** One feather, its quill at (x, y), pointing up and then turned: also a crest's. Round at the tip, as a leaf isn't. */
 export function Feather({ x, y, turn, length, width }: { x: number; y: number; turn: number; length: number; width: number }) {
