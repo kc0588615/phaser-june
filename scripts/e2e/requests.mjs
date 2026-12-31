@@ -3,12 +3,13 @@
 // continent picked, a seeded round, the journal opened, scrolled to its end, closed and opened again.
 // Then the turtle chapter (plan 2026-12-25-cc-turtle-badge, What the servers see). Opening a board is the player's own
 // tap, so it may show which round's board is open; won or lost, the animal, score, badge, met turtles and journal may not.
-// The continent game keeps to the same: all an end card or a field guide can need is asked for as the board is dealt.
+// The continent game keeps to the same: all an end card, a field guide or the panel can need is asked for as the board is dealt.
 // Our server's requests are read from CDP, workers' too. Wikimedia's go to a stub here, which logs what it receives:
 // CDP's own order can't prove the order a server sees, and Wikimedia is spared 3 x 115 photos.
 import http from 'node:http';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
+import { plannedBoard } from './plannedBoard.mjs';
 import { JOURNAL, closeJournal, openJournal as openTheJournal } from './journalSheet.mjs';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -357,11 +358,44 @@ const openGuides = async id => {
 };
 const lastGuide = shows('[role=dialog] [data-guide-number="5"][aria-current]');
 
-/** A continent's round, dealt twice from one save: named right with an empty journal after a look at every field guide, and
+/** On the board just dealt: a move that brings a witness note, a tap on each question, and a tap on the note, each a step.
+ *  Whatever the panel then draws, a request for it would tell what came up. */
+async function readPanel({ evaluate, reload }, step, check, label) {
+  const shown = kind => ({ until: kind => document.querySelector('[data-round-panel]').dataset.roundPanel === kind, args: [kind], what: `a ${kind} in the panel` });
+  const { orders, suspects } = await evaluate(() => window.__cc.clue());
+  const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: [orders[0].gem], witness: true }] });
+  // Written as the page goes, or the game's own last save would replace it.
+  await evaluate((key, board) => window.addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), board }))), PLACE_KEY, board);
+  await step('the planned board', () => reload(freshBoard), freshBoard);
+  await step('a move that brings a note', () => evaluate(async swap => {
+    // The witness gem on its way to the notes button: drawn from a picture the page already has, or left out.
+    window.__noteFlights = [];
+    new MutationObserver(changes => {
+      for (const gem of changes.flatMap(({ addedNodes }) => [...addedNodes])) if (gem.matches?.('.ev-fly') && gem.querySelector('img').src.startsWith('blob:')) void gem.querySelector('img').decode().then(() => window.__noteFlights.push('drawn'), () => window.__noteFlights.push('broken'));
+    }).observe(document.body, { childList: true });
+    for (let tries = 0; tries < 3; tries++) { // a swipe within one long frame is no swipe
+      const { counted, blocked, timedOut } = await window.__cc.drag(swap, { input: 'touch', timeoutMs: 30_000 });
+      if (counted || blocked || timedOut) return;
+    }
+  }, swap), shown('note'));
+  const flights = await evaluate(() => window.__noteFlights);
+  check(`${label}: the witness gem flies to the notes, its picture there`, flights.join() === 'drawn', JSON.stringify(flights));
+  await step('a tap on each question', () => evaluate(async () => {
+    for (const button of document.querySelectorAll('table[aria-label="Evidence"] th[data-tag] button')) {
+      button.click();
+      await new Promise(resolve => setTimeout(resolve, 400));
+    }
+  }), shown('question'));
+  await step('a tap on the note', () => evaluate(() => document.querySelector('[data-chip]').click()), shown('note'));
+}
+
+/** A continent's round, dealt twice from one save: named right with an empty journal after a look at the panel and every field guide, and
  *  named wrong with every animal found. Both ask for the same, for nothing once the board is there, and a reload of the
  *  card for what a reload of the board asks. */
 async function checkContinentEnds({ inContext, finds, species, place, seed, check, report }) {
   const kept = report.requests.continentEnds = {};
+  /** The steps that load the page, and so ask for all of it. */
+  const LOADS = ['the deal', 'the planned board', 'the end reloaded'];
   const play = ({ won, found }) => inContext({ device: finds(found) }, async tab => {
     const { evaluate, reload, mark, askedSince } = tab;
     const start = mark();
@@ -372,7 +406,10 @@ async function checkContinentEnds({ inContext, finds, species, place, seed, chec
     // The tab keeps a font from its first load, so the reload doesn't ask for it again.
     const fonts = askedSince(start).ours.filter(line => CARD_FONTS.includes(line));
     const { mysteryId, suspects } = await evaluate(() => window.__cc.clue());
-    if (won) await step('the field guides', () => evaluate(openGuides, suspects[0]), lastGuide);
+    if (won) {
+      await readPanel(tab, step, check, `requests: ${place.name}'s round`);
+      await step('the field guides', () => evaluate(openGuides, suspects[0]), lastGuide);
+    }
     const ended = board(mysteryId, won ? 'found' : 'lost');
     await step('the end', () => evaluate(id => window.__nameIt(id), won ? mysteryId : suspects.find(id => id !== mysteryId)), ended);
     await step('the end reloaded', () => reload(ended), ended);
@@ -388,8 +425,8 @@ async function checkContinentEnds({ inContext, finds, species, place, seed, chec
     check(`${label}: ${name}: the same requests named right with none found and named wrong with all found`, diffs.every(isSame), diffs.map(brief).join(' '));
   }
   for (const [run, steps] of [['named right', right.steps], ['named wrong', wrong.steps]]) {
-    const later = Object.entries(steps).filter(([name]) => name === 'the field guides' || name === 'the end').flatMap(([, { ours, wikimedia }]) => [...ours, ...wikimedia]);
-    check(`${label}, ${run}: nothing is asked for after the deal`, later.length === 0, later.slice(0, 4).join(' '));
+    const later = Object.entries(steps).filter(([name]) => !LOADS.includes(name)).flatMap(([, { ours, wikimedia }]) => [...ours, ...wikimedia]);
+    check(`${label}, ${run}: nothing is asked for after the deal${run === 'named right' ? ', not by a move that brings a note, a tap on a question or on the note, or a field guide' : ''}`, later.length === 0, later.slice(0, 4).join(' '));
     const diffs = ['ours', 'wikimedia'].map(server => difference(steps['the deal'][server], steps['the end reloaded'][server]));
     check(`${label}, ${run}: a reload asks for the same while playing and on its card`, diffs.every(isSame), diffs.map(brief).join(' '));
   }

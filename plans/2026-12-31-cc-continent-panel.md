@@ -601,7 +601,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - If it runs long, the split point is before "The two cards' room" (code and check): that fault is in chapters today, so nothing gets worse meanwhile.
   - Ends with: (Q); `rm -rf .next-e2e`; (E) `game,chapter,panel,card`; (A). `grep -rnE "data-panel(=|\])|data-status-row|statusRow" src` finds nothing. The four turtle changes in Decisions are still the only ones in a turtle round.
 
-- [ ] **3. The cases only a continent deals.** §2 (long names, "Surprise me"), §3 (last sentence), §6 "Fit", "Surprise me" and the `requests.mjs` row.
+- [x] **3. The cases only a continent deals.** §2 (long names, "Surprise me"), §3 (last sentence), §6 "Fit", "Surprise me" and the `requests.mjs` row.
   - Files: `scripts/e2e/savedRounds.mjs`, `panel.mjs`, `requests.mjs`. App code only if a check finds a fault.
   - Trap: `seedFinder` can't find these rounds as it is. `wanted` sees only the kinds of question, and it knows only continents. Give `wanted` the round as a third argument (its questions and its notes), and allow a null place. `savedRounds` must also take "Surprise me": address `/explore/`, `requested: null`. `card.mjs` and `journal.mjs` use both functions, so their calls must keep working.
   - Trap: one set in 117 asks four regions, so 500 seeds may just miss it. Let this one search go further.
@@ -796,6 +796,13 @@ From step 2 (one layout):
 
 - **New checks:** the two cards' room at 375x548, 375x568 and 375x592; and the panel in every frame from a round's end to the next round ("Next animal" and "New trail", at 375x568 and 1280x800).
 
+From step 3 (the cases only a continent deals):
+
+- **A move that brought a note told our server so,** in every game, before this mission too. The witness gem that flies to the notes button was a new `<img>` of `purple.svg`, which the browser asks for again. The other gems' pictures are in the grid's heads, so theirs never ask. Now `useShownOrders.ts` has it loaded with the board through `pictures.ts` and draws the flight from that. If the picture isn't there yet, the gem doesn't fly; the note comes all the same. Holding an `Image` of it was tried first and still asked.
+- **The longest name runs at all 19 sizes,** not only the four in Architecture: it is the same check as the chapter's.
+- **`seedFinder` throws by itself** when no seed fits (`orNull` for the one caller that tries several continents), so `card.mjs` and `journal.mjs` lost their copies of that line.
+- **Another rare flake in the `requests` part:** "a reload asks for the same while playing and on its card" (and its twin "the end reloaded") saw one pin photo asked for once more, a different one each time, in 2 of the first 3 runs. Also in the run named wrong, which has no new step. 26 reloads of a round, on a slowed Chrome too, never showed it (`$S/scripts/repeat-photos.mjs`), and this mission changes nothing in how the grid and the board ask for photos. The photo was not the mystery's. If it is the only failure, run `E2E_PARTS=requests` once more, as for the known flake.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -807,5 +814,6 @@ From step 2 (one layout):
 - 2026-12-31 05:14 UTC: Steps by `planner`: 12 steps (layout 1 to 3, words card 4, file split and page of drawings 5, drawings 6 to 10, a look at everything 11, docs 12) and the Verification. The steps' counts match the brief (28 tags, 6 redraws, 20 signs); the paths, commands and code claims they rest on were spot-checked. Plan only; no code changed, no tests run.
 - 2026-12-31 05:37 UTC: Step 1. The status line says only hints and what just happened: the clue facts, "Clue n of m" and "N of 20 gems" are gone. Typecheck, lint and 326 unit tests pass; E2E `game,panel` 1747/1747, nothing unreached (`$S/step-e2e`). Against the baseline, the only status line, panel and game checks gone are the ones listed in Decisions.
 - 2026-12-31 06:27 UTC: Step 2. Every round, continent or chapter, has the one layout: the panel, the grid, the board. The panel starts again each round, the grid unfolds without a slide, and each card measures its own room. Typecheck, lint and 326 unit tests pass; E2E `game,chapter,panel,card` 2962/2962, nothing unreached (`$S/step-e2e`). Sizes before and after, and every check changed, are in Decisions.
+- 2026-12-31 07:12 UTC: Step 3. The longest continent name fits at every size with Rule out and Bring back; "Surprise me" with four answered regions shows three whole captions at 375x667 and 320x720. The new requests check found a fault: the witness gem's flight asked the server for its picture, so a note could be told from the requests. Fixed. Typecheck, lint and 326 unit tests pass; E2E `panel,journal,card,requests` 1327/1327, nothing unreached (`$S/step-e2e`).
 
 ## Summary

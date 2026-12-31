@@ -8,7 +8,7 @@ import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD } from './chapterKeys.mjs';
 import { drag as dragFrom } from './drag.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, SEEDS, savedRounds, seedFinder } from './savedRounds.mjs';
+import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const GUIDE = '[role=dialog]:has([data-guide-section])';
 const BODY = `${GUIDE} [role="region"]`;
@@ -70,11 +70,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     const animalOf = id => animals.find(animal => animal.id === id);
     const seedFor = await seedFinder(importSrc, animals);
     const { dealTurtles } = savedRounds(tab, { base, seed, continent: 'africa' });
-    const roundsOn = (continent, wanted) => {
-      const dealt = seedFor(continent, wanted);
-      if (!dealt) throw new Error(`none of ${SEEDS} seeds on ${continent} deals the round wanted`);
-      return savedRounds(tab, { base, seed: dealt, continent });
-    };
+    const roundsOn = (continent, wanted) => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent });
 
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const setSize = async ([width, height, mobile]) => {

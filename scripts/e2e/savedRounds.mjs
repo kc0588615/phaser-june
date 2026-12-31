@@ -1,34 +1,35 @@
-// A continent's game put in the tab and dealt from a seed, then changed and loaded again: how a part reaches the case it is
-// about without playing to it. A game from ?seed= is never saved, so these start from a save.
+// A game on a continent, or with animals from everywhere ("Surprise me"), put in the tab and dealt from a seed, then
+// changed and loaded again: how a part reaches the case it is about without playing to it. A game from ?seed= is never saved, so these start from a save.
 import { BOARD_KEY, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
 
 export const EXPLORE_KEY = 'cc:explore:game';
-/** Seeds tried for a round that asks what a check is about. */
-export const SEEDS = 500;
+/** Seeds tried for a round that is what a check is about. */
+const SEEDS = 500;
 /** Tries at one swipe (as in panel.mjs): one within a single long frame is no swipe. */
 const SWIPES = 3;
 
-/** The first seed (null for none of SEEDS) whose first round on `continent` asks what `wanted(kinds, mysteryId)` says, dealt as useAnimalSession.ts does, by the game's own functions. */
+/** The first seed whose first round on `continent` (null: animals from everywhere) is what `wanted(kinds, mysteryId, round)` says, `kinds`
+ *  being those of its questions: dealt as useAnimalSession.ts does, by the game's own functions. Throws when none of `seeds` is, or gives null with `orNull`. */
 export async function seedFinder(importSrc, animals) {
   const [{ ANIMAL_RULES, newAnimalRound, pickSuspectSet }, { makeBook, poolFor, prefixOf }, { mulberry32 }] = await Promise.all(['clueGame/animalBoard', 'clueGame/questionMatch', 'lib/seededRng'].map(name => importSrc(`${name}.ts`)));
   const book = makeBook(animals);
-  return (continent, wanted) => {
+  return (continent, wanted, { seeds = SEEDS, orNull = false } = {}) => {
     const ids = poolFor(animals, continent);
     const sets = ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
-    if (sets.length === 0) return null;
-    for (let tried = 1; tried <= SEEDS; tried++) {
+    for (let tried = 1; tried <= seeds && sets.length > 0; tried++) {
       const random = mulberry32(tried);
       const suspects = sets[Math.floor(random() * sets.length)], mysteryId = suspects[Math.floor(random() * suspects.length)];
-      const { orders } = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId, place: continent });
-      if (wanted(orders.map(order => prefixOf(order.tag)), mysteryId)) return tried;
+      const round = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId, place: continent });
+      if (wanted(round.orders.map(order => prefixOf(order.tag)), mysteryId, round)) return tried;
     }
-    return null;
+    if (orNull) return null;
+    throw new Error(`none of ${seeds} seeds on ${continent ?? 'any continent'} deals the round wanted`);
   };
 }
 
-/** For one tab (`openPage`): `deal()` starts round 1 of `seed` on `continent`, `resumeWith` loads a saved round with a change made to it. */
+/** For one tab (`openPage`): `deal()` starts round 1 of `seed` on `continent` (null: "Surprise me"), `resumeWith` loads a saved round with a change made to it. */
 export function savedRounds({ page, evaluate, waitFor }, { base, seed, continent }) {
-  const path = `/explore/?place=continent:${continent}`;
+  const path = continent ? `/explore/?place=continent:${continent}` : '/explore/';
   let firstDeal = null;
 
   /** Runs `start` and waits for its board. The mark on the old window stops the wait from matching the page before: a navigation resolves before it unloads. */
@@ -58,7 +59,7 @@ export function savedRounds({ page, evaluate, waitFor }, { base, seed, continent
       return;
     }
     await load(() => page('Page.navigate', { url: `${base}${path}` }));
-    await reloadWith(EXPLORE_KEY, { v: 1, seed, requested: continent, session: { round: { place: null } }, board: null });
+    await reloadWith(EXPLORE_KEY, { v: 1, seed, requested: continent, session: { round: {} }, board: null });
     await waitFor((key, seed) => JSON.parse(sessionStorage.getItem(key))?.seed === seed, 'the seeded round', 10_000, EXPLORE_KEY, seed);
     firstDeal = await saved(EXPLORE_KEY);
   };

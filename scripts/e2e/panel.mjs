@@ -1,7 +1,8 @@
 // The evidence table and the picture panel up close (plans 2026-12-27-cc-picture-grid, 2026-12-31-cc-continent-panel), which
 // are the same in a continent's rounds and a chapter's. On both: their sizes on every phone and window. On a continent's board:
 // a question filling up to its answer, the answer cells in play and at the review, the mystery's row rising when a round ends,
-// the room for the two cards, and the panel starting anew with each round (a chapter loads a new board for each). On the
+// the room for the two cards, the panel starting anew with each round (a chapter loads a new board for each), and what only a
+// continent or "Surprise me" deals: the longest name, and four regions asked at once. On the
 // chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
 // brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game
 // saved in the tab, changed where a case needs it, then reloaded.
@@ -9,7 +10,7 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, savedRounds } from './savedRounds.mjs';
+import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
 /** The phone most checks are made on. */
@@ -39,7 +40,9 @@ const SIZES = [
 ];
 /** The strip's height, and the smallest panel's. The lines the status line has room for: three from this height on, else two. */
 const STRIP = 28, COMPACT_STRIP = 24, COMPACT_PANEL = 42, TALL_PANEL = 136;
-const LONGEST_NAME = 'Yangtze Giant Softshell Turtle';
+const LONGEST_NAME = 'Yangtze Giant Softshell Turtle', LONGEST_ON_CONTINENTS = 'Southern Yellow-billed Hornbill';
+/** Seeds tried for the round with four regions: one set of animals in 117 asks for as many. */
+const FAR_SEEDS = 5000;
 /** Notes put in the saved round: more than one row of the panel holds. */
 const NOTES = 5;
 /** What a region question's map shows once every region is answered (plan, Design 4): the regions on it, and those that
@@ -479,22 +482,36 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await shoot('30-panel-start', { dark: false });
       await click(pillOf(id));
       await checkSizesOf('a chapter');
-      // Everything in place: notes, the longest name, and the button in both its words.
       await setSize(PHONE);
       await resumeWith(({ session: { round } }) => collect(round, NOTES), BOARD_KEY);
+      await checkLongestName('a chapter', id, LONGEST_NAME);
+    };
+
+    /** Everything in place: the board's five notes, this longest name, and the button in both its words, at every size. */
+    const checkLongestName = async (game, id, name) => {
       await click(pillOf(id));
       for (const { size, panel } of SIZES) {
         await setSize(size);
         for (const words of ['Rule out', 'Bring back']) {
           const lines = panel === COMPACT_PANEL ? 0 : panel >= TALL_PANEL ? 3 : 2;
-          const fits = seen => isSize(size)(seen) && seen.kind === 'animal' && seen.label === LONGEST_NAME && seen.rule?.words === words && seen.chips.length === NOTES && seen.misfits.length === 0 && (lines === 0 ? seen.line === null : seen.line?.room >= lines)
-            && seen.notes.count === 1 && seen.notes.inPanel && seen.facts.join() === (words === 'Rule out' ? '' : 'Ruled out') && seen.crossed === (words === 'Bring back') && seen.picture === LONGEST_NAME;
+          const fits = seen => isSize(size)(seen) && seen.kind === 'animal' && seen.label === name && seen.rule?.words === words && seen.chips.length === NOTES && seen.misfits.length === 0 && (lines === 0 ? seen.line === null : seen.line?.room >= lines)
+            && seen.notes.count === 1 && seen.notes.inPanel && seen.facts.join() === (words === 'Rule out' ? '' : 'Ruled out') && seen.crossed === (words === 'Bring back') && seen.picture === name;
           const seen = await panelWhen(fits);
-          check(`panel: at ${size.join('x')} "${LONGEST_NAME}" with "${words}" fits whole: one notes button, controls of 24 px and up, ${lines || 'no'} lines of messages`, fits(seen), JSON.stringify(seen));
+          check(`panel: ${game}, at ${size.join('x')} "${name}" with "${words}" fits whole: one notes button, controls of 24 px and up, ${lines || 'no'} lines of messages`, fits(seen), JSON.stringify(seen));
           await click('[data-panel-rule]'); // to the other word
         }
       }
       await setSize(PHONE);
+    };
+
+    /** The longest name on any continent, a letter longer than the longest turtle's. */
+    const checkContinentName = async () => {
+      const { id } = animals.find(({ name }) => name === LONGEST_ON_CONTINENTS);
+      const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { suspects, notesLeft }) => suspects.includes(id) && notesLeft.length >= NOTES) });
+      await game.deal();
+      await game.resumeWith(({ session: { round } }) => collect(round, NOTES));
+      await checkLongestName('a continent', id, LONGEST_ON_CONTINENTS);
+      await shoot('31-panel-longest-name');
     };
 
     /** In the page: the panel's controls, whenever they change, until `window.__stopGates()`. */
@@ -1114,22 +1131,55 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await setSize(PHONE);
     };
 
+    /** The regions on the panel's map with how each is drawn, its ✓ and ✗, and the captions for those off it. */
+    const mapNow = () => evaluate(() => ({
+      regions: Object.fromEntries([...document.querySelectorAll('[data-panel-picture] [data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...document.querySelectorAll('[data-panel-picture] [data-sign]')].map(el => el.dataset.sign),
+      captions: [...document.querySelectorAll('[data-panel-caption]')].map(el => el.textContent),
+    }));
+    /** The caption of a region that is off the map. */
+    const captionOf = (region, answer) => `${answer === 'yes' ? '✓' : '✗'} ${traitLabel(`region:${region}`)}: ${PANEL_TEXT.state[answer]}`;
+    /** Answers every region question of the round; the answers go in `answers`, by region. */
+    const answerRegions = (round, answers) => {
+      for (const order of round.orders) {
+        if (!order.tag.startsWith('region:')) continue;
+        const answer = answers[order.tag.slice('region:'.length)] = order.row[round.suspects.indexOf(round.mysteryId)] ? 'yes' : 'no';
+        Object.assign(order, { have: round.rules.orderSize, answer });
+      }
+    };
+
+    /** "Surprise me" can ask four regions too far apart for one map: up to three captions under it. A chapter has two at most. */
+    const checkFourRegions = async () => {
+      const game = savedRounds(tab, { base, continent: null, seed: seedFor(null, kinds => kinds.every(kind => kind === 'region'), { seeds: FAR_SEEDS }) });
+      await game.deal();
+      const answers = {};
+      await game.resumeWith(({ session: { round } }) => { answerRegions(round, answers); collect(round, 2); });
+      const regions = Object.keys(answers);
+      for (const size of [[375, 667], [320, 720]]) {
+        await setSize(size);
+        const views = [];
+        for (const region of regions) {
+          await click(headOf(`region:${region}`));
+          const seen = await panelWhen(now => isSize(size)(now) && now.label === traitLabel(`region:${region}`) && now.misfits.length === 0);
+          views.push({ region, label: seen.label, misfits: seen.misfits, ...await mapNow() });
+          if (views.at(-1).captions.length === 3) await inBothThemes(tab, theme => screenshot(`31-panel-three-captions-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+        }
+        report.panel.fourRegions = { ...report.panel.fourRegions, [size.join('x')]: views };
+        const at = `"Surprise me", at ${size.join('x')}, four regions answered`;
+        check(`panel: ${at}: the asked one is on its map, and every other is on it too or a caption`, regions.length === 4 && views.every(({ region, label, regions: on, captions }) => label === traitLabel(`region:${region}`) && on[region] === answers[region]
+          && Object.entries(on).every(([other, state]) => state === answers[other]) && captions.join() === regions.filter(other => !(other in on)).map(other => captionOf(other, answers[other])).join()), JSON.stringify({ answers, views }));
+        check(`panel: ${at}: up to three captions, each whole and clear of the menu button`, Math.max(...views.map(({ captions }) => captions.length)) === 3 && views.every(({ misfits }) => misfits.length === 0), JSON.stringify(views));
+      }
+      await setSize(PHONE);
+    };
+
     /** Every round's open questions; then rounds 2 and 3 with every region answered: the regions that share a map, and the captions for those that don't. */
     const checkMaps = async () => {
       await checkOpen(1);
       for (const [n, maps] of Object.entries(MAPS)) {
         await dealChapter(Number(n));
         await checkOpen(n);
-        const { suspects, mysteryId } = dealt[n].session.round;
         const answers = {};
-        await resumeWith(({ session: { round } }) => {
-          for (const order of round.orders) {
-            if (!order.tag.startsWith('region:')) continue;
-            answers[order.tag.slice('region:'.length)] = order.row[suspects.indexOf(mysteryId)] ? 'yes' : 'no';
-            Object.assign(order, { have: round.rules.orderSize, answer: order.row[suspects.indexOf(mysteryId)] ? 'yes' : 'no' });
-          }
-          collect(round, 2);
-        }, BOARD_KEY, dealt[n]);
+        await resumeWith(({ session: { round } }) => { answerRegions(round, answers); collect(round, 2); }, BOARD_KEY, dealt[n]);
         const first = await panelWhen(seen => seen.kind === 'question');
         const [leftmost] = Object.keys(answers);
         check(`panel: round ${n} reloaded with notes and answers shows its left answer`, first.kind === 'question' && first.label === traitLabel(`region:${leftmost}`), JSON.stringify(first));
@@ -1140,12 +1190,9 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
             await click(headOf(`region:${region}`));
             const label = traitLabel(`region:${region}`);
             const seen = await panelWhen(now => isSize(size)(now) && now.label === label && now.height < 120 && (now.height < 60) === compact);
-            const map = await evaluate(() => ({
-              regions: Object.fromEntries([...document.querySelectorAll('[data-panel-picture] [data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...document.querySelectorAll('[data-panel-picture] [data-sign]')].map(el => el.dataset.sign),
-              captions: [...document.querySelectorAll('[data-panel-caption]')].map(el => el.textContent),
-            }));
+            const map = await mapNow();
             const [on, left] = compact ? [[region], Object.keys(maps).filter(other => other !== region)] : [want.on, want.left];
-            const captions = left.map(other => `${answers[other] === 'yes' ? '✓' : '✗'} ${traitLabel(`region:${other}`)}: ${PANEL_TEXT.state[answers[other]]}`);
+            const captions = left.map(other => captionOf(other, answers[other]));
             check(`panel: round ${n} at ${size.join('x')}, "${label}" shows ${on.length === 1 ? 'its own map' : 'its map with the earlier answer on it'} and ${left.length} caption${left.length === 1 ? '' : 's'}, whole, with the notes`, seen.label === label && seen.misfits.length === 0 && seen.chips.length === 2
               && Object.keys(map.regions).sort().join() === [...on].sort().join() && on.every(other => map.regions[other] === answers[other]) && map.signs.length === on.length && map.captions.join() === captions.join(), JSON.stringify({ want, captions, map, seen }));
           }
@@ -1154,12 +1201,15 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       }
     };
 
+    const { animalsFromPool } = await importSrc('clueGame/questionMatchContent.ts');
+    const animals = animalsFromPool(await (await fetch(`${base}/api/clue-game/pool/`)).json());
+    const seedFor = await seedFinder(importSrc, animals);
     const lines = { ...hints.HINT_TEXT, STAYS_OUT: hints.STAYS_OUT };
     const long = Object.entries(lines).filter(([, text]) => text.length > hints.HINT_MAX);
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
     })) {
       const since = Date.now();
       await run();
