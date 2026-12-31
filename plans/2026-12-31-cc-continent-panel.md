@@ -608,7 +608,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Checks: "Southern Yellow-billed Hornbill" with Rule out and with Bring back, on the narrow phones and at 375x667; four answered regions at 375x667 and 320x720 with three whole captions clear of the menu button; on a continent, a move that brings a note, a tap on a question and a tap on a note ask for nothing.
   - Ends with: (Q); (E) `panel,journal,card,requests`; (A). `journal` and `card` are there because they use `seedFinder` and `savedRounds`.
 
-- [ ] **4. The words card.** All of §5, and §6 "The words card" and `panel.mjs:430-474,805,942`.
+- [x] **4. The words card.** All of §5, and §6 "The words card" and `panel.mjs:430-474,805,942`.
   - Files: `RoundPanel.tsx`, `scripts/e2e/panel.mjs`.
   - Trap: later steps draw more signs. The check must pick its signs as it runs, the longest one that `pictureOfSign` gives a `mark`, and one with an "or …", and never by name. Find the rounds with step 3's `seedFinder`.
   - Trap: the 42 px panel has no card. The helper for a note's view needs to know whether the panel is compact.
@@ -803,6 +803,13 @@ From step 3 (the cases only a continent deals):
 - **`seedFinder` throws by itself** when no seed fits (`orNull` for the one caller that tries several continents), so `card.mjs` and `journal.mjs` lost their copies of that line.
 - **Another rare flake in the `requests` part:** "a reload asks for the same while playing and on its card" (and its twin "the end reloaded") saw one pin photo asked for once more, a different one each time, in 2 of the first 3 runs. Also in the run named wrong, which has no new step. 26 reloads of a round, on a slowed Chrome too, never showed it (`$S/scripts/repeat-photos.mjs`), and this mission changes nothing in how the grid and the board ask for photos. The photo was not the mystery's. If it is the only failure, run `E2E_PARTS=requests` once more, as for the known flake.
 
+From step 4 (the words card):
+
+- **One "or …" is still cut at 390x844:** "or above tree line or mountain meadows" (`high_mountains`) is wider than a whole line of the panel. Architecture measured one "or" at a time and missed notes with two. It ends in an ellipsis; the notes drawer and the picture's spoken name have it whole. A second line would take the hint's third. The check asks that in a tall panel an "or …" is whole or has a line to itself.
+- **Every undrawn sign is tried, not only the longest:** the E2E puts the words of all 193 signs that can be a note and have no drawing in the card, on each phone that has one. All fit in two lines, clear of the menu button.
+- **E2E checks changed, none removed:** "a tap on a note shows it big ..." and "a note from a move's first clear is told ..." now hold whether the sign is drawn or not, and also ask that everything fits.
+- **The `panel` part takes about 7.5 minutes now** (288 s in the baseline); the words card is 1 minute of it.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -815,5 +822,6 @@ From step 3 (the cases only a continent deals):
 - 2026-12-31 05:37 UTC: Step 1. The status line says only hints and what just happened: the clue facts, "Clue n of m" and "N of 20 gems" are gone. Typecheck, lint and 326 unit tests pass; E2E `game,panel` 1747/1747, nothing unreached (`$S/step-e2e`). Against the baseline, the only status line, panel and game checks gone are the ones listed in Decisions.
 - 2026-12-31 06:27 UTC: Step 2. Every round, continent or chapter, has the one layout: the panel, the grid, the board. The panel starts again each round, the grid unfolds without a slide, and each card measures its own room. Typecheck, lint and 326 unit tests pass; E2E `game,chapter,panel,card` 2962/2962, nothing unreached (`$S/step-e2e`). Sizes before and after, and every check changed, are in Decisions.
 - 2026-12-31 07:12 UTC: Step 3. The longest continent name fits at every size with Rule out and Bring back; "Surprise me" with four answered regions shows three whole captions at 375x667 and 320x720. The new requests check found a fault: the witness gem's flight asked the server for its picture, so a note could be told from the requests. Fixed. Typecheck, lint and 326 unit tests pass; E2E `panel,journal,card,requests` 1327/1327, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 07:37 UTC: Step 4. A sign without a drawing shows its words on a card in the picture's place, with "or …" and "N of 5 animals" beside it; a drawn note's long "or …" gets its own line in a tall panel. Looked at in light and dark at 390x844, 375x667, 360x800 and 320x568. Typecheck, lint and 326 unit tests pass; E2E `panel` 422/422, nothing unreached (`$S/step-e2e`).
 
 ## Summary

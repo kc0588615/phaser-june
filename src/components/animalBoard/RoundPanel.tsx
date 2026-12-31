@@ -38,6 +38,15 @@ interface Props {
   onRule?: (id: number, ruledOut: boolean) => void;
 }
 
+/** A sign that has no drawing: its words in the picture's place, at the foot, clear of the menu button. */
+function WordsCard({ words, name }: { words: string; name: string }) {
+  return (
+    <span role="img" aria-label={name} className="flex h-full items-end rounded-xs bg-neutral-3 px-xs pb-xxs outline-2 -outline-offset-2 outline-notes-edge">
+      <span data-panel-words="" className="line-clamp-2 min-w-0 text-s font-heavy text-neutral-10 tall-panel:text-m">{words}</span>
+    </span>
+  );
+}
+
 /** What one view shows. `label`: the words beside the picture; `aside`: a stamp or a second word after them. */
 interface View { picture: ReactNode; label: string; aside?: ReactNode; captions?: ReactNode[] }
 
@@ -61,11 +70,12 @@ function viewOf({ focus, known, speciesById, nameOf, animals, compact }: Props):
     case 'note': {
       const note = known.notes.find(({ sign }) => sign === focus.sign);
       if (!note) return start;
-      const label = signPhrase(note.sign), also = note.also.map(sign => `or ${signPhrase(sign)}`).join(' ');
-      return {
-        picture: <CluePicture picture={pictureOfSign(note.sign)} name={also ? `${label} ${also}` : label} />,
-        label, aside: also && <span className="min-w-0 shrink-[99] truncate text-neutral-7">{also}</span>, captions: [PANEL_TEXT.fits(note.fits, animals)],
-      };
+      const words = signPhrase(note.sign), also = note.also.map(sign => `or ${signPhrase(sign)}`).join(' ');
+      const name = also ? `${words} ${also}` : words, fits = PANEL_TEXT.fits(note.fits, animals), picture = pictureOfSign(note.sign);
+      const onCard = picture.kind === 'mark' && !compact;
+      // The card and the line beside it read as one sentence, so there an "or ..." comes before the label.
+      const aside = also && <span data-panel-also="" className={`min-w-0 shrink-[99] truncate text-neutral-7 ${onCard ? 'order-first' : ''}`}>{also}</span>;
+      return onCard ? { picture: <WordsCard words={words} name={name} />, label: fits, aside } : { picture: <CluePicture picture={picture} name={name} />, label: words, aside, captions: [fits] };
     }
     case 'animal': {
       const gone = known.gone.includes(focus.id), out = gone || known.ruledOut.includes(focus.id), label = nameOf(focus.id);
@@ -99,8 +109,8 @@ export function RoundPanel(props: Props) {
         {!compact && captionLines}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between">
-        {/* A question's answer goes under a long label where the panel is tall and narrow (360x800). */}
-        <p className={`m-0 flex shrink-0 items-baseline gap-x-xs ${compact ? 'h-4 text-s leading-[16px]' : 'text-s'} ${focus.kind === 'question' && !compact ? 'flex-wrap' : ''}`}>
+        {/* Where the panel is tall, what doesn't fit after the label gets a line of its own: a question's answer, a note's "or ...". */}
+        <p className={`m-0 flex shrink-0 items-baseline gap-x-xs ${compact ? 'h-4 text-s leading-[16px]' : 'text-s'} ${compact ? '' : focus.kind === 'question' ? 'flex-wrap' : focus.kind === 'note' ? 'tall-panel:flex-wrap' : ''}`}>
           <b data-panel-label="" className={`font-heavy ${focus.kind === 'animal' ? 'narrow:text-xs' : compact ? '' : 'text-m narrow:text-s'} ${compact ? 'max-w-full shrink-0 truncate' : focus.kind === 'animal' ? 'line-clamp-2 min-w-0' : 'shrink-0'}`}>{label}</b>
           {aside}
           {compact && captionLines}

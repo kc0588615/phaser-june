@@ -2,8 +2,8 @@
 // are the same in a continent's rounds and a chapter's. On both: their sizes on every phone and window. On a continent's board:
 // a question filling up to its answer, the answer cells in play and at the review, the mystery's row rising when a round ends,
 // the room for the two cards, the panel starting anew with each round (a chapter loads a new board for each), and what only a
-// continent or "Surprise me" deals: the longest name, and four regions asked at once. On the
-// chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
+// continent or "Surprise me" deals: the longest name, the words of a sign that has no drawing, and four regions asked at once.
+// On the chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
 // brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game
 // saved in the tab, changed where a case needs it, then reloaded.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
@@ -397,7 +397,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       const one = selector => document.querySelector(`[data-round-panel] ${selector}`);
       const panel = document.querySelector('[data-round-panel]');
       if (!panel) return { viewport: [innerWidth, innerHeight], panel: null };
-      const [label, strip, rule] = [one('[data-panel-label]'), one('[data-panel-strip]'), one('[data-panel-rule]')];
+      const [label, strip, rule, words, also] = ['label', 'strip', 'rule', 'words', 'also'].map(name => one(`[data-panel-${name}]`));
       const chips = [...panel.querySelectorAll('[data-chip]')];
       const notes = [...document.querySelectorAll('[data-flight-target="notes"]')];
       const ticker = document.querySelector('button[aria-label="Pause the clue line"]');
@@ -418,18 +418,18 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       };
       const misfits = [
         ...(document.querySelectorAll('button[aria-label="Menu"]').length === 1 && Boolean(menu) === lineShown ? [] : ['the menu button is not on the picture, or, in the smallest panel, not in the table\'s corner alone']),
-        ...[label, rule, ...chips, ...facts, ...(lineShown ? [ticker] : []), ...panel.querySelectorAll('[data-panel-picture] [data-sign]')].filter(el => el && menu && meets(menu, el)).map(el => `under the menu button: ${el.dataset.sign ?? el.textContent}`),
+        ...[label, rule, words, ...chips, ...facts, ...(lineShown ? [ticker] : []), ...panel.querySelectorAll('[data-panel-picture] [data-sign]')].filter(el => el && menu && meets(menu, el)).map(el => `under the menu button: ${el.dataset.sign ?? el.textContent}`),
         ...[...panel.querySelectorAll('[data-panel-picture] [data-region]')].filter(el => menu && under(el) > 0).map(el => `under the menu button: ${el.dataset.region}`),
         ...(/\d+ (of|\/) 20|\d+\/20/.test(panel.innerText) ? ['a gem count in the panel'] : []),
-        ...[label, rule, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
-        ...[menu, label, rule, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
+        ...[label, rule, words, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
+        ...[menu, label, rule, words, also, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
         ...parts.slice(1).filter((el, i) => box(el).top < box(parts[i]).bottom - 0.5).map(el => `overlaps: ${el.textContent.slice(0, 30)}`),
         ...[menu, rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
       ];
       return {
         viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.textContent, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
         rows: [...document.querySelectorAll('tr[data-suspect]')].map(el => tenth(box(el).height)), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
-        facts: facts.map(el => el.innerText), picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
+        facts: facts.map(el => el.innerText), words: words?.innerText ?? null, also: also && { text: also.textContent, whole: whole(also), alone: box(also).bottom <= box(label).top + 1 || box(label).bottom <= box(also).top + 1, first: box(also).top < box(label).top - 5 || box(also).right <= box(label).left }, picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
         rule: rule && { words: rule.textContent, disabled: rule.disabled }, chips: chips.map(el => ({ sign: el.dataset.chip, disabled: el.disabled })),
         notes: { count: notes.length, inPanel: notes.every(el => panel.contains(el)), disabled: notes.every(el => el.disabled) },
         line: lineShown ? { text: text.innerText, key: text.dataset.line, room: Math.floor((box(ticker).height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)) } : null, ticker: Boolean(ticker) && panel.contains(ticker), sameTicker: ticker?.__first ?? false,
@@ -512,6 +512,50 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await game.resumeWith(({ session: { round } }) => collect(round, NOTES));
       await checkLongestName('a continent', id, LONGEST_ON_CONTINENTS);
       await shoot('31-panel-longest-name');
+    };
+
+    /** A note whose sign has no drawing, its words on a card in the picture's place: the longest such sign Africa deals, and the one with the longest
+     *  "or ...", whichever they are now. Then the words of every sign without a drawing, put in that card. */
+    const checkWordsCard = async () => {
+      const dealtNotes = new Map(); // by sign and its "or ...": the panel shows the same for each
+      const keyOf = ({ sign, also }) => [sign, ...also].join();
+      seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => { for (const note of notesLeft) if (isUndrawn(note.sign)) dealtNotes.set(keyOf(note), note); return false; }, { orNull: true });
+      const longest = lengthOf => [...dealtNotes.values()].reduce((best, note) => (lengthOf(note) > lengthOf(best) ? note : best));
+      const undrawn = Object.keys(SIGNS).filter(sign => witnessSentence(sign) !== null && isUndrawn(sign)).map(signPhrase);
+      report.panel.wordsCard = { undrawn: undrawn.length, shown: {} };
+      for (const [name, wanted] of [['the longest', longest(({ sign }) => sign.length)], ['one with an "or"', longest(({ also }) => also.join(' or ').length)]]) {
+        const isWanted = note => keyOf(note) === keyOf(wanted);
+        const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => notesLeft.some(isWanted)) });
+        await game.deal();
+        const { notesLeft } = game.firstDeal().session.round, last = notesLeft.findIndex(isWanted), note = notesLeft[last];
+        await game.resumeWith(({ session: { round } }) => collect(round, last + 1)); // a saved round keeps its notes' order
+        await click(chipOf(note.sign));
+        const hasOr = note.also.length > 0;
+        for (const { size, panel } of SIZES.filter(({ size: [width] }) => width < 600)) {
+          const at = `a sign without a drawing, ${name}, at ${size.join('x')}`, compact = panel === COMPACT_PANEL;
+          await setSize(size);
+          // In a tall panel an "or ..." is cut only where a whole line is too short for it (the drawer has it whole).
+          const fits = now => isSize(size)(now) && near(now.height, panel) && showsNote(now, note, { compact }) && (panel < TALL_PANEL || !hasOr || now.also.whole || now.also.alone);
+          const seen = report.panel.wordsCard.shown[at] = await panelWhen(fits);
+          check(`panel: ${at}: ${compact ? 'the smallest panel has its words in the line' : `its words are a card in the picture's place, whole and clear of the menu button, and beside it "${hasOr ? 'or ..., ' : ''}N of 5 animals"`}`, fits(seen) && seen.chips.length === last + 1, JSON.stringify({ note, seen }));
+          await checkAxe(at, '[data-round-panel]');
+          if (compact) continue;
+          await inBothThemes(tab, theme => screenshot(`31-panel-words-${hasOr ? 'or' : 'longest'}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+          if (hasOr) continue;
+          // Put in and taken out within one task, so the app never sees it.
+          const tight = await evaluate(all => {
+            const [words, menu] = [document.querySelector('[data-panel-words]'), document.querySelector('[data-panel-picture] button[aria-label="Menu"]')], was = words.textContent;
+            const cut = all.filter(phrase => {
+              words.firstChild.data = phrase;
+              return words.scrollWidth > words.clientWidth + 1 || words.scrollHeight > words.clientHeight + 1 || words.getBoundingClientRect().top < menu.getBoundingClientRect().bottom;
+            });
+            words.firstChild.data = was;
+            return cut;
+          }, undrawn);
+          check(`panel: at ${size.join('x')} the words of every sign without a drawing fit on the card, clear of the menu button`, undrawn.length > 0 && tight.length === 0, JSON.stringify(tight));
+        }
+      }
+      await setSize(PHONE);
     };
 
     /** In the page: the panel's controls, whenever they change, until `window.__stopGates()`. */
@@ -742,7 +786,19 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
 
     /** The app's own words: what each question, sign and state is called. */
     const words = Object.assign({}, ...await Promise.all(['clueGame/roundPanel.ts', 'clueGame/questionMatch.ts', 'clueGame/signs.ts'].map(importSrc)));
-    const { PANEL_TEXT, traitLabel, signPhrase } = words;
+    const { PANEL_TEXT, SIGNS, pictureOfSign, traitLabel, signPhrase, witnessSentence } = words;
+    /** What the panel shows for a note (section 5 of the plan): its drawing beside its words, or, for a sign without one, a card with its words beside how many it fits. The
+     *  smallest panel has no card. */
+    const noteView = ({ sign, also, fits }, { compact = false } = {}) => {
+      const [words, others, count] = [signPhrase(sign), also.map(other => `or ${signPhrase(other)}`).join(' '), PANEL_TEXT.fits(fits, 5)];
+      const onCard = !compact && isUndrawn(sign);
+      return { label: onCard ? count : words, facts: onCard ? '' : count, words: onCard ? words : null, picture: others ? `${words} ${others}` : words, also: others || null, alsoFirst: onCard && others !== '' };
+    };
+    const isUndrawn = sign => pictureOfSign(sign).kind === 'mark';
+    const showsNote = (seen, note, size) => {
+      const { label, facts, words, picture, also } = seen;
+      return seen.kind === 'note' && seen.misfits.length === 0 && JSON.stringify({ label, facts: facts.join(), words, picture, also: also?.text ?? null, alsoFirst: also?.first ?? false }) === JSON.stringify(noteView(note, size));
+    };
     const headOf = tag => `th[data-tag="${tag}"] button`;
     const chipOf = sign => `[data-chip="${sign}"]`;
 
@@ -866,9 +922,9 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         await click(chipOf(oldest));
         const note = await panelWhen(seen => seen.kind === 'note');
         const chip = await evaluate(selector => { const el = document.querySelector(selector); return { current: el.getAttribute('aria-current'), name: el.getAttribute('aria-label'), text: el.innerText, pictures: el.querySelectorAll('svg').length }; }, chipOf(oldest));
-        const { fits } = dealt[1].session.round.notesLeft[0];
-        check('panel: a tap on a note shows it big, with its word and how many animals it fits', note.kind === 'note' && note.label === signPhrase(oldest) && note.picture.startsWith(signPhrase(oldest)) && note.facts.join() === PANEL_TEXT.fits(fits, 5) && note.misfits.length === 0
-          && chip.current === 'true' && chip.name === `${signPhrase(oldest)}, ${PANEL_TEXT.fits(fits, 5)}` && chip.text === signPhrase(oldest) && chip.pictures > 0, JSON.stringify({ note, chip }));
+        const first = dealt[1].session.round.notesLeft[0];
+        check('panel: a tap on a note shows it big, with its word and how many animals it fits', first.sign === oldest && showsNote(note, first)
+          && chip.current === 'true' && chip.name === `${signPhrase(oldest)}, ${PANEL_TEXT.fits(first.fits, 5)}` && chip.text === signPhrase(oldest) && chip.pictures > 0, JSON.stringify({ note, chip }));
         await checkAxe('a note in the panel', '[data-round-panel]');
         await shoot('30-panel-two-clues', { dark: false });
         await click('[data-flight-target="notes"]');
@@ -1001,10 +1057,10 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await watchPanel();
       const { tapped: during } = await playSwap(swaps[0], pillOf(other));
       const frames = await evaluate(() => window.__stopPanel());
-      const after = await clueNow();
+      const after = await clueNow(), [told] = dealt[1].session.round.notesLeft;
       const brief = JSON.stringify({ start: start.label, views: viewsOf(frames), during, after: { signs: after.signs, orders: after.orders.map(({ tag, have }) => [tag, have]) } });
       check('panel: a tap during a move shows at once', Boolean(during?.resolving) && name.includes(during.label), brief);
-      check('panel: a note from a move\'s first clear is told when the move is done, before its gems and in place of that tap', after.signs.length === 1 && after.orders.find(({ tag }) => tag === first.tag).have > 0 && viewsOf(frames).length === 3 && viewsOf(frames).at(-1) === `note ${signPhrase(after.signs[0])}`, brief);
+      check('panel: a note from a move\'s first clear is told when the move is done, before its gems and in place of that tap', after.signs.join() === told.sign && after.orders.find(({ tag }) => tag === first.tag).have > 0 && viewsOf(frames).length === 3 && viewsOf(frames).at(-1) === `note ${noteView(told).label}` && showsNote(await panelNow(), told), brief);
       await shoot('30-panel-note', { dark: false });
 
       // An animal ruled out after the move and after a tap: the panel stays on the tap.
@@ -1209,7 +1265,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
     })) {
       const since = Date.now();
       await run();
