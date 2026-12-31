@@ -1,4 +1,4 @@
-// The picture panel above a chapter's board: what the player just found out, as one picture with a few words, and every
+// The picture panel above the evidence grid: what the player just found out, as one picture with a few words, and every
 // witness note so far as a small picture beside the notes button. It draws what it is told (roundPanel.ts `PanelKnown`)
 // and holds no rule of the game. One layout for every view, so nothing moves or unmounts when the picture changes: the
 // status line stays, whatever is up. Its height is `--ev-beside` (globals.css); not a live region, since AnimalGame's

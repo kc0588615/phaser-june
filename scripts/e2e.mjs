@@ -1052,7 +1052,7 @@ async function main() {
       check('on a 320px-wide phone the grid shows names as initials that fit, its rows keep one height and the board keeps at least 280 px', Boolean(narrow) && narrow.initials.length === 5 && narrow.initials.every(name => name.shown && name.fits && name.text) && Math.max(...narrow.rows) - Math.min(...narrow.rows) <= 1 && Math.min(...narrow.board) >= 280, JSON.stringify(narrow));
       // Board size beats grid reflow (owner, PR #44): the grid can't squeeze the gems. Floors measured 2026-11-02, the same on seeds 7, 11, 23.
       const sizes = [];
-      for (const [width, height, floor] of [[320, 720, 40], [340, 720, 46], [351, 720, 47], [352, 720, 48], [360, 740, 49], [375, 548, 35], [375, 667, 44], [390, 844, 53]]) {
+      for (const [width, height, floor] of [[320, 720, 40], [340, 720, 46], [351, 720, 47], [352, 720, 48], [360, 740, 49], [360, 640, 40], [375, 548, 35], [375, 568, 30], [320, 568, 30], [375, 667, 44], [390, 844, 53]]) {
         await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
         await sleep(800);
         const size = await evaluate(() => {
@@ -1067,16 +1067,16 @@ async function main() {
       }
       await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
       await sleep(800);
-      // ux7: on phones the status row sits between the grid and the board, and the board keeps its height (390 at 390x844,
-      // 341 at 360x640); the field guide's lower stop is the status row's top, so it is 480 / 397 tall there.
+      // ux7: on phones the picture panel, with the status line in it, stands above the grid, and the grid on the board, which
+      // is 390 px tall at 390x844 and 299 at 360x640; the field guide's lower stop is the board's top, so it is as tall.
       const phoneOrder = {};
-      for (const [width, height, boardHeight, guideHeight] of [[390, 844, 390, 480], [360, 640, 341, 397]]) {
+      for (const [width, height, boardHeight] of [[390, 844, 390], [360, 640, 299]]) {
         await setViewport(width, height);
         await sleep(800);
         const seen = await evaluate(async () => {
           const rect = el => { const r = el?.getBoundingClientRect(); return r && el.getClientRects().length > 0 ? { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, height: Math.round(r.height * 10) / 10 } : null; };
           const ticker = rect(document.querySelector('button[aria-label="Pause the clue line"]'));
-          const row = rect(document.querySelector('[data-status-row]'));
+          const [panel, grid] = ['[data-round-panel]', 'table[aria-label="Evidence"]'].map(selector => rect(document.querySelector(selector)));
           const board = rect(document.querySelector('section[aria-label="Game board"]'));
           const id = document.querySelector('table[aria-label="Evidence"] tr[data-suspect]')?.dataset.suspect;
           let guide = null;
@@ -1087,14 +1087,14 @@ async function main() {
             [...document.querySelectorAll('[role=dialog] button')].find(b => b.getAttribute('aria-label') === 'Close')?.click();
             await window.__until(() => !document.querySelector('[role=dialog]'), 3000);
           }
-          return { ticker, row, board, guide, closed: !document.querySelector('[role=dialog]') };
+          return { ticker, panel, grid, board, guide, closed: !document.querySelector('[role=dialog]') };
         }).catch(error => ({ error: String(error) }));
         phoneOrder[`${width}x${height}`] = seen;
         check(`ux7 order: at ${width}x${height} the board keeps its height (${boardHeight} px)`, seen.board && Math.abs(seen.board.height - boardHeight) <= 0.5, JSON.stringify(seen));
-        if (width === 390) check('ux7 order: at 390x844 the status line sits above the board', Boolean(seen.ticker && seen.row && seen.board && seen.ticker.top >= seen.row.top && seen.row.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
-        check(`ux7 order: at ${width}x${height} the field guide's lower stop starts at the status row's top and keeps its height (${guideHeight} px)`, Boolean(seen.row && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.row.top) <= 1 && Math.abs(seen.guide.height - guideHeight) <= 1), JSON.stringify(seen));
+        check(`ux7 order: at ${width}x${height} the status line is in the panel, the panel over the grid, and the grid over the board`, Boolean(seen.ticker && seen.panel && seen.grid && seen.board && seen.panel.top === 0 && seen.ticker.top >= seen.panel.top && seen.ticker.bottom <= seen.panel.bottom && seen.panel.bottom <= seen.grid.top + 0.5 && seen.grid.bottom <= seen.board.top + 0.5), JSON.stringify(seen));
+        check(`ux7 order: at ${width}x${height} the field guide's lower stop starts at the board's top and is as tall (${boardHeight} px)`, Boolean(seen.board && seen.guide && seen.closed && Math.abs(seen.guide.top - seen.board.top) <= 1 && Math.abs(seen.guide.height - boardHeight) <= 1), JSON.stringify(seen));
       }
-      // ux6: the grid's corner holds the menu button and "N moves left", on one line, and nothing else; it is no taller than
+      // ux6: the grid's corner holds "N moves left", on one line, and nothing else (the menu button is on the panel's picture); it is no taller than
       // a column header (so the board and the gem floors don't move). Narrow phones (under 352) keep "N moves"; at 320 the
       // corner may grow to 80 px. The menu says the rest: the place, which animal, the hearts, each question's gems.
       const topBar = () => evaluate(() => {
@@ -1115,7 +1115,7 @@ async function main() {
           const r = el.getBoundingClientRect();
           return { text: text.replace(/\s+/g, ' ').trim(), height: Math.round(r.height * 10) / 10, lineHeight, oneLine: r.height < 1.5 * lineHeight, fits: el.scrollWidth <= el.clientWidth, right: r.right };
         };
-        const corner = document.querySelector('button[aria-label="Menu"]')?.closest('td');
+        const corner = document.querySelector('[data-moves]')?.closest('td');
         const th = [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag] > button')].map(button => button.getBoundingClientRect().height);
         const box = corner?.getBoundingClientRect();
         const moves = seen(corner?.querySelector('[data-moves]'));

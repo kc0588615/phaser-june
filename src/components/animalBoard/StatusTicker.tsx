@@ -1,4 +1,4 @@
-// The line of messages between the table and the board, or in a chapter's picture panel: what just happened, and the round's teaching hint.
+// The line of messages in the picture panel: what just happened, and the round's teaching hint.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Pause } from 'lucide-react';
 
@@ -18,22 +18,16 @@ const REST: Line = { kind: 'rest' };
 /** The board's keys: its description, and shown while it has keyboard focus (the status line, or under the grid). */
 export const BOARD_KEYS_HINT = 'Arrows move the cursor. Shift + arrows swap its gem that way.';
 
-/** `pill`: between the table and the board. `panel`: plain text in a chapter's picture panel, three larger lines when it's tall. */
-const LOOKS = {
-  pill: 'h-12 grow rounded-full bg-neutral-2 px-m text-s [--lines:2]',
-  panel: 'min-h-0 flex-1 rounded-xs text-xs [--lines:2] tall-panel:text-s tall-panel:[--lines:3]',
-} as const;
-
 /**
- * The status line. It rests on the teaching hint, and an event takes it for its reading time. While
- * the line is paused the latest event waits for it to move on; the player's own actions and the
- * round's end always show at once. An answer or a note has no line: an event gives way to the hint.
+ * The status line: two lines of text, or three larger ones in a tall panel. It rests on the
+ * teaching hint, and an event takes it for its reading time. While the line is paused the latest
+ * event waits for it to move on; the player's own actions and the round's end always show at once. An answer or a note has no line: an event gives way to the hint.
  * An event withdrawn (`nowKey` back to one already in) never shows again. Text too long for its
  * `--lines` scrolls up to its end. A tap pauses; another resumes and moves on. While `held` (hidden
  * or covered) lines still change but nothing counts as read: a rest line is reported read
  * (`onRestRead`) only after a full, visible, unpaused turn.
  */
-export function StatusTicker({ now, nowKey, nowKind, rest, onRestRead, held, keys = false, look }: { now: ReactNode; nowKey: string; nowKind: NowKind; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean; look: keyof typeof LOOKS }) {
+export function StatusTicker({ now, nowKey, nowKind, rest, onRestRead, held, keys = false }: { now: ReactNode; nowKey: string; nowKind: NowKind; rest: Rest; onRestRead?: (key: string) => void; held: boolean; keys?: boolean }) {
   const [at, setAt] = useState<Line>(REST);
   const [paused, setPaused] = useState(false);
   const [scroll, setScroll] = useState(0);
@@ -116,7 +110,7 @@ export function StatusTicker({ now, nowKey, nowKind, rest, onRestRead, held, key
       aria-label="Pause the clue line"
       data-now={nowKey}
       onClick={onTap}
-      className={`hidden min-w-0 select-none items-center gap-xs text-left roomy:flex md:flex ${LOOKS[look]}`}
+      className="hidden min-h-0 min-w-0 flex-1 select-none items-center gap-xs rounded-xs text-left text-xs [--lines:2] roomy:flex md:flex tall-panel:text-s tall-panel:[--lines:3]"
     >
       <span key={lineKey} ref={box} data-line={lineKey} aria-hidden="true" className="ev-fade block max-h-[calc(var(--lines)*1lh)] min-w-0 grow overflow-hidden">
         <span ref={text} className={`block ${scroll ? 'ev-scroll' : ''}`} style={scroll ? { '--scroll-y': `-${scroll}px`, '--scroll-ms': `${scrollMs}ms` } as CSSProperties : undefined}>

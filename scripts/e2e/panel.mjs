@@ -1,8 +1,10 @@
-// The evidence table and a chapter's picture panel up close (plan 2026-12-27-cc-picture-grid). On a continent's board: the
-// table's sizes on every phone and window, a question filling up to its answer, the answer cells in play and at the review,
-// and the mystery's row rising when a round ends. On the chapter's: the panel's sizes and whether everything in it fits,
-// what can be used when, its messages, and that it tells
-// what each move brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
+// The evidence table and the picture panel up close (plans 2026-12-27-cc-picture-grid, 2026-12-31-cc-continent-panel), which
+// are the same in a continent's rounds and a chapter's. On both: their sizes on every phone and window. On a continent's board:
+// a question filling up to its answer, the answer cells in play and at the review, the mystery's row rising when a round ends,
+// the room for the two cards, and the panel starting anew with each round (a chapter loads a new board for each). On the
+// chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
+// brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game
+// saved in the tab, changed where a case needs it, then reloaded.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
@@ -10,48 +12,34 @@ import { plannedBoard } from './plannedBoard.mjs';
 import { EXPLORE_KEY, savedRounds } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
-/** What the layout gives each phone (plan, Design 2), in px. The board's size wins; a changed number is a changed design. */
-const PHONES = [
-  { size: [390, 844], head: 64, row: 56, photo: 44, status: 56, board: 390 },
-  { size: [360, 800], head: 64, row: 56, photo: 44, status: 56, board: 360 },
-  { size: [375, 667], head: 53, row: 34, photo: 30, status: 56, board: 368 },
-  { size: [360, 640], head: 53, row: 34, photo: 30, status: 56, board: 341 },
-  { size: [320, 720], head: 60, row: 52, photo: 44, status: 56, board: 320 },
-  { size: [375, 548], head: 53, row: 34, photo: 30, status: 40, board: 265 },
-];
-/** And each window: `room` is what is left under the first witness note, null where the notes are a drawer. */
-const WINDOWS = [
-  { size: [1024, 400], row: 40, photo: 36, room: null },
-  { size: [1024, 520], row: 45, photo: 41, room: null },
-  { size: [1024, 538], row: 48, photo: 44, room: 0 },
-  { size: [1280, 600], row: 52, photo: 48, room: 44 },
-  { size: [1280, 720], row: 52, photo: 48, room: 164 },
-  { size: [1280, 800], row: 52, photo: 48, room: 244 },
-  { size: [1280, 1080], row: 52, photo: 48, room: 524 },
-];
-/** The same for a chapter's board, whose panel stands above the table in place of the status row. */
-const CHAPTER_SIZES = [
-  { size: [390, 844], panel: 150, row: 44, board: 390 },
-  { size: [360, 800], panel: 136, row: 44, board: 360 },
-  { size: [375, 667], panel: 98, row: 34, board: 326 },
-  { size: [360, 640], panel: 98, row: 34, board: 299 },
-  { size: [320, 720], panel: 98, row: 43.6, board: 320 },
-  { size: [375, 548], panel: 42, row: 34, board: 263 },
+/** The phone most checks are made on. */
+const PHONE = [390, 844];
+/** What the layout gives each phone and window, in px, the same in every game. A changed number is a changed design. `room`: what
+ *  is left under the first witness note, null where the notes are a drawer. */
+const SIZES = [
+  { size: PHONE, panel: 150, head: 64, row: 44, photo: 40, board: 390 },
+  { size: [360, 800], panel: 136, head: 64, row: 44, photo: 40, board: 360 },
+  { size: [375, 667], panel: 98, head: 53, row: 34, photo: 30, board: 326 },
+  { size: [360, 640], panel: 98, head: 53, row: 34, photo: 30, board: 299 },
+  { size: [320, 720], panel: 98, head: 53, row: 43.6, photo: 39.6, board: 320 },
+  { size: [375, 548], panel: 42, head: 53, row: 34, photo: 30, board: 263 },
+  { size: [375, 568], panel: 98, head: 53, row: 34, photo: 30, board: 227 },
+  { size: [320, 568], panel: 98, head: 53, row: 34, photo: 30, board: 227 },
+  { size: [844, 390], panel: 98, row: 34, photo: 30, board: 390 },
+  { size: [768, 1024], panel: 150, row: 34, photo: 30 },
+  { size: [900, 600], panel: 98, row: 34, photo: 30 },
   { size: [1024, 400], panel: 98, row: 40, photo: 36, room: null },
   { size: [1024, 520], panel: 98, row: 40, photo: 36, room: null },
   { size: [1024, 538], panel: 98, row: 40, photo: 36, room: 0 },
+  { size: [1024, 540], panel: 98, row: 40.4, photo: 36.4 },
   { size: [1280, 600], panel: 98, row: 52, photo: 48, room: 2 },
   { size: [1280, 720], panel: 98, row: 52, photo: 48, room: 122 },
   { size: [1280, 800], panel: 150, row: 52, photo: 48, room: 150 },
   { size: [1280, 1080], panel: 150, row: 52, photo: 48, room: 430 },
-  { size: [768, 1024], panel: 150, row: 34 },
-  { size: [900, 600], panel: 98, row: 34 },
-  { size: [1024, 540], panel: 98, row: 40.4 },
 ];
 /** The strip's height, and the smallest panel's. The lines the status line has room for: three from this height on, else two. */
 const STRIP = 28, COMPACT_STRIP = 24, COMPACT_PANEL = 42, TALL_PANEL = 136;
 const LONGEST_NAME = 'Yangtze Giant Softshell Turtle';
-const LANDSCAPE = [844, 390];
 /** Notes put in the saved round: more than one row of the panel holds. */
 const NOTES = 5;
 /** What a region question's map shows once every region is answered (plan, Design 4): the regions on it, and those that
@@ -89,7 +77,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     const { load, saved, deal, firstDeal, resumeWith, steadyFrames } = savedRounds(tab, { base, seed, continent: CONTINENT });
     const setSize = ([width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 600 ? 2 : 1, mobile: width < 600 });
 
-    /** The table, the status row and the board as they stand, in px. */
+    /** The table, the notes and the board as they stand, in px. */
     const layout = () => evaluate(() => {
       const box = el => el?.getBoundingClientRect() ?? null;
       const tenth = n => Math.round(n * 10) / 10;
@@ -101,22 +89,13 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       return {
         viewport: [innerWidth, innerHeight], heads: heights('thead th[data-tag]'), rows: heights('tr[data-suspect]'),
         photos: [...document.querySelectorAll('table[aria-label="Evidence"] [data-handle]')].map(el => tenth(box(el).width)),
-        status: tenth(box(document.querySelector('[data-status-row]'))?.height ?? 0), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
+        board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
         room: side ? Math.round(box(side).bottom - parseFloat(getComputedStyle(side).paddingBottom) - box(first).bottom) : null,
         notes: { count: notes.length, tag: notes[0]?.tagName ?? null, inView: notes.every(inView), clipped: notes.some(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight), size: notes.map(el => [box(el).width, box(el).height].map(tenth)) },
         gems: [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => { const gem = th.querySelector(`[data-flight-target="${th.dataset.tag}"]`); return Boolean(gem) && inView(gem); }),
       };
     });
     const near = (a, b, slack = 0.5) => Math.abs(a - b) <= slack;
-    /** The layout once it is as wanted, or as it stands after 3 s. */
-    const layoutWhen = async (size, ok) => {
-      await setSize(size);
-      for (const end = Date.now() + 3000; ;) {
-        const seen = await layout();
-        if ((seen.viewport.join() === size.join() && ok(seen)) || Date.now() > end) return seen;
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    };
     const oneNotesButton = ({ notes }) => notes.count === 1 && notes.tag === 'BUTTON' && notes.inView && !notes.clipped && notes.size.every(side => Math.min(...side) >= 24);
 
     /** What the player sees now, on both phones, in light (`name`) and, unless `dark` is false, dark (`name`-dark). */
@@ -128,7 +107,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         if (dark) await inBothThemes(tab, shot);
         else await shot('light');
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
     };
     /** axe on the page as it stands, or on `only` a part of it, in both themes; it is light again after. */
     const checkAxe = async (label, only) => {
@@ -137,24 +116,6 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         check(`panel: ${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
       });
       await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
-    };
-
-    const checkSizes = async () => {
-      for (const want of PHONES) {
-        const at = want.size.join('x');
-        const fits = seen => seen.heads.every(h => near(h, want.head)) && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && seen.photos.every(w => near(w, want.photo)) && near(seen.status, want.status) && near(seen.board, want.board);
-        const seen = report.panel.sizes[at] = await layoutWhen(want.size, fits);
-        check(`panel: at ${at} the table's head, rows and photos, the status row and the board have the design's sizes`, fits(seen), JSON.stringify({ want, seen }));
-        check(`panel: at ${at} there is one notes button, whole, in view and at least 24 px, and each question's gem is in view`, oneNotesButton(seen) && seen.gems.length === 4 && seen.gems.every(Boolean), JSON.stringify(seen));
-      }
-      for (const want of WINDOWS) {
-        const at = want.size.join('x');
-        const fits = seen => seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && seen.photos.every(w => near(w, want.photo)) && (want.room === null ? seen.room === null : seen.room !== null && near(seen.room, want.room, 1));
-        const seen = report.panel.sizes[at] = await layoutWhen(want.size, fits);
-        check(`panel: at ${at} the rows and photos have the design's sizes, and the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, fits(seen), JSON.stringify({ want, seen }));
-        check(`panel: at ${at} there is one notes button, whole, in view and at least 24 px`, oneNotesButton(seen), JSON.stringify(seen));
-      }
-      await setSize(PHONES[0].size);
     };
 
     /** In the page: every question's head as it shows, whenever one changes, from here until `window.__stopHeads()`. */
@@ -467,15 +428,15 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         rows: [...document.querySelectorAll('tr[data-suspect]')].map(el => tenth(box(el).height)), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
         facts: facts.map(el => el.innerText), picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
         rule: rule && { words: rule.textContent, disabled: rule.disabled }, chips: chips.map(el => ({ sign: el.dataset.chip, disabled: el.disabled })),
-        notes: { count: notes.length, inPanel: notes.every(el => panel.contains(el)), disabled: notes.every(el => el.disabled) }, statusRow: Boolean(document.querySelector('[data-status-row]')),
-        line: lineShown ? { text: text.innerText, key: text.dataset.line, room: Math.floor((box(ticker).height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)) } : null, ticker: Boolean(ticker), sameTicker: ticker?.__first ?? false,
+        notes: { count: notes.length, inPanel: notes.every(el => panel.contains(el)), disabled: notes.every(el => el.disabled) },
+        line: lineShown ? { text: text.innerText, key: text.dataset.line, room: Math.floor((box(ticker).height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)) } : null, ticker: Boolean(ticker) && panel.contains(ticker), sameTicker: ticker?.__first ?? false,
         misfits,
       };
     });
-    /** The panel once `ok(seen)`, or as it stands after 3 s. */
-    const panelWhen = async ok => {
+    /** The panel (or what `look` sees) once `ok(seen)`, or as it stands after 3 s. */
+    const panelWhen = async (ok, look = panelNow) => {
       for (const end = Date.now() + 3000; ;) {
-        const seen = await panelNow();
+        const seen = await look();
         if (ok(seen) || Date.now() > end) return seen;
         await new Promise(resolve => setTimeout(resolve, 100));
       }
@@ -484,30 +445,45 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     /** Marks the status line's element, so a later look tells whether it is still the same one. */
     const markTicker = () => evaluate(() => { document.querySelector('button[aria-label="Pause the clue line"]').__first = true; });
 
+    /** Every size in turn, on the board as it is: what stands on it has the design's sizes. `game`: whose board. */
+    const checkSizesOf = async game => {
+      for (const want of SIZES) {
+        const at = `${game}, at ${want.size.join('x')}`;
+        await setSize(want.size);
+        const isDesign = ({ around, ...seen }) => isSize(want.size)(seen) && near(seen.height, want.panel) && seen.top === 0 && near(seen.strip, want.panel === COMPACT_PANEL ? COMPACT_STRIP : STRIP) && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row))
+          && around.photos.length === 5 && around.photos.every(w => near(w, want.photo)) && (!want.head || around.heads.every(h => near(h, want.head))) && (!want.board || near(seen.board, want.board));
+        const hasRoom = ({ around: { room } }) => !('room' in want) || (want.room === null ? room === null : room !== null && near(room, want.room, 1));
+        const seen = report.panel.sizes[at] = await panelWhen(now => isDesign(now) && hasRoom(now), async () => ({ ...await panelNow(), around: await layout() }));
+        check(`panel: ${at} the panel, its strip, the table's rows and photos${want.head ? ' and head' : ''}${want.board ? ' and the board' : ''} have the design's sizes`, isDesign(seen), JSON.stringify({ want, seen }));
+        if ('room' in want) check(`panel: ${at} the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, hasRoom(seen), JSON.stringify({ want, seen }));
+        check(`panel: ${at} there is one notes button, in the panel, whole, in view and at least 24 px, and each question's gem is in view`, oneNotesButton(seen.around) && seen.notes.inPanel && seen.around.gems.length === 4 && seen.around.gems.every(Boolean), JSON.stringify(seen));
+        check(`panel: ${at} everything in the panel fits`, seen.misfits.length === 0, JSON.stringify(seen.misfits));
+      }
+      await setSize(PHONE);
+    };
+    const isStart = seen => seen.kind === 'start' && seen.label === PANEL_TEXT.start && seen.notes.count === 1 && seen.notes.inPanel && seen.chips.length === 0 && seen.ticker;
+
+    const checkSizes = async () => {
+      const start = await panelNow();
+      check('panel: a continent\'s round starts with a question of its own, an empty notes button and the status line, all in the panel', isStart(start), JSON.stringify(start));
+      await shoot('31-panel-start', { dark: false });
+      await checkSizesOf('a continent');
+    };
+
     const checkChapterSizes = async () => {
       await dealChapter(1);
       const id = await evaluate(name => window.__cc.clue().suspects.find(id => document.querySelector(`tr[data-suspect="${id}"] [data-name]`).textContent.includes(name)), LONGEST_NAME);
       const start = await panelNow();
-      check('panel: a chapter\'s round starts with a question of its own and an empty notes button, and has no status row', start.kind === 'start' && Boolean(start.label) && start.notes.count === 1 && start.chips.length === 0 && start.statusRow === false, JSON.stringify(start));
+      check('panel: a chapter\'s round starts with a question of its own, an empty notes button and the status line, all in the panel', isStart(start), JSON.stringify(start));
       await checkAxe('a chapter\'s round at its start');
       await shoot('30-panel-start', { dark: false });
       await click(pillOf(id));
-      for (const want of CHAPTER_SIZES) {
-        const at = want.size.join('x');
-        const wide = 'room' in want;
-        await setSize(want.size);
-        const fits = seen => isSize(want.size)(seen) && near(seen.height, want.panel) && seen.top === 0 && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && (!want.board || near(seen.board, want.board)) && near(seen.strip, want.panel === COMPACT_PANEL ? COMPACT_STRIP : STRIP);
-        const seen = await panelWhen(fits);
-        const around = await layout();
-        report.panel.sizes[`chapter ${at}`] = seen;
-        check(`panel: at ${at} the panel, its strip, the rows${want.board ? ' and the board' : ''} have the design's sizes`, fits(seen), JSON.stringify({ want, seen }));
-        if (wide) check(`panel: at ${at} the chapter's photos have the design's size, and the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, around.photos.every(w => near(w, want.photo)) && (want.room === null ? around.room === null : around.room !== null && near(around.room, want.room, 1)), JSON.stringify({ want, around }));
-      }
+      await checkSizesOf('a chapter');
       // Everything in place: notes, the longest name, and the button in both its words.
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
       await resumeWith(({ session: { round } }) => collect(round, NOTES), BOARD_KEY);
       await click(pillOf(id));
-      for (const { size, panel } of CHAPTER_SIZES) {
+      for (const { size, panel } of SIZES) {
         await setSize(size);
         for (const words of ['Rule out', 'Bring back']) {
           const lines = panel === COMPACT_PANEL ? 0 : panel >= TALL_PANEL ? 3 : 2;
@@ -518,7 +494,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
           await click('[data-panel-rule]'); // to the other word
         }
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
     };
 
     /** In the page: the panel's controls, whenever they change, until `window.__stopGates()`. */
@@ -553,7 +529,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     const notesOff = seen => seen.notes.disabled && seen.chips.every(chip => chip.disabled);
 
     const checkGates = async () => {
-      const screens = { 'a phone': PHONES[0].size, 'a wide window': [1280, 800] };
+      const screens = { 'a phone': PHONE, 'a wide window': [1280, 800] };
       await dealChapter(1);
       const { suspects, mysteryId } = dealt[1].session.round;
       const [out, wrong] = suspects.filter(id => id !== mysteryId);
@@ -589,7 +565,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
           else check(`panel: on ${label}, out of moves, the notes are disabled, and the keyboard reaches none`, seen.kind === told && notesOff(seen) && seen.chips.length === NOTES && reached.length === 0, JSON.stringify({ seen, reached }));
         }
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
     };
 
     /** The status line in the panel: it stays while the picture changes, says why an animal stays out, and gives the witness intro once. */
@@ -661,16 +637,88 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await new Promise(resolve => setTimeout(resolve, 500));
       const card = await tops(CARD);
       check('panel: at 375x667 the round-end card\'s lower stop is the board\'s top less the panel\'s height, and its button is in view', near(card.drawer, card.board - room, 1) && card.button?.[0] >= card.drawer && card.button[1] <= card.screen, JSON.stringify(card));
+    };
 
-      const boards = {};
-      for (const [game, start] of [['continent', deal], ['chapter', () => dealChapter(1)]]) { // the chapter's last: the next check is on its page
-        await start();
-        await setSize(LANDSCAPE);
-        await new Promise(resolve => setTimeout(resolve, 400));
-        boards[game] = (await layout()).board;
-        await setSize(PHONES[0].size);
+    /** Each card's lower stop under a continent's grid, on phones about where the panel grows (560 px tall) and where a card has just
+     *  room enough (240 px): the field guide's at the board's top, with the panel there; the round-end card's with the panel folded. */
+    const checkRooms = async () => {
+      report.panel.rooms = {};
+      for (const [size, hasLower] of [[[375, 548], true], [[375, 568], false], [[375, 592], true]]) {
+        const at = size.join('x');
+        await setSize(size);
+        await deal();
+        const mysteryId = await evaluate(() => window.__cc.clue().mysteryId);
+        const seen = await evaluate(async id => {
+          const topOf = selector => { const top = document.querySelector(selector)?.getBoundingClientRect().top; return top === undefined ? null : Math.round(top); };
+          const board = topOf('section[aria-label="Game board"]');
+          await window.__holdPill(id);
+          const button = Boolean(document.querySelector('[data-guide-card] [data-guide-stop]'));
+          if (button) await window.__toHalf();
+          return { screen: innerHeight, board, button, guide: topOf('[data-guide-card]') };
+        }, mysteryId);
+        check(`panel: at ${at} the field guide ${hasLower ? 'can stand under the grid, from the board\'s top' : 'has the whole screen only: under the grid it would have less than 240 px'}`,
+          seen.button === hasLower && seen.guide === (hasLower ? seen.board : 0) && (seen.screen - seen.board >= 240) === hasLower, JSON.stringify(seen));
+        await click('[data-guide-card] button[aria-label="Close"]');
+        await waitFor(() => !document.querySelector('[role=dialog]'), 'the guide to close', 5000);
+        await evaluate(id => window.__nameIt(id), mysteryId);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+        await new Promise(resolve => setTimeout(resolve, 800));
+        const end = await evaluate(async card => {
+          const box = selector => document.querySelector(selector)?.getBoundingClientRect();
+          const high = Math.round(box(card).top);
+          document.querySelector(`${card} [data-end-stop]`)?.click();
+          await new Promise(resolve => setTimeout(resolve, 600));
+          const last = [...document.querySelectorAll('tr[data-suspect]')].at(-1).getBoundingClientRect();
+          return { high, low: Math.round(box(card).top), board: Math.round(box('section[aria-label="Game board"]').top), panel: Math.round(box('[data-round-panel]').height), lastRow: Math.round(last.bottom), next: Math.round(box(`${card} .btn-primary`).bottom) };
+        }, CARD);
+        report.panel.rooms[at] = { seen, end };
+        check(`panel: at ${at} the round-end card leaves the mystery's row in sight, and its lower stop, the board's top less the panel, the whole table`,
+          end.high > 0 && end.low > end.high && near(end.low, end.board - end.panel, 1) && end.lastRow <= end.low + 1 && seen.screen - end.low >= 240 && end.next <= seen.screen, JSON.stringify({ seen, end }));
+        await screenshot(`31-end-low-${at}.png`, tab);
       }
-      check('panel: held sideways, a chapter\'s board is as large as a continent\'s', boards.continent > 0 && boards.chapter >= boards.continent, JSON.stringify(boards));
+      await setSize(PHONE);
+    };
+
+    /** From a round's end to the next round, which a continent plays without loading anything again: the panel starts anew, in every frame. */
+    const checkNextRound = async () => {
+      report.panel.nextRound = {};
+      for (const [button, size] of [['Next animal', [375, 568]], ['Next animal', [1280, 800]], ['New trail', [375, 568]], ['New trail', [1280, 800]]]) {
+        const label = `from a round to the next by "${button}" at ${size.join('x')}`;
+        await setSize(size);
+        await deal();
+        const { suspects, mysteryId } = await evaluate(() => window.__cc.clue());
+        const wrong = suspects.find(id => id !== mysteryId);
+        await resumeWith(({ session }) => { collect(session.round, 2); if (button === 'New trail') session.trail.hearts = 1; });
+        await click(pillOf(wrong));
+        const before = await panelWhen(seen => seen.kind === 'animal' && seen.rule !== null && seen.chips.length === 2);
+        await evaluate(id => window.__nameIt(id), button === 'New trail' ? wrong : mysteryId);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+        await new Promise(resolve => setTimeout(resolve, 800));
+        const { words, frames } = await evaluate(card => new Promise(resolve => {
+          const next = document.querySelector(`${card} .btn-primary`), words = next.textContent, frames = [];
+          const read = () => {
+            const panel = document.querySelector('[data-round-panel]'), menus = [...document.querySelectorAll('main button[aria-label="Menu"]')];
+            return {
+              kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').textContent, rule: Boolean(panel.querySelector('[data-panel-rule]')), chips: panel.querySelectorAll('[data-chip]').length, notes: panel.querySelector('[data-notes]').dataset.notes,
+              visible: getComputedStyle(panel).visibility === 'visible', gridUnder: Math.round(document.querySelector('table[aria-label="Evidence"]').getBoundingClientRect().top - panel.getBoundingClientRect().bottom), menu: menus.length === 1 && Boolean(menus[0].closest('[data-panel-picture]')),
+            };
+          };
+          const until = performance.now() + 1500;
+          const tick = () => {
+            const now = JSON.stringify(read());
+            if (now !== frames.at(-1)) frames.push(now);
+            if (performance.now() < until) requestAnimationFrame(tick); else resolve({ words, frames: frames.map(frame => JSON.parse(frame)) });
+          };
+          next.click();
+          requestAnimationFrame(tick);
+        }), CARD);
+        const { roundNo, status } = await evaluate(() => window.__cc.clue());
+        report.panel.nextRound[label] = frames;
+        check(`panel: ${label}: an animal was up with its Rule out, and two notes`, before.kind === 'animal' && before.rule?.words === 'Rule out' && before.chips.length === 2 && words === button && roundNo === 2 && status === 'playing', JSON.stringify({ before, words, roundNo, status }));
+        check(`panel: ${label}: no frame after the tap shows the last round's animal, its Rule out or its notes`, frames.length > 0 && frames.every(({ kind, label, rule, chips, notes }) => kind === 'start' && label === PANEL_TEXT.start && !rule && chips === 0 && notes === '0'), JSON.stringify(frames));
+        check(`panel: ${label}: in every frame the panel is there, the menu button on its picture and the grid under it`, frames.every(({ visible, gridUnder, menu }) => visible && gridUnder >= 0 && menu), JSON.stringify(frames));
+      }
+      await setSize(PHONE);
     };
 
     // ---- What the panel tells ----
@@ -1063,7 +1111,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         }
         check(`panel: round ${n} at ${size.join('x')}, every open question fits whole and clear of the menu button`, views.every(({ label, facts, misfits }, i) => label === traitLabel(dealt[n].session.round.orders[i].tag) && facts.length === 0 && misfits.length === 0), JSON.stringify(views.map(({ label, facts, misfits }) => ({ label, facts, misfits }))));
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
     };
 
     /** Every round's open questions; then rounds 2 and 3 with every region answered: the regions that share a map, and the captions for those that don't. */
@@ -1102,7 +1150,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
               && Object.keys(map.regions).sort().join() === [...on].sort().join() && on.every(other => map.regions[other] === answers[other]) && map.signs.length === on.length && map.captions.join() === captions.join(), JSON.stringify({ want, captions, map, seen }));
           }
         }
-        await setSize(PHONES[0].size);
+        await setSize(PHONE);
       }
     };
 
@@ -1111,7 +1159,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
     })) {
       const since = Date.now();
       await run();

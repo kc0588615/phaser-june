@@ -588,7 +588,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - First: `cp $S/baseline-e2e/full/report.json $S/baseline-report.json`, then delete `$S/baseline-e2e/requests-rerun`. Keep the baseline's screenshots for step 11.
   - Ends with: (Q); (E) `game,panel`; (A). Every removed check is in Decisions.
 
-- [ ] **2. One layout for every round.** All of §1, and in §6: "Sizes", "Gem floors", the table's rows for the layout, "From round to round" and "The two cards' room". Findings 1, 2, 5, 6 and 10.
+- [x] **2. One layout for every round.** All of §1, and in §6: "Sizes", "Gem floors", the table's rows for the layout, "From round to round" and "The two cards' room". Findings 1, 2, 5, 6 and 10.
   - Files: `AnimalGame.tsx`, `usePanelFocus.ts`, `useCardCover.ts`, `StatusTicker.tsx` (`pill` and the `look` prop go), `RoundPanel.tsx` and `roundPanel.ts` (comments), `globals.css`; `scripts/e2e.mjs`, `e2e/panel.mjs`, `e2e/card.mjs`.
   - These belong in one commit: the row can't go without the panel, and the panel can't come without its fresh start (it would offer "Rule out" for last round's animal).
   - Trap: beside the board nothing folds. `endTop` takes no fold off there, and `beside` is one of the effect's dependencies.
@@ -764,6 +764,38 @@ From step 1 (the status line):
 | "panel: a continent: a move that brings a tapped question nothing leaves its line" | removed: one code path now, and the chapter's check of the same name stays |
 | "panel: a continent: once a tapped question's new gems land, the status line has not the old count", "nor has a live region" | removed: no line says a count. The chapter's check that neither the screen nor a live region says one stays |
 
+From step 2 (one layout):
+
+- **Board and gem sizes, measured,** in px. Before: the live site at `951eb379`. After: the E2E, the same in both games.
+
+| Phone | Board before | Board after | Gem before | Gem after | E2E floor |
+|---|---|---|---|---|---|
+| 390x844 | 390 | 390 | 53 | 53 | 53 |
+| 360x800 | 360 | 360 | 49 | 49 | none |
+| 375x667 (accepted by the owner) | 368 | 326 | 50 | 44 | 44 |
+| 360x640 | 341 | 299 | 46 | 40 | 40, new |
+| 320x720 | 320 | 320 | 43 | 43 | 40 |
+| 375x548 | 265 | 263 | 35 | 35 | 35 |
+| 375x568 | 269 | 227 | 36 | 30 | 30, new |
+| 320x568 | 262 | 227 | 35 | 30 | 30, new |
+| 844x390, on its side | 390 | 390 | 53 | 53 | none |
+| Installed app, 360x640 with camera and button bars | 242 | 200 | 32 | 26 | not below a tab's |
+
+- **At 320 px wide the grid's head is 53 px, not 60.** The menu button is on the picture now, so the corner no longer wraps to two lines. At 320x568 the board is 227 px, not the 220 worked out in Architecture (Fable's number was right), and the gem floor there is 30.
+- **`card.mjs`, two touches changed, no check loosened.** The field guide's lower stop is 90 px lower at 390x844, so the pull on scrolled text is 150 px long (200 would leave the screen), and the swipe on a question starts with the text scrolled by 60 (unscrolled, that question lies under the buttons).
+- **E2E checks removed, changed or renamed,** with what covers the subject now:
+
+| Check | Now |
+|---|---|
+| "panel: at WxH the table's head, rows and photos, the status row and the board have the design's sizes", "... the rows and photos have the design's sizes, and the first witness note ...", "... there is one notes button ..." (continent); "panel: at WxH the panel, its strip, the rows and the board ...", "... the chapter's photos ..." (chapter) | one table of 19 sizes, run for both games: "panel: a continent, at WxH ..." and "panel: a chapter, at WxH ...". The panel's fit is now checked at every size too |
+| "panel: held sideways, a chapter's board is as large as a continent's" | removed: 844x390 is in the table for both |
+| "panel: a chapter's round starts with ... and has no status row" | same start, now also for a continent, and it asks that the line and the notes button are in the panel |
+| "ux7 order: at 390x844 the status line sits above the board" | the line is in the panel, the panel over the grid, the grid over the board, at 390x844 and 360x640 |
+| "ux7 order: ... the field guide's lower stop starts at the status row's top" | ... at the board's top, and is as tall as the board |
+| "card: what it covers: under the grid the board and the status row are inert", "Tab goes round the grid and the card" | the board alone is inert; Tab goes round the panel, the grid and the card |
+
+- **New checks:** the two cards' room at 375x548, 375x568 and 375x592; and the panel in every frame from a round's end to the next round ("Next animal" and "New trail", at 375x568 and 1280x800).
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -774,5 +806,6 @@ From step 1 (the status line):
 - 2026-12-31 05:01 UTC: Revision by `architect`: all MUST-FIX items taken (the panel starts again each round, `high_mountains` without snow, the round-end card measures its room after the fold, the words card holds only the words). Every other review item is answered in Revision notes. The code claims behind the reset and the fold checked by reading. Plan only; no code changed, no tests run.
 - 2026-12-31 05:14 UTC: Steps by `planner`: 12 steps (layout 1 to 3, words card 4, file split and page of drawings 5, drawings 6 to 10, a look at everything 11, docs 12) and the Verification. The steps' counts match the brief (28 tags, 6 redraws, 20 signs); the paths, commands and code claims they rest on were spot-checked. Plan only; no code changed, no tests run.
 - 2026-12-31 05:37 UTC: Step 1. The status line says only hints and what just happened: the clue facts, "Clue n of m" and "N of 20 gems" are gone. Typecheck, lint and 326 unit tests pass; E2E `game,panel` 1747/1747, nothing unreached (`$S/step-e2e`). Against the baseline, the only status line, panel and game checks gone are the ones listed in Decisions.
+- 2026-12-31 06:27 UTC: Step 2. Every round, continent or chapter, has the one layout: the panel, the grid, the board. The panel starts again each round, the grid unfolds without a slide, and each card measures its own room. Typecheck, lint and 326 unit tests pass; E2E `game,chapter,panel,card` 2962/2962, nothing unreached (`$S/step-e2e`). Sizes before and after, and every check changed, are in Decisions.
 
 ## Summary

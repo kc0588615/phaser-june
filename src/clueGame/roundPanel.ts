@@ -1,4 +1,4 @@
-// The picture panel above a chapter's board: what it may know, what it shows after a move, and which picture a question
+// The picture panel above the evidence grid: what it may know, what it shows after a move, and which picture a question
 // or a sign has. No type or function here has a place for the mystery, or for an answer the grid doesn't show yet: the
 // panel can't give away what it is never told, and a picture is the same for every animal that has the sign.
 import { type ChargeCategory, categoryOf, prefixOf } from '@/clueGame/questionMatch';
