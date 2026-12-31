@@ -649,7 +649,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Likely mix-ups: alone with pairs in grey, day with twilight, `birth:eggs` with `eggs_on_land`.
   - Ends with: (R) on both sheets; (Q); (E) `chapter,panel`; (A). The report lists no tag dealt on Africa without a drawing.
 
-- [ ] **10. Habits, the signs: twelve drawings.** §4. `scent_marks`, `loud_calls`, `fruit_eater`, `never_climbs`, `climber`, `leaf_eater`, `burrower`, `swimmer`, `poor_eyesight`, `seed_spreader`, `digging_claws`, `dung_piles`. Group: habits, 22 pictures with step 9's.
+- [x] **10. Habits, the signs: twelve drawings.** §4. `scent_marks`, `loud_calls`, `fruit_eater`, `never_climbs`, `climber`, `leaf_eater`, `burrower`, `swimmer`, `poor_eyesight`, `seed_spreader`, `digging_claws`, `dung_piles`. Group: habits, 22 pictures with step 9's.
   - Files: `roundPanel.ts`, `signDrawings.tsx`.
   - Likely mix-ups: `leaf_eater` with `diet:plants`, `fruit_eater` with `seed_spreader`, `climber` with `never_climbs` and `trees:yes`, `burrower` with `digging_claws`. If one of these is confused with a tag from step 9, change the sign, not the tag that passed. Ask about the bar in `never_climbs`.
   - Then measure, and record both in Decisions:
@@ -760,6 +760,30 @@ Every step with drawings also checks that a mark that carries the meaning is at 
 | birth:eggs | 9 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
 | lifespan:long | 9 | 2 | right | right | both right | yes, nothing wrong | pass |
 | eggs_on_land | 9 | 2 | right | right | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| scent_marks | 10 | 1 | right, fairly sure (a steaming stone) | right, fairly sure (a steaming stone) | both right, fairly sure | yes, nothing wrong | pass |
+| loud_calls | 10 | 1 | right, fairly sure | right | both right, A fairly sure | yes, nothing wrong | pass |
+| fruit_eater | 10 | 1 | right | right | both right | yes; a remark | not redrawn |
+| never_climbs | 10 | 1 | right, fairly sure, the bar is "never" | the same | both right, fairly sure | yes, nothing wrong | pass |
+| climber | 10 | 1 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; a remark | not redrawn |
+| leaf_eater | 10 | 1 | right | right | both right | yes, nothing wrong | pass |
+| burrower | 10 | 1 | right | right | both right, A fairly sure | yes; a remark | not redrawn |
+| swimmer | 10 | 1 | right, fairly sure (a stone) | right, fairly sure (a stone) | both right, fairly sure | yes; a remark | redrawn: looked like a floating stone |
+| poor_eyesight | 10 | 1 | right, fairly sure | right | both right, fairly sure | yes; a remark | redrawn: the cloud was too small in grey |
+| seed_spreader | 10 | 1 | right, fairly sure | right | both right, fairly sure | yes; a remark | not redrawn |
+| digging_claws | 10 | 1 | right, fairly sure (tusks) | right, fairly sure (tusks) | both right, fairly sure | yes; a remark | not redrawn |
+| dung_piles | 10 | 1 | right | right | both right, A fairly sure | yes; a remark | redrawn: one soft heap, but many leave pellets |
+| scent_marks | 10 | 2 | right, fairly sure (a steaming rock) | right, fairly sure (a steaming rock) | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| loud_calls | 10 | 2 | right, fairly sure | right | both right, A fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| fruit_eater | 10 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
+| never_climbs | 10 | 2 | right, the bar is "never" | the same | both right, fairly sure | yes, nothing wrong | pass |
+| climber | 10 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| leaf_eater | 10 | 2 | right | right | both right | yes, nothing wrong | pass |
+| burrower | 10 | 2 | right | right | both right, A fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| swimmer | 10 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
+| poor_eyesight | 10 | 2 | right, fairly sure | right | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| seed_spreader | 10 | 2 | right | right | both right | yes; one small remark (Decisions) | pass, by decision |
+| digging_claws | 10 | 2 | right, fairly sure (tusks) | right, fairly sure (tusks) | both right, unsure (fangs) | yes; one small remark (Decisions) | pass, by decision |
+| dung_piles | 10 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
 
 The answers in full: `$S/drawings/<step>-<try>/answers.md`. The four old drawings of the body group, and the live freshwater and grassland in the places group, were named right too, large and small. A reader who gave no "sure" is noted only where it was the large sheet or "unsure".
 
@@ -809,7 +833,7 @@ Run once, after every step and the code review, in this order, one at a time. `S
    - `node $S/live-check.mjs https://play.critterconnect.org`: all OK. Run it alone: its touches misfire on a busy server.
 10. **The handoff item,** only once the smoke test passes, because its links must show the new game. Add it to `/srv/critter-ai/handoff/critter-connect.md` as **H54** (check "Last number used" first) and update that line. Title: "Judge the new clue drawings on your phone". It must have:
     - links to the page of drawings on GitHub, two continents and the turtle chapter;
-    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7); shell, bare skin and long tongue (Decisions, step 8), and only plants, only meat, plants & animals, lives alone, lives in pairs, lays eggs and eggs on land (Decisions, step 9), each with one small remark;
+    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7); shell, bare skin and long tongue (Decisions, step 8), and only plants, only meat, plants & animals, lives alone, lives in pairs, lays eggs and eggs on land (Decisions, step 9), and ten of step 10's twelve signs, the dung piles and the digging claws first (Decisions, step 10), each with one small remark;
     - the turtle rounds' four changes beyond items 4 and 5, from Decisions;
     - any tag or sign that has no drawing after all;
     - the smaller boards, measured: 375x667, which he accepted, and the ones he hasn't seen;
@@ -961,6 +985,22 @@ From step 9 (habits and life):
 - **Contrast:** every line that carries the meaning is the ink colour, at least 4.8 to 1 on its fill (the lowest is the meat). The tree's trunk is 2.5, with its edge at 12 to 1 on the paper.
 - **For the owner, about the data, not changed here:** Kori Bustard, Great Indian Bustard, Sage Grouse and Malleefowl also lay on or in the ground, but don't have the sign `eggs on land`.
 
+From step 10 (habits, the signs):
+
+- **All twenty new signs of §4 are drawn,** and no reserve was needed. On continents all 488 questions have a picture, and 429 of the 1062 notes (`$S/revision/count-world-after.txt`). "Surprise me": 10 of 468 questions show the framed mark, the five tags known before (`system:marine`, `activity:night`, `habitat:marine`, `social:groups`, `covering:scales`).
+- **Bundle size, after:** 1,137,426 bytes, 7,232 more than before the drawings. The target was at most 10 KB.
+- **Differs from Architecture's table:**
+  - `swimmer` is a head and a back in the water with an arrow, not a wake: the wake looked like a cloak or a comet, and a single round body like a floating stone.
+  - `digging_claws` has two claws on two toes, not one: one alone looked like a horn.
+  - `never_climbs` has the barred arrow beside a whole tree, because the sign is about trees.
+  - `dung_piles` is a heap of many small lumps with two flies; without flies it was a heap of stones.
+  - `scent_marks` has a dark spot on the stone, where the smell comes from.
+- **Ten pass with one small remark,** none false for a holder: scent marks (can look like steam), loud calls (hills, though many live on plains), fruit eater (toucans swallow fruit whole), climber (can be read as "trees and rocks"), burrower (an open tunnel; frogs leave none), swimmer (some swim mostly under water), poor eyesight (the golden mole's eyes are under skin), seed spreader (doesn't show that they eat the fruit), digging claws and dung piles. The word stands beside each. The handoff item names them.
+- **`dung_piles` is a choice between two remarks.** One smooth heap suits the animals that leave pellets less (seven were named); the lumps suit the cheetah, the two wolves, the Tasmanian devil and the otter less. Kept: the lumps, which also show a heap made over many visits.
+- **The lumps' brown was lightened after the last test,** from `#8a6a45` to `#9c7a50`, so that the lines between them are 3.2 to 1 and not 2.5. No shape changed, so the readers weren't asked again. The E2E ran just before this; typecheck, lint, unit tests, the build and the page of drawings ran after it.
+- **Weakest:** `digging_claws` in small grey (tusks or fangs at first sight), then `scent_marks` (a steaming stone). All four readers named them right.
+- **Contrast:** the ink lines are at least 3.2 to 1 on what is behind them. The claws' edge is 2.3 on their own dark fill, but the claw itself is 5.3 on the paper.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -979,5 +1019,6 @@ From step 9 (habits and life):
 - 2026-12-31 08:27 UTC: Step 7. Twelve places drawings: six grounds, caves, land, and four signs. Six were redrawn after a first test; then two new readers named all twelve, large and in small grey, and a third agent found none false. New E2E check: a drawn question in its three states, on every phone size. Typecheck, lint and 326 unit tests pass; E2E `panel,journal` 1171/1171, nothing unreached (`$S/step-e2e`). On Africa 13 question tags still have no drawing (steps 8 and 9).
 - 2026-12-31 08:48 UTC: Step 8. Eight body drawings: fur, feathers, shell, bare skin, bony armor, toothless, long tongue and feather crest. Three tests, each with new agents: the first found three false for some animals, so five were redrawn, then two more. All six readers named every picture, large and in small grey, and the last truth check found none false. Typecheck, lint and 326 unit tests pass; E2E `panel` 507/507, nothing unreached (`$S/step-e2e`). On Africa 11 question tags still have no drawing (step 9).
 - 2026-12-31 09:09 UTC: Step 9. Fifteen question drawings (food, time of day, company, trees, young, eggs, long life) and the sign eggs on land: all 28 tags are drawn. The first test found two false and three that looked like something else, so eight were redrawn; then two new readers named all 16, large and in small grey, and a third agent found none false. Typecheck, lint and 326 unit tests pass; E2E `chapter,panel` 1430/1430, nothing unreached (`$S/step-e2e`).
+- 2026-12-31 09:27 UTC: Step 10. Twelve habit signs, from scent marks to dung piles: all 28 tags and 20 new signs are drawn. The first test found none false; three were redrawn to be clearer, then two new readers named all 22 habits pictures, large and in small grey, and a third agent found none false. Bundle +7.2 KB gzipped; every continent question has a picture. Typecheck, lint and 326 unit tests pass; E2E `panel` 509/509, nothing unreached (`$S/step-e2e`).
 
 ## Summary

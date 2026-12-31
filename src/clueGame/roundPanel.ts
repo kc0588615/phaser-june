@@ -59,6 +59,7 @@ export const DRAWN_SIGNS = [
   'camouflage', 'flat_body', 'star_pattern', 'flat_shell', 'giant_tortoise', 'yellow_legs', 'spots', 'strong_bite', 'underwater_breathing', 'webbed_feet',
   'toothless', 'long_tongue', 'feather_crest',
   'town_dweller', 'high_mountains', 'snowy_winters', 'one_island',
+  'scent_marks', 'loud_calls', 'fruit_eater', 'never_climbs', 'climber', 'leaf_eater', 'burrower', 'swimmer', 'poor_eyesight', 'seed_spreader', 'digging_claws', 'dung_piles',
   'eggs_on_land',
 ] as const;
 export type DrawnSign = typeof DRAWN_SIGNS[number];
