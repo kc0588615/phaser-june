@@ -58,7 +58,7 @@ New questions, rule or balance changes, the journal, the website.
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -533,7 +533,199 @@ Checked by the mission session, for the Revision:
 
 ## Steps
 
+"§" is a subsection of Architecture. One item is one session. Read "How every step runs" first.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-continent-panel`. Run one heavy job at a time (2 CPUs). Line numbers here and in Architecture are those of `951eb379`; earlier steps move them, so search by name.
+
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint` and `npm test`, all exit 0. `npm test` has 326 tests today. No step adds a unit test, and none of the existing ones should need new expectations: `tests/clueGame/roundPanel.test.ts` is the only one that reads panel code, and what it tests doesn't change.
+- **(E) E2E, only the parts the step names.** Bash timeout 2700000 ms. The run starts its own dev server.
+
+  ```sh
+  df -h /      # under 1.5 GB free: rm -rf .next-e2e .next .test-dist e2e-artifacts/*
+  CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_PARTS=panel npm run e2e:fresh > $S/step-e2e.log 2>&1; echo "exit $?"
+  grep -E "FAIL|not reached|checks passed" $S/step-e2e.log
+  ```
+
+  It must exit 0 with nothing "not reached". After a change to `globals.css`, run `rm -rf .next-e2e` first: its cache has served old CSS before. The parts always run in the order game, chapter, panel, journal, card, requests. Baseline times: game 14 min, card 6, panel, chapter and journal 5 each, requests 2 to 4.
+- **(A) Keep the artifact.** The run's folder is always `e2e-artifacts/<time>-seed7/`; its place can't be chosen. Move it over the last step's:
+
+  ```sh
+  r=$(ls -d e2e-artifacts/*-seed* | tail -1); [ -f "$r/report.json" ] && rm -rf $S/step-e2e && mv "$r" $S/step-e2e && rm -rf e2e-artifacts/*
+  ```
+
+  So `$S` holds two artifact folders at most: `baseline-e2e` and `step-e2e`. `baseline-e2e` goes when `e2e-final` is written (Verification 5).
+- **Known flake:** in the `requests` part, "requests never stopped after the end of board 2 reloaded". If it is the only failure, run `E2E_PARTS=requests` once more and log both results.
+- **A removed check** goes in Decisions, with what covers its subject now (Risk 2).
+- **If a step is too big,** split it here at a point where (Q) and (E) pass, and do the first half.
+
+### How a drawing is tested (R)
+
+Used by steps 6 to 10. It is §6 "Two fresh readers", made exact. Every try gets its own folder, `$S/drawings/<step>-<try>/`.
+
+1. **Pages.** Run `node scripts/e2e/drawings.mjs <folder> <seed>` with a new seed. There is a blind sheet for each **group**: body, habits, places (habitat and range), life. A sheet shows **every** drawing of its group, old and new, because a new one is only distinct against all the others. Look at the pages yourself first and redraw what is plainly wrong.
+2. **What a reader gets.** For each group the step touches, copy three files into `<folder>/read/`: the blind sheet, the small grey sheet, and the word list. Nothing else goes in there; the key stays outside. The small grey sheet is shuffled differently, or the reader would only repeat the first answers. The word list has the group's words, plus five words that have no drawing, so the last ones can't be guessed.
+3. **Two readers, A and B:** two new general-purpose agents (Agent tool), neither told about the other. Tell each to open only the files in `read/`, and to give one word from the list, or "don't know", for each number. Don't say which drawings are new. First the blind sheet, then the grey one. Where the sheet has `never_climbs` or `toothless`, ask at the end what the bar means.
+4. **Truth:** a third new agent gets `drawings.png` and `$S/drawings/held.txt`. For each new drawing it says whether it is true of the definition and of every holder, whether it says more than the definition, and whether it points at one animal or kind.
+5. **A drawing passes** when A and B both name it at full size, neither gives it another picture's word on the grey sheet ("don't know" is no mistake there), and the truth agent finds nothing. A bar read as the answer "No" is a fail. An old, unchanged drawing that is misread doesn't fail the step, but a new one taken for it does.
+6. **A drawing that fails** is redrawn and tested again with its whole group, by new agents. Never reuse a reader.
+   - A **sign** that fails twice is dropped. Draw the next reserve in the order of §4 (basker, forest_streams, mud_bather, raids_termite_mounds, stripes) in the same step, and test it with its own group. With no reserve left, the sign gets the words card.
+   - One of the **six redraws** that fails twice is redrawn again, up to four tries. After that it leaves `DRAWN_SIGNS` and gets the words card: the old drawing is false, so it never comes back.
+   - A **tag** that fails twice is redrawn again. After four tries in one step, add a step of its own after step 10. If it fails there too, it keeps the framed category mark, which is truthful. Record that in Decisions, the Summary and the handoff item, because the brief asks for all 28.
+7. **Results.** One row for each drawing and try under "Drawing tests" below. The answers in full go in the try's folder. Delete the PNGs of failed tries once their rows are written.
+
+Every step with drawings also checks that a mark that carries the meaning is at least 3 to 1 against what is behind it (§4 "Contrast").
+
+### Checklist
+
+- [ ] **1. The status line says only hints and what just happened.** §1 (`StatusTicker`, table rows :335, :422, :527), Finding 9, §6 rows `:1237-1595`, `:535-550` and `checkOldCount`. The old row stays for now, so the layout doesn't move.
+  - Files: `StatusTicker.tsx`, `AnimalGame.tsx`, `scripts/e2e.mjs`, `scripts/e2e/panel.mjs`. Keep the `pill` look until step 2, because the row still uses it.
+  - Trap: two checks that §6 keeps pass today only because facts take turns. With no facts, a paused line comes back to the same hint. Give them new forms:
+    - "a tap pauses the line for 9 s" (`e2e.mjs:1487`): after the second tap the button is no longer pressed, and an event that came in during the pause is shown. This also replaces invariant (b), "an event waits its turn".
+    - "notes opened at 900 px, then the window widened" (`:1564-1571`): the board's idle caption comes, then gives way to the teaching line, within 18 s.
+  - Trap: `due` (`:1493`) and the idle stretches (`:1539`) read `fact:` lines and the `fact-hidden` mark. Take those out with step 4b (`:1360-1370`) and invariant (a). `reviewHidesFacts` keeps its half about side notes.
+  - First: `cp $S/baseline-e2e/full/report.json $S/baseline-report.json`, then delete `$S/baseline-e2e/requests-rerun`. Keep the baseline's screenshots for step 11.
+  - Ends with: (Q); (E) `game,panel`; (A). Every removed check is in Decisions.
+
+- [ ] **2. One layout for every round.** All of §1, and in §6: "Sizes", "Gem floors", the table's rows for the layout, "From round to round" and "The two cards' room". Findings 1, 2, 5, 6 and 10.
+  - Files: `AnimalGame.tsx`, `usePanelFocus.ts`, `useCardCover.ts`, `StatusTicker.tsx` (`pill` and the `look` prop go), `RoundPanel.tsx` and `roundPanel.ts` (comments), `globals.css`; `scripts/e2e.mjs`, `e2e/panel.mjs`, `e2e/card.mjs`.
+  - These belong in one commit: the row can't go without the panel, and the panel can't come without its fresh start (it would offer "Rule out" for last round's animal).
+  - Trap: beside the board nothing folds. `endTop` takes no fold off there, and `beside` is one of the effect's dependencies.
+  - Trap: **measure before setting floors.** Run once with the new layout and read `report.panel.sizes`, `.layout.sizes` and `.app.sizes`. Write board and gem, before and after, in Decisions for 375x667, 360x640, 375x548, 375x568, 320x568, 844x390, and the installed app on 360x640 with camera and button bars. That last one isn't in Architecture: it goes from 242 px (gems 32) to about 200 (26), the same as in a browser tab. If a measured size differs from §6 by more than 1 px, find out why before changing the table.
+  - Trap: `photo` can't be copied from the old tables where the row changes. `globals.css:106` makes it row less 4, at most 44: 40 at 390x844 and 360x800, about 39.6 at 320x720. `head` holds.
+  - Trap: `PHONES[0].size` is used about ten times in `panel.mjs` as "the normal phone". Give it a name before the table goes. `LANDSCAPE` goes with its check.
+  - Trap: `topBar` (`e2e.mjs:1113`) finds the corner through the menu button, which is now on the picture.
+  - Trap: `card.mjs:471`, "a pull on scrolled text, past its top", moves 200 px down from the lower stop. That stop is 90 px lower now, so the finger can leave the screen at 390x844. Shorten the pull; don't loosen the check. In `:633-644` the panel's own controls get the name "panel".
+  - New checks, both here: the panel frame by frame from round to round (375x568 and 1280x800, "Next animal", and "New trail" from a save with one heart left), and the two cards' room (375x548, 375x568, 375x592).
+  - If it runs long, the split point is before "The two cards' room" (code and check): that fault is in chapters today, so nothing gets worse meanwhile.
+  - Ends with: (Q); `rm -rf .next-e2e`; (E) `game,chapter,panel,card`; (A). `grep -rnE "data-panel(=|\])|data-status-row|statusRow" src` finds nothing. The four turtle changes in Decisions are still the only ones in a turtle round.
+
+- [ ] **3. The cases only a continent deals.** §2 (long names, "Surprise me"), §3 (last sentence), §6 "Fit", "Surprise me" and the `requests.mjs` row.
+  - Files: `scripts/e2e/savedRounds.mjs`, `panel.mjs`, `requests.mjs`. App code only if a check finds a fault.
+  - Trap: `seedFinder` can't find these rounds as it is. `wanted` sees only the kinds of question, and it knows only continents. Give `wanted` the round as a third argument (its questions and its notes), and allow a null place. `savedRounds` must also take "Surprise me": address `/explore/`, `requested: null`. `card.mjs` and `journal.mjs` use both functions, so their calls must keep working.
+  - Trap: one set in 117 asks four regions, so 500 seeds may just miss it. Let this one search go further.
+  - Checks: "Southern Yellow-billed Hornbill" with Rule out and with Bring back, on the narrow phones and at 375x667; four answered regions at 375x667 and 320x720 with three whole captions clear of the menu button; on a continent, a move that brings a note, a tap on a question and a tap on a note ask for nothing.
+  - Ends with: (Q); (E) `panel,journal,card,requests`; (A). `journal` and `card` are there because they use `seedFinder` and `savedRounds`.
+
+- [ ] **4. The words card.** All of §5, and §6 "The words card" and `panel.mjs:430-474,805,942`.
+  - Files: `RoundPanel.tsx`, `scripts/e2e/panel.mjs`.
+  - Trap: later steps draw more signs. The check must pick its signs as it runs, the longest one that `pictureOfSign` gives a `mark`, and one with an "or …", and never by name. Find the rounds with step 3's `seedFinder`.
+  - Trap: the 42 px panel has no card. The helper for a note's view needs to know whether the panel is compact.
+  - A long "or …" on its own line is for drawn notes too.
+  - Ends with: (Q); (E) `panel`; (A). Look at the card in light and dark at 390x844, 375x667 and 320x568: no word cut, none under the menu button.
+
+- [ ] **5. Split the drawings, and make their page.** §4 "Code" and "Size", §6 "The page of drawings". **No drawing changes.**
+  - Files: new `src/components/animalBoard/signDrawings.tsx` and `tagDrawings.tsx`; `CluePicture.tsx`; `scripts/check-theme.mjs` (`HEX_ALLOWED` and its comment); new `scripts/e2e/bundleSrc.mjs` and `scripts/e2e/drawings.mjs`; `scripts/e2e.mjs`, `panel.mjs`.
+  - Before touching anything, two "before" records:
+    - **Bundle size.** `npm run build`, then `find .next/static -name '*.js' -exec sh -c 'gzip -c "$1" | wc -c' _ {} \; | awk '{s+=$1} END {print s}'`. Write the sum in Decisions, then `rm -rf .next`.
+    - **Markup.** A script in `$S/drawings/` renders every sign, ground, weight band and category mark, in all their states, at both sizes, to `before.json`.
+  - Trap: `DRAWN_TAGS` is empty here, and an empty list types as `never`. So `DRAWN_TAGS`, `kind: 'tag'` and `WindowCard` come in step 7, with the first tags. `tagDrawings.tsx` starts with the two live grounds, exported so that the page can check their contrast.
+  - Trap: `bundleSrc` lives inside `e2e.mjs` and `checkPanel` isn't given it (`:3439`). Move it to its own module, which `drawings.mjs` also uses.
+  - `drawings.mjs` is called by the `panel` part and also runs alone, without a server: `node scripts/e2e/drawings.mjs <folder> <seed>`. It takes its entries from the app's lists. It saves `drawings.png` and `drawings-small-grey.png` (with words, for the owner), and for each group a blind sheet, a small grey blind sheet and a word list, and one `drawings-key.json`. One sheet of 60 pictures would be shrunk when an agent opens it, so there is one for each group, at most 1400 px on a side. The small ones are 28 CSS px at 2 device px, as on a phone. The five words without a drawing are a fixed list for each group: no reserve sign, and none that says nearly the same as a drawn word.
+  - Its checks: no two drawings have the same markup; each ground's line is at least 3 to 1 on its fill and on the paper. Freshwater (2.69) is the one exception, by name.
+  - Ends with: the markup script again, `after.json` identical to `before.json`; (Q); (E) `panel`; (A), with the pages in `step-e2e`.
+
+- [ ] **6. The six redraws.** §4 "Six redraws" and "Rules for a drawing". Group: body.
+  - Files: `signDrawings.tsx`. `Turtle` is deleted: only these drawings use it.
+  - The readers see all ten old signs of the body group, these six among them. `giant_tortoise` must not be taken for `flat_shell`, nor `flat_body` for `flat_shell`.
+  - Ends with: (R); (Q); (E) `panel`; (A).
+
+- [ ] **7. Places: twelve drawings.** §4. Six grounds (savanna, forest, shrubland, desert, wetlands, rocky), `habitat:caves`, `system:terrestrial`, `town_dweller`, `high_mountains`, `snowy_winters`, `one_island`. Group: places. `one_island` is the only drawn range sign, so range and habitat share a sheet.
+  - Files: `roundPanel.ts` (`Ground`, `GROUNDS`, `DRAWN_TAGS`, `kind: 'tag'`, `DRAWN_SIGNS`), `tagDrawings.tsx`, `signDrawings.tsx`, `CluePicture.tsx` (`MarkCard` becomes `WindowCard`), `panel.mjs`.
+  - Earlier forest, savanna and wetlands drawings: `/srv/critter-ai/agent-state/missions/cc-field-hud/mockups/src/pictures.mjs`. The prototype's desert is too pale (2.80).
+  - The readers see the live freshwater and grassland beside wetlands and savanna.
+  - Add §6 "A drawn question": one ground and one window in their three states, open, yes and no, in light and dark. Add the list of dealt tags without a drawing to the report.
+  - Ends with: (R); (Q); (E) `panel`; (A). A tag without a drawing still shows the framed mark (the page has one as an example).
+
+- [ ] **8. Body: eight drawings.** §4. `covering:fur`, `:feathers`, `:shell`, `:skin`, `:armor`, `toothless`, `long_tongue`, `feather_crest`. Group: body, 18 pictures with step 6's.
+  - Files: `roundPanel.ts`, `tagDrawings.tsx`, `signDrawings.tsx`.
+  - Likely mix-ups: shell with `flat_shell` and `giant_tortoise`, feathers with `feather_crest`. Ask about the bar in `toothless`.
+  - Ends with: (R); (Q); (E) `panel`; (A).
+
+- [ ] **9. Habits and life, the questions: fifteen tags and one sign.** §4. `diet:plants`, `:insects`, `:meat`, `:mixed`; `activity:day`, `:twilight`, `:any`; `social:alone`, `:pairs`; `trees:yes`; `young:one`, `:few`, `:many`; `birth:eggs`; `lifespan:long`; and `eggs_on_land`. Groups: habits (10 pictures) and life (6).
+  - Files as in step 8. This completes the 28 tags.
+  - `young:one` changes the turtles' round 3 (it is in Decisions already).
+  - Likely mix-ups: alone with pairs in grey, day with twilight, `birth:eggs` with `eggs_on_land`.
+  - Ends with: (R) on both sheets; (Q); (E) `chapter,panel`; (A). The report lists no tag dealt on Africa without a drawing.
+
+- [ ] **10. Habits, the signs: twelve drawings.** §4. `scent_marks`, `loud_calls`, `fruit_eater`, `never_climbs`, `climber`, `leaf_eater`, `burrower`, `swimmer`, `poor_eyesight`, `seed_spreader`, `digging_claws`, `dung_piles`. Group: habits, 22 pictures with step 9's.
+  - Files: `roundPanel.ts`, `signDrawings.tsx`.
+  - Likely mix-ups: `leaf_eater` with `diet:plants`, `fruit_eater` with `seed_spreader`, `climber` with `never_climbs` and `trees:yes`, `burrower` with `digging_claws`. If one of these is confused with a tag from step 9, change the sign, not the tag that passed. Ask about the bar in `never_climbs`.
+  - Then measure, and record both in Decisions:
+    - **Bundle size, after:** the same command as in step 5. The target is at most 10 KB more, gzipped (§4). If it is over, round the paths' numbers to one decimal first.
+    - **The count:** in `$S/revision/count-world.ts` empty `NEW20`, so it counts only what the code draws; then `node $S/revision/run.mjs count-world && node $S/revision/count-world.cjs` from the repo root. Expected on continents: 0 of 488 questions with a mark, and about 429 of 1062 notes drawn. "Surprise me": 10 of 468 questions with a mark, the five tags in Decisions.
+  - Ends with: (R); (Q); (E) `panel`; (A).
+
+- [ ] **11. Look at everything, and write the scripts for the end.** No new feature.
+  - **Turtle rounds:** put the chapter and panel screenshots of `$S/baseline-e2e/full/` (`20-*`, `30-*`, `31-*`, `46-end-*-turtle`) beside those of a new run. The only differences allowed are items 4 and 5 of the brief and the four in Decisions.
+  - **Continent rounds:** look at start, question, note drawn, note in words, animal, end and next round at 390x844, 375x667, 360x640, 320x568, 844x390 and 1280x800, light and dark.
+  - **`$S/scripts/play.mjs <base> <outdir> <africa|asia|north-america|oceania|south-america> [WxH]`:** plays one round by what the screen shows, and takes each screenshot in light and dark. Start from `/srv/critter-ai/agent-state/missions/cc-picture-grid/scripts/s10-play.mjs`. The `playtest` skill describes the chrome-devtools MCP, which this server doesn't have; the script does the same job. Try it on Africa.
+  - **`$S/live-check.mjs <base>`,** without the dev bridge, from `/srv/critter-ai/agent-state/missions/cc-animal-page/live-check.mjs` (it ends a round by naming an animal). On a continent: a panel (`[data-round-panel]`) on `start`, no `[data-status-row]`, the menu button on the picture; the panel hidden at the round's end; after "Next animal" the panel back on `start` with no Rule out button. On the turtle chapter: the panel. No console error, no failed request.
+  - **`$S/release-smoke.sh <merge commit>`,** from the same mission's `scripts/release-smoke.sh`, with the addresses in Verification 9.
+  - Fix what you find. A fault gets an E2E check where the suite can see it, written before the fix.
+  - Ends with: (Q); (E) `chapter,panel`; (A). `live-check.mjs` passes against a dev server on port 3100 (`node_modules/.bin/next dev -p 3100`; stop it after). What you looked at and found is in the Log.
+
+- [ ] **12. Docs.** §7 "Docs", and three it doesn't list: `docs/CLUE_MATCH.md`'s bullet on the grid ("a tap says '4 of 20 gems'"), `.claude/skills/playtest/SKILL.md` (sections 3 and 4 give the panel to a chapter only), and the header comments of `scripts/e2e/panel.mjs` and `tests/clueGame/roundPanel.test.ts`.
+  - `docs/CONTENT_SOURCES.md`: how to add a drawing, with (R) in short, so new content can use it.
+  - Ends with: (Q). `grep -rnEi "status row|chapter's (picture )?panel|chapter's board only" docs/*.md AGENTS.md CONTEXT.md .claude/skills src scripts tests` finds nothing that is no longer true.
+
+### Drawing tests
+
+| Picture | Step | Try | Reader A | Reader B | Small and grey | True of every holder | Verdict |
+|---|---|---|---|---|---|---|---|
+
 ## Verification
+
+Run once, after every step and the code review, in this order, one at a time. `S` as in Steps. A failure is fixed and its command run again before going on.
+
+1. **`npm run typecheck`:** exit 0.
+2. **`npm run lint`:** exit 0, the theme check with the two new drawing files included.
+3. **`npm test`:** exit 0, at least the baseline's 326 tests.
+4. **`npm run build`:** exit 0. Then `node_modules/.bin/next start -p 3100` in the background, and `CHROME_PATH=~/.local/bin/chrome-nosandbox node $S/live-check.mjs http://localhost:3100`: all OK, exit 0. Stop the server and `rm -rf .next`.
+5. **The full E2E.** Bash timeout 5400000 ms. The baseline took 38 min.
+
+   ```sh
+   rm -rf .next-e2e e2e-artifacts/* $S/baseline-e2e; df -h /     # baseline-report.json stays
+   CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=75 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   rm -rf $S/e2e-final && mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests}' $S/e2e-final/report.json
+   ```
+
+   - Expected: exit 0, all four lists empty.
+   - If only the known `requests` flake fails, run `E2E_PARTS=requests` once and keep it in `e2e-final/rerun/`. That run must pass.
+   - In `e2e-final/`: `report.json`, `run.log`, the screenshots, and the page of every drawing, `drawings.png`, with `drawings-small-grey.png`, the blind sheets and `drawings-key.json`. `drawings.png` shows all 28 tags, the 6 redraws and the new signs.
+   - To repeat it: the second line above, on the same commit (seed 7).
+6. **No check lost by accident.** Every line this prints is explained in Decisions (a name with another animal in it is fine):
+
+   ```sh
+   kinds() { jq -r '.checks[].name' "$1" | sed -E 's/[0-9]+/N/g' | sort -u; }
+   comm -23 <(kinds $S/baseline-report.json) <(kinds $S/e2e-final/report.json)
+   ```
+
+7. **The website's test.** It is needed: `src/site/site.css:3` imports `globals.css`. `npm run site:build`, `npm run site:serve` in the background (port 3101), `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:site`: exit 0. Stop the server. Copy only its `report.json`, as `e2e-final/site-report.json`.
+8. **One playtest round on each continent:** Africa, Asia, North America, Oceania, South America. `$S/scripts/play.mjs` against a dev server on port 3100, at 390x844 (Oceania and South America at 375x667), each screenshot in light and dark.
+   - Look at every screenshot. No fault, no console error, no page scroll, each round played to its card and on to the next round's start.
+   - Judge: does the panel tell what just happened; does a player miss the clue sentences that used to take turns (Risk 5); is the board big enough at 375x667; do the words cards read well beside the drawings.
+   - Report: `docs/playtests/<date>-continent-panel.md`, on the model of `docs/playtests/2026-12-28-picture-panel.md`. Commit `drawings.png` beside it as `<date>-continent-panel-drawings.png` (under 1 MB), so the owner can open it on GitHub from his phone. Contact sheets go in `$S/playtest/`.
+   - A fault in a round is fixed, then the part of the E2E that covers it runs again. Stop the dev server at the end.
+
+**The Summary names:** the four extra turtle changes; the measured board and gem sizes, the installed app on 360x640 among them; the bundle size before and after; how many questions and notes have a picture now; any tag or sign that ended on a mark or a words card; the five "Surprise me" tags as an offer; freshwater's 2.69; and that the website's screenshots show the old continent screen (the website is out of scope).
+
+**After the release,** in the release session:
+
+9. **Smoke test,** `$S/release-smoke.sh <merge commit>`, all OK:
+   - `https://play.critterconnect.org/version.txt` is the merge commit. Later commits that change only docs don't move it.
+   - 200 for `/`, `/explore/`, `/explore/?chapter=turtles`, `/review/?chapter=turtles`, `/explore/?place=continent:` with each of the five continents, and `https://critterconnect.org/`.
+   - `node scripts/check-live-board.mjs "https://play.critterconnect.org/explore/?place=continent:africa"`: board drawn.
+   - `node $S/live-check.mjs https://play.critterconnect.org`: all OK. Run it alone: its touches misfire on a busy server.
+10. **The handoff item,** only once the smoke test passes, because its links must show the new game. Add it to `/srv/critter-ai/handoff/critter-connect.md` as **H54** (check "Last number used" first) and update that line. Title: "Judge the new clue drawings on your phone". It must have:
+    - links to the page of drawings on GitHub, two continents and the turtle chapter;
+    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name);
+    - the turtle rounds' four changes beyond items 4 and 5, from Decisions;
+    - any tag or sign that has no drawing after all;
+    - the smaller boards, measured: 375x667, which he accepted, and the ones he hasn't seen;
+    - the reply lines: which drawings to redo and why; are the turtle changes fine; does he want the five "Surprise me" tags drawn too.
 
 ## Code review (Astra)
 
@@ -549,6 +741,15 @@ From the Revision (reasons in Architecture and Revision notes):
 - **"Surprise me" gets the same screen.** Its five tags outside the 28 (10 of 468 questions: system:marine, activity:night, habitat:marine, social:groups, covering:scales) keep the category mark. The Summary offers them to the owner.
 - **The live freshwater drawing stays at 2.69 to 1,** because the turtle rounds must look the same and its word stands beside it. New grounds are at least 3 to 1.
 
+From the Steps (where the code differs from Architecture; each is handled in the step named):
+
+- **`photo` in the size table** follows the row's height, so it can't be copied from the old tables (step 2).
+- **The installed app on a 360x640 phone** also loses board, about 242 to 200 px, gems 32 to 26 (worked out). Architecture missed it. Step 2 measures it, and the Summary and the handoff item name it.
+- **Two status line checks pass today only because facts take turns.** They get a new form instead of being dropped (step 1).
+- **The readers get one sheet for each group,** with range and habitat together as "places": a sheet of about 60 pictures would be shrunk when an agent opens it (step 5).
+- **A drawing that keeps failing:** a redraw ends on the words card, never on the old false drawing; a question tag gets a step of its own, then the category mark, and the owner is told.
+- **The website's test runs too,** because the website imports `globals.css`.
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -557,5 +758,6 @@ From the Revision (reasons in Architecture and Revision notes):
 - 2026-12-31 04:40 UTC: Astra review: APPROVE_WITH_CHANGES, 2 MUST-FIX (panel focus per round, as Fable found; the round-end card on short phones must measure the space after the fold). Both checked in the code; they wait for the Revision. Plan only; no tests run.
 - 2026-12-31 04:50 UTC: Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (the words card is too small for "or …" and breaks the panel's label and e2e contract). Checked in the code; it waits for the Revision, as does "Surprise me", which the plan missed. Plan only; no tests run.
 - 2026-12-31 05:01 UTC: Revision by `architect`: all MUST-FIX items taken (the panel starts again each round, `high_mountains` without snow, the round-end card measures its room after the fold, the words card holds only the words). Every other review item is answered in Revision notes. The code claims behind the reset and the fold checked by reading. Plan only; no code changed, no tests run.
+- 2026-12-31 05:14 UTC: Steps by `planner`: 12 steps (layout 1 to 3, words card 4, file split and page of drawings 5, drawings 6 to 10, a look at everything 11, docs 12) and the Verification. The steps' counts match the brief (28 tags, 6 redraws, 20 signs); the paths, commands and code claims they rest on were spot-checked. Plan only; no code changed, no tests run.
 
 ## Summary
