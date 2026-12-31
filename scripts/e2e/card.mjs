@@ -7,6 +7,7 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD } from './chapterKeys.mjs';
 import { drag as dragFrom } from './drag.mjs';
+import { keptKinds } from './keptKinds.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
@@ -16,8 +17,6 @@ const PHONE = [390, 844, true], WIDE = [1280, 800, false];
 /** Each category and the kinds of trait its section holds, in order: written out here, so that a change in the game's own table fails. */
 const KINDS = { body: ['size', 'covering'], habits: ['diet', 'activity', 'social', 'trees'], habitat: ['system', 'habitat'], range: ['region'], life: ['birth', 'young', 'lifespan'] };
 const WORDS = { body: 'Body', habits: 'Habits', habitat: 'Habitat', range: 'Range', life: 'Life cycle' };
-/** Asked, these hide the class and the order too (the plan's item 7). */
-const TELLS_GROUPS = ['covering', 'birth'];
 /** Longer than any sign page of the card before this one stayed. */
 const STILL_MS = 5500;
 
@@ -101,13 +100,13 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     const findings = (seen, id, orders) => {
       const list = [];
       const add = (name, holds, detail) => list.push({ name, holds: Boolean(holds), seen: JSON.stringify(detail) });
-      const animal = animalOf(id), asked = [...new Set(orders.map(kindOf))];
+      const animal = animalOf(id), asked = [...new Set(orders.map(kindOf))], kept = keptKinds(orders);
       add('it is the animal\'s own, with its Latin name', seen.name === animal.name && seen.latin === animal.scientificName, [seen.name, seen.latin]);
       const askedCategories = [...new Set(asked.map(kind => Object.keys(KINDS).find(category => KINDS[category].includes(kind))))];
       const wanted = [...askedCategories, ...Object.keys(KINDS).filter(category => !askedCategories.includes(category))].map(category => ({
         category,
         orders: orders.filter(tag => KINDS[category].includes(kindOf(tag))),
-        traits: KINDS[category].filter(kind => !asked.includes(kind)).flatMap(kind => (animal.traits[kind] ?? []).filter(tag => tag !== 'trees:no')),
+        traits: KINDS[category].filter(kind => !kept.has(kind)).flatMap(kind => (animal.traits[kind] ?? []).filter(tag => tag !== 'trees:no')),
         signs: animal.signs.filter(sign => sign.category === category),
       })).filter(({ orders, traits, signs }) => orders.length + traits.length + signs.length > 0);
       add('the sections with a question come first, in the columns\' order, then the others; none is empty', same(seen.sections.map(({ category }) => category), wanted.map(({ category }) => category)), seen.sections.map(({ category }) => category));
@@ -116,18 +115,18 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       add('each question not scouted has two pencil buttons that say the whole question', seen.sections.every(section => section.orders.every(({ tag, stamp, group, pencils }) => stamp === null && group === `${questionText(tag)} Not scouted` && same(pencils, ['yes', 'no'].map(value => [value, `${questionText(tag)} Pencil ${value}`, 'false', false])))), seen.sections.map(section => section.orders));
       const chips = seen.sections.map(section => section.chips);
       add('every sign it has stands in its category\'s section, all in view at once', same(chips.map(list => list.filter(chip => chip.isSign).map(chip => chip.tag)), wanted.map(section => section.signs.map(sign => sign.tag))) && chips.flat().every(chip => chip.shows) && seen.outside === 0, { chips, outside: seen.outside });
-      add('its traits come before its signs, as short labels: all but those the round asks', same(chips.map(list => list.map(chip => chip.tag)), wanted.map(section => [...section.traits, ...section.signs.map(sign => sign.tag)]))
+      add('its traits come before its signs, as short labels: all but those that answer a question', same(chips.map(list => list.map(chip => chip.tag)), wanted.map(section => [...section.traits, ...section.signs.map(sign => sign.tag)]))
         && chips.flat().filter(chip => !chip.isSign).every(({ tag, text }) => (kindOf(tag) === 'region' ? text === plain(traitLabel(tag)) : text.toLowerCase() === plain(traitLabel(tag)).toLowerCase() && !/^[A-Z]/.test(text))), chips);
-      const answering = chips.flat().filter(({ tag, isSign }) => !isSign && asked.includes(kindOf(tag)));
+      const answering = chips.flat().filter(({ tag, isSign }) => !isSign && kept.has(kindOf(tag)));
       add('no label answers one of the four questions, and none says "not in trees"', answering.length === 0 && !/not in trees/i.test(seen.text), answering);
-      const kept = asked.some(kind => TELLS_GROUPS.includes(kind));
-      add(kept ? 'its class and order are kept back' : 'its class and order show', same(seen.ranks, kept ? {} : { class: ['Class', rankLabel(animal.familyTree.class)], order: ['Order', rankLabel(animal.familyTree.order)] }), seen.ranks);
+      const noGroups = kept.has('class');
+      add(noGroups ? 'its class and order are kept back' : 'its class and order show', same(seen.ranks, noGroups ? {} : { class: ['Class', rankLabel(animal.familyTree.class)], order: ['Order', rankLabel(animal.familyTree.order)] }), seen.ranks);
       add('no family, no link but the photo\'s, no map, no field note', !seen.text.includes(animal.familyTree.family.latin) && !/family/i.test(seen.text) && seen.links === 0 && seen.notes === 0, { links: seen.links, notes: seen.notes });
       add('nothing scrolls sideways', !seen.sideways, seen.sideways);
       return list;
     };
 
-    const region = roundsOn('africa', kinds => kinds.includes('region') && !TELLS_GROUPS.some(kind => kinds.includes(kind)));
+    const region = roundsOn('africa', (kinds, _, round) => kinds.includes('region') && !keptKinds(round.orders.map(order => order.tag)).has('class'));
     const ROUNDS = [
       { name: 'a round that asks a region', start: region.deal, asks: 'region' },
       { name: 'a round that asks covering', start: roundsOn('north-america', kinds => kinds.includes('covering')).deal, asks: 'covering' },

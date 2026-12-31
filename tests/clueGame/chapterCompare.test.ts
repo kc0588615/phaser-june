@@ -2,7 +2,7 @@
 // review looks like any other. Written before the code, the ways it can fail (plans/2026-12-26-cc-review-compare.md, D19):
 //  V1  a yes or no that no cited page proves, in a cell or on the card: a `Proof` with no source, or one without a
 //      citation; a blank or missing sign read as no.
-//  V2  a region where list and record disagree shown as yes or no; one for an animal with no countries on record (45, 49)
+//  V2  a region where list and record disagree shown as yes or no; one for an animal with no countries on record
 //      read as no; one whose Red List page is missing or uncited (8).
 //  V3  an asked cell that ignores `pages`, or loses that page; a page that counts though the animal has no record, the
 //      record says otherwise, or the page has no citation.
@@ -97,7 +97,10 @@ test('V2: no countries on record, or no cited Red List page, is no record', () =
   assert.equal(regions.length, 22);
   // A country list of its own doesn't stand in for the record.
   const listed: Chapter = { ...everyone, animals: { ...everyone.animals, [FLYING_FOX]: { ...everyone.animals[FLYING_FOX], lands: ['MDG'] } } };
-  for (const animal of [TAILED_FROG, FLYING_FOX, SOLENODON]) for (const tag of regions) assert.equal(answerOf(listed, contentPool, book, { tag }, animal), null, `${animal} ${tag}`);
+  const unplaced: CluePool = { ...contentPool, clues: contentPool.clues.filter(clue => !clue.compareTags.some(tag => tag.startsWith('country:'))) };
+  for (const [animal, pool] of [[FLYING_FOX, unplaced], [SOLENODON, unplaced], [TAILED_FROG, contentPool]] as const) {
+    for (const tag of regions) assert.equal(answerOf(listed, pool, bookOf(pool), { tag }, animal), null, `${animal} ${tag}`);
+  }
   const page = contentPool.species.find(row => row.scientificName === BLANDINGS)!.redlistUrl!;
   for (const pool of [withSpecies(BLANDINGS, { redlistUrl: null }), withoutCitations([page])]) assert.equal(answerOf(turtles, pool, bookOf(pool), { tag: 'region:usa-canada' }, BLANDINGS), null);
 });

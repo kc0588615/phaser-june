@@ -271,7 +271,12 @@
     "realms": [
       "realm:neotropical"
     ],
-    "countries": []
+    "countries": [
+      {
+        "code": "DOM",
+        "name": "Dominican Republic"
+      }
+    ]
   },
   "photo": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Hispaniolan_Solenodon_crop.jpg/500px-Hispaniolan_Solenodon_crop.jpg",

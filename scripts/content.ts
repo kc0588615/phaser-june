@@ -19,6 +19,7 @@ import type { CluePool } from '../src/clueGame/pool';
 import { makeBook } from '../src/clueGame/questionMatch';
 import { checkCitations, checkProfile, contentRowsFromProfiles, rangeCreditKey, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
 import { animalsFromPool, witnessNameProblems } from '../src/clueGame/questionMatchContent';
+import { countryName } from '../src/clueGame/regions';
 import { citedPages, contentSources as sources } from '../src/lib/contentCitations';
 import { ANIMALS_DIR, readProfiles } from '../src/lib/contentProfiles';
 import { connect, run } from './connect';
@@ -69,18 +70,19 @@ WITH ranges AS (
 ), nearest AS (
   SELECT k.species_id, (SELECT b.realm FROM oneearth.oneearth_bioregion b ORDER BY b.wkb_geometry <-> k.geom LIMIT 1) AS realm, 1.0 AS share
   FROM kept k WHERE NOT EXISTS (SELECT 1 FROM shares s WHERE s.species_id = k.species_id)
-), ${COUNTRY_SHAPES_CTE}, country_animals AS MATERIALIZED (
-  SELECT c.adm0_a3, c.name, array_agg(k.species_id) AS species_ids
+), ${COUNTRY_SHAPES_CTE}, country_overlaps AS MATERIALIZED (
+  SELECT c.adm0_a3, c.name, k.species_id, count(*) OVER (PARTITION BY c.adm0_a3) AS animals
   FROM country_shapes c
   JOIN kept k ON ST_Intersects(c.geom, k.geom)
   WHERE ST_Area(ST_Intersection(c.geom, k.geom)::geography) >= LEAST(0.05 * ST_Area(k.geom::geography), 5e9)
-  GROUP BY c.adm0_a3, c.name
-  HAVING count(*) >= 2
+), country_animals AS ( -- shared by 2+ animals, or all of an animal's countries when it shares none
+  SELECT o.adm0_a3, o.name, o.species_id FROM country_overlaps o
+  WHERE o.animals >= 2 OR NOT EXISTS (SELECT 1 FROM country_overlaps x WHERE x.species_id = o.species_id AND x.animals >= 2)
 )
 SELECT species_id,
        array_agg(realm ORDER BY share DESC) FILTER (WHERE share >= 0.10) AS realms,
        (SELECT coalesce(json_agg(json_build_object('code', c.adm0_a3, 'name', c.name) ORDER BY c.name), '[]'::json)
-          FROM country_animals c WHERE a.species_id = ANY (c.species_ids)) AS countries
+          FROM country_animals c WHERE c.species_id = a.species_id) AS countries
 FROM (SELECT * FROM shares UNION ALL SELECT * FROM nearest) a
 GROUP BY species_id`;
 
@@ -185,7 +187,10 @@ run(async () => {
       for (const { file, profile } of entries) {
         const row = bySpecies.get(profile.id);
         if (!row) { console.log(`  no range map: ${profile.commonName}`); continue; }
-        const range = { realms: (row.realms ?? []).map(realm => REALM_TAG[realm] ?? `realm:${realm.toLowerCase()}`), countries: row.countries };
+        const range = {
+          realms: (row.realms ?? []).map(realm => REALM_TAG[realm] ?? `realm:${realm.toLowerCase()}`),
+          countries: row.countries.map(({ code, name }) => ({ code, name: countryName(code) ?? name })),
+        };
         await writeProfile(file, { ...profile, range });
         console.log(`${profile.commonName}: ${range.realms.join(', ')}; ${range.countries.length} countries`);
       }

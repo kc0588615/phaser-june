@@ -387,7 +387,7 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
   const dataZonePage = profile.sources?.[BIRDLIFE_RANGE_KEY];
   if (dataZonePage !== undefined && !isDataZoneRangePage(dataZonePage, profile.scientificName ?? '')) problems.push(`sources.${BIRDLIFE_RANGE_KEY} must be https://datazone.birdlife.org/species/factsheet/<common name>-<scientific name>#range-map, for ${profile.scientificName}`);
   if (tracedPage !== undefined && dataZonePage !== undefined) problems.push(`sources credits both ${TRACED_RANGE_KEY} and ${BIRDLIFE_RANGE_KEY}; an animal has one range map`);
-  // Codes needn't be in range.countries: the range maps keep a country only while 2+ animals share it (HAVING count(*) >= 2).
+  // Codes needn't be in range.countries: `content -- ranges` keeps a country only while 2+ animals share it, unless the animal shares none.
   const seen = new Set<string>();
   for (const [i, { code, status }] of (profile.redList?.notPresent ?? []).entries()) {
     // An ISO alias resolves in regions.ts but never matches range.countries (Natural Earth codes), so it would drop nothing.

@@ -657,7 +657,7 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
     - `cdp.mjs`'s other users: `node scripts/check-live-board.mjs` (one page load of the live game) prints OK, exit 0. `npm run site:build`, `npm run site:serve` in the background (port 3101), `npm run e2e:site`: exit 0. All with `CHROME_PATH`.
     - (Q); (E) `requests`, green, `report.requests.unended` empty; (A).
 
-- [ ] **2. What the draw needs first: countries for 45 and 49, and the two sea questions keep each other back.** §3 all of it, and §5 "The spoiler rule in the tests". F2, F7; A8, A11, A14. Only "Surprise me" asks a sea question today, so on the continents nothing changes yet.
+- [x] **2. What the draw needs first: countries for 45 and 49, and the two sea questions keep each other back.** §3 all of it, and §5 "The spoiler rule in the tests". F2, F7; A8, A11, A14. Only "Surprise me" asks a sea question today, so on the continents nothing changes yet.
   - Files, countries: `scripts/content.ts`, `src/clueGame/regions.ts`, `src/clueGame/profiles.ts` and `scripts/trace-range.ts` (comments), `db/content/animals/45-*.json` and `49-*.json` (by the script only), `tests/clueGame/chapterCompare.test.ts` (V2).
   - Files, spoilers: `src/clueGame/spoilers.ts`, new `scripts/e2e/keptKinds.mjs`, `scripts/e2e/card.mjs`, `scripts/e2e/journal.mjs`.
   - Docs: `docs/SHAPEFILE_BEST_PRACTICES.md:159` and step 4 of its list (:56, "a country needs two animals"), and `docs/CONTENT_SOURCES.md:26`, which states the old rule too and isn't in §3's list.
@@ -785,6 +785,8 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - **S2.** The bot runs in step 3, since tuning the draw later would change every step after it. "A few points" is read as 3.
 - **S3.** The owner's item is drafted in step 6 and posted at the release. Posted earlier, its commands would build the old content.
 - **S4.** The photo proof runs 900 s, not 800: at the proof's rate 800 s gives only about 269 loads.
+- **S5.** The countries of 45 and 49 rest on their own notes, cited to their Red List assessments ("in the Comoros", "shared by Haiti and the Dominican Republic"). The assessments' country lists couldn't be read: the Red List answers 403 and the Wayback Machine 429. No `notPresent` is added.
+- **S6.** One check of the `card` part has a new name, because it now goes by everything kept back: "all but those the round asks" became "all but those that answer a question". It replaces the old one, for Verification 4.
 
 ## Log
 
@@ -796,5 +798,6 @@ If a check, the deploy or the smoke test fails, the mission rules say what to do
 - 2026-12-31 20:57 UTC · Revision: all 7 MUST-FIX items (5 different ones) are in the design; one suggestion is rejected (count rarity over best decks: under one question in 100 rounds gained, for all the load time won). New in the design: the order of questions no longer follows the browser's language, a request that never ends fails a named check, a failed lane stops the others, the tests share one spoiler table, and "Dominican Republic" gets its full name. Checked by hand: all 643 country names in the profiles match the game's table, and the design's `cdp.mjs` and lane changes fit every caller. No app code changed.
 - 2026-12-31 21:06 UTC · Steps: six steps, and the Verification with the release's smoke test and the dev copy's build. Checked: the scripts, saved outputs and arguments they name exist, and the dev-copy guard answers `critter_dev/phaser_june_dev`. No app code changed.
 - 2026-12-31 21:35 UTC · Step 1: the grid's photos are no longer lazy, and 306 of 306 reloads asked for each photo once (`$S/repeat-fixed.txt`; before: 4 bad in 134), so A9's fallback isn't needed. `requests` part 121/121, `unended` empty; its one new check is "every request ended". A lane made to fail gives that one failure and the process ends by itself. `hang`, `lanes` and `killed` as in §4's table; the live board check OK; `e2e:site` 444/444; typecheck, lint and 326 unit tests pass. A real save from `main`'s app code, playing and ended, is in `$S/main-save/`, for step 3. One addition to §4: `inContext` checks the stop again once its context is made, since a stop during that wait would be missed.
+- 2026-12-31 21:52 UTC · Step 2: `content -- ranges` on the dev copy (2 min 4 s, read only) changed two profiles: 45 has Comoros, 49 the Dominican Republic. In Node, Africa has 36 animals in 27 groups and North America 22 in 16, with both dealt. The two sea questions keep each other back; the game's table and the tests' own agree on all 3,364 pairs of question tags. No `PROBLEM` in the preview, one full stop in "It lives in Dominican Republic.". Typecheck, lint and 326 unit tests pass; `journal,card` on the new pool 867/867, nothing not reached. No round in this run asks a sea question: step 4's `deals` does.
 
 ## Summary

@@ -281,7 +281,12 @@
     "realms": [
       "realm:afrotropical"
     ],
-    "countries": []
+    "countries": [
+      {
+        "code": "COM",
+        "name": "Comoros"
+      }
+    ]
   },
   "photo": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Bristol.zoo.livfruitbat.arp.jpg/500px-Bristol.zoo.livfruitbat.arp.jpg",
