@@ -56,7 +56,7 @@ New questions, rule or balance changes, the journal, the website.
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -393,6 +393,25 @@ Checked by the mission session, for the Revision:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **The words card layout breaks at 98 px panel height and breaks `RoundPanel`'s DOM/E2E contract.** At 375×667, 360×640, 320×720, 900×600, 1024×400–538, and 1280×600–720, `--ev-beside` is 98 px (`src/styles/globals.css:108-119`). With `py-xxs`, `[data-panel-picture]` is 90 × 120 px (`src/components/animalBoard/RoundPanel.tsx:94-99`) and `MenuButton` takes the top 36 px (`src/components/animalBoard/AnimalGame.tsx:521`), leaving 54 px of height and ~104–112 px of width. Real undrawn continent notes with `also` (`mother_carries_young` + `"or carries young on back"`, `stands_on_hind_legs` + `"or walks upright"`, `often_in_trees` + 83-char `"or …"`, `face_markings` + `"or face mask or spectacles"`) cannot fit a 2-line `signPhrase` plus a 1-line `"or …"` below `MenuButton` without colliding with it (`globals.css:202-209`, `scripts/e2e/panel.mjs:457`) or truncating `"or …"` to ~14–16 chars, hiding the narrower chips that explain which suspects fit (`src/clueGame/animalBoard.ts:218`). Placing `data-panel-label` at the foot of `[data-panel-picture]` and removing `role="img"` also violates `RoundPanel`'s header-column invariant (`RoundPanel.tsx:103-106`) and breaks `panelNow()`'s vertical stack check (`box(ticker).top < box(label).bottom`, `scripts/e2e/panel.mjs:445,462`) and `checkOneMove`'s `note.picture.startsWith(...)` check whenever an undrawn sign is dealt (`scripts/e2e/panel.mjs:468,805`). Fix: keep `"or …"` in the wider right-hand header line beside `"N of 5 animals"` so the words card holds only `signPhrase` (≤ 2 lines, clearing `MenuButton`), and define the right-column header and text-only note contract explicitly for `RoundPanel` and `panel.mjs`.
+
+SHOULD-CONSIDER:
+1. **Include all 8 grounds on the blind and small-grey reader sheets (`drawings.mjs`).** Section 6 includes only the 6 new grounds, omitting `system:freshwater` and `habitat:grassland` (`src/components/animalBoard/CluePicture.tsx:113-116`), which are the closest visual neighbours to `habitat:wetlands` and `habitat:savanna`.
+2. **Observe `board.current` (or the panel) in `AnimalGame.tsx:231-233`'s `ResizeObserver`.** Within `318 <= --ev-spare <= 370` (e.g. 390×844 with 52 px safe-area insets), `--ev-beside` absorbs the change (150→98 px) while `--ev-row` stays fixed at 44 px (`globals.css:104-112`), so `gridBox` height does not change and `boardBox.top`/`fold` would stay stale.
+3. **Avoid transparent grid-over-panel overlap during continent unfold (`AnimalGame.tsx:539`, `RoundPanel.tsx:94`).** On "Next animal" / "New trail" (unexercised by chapters), `RoundPanel` drops `invisible` on frame 0 while the transparent `gridBox` slides down over it for 280 ms (`LARGE`); jump `y` on `roundNo` change or give `gridBox` an opaque `bg-neutral-1`.
+4. **Account for "Surprise me" (world) rounds (`src/clueGame/questionMatch.ts:173`, `place = null`).** They share `AnimalGame` and deal 5 question tags outside the 28 (`system:marine`, `activity:night`, `habitat:marine`, `social:groups`, `covering:scales`) plus 13 multi-region rounds with off-map captions; record the 5 fallback tags in the plan and confirm multi-region captions fit on continent/world layouts.
+5. **Reconsider the `strong_bite` redraw ("thick branch bitten through").** Most of its 13 holders (e.g. Tiger, Jaguar, Tasmanian Devil, African Wild Dog, Giant Otter, Chinese Giant Salamander) are carnivores that do not chew wood, so a bitten branch risks reading as a herbivore/wood-chewer cue in blind reader tests.
+
+Checked by the mission session, for the Revision:
+
+- MUST-FIX 1 holds. The picture's box is about 120 x 90 px in a 98 px panel, and the menu button covers its top corner. Section 5 moves `data-panel-label` to the box's foot, which breaks `panel.mjs`'s order check (label, then ticker, then strip, `:445,462`), and drops `role="img"`, which leaves `note.picture` null (`:468`, used at `:805`). Whether two lines plus "or …" really collide was not measured. Fix as Gemini says: "or …" stays in the wider line beside the card, the card holds only the words, and the plan states what `RoundPanel` and `panel.mjs` expect of a words card.
+- SHOULD-CONSIDER 2: true that the observer watches only the grid's box (`AnimalGame.tsx:232`); a window resize also measures.
+- SHOULD-CONSIDER 4: "Surprise me" rounds exist (`GlobeScreen.tsx:60`, `/explore/` with no place), and the plan never names them. The five tags and the 13 rounds are Gemini's count: the Revision counts them again.
+- SHOULD-CONSIDER 1, 3 and 5 were not checked here.
+
 ## Revision notes
 
 ## Steps
@@ -412,5 +431,6 @@ Checked by the mission session, for the Revision:
 - 2026-12-31 04:31 UTC: Architecture written by `architect`: the chapter's layout for every round, 28 tag drawings, 6 redraws, 20 new signs, the words card. Plan only; no code changed, no tests run.
 - 2026-12-31 04:39 UTC: Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (the panel keeps the last round's picture into a continent's next round; snowy peaks are false for `high_mountains`). Both checked in the code or the data; they wait for the Revision. Plan only; no tests run.
 - 2026-12-31 04:40 UTC: Astra review: APPROVE_WITH_CHANGES, 2 MUST-FIX (panel focus per round, as Fable found; the round-end card on short phones must measure the space after the fold). Both checked in the code; they wait for the Revision. Plan only; no tests run.
+- 2026-12-31 04:50 UTC: Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (the words card is too small for "or …" and breaks the panel's label and e2e contract). Checked in the code; it waits for the Revision, as does "Surprise me", which the plan missed. Plan only; no tests run.
 
 ## Summary
