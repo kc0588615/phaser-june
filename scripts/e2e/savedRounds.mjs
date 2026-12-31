@@ -11,18 +11,20 @@ const SEEDS = 500;
 const SWIPES = 3;
 
 /** The first seed whose first round on `continent` (null: animals from everywhere) is what `wanted(kinds, mysteryId, round)` says, `kinds`
- *  being those of its questions: dealt as useAnimalSession.ts does, by the game's own functions. Throws when none of `seeds` is, or gives null with `orNull`. */
+ *  being those of its questions: dealt as useAnimalSession.ts does, by the game's own dealer (one per continent, kept). Throws when none of `seeds` is, or gives null with `orNull`. */
 export async function seedFinder(importSrc, animals) {
-  const [{ ANIMAL_RULES, newAnimalRound, pickSuspectSet }, { makeBook, poolFor, prefixOf }, { mulberry32 }] = await Promise.all(['clueGame/animalBoard', 'clueGame/questionMatch', 'lib/seededRng'].map(name => importSrc(`${name}.ts`)));
+  const [{ ANIMAL_RULES }, { dealRound, dealerFor }, { makeBook, poolFor, prefixOf }, { mulberry32 }] = await Promise.all(['clueGame/animalBoard', 'clueGame/dealer', 'clueGame/questionMatch', 'lib/seededRng'].map(name => importSrc(`${name}.ts`)));
   const book = makeBook(animals);
+  const dealers = new Map();
+  const dealerOn = continent => {
+    if (!dealers.has(continent)) dealers.set(continent, dealerFor(book, poolFor(animals, continent), continent, ANIMAL_RULES));
+    return dealers.get(continent);
+  };
   return (continent, wanted, { seeds = SEEDS, orNull = false } = {}) => {
-    const ids = poolFor(animals, continent);
-    const sets = ids.flatMap(id => { const set = pickSuspectSet(book, ids, id, ANIMAL_RULES, continent); return set ? [set] : []; });
-    for (let tried = 1; tried <= seeds && sets.length > 0; tried++) {
-      const random = mulberry32(tried);
-      const suspects = sets[Math.floor(random() * sets.length)], mysteryId = suspects[Math.floor(random() * suspects.length)];
-      const round = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId, place: continent });
-      if (wanted(round.orders.map(order => prefixOf(order.tag)), mysteryId, round)) return tried;
+    const dealer = dealerOn(continent);
+    for (let tried = 1; tried <= seeds && dealer.sets.length > 0; tried++) {
+      const { round } = dealRound(book, ANIMAL_RULES, dealer, { seed: tried, roundNo: 1, recent: [], last: [] }, mulberry32(tried));
+      if (wanted(round.orders.map(order => prefixOf(order.tag)), round.mysteryId, round)) return tried;
     }
     if (orNull) return null;
     throw new Error(`none of ${seeds} seeds on ${continent ?? 'any continent'} deals the round wanted`);

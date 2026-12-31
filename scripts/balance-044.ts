@@ -15,15 +15,17 @@
 //     --toy: a release by the player's own run leaves a line toy; follows --wander unless set. 045-0: --wander off)
 //     [--toyscout on|off]   (rules 047-1, on in the rules: a line or blast gem in the move's own clear scouts its color)
 //     [--double N]   (rules 053-1, 2 in the rules: a move whose own runs are two colors adds N gems to each clue order hit; 0 off)
-//     [--deals]   (no rounds: deals every distinct suspect set of --places, default world,africa,asia,north-america,south-america,
-//     and reports deck slots, region and category spread, never-dealt questions, timing and a deck fingerprint)
+//     [--deals]   (no rounds: lists every best deck of each distinct suspect set of --places, default world,africa,asia,north-america,
+//     south-america, and reports how often each question is asked in 100 rounds, region and category spread, never-dealt
+//     questions, timing and a fingerprint of the decks)
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   ANIMAL_RULES, BOARD_GEMS, HEADING_STEP, PENCIL_WEIGHT, WITNESS_GEM, applyPhase, endOfMove, headingOf, mark, nameIt, newAnimalRound, newTrail,
-  dealClues, pickSuspectSet, reportOf, rewardToy, scoreRound, sharpEye, shownMismatches, starsFor, stillPossible, tellsApart, tileCells, trailAfter, trailFinished, travelOf, walkOff, walkers,
+  bestDecks, pickSuspectSet, reportOf, rewardToy, scoreRound, sharpEye, shownMismatches, starsFor, stillPossible, tellsApart, tileCells, trailAfter, trailFinished, travelOf, walkOff, walkers,
   type AnimalRound, type AnimalRules, type Clue, type PhaseReport,
 } from '../src/clueGame/animalBoard';
+import { boardSeedOf, deckWeight, dealerFor, drawQuestions } from '../src/clueGame/dealer';
 import type { AnimalProfile } from '../src/clueGame/profiles';
 import { contentSources } from '../src/lib/contentCitations';
 import {
@@ -57,7 +59,7 @@ function arg(name: string, fallback: string): string {
   return at > 0 ? process.argv[at + 1] : fallback;
 }
 
-interface Deal { suspects: number[]; mysteryId: number; place: ContinentKey | null; boardSeed: number; pins: Array<[Cell, number]> }
+interface Deal { suspects: number[]; mysteryId: number; place: ContinentKey | null; boardSeed: number; questions: string[]; pins: Array<[Cell, number]> }
 
 interface Result {
   state: AnimalRound;
@@ -80,7 +82,7 @@ const distance = ([x, y]: Cell, cells: readonly Cell[]) => cells.reduce((best, [
 interface Options { knows: readonly string[]; dab: number }
 
 function play(book: Book, rules: AnimalRules, board: BoardModel, scratch: BoardModel, deal: Deal, player: Player, rng: () => number, options: Options): Result {
-  let state = newAnimalRound(book, rules, { suspects: deal.suspects, mysteryId: deal.mysteryId, place: deal.place });
+  let state = newAnimalRound(book, rules, deal);
   const reasons = THINKERS.includes(player);
   const pencil: Record<string, 'yes' | 'no'> = {};
   const knows = (tag: string) => player === 'expert' || (player !== 'novice' && options.knows.includes(tag.slice(0, tag.indexOf(':'))));
@@ -234,9 +236,10 @@ const avg = (values: number[]) => (values.length ? (values.reduce((a, b) => a + 
 /** The round reached its last move undecided (then named right, wrong, or skipped). */
 const ranOut = (state: AnimalRound) => state.log.some(entry => entry.kind === 'out-of-moves');
 
-interface DealtSet { id: string; place: string; members: number[]; deck: Clue[]; ms: number }
+/** A distinct set of a place: its best decks, each with its share of the draw, and how many of the place's `dealer.sets` it is. */
+interface DealtSet { id: string; place: string; members: number[]; decks: Clue[][]; shares: number[]; copies: number; ms: number }
 
-/** --deals: every distinct set per place (seed order, deduped by members, ids S001… in place order), dealt once. */
+/** --deals: every distinct set per place (seed order, deduped by members, ids S001… in place order), with every deck it may ask. */
 function reportDeals(book: Book, animals: readonly Animal[], rules: AnimalRules) {
   const name = (id: number) => book.byId.get(id)!.name;
   const placeNames = arg('places', 'world,africa,asia,north-america,south-america').split(',');
@@ -247,16 +250,17 @@ function reportDeals(book: Book, animals: readonly Animal[], rules: AnimalRules)
     const pool = poolFor(animals, place);
     // the live game plays Anywhere instead of a continent this small (useAnimalSession), so it deals no local sets
     if (place && pool.length < MIN_PLACE_ANIMALS) { fallbacks.push(`${placeName} (${pool.length} < ${MIN_PLACE_ANIMALS} animals)`); continue; }
-    const seen = new Set<string>();
-    for (const seed of pool) {
-      const members = pickSuspectSet(book, pool, seed, rules, place);
-      if (!members || seen.has(members.join(','))) continue;
-      seen.add(members.join(','));
+    const dealer = dealerFor(book, pool, place, rules);
+    const copies = new Map<string, number>();
+    for (const members of dealer.sets) copies.set(members.join(), (copies.get(members.join()) ?? 0) + 1);
+    for (const [key, times] of copies) {
+      const members = key.split(',').map(Number);
       const start = performance.now();
-      const deck = dealClues(book, members, place, rules.clues);
+      const decks = bestDecks(book, members, place, rules.clues);
       const ms = performance.now() - start;
-      if (!deck) throw new Error(`${placeName} ${members.join(',')}: dealClues found no deck`);
-      sets.push({ id: `S${String(sets.length + 1).padStart(3, '0')}`, place: placeName, members, deck, ms });
+      const weights = decks.map(deck => deckWeight(dealer, deck));
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      sets.push({ id: `S${String(sets.length + 1).padStart(3, '0')}`, place: placeName, members, decks, shares: weights.map(weight => weight / total), copies: times, ms });
     }
   }
   const worldPool = poolFor(animals, null);
@@ -264,55 +268,61 @@ function reportDeals(book: Book, animals: readonly Animal[], rules: AnimalRules)
   for (const seed of worldPool) pickSuspectSet(book, worldPool, seed, rules, null);
   const loadMs = performance.now() - loadStart;
 
-  const slots = sets.reduce((n, set) => n + set.deck.length, 0);
+  const allDecks = sets.flatMap(set => set.decks);
+  const sizes = sets.map(set => set.decks.length).sort((a, b) => a - b);
   const prefixes = Object.keys(PREFIX_CATEGORY);
-  const tagsOf = (set: DealtSet) => set.deck.map(clue => clue.tag);
-  const count = (set: DealtSet, prefix: string) => tagsOf(set).filter(tag => prefixOf(tag) === prefix).length;
+  const regionsOf = (deck: readonly Clue[]) => deck.filter(clue => prefixOf(clue.tag) === 'region').length;
   const histogram = (values: number[], from: number) => {
     const counts = new Map<number, number>();
     for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
     return Array.from({ length: Math.max(from, ...values) - from + 1 }, (_unused, i) => `${from + i}:${counts.get(from + i) ?? 0}`).join(', ');
   };
   const missingOf = (ids: readonly number[], prefix: string) => ids.filter(id => !book.traits.get(id)!.has(prefix));
-  const listed = (pairs: Array<[string, number]>) => pairs.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([subject, n], i) => `${i === 0 ? subject[0].toUpperCase() + subject.slice(1) : subject} ${n}`).join(', ');
+  const listed = (pairs: Array<[string, number]>, digits = 0) => pairs.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([subject, n], i) => `${i === 0 ? subject[0].toUpperCase() + subject.slice(1) : subject} ${n.toFixed(digits)}`).join(', ');
+  // How often each question is asked in 100 rounds, exactly: every set as often as the game deals it, each of its decks by
+  // its share. Leaves out only that a deck never comes twice in a row.
+  const rounds = sets.reduce((n, set) => n + set.copies, 0);
+  const per100 = new Map<string, number>();
+  for (const { decks, shares, copies } of sets) decks.forEach((deck, i) => {
+    for (const { tag } of deck) per100.set(tag, (per100.get(tag) ?? 0) + (100 * copies * shares[i]) / rounds);
+  });
 
   console.log(`Plan 044 deals, rules ${rules.version}: ${rules.suspects} suspects, ${rules.clues} questions a deck.\n`);
   if (fallbacks.length) console.log(`Falls back to Anywhere, no local sets: ${fallbacks.join(', ')}\n`);
-  console.log(`1. Sets: ${sets.length} (${placeNames.map(p => `${p} ${sets.filter(set => set.place === p).length}`).join(', ')}), ${slots} slots; ${sets.filter(set => tellsApart(set.deck, set.members.length)).length} of ${sets.length} decks tell all ${rules.suspects} apart.\n`);
+  console.log(`1. Sets: ${sets.length} (${placeNames.map(p => `${p} ${sets.filter(set => set.place === p).length}`).join(', ')}), ${rounds} counting one per animal. Best decks: ${allDecks.length}, a set ${sizes[0]} to ${sizes.at(-1)}, median ${sizes[sizes.length >> 1]}; ${allDecks.filter(deck => tellsApart(deck, rules.suspects)).length} of ${allDecks.length} tell all ${rules.suspects} apart.\n`);
 
-  console.log(`2. Slots by category and subject:\n\n| Category | Questions dealt, by subject | Missing records (of ${animals.length}) |\n|---|---|---|`);
+  console.log(`2. Questions in 100 rounds, by category and subject:\n\n| Category | Asked, by subject | Missing records (of ${animals.length}) |\n|---|---|---|`);
   for (const category of CHARGE_CATEGORIES) {
     const subjects = prefixes.filter(prefix => PREFIX_CATEGORY[prefix] === category);
-    const dealt = listed(subjects.map((prefix): [string, number] => [prefix, sets.reduce((n, set) => n + count(set, prefix), 0)]));
+    const asked = listed(subjects.map((prefix): [string, number] => [prefix, [...per100].reduce((n, [tag, times]) => n + (prefixOf(tag) === prefix ? times : 0), 0)]), 1);
     const missing = listed(subjects.map((prefix): [string, number] => [prefix, missingOf(animals.map(a => a.id), prefix).length]).filter(([, n]) => n > 0));
-    console.log(`| ${CATEGORY_LABELS[category]} | ${dealt} | ${missing || 'None'} |`);
+    console.log(`| ${CATEGORY_LABELS[category]} | ${asked} | ${missing || 'None'} |`);
   }
 
-  console.log(`\n3. Region questions per deck: ${histogram(sets.map(set => count(set, 'region')), 0)}`);
-  console.log(`   Categories per deck: ${histogram(sets.map(set => new Set(tagsOf(set).map(tag => PREFIX_CATEGORY[prefixOf(tag)])).size), 1)}`);
+  // A set's best decks all have as many region questions: that is part of the rank.
+  console.log(`\n3. Region questions a set: ${histogram(sets.map(set => regionsOf(set.decks[0])), 0)}`);
+  console.log(`   Categories a deck: ${histogram(allDecks.map(deck => new Set(deck.map(clue => PREFIX_CATEGORY[prefixOf(clue.tag)])).size), 1)}`);
 
-  const life = sets.reduce((n, set) => n + count(set, 'birth') + count(set, 'young') + count(set, 'lifespan'), 0);
-  const slotsOf = (tag: string) => sets.reduce((n, set) => n + tagsOf(set).filter(other => other === tag).length, 0);
-  console.log(`\n4. Decks with birth: ${sets.filter(set => count(set, 'birth') > 0).length} (birth:eggs ${slotsOf('birth:eggs')} slots, birth:live ${slotsOf('birth:live')}); life-cycle slots: ${life}`);
+  console.log('\n4. Each question in 100 rounds:\n');
+  for (const [tag, times] of [...per100].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) console.log(`${tag.padEnd(24)} ${times.toFixed(1).padStart(5)}`);
 
-  const multi = sets.filter(set => count(set, 'region') > 1);
-  console.log(`\n5. Decks with more than one region question: ${multi.length}`);
+  const multi = sets.filter(set => regionsOf(set.decks[0]) > 1);
+  console.log(`\n5. Sets with more than one region question: ${multi.length}`);
   for (const set of multi) {
     const missing = prefixes.map(prefix => [prefix, missingOf(set.members, prefix)] as const).filter(([, ids]) => ids.length > 0)
       .map(([prefix, ids]) => `${prefix} (${ids.map(name).join(', ')})`);
-    console.log(`- ${set.id} ${set.place}, ${count(set, 'region')} regions: ${set.members.map(name).join(', ')}; missing records: ${missing.join('; ') || 'none'}`);
+    console.log(`- ${set.id} ${set.place}, ${regionsOf(set.decks[0])} regions: ${set.members.map(name).join(', ')}; missing records: ${missing.join('; ') || 'none'}`);
   }
 
-  const dealtTags = new Set(sets.flatMap(tagsOf));
-  const never = FIXED_QUESTION_TAGS.filter(tag => !dealtTags.has(tag));
+  const never = FIXED_QUESTION_TAGS.filter(tag => !per100.has(tag));
   console.log(`\n6. Fixed questions never dealt (${never.length}): ${never.join(', ')}`);
 
   const worst = sets.length ? sets.reduce((a, b) => (b.ms > a.ms ? b : a)) : null;
-  console.log(`\n7. Timing: dealClues ${sets.reduce((n, set) => n + set.ms, 0).toFixed(1)} ms total, worst deck ${worst ? `${worst.ms.toFixed(1)} ms (${worst.id})` : '- (no decks)'}; Anywhere load ${loadMs.toFixed(1)} ms (pickSuspectSet over ${worldPool.length} world seeds)`);
+  console.log(`\n7. Timing: bestDecks ${sets.reduce((n, set) => n + set.ms, 0).toFixed(1)} ms total, worst set ${worst ? `${worst.ms.toFixed(1)} ms (${worst.id})` : '- (no sets)'}; Anywhere load ${loadMs.toFixed(1)} ms (pickSuspectSet over ${worldPool.length} world seeds)`);
 
-  const fingerprint = hash32(sets.map(set => `${set.id}:${set.members.join(',')}:${tagsOf(set).join('|')}`).join('\n')) >>> 0;
-  console.log(`\n8. Deck fingerprint: ${fingerprint.toString(16).padStart(8, '0')}`);
+  const fingerprint = hash32(sets.map(set => `${set.id}:${set.members.join(',')}:${set.decks.map(deck => deck.map(clue => clue.tag).join('|')).join(';')}`).join('\n'));
+  console.log(`\n8. Fingerprint of the decks: ${fingerprint.toString(16).padStart(8, '0')}`);
 }
 
 async function main() {
@@ -355,22 +365,24 @@ async function main() {
   for (const placeName of arg('places', 'africa,asia').split(',')) {
     const place = placeName === 'world' ? null : placeName as ContinentKey;
     const pool = poolFor(animals, place);
-    const sets = new Map<number, number[]>();
-    for (const seed of pool) { const set = pickSuspectSet(book, pool, seed, rules, place); if (set) sets.set(seed, set); }
-    const seeds = [...sets.keys()];
+    const dealer = dealerFor(book, pool, place, rules);
     const setupRng = mulberry32(setupSeed);
+    let last: string[] = [];
     const deals: Deal[] = Array.from({ length: rounds }, (_unused, r) => {
-      const suspects = sets.get(seeds[Math.floor(setupRng() * seeds.length)])!;
+      // Not `dealRound`, on purpose: one stream of picks for all rounds, so runs under different rules or draws keep the
+      // same groups, mysteries and boards, and pair up with runs from before dealer.ts. The rest is the game's.
+      const suspects = dealer.sets[Math.floor(setupRng() * dealer.sets.length)];
       const mysteryId = suspects[Math.floor(setupRng() * suspects.length)];
-      // The board comes from the set and the round alone, never the mystery.
-      const boardSeed = hash32(`044:${setupSeed}:${r}:${suspects.join(',')}`);
+      const boardSeed = boardSeedOf(setupSeed, r, suspects);
+      const questions = drawQuestions(book, rules, dealer, suspects, boardSeed, last);
+      last = questions;
       const cells = tileCells(size, size, suspects.length, mulberry32(boardSeed))!;
-      return { suspects, mysteryId, place, boardSeed, pins: suspects.map((id, i): [Cell, number] => [cells[i], id]) };
+      return { suspects, mysteryId, place, boardSeed, questions, pins: suspects.map((id, i): [Cell, number] => [cells[i], id]) };
     });
 
     if (explain !== null) {
       const deal = deals[explain];
-      const state = newAnimalRound(book, rules, { suspects: deal.suspects, mysteryId: deal.mysteryId, place });
+      const state = newAnimalRound(book, rules, deal);
       console.log(`${placeName} round ${explain}: the mystery is the ${name(deal.mysteryId)}.\n`);
       console.log(`| Suspect | ${state.orders.map(order => order.short).join(' | ')} |`);
       console.log(`|---|${state.orders.map(() => '---').join('|')}|`);
@@ -404,7 +416,7 @@ async function main() {
       const count = (test: (r: Result) => boolean) => results.filter(test).length;
       if (starts.length) startLines.push(`${placeName}: starting boards with a witness gem: ${pct(starts.filter(gems => gems > 0).length, n)} (mean ${(starts.reduce((a, b) => a + b, 0) / n).toFixed(2)})`);
       console.log([
-        `| ${placeName} (${pool.length}, ${new Set([...sets.values()].map(set => set.join())).size} sets)`, player,
+        `| ${placeName} (${pool.length}, ${new Set(dealer.sets.map(set => set.join())).size} sets)`, player,
         `${pct(found.length, n)} ${pm(found.length, n)}`,
         pct(count(r => starsFor(r.state) === 3), n),
         pct(count(r => r.state.lostBy === 'escaped'), n),
