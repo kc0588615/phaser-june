@@ -53,7 +53,7 @@ New facts, new question kinds, the witness notes, the turtle chapter, the websit
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -101,6 +101,294 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
+Everything marked "measured" was run on this branch, or on a copy of it in `$S` = `/srv/critter-ai/agent-state/missions/cc-question-variety/` (`$S/proto/` holds a working prototype of the dealer and of the countries query; scripts in `$S/scripts/`). No app code is changed yet.
+
+### Findings, by impact
+
+**F1. A group always gets the same four questions.** `dealClues` (`src/clueGame/animalBoard.ts:172`) finds every best deck and keeps one by a hash of the group (:209). `questionGroups` (:118) also drops every later question of a category that splits the group the same way, so `birth:live` always loses to `birth:eggs`, `lifespan:medium` to `lifespan:long` and so on. This is why eight tags are never asked. Fix: keep every question, list all best decks, draw one.
+
+**F2. Two animals live on no continent.** `HAVING count(*) >= 2` (`scripts/content.ts:78`) drops a country that only one animal lives in, even when the animal has no other. Fix below.
+
+**F3. The app makes Chrome ask for a photo twice.** `AnimalCard.tsx:20` sets `loading="lazy"` on the grid's five photos, which are always wanted at the deal. After a reload Chrome sometimes loads such a photo at once and then again when it comes into view. Fix: remove the attribute.
+
+**F4. A failed lane leaves the E2E hanging.** `connect().close()` (`scripts/cdp.mjs:41`) stops the timers of waiting commands but never settles them, and `send` still accepts commands on the closed socket, each with a new 600 s limit (:12). When one lane of `requests.mjs` throws, the other lanes run on into that. Measured with `$S/scripts/hang.mjs` and an 8 s limit: the process ended 41 s after it was closed. With the real 600 s it is 20 minutes or more. This is the "hung process". It breaks fail fast.
+
+**F5. `settled` can wait for a request that never ends, and doesn't say which.** `requests.mjs:174-182` throws with only a count. The fix of 2026-12-28 (`0bdbed23`) forgets the requests of the page before, but the same error came again on 2026-12-31 (the last mission's baseline).
+
+**F6. The deal is written three times.** The hook (`useAnimalSession.ts:100-118`), `seedFinder` (`scripts/e2e/savedRounds.mjs:15-31`) and the bot (`scripts/balance-044.ts:359-369`) each build the groups, and two repeat the board seed's text. Once the questions are drawn too, `seedFinder` would find wrong seeds as soon as one copy differs. This breaks DRY. Fix: one module.
+
+**F7. `habitat:marine` could be read off the field guide.** `spoilers.ts:10` keeps back only the asked kind. A round that asks "Coasts & sea?" would still show the Pig-nosed Turtle's "sea" chip (kind `system`), which is the answer. No continent asked this until now. The other way round, "coasts & sea" beside "In the sea?" points the wrong way for the Tiger. Fix: each keeps the other back.
+
+**Fine as they are:** `roundStillFits`, the save's shape, the trail, `COLUMN_LABEL` and the question texts (every tag has them), the region map (Caribbean has a shape), the places view (it reads continents, not countries), `spoilers.ts` for countries (`region` already keeps `realm` and `country` back).
+
+### 1. The deck draw
+
+**In `animalBoard.ts`:**
+
+- `questionGroups` keeps every question. `fullTable` doesn't change, since each split's first question stays first.
+- `dealClues` becomes `rankedDecks`, a private generator with the same loop, the same cut-off and the same `compareRanks`. It yields each deck that ranks as well as the best so far, or better.
+- `bestDecks(book, set, place, count): Clue[][]` reads it to the end: all best decks, in a fixed order, the same for any order of ids. Empty when there is none.
+- `pickSuspectSet` asks only whether `rankedDecks` yields anything, so it stops at the first deck.
+- `newAnimalRound` always takes `questions`. The dealer's branch and `dealClues` go. A chapter and a continent then make a round the same way.
+
+**New `src/clueGame/dealer.ts`** (pure; imports `animalBoard`, never the reverse):
+
+```ts
+/** What a place deals: its groups as today (one per animal, so some twice), and how many of them can ask each question. */
+interface Dealer { place: ContinentKey | null; sets: number[][]; askable: ReadonlyMap<string, number> }
+dealerFor(book, ids, place, rules): Dealer
+boardSeedOf(seed, roundNo, suspects): number                             // today's text, `044:…`
+rngAfter(seed, roundNo): () => number                                    // the hook's reseed after a restore (:151)
+drawQuestions(book, rules, dealer, suspects, boardSeed, last): string[]  // no mystery among its inputs
+dealRound(book, rules, dealer, { seed, roundNo, recent, last }, rng): { round, boardSeed }
+```
+
+`dealRound` is the hook's `draw` and `deal` moved as they are: group and mystery from `rng` (up to 30 tries), then the board seed, then `drawQuestions`, then `newAnimalRound`.
+
+**The weight.** A deck's weight is the sum over its four questions of **1/n²**, where n is how many of the place's groups can ask that question. n comes from `questionGroups` over `dealer.sets`, counted once at load. So it depends on the place's animals only. A question missing from `askable` throws.
+
+**The draw.** `drawQuestions` lists `bestDecks`, leaves out the deck with the same four tags as `last` unless it is the only one, and makes one weighted pick with a stream of its own: `mulberry32(hash32('deck:' + boardSeed))`.
+
+**No hint.**
+
+- The board seed is made of the seed, the round number and the group. The mystery and the retry loop's state are not inputs, so for one group and seed the deck is the same whichever animal is the mystery.
+- The retry loop still decides which group comes up, as today. That says nothing more than the group itself does.
+- Measured over 36,000 rounds a place, dealt with the real retry loop and `last` (`$S/proto/scripts/leak.ts`): deck against mystery within each group gives chi-square 1238 on about 1356 degrees of freedom (Oceania), 933 on 1044 (South America), 920 on 1040 (world). The degrees of freedom are counted slightly high, so a value just below them is what no link looks like.
+- The main rng is read exactly as before. So a seed keeps its groups, mysteries and boards; only its questions change.
+
+**Not twice in a row.** `nextRound` passes the tags of `current.round.orders` as `last`; the first round passes none. The round in the session is there after a restore and at a new trail, so both are covered and nothing new is saved. Measured: 0 repeats in 99,000 pairs. Every group has at least 2 best decks today.
+
+**`?seed=`.** Same seed, same rounds: every input comes from the seed and the round before. After a restore, later rounds may differ from an unbroken run, as today.
+
+**Saves.** The rules version stays `055-2`. The save holds the round with its questions and `roundStillFits` checks those rows against the records, not against the dealer. So a round in progress at the release resumes with the questions it had. A new version would drop it.
+
+**Chapters.** They pass their own `questions` to `newAnimalRound` and never build a dealer. In the hook: `given ? <the given round> : dealRound(…)`.
+
+**Callers.** Hook: `Content.sets` becomes `Content.dealer` (null for a chapter). `seedFinder`: `dealerFor` and `dealRound(…, { seed: tried, roundNo: 1, recent: [], last: [] }, mulberry32(tried))`. Bot: `dealerFor`, its own draw of group and mystery as now (so its deals still pair with the baseline), then `boardSeedOf` and `drawQuestions` with `last`. Its `--deals` report lists every best deck and prints each question's expected count per 100 rounds (exact: weights over groups), which gives the artifact's before and after table.
+
+**Cost at load, on the VPS, first run in a fresh process (measured):**
+
+| | today | keeping every question | and stopping at the first deck |
+|---|---|---|---|
+| "Surprise me" (117 animals) | 299 ms | 331 ms | about 247 ms |
+| Africa | 71 ms | 85 ms | 39 ms |
+| counting n | – | 8–16 ms | 8–10 ms |
+| one draw | – | about 1 ms | about 1 ms |
+
+So a load gets faster than today. Listing one group's decks takes 7.5 ms at worst. The generator lists the same 14,877 decks as the prototype without it. An earlier check found the same decks as a search without the cut-off, for every group of every place. A phone was not measured; it runs the same code, so it should gain too.
+
+**Difficulty (bot, 400 rounds, seed 44, prototype against `$S/balance-before/`).** Nothing needs tuning.
+
+| | before | after | after, with 45 and 49 placed |
+|---|---|---|---|
+| careful, found | 98–99% | 98–100% | 98–100% |
+| careful, ★★★ | 78–84% | 80–84% | 80–84% |
+| novice, found | 97–99% | 97–99% | 97–99% |
+| novice, ★★★ | 79–84% | 80–83% | 80–85% |
+| random, found | 20% | 20% | 20% |
+| moves left at the find | 18.3–19.5 | 18.5–19.4 | 18.5–19.4 |
+
+The largest move in one place is 2 points.
+
+**Questions per 100 continent rounds, today → after (expected, 45 and 49 placed):**
+
+| never asked today | | others that move | |
+|---|---|---|---|
+| lifespan:medium | 0 → 6.9 | young:one | 3.2 → 13.9 |
+| social:groups | 0 → 3.1 | young:few | 25.0 → 12.7 |
+| covering:scales | 0 → 2.5 | lifespan:long | 13.7 → 6.9 |
+| activity:night | 0 → 2.3 | birth:eggs | 5.6 → 1.9 |
+| birth:live | 0 → 1.9 | system:freshwater | 22.6 → 13.2 |
+| habitat:marine | 0 → 1.0 | habitat:shrubland | 17.7 → 23.5 |
+| covering:spines | 0 → 0.6 | diet:mixed | 21.0 → 16.4 |
+| region:caribbean | 0 → 0.6 | habitat:savanna | 27.4 → 29.6 |
+
+Still 0 on continents: `size:tiny` and `system:marine`, as the brief says; no best deck holds them. "Surprise me" asks `system:marine` 4.3 → 3.8.
+
+**Different questions met after 25 / 100 rounds of one place:**
+
+| | today | after | possible |
+|---|---|---|---|
+| Africa | 26 / 30 | 34 / 41 | 42 |
+| Asia | 21 / 23 | 26 / 34 | 38 |
+| North America | 25 / 27 | 29 / 33 | 35 |
+| South America | 18 / 20 | 25 / 30 | 31 |
+| Oceania | 17 / 18 | 23 / 27 | 27 |
+| "Surprise me" | 33 / 44 | 38 / 51 | 54 |
+
+The brief's higher numbers for scales, spines and the coast came from counting n over all continents at once. Counting within the place asks more different questions in the place a player replays, which is the goal.
+
+### 2. The eight drawings
+
+All eight are keys in `DRAWN_TAGS` (`roundPanel.ts:67`) with a drawing in `TAG_DRAWINGS` (`tagDrawings.tsx`), so they use the card's window. None is a new `Ground`: a sea ground would be water with waves, which is `freshwater`'s card. Reuse `Marker`, `PATCH`, `SKIN`, `PAINT` and the calendar of `lifespan:long`.
+
+| Tag (animals) | Idea | Told apart from |
+|---|---|---|
+| `activity:night` (27) | `activity:day`'s scene with a dark sky, a crescent and stars over the same ground | `any` is half sun, half night, with no ground; `twilight` has a half sun |
+| `social:groups` (28) | `PATCH` with six equal dots, spread out | `alone` has 1 dot, `pairs` 2; the `young:` ones have one big dot and no patch |
+| `covering:scales` (4, all pangolins) | rows of overlapping scales with pointed tips and two growth lines each, in grey | `feathers`: round tips and a quill; `armor`: separate square plates |
+| `covering:spines` (2, echidnas) | long, straight, sharp spines fanning out of a short coat | `fur`: short curved hairs and a ragged edge. Keep some coat: both notes say the spines poke through fur |
+| `habitat:marine` (3: Pig-nosed Turtle, Radiated Tortoise, Tiger; all by the shore) | a shore: sand, a line of surf, sea beyond. No marker, palm or shell | `terrestrial`: a marker on a bank; `wetlands`: reeds; `one_island`: land with water all round |
+| `system:marine` (1) | open sea to the horizon with large waves and the `Marker` standing in it, no land | `terrestrial`: the marker is on land; `freshwater`: a whole card, no marker or horizon |
+| `birth:live` (50, all mammals) | a young one inside the outline of a larger, plain body | `eggs`: one plain egg outline; `young:one`: parent and young side by side. No bottle or teat: that says "mammal", more than the question |
+| `lifespan:medium` (26) | `lifespan:long`'s calendar with "5–20" and one sheet under it instead of two | `long`: "20+" and two sheets |
+
+- **Special case.** Only "Surprise me" asks `system:marine`, and it has one holder. Test it in the places group with `habitat:marine`. The readers' word list gives both labels as the game shows them ("In the sea?", "Coasts & sea?").
+- **Hardest:** `birth:live`. If a drawing fails the reader test twice, it keeps its category's mark, as the docs allow; record that. Don't hold the release for it.
+- **`lifespan:short` stays undrawn.** No animal has it, so no round asks it. It also stays the "question without a drawing" on the drawings page.
+- **Lists to change:** in `scripts/e2e/drawings.mjs`, `NO_PICTURE` has the decoy "gives birth", which is now a real label: use another word. In `docs/CONTENT_SOURCES.md:205`, the sentence that names the questions without a drawing. The `panel` part reads `DRAWN_TAGS`, and none of its checks needs an undrawn question.
+- **H54** asks whether to draw five of these. The new handoff item replaces that question.
+
+### 3. Countries for 45 and 49
+
+In `RANGES_SQL` (`scripts/content.ts:72-85`) two steps replace `country_animals`. The area line doesn't change.
+
+```sql
+country_overlaps AS MATERIALIZED (
+  SELECT c.adm0_a3, c.name, k.species_id, count(*) OVER (PARTITION BY c.adm0_a3) AS animals
+  FROM country_shapes c JOIN kept k ON ST_Intersects(c.geom, k.geom)
+  WHERE ST_Area(ST_Intersection(c.geom, k.geom)::geography) >= LEAST(0.05 * ST_Area(k.geom::geography), 5e9)
+), country_animals AS (  -- shared by two animals or more, or the only kind this animal has
+  SELECT o.adm0_a3, o.name, o.species_id FROM country_overlaps o
+  WHERE o.animals >= 2 OR NOT EXISTS (SELECT 1 FROM country_overlaps x WHERE x.species_id = o.species_id AND x.animals >= 2)
+)
+-- and in the final SELECT: FROM country_animals c WHERE c.species_id = a.species_id
+```
+
+**Proof.** The rule only adds rows, and only for an animal that had none. Measured on the dev copy, read only, 2 min 10 s (`$S/scripts/ranges-dev.sh`): of 117 profiles only two change. 45 gets Comoros, 49 gets the Dominican Republic.
+
+**Haiti is not added.** It has 110 km², 0.8% of the Solenodon's range, under the 5% line that every animal follows. The region is the Caribbean either way, and the animal's note names both countries.
+
+**Effects, measured on the regenerated profiles:**
+
+- 45 gets `region:east-africa` and Africa; 49 gets `region:caribbean` and North America. No other animal's record changes, and no field note.
+- Africa goes from 35 to 36 animals and 26 to 27 groups, North America from 21 to 22 and 15 to 16. Every animal still leads a group.
+- `content -- preview` shows no problem: no witness sentence names their countries or regions.
+- One content test fails, `chapterCompare.test.ts` "V2: no countries on record". It uses 45 and 49 as its animals without countries. Change it to take the countries out of the pool itself.
+- Places and the globe don't change: they already list both. The build needs no view refresh, since no range and no animal is new.
+- The turtle chapter doesn't change.
+
+**No giveaway.** When a round asks a region, `spoilers.ts` keeps `region`, `realm` and `country` back for every animal of the board, in the guide and in the journal. When it doesn't, a country answers none of its questions. On the board an animal's page has no notes, map or links.
+
+**What goes live when:**
+
+- **At the deploy:** everything else. The live pool still has no country for 45 and 49, so they come up only in "Surprise me", as today. `region:caribbean` isn't asked on a continent.
+- **At the owner's content build:** both are dealt on their continents. No code waits for it. Rounds in progress still resume, because records are only added.
+- **On the dev copy:** the release unit builds it after the deploy, once `main`'s CI run has ended (`docs/SHAPEFILE_BEST_PRACTICES.md`, step 9), never before the merge.
+
+Comments to change: `profiles.ts:390`, `trace-range.ts:389`, `SHAPEFILE_BEST_PRACTICES.md:159`.
+
+### 4. Requests
+
+**Proven:**
+
+- The second request is Chrome's own, for the grid's `<img>`. No script starts it, it comes 200–450 ms after the first, and each `<img>` enters the page once. The browser's log and the stub agree, so it is not a network retry.
+- It needs the lazy attribute:
+
+| | loads | with a request too many |
+|---|---|---|
+| as it is | 134 | 4 (one of them asked for four photos again) |
+| the same page with the attribute blocked | 270 | 0 |
+
+- All four came in loads where Chrome asked for the photos as soon as their address was set. In the busy run that was 27 of 70 loads, 3 of them bad. With the attribute blocked it was 113 of 270 loads, none bad. At the old rate that would happen about twice in a million.
+- It doesn't depend on what the player found: it also hits the load the others are compared with.
+
+**Hypotheses:**
+
+- Why Chrome does it: React sets `src` before `loading`. A photo still in memory from the page before then loads at once, and the lazy load asks again. A bare page without the app didn't show it in 60 loads, so something in the app's page is needed too.
+- Players rarely see it: the stub answers `no-store`, and Wikimedia doesn't, so a real browser should reuse the photo.
+
+**Fix in the app:** remove `loading="lazy"` from `AnimalCard.tsx:20`. It is the game's only `<img>` that asks for a photo itself; the others draw what `loadPictures` fetched.
+
+**The test keeps comparing counts,** since the app asked twice. Two places start counting before the page before has settled: `seedSave`, and the first reload in `checkReleases` (`requests.mjs:457`). Both get a `settled`.
+
+**`settled`:** each waiting request keeps its address, its page load and its start. One that has been on its way for 15 s while nothing new is asked no longer holds the step up. It is listed in `report.requests.unended` with its address. The checks are about what is asked, and asking is recorded when it happens, so none gets weaker. If `settled` still times out, its error names the addresses. The cause of the request that never ends is not known; it didn't come up here. The next report will name it.
+
+**`cdp.mjs`:** `close()` rejects every waiting command, `send` after `close()` rejects at once, and `waitFor` stops when the browser is closed instead of trying again. A rejection nobody waits for must not end the run before `report.json` is written. Then `hang.mjs` should end within a second or two of the close.
+
+### 5. Verification design
+
+**How each part can fail, and what shows it:**
+
+| Failure | Check |
+|---|---|
+| a best deck is missing, or a listed one isn't valid | unit: `bestDecks` equals the brute-force list for every group of every place |
+| the deck depends on the mystery or on the order of ids | unit: today's test (:273), now on `drawQuestions` |
+| the same deck twice in a row; or none when there is only one; or `last` from another group | unit on made-up groups, and E2E |
+| rare questions aren't likelier; an uncounted question gets a wrong weight | unit: shares over fixed seeds against the weights; a throw |
+| the app, the E2E and the bot deal differently | E2E: the page's round equals `dealRound`'s |
+| a save is dropped or gets new questions | E2E, and one real save from `main` |
+| the app fails with the new countries, or without them | E2E with both pools |
+| a drawing is wrong, unclear or faint | reader tests, `panel` part, drawings page |
+| an answer shows on the board | E2E: guide and journal page in rounds that ask a region or `habitat:marine` |
+
+Write the unit tests' failure list into the test file before the code. The brute-force test exists (:304) and only needs to collect all winners.
+
+**New E2E part `deals`** (`scripts/e2e/deals.mjs`, added to `parts.mjs`), built on `savedRounds` and `seedFinder`:
+
+1. One Oceania group from six seeds. In the page: the same five animals, and four questions that everyone has a record for, that tell all five apart and have four different faces. At least three different decks. Each equals `dealRound`'s.
+2. One seed twice: the same animals, mystery and questions.
+3. A seed whose second round has the same group and would repeat the deck without the rule. Name the animal, go on, compare. Then the same with a reload on the end card (another seed, found with `rngAfter`).
+4. A save that holds another best deck of its group: after a reload its questions are still there.
+5. The pool built from this repo's profiles (`poolFromRows(contentRowsFromProfiles(…))`), answered in place of `/api/clue-game/pool/`. Africa deals 45, North America deals 49, and one round asks `region:caribbean`. The guide and the journal page show no country, realm or region while it runs. This tests the state after the content build without a database.
+6. In Node, 500 seeds a place: every deck is valid, and every tag of the table above comes up. The counts go into the report.
+
+**Once, by hand:** save a round played on `main`'s code before the change, load it on the branch, and keep both in the artifact.
+
+**Existing tests to change:**
+
+- `animalBoard.test.ts`: everything that calls `dealClues`, or `newAnimalRound` without questions (:50, :73, :235-335, :340, :422, :577, :601, :626, :753). A small helper gives them the first best deck. "One question per category" (:288) becomes "every question of the split". "Q3" (:753) goes.
+- `savedGame.test.ts:26` (the helper) and `chapterCompare.test.ts` V2 (above).
+- `journal.mjs:28` (`ALSO_KEPT`), for F7.
+
+**Seed 7.** The default run fails when a case isn't dealt (`checkWhen`, `e2e.mjs:50`). New questions can leave one out. If so, take another default seed that reaches them all, and record it; don't soften a check. The 45 and 49 build can change "Surprise me" too: compare seed 7's four deals under both pools in Node first, and run `E2E_PARTS=game` on the dev copy after its build.
+
+**Requests:** `E2E_PARTS=requests` five times (4 min each), all green, and `$S/scripts/repeat-photos.mjs` on the changed app: only loads with 15 requests.
+
+**Then:** the bot on all places against `$S/balance-before/`, the full suite once, and the playtest per continent. `$S/e2e-final/` gets the drawings page and the counts.
+
+### Rejected alternatives
+
+- **Draw any valid deck, not only the best:** more variety, but it changes the difficulty the rank protects.
+- **Count n over all continents, or over animals:** fewer different questions in the place being replayed.
+- **Pick a question first, then a deck with it:** about 0.4 more different questions, for two draws and a harder rule. **Weights multiplied:** one or two decks win almost always. **No weight:** leaves rare questions rare.
+- **Draw from the session's own rng:** changes every seed's later animals, and ties the deck to the retry loop.
+- **Remember past decks, or put them in the save:** the brief says no history, and a new key drops older saves.
+- **A new rules version:** drops rounds in progress for nothing.
+- **A list of exceptions for 45 and 49, or editing the profiles by hand:** the next such animal fails the same way.
+- **Drop the two-animal rule:** changes the countries of many animals.
+- **Compare addresses instead of counts in the requests part:** hides a real double request.
+- **`loading="eager"`:** the default; removing the attribute is less code.
+- **Keep back `system` whenever any habitat is asked:** hides true, useful chips in most rounds.
+
+### Decisions
+
+- The design's decisions are A1 to A12, at the end of the Architecture section.
+
+- **A1.** The weight is 1/n² summed over the deck, n counted in the place's own groups. Chosen on the counts above; the bot shows no change in difficulty.
+- **A2.** The deck has a stream of its own, made from the board seed. No mystery or retry state can reach it.
+- **A3.** `last` is the round before, also across a new trail. Only the tags count, not their order.
+- **A4.** The rules version stays `055-2`, so saves resume.
+- **A5.** One new module, `dealer.ts`, holds the deal for the game, the E2E and the bot. `newAnimalRound` always gets its questions.
+- **A6.** Both sea drawings go in the card's window. No new ground.
+- **A7.** A drawing that fails twice keeps its category's mark and doesn't hold the release.
+- **A8.** The area line stays, so the Solenodon has the Dominican Republic but not Haiti. The brief expected both.
+- **A9.** The repeated request is fixed in the app; the test keeps its counts.
+- **A10.** A request that never ends is reported, not failed, after 15 s.
+- **A11.** `habitat:marine` and `system:marine` keep each other back: `keptBack` (`spoilers.ts:23`) also looks the asked tag up in `ALSO_ANSWERS`, which gets `'habitat:marine': ['system']` and `'system:marine': ['habitat']`. A small addition to the brief, needed because the draw now asks the first one.
+- **A12.** No profile build on the dev copy before the merge. The E2E serves the new pool itself.
+
+### Open risks
+
+- **Seed 7** may not reach every case with the new questions. Not tested. Finding another seed costs a few runs of the `game` part.
+- **The photo fix** was tested by blocking the attribute in the browser, not by changing the code. Repeat the run after the change.
+- **The request that never ends** has no known cause.
+- **Phone load time** is not measured.
+- **`birth:live`** may be hard to draw without saying "mammal".
+- **Facts never asked before** now decide rounds. A wrong record would show for the first time; the playtest should look at the eight tags.
+
+**Docs to update with the code:** the header of `animalBoard.ts`, `docs/CLUE_MATCH.md` (a group's questions vary), `CONTEXT.md` "Question", the rules line of `AGENTS.md` (`dealer`), `docs/CONTENT_SOURCES.md:205`.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -123,5 +411,6 @@ Pointers for the design (facts, no conclusions):
 ## Log
 
 - 2026-12-31 19:29 UTC · Baseline: typecheck, lint and 326 unit tests pass. E2E 3964/3965: the one failure is the repeated photo request of item 4; the `requests` part alone passes 120/120. Balance bot and question counts saved for the before and after.
+- 2026-12-31 20:18 UTC · Architecture: findings and design written, with a working prototype in `$S/proto/`. Checked against the saved output: the bot moves by at most 2 points, only profiles 45 and 49 change, and the repeated photo request comes with `loading="lazy"` (4 bad loads in 134, none in 270 without it). No app code changed.
 
 ## Summary
