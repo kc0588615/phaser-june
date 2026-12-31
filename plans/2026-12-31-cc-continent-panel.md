@@ -638,7 +638,7 @@ Every step with drawings also checks that a mark that carries the meaning is at 
   - Add §6 "A drawn question": one ground and one window in their three states, open, yes and no, in light and dark. Add the list of dealt tags without a drawing to the report.
   - Ends with: (R); (Q); (E) `panel`; (A). A tag without a drawing still shows the framed mark (the page has one as an example).
 
-- [ ] **8. Body: eight drawings.** §4. `covering:fur`, `:feathers`, `:shell`, `:skin`, `:armor`, `toothless`, `long_tongue`, `feather_crest`. Group: body, 18 pictures with step 6's.
+- [x] **8. Body: eight drawings.** §4. `covering:fur`, `:feathers`, `:shell`, `:skin`, `:armor`, `toothless`, `long_tongue`, `feather_crest`. Group: body, 18 pictures with step 6's.
   - Files: `roundPanel.ts`, `tagDrawings.tsx`, `signDrawings.tsx`.
   - Likely mix-ups: shell with `flat_shell` and `giant_tortoise`, feathers with `feather_crest`. Ask about the bar in `toothless`.
   - Ends with: (R); (Q); (E) `panel`; (A).
@@ -704,6 +704,30 @@ Every step with drawings also checks that a mark that carries the meaning is at 
 | high_mountains | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
 | snowy_winters | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
 | one_island | 7 | 2 | right | right | both right | yes, nothing wrong | pass |
+| covering:fur | 8 | 1 | right | right | both right | yes; a remark | redrawn: the sandy colour suits some only |
+| covering:feathers | 8 | 1 | right | right | both right, fairly sure | yes, nothing wrong | pass |
+| covering:shell | 8 | 1 | right | right | both right | false: a high dome, four holders are flat | redrawn |
+| covering:skin | 8 | 1 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; a remark | redrawn: pinkish, many creases |
+| covering:armor | 8 | 1 | right | right | both right | yes, nothing wrong | pass |
+| toothless | 8 | 1 | right, the bar is "no teeth" | the same | both right | yes, nothing wrong | pass |
+| long_tongue | 8 | 1 | right | right | both right, fairly sure | false: pink, the Okapi's is dark | redrawn |
+| feather_crest | 8 | 1 | right | right | both right | false: a big fan, some have a tuft or one plume | redrawn |
+| covering:fur | 8 | 2 | right | right | both right | yes, nothing wrong | pass |
+| covering:feathers | 8 | 2 | right | right | both right | yes, nothing wrong | pass |
+| covering:shell | 8 | 2 | right, fairly sure | right, fairly sure | both right, unsure (a mouth) | yes, nothing wrong | redrawn: looked like a mouth |
+| covering:skin | 8 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; a remark | not redrawn |
+| covering:armor | 8 | 2 | right, fairly sure | right | both right | yes, nothing wrong | pass |
+| toothless | 8 | 2 | right, the bar is "no teeth" | the same | both right | yes, nothing wrong | pass |
+| long_tongue | 8 | 2 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; a remark | redrawn: the hooked tip looked like a trunk |
+| feather_crest | 8 | 2 | right | right | both right | yes; a remark | not redrawn |
+| covering:fur | 8 | 3 | right | right | both right | yes, nothing wrong | pass |
+| covering:feathers | 8 | 3 | right | right | both right, fairly sure | yes, nothing wrong | pass |
+| covering:shell | 8 | 3 | right, fairly sure | right, fairly sure | both right, fairly sure | yes; one small remark (Decisions) | pass, by decision |
+| covering:skin | 8 | 3 | right, fairly sure | right, fairly sure | both right, B unsure | yes; one small remark (Decisions) | pass, by decision |
+| covering:armor | 8 | 3 | right, fairly sure | right, fairly sure | both right, fairly sure | yes, nothing wrong | pass |
+| toothless | 8 | 3 | right, the bar is "no teeth" | the same | both right | yes, nothing wrong | pass |
+| long_tongue | 8 | 3 | right, fairly sure | right, fairly sure | both right, unsure (a tail) | yes; one small remark (Decisions) | pass, by decision |
+| feather_crest | 8 | 3 | right | right | both right | yes, nothing wrong | pass |
 
 The answers in full: `$S/drawings/<step>-<try>/answers.md`. The four old drawings of the body group, and the live freshwater and grassland in the places group, were named right too, large and small. A reader who gave no "sure" is noted only where it was the large sheet or "unsure".
 
@@ -753,7 +777,7 @@ Run once, after every step and the code review, in this order, one at a time. `S
    - `node $S/live-check.mjs https://play.critterconnect.org`: all OK. Run it alone: its touches misfire on a busy server.
 10. **The handoff item,** only once the smoke test passes, because its links must show the new game. Add it to `/srv/critter-ai/handoff/critter-connect.md` as **H54** (check "Last number used" first) and update that line. Title: "Judge the new clue drawings on your phone". It must have:
     - links to the page of drawings on GitHub, two continents and the turtle chapter;
-    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); and `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7);
+    - the 28 question drawings, the new signs, and the six redraws (camouflage, giant tortoise, underwater breathing, flat body, strong bite, and yellow legs, which he didn't name; its two legs could hint at a two-legged animal, see Decisions, step 6); `habitat:wetlands`, which shows a marsh though the question also says rivers and lakes (Decisions, step 7); and shell, bare skin and long tongue, each with one small remark (Decisions, step 8);
     - the turtle rounds' four changes beyond items 4 and 5, from Decisions;
     - any tag or sign that has no drawing after all;
     - the smaller boards, measured: 375x667, which he accepted, and the ones he hasn't seen;
@@ -873,6 +897,24 @@ From step 7 (places):
 - **The "drawn question" check** takes the first continent that deals what it needs. Africa asks neither land nor caves.
 - **Contrast:** the six new grounds are 3.98 to 5.76 to 1 on their fill, and at least 5.2 on the paper.
 
+From step 8 (body):
+
+- **Four of the eight differ from Architecture's table,** because the truth agent found the first try false for some holders, or pointing at some:
+  - shell: seen from below, not from the side. A side view is high or flat, and four of the eleven holders have the sign `flat_shell`;
+  - long tongue: thin and grey, out of a dark mouth. It was pink; the Okapi's is nearly black;
+  - feather crest: a tuft of narrower feathers, not a wide fan (Shoebill, Gambel's Quail, Green Peafowl);
+  - fur, bare skin, shell and tongue are all neutral grey: any colour is right for some holders only.
+- **Three pass with one small remark,** none of them false for a holder:
+  - `covering:shell` shows the two seams of the lower shell. The two softshells and the Pig-nosed Turtle have skin over theirs. Without the seams both readers named it right but said it looks like an open mouth, and were unsure in small grey, so the seams stay: they are the seams of the bones, and the truth agent wouldn't expect anyone to rule out a softshell by them.
+  - `covering:skin` has a few folds, which suit elephants better than smooth frogs. Without any it would be a blank disc.
+  - `long_tongue` fits the Golden Poison Frog least, whose tongue is short and broad.
+  The handoff item names the three.
+- **`long_tongue` failed once, not twice,** so no reserve was drawn: only its first try was false. The second was named right and not false; it was redrawn to look less like a trunk.
+- **Weakest:** `long_tongue` and `covering:skin` in small grey. All six readers named them right, but some weren't sure. Their words stand beside them.
+- **`flat_body` and `flat_shell`** were told apart by all six readers on both sheets, in the larger group.
+- **Contrast:** every line is the ink colour, at least 7.7 to 1 on its fill.
+- **For the owner, about the data, not changed here:** the tapirs have "bare skin" but a short, sparse coat; the Golden Poison Frog has "long tongue"; no bird has "toothless".
+
 ## Log
 
 - 2026-12-31 04:19 UTC: Baseline. Typecheck, lint and 326 unit tests pass; E2E 3543/3544, the one failure is the known `requests` flake (passes alone, 119/119).
@@ -889,5 +931,6 @@ From step 7 (places):
 - 2026-12-31 07:49 UTC: Step 5. The drawings are in files of their own (`signDrawings.tsx`, `tagDrawings.tsx`), with the same markup as before; `scripts/e2e/drawings.mjs` puts every one on a page, with blind sheets for the readers. The pages looked at. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 08:03 UTC: Step 6. The six false drawings are redrawn and the turtle figure is gone. Two fresh readers named all ten body signs, large and in small grey; a third agent found none false for any holder. Typecheck, lint and 326 unit tests pass; E2E `panel` 427/427, nothing unreached (`$S/step-e2e`).
 - 2026-12-31 08:27 UTC: Step 7. Twelve places drawings: six grounds, caves, land, and four signs. Six were redrawn after a first test; then two new readers named all twelve, large and in small grey, and a third agent found none false. New E2E check: a drawn question in its three states, on every phone size. Typecheck, lint and 326 unit tests pass; E2E `panel,journal` 1171/1171, nothing unreached (`$S/step-e2e`). On Africa 13 question tags still have no drawing (steps 8 and 9).
+- 2026-12-31 08:48 UTC: Step 8. Eight body drawings: fur, feathers, shell, bare skin, bony armor, toothless, long tongue and feather crest. Three tests, each with new agents: the first found three false for some animals, so five were redrawn, then two more. All six readers named every picture, large and in small grey, and the last truth check found none false. Typecheck, lint and 326 unit tests pass; E2E `panel` 507/507, nothing unreached (`$S/step-e2e`). On Africa 11 question tags still have no drawing (step 9).
 
 ## Summary

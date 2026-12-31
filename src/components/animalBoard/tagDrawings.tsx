@@ -5,6 +5,8 @@ import type { DrawnTag, Ground } from '@/clueGame/roundPanel';
 import { PAINT } from './RegionMap';
 
 const { ink, paper, water } = PAINT;
+/** A body, or a part of one, of no colour in particular. */
+export const SKIN = '#e9e5df';
 
 /** A question's card, in units. */
 export const W = 120, H = 90;
@@ -45,6 +47,33 @@ export const GROUND_LINES: Record<Ground, { fill: string; line: string; d: (k: n
 
 /** The drawing of each other tag that has one, in a round of 36 units, as the signs' (signDrawings.tsx). */
 export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
+  // A patch of coat, combed down, with its ragged edge. A coat, a skin and a shell have no colour in particular here: each is right for some only.
+  'covering:fur': <>
+    <path d="M-1 -1 H37 V24 L33 30 L31.5 25.5 L27.5 32.5 L25.5 27 L21.5 34 L19 28 L14.5 33.5 L13 27.5 L8.5 32 L7 26 L3 29.5 L-1 24Z" fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    <path d={[[7, 5], [14, 3], [21, 5], [28, 3], [4, 13], [11, 11], [18, 13], [25, 11], [32, 13], [8, 20], [15, 19], [22, 21], [29, 19]].map(([x, y]) => `M${x} ${y} q1.6 3 -0.6 6`).join(' ')} fill="none" stroke={ink} strokeWidth="1.4" />
+  </>,
+  // Row over row, the upper ones on top.
+  'covering:feathers': <>
+    <circle cx="18" cy="18" r="17.5" fill={SKIN} />
+    {[[-1, 21], [18, 21], [37, 21], [8.5, 12], [27.5, 12], [-1, 3], [18, 3], [37, 3], [8.5, -6], [27.5, -6]].map(([x, y]) => <Feather key={`${x} ${y}`} x={x} y={y} turn={180} length={20} width={17} />)}
+  </>,
+  // An empty shell from below: the upper half's edge, the lower half with the seams of its bones, joined to it at the sides, and the
+  // dark openings where the neck, the legs and the tail come out. From the side it would be high or flat, and both kinds have one.
+  'covering:shell': <>
+    <path d="M18 1.6 Q28 1.6 31.4 12 Q34 22 29.5 28.5 Q25 34.4 18 34.4 Q11 34.4 6.5 28.5 Q2 22 4.6 12 Q8 1.6 18 1.6Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
+    <path d="M18 5 Q26 5 28.6 13.6 Q30.4 22 27 27 Q23.6 31.2 18 31.2 Q12.4 31.2 9 27 Q5.6 22 7.4 13.6 Q10 5 18 5Z" fill={ink} />
+    <path d="M12 7.6 Q18 11 24 7.6 Q23 13 30 13.6 V22.8 Q23.6 23.4 24 28 Q18 25.4 12 28 Q12.4 23.4 6 22.8 V13.6 Q13 13 12 7.6Z M18 9.3 V26.7 M6 18.1 H30" fill={SKIN} stroke={ink} strokeWidth="1.4" />
+  </>,
+  // A few folds and nothing else: true of a frog and of an elephant.
+  'covering:skin': <>
+    <circle cx="18" cy="18" r="17.5" fill={SKIN} />
+    <path d="M2 12 Q9 15.5 17 11 M5 16 Q11 18 16.5 14.5 M17 25.5 Q25 29 34 23 M20 21.5 Q26 23.5 31.5 19.5 M22 30 Q27 31 31 28.5" fill="none" stroke={ink} strokeWidth="1.4" />
+  </>,
+  // Bands across a back, each a row of plates.
+  'covering:armor': <>
+    <circle cx="18" cy="18" r="17.5" fill={ink} />
+    {[4, 13.5, 23, 32.5].map((y, band) => <path key={y} d={[0, 1, 2, 3, 4, 5].map(i => plate(i * 6.8 - (band % 2 ? 0 : 2.6) + 1, y)).join(' ')} fill="#cfcac0" />)}
+  </>,
   'habitat:caves': <>
     <path d="M-2 31 L2.5 15 L9 6.5 L17 2.5 L27.5 5.5 L33.5 14 L38 31Z" fill="#cfcac0" stroke={ink} strokeWidth="1.5" />
     <path d="M8 31 L9 22 L12 15.5 L17 12.5 L23.5 14 L27 20 L28.5 31Z" fill={ink} />
@@ -61,6 +90,24 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
     <circle cx="13" cy="9" r="1.9" fill={paper} />
   </g>,
 };
+
+/** One feather, its quill at (x, y), pointing up and then turned: also a crest's. Round at the tip, as a leaf isn't. */
+export function Feather({ x, y, turn, length, width }: { x: number; y: number; turn: number; length: number; width: number }) {
+  const w = width / 2, up = (part: number) => (-length * part).toFixed(2), out = (part: number) => (w * part).toFixed(2);
+  const barbs = [0.36, 0.53, 0.7].map(at => `M-${out(0.62)} ${up(at + 0.14)} L0 ${up(at)} L${out(0.62)} ${up(at + 0.14)}`).join(' ');
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${turn})`} stroke={ink}>
+      <path d={`M0 ${up(0.2)} C-${out(0.8)} ${up(0.25)} -${out(1)} ${up(0.45)} -${out(1)} ${up(0.68)} C-${out(1)} ${up(0.92)} -${out(0.5)} ${up(1)} 0 ${up(1)} C${out(0.5)} ${up(1)} ${out(1)} ${up(0.92)} ${out(1)} ${up(0.68)} C${out(1)} ${up(0.45)} ${out(0.8)} ${up(0.25)} 0 ${up(0.2)}Z`} fill={paper} strokeWidth="1.5" />
+      <path d={`M0 0 V${up(0.86)} ${barbs}`} fill="none" strokeWidth="1.2" />
+    </g>
+  );
+}
+
+/** A bony plate, its middle at x, in a band that arches over y. */
+function plate(x: number, y: number): string {
+  const at = (dx: number, dy: number) => `${(x + dx).toFixed(2)} ${(y + dy + ((x + dx - 18) / 9) ** 2).toFixed(2)}`;
+  return `M${at(-1.8, -3.8)} L${at(1.8, -3.8)} Q${at(2.7, -3.8)} ${at(2.7, -2.6)} L${at(2.7, 2.6)} Q${at(2.7, 3.8)} ${at(1.8, 3.8)} L${at(-1.8, 3.8)} Q${at(-2.7, 3.8)} ${at(-2.7, 2.6)} L${at(-2.7, -2.6)} Q${at(-2.7, -3.8)} ${at(-1.8, -3.8)}Z`;
+}
 
 function repeat(from: number, to: number, step: number, draw: (at: number, i: number) => string): string {
   return Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => draw(from + i * step, i)).join(' ');

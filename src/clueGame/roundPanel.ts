@@ -57,11 +57,15 @@ export type SizeBand = typeof SIZE_BANDS[number];
 /** The signs with a drawing of their own. Another one: add it here, and typecheck asks for its drawing. */
 export const DRAWN_SIGNS = [
   'camouflage', 'flat_body', 'star_pattern', 'flat_shell', 'giant_tortoise', 'yellow_legs', 'spots', 'strong_bite', 'underwater_breathing', 'webbed_feet',
+  'toothless', 'long_tongue', 'feather_crest',
   'town_dweller', 'high_mountains', 'snowy_winters', 'one_island',
 ] as const;
 export type DrawnSign = typeof DRAWN_SIGNS[number];
 /** The question tags with a drawing of their own, in a card's window. Add one here, and typecheck asks for its drawing. */
-export const DRAWN_TAGS = ['habitat:caves', 'system:terrestrial'] as const;
+export const DRAWN_TAGS = [
+  'covering:fur', 'covering:feathers', 'covering:shell', 'covering:skin', 'covering:armor',
+  'habitat:caves', 'system:terrestrial',
+] as const;
 export type DrawnTag = typeof DRAWN_TAGS[number];
 export type Ground = 'freshwater' | 'grassland' | 'savanna' | 'forest' | 'shrubland' | 'desert' | 'wetlands' | 'rocky';
 

@@ -3,9 +3,9 @@
 import type { ReactNode } from 'react';
 import type { DrawnSign } from '@/clueGame/roundPanel';
 import { PAINT } from './RegionMap';
+import { Feather, SKIN } from './tagDrawings';
 
 const { ink, soft, paper, water } = PAINT;
-const SKIN = '#e9e5df';
 
 const dots = (list: ReadonlyArray<readonly [number, number, number]>, look: { fill: string; stroke?: string }) => list.map(([cx, cy, r]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} {...look} />);
 const STAR = Array.from({ length: 10 }, (_, i) => {
@@ -63,6 +63,22 @@ export const SIGN_DRAWINGS: Record<DrawnSign, ReactNode> = {
     <path d="M14.5 2 V10 H21.5 V2" fill={SKIN} stroke={ink} strokeWidth="1.5" />
     <path d="M18 9 L4 20 Q8.5 22 9.5 28 Q14.5 26.5 18 31 Q21.5 26.5 26.5 28 Q27.5 22 32 20 Z" fill="#cdbfa6" stroke={ink} strokeWidth="1.3" />
     <path d="M18 9 L4 20 M18 9 L9.5 28 M18 9 L18 31 M18 9 L26.5 28 M18 9 L32 20" fill="none" stroke={ink} strokeWidth="2.6" />
+  </>,
+  // The bar is the sign's own "no": an answer is a ✗ in a corner.
+  toothless: <>
+    <path d="M18 9.5 Q13.5 6 9.8 8.5 Q6 11.5 8.5 18 Q10 22 10.8 27 Q11.6 31 13.4 31 Q15.2 31 15.8 26.5 Q16.4 22.5 18 22.5 Q19.6 22.5 20.2 26.5 Q20.8 31 22.6 31 Q24.4 31 25.2 27 Q26 22 27.5 18 Q30 11.5 26.2 8.5 Q22.5 6 18 9.5Z" fill={SKIN} stroke={ink} strokeWidth="1.6" />
+    <path d="M6.5 6.5 L29.5 29.5" stroke={paper} strokeWidth="6" />
+    <path d="M6.5 6.5 L29.5 29.5" stroke={ink} strokeWidth="2.8" />
+  </>,
+  // Out of the dark of a mouth. Thin, and of no colour in particular: the Okapi's is nearly black.
+  long_tongue: <>
+    <path d="M37 -2 Q25.5 1 25.5 8.5 Q25.5 16 37 19Z" fill={ink} />
+    <path d="M33 4.7 Q25.3 6 22.6 8.2 Q20 10.4 18.2 13 Q16.4 15.6 15 17.9 Q13.5 20.1 12.3 21.3 Q11 22.5 7.5 23.1 A1.7 1.7 0 0 0 7.5 26.5 Q12.6 26.1 14.7 24.6 Q16.9 23.1 18.7 20.8 Q20.6 18.4 22.3 16.2 Q24.1 14.1 25.9 12.8 Q27.7 11.6 33 11.3Z" fill="#cfcac0" stroke={ink} strokeWidth="1.5" />
+  </>,
+  // A tuft: how large, and how it lies, differs from bird to bird.
+  feather_crest: <>
+    {[-14, 44, 6, 25].map(turn => <Feather key={turn} x={17 + turn / 9} y={25} turn={turn} length={19} width={6} />)}
+    <path d="M-1 37 Q3 22.5 18 22.5 Q33 22.5 37 37Z" fill={SKIN} stroke={ink} strokeWidth="1.6" />
   </>,
   town_dweller: <>
     <path d="M3 27 V17 L10 10.5 L17 17 V27Z M19 27 V14.5 L25.5 8 L32 14.5 V27Z" fill={SKIN} stroke={ink} strokeWidth="1.5" />
