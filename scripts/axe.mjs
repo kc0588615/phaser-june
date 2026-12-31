@@ -22,7 +22,12 @@ export async function inBothThemes({ evaluate }, run) {
 export async function runAxe(tab, tags, only = 'html') {
   await tab.page('Runtime.evaluate', { expression: AXE_SOURCE });
   return tab.evaluate(async (tags, only) => {
-    const result = await window.axe.run({ include: [only], exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } });
+    // The game's status line fades each message in, whenever one is due: caught halfway, its text is too pale. What counts is the text once it is there.
+    const settled = new CSSStyleSheet();
+    settled.replaceSync('.ev-fade { animation-duration: 0s !important; }');
+    document.adoptedStyleSheets.push(settled);
+    const result = await window.axe.run({ include: [only], exclude: ['nextjs-portal'] }, { runOnly: { type: 'tag', values: tags } })
+      .finally(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== settled); });
     return { passes: result.passes.length, violations: result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(node => node.target.join(' ')) })) };
   }, tags, only);
 }

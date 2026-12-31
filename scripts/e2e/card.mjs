@@ -8,7 +8,7 @@ import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD } from './chapterKeys.mjs';
 import { drag as dragFrom } from './drag.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, SEEDS, savedRounds, seedFinder } from './savedRounds.mjs';
+import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const GUIDE = '[role=dialog]:has([data-guide-section])';
 const BODY = `${GUIDE} [role="region"]`;
@@ -70,11 +70,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     const animalOf = id => animals.find(animal => animal.id === id);
     const seedFor = await seedFinder(importSrc, animals);
     const { dealTurtles } = savedRounds(tab, { base, seed, continent: 'africa' });
-    const roundsOn = (continent, wanted) => {
-      const dealt = seedFor(continent, wanted);
-      if (!dealt) throw new Error(`none of ${SEEDS} seeds on ${continent} deals the round wanted`);
-      return savedRounds(tab, { base, seed: dealt, continent });
-    };
+    const roundsOn = (continent, wanted) => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent });
 
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const setSize = async ([width, height, mobile]) => {
@@ -277,10 +273,10 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         return evaluate(() => {
           const card = document.querySelector('[data-guide-card]'), box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(n => Math.round(n)); };
           const reached = el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
-          const board = document.querySelector('section[aria-label="Game board"]').getBoundingClientRect(), row = document.querySelector('[data-status-row]')?.getBoundingClientRect();
+          const board = document.querySelector('section[aria-label="Game board"]').getBoundingClientRect();
           const grid = card.querySelector('[data-guide-stop]'), buttons = [...card.querySelectorAll('button')].filter(button => !button.closest('[role="region"]'));
           return {
-            stop: card.dataset.guideCard, box: box(card), half: Math.round(row && row.bottom <= board.top + 0.5 ? row.top : board.top), name: card.querySelector('[data-guide-name]').textContent,
+            stop: card.dataset.guideCard, box: box(card), half: Math.round(board.top), name: card.querySelector('[data-guide-name]').textContent,
             handle: Boolean(card.querySelector('[data-guide-handle]')), grid: grid && { says: grid.getAttribute('aria-label'), size: box(grid).slice(2) },
             buttons: buttons.length, covered: buttons.filter(button => !reached(button)).map(button => button.getAttribute('aria-label') ?? button.textContent), headTop: Math.round(card.querySelector('button[aria-label="Close"]').getBoundingClientRect().top - card.getBoundingClientRect().top),
             footBottom: Math.round(innerHeight - card.querySelector('[data-name-it]').getBoundingClientRect().bottom), column: Math.round(card.querySelector('[data-guide-header]').getBoundingClientRect().width),
@@ -468,7 +464,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           ['a pull on a question at the top', 'full', { on: 'question', to: [0, down], ...RESTED }, 'half', 'card'],
           ['a pull on the photo at the top', 'full', { on: 'photo', to: [0, down], ...RESTED }, 'half', 'card'],
           ['a flick on the text at its top', 'half', { on: 'text', to: [0, 90], ...QUICK }, 'closed', 'card'],
-          ['a pull on scrolled text, past its top', 'half', { on: 'text', to: [0, 200], ...SLOW, scroll: 60 }, 'half', 'text'],
+          ['a pull on scrolled text, past its top', 'half', { on: 'text', to: [0, 150], ...SLOW, scroll: 60 }, 'half', 'text'],
           ['a push up on the text', 'half', { on: 'text', to: [0, -90], ...SLOW }, 'half', 'text'],
           ['a swipe left on the name', 'full', { on: 'title', to: [-120, 0], ...SLOW }, 'full', null, 1],
           ['a swipe right on the name', 'half', { on: 'title', to: [120, 0], ...SLOW }, 'half', null, -1],
@@ -476,7 +472,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           ['a long slow drag right on the photo', 'half', { on: 'photo', to: [180, 0], ...SLOW }, 'half', 'row', -1],
           ['a short slow drag on the photo', 'full', { on: 'photo', to: [-50, 0], ...RESTED }, 'full', 'row'],
           ['a swipe right on the text', 'full', { on: 'text', to: [160, 0], ...SLOW }, 'full', 'row', -1],
-          ['a swipe left on a question', 'half', { on: 'question', to: [-90, 0], ...QUICK }, 'half', 'row', 1],
+          ['a swipe left on a question', 'half', { on: 'question', to: [-90, 0], ...QUICK, scroll: 60 }, 'half', 'row', 1], // unscrolled it lies under the buttons at the foot
           ['a swipe left on scrolled text', 'full', { on: 'question', to: [-120, 0], ...SLOW, scroll: 60 }, 'full', 'row', 1],
           ['a swipe that starts on a pencil button', 'full', { on: 'pencil', to: [-120, 0], ...SLOW }, 'full', 'row', 1],
           ['a short slow drag on the text', 'full', { on: 'question', to: [-50, 0], ...RESTED }, 'full', 'row'],
@@ -629,19 +625,20 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
           const { activeElement: at } = document;
           if (at === document.body) return 'page';
           if (at.closest('[data-guide-card]')) return at.querySelector('[data-guide-name]') ? 'name' : 'card';
+          if (at.closest('[data-end-card]')) return at.id || 'end card';
           if (at.closest(board)) return 'board';
-          if (at.closest('[data-status-row]')) return 'status row';
+          if (at.closest('[data-round-panel]')) return 'panel';
           const row = at.closest('tr[data-suspect]');
           return row ? `row ${row.dataset.suspect}` : at.closest('table[aria-label="Evidence"]') ? 'grid' : at.id || at.localName;
         };
         window.__cover = (guide, board) => ({
-          inert: [...document.querySelectorAll('[inert]')].map(el => (el.matches('main') ? 'page' : el.matches(board) ? 'board' : el.matches('[data-status-row]') ? 'status row' : el.outerHTML.slice(0, 80))).sort(),
+          inert: [...document.querySelectorAll('[inert]')].map(el => (el.matches('main') ? 'page' : el.matches(board) ? 'board' : el.outerHTML.slice(0, 80))).sort(),
           modal: document.querySelector(guide)?.getAttribute('aria-modal') ?? null, focus: window.__focusAt(board),
         });
       });
       await region.deal();
       await setUpCover();
-      const PAGE = ['page'], UNDER = ['board', 'status row'];
+      const PAGE = ['page'], UNDER = ['board'];
       /** Where Tab goes, `times` times. */
       const tabs = async (times, shift = false) => {
         const stops = [];
@@ -662,6 +659,26 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       }, GUIDE, BOARD);
       const ruleOut = () => evaluate(guide => { [...document.querySelectorAll(`${guide} button`)].find(button => button.textContent === 'Rule out').click(); }, GUIDE);
       const isFree = seen => seen.inert.length === 0;
+      /** Names the animal of the open card, which ends the round, and waits for the round-end card. */
+      const nameIt = async () => {
+        await click(`${GUIDE} [data-name-it]`);
+        await waitFor(guide => Boolean(document.querySelector(`${guide} [data-name-confirm]`)), 'the ask', 3000, GUIDE);
+        await click(`${GUIDE} [data-name-confirm] .btn-primary`);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
+        await sleep(600);
+      };
+      /** The round-end card in sight with the grid: Tab goes all the way round without the board, and the next round's board takes the keys. */
+      const checkBoardAtEnd = async where => {
+        const end = await cover(), stops = await tabs(40);
+        const isRound = stops[0] === 'end card' && stops.includes('page') && stops.slice(stops.indexOf('page')).includes('end card'); // off the end of the page, through what is above the board, and into the card again
+        check(`${covers}: ${where}, under the round-end card the board alone is inert, and Tab goes round without it`, same(end, { inert: UNDER, modal: null, focus: 'end-title' }) && isRound && !stops.includes('board'), JSON.stringify({ end, stops }));
+        await click(`${CARD} .btn-primary`);
+        await waitFor(() => window.__cc.clue().roundNo === 2 && window.__cc.clue().status === 'playing' && window.__cc.state().ready, 'the next round', 15_000);
+        const next = await cover();
+        await press('ArrowRight');
+        const said = await waitFor(() => /^Row \d+, column \d+\b/.test(document.querySelector('[data-spoken] > :last-child').textContent), 'the board to say its cursor', 5000).catch(() => false);
+        check(`${covers}: ${where}, the next round's board is free, has the focus and takes the keys`, isFree(next) && next.focus === 'board' && said, JSON.stringify({ next, said }));
+      };
       /** In a live region that nothing inert holds: is `words` said? */
       const isSaid = words => evaluate(words => [...document.querySelectorAll('[aria-live]')].some(el => el.textContent.includes(words) && !el.closest('[inert]')), words);
       const isAxeClean = async at => {
@@ -680,7 +697,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       const whole = await cover();
       check(`${covers}: over the whole screen the page is inert, and the focus is on the animal's name`, same(whole, { inert: PAGE, modal: 'true', focus: 'name' }), JSON.stringify(whole));
       const around = [...await tabs(40), ...await tabs(10, true)];
-      check(`${covers}: ... and Tab reaches nothing under it`, around.includes('card') && !around.some(at => /^(row|grid|board|status row)/.test(at)), around.join());
+      check(`${covers}: ... and Tab reaches nothing under it`, around.includes('card') && !around.some(at => /^(row|grid|board|panel)/.test(at)), around.join());
       await isAxeClean('over the whole screen');
       await tap(`${GUIDE} [data-answer-tag] [data-pencil-guide="yes"]`);
       check(`${covers}: a pencil mark made on it is said aloud`, await isSaid('Pencilled your guess') && same((await cover()).inert, PAGE));
@@ -699,15 +716,15 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       check(`${covers}: "You ruled out" is said aloud, and the focus stays on its row as that moves to the end`, said && rows.at(-1) === top && same(ruledOut, { inert: [], modal: null, focus: `row ${top}` }), JSON.stringify({ said, ruledOut, rows, top }));
       await evaluate(id => window.__keyMark(id, false), top);
 
-      // Under the grid: only the board and the status row above it.
+      // Under the grid: only the board.
       await openByKeys(second);
       await tap(`${GUIDE} [data-guide-stop]`);
       await closeCard();
       await openByKeys(second);
       const lower = await cover();
-      check(`${covers}: under the grid the board and the status row are inert, and the focus stays on the row`, same(lower, { inert: UNDER, modal: 'false', focus: `row ${second}` }), JSON.stringify(lower));
+      check(`${covers}: under the grid the board alone is inert, and the focus stays on the row`, same(lower, { inert: UNDER, modal: 'false', focus: `row ${second}` }), JSON.stringify(lower));
       const round2 = await tabs(60);
-      check(`${covers}: ... and Tab goes round the grid and the card, never the board`, round2.includes('card') && round2.some(at => at.startsWith('row')) && !round2.some(at => UNDER.includes(at)), round2.join());
+      check(`${covers}: ... and Tab goes round the panel, the grid and the card, never the board`, round2.includes('card') && round2.includes('panel') && round2.some(at => at.startsWith('row')) && !round2.some(at => UNDER.includes(at)), round2.join());
       const was = await gems();
       await evaluate(board => { document.querySelector(board).focus(); }, BOARD);
       for (const shift of [false, true]) await press('ArrowDown', { shift });
@@ -772,13 +789,18 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       // Named from the whole screen.
       await openByKeys(mysteryId);
       const beforeName = await cover();
-      await click(`${GUIDE} [data-name-it]`);
-      await waitFor(guide => Boolean(document.querySelector(`${guide} [data-name-confirm]`)), 'the ask', 3000, GUIDE);
-      await click(`${GUIDE} [data-name-confirm] .btn-primary`);
-      await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
-      await sleep(400);
+      await nameIt();
       const named = await cover();
-      check(`${covers}: named from the whole screen, the page is free and the focus on the round-end card's name`, same(beforeName.inert, PAGE) && same(named, { inert: [], modal: null, focus: 'end-title' }), JSON.stringify({ beforeName, named }));
+      check(`${covers}: named from the whole screen, the page is free but for the board, and the focus on the round-end card's name`, same(beforeName.inert, PAGE) && same(named, { inert: UNDER, modal: null, focus: 'end-title' }), JSON.stringify({ beforeName, named }));
+
+      await checkBoardAtEnd('on a phone');
+      await setSize(WIDE);
+      await region.deal();
+      await setUpCover();
+      await openByKeys((await clueNow()).mysteryId);
+      await nameIt();
+      await checkBoardAtEnd('beside the grid');
+      await setSize(PHONE);
 
       // ---- A phone on its side, where the grid leaves no room for a card under it ----
 
@@ -796,12 +818,11 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
             return {
               stop: root?.dataset.endCard ?? null, top: Math.round(top), bottom: root && Math.round(root.getBoundingClientRect().bottom), head: Math.round(head.top),
               rowsShown: rows.filter(row => row.bottom <= top + 1).length, lastRow: Math.round(rows.at(-1).bottom), firstRow: Math.round(rows[0].bottom),
-              menu: isOnTop(menu), headShown: isOnTop(head), next: Boolean(next) && next.bottom <= innerHeight, screen: innerHeight, panel: getComputedStyle(document.querySelector('[data-round-panel]') ?? document.body).visibility,
+              menu: isOnTop(menu), headShown: isOnTop(head), next: Boolean(next) && next.bottom <= innerHeight, screen: innerHeight, panel: getComputedStyle(document.querySelector('[data-round-panel]')).visibility,
             };
           }, CARD);
         };
-        const panel = label.includes('turtle') ? 'hidden' : 'visible'; // only a chapter has one
-        const pinned = seen => seen.panel === panel && seen.bottom === seen.screen && seen.next && seen.menu && seen.headShown && seen.head < 10;
+        const pinned = seen => seen.panel === 'hidden' && seen.bottom === seen.screen && seen.next && seen.menu && seen.headShown && seen.head < 10;
         const isHigh = seen => seen.stop === 'full' && seen.rowsShown === 1 && seen.top - seen.firstRow <= 4 && seen.top / seen.screen < 0.2 && pinned(seen);
         const isLow = seen => seen.stop === 'half' && seen.rowsShown === 5 && seen.top - seen.lastRow < 12 && pinned(seen);
         const dragEnd = async (on, dy, how) => { await dragFrom(page, on === 'text' ? await evaluate(card => { const r = document.querySelector(`${card} [role="region"]`).getBoundingClientRect(); return { x: r.left + 8, y: r.top + 60 }; }, CARD) : await pointOf(`${CARD} [data-end-handle]`), [0, dy], how); return endPlace(); };
@@ -831,7 +852,6 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         await start();
         await setUpCover();
         const { suspects: [one, two], mysteryId } = await clueNow();
-        const under = start === dealTurtles ? ['board'] : UNDER; // a chapter's board has no status row
         /** Over the whole screen or closed: no grid button, and all its other buttons in view. */
         const isWhole = seen => seen.stop === 'full' && same(seen.box, [0, 0, ...LOW.slice(0, 2)]) && seen.handle && seen.grid === null && seen.buttons >= 9 && seen.covered.length === 0;
         const isCovered = seen => same(seen, { inert: PAGE, modal: 'true', focus: 'name' });
@@ -850,7 +870,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         await screenshot(`45-card-low-${LOW[0]}.png`, tab);
         await setSize(PHONE);
         const back = await place(), backCover = await cover();
-        check(`${label}: turned back it stands at the lower stop again, the grid free`, isHalf(back, PHONE) && inReach(back) && same(backCover.inert, under), JSON.stringify({ back, backCover }));
+        check(`${label}: turned back it stands at the lower stop again, the grid free`, isHalf(back, PHONE) && inReach(back) && same(backCover.inert, UNDER), JSON.stringify({ back, backCover }));
         await setSize(LOW);
         await place();
         const stayed = !await pull(60, { px: 6, ms: 14, rest: 250 }) && isWhole(await place());
@@ -858,7 +878,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         check(`${label}: a short drag leaves it there, and a flick down closes it and frees the page`, stayed && flicked && isFree(after), JSON.stringify({ stayed, flicked, after }));
         await setSize(PHONE);
         const reopened = await openByKeys(two), reopenedCover = await cover();
-        check(`${label}: closed there and opened upright, it stands at the lower stop, and the focus stays on the row`, isHalf(reopened, PHONE) && same(reopenedCover, { inert: under, modal: 'false', focus: `row ${two}` }), JSON.stringify({ reopened, reopenedCover }));
+        check(`${label}: closed there and opened upright, it stands at the lower stop, and the focus stays on the row`, isHalf(reopened, PHONE) && same(reopenedCover, { inert: UNDER, modal: 'false', focus: `row ${two}` }), JSON.stringify({ reopened, reopenedCover }));
         await closeCard();
         await setSize(LOW);
         const opened = await openByKeys(two), openedCover = await cover();
@@ -868,11 +888,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
 
         // The round's end there: the same rule.
         await openByKeys(mysteryId);
-        await click(`${GUIDE} [data-name-it]`);
-        await waitFor(guide => Boolean(document.querySelector(`${guide} [data-name-confirm]`)), 'the ask', 3000, GUIDE);
-        await click(`${GUIDE} [data-name-confirm] .btn-primary`);
-        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
-        await sleep(600);
+        await nameIt();
         const endCard = async () => ({
           ...await evaluate(card => {
             const root = document.querySelector(card), next = root.querySelector('.btn-primary').getBoundingClientRect();
@@ -884,7 +900,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
         await screenshot(`45-end-low-${LOW[0]}.png`, tab);
         await setSize(PHONE);
         const endUpright = await endCard();
-        check(`${label}: ... and upright it stands under the grid again, with the key and the page free`, endUpright.top > 0 && endUpright.top < upright.half && endUpright.next >= 0 && endUpright.key && isFree(endUpright), JSON.stringify({ endUpright, half: upright.half }));
+        check(`${label}: ... and upright it stands under the grid again, with the key, and the page free but for the board`, endUpright.top > 0 && endUpright.top < upright.half && endUpright.next >= 0 && endUpright.key && same(endUpright.inert, UNDER), JSON.stringify({ endUpright, half: upright.half }));
         await checkEndStops(label.replace(LOW.slice(0, 2).join('x'), PHONE.slice(0, 2).join('x')).replace('on its side at', 'round end at'));
         if (start === dealTurtles) continue; // its button leaves the board
         await setSize(LOW);
@@ -955,6 +971,9 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       if (!escapes) check(`${label}: the ask for a name is what shows`, await evaluate(() => Boolean(document.querySelector('[role=dialog][aria-label="Out of moves"]'))));
       await screenshot(`45-card-gone-${status}-${size[0]}.png`, tab);
       if (!escapes) continue;
+      // The round ended from the keyboard, with the focus on the board.
+      const atEnd = await evaluate(() => ({ focus: document.activeElement.id, hints: [...document.querySelectorAll('main p, main span')].filter(el => el.id !== 'board-keys' && el.textContent === document.querySelector('#board-keys').textContent).length }));
+      check(`${label}: the focus goes from the board to the round-end card, and the board's keys are no longer told`, same(atEnd, { focus: 'end-title', hints: 0 }), JSON.stringify(atEnd));
       await watchCard();
       await click(`${CARD} .btn-primary`);
       await waitFor(() => window.__cc.clue().roundNo === 2 && window.__cc.clue().status === 'playing', 'the next round', 10_000);

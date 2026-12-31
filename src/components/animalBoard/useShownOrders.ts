@@ -4,18 +4,23 @@
 // column's head, and the count catches up when it lands, or once the board
 // settles, each time only to where it stood then: the next clear's gems may be in the air already. (`landed` counts the
 // gems that flew in, per order: the head flashes.) The answer stamps when the count looks full. A collected witness gem
-// flies to the notes button. Reduced motion: no flight, no lag. The rules' own counts stay on the head (data-have) for tests.
+// flies to the notes button, unless its picture isn't there yet. Reduced motion: no flight, no lag.
+// The rules' own counts stay on the head (data-have) for tests.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WITNESS_GEM, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { EventBus, type EventPayloads } from '@/game/EventBus';
 import { EMOJI_FONT, FACE_Y } from '@/game/faceGlyphs';
 import type { GemType } from '@/game/constants';
+import { loadPictures, usePicture } from '@/lib/pictures';
 
 const FLIGHT_MS = 600;
+const pictureOf = (gem: GemType) => `/assets/evidence/${gem}.svg`;
+/** A question's gem is in its column's head already. This one is on no head: its first flight would ask for it, and tell the server that a note came. */
+const WITNESS_PICTURE = pictureOf(WITNESS_GEM);
 
-/** A gem (its face drawn the way FaceIcon draws it) flying from a point on the board to an element. */
-function flyGem(from: { x: number; y: number }, target: Element, gem: GemType, face: string): Promise<void> {
+/** A gem (its face drawn the way FaceIcon draws it) flying from a point on the board to an element. `picture`: the gem's, already loaded. */
+function flyGem(from: { x: number; y: number }, target: Element, gem: GemType, face: string, picture = pictureOf(gem)): Promise<void> {
   const to = target.getBoundingClientRect();
   const size = 26;
   const el = document.createElement('span');
@@ -23,7 +28,7 @@ function flyGem(from: { x: number; y: number }, target: Element, gem: GemType, f
   el.setAttribute('aria-hidden', 'true');
   Object.assign(el.style, { left: `${from.x - size / 2}px`, top: `${from.y - size / 2}px`, width: `${size}px`, height: `${size}px` });
   const img = document.createElement('img');
-  img.src = `/assets/evidence/${gem}.svg`;
+  img.src = picture;
   img.alt = '';
   el.append(img);
   const top = `${((FACE_Y[gem] ?? 64) / 128) * 100}%`;
@@ -61,6 +66,11 @@ export function useShownOrders(round: AnimalRound | undefined, roundNo: number |
     try { setStill(window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { /* animate */ }
   }, []);
 
+  useEffect(() => loadPictures([WITNESS_PICTURE]), []);
+  const witnessPicture = usePicture(WITNESS_PICTURE);
+  const witnessPictureRef = useRef(witnessPicture);
+  useEffect(() => { witnessPictureRef.current = witnessPicture; }, [witnessPicture]);
+
   // Each round starts from the rules' counts (none).
   useEffect(() => { setShown(roundRef.current?.orders.map(order => order.have) ?? []); setLanded([]); }, [roundNo]);
 
@@ -75,7 +85,7 @@ export function useShownOrders(round: AnimalRound | undefined, roundNo: number |
       for (const point of from) {
         if (point.gemType === WITNESS_GEM) {
           const notes = document.querySelector('[data-flight-target="notes"]');
-          if (notes) void flyGem(point, notes, WITNESS_GEM, '');
+          if (notes && witnessPictureRef.current) void flyGem(point, notes, WITNESS_GEM, '', witnessPictureRef.current);
           continue;
         }
         const i = current.orders.findIndex(order => order.gem === point.gemType);

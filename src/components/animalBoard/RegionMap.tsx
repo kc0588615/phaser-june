@@ -10,7 +10,7 @@ const MENU_CORNER = [0.3, 0.4] as const;
 
 /** `open`: the camera hasn't answered. Told apart without colour: a dashed edge; filled with ✓; hatched with ✗. */
 export type PictureState = 'open' | 'yes' | 'no';
-export const PAINT = { ink: '#383329', soft: '#8f897c', paper: '#fcfbfa', ground: '#f3efe5', yes: '#4fae8f' } as const;
+export const PAINT = { ink: '#383329', soft: '#8f897c', paper: '#fcfbfa', ground: '#f3efe5', yes: '#4fae8f', water: '#8cc4dc' } as const;
 const SEA = '#dcebf2', COAST = '#cfc7b4';
 
 /** The fill of a "no". `size`: one stripe and its gap, in the picture's own units. */

@@ -1,57 +1,51 @@
-// The evidence table and a chapter's picture panel up close (plan 2026-12-27-cc-picture-grid). On a continent's board: the
-// table's sizes on every phone and window, a question filling up to its answer, the answer cells in play and at the review,
-// and the mystery's row rising when a round ends. On the chapter's: the panel's sizes and whether everything in it fits,
-// what can be used when, its messages, and that it tells
-// what each move brought, never early. The quick loop for both; the game part plays whole rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
+// The evidence table and the picture panel up close (plans 2026-12-27-cc-picture-grid, 2026-12-31-cc-continent-panel), which
+// are the same in a continent's rounds and a chapter's. On both: their sizes on every phone and window. On a continent's board:
+// a question filling up to its answer, the answer cells in play and at the review, the mystery's row rising when a round ends,
+// the room for the two cards, the panel starting anew with each round (a chapter loads a new board for each), and what only a
+// continent or "Surprise me" deals: the longest name, the words of a sign that has no drawing, a drawn question in its three
+// states, and four regions asked at once.
+// On the chapter's: whether everything in the panel fits, what can be used when, its messages, and that it tells what each move
+// brought, never early. Last, the page of every drawing (drawings.mjs). The quick loop for both; the game part plays whole
+// rounds. It starts from boards of its own: a game saved in the tab, changed where a case needs it, then reloaded.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH as CHAPTER_PATH, RUN_KEY } from './chapterKeys.mjs';
+import { checkDrawings } from './drawings.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, savedRounds } from './savedRounds.mjs';
+import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
-/** What the layout gives each phone (plan, Design 2), in px. The board's size wins; a changed number is a changed design. */
-const PHONES = [
-  { size: [390, 844], head: 64, row: 56, photo: 44, status: 56, board: 390 },
-  { size: [360, 800], head: 64, row: 56, photo: 44, status: 56, board: 360 },
-  { size: [375, 667], head: 53, row: 34, photo: 30, status: 56, board: 368 },
-  { size: [360, 640], head: 53, row: 34, photo: 30, status: 56, board: 341 },
-  { size: [320, 720], head: 60, row: 52, photo: 44, status: 56, board: 320 },
-  { size: [375, 548], head: 53, row: 34, photo: 30, status: 40, board: 265 },
-];
-/** And each window: `room` is what is left under the first witness note, null where the notes are a drawer. */
-const WINDOWS = [
-  { size: [1024, 400], row: 40, photo: 36, room: null },
-  { size: [1024, 520], row: 45, photo: 41, room: null },
-  { size: [1024, 538], row: 48, photo: 44, room: 0 },
-  { size: [1280, 600], row: 52, photo: 48, room: 44 },
-  { size: [1280, 720], row: 52, photo: 48, room: 164 },
-  { size: [1280, 800], row: 52, photo: 48, room: 244 },
-  { size: [1280, 1080], row: 52, photo: 48, room: 524 },
-];
-/** The same for a chapter's board, whose panel stands above the table in place of the status row. */
-const CHAPTER_SIZES = [
-  { size: [390, 844], panel: 150, row: 44, board: 390 },
-  { size: [360, 800], panel: 136, row: 44, board: 360 },
-  { size: [375, 667], panel: 98, row: 34, board: 326 },
-  { size: [360, 640], panel: 98, row: 34, board: 299 },
-  { size: [320, 720], panel: 98, row: 43.6, board: 320 },
-  { size: [375, 548], panel: 42, row: 34, board: 263 },
+/** The phone most checks are made on. */
+const PHONE = [390, 844];
+/** What the layout gives each phone and window, in px, the same in every game. A changed number is a changed design. `room`: what
+ *  is left under the first witness note, null where the notes are a drawer. */
+const SIZES = [
+  { size: PHONE, panel: 150, head: 64, row: 44, photo: 40, board: 390 },
+  { size: [360, 800], panel: 136, head: 64, row: 44, photo: 40, board: 360 },
+  { size: [375, 667], panel: 98, head: 53, row: 34, photo: 30, board: 326 },
+  { size: [360, 640], panel: 98, head: 53, row: 34, photo: 30, board: 299 },
+  { size: [320, 720], panel: 98, head: 53, row: 43.6, photo: 39.6, board: 320 },
+  { size: [320, 800], panel: 150, head: 64, row: 49.2, photo: 44, board: 320 },
+  { size: [375, 548], panel: 42, head: 53, row: 34, photo: 30, board: 263 },
+  { size: [375, 568], panel: 98, head: 53, row: 34, photo: 30, board: 227 },
+  { size: [320, 568], panel: 98, head: 53, row: 34, photo: 30, board: 227 },
+  { size: [844, 390], panel: 98, row: 34, photo: 30, board: 390 },
+  { size: [768, 1024], panel: 150, row: 34, photo: 30 },
+  { size: [900, 600], panel: 98, row: 34, photo: 30 },
   { size: [1024, 400], panel: 98, row: 40, photo: 36, room: null },
   { size: [1024, 520], panel: 98, row: 40, photo: 36, room: null },
   { size: [1024, 538], panel: 98, row: 40, photo: 36, room: 0 },
+  { size: [1024, 540], panel: 98, row: 40.4, photo: 36.4 },
   { size: [1280, 600], panel: 98, row: 52, photo: 48, room: 2 },
   { size: [1280, 720], panel: 98, row: 52, photo: 48, room: 122 },
   { size: [1280, 800], panel: 150, row: 52, photo: 48, room: 150 },
   { size: [1280, 1080], panel: 150, row: 52, photo: 48, room: 430 },
-  { size: [768, 1024], panel: 150, row: 34 },
-  { size: [900, 600], panel: 98, row: 34 },
-  { size: [1024, 540], panel: 98, row: 40.4 },
 ];
 /** The strip's height, and the smallest panel's. The lines the status line has room for: three from this height on, else two. */
 const STRIP = 28, COMPACT_STRIP = 24, COMPACT_PANEL = 42, TALL_PANEL = 136;
-const LONGEST_NAME = 'Yangtze Giant Softshell Turtle';
-const LANDSCAPE = [844, 390];
+const LONGEST_NAME = 'Yangtze Giant Softshell Turtle', LONGEST_ON_CONTINENTS = 'Southern Yellow-billed Hornbill';
+/** Seeds tried for the round with four regions: one set of animals in 117 asks for as many. */
+const FAR_SEEDS = 5000;
 /** Notes put in the saved round: more than one row of the panel holds. */
 const NOTES = 5;
 /** What a region question's map shows once every region is answered (plan, Design 4): the regions on it, and those that
@@ -61,7 +55,7 @@ const MAPS = {
   3: { 'southeast-asia': { on: ['southeast-asia'], left: ['usa-canada'] }, 'usa-canada': { on: ['usa-canada'], left: ['southeast-asia'] } },
 };
 /** The phones that leave the least room beside the picture: it is large, or the screen is narrow. */
-const NARROW = [[390, 844], [360, 800], [320, 720]];
+const NARROW = [[390, 844], [360, 800], [320, 720], [320, 800]];
 /** How long after a move the panel must still show its news: a late mark comes well within it. */
 const STAYS_MS = 2000;
 const AUTO_KEY = 'critter-connect:auto-rule-out:v1';
@@ -75,8 +69,8 @@ const SWIPES = 3;
 /** The phones the screenshots are taken on. */
 const SHOT_SIZES = [[390, 844], [375, 667]];
 
-/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words; `importSrc`: a `src/` module's exports. */
-export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, importSrc, check, report, screenshot }) {
+/** `watch(sessionId)` adds a tab to the run's console checks; `hints`: roundHint.ts, the status line's words; `importSrc`: a `src/` module's exports; `outDir`: the run's folder. */
+export async function checkPanel({ browser, base, seed, setUpPage, watch, hints, importSrc, outDir, check, report, screenshot }) {
   const t0 = Date.now();
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   report.panel = { sizes: {} };
@@ -89,7 +83,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     const { load, saved, deal, firstDeal, resumeWith, steadyFrames } = savedRounds(tab, { base, seed, continent: CONTINENT });
     const setSize = ([width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 600 ? 2 : 1, mobile: width < 600 });
 
-    /** The table, the status row and the board as they stand, in px. */
+    /** The table, the notes and the board as they stand, in px. */
     const layout = () => evaluate(() => {
       const box = el => el?.getBoundingClientRect() ?? null;
       const tenth = n => Math.round(n * 10) / 10;
@@ -101,22 +95,13 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       return {
         viewport: [innerWidth, innerHeight], heads: heights('thead th[data-tag]'), rows: heights('tr[data-suspect]'),
         photos: [...document.querySelectorAll('table[aria-label="Evidence"] [data-handle]')].map(el => tenth(box(el).width)),
-        status: tenth(box(document.querySelector('[data-status-row]'))?.height ?? 0), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
+        board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
         room: side ? Math.round(box(side).bottom - parseFloat(getComputedStyle(side).paddingBottom) - box(first).bottom) : null,
         notes: { count: notes.length, tag: notes[0]?.tagName ?? null, inView: notes.every(inView), clipped: notes.some(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight), size: notes.map(el => [box(el).width, box(el).height].map(tenth)) },
         gems: [...document.querySelectorAll('table[aria-label="Evidence"] thead th[data-tag]')].map(th => { const gem = th.querySelector(`[data-flight-target="${th.dataset.tag}"]`); return Boolean(gem) && inView(gem); }),
       };
     });
     const near = (a, b, slack = 0.5) => Math.abs(a - b) <= slack;
-    /** The layout once it is as wanted, or as it stands after 3 s. */
-    const layoutWhen = async (size, ok) => {
-      await setSize(size);
-      for (const end = Date.now() + 3000; ;) {
-        const seen = await layout();
-        if ((seen.viewport.join() === size.join() && ok(seen)) || Date.now() > end) return seen;
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    };
     const oneNotesButton = ({ notes }) => notes.count === 1 && notes.tag === 'BUTTON' && notes.inView && !notes.clipped && notes.size.every(side => Math.min(...side) >= 24);
 
     /** What the player sees now, on both phones, in light (`name`) and, unless `dark` is false, dark (`name`-dark). */
@@ -128,7 +113,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         if (dark) await inBothThemes(tab, shot);
         else await shot('light');
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
     };
     /** axe on the page as it stands, or on `only` a part of it, in both themes; it is light again after. */
     const checkAxe = async (label, only) => {
@@ -137,24 +122,6 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         check(`panel: ${label}, ${theme}: axe finds no WCAG 2.2 AA violations`, axe.passes > 0 && axe.violations.length === 0, JSON.stringify(axe.violations));
       });
       await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
-    };
-
-    const checkSizes = async () => {
-      for (const want of PHONES) {
-        const at = want.size.join('x');
-        const fits = seen => seen.heads.every(h => near(h, want.head)) && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && seen.photos.every(w => near(w, want.photo)) && near(seen.status, want.status) && near(seen.board, want.board);
-        const seen = report.panel.sizes[at] = await layoutWhen(want.size, fits);
-        check(`panel: at ${at} the table's head, rows and photos, the status row and the board have the design's sizes`, fits(seen), JSON.stringify({ want, seen }));
-        check(`panel: at ${at} there is one notes button, whole, in view and at least 24 px, and each question's gem is in view`, oneNotesButton(seen) && seen.gems.length === 4 && seen.gems.every(Boolean), JSON.stringify(seen));
-      }
-      for (const want of WINDOWS) {
-        const at = want.size.join('x');
-        const fits = seen => seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && seen.photos.every(w => near(w, want.photo)) && (want.room === null ? seen.room === null : seen.room !== null && near(seen.room, want.room, 1));
-        const seen = report.panel.sizes[at] = await layoutWhen(want.size, fits);
-        check(`panel: at ${at} the rows and photos have the design's sizes, and the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, fits(seen), JSON.stringify({ want, seen }));
-        check(`panel: at ${at} there is one notes button, whole, in view and at least 24 px`, oneNotesButton(seen), JSON.stringify(seen));
-      }
-      await setSize(PHONES[0].size);
     };
 
     /** In the page: every question's head as it shows, whenever one changes, from here until `window.__stopHeads()`. */
@@ -408,7 +375,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await page('Emulation.setEmulatedMedia', { features: [] });
     };
 
-    // ---- A chapter's picture panel ----
+    // ---- The picture panel, played on the chapter's boards ----
 
     /** Round `n`'s board of this seed's run, from the deal. Kept in `dealt`, so a later case can start from it in one load. */
     const dealt = {};
@@ -433,7 +400,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       const one = selector => document.querySelector(`[data-round-panel] ${selector}`);
       const panel = document.querySelector('[data-round-panel]');
       if (!panel) return { viewport: [innerWidth, innerHeight], panel: null };
-      const [label, strip, rule] = [one('[data-panel-label]'), one('[data-panel-strip]'), one('[data-panel-rule]')];
+      const [label, strip, rule, words, also] = ['label', 'strip', 'rule', 'words', 'also'].map(name => one(`[data-panel-${name}]`));
       const chips = [...panel.querySelectorAll('[data-chip]')];
       const notes = [...document.querySelectorAll('[data-flight-target="notes"]')];
       const ticker = document.querySelector('button[aria-label="Pause the clue line"]');
@@ -454,28 +421,30 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       };
       const misfits = [
         ...(document.querySelectorAll('button[aria-label="Menu"]').length === 1 && Boolean(menu) === lineShown ? [] : ['the menu button is not on the picture, or, in the smallest panel, not in the table\'s corner alone']),
-        ...[label, rule, ...chips, ...facts, ...(lineShown ? [ticker] : []), ...panel.querySelectorAll('[data-panel-picture] [data-sign]')].filter(el => el && menu && meets(menu, el)).map(el => `under the menu button: ${el.dataset.sign ?? el.textContent}`),
+        ...[label, rule, words, ...chips, ...facts, ...(lineShown ? [ticker] : []), ...panel.querySelectorAll('[data-panel-picture] [data-sign]')].filter(el => el && menu && meets(menu, el)).map(el => `under the menu button: ${el.dataset.sign ?? el.textContent}`),
         ...[...panel.querySelectorAll('[data-panel-picture] [data-region]')].filter(el => menu && under(el) > 0).map(el => `under the menu button: ${el.dataset.region}`),
         ...(/\d+ (of|\/) 20|\d+\/20/.test(panel.innerText) ? ['a gem count in the panel'] : []),
-        ...[label, rule, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
-        ...[menu, label, rule, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
+        ...[label, rule, words, ...notes, ...chips, ...facts.filter(el => el.dataset.panelCaption !== undefined)].filter(el => el && !whole(el)).map(el => `cut: ${el.textContent}`),
+        ...[menu, label, rule, words, also, ...notes, ...facts, one('[data-panel-picture]'), ...(lineShown ? [ticker] : [])].filter(el => el && !inside(el)).map(el => `outside: ${el.textContent}`),
+        // Each note stays reachable by Tab, so its small picture (as wide as the strip is high) must have room to show whole.
+        ...(chips.length > 0 && chips[0].closest('ul').clientWidth < Math.floor(box(strip).height) ? [`no room for the notes: ${chips[0].closest('ul').clientWidth} px`] : []),
         ...parts.slice(1).filter((el, i) => box(el).top < box(parts[i]).bottom - 0.5).map(el => `overlaps: ${el.textContent.slice(0, 30)}`),
         ...[menu, rule, ...notes, ...chips, ...(lineShown ? [ticker] : [])].filter(el => el && Math.min(box(el).width, box(el).height) < 24).map(el => `small: ${el.textContent.slice(0, 30)}`),
       ];
       return {
         viewport: [innerWidth, innerHeight], kind: panel.dataset.roundPanel, label: label.textContent, height: tenth(box(panel).height), top: box(panel).top, strip: tenth(box(strip).height),
         rows: [...document.querySelectorAll('tr[data-suspect]')].map(el => tenth(box(el).height)), board: tenth(box(document.querySelector('section[aria-label="Game board"]')).height),
-        facts: facts.map(el => el.innerText), picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
+        facts: facts.map(el => el.innerText), words: words?.innerText ?? null, also: also && { text: also.textContent, whole: whole(also), alone: box(also).bottom <= box(label).top + 1 || box(label).bottom <= box(also).top + 1, first: box(also).top < box(label).top - 5 || box(also).right <= box(label).left }, picture: one('[data-panel-picture] [role="img"], [data-panel-picture] img')?.getAttribute('aria-label') ?? one('[data-panel-picture] img')?.alt ?? null, crossed: Boolean(one('[data-panel-picture] .animal-card-x')),
         rule: rule && { words: rule.textContent, disabled: rule.disabled }, chips: chips.map(el => ({ sign: el.dataset.chip, disabled: el.disabled })),
-        notes: { count: notes.length, inPanel: notes.every(el => panel.contains(el)), disabled: notes.every(el => el.disabled) }, statusRow: Boolean(document.querySelector('[data-status-row]')),
-        line: lineShown ? { text: text.innerText, key: text.dataset.line, room: Math.floor((box(ticker).height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)) } : null, ticker: Boolean(ticker), sameTicker: ticker?.__first ?? false,
+        notes: { count: notes.length, inPanel: notes.every(el => panel.contains(el)), disabled: notes.every(el => el.disabled) },
+        line: lineShown ? { text: text.innerText, key: text.dataset.line, room: Math.floor((box(ticker).height + 0.5) / parseFloat(getComputedStyle(text).lineHeight)) } : null, ticker: Boolean(ticker) && panel.contains(ticker), sameTicker: ticker?.__first ?? false,
         misfits,
       };
     });
-    /** The panel once `ok(seen)`, or as it stands after 3 s. */
-    const panelWhen = async ok => {
+    /** The panel (or what `look` sees) once `ok(seen)`, or as it stands after 3 s. */
+    const panelWhen = async (ok, look = panelNow) => {
       for (const end = Date.now() + 3000; ;) {
-        const seen = await panelNow();
+        const seen = await look();
         if (ok(seen) || Date.now() > end) return seen;
         await new Promise(resolve => setTimeout(resolve, 100));
       }
@@ -484,41 +453,186 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     /** Marks the status line's element, so a later look tells whether it is still the same one. */
     const markTicker = () => evaluate(() => { document.querySelector('button[aria-label="Pause the clue line"]').__first = true; });
 
+    /** Every size in turn, on the board as it is: what stands on it has the design's sizes. `game`: whose board. */
+    const checkSizesOf = async game => {
+      for (const want of SIZES) {
+        const at = `${game}, at ${want.size.join('x')}`;
+        await setSize(want.size);
+        const isDesign = ({ around, ...seen }) => isSize(want.size)(seen) && near(seen.height, want.panel) && seen.top === 0 && near(seen.strip, want.panel === COMPACT_PANEL ? COMPACT_STRIP : STRIP) && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row))
+          && around.photos.length === 5 && around.photos.every(w => near(w, want.photo)) && (!want.head || around.heads.every(h => near(h, want.head))) && (!want.board || near(seen.board, want.board));
+        const hasRoom = ({ around: { room } }) => !('room' in want) || (want.room === null ? room === null : room !== null && near(room, want.room, 1));
+        const seen = report.panel.sizes[at] = await panelWhen(now => isDesign(now) && hasRoom(now), async () => ({ ...await panelNow(), around: await layout() }));
+        check(`panel: ${at} the panel, its strip, the table's rows and photos${want.head ? ' and head' : ''}${want.board ? ' and the board' : ''} have the design's sizes`, isDesign(seen), JSON.stringify({ want, seen }));
+        if ('room' in want) check(`panel: ${at} the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, hasRoom(seen), JSON.stringify({ want, seen }));
+        check(`panel: ${at} there is one notes button, in the panel, whole, in view and at least 24 px, and each question's gem is in view`, oneNotesButton(seen.around) && seen.notes.inPanel && seen.around.gems.length === 4 && seen.around.gems.every(Boolean), JSON.stringify(seen));
+        check(`panel: ${at} everything in the panel fits`, seen.misfits.length === 0, JSON.stringify(seen.misfits));
+      }
+      await setSize(PHONE);
+    };
+    const isStart = seen => seen.kind === 'start' && seen.label === PANEL_TEXT.start && seen.notes.count === 1 && seen.notes.inPanel && seen.chips.length === 0 && seen.ticker;
+
+    const checkSizes = async () => {
+      const start = await panelNow();
+      check('panel: a continent\'s round starts with a question of its own, an empty notes button and the status line, all in the panel', isStart(start), JSON.stringify(start));
+      await shoot('31-panel-start', { dark: false });
+      await checkSizesOf('a continent');
+    };
+
     const checkChapterSizes = async () => {
       await dealChapter(1);
       const id = await evaluate(name => window.__cc.clue().suspects.find(id => document.querySelector(`tr[data-suspect="${id}"] [data-name]`).textContent.includes(name)), LONGEST_NAME);
       const start = await panelNow();
-      check('panel: a chapter\'s round starts with a question of its own and an empty notes button, and has no status row', start.kind === 'start' && Boolean(start.label) && start.notes.count === 1 && start.chips.length === 0 && start.statusRow === false, JSON.stringify(start));
+      check('panel: a chapter\'s round starts with a question of its own, an empty notes button and the status line, all in the panel', isStart(start), JSON.stringify(start));
       await checkAxe('a chapter\'s round at its start');
       await shoot('30-panel-start', { dark: false });
       await click(pillOf(id));
-      for (const want of CHAPTER_SIZES) {
-        const at = want.size.join('x');
-        const wide = 'room' in want;
-        await setSize(want.size);
-        const fits = seen => isSize(want.size)(seen) && near(seen.height, want.panel) && seen.top === 0 && seen.rows.length === 5 && seen.rows.every(h => near(h, want.row)) && (!want.board || near(seen.board, want.board)) && near(seen.strip, want.panel === COMPACT_PANEL ? COMPACT_STRIP : STRIP);
-        const seen = await panelWhen(fits);
-        const around = await layout();
-        report.panel.sizes[`chapter ${at}`] = seen;
-        check(`panel: at ${at} the panel, its strip, the rows${want.board ? ' and the board' : ''} have the design's sizes`, fits(seen), JSON.stringify({ want, seen }));
-        if (wide) check(`panel: at ${at} the chapter's photos have the design's size, and the first witness note ${want.room === null ? 'waits in a drawer' : 'fits under the table'}`, around.photos.every(w => near(w, want.photo)) && (want.room === null ? around.room === null : around.room !== null && near(around.room, want.room, 1)), JSON.stringify({ want, around }));
-      }
-      // Everything in place: notes, the longest name, and the button in both its words.
-      await setSize(PHONES[0].size);
+      await checkSizesOf('a chapter');
+      await setSize(PHONE);
       await resumeWith(({ session: { round } }) => collect(round, NOTES), BOARD_KEY);
+      await checkLongestName('a chapter', id, LONGEST_NAME);
+    };
+
+    /** Everything in place: the board's five notes, this longest name, and the button in both its words, at every size. */
+    const checkLongestName = async (game, id, name) => {
       await click(pillOf(id));
-      for (const { size, panel } of CHAPTER_SIZES) {
+      for (const { size, panel } of SIZES) {
         await setSize(size);
         for (const words of ['Rule out', 'Bring back']) {
           const lines = panel === COMPACT_PANEL ? 0 : panel >= TALL_PANEL ? 3 : 2;
-          const fits = seen => isSize(size)(seen) && seen.kind === 'animal' && seen.label === LONGEST_NAME && seen.rule?.words === words && seen.chips.length === NOTES && seen.misfits.length === 0 && (lines === 0 ? seen.line === null : seen.line?.room >= lines)
-            && seen.notes.count === 1 && seen.notes.inPanel && seen.facts.join() === (words === 'Rule out' ? '' : 'Ruled out') && seen.crossed === (words === 'Bring back') && seen.picture === LONGEST_NAME;
+          const fits = seen => isSize(size)(seen) && seen.kind === 'animal' && seen.label === name && seen.rule?.words === words && seen.chips.length === NOTES && seen.misfits.length === 0 && (lines === 0 ? seen.line === null : seen.line?.room >= lines)
+            && seen.notes.count === 1 && seen.notes.inPanel && seen.facts.join() === (words === 'Rule out' ? '' : 'Ruled out') && seen.crossed === (words === 'Bring back') && seen.picture === name;
           const seen = await panelWhen(fits);
-          check(`panel: at ${size.join('x')} "${LONGEST_NAME}" with "${words}" fits whole: one notes button, controls of 24 px and up, ${lines || 'no'} lines of messages`, fits(seen), JSON.stringify(seen));
+          check(`panel: ${game}, at ${size.join('x')} "${name}" with "${words}" fits whole: one notes button, controls of 24 px and up, ${lines || 'no'} lines of messages`, fits(seen), JSON.stringify(seen));
           await click('[data-panel-rule]'); // to the other word
         }
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
+    };
+
+    /** The longest name on any continent, a letter longer than the longest turtle's. */
+    const checkContinentName = async () => {
+      const { id } = animals.find(({ name }) => name === LONGEST_ON_CONTINENTS);
+      const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { suspects, notesLeft }) => suspects.includes(id) && notesLeft.length >= NOTES) });
+      await game.deal();
+      await game.resumeWith(({ session: { round } }) => collect(round, NOTES));
+      await checkLongestName('a continent', id, LONGEST_ON_CONTINENTS);
+      await shoot('31-panel-longest-name');
+    };
+
+    /** A note whose sign has no drawing, its words on a card in the picture's place: the longest such sign Africa deals, and the one with the longest
+     *  "or ...", whichever they are now. Then the words of every sign without a drawing, put in that card. */
+    const checkWordsCard = async () => {
+      const dealtNotes = new Map(); // by sign and its "or ...": the panel shows the same for each
+      const keyOf = ({ sign, also }) => [sign, ...also].join();
+      seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => { for (const note of notesLeft) if (isUndrawn(note.sign)) dealtNotes.set(keyOf(note), note); return false; }, { orNull: true });
+      const longest = lengthOf => [...dealtNotes.values()].reduce((best, note) => (lengthOf(note) > lengthOf(best) ? note : best));
+      const undrawn = Object.keys(SIGNS).filter(sign => witnessSentence(sign) !== null && isUndrawn(sign)).map(signPhrase);
+      report.panel.wordsCard = { undrawn: undrawn.length, shown: {} };
+      for (const [name, wanted] of [['the longest', longest(({ sign }) => sign.length)], ['one with an "or"', longest(({ also }) => also.join(' or ').length)]]) {
+        const isWanted = note => keyOf(note) === keyOf(wanted);
+        const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => notesLeft.some(isWanted)) });
+        await game.deal();
+        const { notesLeft } = game.firstDeal().session.round, last = notesLeft.findIndex(isWanted), note = notesLeft[last];
+        await game.resumeWith(({ session: { round } }) => collect(round, last + 1)); // a saved round keeps its notes' order
+        await click(chipOf(note.sign));
+        const hasOr = note.also.length > 0;
+        for (const { size, panel } of SIZES.filter(({ size: [width] }) => width < 600)) {
+          const at = `a sign without a drawing, ${name}, at ${size.join('x')}`, compact = panel === COMPACT_PANEL;
+          await setSize(size);
+          // In a tall panel an "or ..." is cut only where a whole line is too short for it (the drawer has it whole).
+          const fits = now => isSize(size)(now) && near(now.height, panel) && showsNote(now, note, { compact }) && (panel < TALL_PANEL || !hasOr || now.also.whole || now.also.alone);
+          const seen = report.panel.wordsCard.shown[at] = await panelWhen(fits);
+          check(`panel: ${at}: ${compact ? 'the smallest panel has its words in the line' : `its words are a card in the picture's place, whole and clear of the menu button, and beside it "${hasOr ? 'or ..., ' : ''}N of 5 animals"`}`, fits(seen) && seen.chips.length === last + 1, JSON.stringify({ note, seen }));
+          await checkAxe(at, '[data-round-panel]');
+          if (compact) continue;
+          await inBothThemes(tab, theme => screenshot(`31-panel-words-${hasOr ? 'or' : 'longest'}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+          if (hasOr) continue;
+          // Put in and taken out within one task, so the app never sees it.
+          const tight = await evaluate(all => {
+            const [words, menu] = [document.querySelector('[data-panel-words]'), document.querySelector('[data-panel-picture] button[aria-label="Menu"]')], was = words.textContent;
+            const cut = all.filter(phrase => {
+              words.firstChild.data = phrase;
+              return words.scrollWidth > words.clientWidth + 1 || words.scrollHeight > words.clientHeight + 1 || words.getBoundingClientRect().top < menu.getBoundingClientRect().bottom;
+            });
+            words.firstChild.data = was;
+            return cut;
+          }, undrawn);
+          check(`panel: at ${size.join('x')} the words of every sign without a drawing fit on the card, clear of the menu button`, undrawn.length > 0 && tight.length === 0, JSON.stringify(tight));
+        }
+      }
+      await setSize(PHONE);
+    };
+
+    /** The words beside a drawn sign's picture: a note Africa deals, then every drawn sign's words put in its place. */
+    const checkDrawnNote = async () => {
+      const isDrawnAlone = note => !isUndrawn(note.sign) && note.also.length === 0;
+      const drawn = Object.keys(SIGNS).filter(sign => witnessSentence(sign) !== null && !isUndrawn(sign)).map(signPhrase);
+      const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => isDrawnAlone(notesLeft[0])) });
+      await game.deal();
+      const [note] = game.firstDeal().session.round.notesLeft;
+      await game.resumeWith(({ session: { round } }) => collect(round, 1));
+      await click(chipOf(note.sign));
+      report.panel.drawnNote = { sign: note.sign, drawn: drawn.length, room: {} };
+      for (const { size, panel } of SIZES.filter(({ size: [width] }) => width < 600)) {
+        const at = size.join('x');
+        await setSize(size);
+        const fits = now => isSize(size)(now) && near(now.height, panel) && showsNote(now, note, { compact: panel === COMPACT_PANEL });
+        const seen = await panelWhen(fits);
+        // Put in and taken out within one task, so the app never sees it.
+        const { room, cut } = await evaluate(all => {
+          const label = document.querySelector('[data-panel-label]'), column = label.closest('p'), was = label.textContent;
+          const cut = all.filter(phrase => {
+            label.firstChild.data = phrase;
+            return label.scrollWidth > label.clientWidth + 1 || label.getBoundingClientRect().right > column.getBoundingClientRect().right + 0.5;
+          });
+          label.firstChild.data = was;
+          return { room: column.clientWidth, cut };
+        }, drawn);
+        report.panel.drawnNote.room[at] = room;
+        check(`panel: at ${at} a drawn note fits, and so would the words of every other sign with a drawing`, fits(seen) && drawn.length > 0 && cut.length === 0, JSON.stringify({ room, cut, seen }));
+      }
+      await setSize(PHONE);
+    };
+
+    /** A question with a drawing, on the ground (its card is the drawing) and in the window: open, answered Yes and answered No. Each on the
+     *  first continent that deals it: Africa may not. */
+    const checkDrawnQuestion = async () => {
+      const yes = (tag, mystery, { orders, suspects }) => orders.find(order => order.tag === tag).row[suspects.indexOf(mystery)];
+      const asked = new Map(); // every question Africa asks in these seeds, with its picture
+      seedFor(CONTINENT, (_kinds, _mystery, { orders }) => { for (const { tag } of orders) asked.set(tag, pictureOfQuestion(tag)); return false; }, { orNull: true });
+      report.panel.drawnQuestions = { continent: CONTINENT, asked: asked.size, undrawn: [...asked].filter(([, { kind }]) => kind === 'mark').map(([tag]) => tag).sort(), shown: {} };
+      for (const kind of ['ground', 'tag']) {
+        for (const answer of ['yes', 'no']) {
+          let tag, continent, seed = null;
+          for (continent of CONTINENTS) {
+            seed = seedFor(continent, (_kinds, mystery, round) => {
+              tag = round.orders.map(order => order.tag).find(other => pictureOfQuestion(other).kind === kind && yes(other, mystery, round) === (answer === 'yes'));
+              return tag !== undefined;
+            }, { orNull: true });
+            if (seed) break;
+          }
+          if (!seed) throw new Error(`no continent deals a question whose picture is a ${kind} and whose answer is ${answer}`);
+          const game = savedRounds(tab, { base, continent, seed });
+          await game.deal();
+          for (const state of ['open', answer]) {
+            await game.resumeWith(({ session: { round } }) => { const order = round.orders.find(other => other.tag === tag); order.have = round.rules.orderSize - (state === 'open' ? 1 : 0); if (state !== 'open') order.answer = state; });
+            await click(headOf(tag));
+            for (const { size, panel } of SIZES.filter(({ size: [width] }) => width < 600)) {
+              const at = `a drawn question (${tag}), ${state}, at ${size.join('x')}`;
+              await setSize(size);
+              const look = async () => ({ ...await panelNow(), drawing: await evaluate(() => { const svg = document.querySelector('[data-panel-picture] [data-picture]'); return svg && { kind: svg.dataset.picture, state: svg.dataset.state, signs: [...svg.querySelectorAll('[data-sign]')].map(el => el.dataset.sign).join() }; }) });
+              const fits = seen => isSize(size)(seen) && near(seen.height, panel) && seen.kind === 'question' && seen.label === traitLabel(tag) && seen.picture === `${traitLabel(tag)}: ${PANEL_TEXT.state[state]}` && seen.misfits.length === 0
+                && seen.facts.join() === { open: '', yes: 'Yes', no: 'No' }[state] && seen.drawing?.kind === kind && seen.drawing.state === state && seen.drawing.signs === (state === 'open' ? '' : state);
+              const seen = await panelWhen(fits, look);
+              report.panel.drawnQuestions.shown[at] = seen.drawing;
+              check(`panel: ${at}: its drawing in that state, with ${state === 'open' ? 'no answer' : 'its ✓ or ✗'}, whole and clear of the menu button`, fits(seen), JSON.stringify(seen));
+              if (size === PHONE) await checkAxe(at, '[data-round-panel]');
+              if (size === PHONE || panel === COMPACT_PANEL) await inBothThemes(tab, theme => screenshot(`31-panel-drawn-${kind}-${state === 'open' ? `open-${answer}` : state}-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+            }
+            await setSize(PHONE);
+          }
+        }
+      }
     };
 
     /** In the page: the panel's controls, whenever they change, until `window.__stopGates()`. */
@@ -553,7 +667,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     const notesOff = seen => seen.notes.disabled && seen.chips.every(chip => chip.disabled);
 
     const checkGates = async () => {
-      const screens = { 'a phone': PHONES[0].size, 'a wide window': [1280, 800] };
+      const screens = { 'a phone': PHONE, 'a wide window': [1280, 800] };
       await dealChapter(1);
       const { suspects, mysteryId } = dealt[1].session.round;
       const [out, wrong] = suspects.filter(id => id !== mysteryId);
@@ -589,7 +703,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
           else check(`panel: on ${label}, out of moves, the notes are disabled, and the keyboard reaches none`, seen.kind === told && notesOff(seen) && seen.chips.length === NOTES && reached.length === 0, JSON.stringify({ seen, reached }));
         }
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
     };
 
     /** The status line in the panel: it stays while the picture changes, says why an animal stays out, and gives the witness intro once. */
@@ -661,23 +775,107 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await new Promise(resolve => setTimeout(resolve, 500));
       const card = await tops(CARD);
       check('panel: at 375x667 the round-end card\'s lower stop is the board\'s top less the panel\'s height, and its button is in view', near(card.drawer, card.board - room, 1) && card.button?.[0] >= card.drawer && card.button[1] <= card.screen, JSON.stringify(card));
+    };
 
-      const boards = {};
-      for (const [game, start] of [['continent', deal], ['chapter', () => dealChapter(1)]]) { // the chapter's last: the next check is on its page
-        await start();
-        await setSize(LANDSCAPE);
-        await new Promise(resolve => setTimeout(resolve, 400));
-        boards[game] = (await layout()).board;
-        await setSize(PHONES[0].size);
+    /** Each card's lower stop under a continent's grid, on phones about where the panel grows (560 px tall) and where a card has just
+     *  room enough (240 px): the field guide's at the board's top, with the panel there; the round-end card's with the panel folded. */
+    const checkRooms = async () => {
+      report.panel.rooms = {};
+      for (const [size, hasLower] of [[[375, 548], true], [[375, 568], false], [[375, 592], true]]) {
+        const at = size.join('x');
+        await setSize(size);
+        await deal();
+        const mysteryId = await evaluate(() => window.__cc.clue().mysteryId);
+        const seen = await evaluate(async id => {
+          const topOf = selector => { const top = document.querySelector(selector)?.getBoundingClientRect().top; return top === undefined ? null : Math.round(top); };
+          const board = topOf('section[aria-label="Game board"]');
+          await window.__holdPill(id);
+          const button = Boolean(document.querySelector('[data-guide-card] [data-guide-stop]'));
+          if (button) await window.__toHalf();
+          return { screen: innerHeight, board, button, guide: topOf('[data-guide-card]') };
+        }, mysteryId);
+        check(`panel: at ${at} the field guide ${hasLower ? 'can stand under the grid, from the board\'s top' : 'has the whole screen only: under the grid it would have less than 240 px'}`,
+          seen.button === hasLower && seen.guide === (hasLower ? seen.board : 0) && (seen.screen - seen.board >= 240) === hasLower, JSON.stringify(seen));
+        await click('[data-guide-card] button[aria-label="Close"]');
+        await waitFor(() => !document.querySelector('[role=dialog]'), 'the guide to close', 5000);
+        await evaluate(id => window.__nameIt(id), mysteryId);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+        await new Promise(resolve => setTimeout(resolve, 800));
+        const end = await evaluate(async card => {
+          const box = selector => document.querySelector(selector)?.getBoundingClientRect();
+          const high = Math.round(box(card).top);
+          document.querySelector(`${card} [data-end-stop]`)?.click();
+          await new Promise(resolve => setTimeout(resolve, 600));
+          const last = [...document.querySelectorAll('tr[data-suspect]')].at(-1).getBoundingClientRect();
+          return { high, low: Math.round(box(card).top), board: Math.round(box('section[aria-label="Game board"]').top), panel: Math.round(box('[data-round-panel]').height), lastRow: Math.round(last.bottom), next: Math.round(box(`${card} .btn-primary`).bottom) };
+        }, CARD);
+        report.panel.rooms[at] = { seen, end };
+        check(`panel: at ${at} the round-end card leaves the mystery's row in sight, and its lower stop, the board's top less the panel, the whole table`,
+          end.high > 0 && end.low > end.high && near(end.low, end.board - end.panel, 1) && end.lastRow <= end.low + 1 && seen.screen - end.low >= 240 && end.next <= seen.screen, JSON.stringify({ seen, end }));
+        await screenshot(`31-end-low-${at}.png`, tab);
       }
-      check('panel: held sideways, a chapter\'s board is as large as a continent\'s', boards.continent > 0 && boards.chapter >= boards.continent, JSON.stringify(boards));
+      await setSize(PHONE);
+    };
+
+    /** From a round's end to the next round, which a continent plays without loading anything again: the panel starts anew, in every frame. */
+    const checkNextRound = async () => {
+      report.panel.nextRound = {};
+      for (const [button, size] of [['Next animal', [375, 568]], ['Next animal', [1280, 800]], ['New trail', [375, 568]], ['New trail', [1280, 800]]]) {
+        const label = `from a round to the next by "${button}" at ${size.join('x')}`;
+        await setSize(size);
+        await deal();
+        const { suspects, mysteryId } = await evaluate(() => window.__cc.clue());
+        const wrong = suspects.find(id => id !== mysteryId);
+        await resumeWith(({ session }) => { collect(session.round, 2); if (button === 'New trail') session.trail.hearts = 1; });
+        await click(pillOf(wrong));
+        const before = await panelWhen(seen => seen.kind === 'animal' && seen.rule !== null && seen.chips.length === 2);
+        await evaluate(id => window.__nameIt(id), button === 'New trail' ? wrong : mysteryId);
+        await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
+        await new Promise(resolve => setTimeout(resolve, 800));
+        const { words, frames } = await evaluate(card => new Promise(resolve => {
+          const next = document.querySelector(`${card} .btn-primary`), words = next.textContent, frames = [];
+          const read = () => {
+            const panel = document.querySelector('[data-round-panel]'), menus = [...document.querySelectorAll('main button[aria-label="Menu"]')];
+            return {
+              kind: panel.dataset.roundPanel, label: panel.querySelector('[data-panel-label]').textContent, rule: Boolean(panel.querySelector('[data-panel-rule]')), chips: panel.querySelectorAll('[data-chip]').length, notes: panel.querySelector('[data-notes]').dataset.notes,
+              visible: getComputedStyle(panel).visibility === 'visible', gridUnder: Math.round(document.querySelector('table[aria-label="Evidence"]').getBoundingClientRect().top - panel.getBoundingClientRect().bottom), menu: menus.length === 1 && Boolean(menus[0].closest('[data-panel-picture]')),
+            };
+          };
+          const until = performance.now() + 1500;
+          const tick = () => {
+            const now = JSON.stringify(read());
+            if (now !== frames.at(-1)) frames.push(now);
+            if (performance.now() < until) requestAnimationFrame(tick); else resolve({ words, frames: frames.map(frame => JSON.parse(frame)) });
+          };
+          next.click();
+          requestAnimationFrame(tick);
+        }), CARD);
+        const { roundNo, status } = await evaluate(() => window.__cc.clue());
+        report.panel.nextRound[label] = frames;
+        check(`panel: ${label}: an animal was up with its Rule out, and two notes`, before.kind === 'animal' && before.rule?.words === 'Rule out' && before.chips.length === 2 && words === button && roundNo === 2 && status === 'playing', JSON.stringify({ before, words, roundNo, status }));
+        check(`panel: ${label}: no frame after the tap shows the last round's animal, its Rule out or its notes`, frames.length > 0 && frames.every(({ kind, label, rule, chips, notes }) => kind === 'start' && label === PANEL_TEXT.start && !rule && chips === 0 && notes === '0'), JSON.stringify(frames));
+        check(`panel: ${label}: in every frame the panel is there, the menu button on its picture and the grid under it`, frames.every(({ visible, gridUnder, menu }) => visible && gridUnder >= 0 && menu), JSON.stringify(frames));
+      }
+      await setSize(PHONE);
     };
 
     // ---- What the panel tells ----
 
     /** The app's own words: what each question, sign and state is called. */
     const words = Object.assign({}, ...await Promise.all(['clueGame/roundPanel.ts', 'clueGame/questionMatch.ts', 'clueGame/signs.ts'].map(importSrc)));
-    const { PANEL_TEXT, traitLabel, signPhrase } = words;
+    const { PANEL_TEXT, SIGNS, pictureOfQuestion, pictureOfSign, traitLabel, signPhrase, witnessSentence } = words;
+    /** What the panel shows for a note (section 5 of the plan): its drawing beside its words, or, for a sign without one, a card with its words beside how many it fits. The
+     *  smallest panel has no card. */
+    const noteView = ({ sign, also, fits }, { compact = false } = {}) => {
+      const [words, others, count] = [signPhrase(sign), also.map(other => `or ${signPhrase(other)}`).join(' '), PANEL_TEXT.fits(fits, 5)];
+      const onCard = !compact && isUndrawn(sign);
+      return { label: onCard ? count : words, facts: onCard ? '' : count, words: onCard ? words : null, picture: others ? `${words} ${others}` : words, also: others || null, alsoFirst: onCard && others !== '' };
+    };
+    const isUndrawn = sign => pictureOfSign(sign).kind === 'mark';
+    const showsNote = (seen, note, size) => {
+      const { label, facts, words, picture, also } = seen;
+      return seen.kind === 'note' && seen.misfits.length === 0 && JSON.stringify({ label, facts: facts.join(), words, picture, also: also?.text ?? null, alsoFirst: also?.first ?? false }) === JSON.stringify(noteView(note, size));
+    };
     const headOf = tag => `th[data-tag="${tag}"] button`;
     const chipOf = sign => `[data-chip="${sign}"]`;
 
@@ -801,9 +999,9 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         await click(chipOf(oldest));
         const note = await panelWhen(seen => seen.kind === 'note');
         const chip = await evaluate(selector => { const el = document.querySelector(selector); return { current: el.getAttribute('aria-current'), name: el.getAttribute('aria-label'), text: el.innerText, pictures: el.querySelectorAll('svg').length }; }, chipOf(oldest));
-        const { fits } = dealt[1].session.round.notesLeft[0];
-        check('panel: a tap on a note shows it big, with its word and how many animals it fits', note.kind === 'note' && note.label === signPhrase(oldest) && note.picture.startsWith(signPhrase(oldest)) && note.facts.join() === PANEL_TEXT.fits(fits, 5) && note.misfits.length === 0
-          && chip.current === 'true' && chip.name === `${signPhrase(oldest)}, ${PANEL_TEXT.fits(fits, 5)}` && chip.text === signPhrase(oldest) && chip.pictures > 0, JSON.stringify({ note, chip }));
+        const first = dealt[1].session.round.notesLeft[0];
+        check('panel: a tap on a note shows it big, with its word and how many animals it fits', first.sign === oldest && showsNote(note, first)
+          && chip.current === 'true' && chip.name === `${signPhrase(oldest)}, ${PANEL_TEXT.fits(first.fits, 5)}` && chip.text === signPhrase(oldest) && chip.pictures > 0, JSON.stringify({ note, chip }));
         await checkAxe('a note in the panel', '[data-round-panel]');
         await shoot('30-panel-two-clues', { dark: false });
         await click('[data-flight-target="notes"]');
@@ -910,6 +1108,32 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       }
     };
 
+    /** A new note is the strip's first, and stands whole at its start, wherever the player had scrolled the older ones. */
+    const checkStrip = async () => {
+      const { orders, suspects, notesLeft } = dealt[1].session.round;
+      const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: [orders[0].gem], witness: true }] });
+      await resumeWith(save => { save.board = board; collect(save.session.round, 3); }, BOARD_KEY, dealt[1]);
+      const strip = scrollTo => evaluate(scrollTo => {
+        const list = document.querySelector('[data-panel-strip] ul'), first = list.querySelector('[data-chip]');
+        if (scrollTo !== null) list.scrollLeft = scrollTo;
+        return { left: list.scrollLeft, first: first.dataset.chip, whole: first.getBoundingClientRect().left >= list.getBoundingClientRect().left - 0.5 };
+      }, scrollTo);
+      const before = await strip(9999);
+      await playSwap(swap);
+      const after = await strip(null);
+      check('panel: a new note stands whole at the start of the notes strip, though the player had scrolled it', before.left > 0 && !before.whole && after.first === notesLeft[3].sign && after.left === 0 && after.whole, JSON.stringify({ before, after }));
+    };
+
+    /** A new player's "Slide to rule out" plays once: left in the page, it would play again whenever its row moves. */
+    const checkSlideHint = async () => {
+      const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.removeItem('critter-connect:slide-hint:v1'); } catch {}" });
+      await deal();
+      await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      const came = await waitFor(() => document.querySelectorAll('.ev-hint').length, 'the slide hint', 5000).catch(() => 0);
+      const went = await waitFor(() => !document.querySelector('.ev-hint, .ev-nudge'), 'the slide hint to end', 8000).catch(() => false);
+      check('panel: a new player sees "Slide to rule out" on one animal, once', came === 1 && went, JSON.stringify({ came, went }));
+    };
+
     /** A note, then only gems; taps during a move and after one. Auto rule-out starts off, so an animal that differs is still in. */
     const checkTaps = async () => {
       const { orders, suspects, mysteryId } = dealt[1].session.round;
@@ -936,10 +1160,10 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await watchPanel();
       const { tapped: during } = await playSwap(swaps[0], pillOf(other));
       const frames = await evaluate(() => window.__stopPanel());
-      const after = await clueNow();
+      const after = await clueNow(), [told] = dealt[1].session.round.notesLeft;
       const brief = JSON.stringify({ start: start.label, views: viewsOf(frames), during, after: { signs: after.signs, orders: after.orders.map(({ tag, have }) => [tag, have]) } });
       check('panel: a tap during a move shows at once', Boolean(during?.resolving) && name.includes(during.label), brief);
-      check('panel: a note from a move\'s first clear is told when the move is done, before its gems and in place of that tap', after.signs.length === 1 && after.orders.find(({ tag }) => tag === first.tag).have > 0 && viewsOf(frames).length === 3 && viewsOf(frames).at(-1) === `note ${signPhrase(after.signs[0])}`, brief);
+      check('panel: a note from a move\'s first clear is told when the move is done, before its gems and in place of that tap', after.signs.join() === told.sign && after.orders.find(({ tag }) => tag === first.tag).have > 0 && viewsOf(frames).length === 3 && viewsOf(frames).at(-1) === `note ${noteView(told).label}` && showsNote(await panelNow(), told), brief);
       await shoot('30-panel-note', { dark: false });
 
       // An animal ruled out after the move and after a tap: the panel stays on the tap.
@@ -960,45 +1184,35 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       check('panel: a move that brings only gems shows the question that got the most', grown.signs.length === before.signs.length && most.more >= 3 && gems.kind === 'question' && gems.label === traitLabel(most.tag) && gems.facts.length === 0, JSON.stringify({ most, gems }));
     };
 
-    /** A tapped question's gem count: on a continent the status line says it, until more of its gems are in; on a chapter's board nothing does. */
+    /** A tapped question's line: it stays until something happens to say, and nothing says a gem count. */
     const checkOldCount = async () => {
       const GEMS = 6;
-      const old = `${GEMS} of 20 gems.`;
-      /** Whether the status line and a live region say the count, with what the line shows and the event it is on. */
-      const told = tag => evaluate((tag, old) => ({
-        line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, lives: [...document.querySelectorAll('[aria-live]')].some(el => el.textContent.includes(old)), counted: [document.querySelector('main').innerText, ...[...document.querySelectorAll('[aria-live]')].map(el => el.textContent)].some(text => /\d+ of 20/.test(text)),
+      /** What the status line shows and the event it is on, whether the screen or a live region says a count, and the ring's. */
+      const told = tag => evaluate(tag => ({
+        line: document.querySelector('[data-line]').textContent, now: document.querySelector('[data-now]').dataset.now, counted: [document.querySelector('main').innerText, ...[...document.querySelectorAll('[aria-live]')].map(el => el.textContent)].some(text => /\d+ of 20/.test(text)),
         ring: document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count ?? null,
-      }), tag, old);
-      for (const [game, start, key, from] of [['a continent', deal, EXPLORE_KEY, firstDeal()], ['a chapter', () => dealChapter(1), BOARD_KEY, dealt[1]]]) { // the chapter's last: the next check is on its page
-        await start();
-        const { orders, suspects } = from.session.round;
-        const [asked, other] = orders;
-        const { board, swaps } = plannedBoard({ animals: suspects, moves: [{ gems: [other.gem] }, { gems: [asked.gem] }] });
-        // Every question has gems already: a question's first ones bring a line of their own.
-        await resumeWith(save => { save.board = board; for (const order of save.session.round.orders) order.have = GEMS; }, key, from);
-        await waitFor((tag, gems) => document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count === String(gems), 'the ring', 5000, asked.tag, GEMS);
-        await evaluate(() => window.__cc.speed(4)); // an event's line gives way after 6 s: the move must be over by then
-        const seen = [];
-        for (const swap of swaps) {
-          await click(headOf(asked.tag));
-          await waitFor(words => document.querySelector('[data-line]').textContent.includes(words), 'the tapped question\'s line', 5000, game === 'a continent' ? old : asked.question);
-          const tapped = await told(asked.tag);
-          const before = await clueNow();
-          await playSwap(swap);
-          const after = await clueNow();
-          seen.push({ tapped, after: await told(asked.tag), got: after.orders.map((order, i) => order.have - before.orders[i].have) });
-        }
-        const [elsewhere, own] = seen;
-        const brief = JSON.stringify(seen);
-        if (game === 'a chapter') {
-          check('panel: a chapter: a move that brings a tapped question nothing leaves its line', elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line === elsewhere.tapped.line, brief);
-          check('panel: a chapter: neither the screen nor a live region says a gem count, tapped or after the question\'s gems land', own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && seen.every(({ tapped, after }) => !tapped.counted && !after.counted), brief);
-          continue;
-        }
-        check(`panel: ${game}: a move that brings a tapped question nothing leaves its line`, elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line.includes(old) && elsewhere.after.lives, brief);
-        check(`panel: ${game}: once a tapped question's new gems land, the status line has not the old count`, own.tapped.line.includes(old) && own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && !own.after.line.includes(old), brief);
-        check(`panel: ${game}: nor has a live region`, own.tapped.lives && !own.after.lives, brief);
+      }), tag);
+      await dealChapter(1);
+      const { orders: [asked, other], suspects } = dealt[1].session.round;
+      const { board, swaps } = plannedBoard({ animals: suspects, moves: [{ gems: [other.gem] }, { gems: [asked.gem] }] });
+      // Every question has gems already: a question's first ones bring a line of their own.
+      await resumeWith(save => { save.board = board; for (const order of save.session.round.orders) order.have = GEMS; }, BOARD_KEY, dealt[1]);
+      await waitFor((tag, gems) => document.querySelector(`th[data-tag="${tag}"] [data-count]`)?.dataset.count === String(gems), 'the ring', 5000, asked.tag, GEMS);
+      await evaluate(() => window.__cc.speed(4)); // an event's line gives way after 6 s: the move must be over by then
+      const seen = [];
+      for (const swap of swaps) {
+        await click(headOf(asked.tag));
+        await waitFor(words => document.querySelector('[data-line]').textContent.includes(words), 'the tapped question\'s line', 5000, asked.question);
+        const tapped = await told(asked.tag);
+        const before = await clueNow();
+        await playSwap(swap);
+        const after = await clueNow();
+        seen.push({ tapped, after: await told(asked.tag), got: after.orders.map((order, i) => order.have - before.orders[i].have) });
       }
+      const [elsewhere, own] = seen;
+      const brief = JSON.stringify(seen);
+      check('panel: a chapter: a move that brings a tapped question nothing leaves its line', elsewhere.got[0] === 0 && elsewhere.got[1] >= 3 && elsewhere.after.now === elsewhere.tapped.now && elsewhere.after.line === elsewhere.tapped.line, brief);
+      check('panel: a chapter: neither the screen nor a live region says a gem count, tapped or after the question\'s gems land', own.got[0] >= 3 && Number(own.after.ring) === GEMS + own.got[0] && seen.every(({ tapped, after }) => !tapped.counted && !after.counted), brief);
     };
 
     /** The last look-alike leaves in a move's first clear, and that wins the round. */
@@ -1073,7 +1287,48 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
         }
         check(`panel: round ${n} at ${size.join('x')}, every open question fits whole and clear of the menu button`, views.every(({ label, facts, misfits }, i) => label === traitLabel(dealt[n].session.round.orders[i].tag) && facts.length === 0 && misfits.length === 0), JSON.stringify(views.map(({ label, facts, misfits }) => ({ label, facts, misfits }))));
       }
-      await setSize(PHONES[0].size);
+      await setSize(PHONE);
+    };
+
+    /** The regions on the panel's map with how each is drawn, its ✓ and ✗, and the captions for those off it. */
+    const mapNow = () => evaluate(() => ({
+      regions: Object.fromEntries([...document.querySelectorAll('[data-panel-picture] [data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...document.querySelectorAll('[data-panel-picture] [data-sign]')].map(el => el.dataset.sign),
+      captions: [...document.querySelectorAll('[data-panel-caption]')].map(el => el.textContent),
+    }));
+    /** The caption of a region that is off the map. */
+    const captionOf = (region, answer) => `${answer === 'yes' ? '✓' : '✗'} ${traitLabel(`region:${region}`)}: ${PANEL_TEXT.state[answer]}`;
+    /** Answers every region question of the round; the answers go in `answers`, by region. */
+    const answerRegions = (round, answers) => {
+      for (const order of round.orders) {
+        if (!order.tag.startsWith('region:')) continue;
+        const answer = answers[order.tag.slice('region:'.length)] = order.row[round.suspects.indexOf(round.mysteryId)] ? 'yes' : 'no';
+        Object.assign(order, { have: round.rules.orderSize, answer });
+      }
+    };
+
+    /** "Surprise me" can ask four regions too far apart for one map: up to three captions under it. A chapter has two at most. */
+    const checkFourRegions = async () => {
+      const game = savedRounds(tab, { base, continent: null, seed: seedFor(null, kinds => kinds.every(kind => kind === 'region'), { seeds: FAR_SEEDS }) });
+      await game.deal();
+      const answers = {};
+      await game.resumeWith(({ session: { round } }) => { answerRegions(round, answers); collect(round, 2); });
+      const regions = Object.keys(answers);
+      for (const size of [[375, 667], [320, 720], [320, 800]]) {
+        await setSize(size);
+        const views = [];
+        for (const region of regions) {
+          await click(headOf(`region:${region}`));
+          const seen = await panelWhen(now => isSize(size)(now) && now.label === traitLabel(`region:${region}`) && now.misfits.length === 0);
+          views.push({ region, label: seen.label, misfits: seen.misfits, ...await mapNow() });
+          if (views.at(-1).captions.length === 3) await inBothThemes(tab, theme => screenshot(`31-panel-three-captions-${size.join('x')}${theme === 'dark' ? '-dark' : ''}.png`, tab));
+        }
+        report.panel.fourRegions = { ...report.panel.fourRegions, [size.join('x')]: views };
+        const at = `"Surprise me", at ${size.join('x')}, four regions answered`;
+        check(`panel: ${at}: the asked one is on its map, and every other is on it too or a caption`, regions.length === 4 && views.every(({ region, label, regions: on, captions }) => label === traitLabel(`region:${region}`) && on[region] === answers[region]
+          && Object.entries(on).every(([other, state]) => state === answers[other]) && captions.join() === regions.filter(other => !(other in on)).map(other => captionOf(other, answers[other])).join()), JSON.stringify({ answers, views }));
+        check(`panel: ${at}: up to three captions, each whole and clear of the menu button`, Math.max(...views.map(({ captions }) => captions.length)) === 3 && views.every(({ misfits }) => misfits.length === 0), JSON.stringify(views));
+      }
+      await setSize(PHONE);
     };
 
     /** Every round's open questions; then rounds 2 and 3 with every region answered: the regions that share a map, and the captions for those that don't. */
@@ -1082,16 +1337,8 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       for (const [n, maps] of Object.entries(MAPS)) {
         await dealChapter(Number(n));
         await checkOpen(n);
-        const { suspects, mysteryId } = dealt[n].session.round;
         const answers = {};
-        await resumeWith(({ session: { round } }) => {
-          for (const order of round.orders) {
-            if (!order.tag.startsWith('region:')) continue;
-            answers[order.tag.slice('region:'.length)] = order.row[suspects.indexOf(mysteryId)] ? 'yes' : 'no';
-            Object.assign(order, { have: round.rules.orderSize, answer: order.row[suspects.indexOf(mysteryId)] ? 'yes' : 'no' });
-          }
-          collect(round, 2);
-        }, BOARD_KEY, dealt[n]);
+        await resumeWith(({ session: { round } }) => { answerRegions(round, answers); collect(round, 2); }, BOARD_KEY, dealt[n]);
         const first = await panelWhen(seen => seen.kind === 'question');
         const [leftmost] = Object.keys(answers);
         check(`panel: round ${n} reloaded with notes and answers shows its left answer`, first.kind === 'question' && first.label === traitLabel(`region:${leftmost}`), JSON.stringify(first));
@@ -1102,26 +1349,29 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
             await click(headOf(`region:${region}`));
             const label = traitLabel(`region:${region}`);
             const seen = await panelWhen(now => isSize(size)(now) && now.label === label && now.height < 120 && (now.height < 60) === compact);
-            const map = await evaluate(() => ({
-              regions: Object.fromEntries([...document.querySelectorAll('[data-panel-picture] [data-region]')].map(el => [el.dataset.region, el.dataset.state])), signs: [...document.querySelectorAll('[data-panel-picture] [data-sign]')].map(el => el.dataset.sign),
-              captions: [...document.querySelectorAll('[data-panel-caption]')].map(el => el.textContent),
-            }));
+            const map = await mapNow();
             const [on, left] = compact ? [[region], Object.keys(maps).filter(other => other !== region)] : [want.on, want.left];
-            const captions = left.map(other => `${answers[other] === 'yes' ? '✓' : '✗'} ${traitLabel(`region:${other}`)}: ${PANEL_TEXT.state[answers[other]]}`);
+            const captions = left.map(other => captionOf(other, answers[other]));
             check(`panel: round ${n} at ${size.join('x')}, "${label}" shows ${on.length === 1 ? 'its own map' : 'its map with the earlier answer on it'} and ${left.length} caption${left.length === 1 ? '' : 's'}, whole, with the notes`, seen.label === label && seen.misfits.length === 0 && seen.chips.length === 2
               && Object.keys(map.regions).sort().join() === [...on].sort().join() && on.every(other => map.regions[other] === answers[other]) && map.signs.length === on.length && map.captions.join() === captions.join(), JSON.stringify({ want, captions, map, seen }));
           }
         }
-        await setSize(PHONES[0].size);
+        await setSize(PHONE);
       }
     };
 
+    /** The page of every drawing, in a tab of its own. */
+    const checkPictures = async () => checkDrawings({ tab: await openPage(browser, browserContextId), seed, outDir, check, report, screenshot });
+
+    const { animalsFromPool } = await importSrc('clueGame/questionMatchContent.ts');
+    const animals = animalsFromPool(await (await fetch(`${base}/api/clue-game/pool/`)).json());
+    const seedFor = await seedFinder(importSrc, animals);
     const lines = { ...hints.HINT_TEXT, STAYS_OUT: hints.STAYS_OUT };
     const long = Object.entries(lines).filter(([, text]) => text.length > hints.HINT_MAX);
     check(`panel: no hint, nor why an animal stays out, is over ${hints.HINT_MAX} characters`, hints.HINT_MAX === 70 && Object.keys(lines).length === 6 && long.length === 0, JSON.stringify(long.map(([key, text]) => [key, text.length, text])));
     report.panel.ms = {};
     for (const [name, run] of Object.entries({
-      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkOldCount, checkWinByRelease, checkMaps,
+      deal, checkSizes, checkCells, checkFilling, checkWaiting, checkRise: () => checkRise(false), checkRiseStill: () => checkRise(true), checkRooms, checkNextRound, checkContinentName, checkWordsCard, checkDrawnNote, checkDrawnQuestion, checkFourRegions, checkChapterSizes, checkGates, checkMessages, checkDrawers, checkOneMove, checkLandings, checkTaps, checkStrip, checkOldCount, checkWinByRelease, checkMaps, checkSlideHint, checkPictures,
     })) {
       const since = Date.now();
       await run();

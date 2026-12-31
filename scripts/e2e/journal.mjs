@@ -9,7 +9,7 @@ import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { EXPLORE_KEY, SEEDS, savedRounds, seedFinder } from './savedRounds.mjs';
+import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -580,11 +580,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const classes = [...new Set(pool.species.map(species => species.className))];
     const known = [...classes.map(name => pool.species.find(species => species.className === name && species.id !== metAnimal.id)), pool.species.find(isTwoRealm)].map(species => species.scientificName);
 
-    const roundOn = (continent, wanted) => () => {
-      const dealt = seedFor(continent, wanted);
-      if (!dealt) throw new Error(`none of ${SEEDS} seeds on ${continent} deals the round wanted`);
-      return savedRounds(tab, { base, seed: dealt, continent }).deal();
-    };
+    const roundOn = (continent, wanted) => () => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent }).deal();
     const RUNNING = [
       // All of "Where it lives" is asked, so its heading must go too.
       { name: 'a round that asks a region', start: roundOn('africa', kinds => ['region', 'system', 'habitat'].every(kind => kinds.includes(kind)) && !kinds.includes('covering') && !kinds.includes('birth')), key: EXPLORE_KEY, asks: ['region'] },
@@ -721,11 +717,11 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
 
     // A first find of an animal of two regions, the same round in two tabs: a game from ?seed= wouldn't survive the reload.
     let place = null, twoRealmSeed = null;
-    for (const continent of ['africa', 'asia', 'north-america', 'south-america', 'oceania']) {
+    for (const continent of CONTINENTS) {
       if (twoRealmSeed) break;
-      [place, twoRealmSeed] = [continent, seedFor(continent, (kinds, mysteryId) => isTwoRealm({ id: mysteryId }))];
+      [place, twoRealmSeed] = [continent, seedFor(continent, (kinds, mysteryId) => isTwoRealm({ id: mysteryId }), { orNull: true })];
     }
-    if (!twoRealmSeed) throw new Error(`none of ${SEEDS} seeds deals a mystery of two regions`);
+    if (!twoRealmSeed) throw new Error(`no continent deals a mystery of two regions`);
     await evaluate(key => localStorage.removeItem(key), JOURNAL_STORAGE_KEY);
     const tabB = await newTab();
     const [gameA, gameB] = [tab, tabB].map(at => savedRounds(at, { base, seed: twoRealmSeed, continent: place }));

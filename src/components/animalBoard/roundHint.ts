@@ -5,7 +5,7 @@ import type { SavedBoard } from './savedGame';
 
 export type HintStage = 'match' | 'scout' | 'compare';
 
-/** The most a line here may hold: two lines of the status line, or of the turtle chapter's panel. */
+/** The most characters a line here may hold: about what the status line, in the picture panel, shows without scrolling. */
 export const HINT_MAX = 70;
 /** The one source for the teaching words (the ticker and its live region). */
 export const HINT_TEXT = {

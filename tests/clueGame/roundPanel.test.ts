@@ -1,4 +1,4 @@
-// What the turtle chapter's picture panel shows next (`focusAfter`, plan 2026-12-27-cc-picture-grid, Design 3). One move can
+// What the picture panel shows next (`focusAfter`, plan 2026-12-27-cc-picture-grid, Design 3). One move can
 // bring an answer, a note, a rule-out and gems at once, in mixes a played board can't be made to give one by one; the
 // panel itself is proven on screen (scripts/e2e/panel.mjs). Written down first, the ways it could break:
 //  1. A new answer loses to a note, a rule-out or a count in the same move.

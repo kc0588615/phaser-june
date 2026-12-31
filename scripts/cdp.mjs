@@ -56,7 +56,7 @@ export function launchChrome(profileDir) {
     });
     chrome.on('error', reject);
     chrome.on('exit', code => reject(new Error(`Chrome exited early (code ${code})`)));
-    setTimeout(() => reject(new Error('Chrome did not start in 20 s')), 20_000);
+    setTimeout(() => reject(new Error('Chrome did not start in 20 s')), 20_000).unref(); // or a short script would wait for it at its end
   });
   return { chrome, endpoint };
 }
