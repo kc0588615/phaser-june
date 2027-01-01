@@ -1,6 +1,7 @@
 // The animal groups on the globe's screen: two real tabs over one list, the tab kept on the device, a group's row and card,
-// each group played from there by keyboard, the card's own rounds, and Turtles, which leads to its chapter. Part of `groups`.
-import { inBothThemes } from '../axe.mjs';
+// each group played from there by keyboard, the card's own rounds, Turtles, which leads to its chapter, and what the globe
+// itself shows and does on that tab. Part of `groups`.
+import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { CHAPTER, badgeKey } from './chapterKeys.mjs';
 import { plantRounds } from './finishedRounds.mjs';
 import { keysOf } from './keys.mjs';
@@ -8,7 +9,7 @@ import { keysOf } from './keys.mjs';
 /** Written out, not imported: a renamed key would forget the player's tab, so it must fail here. */
 const TAB_KEY = 'critter-connect:globe-tab:v1';
 const CONTINENTS = 'Continents', GROUPS = 'Animal groups';
-const PHONE = [390, 844], NARROW = [320, 568];
+const PHONE = [390, 844], NARROW = [320, 568], DESKTOP = [1280, 800];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** In the page: the tabs, the list under them and where the focus is. Null until the list is there. */
@@ -40,9 +41,28 @@ const readCard = () => {
   };
 };
 
-/** `membersOf` and `lap` as groups.mjs has them; `journalKey`: where the device keeps the journal. */
-export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKey, lap, check, screenshot }) {
-  const { page, evaluate, waitFor } = tab, { press, tabTo } = keysOf(tab);
+/** In the page: what stands past the side of the screen, or is cut off there. The globe's icons are its own affair: they go round its edge. */
+const readSideways = () => [document.documentElement, ...document.querySelectorAll('main, main *')]
+  .filter(el => !el.closest('[aria-label="Globe"]') && el.checkVisibility())
+  .filter(el => { const { left, right } = el.getBoundingClientRect(); return left < -0.5 || right > innerWidth + 0.5 || (el.matches('html, main, [role=tabpanel], [data-choice]') && el.scrollWidth > el.clientWidth); })
+  .map(el => `${el.tagName} ${el.textContent.trim().slice(0, 30)}`);
+
+/** In the page: what the globe shows and how big it is. `size`: its zoom as it would be over the equator, where the same number is the same disc; nearer a pole that disc has a lower zoom. */
+const readGlobe = async () => {
+  const map = window.__globe, { lng, lat } = map.getCenter();
+  const count = async source => (await map.getSource(source).getData()).features?.length ?? 1;
+  return {
+    dots: await count('places'), outlines: await count('selected'), lng, size: map.getZoom() - Math.log2(Math.cos(lat * Math.PI / 180)),
+    label: map.getContainer().getAttribute('aria-label'), icons: [...document.querySelectorAll('.maplibregl-marker')].map(icon => `${icon.textContent} ${icon.style.borderColor}`),
+  };
+};
+
+const DAY = '2026-01-02T12:00:00.000Z';
+/** What the device holds of a player who has found these. */
+const journalOf = animals => JSON.stringify(Object.fromEntries(animals.map(({ scientificName, commonName }) => [scientificName, { scientificName, commonName, timesSolved: 1, bestMoves: 9, firstSolvedAt: DAY, lastSolvedAt: DAY }])));
+
+/** The ways about the globe's screen, by tap. */
+function globeScreen({ page, evaluate, waitFor }, base) {
   const listUp = () => waitFor(readList, 'the globe\'s list', 60_000);
   /** Loads the globe with `stored` on the device (a text as it is; null: none). */
   const openGlobe = async (stored = {}) => {
@@ -51,16 +71,9 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
     await waitFor(() => !window.__ccOldPage && document.readyState === 'complete', 'the globe\'s page', 60_000);
     return listUp();
   };
-  const setSize = async ([width, height]) => {
-    await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
-    await waitFor(width => innerWidth === width, `${width} px`, 5000, width);
-  };
-  const shoot = async name => {
-    for (const size of [NARROW, PHONE]) {
-      await setSize(size);
-      await inBothThemes(tab, theme => screenshot(`63-groups-${name}-${size[0]}-${theme}.png`, tab));
-    }
-    await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  const tapTab = async name => {
+    await evaluate(name => [...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === name).click(), name);
+    return listUp();
   };
   const tapRow = async name => {
     await evaluate(name => [...document.querySelectorAll('main li button')].find(row => row.querySelector('span').textContent === name).click(), name);
@@ -71,14 +84,43 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
     return listUp();
   };
 
+  return { listUp, openGlobe, tapTab, tapRow, tapBack };
+}
+
+/** `membersOf` and `lap` as groups.mjs has them; `journalKey`: where the device keeps the journal. */
+export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKey, lap, check, screenshot }) {
+  const { page, evaluate, waitFor } = tab, { press, tabTo } = keysOf(tab);
+  const { listUp, openGlobe, tapTab, tapRow, tapBack } = globeScreen(tab, base);
+  // The globe stands still here: drawing it in software without a pause doubles the time of all this. It turns in `checkGlobeOnGroups`.
+  const reduceMotion = on => page('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] });
+  await reduceMotion(true);
+  const setSize = async ([width, height]) => {
+    await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 768 ? 2 : 1, mobile: width < 768 });
+    await waitFor(width => innerWidth === width, `${width} px`, 5000, width);
+  };
+  /** The view as it stands, at every size and in both themes: it fits, and axe finds nothing. Ends at the phone's size, in light. */
+  const checkLooks = async name => {
+    const faults = [];
+    for (const size of [NARROW, DESKTOP, PHONE]) {
+      await setSize(size);
+      const sideways = await evaluate(readSideways);
+      if (sideways.length) faults.push({ width: size[0], sideways });
+      await inBothThemes(tab, async theme => {
+        const { passes, violations } = await runAxe(tab, AXE_TAGS);
+        if (!passes || violations.length) faults.push({ width: size[0], theme, passes, violations });
+        await screenshot(`63-groups-${name}-${size[0]}-${theme}.png`, tab);
+      });
+    }
+    await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    check(`groups: looks, ${name}: at 320, 390 and 1280 px nothing is wider than the screen, and axe finds no WCAG 2.2 AA violations in light or dark`, faults.length === 0, JSON.stringify(faults));
+  };
+
   // ---- The tabs ----
 
-  const day = '2026-01-02T12:00:00.000Z';
   const turtleIds = new Set(pool.species.filter(({ taxonOrder }) => taxonOrder?.toLowerCase() === 'testudines').map(({ id }) => id));
   const idsOf = { Mammals: membersOf('mammals'), Birds: membersOf('birds'), Amphibians: membersOf('amphibians'), Turtles: turtleIds };
   /** Two birds and a mammal found; no amphibian and no turtle. */
   const finds = [...[...idsOf.Birds].slice(0, 2), [...idsOf.Mammals][0]].map(id => pool.species.find(species => species.id === id));
-  const journalOf = animals => JSON.stringify(Object.fromEntries(animals.map(({ scientificName, commonName }) => [scientificName, { scientificName, commonName, timesSolved: 1, bestMoves: 9, firstSolvedAt: day, lastSolvedAt: day }])));
   const kept = () => evaluate(key => localStorage.getItem(key), TAB_KEY);
   /** The list as it must be with this tab on. */
   const isOn = (list, tabName, focus) => same([list.on, list.stops, list.panel, list.focus, list.controls], [[tabName], [tabName], tabName, focus, true]) && list.rows.some(({ name }) => name === 'Mammals') === (tabName === GROUPS);
@@ -86,6 +128,7 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
   await plantRounds(tab, {});
   const first = await openGlobe({ [TAB_KEY]: null, [journalKey]: journalOf(finds) });
   check('groups: the globe opens on Continents, in a list of named tabs, and takes no focus', isOn(first, CONTINENTS, null) && first.name === 'Pick a continent or an animal group' && await kept() === null, JSON.stringify(first));
+  await checkLooks('continents');
   const toTab = await tabTo('[role=tab]'), turns = [];
   const wanted = [[null, CONTINENTS], ['ArrowRight', GROUPS], ['ArrowRight', CONTINENTS], ['ArrowLeft', GROUPS], ['ArrowLeft', CONTINENTS], ['End', GROUPS], ['Home', CONTINENTS], ['End', GROUPS]];
   for (const [key, name] of wanted) {
@@ -116,7 +159,7 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
       set.call(this, key, text);
     };
   }, TAB_KEY);
-  await evaluate(name => [...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === name).click(), CONTINENTS);
+  await tapTab(CONTINENTS);
   await evaluate(() => document.querySelector('header a').click());
   await waitFor(() => location.pathname === '/explore/' && window.__cc?.state().ready, 'a game', 60_000);
   await evaluate(() => { history.back(); });
@@ -137,7 +180,7 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
   const foundIn = name => finds.filter(({ id }) => idsOf[name].has(id)).length;
   const rows = Object.entries(idsOf).sort(([, a], [, b]) => b.size - a.size).map(([name, ids]) => ({ name, emoji: true, found: foundIn(name) ? String(foundIn(name)) : null, animals: String(ids.size) }));
   check('groups: four rows, the largest first, each with an emoji, its number of animals and how many are found', same(groups.rows.map(row => ({ ...row, emoji: row.emoji.length > 0 })), rows), JSON.stringify(groups.rows));
-  await shoot('list');
+  await checkLooks('list');
   lap('rows');
 
   // ---- From the globe by keyboard ----
@@ -161,7 +204,7 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
       named: card.named, unnamed: members.size - found, back: 'Back to all groups', tabs: 0,
     }) && same([...card.named].sort(), finds.filter(({ id }) => members.has(id)).map(({ commonName }) => commonName).sort());
     check(`${label}: its row opens its card, with the focus on the title, who is found and no tabs`, reached && isCard, JSON.stringify({ reached, card }));
-    if (group === 'birds') await shoot('card');
+    if (group === 'birds') await checkLooks('card');
     const onBack = await tabTo('button[aria-label="Back to all groups"]', { shift: true, most: 1 });
     await press('Enter');
     const back = await listUp();
@@ -186,7 +229,7 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
 
   // ---- What a card counts ----
 
-  const round = (group, isFound, moves, more) => ({ at: day, place: null, chapter: null, group, found: isFound, moves, ...more });
+  const round = (group, isFound, moves, more) => ({ at: DAY, place: null, chapter: null, group, found: isFound, moves, ...more });
   const birds = { pickedGroup: 'birds' }, chapter = { chapter: CHAPTER };
   await plantRounds(tab, Object.fromEntries([
     ...[9, 12, 16].map(moves => round('aves', true, moves, birds)), round('aves', false, 30, birds), round('aves', true, 1), round('aves', true, 2, { place: 'africa' }),
@@ -219,9 +262,67 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
   }
   const says = `${turtleIds.size} animals in this group. You've found 1, in any game.`;
   check('groups: Turtles\' card shows the best badge, and says that finds from any game count', same(badges, [['Bronze badge', says], ['Silver badge', says], ['Gold badge', says]]), JSON.stringify(badges));
-  await shoot('turtles');
+  await checkLooks('turtles');
   await evaluate(() => [...document.querySelectorAll('[data-choice] button')].find(button => button.checkVisibility() && button.textContent.trim().startsWith('Play')).click());
   const home = await waitFor(() => document.querySelector('[data-screen="home"]') && { path: location.pathname + location.search, badge: document.querySelector('[data-badge]')?.dataset.badge ?? null }, 'the chapter\'s home', 30_000).catch(() => null);
   check('groups: Turtles\' Play opens the chapter\'s home, with the same badge', same(home, { path: `/review/?chapter=${CHAPTER}`, badge: 'gold' }), JSON.stringify(home));
+  await reduceMotion(false);
   lap('Turtles');
+}
+
+/** What the globe itself shows on the groups tab, and where its camera goes. The same arguments, and the run's `browser`. On a phone's screen. */
+export async function checkGlobeOnGroups({ browser, tab, base, pool, membersOf, journalKey, lap, check, screenshot }) {
+  const { evaluate, waitFor } = tab, { openGlobe, tapTab, tapRow, tapBack } = globeScreen(tab, base), birds = membersOf('birds');
+  const outlines = [];
+  browser.on(({ sessionId, method, params }) => { if (sessionId === tab.sessionId && method === 'Network.requestWillBeSent' && params.request.url.includes('/api/places/outline')) outlines.push(params.request.url); });
+  const [{ places: allPlaces }, { features }] = await Promise.all(['/api/places/', '/api/clue-game/ranges/'].map(async route => (await fetch(`${base}${route}`)).json()));
+  /** The smallest continent: the globe goes closest to it. */
+  const area = ({ bbox: [west, south, east, north] }) => (east - west) * (north - south);
+  const [near] = allPlaces.filter(({ kind }) => kind === 'continent').sort((a, b) => area(a) - area(b));
+  /** The icons carry no name, but stand in the page in the order of the ranges. */
+  const drawn = features.map(({ properties }) => properties.speciesId).filter(id => pool.species.some(species => species.id === id));
+  const iconsUp = count => waitFor(count => document.querySelectorAll('.maplibregl-marker').length === count, `${count} icons`, 30_000, count).catch(() => false);
+  const sizeIs = async size => waitFor(size => Math.abs(window.__globe.getZoom() - Math.log2(Math.cos(window.__globe.getCenter().lat * Math.PI / 180)) - size) < 0.01, 'the whole globe', 8000, size).then(() => true, () => false);
+  /** Whether it turns by more than a degree from here, at the size it has. */
+  const turnsOn = async () => {
+    const { lng, size } = await evaluate(readGlobe);
+    const isTurning = await waitFor(lng => Math.abs(((window.__globe.getCenter().lng - lng + 540) % 360) - 180) > 1, 'the globe to turn', 15_000, lng).then(() => true, () => false);
+    return isTurning && await sizeIs(size);
+  };
+  const flyTo = async () => {
+    await tapRow(near.name);
+    return waitFor(start => !window.__globe.isMoving() && window.__globe.getZoom() > start, `the flight to ${near.name}`, 15_000, atStart.size);
+  };
+
+  await openGlobe({ [TAB_KEY]: null, [journalKey]: journalOf(pool.species) });
+  await waitFor(() => Boolean(window.__globe?.isStyleLoaded()), 'the globe', 60_000);
+  await iconsUp(drawn.length);
+  const atStart = await evaluate(readGlobe);
+  await flyTo();
+  const close = await evaluate(readGlobe);
+  check('groups: the globe, on Continents: a dot each, every find\'s icon, and a pick flies closer and is outlined', atStart.dots > 1 && atStart.icons.length === drawn.length && atStart.outlines === 0 && close.size > atStart.size + 0.3 && outlines.length === 1, JSON.stringify({ atStart, close, outlines }));
+  await tapBack();
+  await tapTab(GROUPS);
+  const isWhole = await sizeIs(atStart.size), onGroups = await evaluate(readGlobe);
+  check('groups: the globe, after a continent: opening the groups brings the whole world back, as big as at the start', isWhole, JSON.stringify({ near: near.key, start: atStart.size, close: close.size, now: onGroups.size }));
+  check('groups: the globe, no group picked: no dot, no outline, every find, and a label without either', same([onGroups.dots, onGroups.outlines, onGroups.icons], [0, 0, atStart.icons]) && onGroups.label === 'Globe. It shows where the animals you found live.' && onGroups.label !== atStart.label, JSON.stringify(onGroups));
+  await tapRow('Birds');
+  const birdIcons = atStart.icons.filter((_, i) => birds.has(drawn[i]));
+  await iconsUp(birdIcons.length);
+  const isTurning = await turnsOn(), withBirds = await evaluate(readGlobe);
+  await screenshot('64-groups-globe-birds.png', tab);
+  check('groups: the globe, Birds picked: only the birds\' icons, no outline asked for, and it goes on turning at its size', isTurning && same([withBirds.icons, withBirds.dots, withBirds.outlines], [birdIcons, 0, 0]) && birdIcons.length > 0 && outlines.length === 1, JSON.stringify({ isTurning, want: birdIcons.length, withBirds, outlines }));
+  await tapBack();
+  await iconsUp(drawn.length);
+  const after = await evaluate(readGlobe);
+  check('groups: the globe, back from Birds: every find again', same(after.icons, atStart.icons), `${after.icons.length} of ${atStart.icons.length}`);
+  // In the middle of the flight to a continent: the groups must stop it, or it would end close to a place nobody has picked.
+  await tapTab(CONTINENTS);
+  await tapRow(near.name);
+  await waitFor(() => window.__globe.isMoving(), 'the flight to start', 5000);
+  await tapBack();
+  await tapTab(GROUPS);
+  await waitFor(() => !window.__globe.isMoving(), 'the globe to rest', 8000);
+  check('groups: the globe, in the middle of a flight to a continent: opening the groups ends it at the whole world', await sizeIs(atStart.size), JSON.stringify({ start: atStart.size, now: (await evaluate(readGlobe)).size }));
+  lap('the globe');
 }

@@ -80,7 +80,7 @@ export function GlobeScreen() {
         </header>
 
         <section className="relative bg-color-4-transparent [grid-area:globe]" aria-label="Globe">
-          <Globe places={places} selected={selected?.place ?? null} found={found} onPick={setSelectedKey} />
+          <Globe places={places} selected={selected?.place ?? null} found={found} isWorldView={tab === 'groups'} onPick={setSelectedKey} />
         </section>
 
         <div className="flex min-h-0 flex-col pt-xs shadow-[inset_0_1px_0_0_var(--neutral-4)] [grid-area:panel] md:shadow-[inset_1px_0_0_0_var(--neutral-4)]">

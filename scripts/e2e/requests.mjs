@@ -1,6 +1,6 @@
 // What a player has found never shows in a request (plan 2026-12-25-cc-chapter-turtles, Target 6). One path, the same
 // steps each time, in a fresh browser context with nothing, one turtle and every animal in the journal: the globe with a
-// continent picked, a seeded round, the journal opened, scrolled to its end, closed and opened again.
+// continent picked, then the animal groups and two of them, a seeded round, the journal opened, scrolled to its end, closed and opened again.
 // Then the turtle chapter (plan 2026-12-25-cc-turtle-badge, What the servers see). Opening a board is the player's own
 // tap, so it may show which round's board is open; won or lost, the animal, score, badge, met turtles and journal may not.
 // The continent game keeps to the same: all an end card, a field guide or the panel can need is asked for as the board is dealt.
@@ -253,6 +253,20 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         return Boolean(title) && document.fonts.check(getComputedStyle(title).font, name);
       }, 'the continent\'s card in its own font', 60_000, place.name);
       await settled('a continent was picked');
+      // The groups: a tab, a pick and the way back are between the player and the page.
+      const atGroups = mark();
+      const tap = async (selector, text, what) => {
+        await evaluate((selector, text) => [...document.querySelectorAll(selector)].find(button => (button.querySelector('span')?.textContent ?? button.textContent) === text || button.ariaLabel === text).click(), selector, text);
+        await settled(what);
+      };
+      await tap('main button', 'Back to all places', 'the continent\'s card was closed');
+      await tap('[role=tab]', 'Animal groups', 'the groups were opened');
+      await tap('main li button', 'Birds', 'Birds was picked');
+      await tap('main button', 'Back to all groups', 'the card of Birds was closed');
+      await tap('main li button', 'Turtles', 'Turtles was picked');
+      const onCard = await evaluate(() => document.querySelector('[data-choice] h2')?.textContent ?? null);
+      if (onCard !== 'Turtles') throw new Error(`the card of Turtles isn't open: ${onCard}`);
+      const fromGroups = askedSince(atGroups);
 
       await go(`${placePath(place)}&seed=${seed}`);
       await waitFor(() => window.__cc?.clue?.() && window.__cc.state().ready, 'the round', 60_000);
@@ -290,7 +304,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
       await closeJournal(tab);
       await openJournal();
       const { ours, wikimedia } = askedSince(start), fromJournal = askedSince(atJournal);
-      return { ours: ours.sort(), wikimedia: wikimedia.sort(), fromJournal: fromJournal.wikimedia, oursFromJournal: fromJournal.ours, suspects, portraits };
+      return { ours: ours.sort(), wikimedia: wikimedia.sort(), fromGroups: [...fromGroups.ours, ...fromGroups.wikimedia], fromJournal: fromJournal.wikimedia, oursFromJournal: fromJournal.ours, suspects, portraits };
     });
 
     const journalCases = async () => {
@@ -306,6 +320,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
           check(`${label}: our server gets the same requests as with none found`, isSame(ours), brief(ours));
           check(`${label}: Wikimedia gets the same requests as with none found`, isSame(wikimedia), brief(wikimedia));
         }
+        check(`${label}: the globe's groups, and a pick there, ask for nothing`, seen.fromGroups.length === 0, seen.fromGroups.join(' '));
         // A photo kept as a whole file has one address at every width: one of the board's own is there already.
         const onBoard = cardPhotoUrls(species.filter(animal => seen.suspects.includes(animal.id))).map(url => new URL(url).href);
         const wanted = photos.filter(url => !onBoard.includes(url));

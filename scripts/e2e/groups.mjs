@@ -6,7 +6,7 @@
 import { inBothThemes } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { checkGroupRounds } from './groupRounds.mjs';
-import { checkGroupsOnGlobe } from './groupsOnGlobe.mjs';
+import { checkGlobeOnGroups, checkGroupsOnGlobe } from './groupsOnGlobe.mjs';
 import { EXPLORE_KEY, GROUPS, roundDealer, savedRounds } from './savedRounds.mjs';
 
 /** Said here, not read from the game's table: a group's name on screen and the pool's own word for its class. */
@@ -199,7 +199,9 @@ export async function checkGroups({ browser, base, seed, setUpPage, watch, impor
     lap('small continent');
 
     await checkGroupRounds({ tab, base, seed, dealer, pool, animals, membersOf, small, traitLabel, journalKey: JOURNAL_STORAGE_KEY, lap, check, report, screenshot });
-    await checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKey: JOURNAL_STORAGE_KEY, lap, check, screenshot });
+    const onGlobe = { browser, tab, base, pool, membersOf, journalKey: JOURNAL_STORAGE_KEY, lap, check, screenshot };
+    await checkGroupsOnGlobe(onGlobe);
+    await checkGlobeOnGroups(onGlobe);
     check('groups: the checks ran to the end', true);
   } catch (error) {
     check('groups: the checks ran to the end', false, error.message);
