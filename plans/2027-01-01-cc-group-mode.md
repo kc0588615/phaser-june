@@ -67,7 +67,7 @@ New chapters, smaller groups, new content, the category dots, dragging, pictures
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -135,65 +135,93 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
-`$S` = `/srv/critter-ai/agent-state/missions/cc-group-mode`. I checked the Baseline's pointers in the code; they hold. My experiments are in `$S/experiments/`. They changed nothing in the repo.
+Revised after the three reviews (see **Revision notes**). `$S` = `/srv/critter-ai/agent-state/missions/cc-group-mode`. I checked the Baseline's pointers and every review item in the code. My experiments are in `$S/experiments/`; they changed nothing in the repo. `final-patch.mjs` there is the draw below, laid over the repo's own sources in memory, and every number for it comes from that.
 
 ### In short
 
 - One new idea, `Origin`: a continent, an animal group, or everywhere (null). It goes from the address to the finished round.
+- The game keeps two of them apart: the one **asked** for and the one **dealt** from. They differ only for a continent with too few animals (Europe today).
 - The address is `/explore/?group=birds`. An unknown group gets a notice, never another game.
 - A group's rounds are marked when they end, so its card counts only those. No number shown today changes its meaning.
-- Amphibians: pick the five animals so that regions aren't needed to tell them apart. Region questions fall from 2.4 to 0.9 a round, at the same difficulty.
+- Amphibians: pick the five so that regions aren't needed to tell them apart. Region questions fall from 2.35 to 0.89 a round, at the same difficulty.
 - Birds: the draw can't fix them. They have too few witness notes, which is content. Record it for the owner.
-- Two real tabs over the list. On the groups tab the globe has no dots, doesn't fly and asks for nothing. It shows the picked group's finds.
+- Two real tabs over the list. On the groups tab the globe has no dots, doesn't fly to a place and asks for nothing. It shows the whole world with the picked group's finds.
 - Turtles has a card like the others. Its Play opens the chapter's home, and the card shows the badge.
 
 ### Findings
 
 Ranked by what goes wrong if they stay.
 
-1. **Nothing holds "what was dealt from" except a continent or null.** It breaks fail fast, and it causes three bugs at once when groups arrive:
+1. **Nothing holds "what was dealt from" except a continent or null.** It breaks fail fast, and it causes these bugs when groups arrive:
    - `regions.ts:319`: an address the game doesn't know becomes null, so it plays "Surprise me" and says nothing.
    - `savedGame.ts:20`, `useAnimalSession.ts:136`: a bird round has `requested` null and `place` null. It would resume as "Surprise me", and the other way round.
+   - `animalBoard.ts:289`: a saved round is checked against its continent only. A group's `place` is null, so a round with an animal from outside the group would resume, and the guide would show its class.
    - `averages.ts:9`, `AnimalGame.tsx:309`: a finished bird round would be stored exactly like a "Surprise me" round.
+   - `dealer.ts:29`, `useFinishedRounds.ts:8`: a finished round is kept under its board's seed and its mystery, and neither says what was dealt from. The same seed in Mammals and in "Surprise me" can give one key for two rounds with other questions (seed 132). The second is then not counted.
    - Fix: `Origin`, below.
 2. **Amphibian rounds ask "where" because the five are picked that way** (`animalBoard.ts:233`). A look-alike joins the five when any question tells it apart, and with the whole world some region nearly always does. Then no set of four questions does without two to four regions. The draw of the questions can't help: all of a five's best decks have the same number of regions. Fix: under "The draw".
-3. **The kept-back rules can't know that the class is known** (`spoilers.ts:26`). They see only the round. In a mammal round that asks covering, the class row would be hidden although the player picked Mammals. Fix: give `keptBack` the origin.
+3. **The kept-back rules can't know that the class is known** (`spoilers.ts:23`). They see only the round. In a mammal round that asks covering, the class row would be hidden although the player picked Mammals. Fix: give `keptBack` the origin. The journal's count of a class must then follow (`progress.ts:26`): under 4.
 4. **The globe's list and card are written for continents** (`PlaceList.tsx`, `PlaceCard.tsx`, `GlobeScreen.tsx:75-97`): "Pick a continent", "live here", the filter by `continent:`. A second pair for groups would break DRY. Fix: both take one `Choice`.
 5. **Rows say they are toggle buttons that are never on** (`PlaceList.tsx:31`). The list is only drawn while nothing is picked, so `aria-pressed` is always false and `selectedKey` does nothing. Fix: remove both.
 6. **Picking a row loses the keyboard's place** (`GlobeScreen.tsx:74-97`): the focused row goes away and focus falls back to the page (WCAG 2.4.3). Every group passes through here. Fix: focus goes to the card's title, and Back returns it to the row.
-7. **Reading a badge needs the whole chapter** (`savedBadges.ts:14`). With the chapter's words it would add 24 KB gzipped to the landing page, mostly `signs.ts`, which `chapterCopy.ts:5` pulls in. Fix: read it by the chapter's key.
+7. **Reading a badge needs the whole chapter** (`savedBadges.ts:14`). With the chapter's words that adds about 20 KB gzipped to the landing page; by the chapter's key it adds under 0.1 KB (`badge-size.mjs`, minified by esbuild, not by Next). Fix: read it by the key.
 
-Fine as they are, no change: the draw of the questions (`deckWeight`, `drawQuestions`), the session's rules, the board, `globeSpin.ts`, the picture panel (it already handles the whole world), the chapter's screens, and the requests. `/api/places` has every animal of each group: 52, 39, 15 and 11, the same as the game's records.
+Fine as they are, no change: the draw of the questions (`deckWeight`, `drawQuestions`), the session's rules, the board, `globeSpin.ts`, the picture panel (it already handles the whole world), the chapter's screens, and the requests. `/api/places` has every animal of each group today. It lists only animals that are on some continent, so the E2E compares it with the pool, by id.
 
 ### Target design
 
 #### 1. Origin: what a round is dealt from
 
-New `src/clueGame/origin.ts`, pure:
+New `src/clueGame/origin.ts`, pure. It imports `regions.ts` and nothing else, so `questionMatch.ts` can import it without a cycle.
 
 ```ts
 export type RoundGroup = 'mammals' | 'birds' | 'amphibians';
 /** What a trail's animals come from; null: everywhere. No key is in both kinds. */
 export type Origin = ContinentKey | RoundGroup | null;
-/** The globe's second tab. `chapter`: its animals are played as that chapter, not as rounds. */
+/** The globe's second tab. `latin`: in lower case. `chapter`: its animals are played as that chapter, not as rounds. */
 export interface GlobeGroup { key: RoundGroup | 'turtles'; name: string; emoji: string; rank: 'class' | 'order'; latin: string; chapter: string | null }
 export const GROUPS: readonly GlobeGroup[];
+/** `names`: the animal's Latin class and order, in any case. */
+export const isInGroup = (key: GlobeGroup['key'], names: Record<'class' | 'order', string | null>): boolean;
 ```
 
 - `GROUPS`: Mammals 🐘 `mammalia`, Birds 🦜 `aves`, Amphibians 🐸 `amphibia`, Turtles 🐢 order `testudines`, chapter `turtles`. Turtles go by order, so a lizard added one day isn't counted as one.
-- Small helpers: `isContinent` (moved from `averages.ts`), `isRoundGroup`, `isInGroup`, `originName`, and `continentIn` (the continent, else null).
+- **Two shapes of animal, one test.** The globe's `PlaceAnimal` has `className` and `taxonOrder` in the database's spelling (`MAMMALIA`); the game's `Animal` has `familyTree.class.latin` and `.order.latin` (`Mammalia`). Each caller hands over its two names, and `isInGroup` lower-cases them.
+- Small helpers: `isContinent` (moved from `averages.ts`), `isRoundGroup`, `continentIn` and `groupIn` (that kind of origin, else null), `originName`.
+- In `questionMatch.ts`, `isFrom(animal, origin)` says whether an origin may deal an animal. `poolFor(animals, origin)` and the check of a saved round both use it, so dealing and resuming can't disagree.
 - **The rules don't change.** `AnimalRound.place` stays a continent or null and only limits region questions. A group's is null. So there is no new rules version, and games saved before the release still load.
+
+**The dealer** (`dealer.ts`) is one function for the game, the bot and the E2E, so the three can't differ:
+
+```ts
+export interface Dealer { origin: Origin; sets: number[][]; askable: ReadonlyMap<string, number> } // `origin`: the one dealt from; replaces `place`
+export function dealerFor(book: Book, asked: Origin, rules: AnimalRules): Dealer
+```
+
+- A continent with under 12 animals deals from everywhere, as today; that rule moves here from the hook. A group never falls back: with no five to deal, the existing error shows.
+- `boardSeedOf(seed, roundNo, suspects, group = null)` puts a group's name in the text it hashes: `044:birds:7:2:…`. Without a group the text is today's, so continents, "Surprise me" and the chapter deal the same bytes. The key of a finished round stays two numbers, so an older build still reads it.
+
+**Asked and dealt.** For a group, a big continent and "Surprise me" they are the same. For Europe, asked is `europe` and dealt is null.
+
+| Used for | Which |
+|---|---|
+| `SavedGame.requested`, and its comparison on load | asked, as today |
+| Page title, `h1`, the menu's title | dealt: `originName`, else "Critter Connect" |
+| Replay link | dealt: Europe's has no `?place=`, as today |
+| `keptBack` | dealt |
+| `round.place`, the board's seed, the check of a saved round | dealt |
+| The stored round: `place` and `pickedGroup` | dealt |
+
+The hook returns `origin`, the dealt one, in the place of `continent`. It is null until the animals are there, and in a chapter.
 
 How it flows:
 
 | Where | What happens |
 |---|---|
-| Address | `ExploreScreen` reads it once. `?chapter=` wins over `?group=`, which wins over `?place=`. It hands `origin` to `AnimalGame`, which hands it to `useAnimalSession`; the hook no longer reads `?place=`. |
+| Address | `ExploreScreen` reads it once. `?chapter=` wins over `?group=`, which wins over `?place=`. It hands `asked` to `AnimalGame`, which hands it to `useAnimalSession`; the hook no longer reads `?place=`. |
 | Unknown, empty or wrongly written group | The notice that an unknown chapter gets (`ChapterNotice`), with "There's no animal group by that name." and the way to the globe. `?group=turtles` too: there is no second turtle mode. An unknown `?place=` still plays "Surprise me", as today. |
-| Animals | `poolFor(animals, origin)` takes groups too. Continents and null give what they gave. |
-| Deal | `dealerFrom(book, origin, rules)` in `dealer.ts`, used by the game, the bot and the E2E, so the three can't differ. A continent with under 12 animals still falls back to everywhere. A group never does: with no five to deal, the existing error shows. |
-| Save and resume | `SavedGame.requested` becomes `Origin`. Old saves hold `'africa'` or null, which are valid as they are. The existing comparison then keeps birds, "Surprise me" and continents apart. |
-| Title, `h1`, menu | `originName(origin)`: "Birds". |
+| Save and resume | `SavedGame.requested` becomes `Origin`. Old saves hold `'africa'` or null, which are valid as they are. The existing comparison then keeps birds, "Surprise me" and continents apart. `round.place` is still compared with the dealt continent. |
+| A saved round's animals | `roundStillFits(book, round, origin = round.place)`: the mystery and every suspect must be `isFrom` that origin. The hook passes the dealt one. A save that fails starts a fresh round 1, as today. |
 | Replay link | `explorePath({ chapter, origin, seed })` writes `?group=birds&seed=7` or `?place=continent:africa&seed=7`. |
 | Finished round | One new optional field, `pickedGroup: 'birds'`, written only for a group's round. |
 
@@ -202,47 +230,65 @@ How it flows:
 - `parseRound`: a round without `pickedGroup` is as valid as before. One with an unknown group, a class that isn't that group's, or a place or chapter beside it is dropped, as other bad rounds are.
 - **A group's card counts the rounds with its `pickedGroup`.** A bird found in "Surprise me" or in Africa isn't in it. This is the same rule as a continent's card: the rounds played from here.
 - **Turtles' card counts the chapter's rounds** (`chapter: 'turtles'`).
-- The journal doesn't change. Group rounds are in "All rounds" and, by their mystery, in "Animal groups". They are in no continent.
+- The journal's averages don't change. Group rounds are in "All rounds" and, by their mystery, in "Animal groups". They are in no continent.
 - So the journal's "Birds" can be higher than the Birds card's. That is right, and `CONTEXT.md` will say so.
 - If the release is taken back, the older build reads a group's round as a "Surprise me" round. Nothing is lost.
 
 #### 3. The draw
 
-**Amphibians: tune it.** When a group's usual five needs more than one region question, pick its look-alikes again, counting only the other questions as telling them apart. If that gives no five, keep the usual one.
+**Amphibians: tune it.** For a group, and for each of its animals:
 
-- Code: one optional last parameter on `pickSuspectSet` (`withoutRegions`) and on `dealerFor` (`sparesRegions`). `dealerFrom` sets it for groups only. Regions can still be asked; the five just don't depend on them.
-- Continents and "Surprise me" never set it, so they deal the same bytes. The turtle chapter isn't dealt at all.
-- It is one rule for all groups. It also changes 1 of the birds' 39 fives and 3 of the mammals' 52. It always found another five.
-- It costs at most 60 ms more at the mammals' deal (Node, this server).
+1. Pick the usual five.
+2. If its best decks ask at most one region, keep it.
+3. Otherwise pick again with `pickSuspectSet(…, withoutRegions = true)`.
+4. Use the new five only if its best decks ask fewer regions than the usual one's. Otherwise keep the usual one.
 
-| Amphibians | Today's draw | Tuned |
+- **The pick's test, exactly.** A look-alike joins when the set is told apart by `questionGroups(book, [...set, id], place).flat()` without the `region:` questions. Not by `fullTable` without them: it keeps one question for each way of splitting the set, often the region, so dropping regions would drop the whole split, "lays eggs" too. Without the flag the test stays `fullTable`.
+- **One flag, `withoutRegions`,** the last parameter of `pickSuspectSet`. `dealerFor` sets it for a group only. Regions can still be asked; the five just don't depend on them.
+- Continents and "Surprise me" never set it. The turtle chapter isn't dealt at all. Checked: 500 seeds of three rounds each, "Surprise me" and five continents, give the same bytes.
+- **At most one region is a target, not a promise.** What the code guarantees: no animal's five needs more regions than its usual one. With today's animals every group five needs at most one. An animal added later may not make such a five; it then plays its usual one rather than drop out.
+- It is one rule for all groups. It changes 12 of the amphibians' 15 fives, 3 of the mammals' 52 and 1 of the birds' 39.
+- It adds about 0.1 s to the mammals' deal (Node, this server). "Surprise me" takes 0.2 s and more as it is.
+
+Measured on the revised design, the group's name in the seed included (`final-draw.txt`, 9000 rounds; `final-balance.txt`, 400 rounds, seed 44):
+
+| Amphibians | Today's draw | New draw |
 |---|---|---|
-| Region questions a round | 2.4 | **0.9**, never more than 1 |
-| Size, trees and activity questions a round | 0.27 | 1.48 |
+| Region questions a round | 2.35, up to 4 | **0.89**, up to 1 |
+| Size, trees and activity questions a round | 0.32 | 1.44 |
 | Asks fresh water | 68% of rounds | 59% |
 | Different fives; best decks a five, median | 12; 4 | 12; 10 |
-| Same five and questions again, median round | 10 | 12 |
-| Careful: found, 3 stars, moves left | 99%, 87%, 20.1 | 99%, 88%, 20.1 |
-| Reader: found, moves left | 97%, 16.6 | 99%, 17.1 |
+| Same five and questions again, median round | 10 | 13 |
+| Careful: found, 3 stars, moves left | 99%, 87%, 20.1 | 99%, 90%, 20.3 |
+| Reader: found, moves left | 97%, 16.6 | 98%, 16.3 |
 
-Mammals, tuned: careful 99%, 85%, 19.3; reader 99%, 15.4. As before.
+| New draw | careful: found, 3 stars, moves left | reader: found, moves left |
+|---|---|---|
+| Mammals | 99%, 85%, 19.7 | 98%, 15.2 |
+| Birds | 98%, 74%, 17.5 | 93%, 12.1 |
+
+All within the bot's error of the Baseline. So nothing more needs measuring: the repo's bot, run once on the built code with the same seed, should print these numbers.
 
 Amphibians stay slightly easier than a continent, and their questions still come back soonest. Both go in the Summary.
 
-**Birds: leave the draw, tell the owner.** What makes them harder is witness notes, and the draw can't make more:
+**Birds: leave the draw, tell the owner.** What makes them harder is witness notes, and the draw can hardly make more:
 
 - A bird has 2.2 possible notes as the mystery, against 6.5 to 8.4 on continents and 12.6 for mammals. 13% have none, against 0 to 6%.
 - With no note, the careless player runs out of moves in 42% of rounds. With four or more, in almost none.
 - Drawing decks with stronger questions changed nothing (careful 97%, reader 90%).
-- Picking look-alikes that share signs gives 2.6 notes at best. Not worth a second way of picking.
-- The gap is small for a player who aims: 97% found, against 98% in "Surprise me". The cure is more signs on birds, which is content, so it's out of scope.
+- Picking look-alikes that share signs gives 2.6 notes at best, and 3% with none. By Fable's count that is worth about one point of finds. Not worth a second way of picking. These numbers go in the Summary, so the owner can judge.
+- The gap is small for a player who aims: 97 to 98% found, as in "Surprise me". The cure is more signs on birds, which is content, so it's out of scope.
 
 #### 4. What a round gives away
 
-- `keptBack(round, origin)`. When a group was picked, `class` is never kept back. Everything else is as today: order, family, covering, birth, region, realm, countries.
-- This is safe because all five animals are of that class, so it tells none from another.
-- Every reader (field guide, journal, counts, averages) already asks `spoilers.ts`, so none of them changes.
+- `keptBack(round, origin)`. When a group was dealt, `class` is never kept back. Everything else is as today: order, family, covering, birth, region, realm, countries.
+- This is safe because all five animals are of that class, so it tells none from another. The check of a saved round makes sure of it.
 - A chapter and "Surprise me" pass null and keep back what they do today.
+- **One reader changes: `countsByTag` (`progress.ts`).** Until now class and order were always kept back together. In a mammal round that asks covering or birth, only the order is. The journal still puts the board's finds under "On this board", outside the groups, so they must not count in their class either.
+  - New rule: a find isn't counted in its class while its class **or its order** is kept back.
+  - The journal's Mammals header, its orders and the `Class` row of every animal's page then say the same number: 47 of 52, not 52 on one and 47 on the other. They don't differ during such a round. After it, all say 52 again, and the journal already says "Back in their groups when this round ends."
+  - Checked on 333 cases (`final-draw.txt`): header, orders and `Class` row agree in all. No other round changes, because elsewhere the two are kept back together.
+- The other readers (field guide, animal's page, journal, averages) ask `spoilers.ts` and need no change. In a group's round the journal shows the averages per animal group: the class is known.
 
 #### 5. The landing screen
 
@@ -268,22 +314,25 @@ interface Choice {
 - The tabs replace the heading "Pick a continent": they say the same, and a small phone has no room for both.
 - Look: the journal's two-view switch, which is the theme's Tabs look (`JournalOverview.tsx:47`). Its classes move to one small shared file, `src/components/clueGame/tabLook.ts`.
 - **While a card is open the tabs are away with the list, as the heading is today.** So no tab can change under a picked row, and Back returns to the same tab.
-- Remembered under `critter-connect:globe-tab:v1` by a small store on `deviceStorage.ts`. Anything but `groups` means Continents, a first visit too. If storage refuses, it lasts for the visit.
-- Hydration: the server and the first paint say Continents, and an effect reads the device. The list only shows once `/api/places` has answered, so nobody sees it jump.
+- Remembered under `critter-connect:globe-tab:v1` by a small store, `globeTab.ts`, on `deviceStorage.ts`. It writes with `writeDevice` and reads `readUnsaved(key) ?? readDevice(key)`: if storage refuses a switch, the older stored tab must not win during the visit. Anything but `groups` means Continents, a first visit too.
+- Hydration: the server and the first paint say Continents, and an effect reads the device. Tabs and list only show once `/api/places` has answered, so nobody sees them jump.
 
 **The card.** The same card with other words:
 
-| | Continent (unchanged) | Group |
-|---|---|---|
-| Under the name | Continent | Animal group |
-| First line | **36 animals** live here. | **39 animals** in this group. |
-| List's label | Animals that live here | Animals in this group |
-| Back | Back to all places | Back to all groups |
-| Play | the continent's rounds | the group's rounds; Turtles: `/review/?chapter=turtles` |
+| | Continent (unchanged) | Mammals, Birds, Amphibians | Turtles |
+|---|---|---|---|
+| Under the name | Continent | Animal group | Animal group, and the badge |
+| First line | **36 animals** live here. | **39 animals** in this group. | **11 animals** in this group. |
+| Finds | You've found 5. / Find them all! | the same | You've found 3, in any game. / None found yet. |
+| Rounds line | rounds played on it | rounds with its `pickedGroup` | the chapter's rounds |
+| List's label | Animals that live here | Animals in this group | Animals in this group |
+| Back | Back to all places | Back to all groups | Back to all groups |
+| Play | the continent's rounds | the group's rounds | `/review/?chapter=turtles` |
 
+- **What "found" counts.** On every row and card it is the journal's finds, wherever they were made, as on a continent's today. Turtles says so in words, because its Play can't find them all: the chapter never hides the Pinta tortoise, and a run has three rounds. So it doesn't say "Find them all!" either.
 - **Turtles opens its card first, not the chapter straight away.** Four rows that look the same should do the same. The card is also where its animals, its averages and its badge show.
 - The badge: an award icon and "Gold badge" under the name. Nothing when there is none.
-- `readBestBadge` takes only the chapter's key. The order bronze, silver, gold becomes a constant in `chapterMatch.ts`. The globe then loads no chapter data: the badge costs under 1 KB, not 24.
+- `readBestBadge` and `addBadge` take only the chapter's key; their callers are `ChapterHome.tsx:28` and `ReviewScreen.tsx:40`. The order bronze, silver, gold becomes a constant in `chapterMatch.ts`, which `chapterRules.ts:255` uses too. `bestBadge(earned)` needs no chapter then, and the globe loads no chapter data.
 - **A chapter the records no longer prove:** the globe doesn't check. That needs the whole pool and the proof rules. Play opens the chapter's home, which says it is being updated and links back, as today.
 - Focus: on opening, to the card's title (as `StepHeading.tsx` does). On Back, to the row it came from. Never on page load.
 
@@ -293,11 +342,13 @@ interface Choice {
 |---|---|---|---|
 | Dots | one a continent | none: they aren't choices here | none |
 | Finds shown | all | all | only that group's |
-| Camera | flies to the place | stays | stays |
-| Spin | held while picked | as usual | **goes on**, so its finds all come round |
+| Camera | flies to the place | goes back to the whole world, if it was closer | stays |
+| Spin | held while picked | as usual | as usual: a group has no one place to hold |
 | Outline request | yes | none | none |
 
-- `Globe.tsx` keeps its props. It gets an empty `places`, `selected` null and the filtered `found`. Only its label changes when there are no dots: "Globe. It shows where the animals you found live."
+- **Whole world.** After a continent was picked, the camera stays close to it, up to zoom 5, and the spin is slow there. A group's finds would then be out of view. So opening the tab zooms out to `fitZoom`, over the same spot: `if (map.isMoving() || map.getZoom() > fit) map.easeTo({ zoom: fit, duration: 1600 })`. MapLibre does it at once for a player who wants less motion, and the spin comes back after its usual pause. A player can zoom in again; picking a group doesn't undo it.
+- `Globe.tsx` gets one new prop, `isWorldView` (the groups tab). It drives that zoom and the label: "Globe. It shows where the animals you found live." It isn't taken from an empty `places`: that is also so while the page loads, and a zoom then would delay the first spin.
+- On the groups tab `places` is empty, `selected` is null and `found` is filtered.
 - Its effects run when an object changes. So the empty list is one constant, `selected` is the API's own `Place` object, and `found` is memoised. Otherwise a render would fly or redraw.
 - A tab or a group sends nothing to our server or any other, so no request tells what was found. The ranges are still asked for once, for every animal.
 
@@ -306,74 +357,83 @@ interface Choice {
 - The 390 and 320 px layouts keep their grid. The tabs are 48 px high, in the place of a 28 px heading. At 320×568 the four groups fit almost without scrolling; the list scrolls as before.
 - At 320 px each tab has about 145 px; "Animal groups" needs about 95. "Amphibians 🐸 15 found 15 animals" fits one row.
 - Only tokens already in use: `neutral-3` bar, `neutral-1` for the active tab with a `control-edge` ring and heavier text, so it isn't told by shade alone. Focus ring as everywhere. Targets are 40 px or more.
-- No new library, no new color, no motion.
+- No new library, no new color. The one new motion is the zoom out.
 
 #### 8. Tests, website, docs
 
-**E2E that must change**
+**No number of today's content in a check.** CI plays on `phaser_june_dev`, and the owner's content build lands after a deploy. What a check expects (animals a group, seeds, a continent that is too small) it works out from the pool the server answers.
+
+**E2E and unit tests that must change**
 
 - `e2e.mjs:593` looks for the heading "Pick a continent": it looks at the tabs instead. `ul button` still finds only the rows, and a new profile still starts on Continents.
-- `averagesShown.mjs` finds rows by `aria-pressed`: use `main li button`.
-- `savedRounds.mjs` deals by `origin`, through `dealerFrom`, and opens `?group=`.
-- `keptKinds.mjs` gets "a group was picked". It stays written by hand, so a change in `spoilers.ts` fails it.
-- `chapters.test.ts:501` calls `bestBadge`, whose chapter parameter goes.
+- `averagesShown.mjs:106` and `chapter.mjs:804`, `:809`, `:968` find rows by `main li button[aria-pressed]`: use `main li button`. A card's animals are no buttons, so it finds rows only.
+- `savedRounds.mjs` deals by `origin`, through `dealerFor`, and opens `?group=`.
+- `keptKinds.mjs` gets "a group was dealt". It stays written by hand, so a change in `spoilers.ts` fails it.
+- `animalBoard.test.ts:357` and `:401` follow `dealerFor`'s arguments and `Dealer.origin`; `chapters.test.ts:501` follows `bestBadge`. Test D6 stays as it is: it pins the board's seed without a group. No new unit tests.
 
 **A new part, `groups`** (`scripts/e2e/groups.mjs`; aim for under 4 minutes, because CI stops at 45 and a good run takes 30):
 
-- Tabs: roles, arrows, Home and End, one Tab stop, kept after a reload, storage refused, junk stored.
+- Tabs: roles, arrows, Home and End, one Tab stop, kept after a reload, junk stored. With `groups` stored and storage refusing, a switch to Continents lasts for the visit.
+- The four groups: the ids in `/api/places` are the same as in the pool, and each row says that many.
 - Each of the three groups, from the globe by keyboard: row, card, Play, board. Address, title and all five animals of the group.
-- A reload in the middle of a round keeps it. Then "Surprise me" and another group start afresh, and the other way round. A save and a finished round in the old shape still load.
+- A reload in the middle of a round keeps it. Then "Surprise me" and another group start afresh, and the other way round. A save with one suspect from outside the group starts afresh. A save and a finished round in the old shape still load.
+- A continent with under 12 animals (Europe today; a note if there is none): no place in the title, `h1`, menu or replay link, the stored round has none, and a reload keeps the round.
 - A round ends: `pickedGroup` is kept, the group's card counts it, and a "Surprise me" bird isn't counted.
-- Turtles: its card, without and with each badge, then the chapter's home.
+- Turtles: its card, without and with each badge, its two sentences about finds, then the chapter's home.
 - Notices for `?group=dragons`, `?group=` and `?group=turtles`.
-- A mammal round that asks covering shows the class and still hides the order.
-- The globe: no dots, no outline request, still turning with a group picked, and only that group's icons.
+- A mammal round that asks covering, every animal found: the guide shows the class and hides the order. In the journal the Mammals header, the sum of its orders and the `Class` row of a page are one number, without the board's five; after the round it is the full one.
+- The globe: pick a continent, go back, open the groups: the zoom is back at its start. No dots, no outline request, still turning with a group picked, and only that group's icons.
 - 320, 390 and 1280 px, both themes, axe, screenshots.
 
 **Added to existing parts**
 
-- `deals`: 500 games a group. Every set is good, all five are of the group, at most one region question. In the page, one group round is the one the dealer gives.
+- `deals`: 500 games a group. Every set is good and all five are of the group. Rounds with more than one region are counted in the report, and under 10% of the games may have one (today none; on today's draw most amphibian rounds do). None has the key of the same seed's "Surprise me" round. In the page, one group round is the one the dealer gives.
 - `requests`: the groups tab and a picked group ask for nothing, with none, one and all found.
 - `averages`: malformed `pickedGroup` rounds.
 
 **Proof that the rest deals as before:** run the bot's `--deals` for the world and the five continents, and `dealRound` for 500 seeds each, on `1b26a141` and on the branch. Compare everything but the timing line.
 
-**The bot:** `balance-044.ts --places` takes an `Origin` (`world`, `africa`, `birds`), so `group-bot.cjs` isn't needed again.
+**The bot:** `balance-044.ts --places` takes an `Origin` (`world`, `africa`, `birds`) and gives `boardSeedOf` the same group as the game, so `group-bot.cjs` isn't needed again.
 
 **Website**
 
 - Words: step 1 in `Home.tsx:48` becomes "Pick a continent or an animal group", with "You get five look-alike animals from it." The last heading stays; it is still true.
 - **No new screenshots.** It isn't one step. The script retakes all nine, and its seeded round now deals other animals (39, 41, 50, 64, 66, not 23, 29, 50, 56, 61), so every alt text and photo credit would need rewriting by hand. Say so in the Summary.
 
-**Docs:** `CONTEXT.md` (new term **Animal group**; Place, Trail, Counted round, Moves per find), `docs/CLUE_MATCH.md` (globe, address, averages, draw, kept back, tests), `AGENTS.md` (the app's addresses, globe, rules, E2E parts), `README.md` line 3.
+**Docs:** `CONTEXT.md` (new term **Animal group**; Place, Trail, Counted round, Moves per find), `docs/CLUE_MATCH.md` (globe, address, averages, draw, kept back, what "found" counts, tests; the chapter is now linked from the globe), `AGENTS.md` (the app's addresses, globe, rules, E2E parts), `README.md` line 3.
 
 ### Rejected alternatives
 
 - `?place=group:birds`: a place is a continent everywhere else, and an unknown place must go on playing "Surprise me". A group needs the notice.
 - A group in `AnimalRound.place`: the rules would have to learn what it means for regions, and old saves would need a new version.
 - A separate `group` field in the save: two fields to keep in step where one does it.
+- The group in a finished round's key: today's code and an older build skip a key that isn't two numbers.
 - Telling group rounds from "Surprise me" by the mystery's class: impossible, since both have one.
 - Counting every bird round on the Birds card: it would say something else than a continent's card does.
+- Adding up the journal's class header from its orders and leaving `countsByTag`: a page opened from the journal would say 52 of 52 where its header says 47.
 - Weighting the amphibians' decks: all of a five's best decks have the same number of regions.
-- Leaving out the amphibian fives with many regions: 3 of 12 would be left.
+- Leaving out the amphibian fives with many regions: only 3 of the 15 animals' fives would be left.
+- Promising at most one region: an animal that can't make such a five would never be dealt.
 - The new pick for everybody: continents and "Surprise me" must deal as before.
 - Tabs that stay above an open card: switching would need a rule for the picked row, and a small phone loses 48 px.
 - The Turtles row as a straight link: one row of four would behave differently, and its animals and averages would have no place.
-- Loading the chapter's words for the badge: 24 KB, or a part loaded later that can fail.
+- Loading the chapter's words for the badge: about 20 KB, or a part loaded later that can fail.
 - Flying to where a group lives, or dots for its animals: a group has no one place, and dots would show where unfound animals live.
 - Base UI or another tabs library: not installed, and two buttons don't need it.
 
 ### Files
 
 - New: `src/clueGame/origin.ts`, `src/components/globe/{GlobeTabs.tsx,globeTab.ts,choices.ts}`, `src/components/clueGame/tabLook.ts`, `scripts/e2e/groups.mjs`.
-- Game: `ExploreScreen.tsx`, `AnimalGame.tsx`, `useAnimalSession.ts`, `savedGame.ts`, `explorePath.ts`, `questionMatch.ts` (`poolFor`), `dealer.ts`, `animalBoard.ts` (one parameter), `averages.ts`, `spoilers.ts`, `chapterMatch.ts`, `savedBadges.ts`.
-- Globe: `GlobeScreen.tsx`, `PlaceList.tsx`, `PlaceCard.tsx`, `Globe.tsx` (the label), `JournalOverview.tsx` (shared look only).
-- Scripts, tests, site, docs: as under 8.
+- Game: `ExploreScreen.tsx`, `AnimalGame.tsx`, `useAnimalSession.ts`, `savedGame.ts`, `explorePath.ts`, `questionMatch.ts` (`isFrom`, `poolFor`), `dealer.ts`, `animalBoard.ts` (one parameter each on `pickSuspectSet` and `roundStillFits`), `averages.ts`, `spoilers.ts`, `progress.ts`.
+- Badge: `chapterMatch.ts`, `chapterRules.ts` (the constant), `savedBadges.ts`, `ChapterHome.tsx`, `ReviewScreen.tsx`.
+- Globe: `GlobeScreen.tsx`, `PlaceList.tsx`, `PlaceCard.tsx`, `Globe.tsx` (`isWorldView`), `JournalOverview.tsx` (shared look only).
+- Scripts, tests, site, docs: as under 8. Scripts: `balance-044.ts`, `e2e.mjs`, `e2e/{parts,savedRounds,keptKinds,averages,averagesShown,chapter,deals,requests}.mjs`. Tests: `animalBoard.test.ts`, `chapters.test.ts`.
 
 ### Risks
 
 - **A deal changes for a continent by accident.** The comparison with `1b26a141` covers it.
 - **A hidden identity change makes the globe fly again or redraw.** The spin and outline checks cover it.
+- **The zoom out and the spin stop each other.** The spin never moves a map that is moving (`globeSpin.ts`, `step`). The check of the zoom, then of the turning, covers it.
 - **Moving focus to the card changes what a pointer user sees.** The title shows no ring, and nothing scrolls.
 - **CI time.** If `groups` takes over 4 minutes, drop its 1280 px pass first.
 - **Smaller groups later.** One more row in `GROUPS` by order, and `spoilers.ts` must then keep back neither class nor order. Nothing else. For the Summary.
@@ -445,6 +505,40 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+SC: SHOULD-CONSIDER. An item two reviewers share is answered once.
+
+**MUST-FIX**
+
+- Fable 1, Astra 3 (asked and dealt origin): done. `Dealer.origin` is the dealt one; a table under 1 says which is used where. `SavedGame.requested` keeps the asked one. The `groups` part checks a continent that is too small.
+- Fable 2 (`chapter.mjs:804`, `:809`, `:968`): done, with `averagesShown.mjs:106`. I searched all scripts: these four are the only ones.
+- Astra 1 (two rounds, one storage key): done as Gemini proposes, with the group's name in `boardSeedOf`. Measured: 0 shared keys in 2000 seeds a group (39, 18 and 22 before), and continents, "Surprise me" and chapter seeds stay the same.
+- Astra 2 (a resumed round from outside the group): done. `roundStillFits` takes the dealt origin and checks the mystery and every suspect with `isFrom`, which the deal uses too.
+- Gemini 1 (class header and its orders): the fault is real, the fix is another. `countsByTag` leaves a find out of its class while its class or order is kept back. Gemini's own fix would make the header right and the `Class` row of a page one tap away say another number. All three agree in 333 cases.
+
+**Fable: MISSED and SHOULD-CONSIDER**
+
+- MISSED 1 (the pick's test): written out under 3, as the experiment has it.
+- MISSED 2, Astra SC 1 (the globe's animals and the pool's): the `groups` part compares them by id.
+- MISSED 3 (two shapes of animal): `isInGroup` takes the two Latin names in any case; each caller hands over its own.
+- SC 1, Astra SC 3 (zoom): opening the tab zooms out to the whole world. The claim that all finds come round is gone.
+- SC 2 (birds' notes): the 3% and the one point are in the text, and go in the Summary.
+- SC 3: the tuning is under Decisions with its reason. One flag name, `withoutRegions`.
+- SC 4 (figures): measured again on the revised design. Size, trees and activity are 0.32 and 1.44, as Fable counted. The badge's cost is about 20 KB, not 24, and the text says how it was measured.
+- SC 5 (no fixed numbers in checks): done, as a rule at the top of 8.
+
+**Astra: SHOULD-CONSIDER**
+
+- SC 2, Gemini SC 2 (one region at most): a target, not a promise. Guaranteed: never more than the usual five needs. The E2E counts the rounds over one and allows under 10%.
+- SC 4 (Turtles' card): "You've found 3, in any game." and "None found yet."
+- SC 5 (remote not fetched): nothing to design. The release rebases on `origin/main`.
+
+**Gemini: SHOULD-CONSIDER**
+
+- SC 1 (keep the key's form): taken, see Astra 1. Single group deals change, not their odds; measured again anyway, all within the error.
+- SC 2 (swap only for fewer regions): taken, step 4 of the draw. It changes no five today.
+- SC 3 (module cycle): `origin.ts` imports `regions.ts` only.
+- SC 4: `readUnsaved` first in `globeTab.ts`, and `ChapterHome.tsx:28` is in the files: taken. `/explore/?`: not taken. It is today's address of "Surprise me" and works, and nothing here writes it anew.
+
 ## Steps
 
 ## Verification
@@ -456,6 +550,14 @@ SHOULD-CONSIDER:
 
 ## Decisions
 
+- 2027-01-01, Revision. **Amphibian rounds are tuned, though they aren't too hard or too easy.** The reason is what they ask: 2.35 of 4 questions were "where". Only the pick of the five changes, for groups only; no rule's number does. Region questions fall to 0.89 a round at the same difficulty.
+- **At most one region question is a target.** An animal that can't make such a five plays its usual one rather than never come up.
+- **Birds stay a little harder.** The cause is few witness notes, which is content. For the owner, in the Summary.
+- **While a group's round keeps the order back, its board's finds count in no class either.** So the journal and an animal's page say one number.
+- **Turtles opens a card like the other groups, and its Play opens the chapter's home.** Its card says that finds from any game count.
+- **On the groups tab the globe shows the whole world, without dots, with all finds or the picked group's.** (Must do 8.)
+- **No new website screenshots.** It isn't one step.
+
 ## Log
 
 - 2027-01-01 13:47 UTC · Baseline: typecheck, lint and 329 unit tests pass; the code is the one cc-units-and-stats verified today (4326/4327, the one failure passed when run again), and the E2E part `deals` passes here (37/37). The brief's counts hold. Mammals play like a continent, amphibians slightly easier, birds harder. Amphibian rounds ask 2.35 region questions of 4. No code changed.
@@ -463,5 +565,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 14:11 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (what a round is called when a small continent falls back to everywhere; three lines of the `chapter` E2E part that look for `aria-pressed`). Both checked in the code and real; the architect resolves them at Revision, after the other reviews. No code changed.
 - 2027-01-01 14:14 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (a group's round and a "Surprise me" round can share a storage key, so the second isn't counted; a resumed round isn't checked against its group; the asked and the dealt origin, as Fable found). All three checked in the code and real; the first reproduced with seed 132. For the Revision. No code changed.
 - 2027-01-01 14:23 UTC · Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (with class known and order kept back, the journal's Mammals header would count finds its orders don't). Reproduced with the real records: 108 of 500 mammal rounds. Its first suggestion is the better fix for Astra's storage key. For the Revision. No code changed.
+- 2027-01-01 14:37 UTC · Revision: all five MUST-FIX items resolved in the design (asked and dealt origin; the `aria-pressed` rows; the group's name in the board's seed; a resumed round checked against its group; one count for a class). Measured again on the revised draw: amphibians 0.89 region questions a round, no shared storage key in 2000 seeds a group, continents and "Surprise me" deal the same bytes, balance within the bot's error. Checked against the code and the experiments' output. No code changed.
 
 ## Summary
