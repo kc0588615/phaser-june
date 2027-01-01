@@ -102,7 +102,7 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
     <li>
       <button type="button" role="switch" aria-checked={on} onClick={onToggle} className={MENU_ROW}>
         <span className="flex-1">{label}</span>
-        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-color-1' : 'bg-neutral-5'}`} aria-hidden="true">
+        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-color-1' : 'bg-control-edge'}`} aria-hidden="true">
           <span className={`absolute top-xxs h-5 w-5 rounded-full bg-neutral-1 transition-[left] ${on ? 'left-6' : 'left-xxs'}`} />
         </span>
       </button>

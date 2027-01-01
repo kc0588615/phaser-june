@@ -516,7 +516,7 @@ Three steps of work, then the final verification. One item is one session. "§1"
   - Where the save is loaded, not where the round is counted: such a save also shows a false end card. In `savedGame.ts` a small check of its own beside `fitsShape` (whose unit test uses an end on a playing round on purpose: leave both alone): no `end` while the round's status is neither `found` nor `lost`, else `end.outcome` equals the status. `useAnimalSession.ts` asks it with `fitsShape`, so a misfit goes the way of every save that doesn't fit: dropped, and a new game starts.
   - E2E first, in `averages.mjs`: with `resumeWith`-style edits of the save, each misfit above loads a round in play, with nothing kept and no end card. The good saves are in the laps already.
   - (Q); (E) with `E2E_PARTS=journal,chapter`; (A).
-- [ ] **F3. A switch that is off can be seen** (MUST-FIX 3).
+- [x] **F3. A switch that is off can be seen** (MUST-FIX 3).
   - How it could fail: the thumb on its track, or the track on the menu, is under 3:1, on or off, in light or dark.
   - `AnimalSheets.tsx`, `SwitchRow`: the track when off is `bg-control-edge` in place of `bg-neutral-5`. One class, for all the menu's switches. Worked out from the tokens: the thumb on it 3.48:1 light and 4.29:1 dark (today 1.60 and 2.62); the track on the menu 3.16 and 3.22 (today 1.45 and 1.97). `check-theme.mjs` already holds `control-edge` to 3:1 on both.
   - E2E first, in `journal.mjs` where the lap `units` opens the menu: the colors as drawn, on and off, in both themes, by `scripts/contrast.mjs`. Let the color change finish before reading.
@@ -629,6 +629,7 @@ SHOULD-CONSIDER:
 - **C1. Astra's three MUST-FIX items are all accepted** (F1 to F3). The first two need storage that someone or something has damaged; the brief says anything malformed is dropped.
 - **C2. The switch's fix reaches the menu's older switches too.** Their off state was this faint on `main` already. They are one component, and a new switch that looks different from its neighbors would be worse. Only the off track gets darker. While a mouse is over a row the track is 2.77:1 (light) and 2.45:1 (dark) on the row, but the thumb on the track, which says on or off, stays above 3:1.
 - **C3. Astra's SHOULD-CONSIDER items go to the Summary,** not into the work, but for what F1 and F2 cover of the third. The first: a result storage refused can, on a later try, replace the one another tab kept for the same deal; it still counts once.
+- **C4. The switches' check has a file of its own,** `scripts/e2e/menuSwitches.mjs`, as U2 and A1 did. It is still in the lap `units`, and it looks at every switch of the menu, not only the new one. A file alone can also be run alone, in seconds: `$S/scripts/menu-switches.mjs`.
 
 ## Log
 
@@ -645,5 +646,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 10:12 UTC · Code review (Astra), against `main`: APPROVE_WITH_CHANGES, three MUST-FIX, each checked in the code and accepted: a round under a made-up key counts, a damaged save counts as a loss, and a switch that is off is too faint. Steps F1 to F3 added. No code changed.
 - 2027-01-01 10:24 UTC · F1: only a key of the form `<board seed>:<mystery id>` counts as a finished round, its time must be exactly as the app writes it, and a blank chapter name is refused. Before the fix, `parseRound` took "5", "2026-12-20", February 31 and a chapter named " "; now it drops them. The E2E's old blank-chapter case proved nothing (its record had a place too, a fault of its own), so it now stands alone. typecheck, lint, 329 unit tests pass; E2E `journal` 772/772, nothing not reached, no console errors, 556 s (`$S/step-e2e/`).
 - 2027-01-01 10:52 UTC · F2: a saved round whose end doesn't match its state is dropped at the load, and a new round starts (`endFits` in `savedGame.ts`). Nine misfits in the E2E; each failed before the fix, most with a false loss counted. typecheck, lint, 329 unit tests pass; E2E `journal,chapter` 1725/1725, nothing not reached, no console errors, journal 578 s (`$S/step-e2e/`).
+- 2027-01-01 11:07 UTC · F3: the menu's switches can be seen when off, in both themes: thumb on track 3.48:1 light and 4.29:1 dark (before 1.60 and 2.62), track on menu 3.16 and 3.22 (before 1.45 and 1.97). The new check reads the colors as drawn, on and off; it failed before the fix and passes after. Looked at the menu in both themes. typecheck, lint, 329 unit tests pass; E2E `journal` 782/782, nothing not reached, no console errors, 584 s (`$S/step-e2e/`).
 
 ## Summary

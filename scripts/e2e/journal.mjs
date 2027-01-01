@@ -15,6 +15,7 @@ import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { averagesWanted, dealNow, keptRounds, plantRounds, readAverages } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
+import { checkMenuSwitches } from './menuSwitches.mjs';
 import { isMetric, isRate, isUs, metricSeen, watchUnits } from './metricWords.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
@@ -561,12 +562,13 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     }
     await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await closeJournal(tab);
+    const switches = await checkMenuSwitches({ tab, check, screenshot });
     const wasOn = await flipUnits();
     await openJournal(tab);
     check('journal: the units switch is off at first, and on after a tap', wasOff === 'false' && wasOn === 'true', JSON.stringify([wasOff, wasOn]));
     const changed = (await visitAll(ids)).flatMap(({ page: whole }, i) => (same(textsOf(whole), asWritten.get(ids[i])) ? [] : [ids[i]]));
     check('journal: with the switch off again, every page reads as before', changed.length === 0, listed(changed));
-    report.journal.units = { changed: pairs.filter(({ metric, us }) => metric !== us).length, weights, rates: [...new Set(stayed.map(({ us }) => us))] };
+    report.journal.units = { changed: pairs.filter(({ metric, us }) => metric !== us).length, weights, rates: [...new Set(stayed.map(({ us }) => us))], switches };
     lap('units');
     // The world regions: Back, from the second tile of an animal of two regions and from one more; both views with every group open.
     const isTwoRealm = ({ id }) => Object.keys(groupsOf.get(id) ?? {}).filter(key => key.startsWith('realm:')).length === 2;
