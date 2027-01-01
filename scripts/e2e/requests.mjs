@@ -195,9 +195,14 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
         };
         const mark = () => ({ ours: ours.length, wikimedia: mine.received.length });
         const askedSince = from => ({ ours: ours.slice(from.ours).map(({ line }) => line), wikimedia: mine.received.slice(from.wikimedia) });
+        const onTheirWay = () => [...pending.values()].map(({ url }) => url);
+        /** Names what is still on its way as never ended, and waits for it no more. */
+        const giveUpOnPending = step => {
+          unended.push(...onTheirWay().map(url => ({ step, url })));
+          pending.clear();
+        };
         const settled = async what => {
           const count = () => ours.length + mine.received.length;
-          const onTheirWay = () => [...pending.values()].map(({ url }) => url);
           let last = count(), since = Date.now();
           for (const end = Date.now() + STEP_MS;; await sleep(100)) {
             signal.throwIfAborted();
@@ -205,8 +210,7 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
             const quietFor = Date.now() - Math.max(since, traffic.changedAt);
             if (pending.size === 0 && quietFor >= QUIET_MS) return;
             if (quietFor >= UNENDED_MS) {
-              unended.push(...onTheirWay().map(url => ({ step: what, url })));
-              pending.clear();
+              giveUpOnPending(what);
               return;
             }
             if (Date.now() > end) throw new Error(`requests never stopped after ${what} (on their way: ${onTheirWay().join(' ') || 'none'})`);
@@ -216,7 +220,13 @@ export async function checkRequests({ browser, base, seed, setUpPage, watch, imp
           await openTheJournal(tab);
           await settled('the journal opened');
         };
-        return await run({ ...tab, go, reload, mark, askedSince, settled, openJournal });
+        try {
+          return await run({ ...tab, go, reload, mark, askedSince, settled, openJournal });
+        } catch (error) {
+          // A wait that timed out may have waited for one of these. A lane stopped by another's failure proves nothing.
+          if (!signal.aborted) giveUpOnPending(error.message);
+          throw error;
+        }
       } finally {
         signal.removeEventListener('abort', onStop);
         await dispose();
