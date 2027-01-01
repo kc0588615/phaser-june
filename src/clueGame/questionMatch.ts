@@ -92,7 +92,7 @@ const SHORT_TEXT: Record<string, string> = {
   'trees:yes': 'Lives in trees?',
   'birth:eggs': 'Lays eggs?', 'birth:live': 'Gives birth to live young?',
   'young:one': '1 or 2 young at a time?', 'young:few': '3 to 10 young at a time?', 'young:many': 'Over 10 young at once?',
-  'lifespan:short': 'Lives under 5 years?', 'lifespan:medium': 'Lives 5 to 20 years?', 'lifespan:long': 'Lives over 20 years?',
+  'lifespan:short': 'Lives under 5 years?', 'lifespan:medium': 'Oldest known lived 5 to 20 years?', 'lifespan:long': 'Lives over 20 years?',
   'system:terrestrial': 'Lives on land?', 'system:freshwater': 'Lives in fresh water?', 'system:marine': 'Lives in the sea?',
   'habitat:forest': 'Lives in forests?', 'habitat:savanna': 'Lives in savanna?', 'habitat:shrubland': 'Lives in shrubland?',
   'habitat:grassland': 'Lives in grassland?', 'habitat:wetlands': 'Lives in wetlands?', 'habitat:rocky': 'Lives in rocky places?',

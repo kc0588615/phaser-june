@@ -28,7 +28,7 @@ A question that was never asked can show a wrong record for the first time. So e
 
 ## Fixed
 
-1. **Copy: "Does it live 5 to 20 years?" got a No from animals whose page says they do.** The Jaguar's says "Wild jaguars live 11 to 12 years; in zoos some reach 28"; the Tiger's and Grévy's Zebra's are alike. The record is the longest known age, and the question didn't say so. It is now "Did the oldest one known live 5 to 20 years?".
+1. **Copy: "Does it live 5 to 20 years?" got a No from animals whose page says they do.** The Jaguar's says "Wild jaguars live 11 to 12 years; in zoos some reach 28"; the Tiger's and Grévy's Zebra's are alike. The record is the longest known age, and the question didn't say so. It is now "Did the oldest one known live 5 to 20 years?". The short form in the field guide says it too: "Oldest known lived 5 to 20 years?".
 
 ## Left as they are
 

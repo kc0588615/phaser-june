@@ -727,7 +727,7 @@ One revision, 2026-12-31. Every MUST-FIX is taken. Checked on the prototype; no 
     - Reply lines: the build's last two lines; drawings to redo, and why; Haiti yes or no.
   - Checks: `npm run lint`; `live-questions.mjs` passes on the dev server; `bash -n $S/release-smoke.sh`. A fault the playtest finds is fixed here, then (Q) and the E2E part that covers it.
 
-- [ ] **7. The short lifespan question says what its record means (code review 1).** `SHORT_TEXT['lifespan:medium']` in `src/clueGame/questionMatch.ts`: "Lives 5 to 20 years?" becomes "Oldest known lived 5 to 20 years?". The field guide and the screen-reader labels show it.
+- [x] **7. The short lifespan question says what its record means (code review 1).** `SHORT_TEXT['lifespan:medium']` in `src/clueGame/questionMatch.ts`: "Lives 5 to 20 years?" becomes "Oldest known lived 5 to 20 years?". The field guide and the screen-reader labels show it.
   - The column label "5–20 years?" stays: a column takes two short lines, and a tap on it gives the full question.
   - Checks: (Q); (E) `deals,card`. Look at the field guide of an animal in a round that asks it (South America, seed 6: the Jaguar), light and dark: the row wraps cleanly beside its answer.
 
@@ -845,6 +845,7 @@ SHOULD-CONSIDER:
 - **S16.** The playtest has two more rounds than planned, both "Surprise me": the five continents can't ask all eight tags and deal 45 and 49 in one round each.
 - **S17.** All three MUST-FIX items of the code review are accepted, as steps 7 to 9. The first ends S14's "the short forms stay". The second was reproduced (`$S/scripts/no-session.mjs`: Node exits 1). The third is narrower than written: such a run fails anyway, by "the checks ran to the end", but "every request ended" passes and the address isn't named.
 - **S18.** The review's note on freshness is settled: `git fetch` worked in this session, and `origin/main` is still `2f3d5872`.
+- **S19.** The E2E of a small step may run on one dev server kept up by `$S/scripts/live-server.sh` (same pool, same output folder as `e2e:fresh`), so the looks and the E2E share one cold start. Parts still run one after another: two browsers at once on 2 CPUs would upset the checks on time. The final Verification uses `e2e:fresh`.
 - **Counts and difficulty,** in full in `$S/question-counts.md` (made by `$S/scripts/counts.py`):
 
   | In 100 rounds on the continents | Before | After |
@@ -877,6 +878,7 @@ SHOULD-CONSIDER:
 - 2026-12-31 23:28 UTC · Step 5: the eight questions have their drawings; none keeps its category's mark. Two tries, six new agents: the readers named all eight, large and small, and none is false (table under Steps). The 22 old drawings are unchanged, compared as markup. Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550, nothing not reached. The eight on one page: `$S/drawings/new-eight.png`, made by `$S/scripts/new-eight.mjs`.
 - 2026-12-31 23:55 UTC · Step 6: seven rounds played on the new pool, one a continent and two "Surprise me", asking all eight new questions and the Caribbean, with 45 and 49 dealt; all found, no fault, every screenshot looked at, light and dark (`docs/playtests/2026-12-31-question-variety.md`). Every answer to a newly asked question was compared with the animal's page, in every group that can ask it (`$S/new-answers.txt`): no wrong record, one wrong wording, fixed (S14). Typecheck, lint and 329 unit tests pass; E2E `panel` 550/550. For the release: `$S/scripts/live-questions.mjs` passes on the dev server (seeds 208 and 192), `$S/release-smoke.sh` parses, and the owner's item is drafted in `$S/handoff-item.md`.
 - 2026-12-31 23:59 UTC · Code review (Astra): APPROVE_WITH_CHANGES, 3 MUST-FIX, all checked against the code and accepted: the short lifespan question, an uncaught "no such tab" answer in `cdp.mjs` (reproduced), and a stalled request that isn't named. They are steps 7 to 9. No app code changed.
+- 2027-01-01 00:11 UTC · Step 7: the field guide and the screen-reader labels now ask "Oldest known lived 5 to 20 years?". Looked at on the Jaguar's card (South America, seed 6) at 320, 390 and 1280 px, light and dark, open and answered: two lines on phones, one on desktop, nothing cut (`$S/lifespan-look/`, made by `$S/scripts/look-lifespan.mjs`). Typecheck, lint and 329 unit tests pass; E2E `deals,card` on the live pool 229/229, nothing not reached.
 
 ## Summary
 
