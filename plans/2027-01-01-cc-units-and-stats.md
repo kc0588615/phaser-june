@@ -2,7 +2,7 @@
 mission: cc-units-and-stats
 project: critter-connect
 branch: agent/cc-units-and-stats
-status: active
+status: done
 started: 2027-01-01 07:02 UTC
 ---
 
@@ -521,7 +521,7 @@ Three steps of work, then the final verification. One item is one session. "§1"
   - `AnimalSheets.tsx`, `SwitchRow`: the track when off is `bg-control-edge` in place of `bg-neutral-5`. One class, for all the menu's switches. Worked out from the tokens: the thumb on it 3.48:1 light and 4.29:1 dark (today 1.60 and 2.62); the track on the menu 3.16 and 3.22 (today 1.45 and 1.97). `check-theme.mjs` already holds `control-edge` to 3:1 on both.
   - E2E first, in `journal.mjs` where the lap `units` opens the menu: the colors as drawn, on and off, in both themes, by `scripts/contrast.mjs`. Let the color change finish before reading.
   - (Q); (E) with `E2E_PARTS=journal`; (A). Look at the menu in both themes.
-- [ ] **S4. Final verification,** once `## Code review (Astra)` is filled and the fixes it asks for are done: everything under **Verification**, then the Summary.
+- [x] **S4. Final verification,** once `## Code review (Astra)` is filled and the fixes it asks for are done: everything under **Verification**, then the Summary.
 
 ## Verification
 
@@ -630,6 +630,9 @@ SHOULD-CONSIDER:
 - **C2. The switch's fix reaches the menu's older switches too.** Their off state was this faint on `main` already. They are one component, and a new switch that looks different from its neighbors would be worse. Only the off track gets darker. While a mouse is over a row the track is 2.77:1 (light) and 2.45:1 (dark) on the row, but the thumb on the track, which says on or off, stays above 3:1.
 - **C3. Astra's SHOULD-CONSIDER items go to the Summary,** not into the work, but for what F1 and F2 cover of the third. The first: a result storage refused can, on a later try, replace the one another tab kept for the same deal; it still counts once.
 - **C4. The switches' check has a file of its own,** `scripts/e2e/menuSwitches.mjs`, as U2 and A1 did. It is still in the lap `units`, and it looks at every switch of the menu, not only the new one. A file alone can also be run alone, in seconds: `$S/scripts/menu-switches.mjs`.
+- **V1. The final E2E ran in two halves, one right after the other,** on one dev server: `game,card,requests`, then `chapter,panel,journal,deals`. All seven parts ran. Side by side was not safe: one half alone peaks at 94–99% of both CPUs, and the E2E times its loads.
+- **V2. One setup check of the `panel` part failed in that run and passed when the part ran again** (550/550): "a cascade: the same color clears twice within a gem's flight". The check needs its two clears under 600 ms apart. They were 770 ms apart that time, and 357 to 372 ms in the other three reports (the last mission's, the baseline, the second run). The two checks of what the player sees in that cascade passed both times. This branch changes neither the board's code nor the check. It is a hitch in the test, so it doesn't hold the release. Both reports are kept.
+- **V3. No check is lost:** all 1905 kinds of check in the last full run are in this one, and 114 are new.
 
 ## Log
 
@@ -647,5 +650,37 @@ SHOULD-CONSIDER:
 - 2027-01-01 10:24 UTC · F1: only a key of the form `<board seed>:<mystery id>` counts as a finished round, its time must be exactly as the app writes it, and a blank chapter name is refused. Before the fix, `parseRound` took "5", "2026-12-20", February 31 and a chapter named " "; now it drops them. The E2E's old blank-chapter case proved nothing (its record had a place too, a fault of its own), so it now stands alone. typecheck, lint, 329 unit tests pass; E2E `journal` 772/772, nothing not reached, no console errors, 556 s (`$S/step-e2e/`).
 - 2027-01-01 10:52 UTC · F2: a saved round whose end doesn't match its state is dropped at the load, and a new round starts (`endFits` in `savedGame.ts`). Nine misfits in the E2E; each failed before the fix, most with a false loss counted. typecheck, lint, 329 unit tests pass; E2E `journal,chapter` 1725/1725, nothing not reached, no console errors, journal 578 s (`$S/step-e2e/`).
 - 2027-01-01 11:07 UTC · F3: the menu's switches can be seen when off, in both themes: thumb on track 3.48:1 light and 4.29:1 dark (before 1.60 and 2.62), track on menu 3.16 and 3.22 (before 1.45 and 1.97). The new check reads the colors as drawn, on and off; it failed before the fix and passes after. Looked at the menu in both themes. typecheck, lint, 329 unit tests pass; E2E `journal` 782/782, nothing not reached, no console errors, 584 s (`$S/step-e2e/`).
+- 2027-01-01 12:16 UTC · S4, final verification, on `36616496`: typecheck, lint, 329 unit tests, build and `site:build` pass; `live-check.mjs` on the build all OK; website 444/444. E2E, all seven parts in two halves: 2036/2036 and 2290/2291, nothing not reached, no console errors, no failed requests. The one failure is a hitch in the `panel` part's setup (V2); that part again: 550/550. Looked at the globe, the round, review and page in pounds, the averages (full, empty, kept back) and the globe's card. Artifact `$S/e2e-final/`.
 
 ## Summary
+
+All three parts work and are checked. Not live yet: the release is next.
+
+**What changed**
+- **Pounds and feet.** A switch in the game's menu, off at first. On, nothing metric shows or is read out in rounds, the panel, cards, the journal, notes, the log or a chapter's review. Three notes that count animals per square kilometer or hectare stay metric, whole (animals 74, 98 and 106). Off, every text is as before.
+- **Globe icons.** They stay on their place while the globe turns: 0 px off, 0.702 px before.
+- **Your averages.** In the field journal, under the family tree, closed at first: moves per find and rounds found, for all rounds, per continent and per animal group. A continent's card on the globe has one line of it.
+- The menu's switches are easier to see when off.
+- The website's privacy page says that finished rounds are kept on the device.
+
+**What counts**
+- Rounds start from zero. Older ones can't be counted, and the journal says so.
+- A chapter's rounds count under their animal group only (R2).
+- A find by name is a find, and its moves count (R3). A lost round counts as played, never in the moves.
+- A game from a link with a seed counts once per deal (R4).
+- Turtles stand under "Reptiles", as in the family tree (R5).
+
+**Verification**
+- Artifact: `/srv/critter-ai/agent-state/missions/cc-units-and-stats/e2e-final/` (`part-a`, `part-b`, `panel-again`, `site-report.json`, logs).
+- 4326 of 4327 E2E checks passed. The one failure was a hitch in a test's setup, and passed when run again (V2).
+- To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=90 npm run e2e:fresh`, seed 7.
+- The full E2E now takes 52 min here, 46 before. CI took 31 to 34 min, so expect 36 to 40; it stops at 45. The next mission shouldn't add much without joining cases.
+
+**Reviews**
+- Architecture: Fable, Astra and Gemini each APPROVE_WITH_CHANGES; all seven MUST-FIX items done.
+- Code: Astra, APPROVE_WITH_CHANGES; all three MUST-FIX items done (F1 to F3).
+
+**Left for later** (Astra's SHOULD-CONSIDER)
+- If the device refuses to save a round and another tab saved the same deal, a later try can replace that tab's result. It still counts once.
+- Temperatures below zero and ranges with a hyphen would convert wrongly. No record has one today; check before adding one.
+- More damaged-storage cases: F1 and F2 cover those Astra named.
