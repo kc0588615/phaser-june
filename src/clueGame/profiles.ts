@@ -7,7 +7,7 @@
 import type { SpeciesClueCategory } from '@/clueGame/categories';
 import { FULL_CITATION_KEYS, renderCitation, type CitationSource, type CitedPage } from '@/clueGame/citations';
 import type { ContentRows } from '@/clueGame/pool';
-import { isoAliasTarget, regionOfCountry } from '@/clueGame/regions';
+import { countryName, isoAliasTarget, regionOfCountry } from '@/clueGame/regions';
 import { signProblems } from '@/clueGame/signs';
 import { FAMILY_NAMES, ORDER_NAMES } from '@/clueGame/speciesInfo';
 import { COMPLETE_PREFIXES, EXCLUSIVE_PREFIXES, prefixOf, type RealmTag } from '@/clueGame/traits';
@@ -39,8 +39,9 @@ export interface AnimalProfile {
   /**
    * trend: leave it out when the assessment doesn't give one. notPresent: countries the same assessment's Country
    * Occurrence list marks extinct, possibly extinct or presence uncertain; they leave the country clue and the regions.
+   * alsoPresent: countries on the range map whose share is under `content -- ranges`' area line, kept by the owner's decision.
    */
-  redList: { category: RedListCode; year: number; trend?: 'increasing' | 'stable' | 'decreasing' | 'unknown'; url: string; notPresent?: Array<{ code: string; status: NotPresentStatus }> };
+  redList: { category: RedListCode; year: number; trend?: 'increasing' | 'stable' | 'decreasing' | 'unknown'; url: string; notPresent?: Array<{ code: string; status: NotPresentStatus }>; alsoPresent?: string[] };
   systems: System[];
   /** IUCN habitat classes and kinds, e.g. 'savanna', 'savanna:dry', 'rocky'. */
   habitats: string[];
@@ -242,10 +243,12 @@ export const REALM_LABEL: Record<RealmTag, { plain: string; realm: string }> = {
   'realm:antarctic': { plain: 'Antarctica', realm: 'Antarctic' },
 };
 
-/** The confirmed extant range: the range maps' countries without redList.notPresent, in the same order. */
+/** The confirmed extant range: the range maps' countries without redList.notPresent, in the same order, then redList.alsoPresent. */
 export function presentCountries(profile: Pick<AnimalProfile, 'range' | 'redList'>): Array<{ code: string; name: string }> {
   const gone = new Set((profile.redList?.notPresent ?? []).map(entry => entry.code));
-  return (profile.range?.countries ?? []).filter(country => !gone.has(country.code));
+  const mapped = profile.range?.countries ?? [];
+  const added = (profile.redList?.alsoPresent ?? []).filter(code => !mapped.some(country => country.code === code));
+  return [...mapped, ...added.map(code => ({ code, name: countryName(code) ?? code }))].filter(country => !gone.has(country.code));
 }
 
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
@@ -396,6 +399,11 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
     else if (!/^[A-Z]{3}$/.test(code) || regionOfCountry(code) === null) problems.push(`redList.notPresent[${i}]: "${code}" is not a known 3-letter uppercase country code`);
     if (!NOT_PRESENT_STATUSES.includes(status)) problems.push(`redList.notPresent[${i}]: status must be one of ${NOT_PRESENT_STATUSES.join(', ')}`);
     if (seen.has(code)) problems.push(`redList.notPresent[${i}]: "${code}" is listed twice`);
+    seen.add(code);
+  }
+  for (const code of profile.redList?.alsoPresent ?? []) {
+    if (isoAliasTarget(code) || !/^[A-Z]{3}$/.test(code) || countryName(code) === null) problems.push(`redList.alsoPresent: "${code}" is not a Natural Earth 3-letter country code`);
+    if (seen.has(code)) problems.push(`redList.alsoPresent: "${code}" is listed twice, or is in notPresent too`);
     seen.add(code);
   }
   if ((profile.range?.countries.length ?? 0) > 0 && presentCountries(profile).length === 0) problems.push('redList.notPresent removes every country in range.countries');

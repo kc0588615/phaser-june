@@ -13,7 +13,10 @@
     "category": "LC",
     "year": 2020,
     "trend": "unknown",
-    "url": "https://www.iucnredlist.org/species/20321/22327218"
+    "url": "https://www.iucnredlist.org/species/20321/22327218",
+    "alsoPresent": [
+      "HTI"
+    ]
   },
   "systems": [
     "terrestrial"
