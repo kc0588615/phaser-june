@@ -5,8 +5,12 @@ const ALSO_KEPT = {
   'habitat:marine': ['system'], 'system:marine': ['habitat'],
 };
 
-/** The kinds kept back in a round that asks these tags (whole tags: the sea's two questions keep back more than their kind). */
-export const keptKinds = tags => new Set(['family', ...tags.flatMap(tag => {
-  const kind = tag.slice(0, tag.indexOf(':'));
-  return [kind, ...(ALSO_KEPT[kind] ?? []), ...(ALSO_KEPT[tag] ?? [])];
-})]);
+/** The kinds kept back in a round that asks these tags (whole tags: the sea's two questions keep back more than their kind). `isGroup`: an animal group was dealt, so the player knows the class. */
+export function keptKinds(tags, isGroup = false) {
+  const kinds = new Set(['family', ...tags.flatMap(tag => {
+    const kind = tag.slice(0, tag.indexOf(':'));
+    return [kind, ...(ALSO_KEPT[kind] ?? []), ...(ALSO_KEPT[tag] ?? [])];
+  })]);
+  if (isGroup) kinds.delete('class');
+  return kinds;
+}

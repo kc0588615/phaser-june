@@ -15,6 +15,7 @@ import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { averagesWanted, dealNow, keptRounds, plantRounds, readAverages } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
+import { keysOf } from './keys.mjs';
 import { checkMenuSwitches } from './menuSwitches.mjs';
 import { isMetric, isRate, isUs, metricSeen, watchUnits } from './metricWords.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
@@ -174,7 +175,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     };
     const tab = await newTab();
     const { page, evaluate, waitFor } = tab;
-    const { deal, dealTurtles, load, resumeWith, playAnd } = savedRounds(tab, { base, seed, continent: CONTINENT });
+    const { deal, dealTurtles, load, resumeWith, playAnd } = savedRounds(tab, { base, seed, origin: CONTINENT });
     const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { CLASS_NAMES, COLUMN_LABEL, traitLabel }, { ORDER_NAMES }, { REALM_LABEL }, { inUsUnits }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles', 'clueGame/units'].map(name => importSrc(`${name}.ts`)));
     const pool = await (await fetch(`${base}/api/clue-game/pool/`)).json();
     const animals = animalsFromPool(pool);
@@ -593,18 +594,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     // By keyboard alone, from the button that closes the journal: a class, an animal's page, back, the other view; Escape closes from a page and from the overview.
     await closeJournal(tab);
     await openJournal(tab);
-    const press = async (key, { shift = false } = {}) => {
-      const [windowsVirtualKeyCode, text] = { Tab: [9], Enter: [13, '\r'], Escape: [27] }[key];
-      for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode, modifiers: shift ? 8 : 0, ...(type === 'keyDown' && text ? { text } : {}) });
-    };
-    /** Tab until the focus is on what matches; false after `most`. */
-    const tabTo = async (selector, { shift = false, most = 12 } = {}) => {
-      for (let n = 0; n < most; n++) {
-        await press('Tab', { shift });
-        if (await evaluate(selector => document.activeElement.matches(selector), selector)) return true;
-      }
-      return false;
-    };
+    const { press, tabTo } = keysOf(tab);
     const focused = () => evaluate(() => document.activeElement.outerHTML.slice(0, 120));
     const isClosed = () => journalGone(tab).then(() => true, () => false);
     await evaluate(journal => document.querySelector(`${journal} button[aria-label="Close journal"]`).focus(), JOURNAL);
@@ -659,7 +649,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     lap('looks');
     // A size between two limits has the longest words.
     const fastRound = seedFor(CONTINENT, (_kinds, _id, { orders, notesLeft }) => orders.some(({ tag }) => ['size:small', 'size:medium', 'size:large'].includes(tag)) && notesLeft.some(({ sign }) => sign === FAST_RUNNER));
-    report.journal.unitsRound = await checkRoundInUnits({ tab, game: savedRounds(tab, { base, seed: fastRound, continent: CONTINENT }), sizes: [NARROW, SHORT, PHONE], setSize, flipUnits, nameOf: id => plain(commonName.get(id)), check, screenshot });
+    report.journal.unitsRound = await checkRoundInUnits({ tab, game: savedRounds(tab, { base, seed: fastRound, origin: CONTINENT }), sizes: [NARROW, SHORT, PHONE], setSize, flipUnits, nameOf: id => plain(commonName.get(id)), check, screenshot });
     lap('units in a round');
     // ---- A round running: what its board's pages keep back ----
 
@@ -667,7 +657,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const classes = [...new Set(pool.species.map(species => species.className))];
     const known = [...classes.map(name => pool.species.find(species => species.className === name && species.id !== metAnimal.id)), pool.species.find(isTwoRealm)].map(species => species.scientificName);
 
-    const roundOn = (continent, wanted) => Object.assign(() => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent }).deal(), { continent });
+    const roundOn = (continent, wanted) => Object.assign(() => savedRounds(tab, { base, seed: seedFor(continent, wanted), origin: continent }).deal(), { continent });
     /** The averages in both themes, on a phone and on the narrowest. */
     const shootAverages = async name => {
       for (const size of [PHONE, NARROW]) {
@@ -853,7 +843,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     if (!twoRealmSeed) throw new Error(`no continent deals a mystery of two regions`);
     await evaluate(key => localStorage.removeItem(key), JOURNAL_STORAGE_KEY);
     const tabB = await newTab();
-    const [gameA, gameB] = [tab, tabB].map(at => savedRounds(at, { base, seed: twoRealmSeed, continent: place }));
+    const [gameA, gameB] = [tab, tabB].map(at => savedRounds(at, { base, seed: twoRealmSeed, origin: place }));
     const setPhone = at => at.page('Emulation.setDeviceMetricsOverride', { width: PHONE[0], height: PHONE[1], deviceScaleFactor: 2, mobile: true });
     const closeTab = ({ targetId }) => browser.send('Target.closeTarget', { targetId });
     const inFront = async at => { await at.page('Page.bringToFront'); await at.waitFor(() => document.visibilityState === 'visible', 'the tab in front', 10_000); };

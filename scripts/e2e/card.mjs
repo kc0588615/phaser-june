@@ -9,6 +9,7 @@ import { BOARD_KEY, CARD } from './chapterKeys.mjs';
 import { drag as dragFrom } from './drag.mjs';
 import { GUIDE, showGuide } from './guideCard.mjs';
 import { keptKinds } from './keptKinds.mjs';
+import { keysOf } from './keys.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
@@ -68,8 +69,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
     const animals = animalsFromPool(await (await fetch(`${base}/api/clue-game/pool/`)).json());
     const animalOf = id => animals.find(animal => animal.id === id);
     const seedFor = await seedFinder(importSrc, animals);
-    const { dealTurtles } = savedRounds(tab, { base, seed, continent: 'africa' });
-    const roundsOn = (continent, wanted) => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent });
+    const { dealTurtles } = savedRounds(tab, { base, seed, origin: 'africa' });
+    const roundsOn = (continent, wanted) => savedRounds(tab, { base, seed: seedFor(continent, wanted), origin: continent });
 
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const setSize = async ([width, height, mobile]) => {
@@ -77,10 +78,7 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
       await waitFor(width => innerWidth === width, 'the new size', 5000, width);
       await sleep(500); // the board settles into it
     };
-    const KEYS = { Tab: 9, Enter: 13, Escape: 27, End: 35, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
-    const press = async (key, { shift = false } = {}) => {
-      for (const type of ['keyDown', 'keyUp']) await page('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: KEYS[key], modifiers: shift ? 8 : 0, ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
-    };
+    const { press } = keysOf(tab);
     const clueNow = () => evaluate(() => window.__cc.clue());
     const read = () => evaluate(guide => window.__readCard(guide), GUIDE);
     const click = selector => evaluate(selector => { document.querySelector(selector).click(); }, selector);

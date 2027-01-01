@@ -354,7 +354,7 @@ test('D1: the best decks are those a search of every deck finds', () => {
 const dealers = new Map<ContinentKey | null, Dealer>();
 /** A real place's dealer (once per place: the tests share them). */
 function dealerOf(place: ContinentKey | null): Dealer {
-  if (!dealers.has(place)) dealers.set(place, dealerFor(book, poolFor(animals, place), place, ANIMAL_RULES));
+  if (!dealers.has(place)) dealers.set(place, dealerFor(book, place, ANIMAL_RULES));
   return dealers.get(place)!;
 }
 
@@ -398,7 +398,7 @@ test('D3: the questions don\'t follow the browser\'s language', () => {
 
 /** A dealer for one made-up set, each question counted as `count` says (1 unless given). */
 const madeUpDealer = ({ book: caseBook, set, place }: (typeof SYNTH)[number], count: Record<string, number> = {}): Dealer =>
-  ({ place, sets: [set], askable: new Map(questionGroups(caseBook, set, place).flat().map(({ tag }) => [tag, count[tag] ?? 1])) });
+  ({ origin: place, sets: [set], askable: new Map(questionGroups(caseBook, set, place).flat().map(({ tag }) => [tag, count[tag] ?? 1])) });
 // One deck only: four questions, each the only one of its split.
 const oneDeck = synth({
   size: [['large', 'small'], 'large', ['large', 'small'], 'large', 'large'], social: [['alone', 'groups'], 'groups', 'groups', 'groups', 'groups'],

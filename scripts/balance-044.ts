@@ -5,7 +5,7 @@
 // a move's first clear (deterministic, and the game shows it); none sees future
 // refills or answers not yet earned, except the oracle, a diagnostic that knows the
 // mystery from the start. Plan 054: locker, autoguess and scribbler name early (scribbler pencils at random).
-//   node scripts/run-typescript.mjs scripts/balance-044.ts [--rounds 400] [--seed 44] [--places africa,asia]
+//   node scripts/run-typescript.mjs scripts/balance-044.ts [--rounds 400] [--seed 44] [--places africa,birds,world]
 //     [--moves 30] [--order 20] [--board 7] [--witness 0.03] [--start-witness 1] [--stars 8,14] [--players careful,novice,expert,reader,guesser,random,oracle,locker,autoguess,scribbler,dabbler] [--dab 1]
 //     [--explain N]   (print round N's suspects, clue table and notes instead)
 //     [--scout on|off] [--knows size,covering]   (plan 045 scouting, on in the rules: suspects' answers start hidden
@@ -31,6 +31,7 @@ import { contentSources } from '../src/lib/contentCitations';
 import {
   CATEGORY_LABELS, CHARGE_CATEGORIES, FIXED_QUESTION_TAGS, PREFIX_CATEGORY, makeBook, poolFor, prefixOf, type Animal, type Book,
 } from '../src/clueGame/questionMatch';
+import { continentIn, groupIn, isContinent, isRoundGroup, type Origin } from '../src/clueGame/origin';
 import { MIN_PLACE_ANIMALS } from '../src/clueGame/places';
 import { animalsFromProfiles } from '../src/clueGame/questionMatchContent';
 import type { ContinentKey } from '../src/clueGame/regions';
@@ -57,6 +58,13 @@ const PLAYER_NOTES: Record<Player, string> = {
 function arg(name: string, fallback: string): string {
   const at = process.argv.indexOf(`--${name}`);
   return at > 0 ? process.argv[at + 1] : fallback;
+}
+
+/** What a name of --places deals from. Throws for a name the game has no rounds for. */
+function originNamed(name: string): Origin {
+  if (name === 'world') return null;
+  if (isContinent(name) || isRoundGroup(name)) return name;
+  throw new Error(`--places: no continent or animal group "${name}"`);
 }
 
 interface Deal { suspects: number[]; mysteryId: number; place: ContinentKey | null; boardSeed: number; questions: string[]; pins: Array<[Cell, number]> }
@@ -246,17 +254,16 @@ function reportDeals(book: Book, animals: readonly Animal[], rules: AnimalRules)
   const sets: DealtSet[] = [];
   const fallbacks: string[] = [];
   for (const placeName of placeNames) {
-    const place = placeName === 'world' ? null : placeName as ContinentKey;
-    const pool = poolFor(animals, place);
-    // the live game plays Anywhere instead of a continent this small (useAnimalSession), so it deals no local sets
-    if (place && pool.length < MIN_PLACE_ANIMALS) { fallbacks.push(`${placeName} (${pool.length} < ${MIN_PLACE_ANIMALS} animals)`); continue; }
-    const dealer = dealerFor(book, pool, place, rules);
+    const asked = originNamed(placeName);
+    const dealer = dealerFor(book, asked, rules);
+    // the live game plays Anywhere instead of a continent this small, so it deals no local sets
+    if (dealer.origin !== asked) { fallbacks.push(`${placeName} (${poolFor(animals, asked).length} < ${MIN_PLACE_ANIMALS} animals)`); continue; }
     const copies = new Map<string, number>();
     for (const members of dealer.sets) copies.set(members.join(), (copies.get(members.join()) ?? 0) + 1);
     for (const [key, times] of copies) {
       const members = key.split(',').map(Number);
       const start = performance.now();
-      const decks = bestDecks(book, members, place, rules.clues);
+      const decks = bestDecks(book, members, continentIn(dealer.origin), rules.clues);
       const ms = performance.now() - start;
       const weights = decks.map(deck => deckWeight(dealer, deck));
       const total = weights.reduce((sum, weight) => sum + weight, 0);
@@ -363,9 +370,8 @@ async function main() {
   const starLines: string[] = [];
   const startLines: string[] = [];
   for (const placeName of arg('places', 'africa,asia').split(',')) {
-    const place = placeName === 'world' ? null : placeName as ContinentKey;
-    const pool = poolFor(animals, place);
-    const dealer = dealerFor(book, pool, place, rules);
+    const dealer = dealerFor(book, originNamed(placeName), rules);
+    const place = continentIn(dealer.origin);
     const setupRng = mulberry32(setupSeed);
     let last: string[] = [];
     const deals: Deal[] = Array.from({ length: rounds }, (_unused, r) => {
@@ -373,7 +379,7 @@ async function main() {
       // same groups, mysteries and boards, and pair up with runs from before dealer.ts. The rest is the game's.
       const suspects = dealer.sets[Math.floor(setupRng() * dealer.sets.length)];
       const mysteryId = suspects[Math.floor(setupRng() * suspects.length)];
-      const boardSeed = boardSeedOf(setupSeed, r, suspects);
+      const boardSeed = boardSeedOf(setupSeed, r, suspects, groupIn(dealer.origin));
       const questions = drawQuestions(book, rules, dealer, suspects, boardSeed, last);
       last = questions;
       const cells = tileCells(size, size, suspects.length, mulberry32(boardSeed))!;
@@ -416,7 +422,7 @@ async function main() {
       const count = (test: (r: Result) => boolean) => results.filter(test).length;
       if (starts.length) startLines.push(`${placeName}: starting boards with a witness gem: ${pct(starts.filter(gems => gems > 0).length, n)} (mean ${(starts.reduce((a, b) => a + b, 0) / n).toFixed(2)})`);
       console.log([
-        `| ${placeName} (${pool.length}, ${new Set(dealer.sets.map(set => set.join())).size} sets)`, player,
+        `| ${placeName} (${poolFor(animals, dealer.origin).length}, ${new Set(dealer.sets.map(set => set.join())).size} sets)`, player,
         `${pct(found.length, n)} ${pm(found.length, n)}`,
         pct(count(r => starsFor(r.state) === 3), n),
         pct(count(r => r.state.lostBy === 'escaped'), n),

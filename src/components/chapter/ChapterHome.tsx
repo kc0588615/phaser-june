@@ -25,7 +25,7 @@ const ACTION = 'min-h-xxl min-w-0 flex-1 px-s text-center text-m';
 
 /** `result`: the last match handed in, if this tab has one. */
 export function ChapterHome({ chapter, pool, book, result, onMatch }: { chapter: Chapter; pool: CluePool; book: Book; result: Match | null; onMatch: () => void }) {
-  const [best] = useState(() => readBestBadge(chapter));
+  const [best] = useState(() => readBestBadge(chapter.key));
   const [run] = useState(() => openRun(chapter));
   const compared = useMemo(() => chapter.rounds.map(round => compareRound(chapter, pool, book, round)), [chapter, pool, book]);
   const animals = Object.keys(chapter.animals);

@@ -73,5 +73,8 @@ export const misses = (chapter: Chapter, { placed, handedIn }: Match): Array<{ a
 /** The badge for a finished attempt with this many right, or null. */
 export const badgeFor = (chapter: Chapter, right: number): BadgeLevel | null => chapter.badges.filter(({ least }) => right >= least).at(-1)?.level ?? null;
 
+/** Every chapter's badges, each harder than the last. */
+export const BADGE_LEVELS: readonly BadgeLevel[] = ['bronze', 'silver', 'gold'];
+
 /** The highest of the levels ever earned, or null. */
-export const bestBadge = (chapter: Chapter, earned: readonly string[]): BadgeLevel | null => chapter.badges.filter(({ level }) => earned.includes(level)).at(-1)?.level ?? null;
+export const bestBadge = (earned: readonly string[]): BadgeLevel | null => BADGE_LEVELS.findLast(level => earned.includes(level)) ?? null;

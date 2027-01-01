@@ -1,6 +1,6 @@
 # Critter Connect
 
-An educational animal game for grades 6–12. Pick a continent on a globe, then find the animal the camera saw among five look-alikes pinned on a small board: match gems to fill clue orders that answer yes/no questions, set off the toys big matches leave, rule look-alikes out in the evidence grid and release them from the board. Every animal you find glows on the globe and goes in your Field Journal; the round-end card and the journal both show its page (family tree, range map, field notes with their sources), and the journal counts what you've found by family tree and by world region.
+An educational animal game for grades 6–12. Pick a continent or an animal group on a globe, then find the animal the camera saw among five look-alikes pinned on a small board: match gems to fill clue orders that answer yes/no questions, set off the toys big matches leave, rule look-alikes out in the evidence grid and release them from the board. Every animal you find glows on the globe and goes in your Field Journal; the round-end card and the journal both show its page (family tree, range map, field notes with their sources), and the journal counts what you've found by family tree and by world region.
 
 Next.js 16 (pages + API routes), Phaser 4 (the board), MapLibre GL (the globe), Drizzle + PostgreSQL/PostGIS (content, ranges, places).
 
@@ -18,7 +18,7 @@ npm run typecheck && npm run lint
 
 ## Where things are
 
-- `src/pages/index.tsx` → `src/components/globe/`: the globe and place picker.
+- `src/pages/index.tsx` → `src/components/globe/`: the globe and the picker of continents and animal groups.
 - `src/pages/explore.tsx` → `src/components/animalBoard/`: the game screen (rules in `src/clueGame/animalBoard.ts`, `animalSession.ts` and `questionMatch.ts`); pieces it shares with the journal are in `src/components/clueGame/`.
 - `src/pages/review.tsx` → `src/components/chapter/`: a chapter's home: its reviews, final match and badge. Its rounds are played at `/explore/?chapter=turtles`; data in `src/clueGame/chapters.ts`, words in `turtles.copy.json` beside it.
 - `src/clueGame/`: the game's rules as pure, tested TypeScript.

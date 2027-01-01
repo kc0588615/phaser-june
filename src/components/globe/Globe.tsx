@@ -2,7 +2,8 @@
 // the current list, the picked place's outline, and for each animal the player
 // found its range, tinted by animal group, with an emoji marker inside it. Ranges
 // stack, so the more found somewhere, the brighter it gets. Tapping a dot picks
-// that place; picking flies there. It spins slowly when idle (`globeSpin.ts`).
+// that place; picking flies there. On the groups tab it shows the whole world.
+// It spins slowly when idle (`globeSpin.ts`).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
 import type { Place } from '@/clueGame/places';
@@ -19,6 +20,7 @@ export interface GlobeAnimal {
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const START: [number, number] = [20, 12];
+const cosOf = (lat: number) => Math.cos((lat * Math.PI) / 180);
 
 /**
  * The zoom at which the globe's disc spans 90% of the box's shorter side, clamped to [1.1, 4]:
@@ -31,9 +33,14 @@ export function fitZoom(width: number, height: number, lat: number): number {
   const f = 1.5 * height;
   const r = 0.45 * Math.min(width, height);
   const R = (r * r + r * Math.sqrt(r * r + f * f)) / f;
-  const fit = Math.log2((R * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512);
+  const fit = Math.log2((R * 2 * Math.PI * cosOf(lat)) / 512);
   return Math.min(4, Math.max(1.1, fit));
 }
+
+/** How far past the whole world the zoom may be before it is worth flying back. */
+const WORLD_SLACK = 0.05;
+/** The zoom that shows the globe over `lat` as big as it starts: nearer a pole, MapLibre gives the same disc a lower zoom. */
+const worldZoom = (box: HTMLElement, lat: number) => fitZoom(box.clientWidth, box.clientHeight, START[1]) + Math.log2(cosOf(lat) / cosOf(START[1]));
 
 // The logo's map grid on the globe: meridians and parallels every 30°.
 const steps = (from: number, to: number, by: number) => Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => from + i * by);
@@ -93,10 +100,12 @@ function markerElement(animal: GlobeAnimal): HTMLElement {
   return element;
 }
 
-export function Globe({ places, selected, found, onPick }: {
+export function Globe({ places, selected, found, isWorldView, onPick }: {
   places: Place[];
   selected: Place | null;
   found: GlobeAnimal[];
+  /** The list holds no places (the groups tab), so the whole world is what to see. */
+  isWorldView: boolean;
   onPick: (key: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -218,5 +227,16 @@ export function Globe({ places, selected, found, onPick }: {
     return () => { current = false; };
   }, [selected, ready]);
 
-  return <div ref={container} className="h-full w-full" role="region" aria-label="Globe. Pick a place from the list, or tap a dot." />;
+  // From close to a continent, or on the way to one, back to the whole world: finds elsewhere would be out of sight.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !isWorldView) return;
+    const zoom = worldZoom(map.getContainer(), map.getCenter().lat);
+    if (!map.isMoving() && map.getZoom() <= zoom + WORLD_SLACK) return;
+    map.easeTo({ zoom, duration: 1600 });
+    spinRef.current?.resumeLater();
+  }, [isWorldView, ready]);
+
+  const label = isWorldView ? 'Globe. It shows where the animals you found live.' : 'Globe. Pick a place from the list, or tap a dot.';
+  return <div ref={container} className="h-full w-full" role="region" aria-label={label} />;
 }

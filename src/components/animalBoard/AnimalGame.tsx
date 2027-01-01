@@ -13,9 +13,9 @@ import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
+import { groupIn, originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
 import { isAnimalClass } from '@/clueGame/questionMatch';
-import { CONTINENT_NAMES } from '@/clueGame/regions';
 import { NOTHING, type PanelFocus, type PanelKnown } from '@/clueGame/roundPanel';
 import { signPhrase } from '@/clueGame/signs';
 import { keptBack } from '@/clueGame/spoilers';
@@ -149,10 +149,10 @@ function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: n
   );
 }
 
-/** The continent game, as the address says; with a `chapterBoard`, that one board, without hearts, trail or score. */
-export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
+/** The game with a trail, dealt from the origin `asked` for; with a `chapterBoard`, that one board, without hearts, trail or score (and nothing asked). */
+export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoard?: ChapterBoard }) {
   const inUnits = useUnits();
-  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(chapterBoard);
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, origin, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(asked, chapterBoard);
   const inChapter = chapterBoard !== undefined;
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
@@ -291,7 +291,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const ranges = useRanges(Boolean(session));
   const suspects = round?.suspects;
   useEffect(() => { if (suspects) loadPictures(cardPhotoUrls(suspects.map(id => speciesById.get(id)))); }, [suspects, speciesById]);
-  const kept = useMemo(() => keptBack(round), [round]);
+  const kept = useMemo(() => keptBack(round, origin), [round, origin]);
   const counts = useMemo(() => countsByTag(session?.book.byId.values() ?? [], animal => Boolean(journal[animal.scientificName]), kept), [session?.book, journal, kept]);
   const { shown, landed: gemsLanded } = useShownOrders(round, roundNo);
   useEffect(() => { setSheet(null); setCardStop('full'); setSelected(null); setHint(null); setBoardBusy(false); }, [roundNo]);
@@ -305,14 +305,15 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     recorded.current = session.roundNo;
     const { round: done } = session;
     const group = session.book.byId.get(done.mysteryId)?.familyTree.class.latin.toLowerCase();
+    const pickedGroup = groupIn(origin);
     // Its deal is its name (the board's seed and the mystery), so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
-    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed });
+    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed, ...(pickedGroup && { pickedGroup }) });
     if (recordedRound === session.roundNo || end.outcome !== 'found') return; // the journal has this find, or there is none
     const species = speciesById.get(done.mysteryId);
     if (!species) return;
     if (isNew(species.scientificName)) setFirstFind(session.roundNo); // asked before the find is in the journal
     record(species, done.movesUsed, inChapter ? null : { score: session.score, streak: session.bestStreak }, sharpEye(done));
-  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, count]);
+  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, origin, count]);
 
   // Quiet: the move has settled and no question gem is still flying to the grid.
   const flying = round?.orders.some((order, i) => (shown[i] ?? 0) < order.have) ?? false;
@@ -486,7 +487,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     : introShown ? { key: 'witness', node: <span data-witness-intro><Gem className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {teaching}</span> }
     : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{teaching}</span> };
 
-  const placeName = chapterBoard?.title ?? (continent ? CONTINENT_NAMES[continent] : null);
+  const placeName = chapterBoard?.title ?? originName(origin);
   const mystery = session && round ? session.book.byId.get(round.mysteryId) : undefined;
   const mysterySpecies = mystery && speciesById.get(mystery.id);
   const chapterText = chapterBoard?.text ?? null;
@@ -595,7 +596,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
             gems={round?.orders.map(({ gem }, i) => ({ ...known.questions[i], gem })) ?? []}
             orderSize={size}
             seed={seed}
-            replayPath={chapterBoard?.replayPath ?? explorePath({ place: continent && `continent:${continent}`, seed })}
+            replayPath={chapterBoard?.replayPath ?? explorePath({ origin, seed })}
             soundOn={soundOn}
             onSound={toggleSound}
             autoRuleOut={autoRuleOut}

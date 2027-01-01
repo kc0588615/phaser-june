@@ -319,7 +319,7 @@ export function countryName(code: string): string | null {
 export function continentOf(key: string | null): ContinentKey | null {
   if (!key) return null;
   const [kind, value = ''] = key.split(':');
-  if (kind === 'continent' && value in CONTINENT_NAMES) return value as ContinentKey;
+  if (kind === 'continent' && Object.hasOwn(CONTINENT_NAMES, value)) return value as ContinentKey;
   if (kind === 'country') {
     const region = regionOfCountry(value);
     return region ? REGIONS[region].continent : null;

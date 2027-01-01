@@ -2,16 +2,15 @@
 // four that tell it apart; the same seed deals the same; no round repeats the questions of the one before; a saved round
 // keeps its own; the two animals that got a country only with that plan come up on their continents; and a round that asks
 // a question few groups can keeps every label back that answers it. The seeds are searched for, whatever seed the run has.
-// The last block deals in Node only, 500 games a place, and counts what is asked.
+// The last blocks deal in Node only, 500 games a place and 500 an animal group, and count what is asked.
 // Two pools: the one the server answers, and "placed", built from this repo's profiles: what the server answers after the
 // next content build. Once that has run they are the same.
 import { openPage } from '../cdp.mjs';
 import { CARD } from './chapterKeys.mjs';
 import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
-import { GUIDE, showGuide } from './guideCard.mjs';
-import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
-import { CONTINENTS, EXPLORE_KEY, SEEDS, roundDealer, savedRounds } from './savedRounds.mjs';
+import { labelsShown } from './keptLabels.mjs';
+import { CONTINENTS, EXPLORE_KEY, GROUPS, SEEDS, roundDealer, savedRounds } from './savedRounds.mjs';
 
 /** How often one group is dealt, and the fewest different sets of questions it must then have asked. */
 const DEALS = 6, FEWEST_DECKS = 3;
@@ -22,12 +21,15 @@ const PLACED = [[45, 'africa'], [49, 'north-america']];
 /** Questions that a continent must ask now and then: those never asked while a group's four were fixed, and those whose share moved most. */
 const ASKED = ['lifespan:medium', 'social:groups', 'covering:scales', 'activity:night', 'birth:live', 'habitat:marine', 'covering:spines',
   'young:one', 'young:few', 'lifespan:long', 'birth:eggs', 'system:freshwater', 'habitat:shrubland', 'diet:mixed', 'habitat:savanna'];
+/** The class each group is, by the pool's own word: said here, not read from the game's table. */
+const CLASS_OF = { mammals: 'mammalia', birds: 'aves', amphibians: 'amphibia' };
+/** The share of a group's games that may ask about more than one region. Today none does; before its fives were picked for it, most amphibian rounds did. */
+const MANY_REGIONS = 0.1;
 const CARIBBEAN = 'region:caribbean'; // only the placed pool can ask it: it needs the Solenodon
 
 const kindOf = tag => tag.slice(0, tag.indexOf(':'));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const deckKey = tags => [...tags].sort().join(' ');
-const plain = text => text.replace(/\u00ad/g, '').toLowerCase();
 
 /** In the page: the round, by the rules and as the grid draws it. */
 const readRound = () => {
@@ -37,22 +39,6 @@ const readRound = () => {
     roundNo, suspects, mysteryId, marked, tags: orders.map(order => order.tag), rows: orders.map(order => order.row),
     drawn: { suspects: [...grid.querySelectorAll('tr[data-suspect]')].map(row => Number(row.dataset.suspect)).sort((a, b) => a - b), tags: [...grid.querySelectorAll('thead th[data-tag]')].map(th => th.dataset.tag) },
   };
-};
-/** In the page: the labels and ranks on the open field guide. */
-const readGuide = guide => {
-  const root = document.querySelector(guide);
-  return { tags: [...root.querySelectorAll('[data-trait]')].map(el => el.dataset.trait), ranks: [...root.querySelectorAll('[data-guide-rank]')].map(el => el.dataset.guideRank) };
-};
-/** In the page: an animal's page in the open journal, its rows and whether it draws a map; then back to the overview. */
-const readJournalPage = async (journal, id) => {
-  document.querySelector(`${journal} [data-tile="${id}"]`).click();
-  await null;
-  const root = document.querySelector(`${journal} [data-animal-page="${id}"]`);
-  const rows = [...root.querySelectorAll('[data-page-row]')].map(row => ({ key: row.dataset.pageRow, text: row.querySelector('dd').textContent }));
-  const map = Boolean(root.querySelector('[data-page-section="places"] svg[role="img"]'));
-  document.querySelector(`${journal} button[aria-label^="Back"]`).click();
-  await null;
-  return { rows, map };
 };
 
 /** `watch(sessionId)` adds a tab to the run's console checks; `importSrc`: a `src/` module's exports. */
@@ -109,7 +95,7 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
     };
     /** Deals round 1 of a seed in this tab, anew each time, and reads it. */
     const dealIn = async (tab, continent, seed) => {
-      const game = savedRounds(tab, { base, seed, continent });
+      const game = savedRounds(tab, { base, seed, origin: continent });
       await game.deal();
       return { game, seen: await tab.evaluate(readRound) };
     };
@@ -119,25 +105,6 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
 
     // ---- No answer shows ----
 
-    /** What an animal's guide and journal page show and keep back in a round that asks `tags`. `leaks`: what they show and mustn't; `held`: how many labels and ranks were kept back. */
-    const labelsOf = (animal, kept, guide, journal) => {
-      const tags = Object.values(animal.traits).flat().filter(tag => tag !== 'trees:no');
-      const [held, free] = [tags.filter(tag => kept.has(kindOf(tag))), tags.filter(tag => !kept.has(kindOf(tag)))];
-      const ranks = ['class', 'order'].filter(rank => !kept.has(rank));
-      const said = journal.rows.flatMap(({ text }) => plain(text).split(', '));
-      // A rank, a realm or the countries are a row of their own; another row can hold several kinds, so its labels are looked at.
-      const rowKind = key => ({ class: 'class', order: 'order', family: 'family', countries: 'country' })[key] ?? (key.startsWith('realm:') ? 'realm' : null);
-      return {
-        held: held.length + 2 - ranks.length,
-        leaks: [
-          ...guide.tags.filter(tag => kept.has(kindOf(tag))), ...guide.ranks.filter(rank => kept.has(rank)),
-          ...journal.rows.filter(({ key }) => kept.has(rowKind(key))).map(({ key }) => `journal row ${key}`),
-          ...held.filter(tag => said.includes(plain(traitLabel(tag)))).map(tag => `journal ${tag}`), ...(journal.map ? ['journal map'] : []),
-        ],
-        // A region has no label in the journal: its page has realms and countries.
-        missing: [...free.filter(tag => !guide.tags.includes(tag)), ...ranks.filter(rank => !guide.ranks.includes(rank)), ...free.filter(tag => kindOf(tag) !== 'region' && !said.includes(plain(traitLabel(tag)))).map(tag => `journal ${tag}`)],
-      };
-    };
     /** A round that asks `tag`: neither the guide nor the journal page of its animals answers one of its questions. */
     const checkKept = async (tab, from, { name, continent, tag, without }) => {
       const label = `deals: a round that asks ${tag}`;
@@ -145,22 +112,8 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
       report.deals.seeds[tag] = { continent, seed };
       const { seen: { suspects, tags } } = await dealIn(tab, continent, seed);
       check(`${label}: that is what it asks`, tags.includes(tag) && !tags.map(kindOf).includes(without), tags.join());
-      const kept = keptKinds(tags), guides = [], pages = [];
-      for (const id of suspects) {
-        await showGuide(tab, id, from.animalOf(id).name);
-        guides.push(await tab.evaluate(readGuide, GUIDE));
-      }
-      await screenshot(`50-deals-${name}-guide.png`, tab);
-      await tab.evaluate(guide => document.querySelector(`${guide} button[aria-label="Close"]`).click(), GUIDE);
-      await tab.waitFor(guide => !document.querySelector(guide), 'the card to close', 5000, GUIDE);
-      await openJournal(tab);
-      for (const id of suspects) pages.push(await tab.evaluate(readJournalPage, JOURNAL, id));
-      await tab.evaluate((journal, id) => document.querySelector(`${journal} [data-tile="${id}"]`).click(), JOURNAL, suspects.at(-1));
-      await screenshot(`50-deals-${name}-journal.png`, tab);
-      await closeJournal(tab);
-      const labels = suspects.map((id, i) => ({ id, ...labelsOf(from.animalOf(id), kept, guides[i], pages[i]) }));
+      const { labels, leaking, thin } = await labelsShown(tab, suspects.map(from.animalOf), { kept: keptKinds(tags), traitLabel, shoot: which => screenshot(`50-deals-${name}-${which}.png`, tab) });
       report.deals.seeds[tag].held = labels.map(({ id, held }) => [id, held]);
-      const leaking = labels.filter(({ leaks }) => leaks.length > 0), thin = labels.filter(({ missing, held }) => missing.length > 0 || held === 0);
       check(`${label}: no guide or journal page of its animals has a label that answers a question`, leaking.length === 0, JSON.stringify(leaking));
       check(`${label}: each animal has labels kept back, and shows all the others`, thin.length === 0, JSON.stringify(thin));
     };
@@ -201,6 +154,10 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
       await game.resumeWith(save => { save.session.round = { ...live.withQuestions(save.session.round, others[0]), marked: [out] }; }, EXPLORE_KEY, game.firstDeal());
       const resumed = await evaluate(readRound);
       check('deals: a saved round with other questions than its seed draws today keeps them, and its mark', same([resumed.suspects, resumed.mysteryId, resumed.tags, resumed.drawn.tags, resumed.marked], [again.suspects, again.mysteryId, others[0], others[0], [out]]), JSON.stringify({ wanted: others[0], resumed }));
+
+      // An animal group's round too (the part `groups` opens each by its address).
+      const birds = await dealIn(tab, 'birds', seeds[0]), [dealtBirds] = live.roundsOf('birds', seeds[0]);
+      check('deals: the page plays the round of birds the dealer gives for the seed, on the same board', isDealt(birds.seen, dealtBirds, live) && birds.game.firstDeal().session.boardSeed === dealtBirds.boardSeed, told(birds.seen));
 
       lap('same seed, saved round');
 
@@ -268,6 +225,35 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
       check(`deals: ${SEEDS} games a place, ${name} pool: the continents ask each of ${wanted.length} questions that once were rare or never came`, never.length === 0, never.join());
     }
     lap('counts');
+
+    // ---- What an animal group deals ----
+
+    report.deals.groups = {};
+    for (const [name, from] of [['live', live], ['placed', placed]]) for (const group of GROUPS) {
+      const members = new Set(from.pool.species.filter(({ className }) => className?.toLowerCase() === CLASS_OF[group]).map(({ id }) => id));
+      const label = `deals: ${SEEDS} games of ${group}, ${name} pool`;
+      const wrong = [], strangers = [], sameKey = [], regions = {};
+      for (let seed = 1; seed <= SEEDS; seed++) {
+        const [dealt] = from.roundsOf(group, seed), [anywhere] = from.roundsOf(null, seed), { suspects } = dealt.round, tags = from.tagsOf(dealt.round);
+        const found = faults(from, suspects, tags);
+        if (found.length > 0) wrong.push({ seed, tags, found });
+        if (!suspects.every(id => members.has(id))) strangers.push({ seed, suspects });
+        // A finished round is kept under these two numbers.
+        if (dealt.boardSeed === anywhere.boardSeed && dealt.round.mysteryId === anywhere.round.mysteryId) sameKey.push(seed);
+        const asked = tags.filter(tag => kindOf(tag) === 'region').length;
+        regions[asked] = (regions[asked] ?? 0) + 1;
+      }
+      const inFives = new Set(from.fivesOf(group).flat()), never = [...members].filter(id => !inFives.has(id));
+      const many = Object.entries(regions).reduce((sum, [asked, games]) => sum + (asked > 1 ? games : 0), 0);
+      const perRound = Object.entries(regions).reduce((sum, [asked, games]) => sum + asked * games, 0) / SEEDS;
+      (report.deals.groups[name] ??= {})[group] = { animals: members.size, regionQuestions: regions, perRound, manyRegions: many };
+      check(`${label}: every round's questions are a good set`, wrong.length === 0, `${wrong.length} wrong: ${JSON.stringify(wrong.slice(0, 3))}`);
+      check(`${label}: all five animals are of the group`, members.size > 0 && strangers.length === 0, `${members.size} in it; ${JSON.stringify(strangers.slice(0, 3))}`);
+      check(`${label}: every animal of the group is in one of its fives`, members.size > 0 && never.length === 0, never.join());
+      check(`${label}: few rounds ask about more than one region`, many < MANY_REGIONS * SEEDS, JSON.stringify(regions));
+      check(`${label}: no round is kept under the key of the same seed's "Surprise me" round`, sameKey.length === 0, sameKey.join());
+    }
+    lap('groups');
     check('deals: the checks ran to the end', true);
   } catch (error) {
     check('deals: the checks ran to the end', false, error.message);

@@ -24,7 +24,7 @@ export async function checkAveragesShown({ tab, base, seedFor, classOf, classNam
   check('journal: averages: every class in the game has a name there', classesInPool.length === 4 && unnamed.length === 0, JSON.stringify({ classesInPool, unnamed }));
 
   // A round that keeps back neither groups nor continents, so a reload shows what is planted.
-  const open = savedRounds(tab, { base, continent: 'africa', seed: seedFor('africa', kinds => !['region', 'covering', 'birth'].some(kind => kinds.includes(kind))) });
+  const open = savedRounds(tab, { base, origin: 'africa', seed: seedFor('africa', kinds => !['region', 'covering', 'birth'].some(kind => kinds.includes(kind))) });
   /** Nothing in the open section is wider than the journal, on the narrowest phone. */
   const checkFit = async label => {
     await setSize(narrow);
@@ -66,7 +66,7 @@ export async function checkAveragesShown({ tab, base, seedFor, classOf, classNam
   // ---- A round that ends with the journal open ----
 
   // It asks covering, so it keeps the groups back until then. Its last look-alike, ruled out, stands beside the one match left to make.
-  const ending = savedRounds(tab, { base, continent: 'north-america', seed: seedFor('north-america', kinds => kinds.includes('covering') && !kinds.includes('region')) });
+  const ending = savedRounds(tab, { base, origin: 'north-america', seed: seedFor('north-america', kinds => kinds.includes('covering') && !kinds.includes('region')) });
   await ending.deal();
   await plantRounds(tab, byDeal([round('north-america', 'aves', true, 10), round('asia', 'mammalia', false, 30)]));
   const { suspects, mysteryId, kinds } = await evaluate(() => { const { suspects, mysteryId, orders } = window.__cc.clue(); return { suspects, mysteryId, kinds: orders.map(({ tag }) => tag) }; });
@@ -103,7 +103,7 @@ export async function checkAveragesShown({ tab, base, seedFor, classOf, classNam
   ];
   await page('Page.navigate', { url: `${base}/` });
   const cardOf = async name => {
-    await waitFor(name => { const button = [...document.querySelectorAll('main li button[aria-pressed]')].find(button => button.textContent.startsWith(name)); button?.click(); return Boolean(button); }, `${name} in the list`, 60_000, name);
+    await waitFor(name => { const button = [...document.querySelectorAll('main li button')].find(button => button.textContent.startsWith(name)); button?.click(); return Boolean(button); }, `${name} in the list`, 60_000, name);
     return waitFor((panel, name) => document.querySelector(`${panel} h2`)?.textContent === name && { line: document.querySelector(`${panel} [data-rounds-here]`)?.textContent ?? null }, `the card of ${name}`, 10_000, PANEL, name);
   };
   const seen = [];

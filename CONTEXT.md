@@ -1,13 +1,13 @@
 # Critter Connect
 
-A learning game about real animals: pick a place on the globe, then find which of five animals on the board is the mystery animal by matching gems to answer questions about it and ruling out the look-alikes.
+A learning game about real animals: pick a place or an animal group on the globe, then find which of five animals on the board is the mystery animal by matching gems to answer questions about it and ruling out the look-alikes.
 
 ## Language
 
 ### Rounds
 
 **Trail**:
-A run of 5 rounds from one place, with 3 hearts. It ends after the fifth round or the third lost round.
+A run of 5 rounds from one place or one animal group, with 3 hearts. It ends after the fifth round or the third lost round.
 _Avoid_: level, campaign, session
 
 **Heart**:
@@ -30,8 +30,12 @@ _Avoid_: candidate, option
 A suspect that isn't the mystery animal, picked for sharing many traits with the others (closest relatives first).
 
 **Place**:
-A continent picked on the globe; every suspect in a round lives there. With no place picked, animals come from the whole world.
+A continent picked on the globe; every suspect in a round lives there. With no place and no animal group picked ("Surprise me"), animals come from the whole world.
 _Avoid_: location, site, country
+
+**Animal group**:
+Mammals, Birds, Amphibians or Turtles, picked on the globe's second tab. Every suspect in a round of Mammals, Birds or Amphibians is of that group, from the whole world, and the player knows it, so the class is no secret there. Turtles has no rounds of its own: it opens its chapter. The journal's averages sort every round by animal group too, its mystery animal's, however it was played; those four are the classes, with Reptiles for Turtles.
+_Avoid_: category (that's a question's), class, family, team
 
 **Region**:
 A part of a continent, such as Eastern Africa or Southern Asia, that range questions ask about.
@@ -192,7 +196,7 @@ A round that ended, found or lost, kept on the device for the averages. Each dea
 _Avoid_: game, attempt, session
 
 **Moves per find**:
-The moves of the rounds found, averaged; a lost round counts as played ("12 of 15") but never in the moves. The journal gives it for all rounds, per continent and per animal group, and the globe's card for its continent. A "Surprise me" round counts for no continent, a chapter's round for its animal group only.
+The moves of the rounds found, averaged; a lost round counts as played ("12 of 15") but never in the moves. The journal gives it for all rounds, per continent and per animal group, and the globe's card for the rounds played from it: a continent's, an animal group's, or for Turtles the chapter's. A "Surprise me" round and an animal group's count for no continent, a chapter's round for its animal group only. So the journal's "Birds" can be higher than the Birds card's: it also counts birds met on a continent or in "Surprise me".
 _Avoid_: average score, best moves (that's one animal's record)
 
 **World region**:

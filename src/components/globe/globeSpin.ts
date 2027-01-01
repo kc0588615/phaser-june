@@ -30,6 +30,8 @@ export interface GlobeSpin {
   start(): void;
   /** Held (a place is picked): the globe stays still. Released: the idle pause, then the spin. */
   hold(held: boolean): void;
+  /** Counts the idle pause from now, as input does. For a camera move of our own: too close to spin, the pause has run out and nothing else starts it again. */
+  resumeLater(): void;
   /** Removes every listener, timer and frame. Final. */
   stop(): void;
 }
@@ -54,7 +56,7 @@ export function createGlobeSpin(map: MapLibreMap): GlobeSpin {
     timer = undefined;
   };
 
-  // Every kind of input calls this: stop now, count the idle pause from now.
+  // Every kind of input calls this, and so does a camera move of the globe's own: stop now, count the idle pause from now.
   const resumeLater = () => {
     pause();
     if (!pressed()) timer = setTimeout(begin, SPIN_IDLE_MS);
@@ -131,6 +133,7 @@ export function createGlobeSpin(map: MapLibreMap): GlobeSpin {
       if (held) pause();
       else resumeLater();
     },
+    resumeLater,
     stop() {
       pause();
       subs.forEach(sub => sub.unsubscribe());

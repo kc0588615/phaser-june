@@ -56,7 +56,7 @@ export function ChapterPlay({ chapter }: { chapter: Chapter }) {
   const stepOn = (pool: CluePool, book: Book) => {
     if (stage === 'primer') return <Primer key={run.at} chapter={chapter} pool={pool} round={round} onStart={goOn} />;
     if (stage === 'review') return <RoundReview key={run.at} chapter={chapter} pool={pool} book={book} round={round} mystery={mysteriesOf(chapter, run.seed)[round]} onNext={goOn} />;
-    return <AnimalGame key={run.at} chapterBoard={boardOf(chapter, pool, run.seed, round, goOn)} />;
+    return <AnimalGame key={run.at} asked={null} chapterBoard={boardOf(chapter, pool, run.seed, round, goOn)} />;
   };
   return <ChapterGate chapter={chapter}>{stepOn}</ChapterGate>;
 }

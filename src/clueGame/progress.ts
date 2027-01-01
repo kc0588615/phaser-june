@@ -13,17 +13,19 @@ const COUNTED: ReadonlySet<string> = new Set([...FAMILY_TREE_RANKS, 'realm']);
 
 /**
  * Every group's count, by its tag. An animal in two realms counts in both. A find on a running round's board isn't
- * counted under a kind kept back for it, so no count can tell its group.
+ * counted under a kind kept back for it, so no count can tell its group. Nor in its class while its order is kept back
+ * (an animal group's round keeps back only the order): a class always counts what its orders add up to.
  */
 export function countsByTag(animals: Iterable<Animal>, isFound: (animal: Animal) => boolean, kept: KeptBack | null): ReadonlyMap<string, Count> {
   const counts = new Map<string, Count>();
+  const isAway = ({ id }: Animal, kind: string) => isKept(kept, id, kind) || (kind === 'class' && isKept(kept, id, 'order'));
   for (const animal of animals) {
     const found = isFound(animal);
     for (const tag of animal.tags) {
       const kind = prefixOf(tag);
       if (!COUNTED.has(kind)) continue;
       const count = counts.get(tag) ?? { found: 0, total: 0 };
-      counts.set(tag, { found: count.found + (found && !isKept(kept, animal.id, kind) ? 1 : 0), total: count.total + 1 });
+      counts.set(tag, { found: count.found + (found && !isAway(animal, kind) ? 1 : 0), total: count.total + 1 });
     }
   }
   return counts;

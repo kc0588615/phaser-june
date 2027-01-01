@@ -801,12 +801,12 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       const foundIn = place => finds.filter(name => place.speciesIds.includes(animalOf(name).id)).length;
       const wanted = continents.map(place => [place.name, foundIn(place) ? `${foundIn(place)} found` : null]);
       const seen = await tab.waitFor(names => {
-        const buttons = [...document.querySelectorAll('main li button[aria-pressed]')];
+        const buttons = [...document.querySelectorAll('main li button')];
         return buttons.length === names.length && { total: document.querySelector('header p').textContent, places: names.map(name => [name, buttons.find(button => button.textContent.startsWith(name))?.textContent.match(/\d+ found/)?.[0] ?? null]) };
       }, 'the continents', 30_000, continents.map(place => place.name));
       check('chapter: the globe counts 2 finds, and none of the turtles only met', seen.total.startsWith(`${finds.length} of`) && same(seen.places, wanted), JSON.stringify({ seen, wanted }));
       const place = continents.find(other => foundIn(other));
-      await tab.evaluate(name => [...document.querySelectorAll('main li button[aria-pressed]')].find(button => button.textContent.startsWith(name)).click(), place.name);
+      await tab.evaluate(name => [...document.querySelectorAll('main li button')].find(button => button.textContent.startsWith(name)).click(), place.name);
       const card = await tab.waitFor(() => document.querySelector('[aria-label="Animals that live here"]')?.innerText, 'the place card', 10_000);
       check('chapter: a place card counts its finds only', card.includes(`You've found ${foundIn(place)}.`), card.slice(0, 120));
     });
@@ -965,7 +965,7 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await waitFor((key, id) => JSON.parse(sessionStorage.getItem(key) ?? 'null')?.session.round.marked.includes(id), 'the save', 5000, BOARD_KEY, out);
       const kept = JSON.stringify(await inTab(tab, BOARD_KEY));
       const isSame = board => same([sorted(board.suspects), board.mysteryId, board.seed, board.tags, board.marked], [sorted(dealt.suspects), dealt.mysteryId, dealt.seed, dealt.tags, [out]]);
-      const globeUp = () => waitFor(() => location.pathname === '/' && document.querySelectorAll('main li button[aria-pressed]').length > 0, 'the globe', 30_000);
+      const globeUp = () => waitFor(() => location.pathname === '/' && document.querySelectorAll('main li button').length > 0, 'the globe', 30_000);
 
       check('chapter: a step makes no history entry', await entries() === before, `${before} to ${await entries()}`);
       await evaluate(() => { history.back(); });

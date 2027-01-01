@@ -37,7 +37,7 @@ function MatchOrHome({ chapter, pool, book }: { chapter: Chapter; pool: CluePool
     const next = handIn(chapter, match);
     const level = isOver(chapter, next) ? badgeFor(chapter, score(next)) : null;
     // The badge first: a match kept as handed in must never be without it.
-    if (level) addBadge(chapter, level);
+    if (level) addBadge(chapter.key, level);
     keep(next);
   };
   return <FinalMatch key={`${match.seed}:${match.handedIn}`} chapter={chapter} pool={pool} match={match} onChange={keep} onHandIn={onHandIn} onStop={stop} />;

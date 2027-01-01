@@ -12,7 +12,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** `seedFor`, `newTab` (a second tab on the same device), `inFront` and `lap` as journal.mjs has them. `classOf`: an animal's class by id, in lower case; `nameOf`: its name as a button says it. */
 export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, base, seedFor, classOf, nameOf, lap, check }) {
   const { evaluate, waitFor } = tab;
-  const gameOn = (at, continent, seed) => savedRounds(at, { base, seed, continent });
+  const gameOn = (at, continent, seed) => savedRounds(at, { base, seed, origin: continent });
   const cardUp = at => at.waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
   const clueOf = at => at.evaluate(() => window.__cc.clue());
   const reloadGame = game => game.load(() => tab.page('Page.reload'));
@@ -174,18 +174,21 @@ export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, 
       at: ['someday', '', '5', '2026-12-20', '2026-02-31T12:00:00.000Z', 5, null], place: ['atlantis', 'toString', '', 5], chapter: ['turtles'], group: ['pisces', 'constructor', 'Aves', null],
       found: ['true', 1, null], moves: [-1, 1.5, '7', 1e300, null],
     }).flatMap(([key, values]) => values.map(value => ({ ...good, [key]: value }))),
-    ...['', ' ', 5].map(chapter => ({ ...good, place: null, chapter })), // a place beside them would be a fault of its own
+    // Without a place, which beside these would be a fault of its own.
+    ...['', ' ', 5].map(chapter => ({ ...good, place: null, chapter })),
+    ...['dragons', 'turtles', '', 5, null, ['birds'], 'mammals'].map(pickedGroup => ({ ...good, place: null, pickedGroup })), // the last: not the group of its bird
+    { ...good, pickedGroup: 'birds' }, { ...good, place: null, chapter: 'turtles', pickedGroup: 'birds' },
   ];
   // Good rounds, but no deal has such a key: a copy of a round would count again.
   const NO_DEALS = ['', '12', ':1', '12:', 'a:1', '12:1:copy', ' 12:1', '-12:1', '1.5:1'];
   const bad = { ...Object.fromEntries(FAULTS.map((fault, i) => [`${2000 + i}:1`, fault])), ...Object.fromEntries(NO_DEALS.map(key => [key, good])) };
-  const rounds = { '3000:1': { ...good, more: 'a field nobody knows' }, '3001:2': { ...good, at: '2026-12-22T12:00:00.000Z', place: null, chapter: 'turtles', group: 'reptilia', found: false } };
+  const rounds = { '3000:1': { ...good, more: 'a field nobody knows' }, '3001:2': { ...good, at: '2026-12-22T12:00:00.000Z', place: null, chapter: 'turtles', group: 'reptilia', found: false }, '3002:3': { ...good, place: null, moves: 11, pickedGroup: 'birds' } };
   // A running round that keeps back neither groups nor continents.
   const open = gameOn(tab, 'africa', seedFor('africa', kinds => !['region', 'covering', 'birth'].some(kind => kinds.includes(kind))));
   await open.deal();
   await plantRounds(tab, { ...bad, ...rounds });
   await reloadGame(open);
-  await checkShown(`beside ${FAULTS.length} malformed texts and ${NO_DEALS.length} keys that are no deal, the two good rounds show and nothing else`, Object.values(rounds));
+  await checkShown(`beside ${FAULTS.length} malformed texts and ${NO_DEALS.length} keys that are no deal, the ${Object.keys(rounds).length} good rounds show and nothing else`, Object.values(rounds));
   const own = await dealNow(tab);
   await plantRounds(tab, { ...bad, [own]: '{"at":' });
   await reloadGame(open);
