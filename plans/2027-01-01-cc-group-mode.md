@@ -656,6 +656,16 @@ Six steps of work, then the final verification. One item is one session. "§1" t
     - `handoff-item.md`: see **The release**.
   - **Check:** (Q); `npm run site:build`, and `out/site/index.html` has both new lines; `live-check.mjs https://play.critterconnect.org` gives BAD on 1 to 5 today. No (E).
 
+- [ ] **R1. The globe turns again after the groups tab zooms it out.** Code review, MUST-FIX 1. Above zoom 5 the spin's idle timer runs out and `begin` gives up (`globeSpin.ts`); the `easeTo` of `Globe.tsx` is no player input, so nothing starts the timer again.
+  - **E2E first,** in the globe's lap of `scripts/e2e/groupsOnGlobe.mjs`: on Continents with nothing picked, zoom past 5 by real input (wheel), wait until the idle pause is over (more than 3 s), open Animal groups: the zoom is back at its start and the globe turns. Run it once on the old code: it must fail.
+  - **App:** `GlobeSpin` gets a command that counts the idle pause from now (its `resumeLater`), and the effect in `Globe.tsx` calls it after its `easeTo`. A picked group still holds the globe.
+  - **Check:** (Q); `$S/scripts/globe-laps.mjs` while you work; (E) with `groups,game`, since `game` holds the spin's checks; (A).
+
+- [ ] **R2. An address like `?place=continent:constructor` plays "Surprise me" again.** Code review, MUST-FIX 2. `continentOf` (`regions.ts`) asks `value in CONTINENT_NAMES`, which is true for inherited names, while `isContinent` is not, so the dealer finds no animals.
+  - **E2E first,** in the lap "other addresses" of `groups.mjs`: `?place=continent:constructor` and `?place=continent:__proto__` deal a "Surprise me" round. It must fail on the old code.
+  - **App:** `Object.hasOwn(CONTINENT_NAMES, value)` in `continentOf`. `origin.ts` imports `regions.ts`, so `isContinent` can't be used there.
+  - **Check:** (Q); (E) with `groups`; (A).
+
 - [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
 
 ## Verification
@@ -780,6 +790,19 @@ Written before the code. Each has a check that must fail if it happens.
 
 ## Code review (Astra)
 
+`astra-review --code origin/main`, on `496dd6dc` against `1b26a141`.
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/components/globe/Globe.tsx:235` — Zoom past 5 on Continents, wait three seconds, then open Animal groups. The globe zooms out but never resumes spinning. The idle timer has expired, and the programmatic zoom does not restart it. Re-arm the timer and cover this path in E2E.
+2. `src/clueGame/dealer.ts:29` — `?place=continent:constructor` and `continent:__proto__` now produce zero playable sets instead of falling back to “Surprise me.” Reproduced with the repository’s profiles. Use `Object.hasOwn` in `regions.ts:322` to reject inherited keys.
+
+SHOULD-CONSIDER:
+1. `src/components/globe/GlobeTabs.tsx:12` — Ignore modified arrow keys to preserve browser Back and Forward shortcuts.
+2. `src/clueGame/dealer.ts:36–38` — Cache `regionsAsked(usual)` to avoid enumerating the same decks twice during loading.
+3. Verify remote freshness before opening the PR. The read-only filesystem blocked fetching. Reviewed `agent/cc-group-mode` at `496dd6dc` against local `origin/main` at `1b26a141`.
+
 
 ## Release
 
@@ -806,6 +829,7 @@ Written before the code. Each has a check that must fail if it happens.
 - While the E2E checks the tabs, rows and cards, the globe stands still (reduced motion): drawing it in software took most of that time (185 s, now 72 s for the same checks). What it shows, its turning and its camera have a lap of their own, with motion on. `groups` takes 269 s, still over the aim of 240; the 1280 px pass stays all the same, because dropping it would save about 10 s and its card has a Play button of its own. Running the groups' rounds and the globe's checks side by side was tried, and is twice as slow (774 s).
 - 2027-01-01, S6. The glossary's **Animal group** names both uses: the four picked on the globe, and the averages' four, which are the classes (Reptiles for Turtles). In the docs a set of five animals is now "a five", as in the code, so that "group" means an animal group.
 - For the Summary: the website's pictures are older than the landing screen this mission changes. They still show "Sign in" and "Anywhere" and 76 animals.
+- 2027-01-01, code review. Both MUST-FIX items are real, by reading the code: steps R1 and R2. The SHOULD-CONSIDER items go into the Summary. The third is answered: `origin/main` was fetched just before the review and is still `1b26a141`.
 
 ## Log
 
@@ -822,5 +846,6 @@ Written before the code. Each has a check that must fail if it happens.
 - 2027-01-01 16:43 UTC · S4: the globe's list has two tabs, Continents and Animal groups, kept on the device. Mammals, Birds, Amphibians and Turtles have a row and a card like a continent's; the card counts the rounds played from it, and Turtles' shows the best badge and leads to the chapter's home. Opening a card puts the focus on its title, Back on its row, continents too. The globe gets no dots on the groups tab and only the picked group's finds. Typecheck, lint, 329 tests; E2E `groups,game,chapter,journal` 3527/3527, nothing not reached, no console errors. `groups` takes 287 s, over the aim of 240: noted in S5. Looked at the groups' tab, Birds' card and Turtles' with gold at 390 and 320 px, and Africa's card, light and dark; Continents' tab at 390 px in light. Artifact `$S/e2e-step/`.
 - 2027-01-01 17:31 UTC · S5: opening the groups brings the globe back to the whole world, also in the middle of a flight to a continent, and its label says what it shows there. It was proven first without the code: the two zoom checks and the label's failed. New checks: no dots, no outline, only the picked group's icons, still turning; both tabs and the cards of Birds and Turtles at 320, 390 and 1280 px with axe, light and dark; the groups ask our server and Wikimedia for nothing, with none, one and all found. Typecheck, lint, 329 tests; E2E `groups,requests,game` 1935/1935, nothing not reached, no console errors. `groups` takes 269 s (287 before, with fewer checks). Looked at the globe with Birds picked, the groups' tab at 320 px in light and 1280 px in dark, and Turtles' card at 1280 px. Artifact `$S/e2e-step/`.
 - 2027-01-01 17:39 UTC · S6: the website's first step, `README.md`, `CONTEXT.md`, `docs/CLUE_MATCH.md`, `AGENTS.md` and the `playtest` skill name the animal groups, their address and the way to the turtle chapter. For the release, in `$S`: `scripts/live-check.mjs`, `release-smoke.sh`, `handoff-item.md`. `live-check.mjs` says BAD on 1 to 5 on today's live site, and all OK in 40 s on a production build of this branch, whose landing page loads no chapter. Typecheck, lint, 329 tests; `site:build` has both new lines, looked at on 320 and 1280 px. No code of the game changed, so no E2E.
+- 2027-01-01 17:43 UTC · Code review (Astra): APPROVE_WITH_CHANGES, 2 MUST-FIX (the globe stays still when the groups tab zooms it out from above zoom 5; `?place=continent:constructor` deals nothing). Both checked in the code and real; added as steps R1 and R2. No code changed.
 
 ## Summary
