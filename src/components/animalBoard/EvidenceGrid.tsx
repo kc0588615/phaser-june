@@ -62,7 +62,7 @@ function GridName({ name }: { name: string }) {
  */
 interface Gesture { id: number; x: number; y: number; travel: number; handle: boolean; timer: number; mode: 'press' | 'held' | 'slide' | 'scroll' }
 
-export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = false, endedOrder, onRowOrder, selected = null, onSelect, onGuide, onMark, slideHint = false, onQuestion, pencil = {}, onPencil, highlight = [], onHighlight, reveal = NONE, landOn = null, onLanded, corner, review = false }: {
+export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = false, endedOrder, onRowOrder, selected = null, onSelect, onGuide, onMark, slideHint = false, onQuestion, pencil = {}, onPencil, highlight = [], onHighlight, reveal = NONE, landOn = null, onLanded, corner, covered = false, review = false }: {
   round: AnimalRound;
   speciesById: Map<number, PoolSpecies>;
   /** Gems each order shows as collected (the grid trails the rules while gems fly); an answer shows once its order looks full. */
@@ -97,6 +97,8 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   onLanded?: () => void;
   /** The top-left cell, over the animals' names. */
   corner?: ReactNode;
+  /** A sheet is over the page: no answer stays selected under it. */
+  covered?: boolean;
   review?: boolean;
 }) {
   const inUnits = useUnits();
@@ -193,7 +195,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   const answered = round.orders.map((order, j) => order.answer !== null && (review || (shown[j] ?? 0) >= size));
   const { drawn, body, standing, risen, onPointerDownCapture } = useRowOrder(suspectOrder(round, answered), busy || review || landOn !== null, landOn, endedOrder);
   const takesGuess = (key: string) => onPencil !== undefined && canGuess(round, key);
-  const { lit: selection, handlers: selecting, forget, overlay } = useCellSelection({ body, canGuess: takesGuess, onGuess: onPencil });
+  const { lit: selection, handlers: selecting, forget, overlay } = useCellSelection({ body, rows: drawn, tags: round.orders.map(order => order.tag), covered, canGuess: takesGuess, onGuess: onPencil });
   useEffect(() => onRowOrder?.(drawn), [drawn, onRowOrder]);
   // The animal the camera caught, from the start of its rise; `matched` once its row is up.
   const raised = review ? round.mysteryId : standing ? landOn : null;
@@ -214,6 +216,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
         <caption className="sr-only">
           One of these {round.suspects.length} animals is on camera.{round.marked.length > 0 && ` ${round.marked.length} ruled out.`}
           {onMark && <> Drag an animal&apos;s photo right across its name, or press the right arrow on it, to rule it out (left arrow: back in). Hold it, or press Shift and Enter, for its field guide. Press H on an answer cell or a question to highlight it.</>}
+          {onPencil && <> On an answer cell, press Y, N or Delete to guess yes, no or nothing. Shift with the arrow keys selects several cells first, as dragging over them does.</>}
         </caption>
         <colgroup>
           <col />
@@ -314,7 +317,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
                               onHighlight(id, order.tag);
                             }
                           }}
-                          aria-label={`${name}, ${inUnits(order.short).replace(/\?$/, '')}: not scouted${guess ? `, your guess ${guess}` : ''}${starred ? ', highlighted' : ''}${isOpen ? '. Tap to pencil a guess. Hold, or press H, to highlight.' : ''}`}
+                          aria-label={`${name}, ${inUnits(order.short).replace(/\?$/, '')}: not scouted${guess ? `, your guess ${guess}` : ''}${starred ? ', highlighted' : ''}${isSelected ? ', selected' : ''}${isOpen ? '. Tap to pencil a guess. Hold, or press H, to highlight.' : ''}`}
                           className={`grid h-full w-full place-items-center rounded-xs ${starred ? '' : 'enabled:hover:bg-neutral-3 enabled:active:bg-neutral-3'}`}
                         >
                           {guess ? <span aria-hidden="true" className="pencil-mark text-m text-neutral-7">{guess}?</span>

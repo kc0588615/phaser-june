@@ -686,8 +686,8 @@ export async function checkCard({ browser, base, seed, setUpPage, watch, importS
 
       // Over the whole screen, opened by keyboard.
       await evaluate(id => { window.__pill(id).focus(); }, third);
-      const live = await evaluate(() => ['[data-spoken] > [aria-live]', 'main [aria-live]'].map(lines => document.querySelectorAll(lines).length));
-      check(`${covers}: the four lines read aloud stand beside the page, none in it`, same(live, [4, 0]), JSON.stringify(live));
+      const live = await evaluate(() => [...['[data-spoken] > [aria-live]', 'main [aria-live]'].map(lines => document.querySelectorAll(lines).length), document.querySelector('[data-selection-live]')?.textContent]);
+      check(`${covers}: the four lines read aloud stand beside the page, and in it only the selection's, which is empty here`, same(live.slice(0, 2), [4, 1]) && live[2] === '', JSON.stringify(live));
       await openByKeys(third);
       const whole = await cover();
       check(`${covers}: over the whole screen the page is inert, and the focus is on the animal's name`, same(whole, { inert: PAGE, modal: 'true', focus: 'name' }), JSON.stringify(whole));

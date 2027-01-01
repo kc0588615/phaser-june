@@ -1,99 +1,22 @@
 // Dragging over the grid's hidden answers under real touches and a mouse (plan 2027-01-01-cc-guess-dots, Design 9): what lights up while
-// the finger is down, what Yes, No and Clear set, what ends a selection, and that a tap, a hold and a slide still do what they did.
-// A cell is named by its row and column as drawn: '03' is the first row's last answer. Each path's cells are written out by hand.
-import { inBothThemes } from '../axe.mjs';
+// the finger is down, what Yes, No and Clear set, what a press that ends a selection does, and that a tap, a hold and a slide still do what they did.
+// By keyboard: selectionKeys.mjs. Each path's cells are written out by hand.
 import { dragAlong } from './drag.mjs';
 import { SIZES } from './panel.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
-import { savedRounds } from './savedRounds.mjs';
+import { AFTER_LIFT_MS, DESKTOP, FAST, PHONE, STEADY, TAP, gridIn, sleep, sorted } from './selectionGrid.mjs';
 
-const PHONE = [390, 844], DESKTOP = [1280, 800];
-/** A finger's pace; one that crosses the grid in two or three events; and a tap. */
-const STEADY = { px: 12, ms: 16 }, FAST = { px: 130, ms: 16 }, TAP = { px: 1, ms: 1, rest: 60 };
 /** Longer than the hold that highlights a cell (1 s). */
 const HOLD_MS = 1300;
-/** What a lift sets off (its click, the rows' order) has come by then. */
-const AFTER_LIFT_MS = 300;
 const MIN_TARGET = { width: 56, height: 44 };
 const ALL = [0, 1, 2, 3, 4].flatMap(row => [0, 1, 2, 3].map(col => `${row}${col}`));
 /** Every cell in one stroke. */
 const SNAKE = ['00', '03', '13', '10', '20', '23', '33', '30', '40', '43'];
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const sorted = cells => [...cells].sort().join(' ');
-
-/** In the page: the grid's cells by place, the bar and what stands still around them. */
-const readGrid = () => {
-  const box = el => { const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom }; };
-  const rows = [...document.querySelectorAll('table[aria-label="Evidence"] tr[data-suspect]')];
-  const bar = document.querySelector('[data-selection-bar]');
-  const cells = Object.fromEntries(rows.flatMap((row, r) => [...row.querySelectorAll('td[data-tag]')].map((td, c) => [`${r}${c}`, {
-    ...box(td), key: `${row.dataset.suspect}:${td.dataset.tag}`, selected: td.hasAttribute('data-selected'), guess: td.dataset.pencil ?? null, highlighted: td.hasAttribute('data-highlight'),
-  }])));
-  return {
-    cells, rows: rows.map(row => ({ id: Number(row.dataset.suspect), ...box(row) })), board: box(document.querySelector('section[aria-label="Game board"]')),
-    lit: Object.keys(cells).filter(name => cells[name].selected),
-    guesses: Object.fromEntries(Object.entries(cells).filter(([, { guess }]) => guess).map(([name, { guess }]) => [name, guess])),
-    picked: Number(rows.find(row => row.querySelector('[data-pill][aria-pressed="true"]'))?.dataset.suspect ?? 0),
-    bar: bar && {
-      name: bar.getAttribute('aria-label'), ...box(bar),
-      buttons: [...bar.querySelectorAll('button')].map(button => {
-        const at = box(button), x = (at.left + at.right) / 2, y = (at.top + at.bottom) / 2;
-        return { text: button.textContent, x, y, ...at, onTop: button.contains(document.elementFromPoint(x, y)), inView: at.left >= 0 && at.top >= 0 && at.right <= innerWidth && at.bottom <= innerHeight };
-      }),
-    },
-  };
-};
-
 /** `lap(name)` notes the seconds since the last one. */
 export async function checkSelection({ tab, base, seed, lap, check, report, screenshot }) {
   const { page, evaluate, waitFor } = tab;
-  const game = savedRounds(tab, { base, seed, origin: 'africa' });
-  const read = () => evaluate(readGrid);
-  /** The grid once every move sent is in it: moves come with a frame and are drawn by the next, and two looks in a row agree. */
-  const readDrawn = async () => {
-    for (let last = null; ;) {
-      await evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve)); });
-      const now = await read();
-      if (last && sorted(now.lit) === sorted(last.lit)) return now;
-      last = now;
-    }
-  };
-  const clueNow = () => evaluate(() => window.__cc.clue());
-  const setSize = async ([width, height]) => {
-    await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 600 ? 2 : 1, mobile: width < 600 });
-    // Once the board and the rows have stood still for ten frames: the board draws itself again.
-    await waitFor(async (width, height) => {
-      const places = () => [...document.querySelectorAll('section[aria-label="Game board"], section[aria-label="Game board"] canvas, tr[data-suspect]')].flatMap(el => { const { top, width, height } = el.getBoundingClientRect(); return [top, width, height]; }).join();
-      for (let still = 0, last = ''; still < 10;) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const now = places();
-        still = now === last ? still + 1 : 0;
-        last = now;
-      }
-      return innerWidth === width && innerHeight === height;
-    }, `the size ${width}x${height}`, 10_000, width, height);
-  };
-  /** One stroke through these places: cells by name (their middles), or points. `up`: the grid after all its lift set off; with `look`, `down`: just before the lift (it takes time, which makes a tap a hold). */
-  const stroke = async (places, { look = false, ...how } = STEADY) => {
-    const { cells } = await read();
-    const points = places.map(place => (typeof place === 'string' ? { x: (cells[place].left + cells[place].right) / 2, y: (cells[place].top + cells[place].bottom) / 2 } : place));
-    let down = null;
-    await dragAlong(page, points[0], points.slice(1).map(({ x, y }, i) => [x - points[i].x, y - points[i].y]), { ...how, beforeEnd: look ? async () => { down = await readDrawn(); } : null });
-    await sleep(AFTER_LIFT_MS);
-    return { down, up: await read() };
-  };
-  const tap = place => stroke([place], TAP).then(({ up }) => up);
-  const press = async (text, how = TAP) => {
-    const { bar } = await read();
-    const button = bar?.buttons.find(other => other.text === text);
-    if (!button) throw new Error(`no ${text} to press`);
-    return stroke([{ x: button.x, y: button.y }], how).then(({ up }) => up);
-  };
-  const shoot = name => inBothThemes(tab, async theme => { await sleep(150); await screenshot(`70-select-${name}-${theme}.png`, tab); }).then(() => evaluate(() => { document.documentElement.dataset.theme = 'light'; }));
-  const brief = ({ lit, guesses, picked, bar }) => ({ lit: sorted(lit), guesses, picked, bar: bar?.buttons.map(({ text }) => text).join() ?? null });
-  const sameGuesses = (a, b) => JSON.stringify(a.guesses) === JSON.stringify(b.guesses);
-  const ended = ({ lit, bar }) => lit.length === 0 && bar === null;
+  const { game, read, clueNow, setSize, stroke, tap, press, shoot, brief, sameGuesses, ended } = gridIn(tab, { base, seed, screenshot });
 
   /** Strokes that must light exactly these cells while the finger is down and after, and change no guess. */
   const checkStrokes = async (label, strokes) => {
@@ -160,6 +83,8 @@ export async function checkSelection({ tab, base, seed, lap, check, report, scre
       over('20', px, true).then(places => [`${px} px over a border, across`, places, ['20', '21'], { px: 3 }]),
       over('20', px, false).then(places => [`${px} px over a border, down`, places, ['20', '30'], { px: 3 }]),
     ])),
+    // Were it a tap too, the focus it gives the name would end the selection.
+    ...[12, 20].map(px => [`${px} px over a border, onto a name`, [{ x: start.cells['20'].left + px / 2, y: nameOf(2).y }, { x: start.cells['20'].left - px / 2, y: nameOf(2).y }], ['20'], { px: 3 }]),
   ]);
   lap('strokes');
 

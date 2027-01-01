@@ -1,7 +1,8 @@
 // Guessing several answers at once (plan 2027-01-01-cc-guess-dots): drag over hidden cells to select them, lift, then Yes, No or Clear
 // sets them all. The grid knows only what this returns, so another way to drag (paint, a pen picked first) is another hook in its place.
 // A tap, a cell's hold and a name's slide stay the grid's: a drag starts only once a pointer has moved START_PX and left its cell.
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+// By keyboard, on an answer cell: Shift with an arrow key selects, Y, N and Delete set the selection (or that cell alone).
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 
 type Guess = 'yes' | 'no' | null;
 /** The lit cells in the order they were come onto, by `${id}:${tag}`: a key, so the light stays with its cell when rows move. */
@@ -13,7 +14,12 @@ const START_PX = 10;
 /** Between two points the line is looked at this often, so a fast swipe skips no cell. */
 const SAMPLE_PX = 8;
 const NONE: Trail = [];
-const BUTTONS: ReadonlyArray<[string, Guess]> = [['Yes', 'yes'], ['No', 'no'], ['Clear', null]];
+/** Each button with its key. */
+const BUTTONS: ReadonlyArray<[string, Guess, string]> = [['Yes', 'yes', 'Y'], ['No', 'no', 'N'], ['Clear', null, 'Delete']];
+const GUESS_KEYS: Readonly<Record<string, Guess>> = { y: 'yes', n: 'no', delete: null, backspace: null };
+/** Rows and columns a key goes. */
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+const SILENT = { times: 0, text: '' };
 
 /** Coming onto a cell adds it; coming back onto the one before the last takes the last one out. */
 const visit = (trail: Trail, key: string): Trail => (key === trail.at(-1) ? trail : key === trail.at(-2) ? trail.slice(0, -1) : [...trail, key]);
@@ -23,6 +29,10 @@ function keyOf(element: Element | null): string | null {
   const cell = element?.closest<HTMLElement>('td[data-hidden]');
   const row = cell?.closest<HTMLElement>('tr[data-suspect]');
   return cell && row ? `${row.dataset.suspect}:${cell.dataset.tag}` : null;
+}
+function focusCell(body: HTMLElement | null, key: string | undefined) {
+  const cells = [...(body?.querySelectorAll<HTMLElement>('td[data-hidden]') ?? [])];
+  cells.find(cell => keyOf(cell) === key)?.querySelector('button')?.focus({ preventScroll: true });
 }
 const keyAt = (x: number, y: number) => keyOf(document.elementFromPoint(x, y));
 
@@ -37,19 +47,24 @@ function pointsOf({ nativeEvent, clientX, clientY }: ReactPointerEvent): Array<{
   return merged.length > 0 ? merged.map(event => ({ x: event.clientX, y: event.clientY })) : [{ x: clientX, y: clientY }];
 }
 
-export function useCellSelection({ body, canGuess, onGuess }: {
+export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess }: {
   /** The grid's `<tbody>`, which stays mounted all round; a scouted cell doesn't. */
   body: RefObject<HTMLElement | null>;
+  /** The animals and the questions as drawn, for the arrow keys. */
+  rows: readonly number[];
+  tags: readonly string[];
+  /** A sheet is over the page: nothing is or stays selected. */
+  covered: boolean;
   /** Whether a cell (`${id}:${tag}`) takes a guess now. */
   canGuess: (key: string) => boolean;
   onGuess?: (keys: readonly string[], value: Guess) => void;
 }): {
   lit: ReadonlySet<string>;
   /** For `body`. */
-  handlers: { onPointerDown: (event: ReactPointerEvent) => void; onPointerMove: (event: ReactPointerEvent) => void; onPointerUp: (event: ReactPointerEvent) => void; onPointerCancel: (event: ReactPointerEvent) => void; onClickCapture: (event: MouseEvent) => void };
+  handlers: { onPointerDown: (event: ReactPointerEvent) => void; onPointerMove: (event: ReactPointerEvent) => void; onPointerUp: (event: ReactPointerEvent) => void; onPointerCancel: (event: ReactPointerEvent) => void; onClickCapture: (event: MouseEvent) => void; onKeyDown: (event: ReactKeyboardEvent) => void };
   /** This press is something else's, a hold's: no drag starts from it, and its click isn't swallowed here. */
   forget: () => void;
-  /** Yes, No and Clear, over the questions: outside the table, so they cover no cell and move nothing. */
+  /** Yes, No and Clear, over the questions: outside the table, so they cover no cell and move nothing. And what is said aloud. */
   overlay: ReactNode;
 } {
   const [trail, setTrail] = useState(NONE);
@@ -58,8 +73,24 @@ export function useCellSelection({ body, canGuess, onGuess }: {
   const bar = useRef<HTMLDivElement>(null);
   // The click that ends a drag, or the tap that only ends a selection, changes no guess.
   const skipClick = useRef(false);
-  const lit = new Set(trail.filter(canGuess));
+  /** What had the focus when the selection began: rows that re-order give it back, which ends nothing. */
+  const origin = useRef<Element | null>(null);
+  /** What the last guesses did, for the live line; `times` makes the same words new again. */
+  const [done, setDone] = useState(SILENT);
+  const takesGuess = (key: string) => !covered && canGuess(key);
+  const live = trail.filter(takesGuess);
+  const lit = new Set(live);
   const isOpen = lit.size > 0;
+  const drop = useCallback(() => {
+    press.current = null;
+    setDragging(false);
+    setTrail(NONE);
+    setDone(last => (last.text === '' ? last : { ...last, text: '' }));
+  }, []);
+
+  // A sheet opened, or a move took the last of its cells: dropped, not only dark, or it would light up again.
+  const isLost = covered || (trail.length > 0 && !isOpen);
+  useEffect(() => { if (isLost) drop(); }, [isLost, drop]);
 
   // A press anywhere but on the buttons ends the selection, and on a cell does only that. In the capture phase, so that it comes before the cell's own.
   useEffect(() => {
@@ -71,11 +102,32 @@ export function useCellSelection({ body, canGuess, onGuess }: {
       }
       if (bar.current?.contains(target)) return;
       skipClick.current = isOpen && keyOf(target) !== null;
-      setTrail(NONE);
+      drop();
     };
     window.addEventListener('pointerdown', onPress, true);
     return () => window.removeEventListener('pointerdown', onPress, true);
-  }, [isOpen]);
+  }, [isOpen, drop]);
+
+  // So does Escape, which then does nothing else (a field guide under the grid stays open), and the focus landing off the selection.
+  // Not the focus leaving: a row that re-orders is put in the page again, which takes the focus from it for a moment.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      drop();
+    };
+    const onFocus = ({ target }: FocusEvent) => {
+      if (!(target instanceof Element) || target === origin.current || target.closest('td[data-selected]') || bar.current?.contains(target)) return;
+      drop();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      window.removeEventListener('keydown', onEscape, true);
+      document.removeEventListener('focusin', onFocus);
+    };
+  }, [isOpen, drop]);
 
   // A drag's moves are cancelled, or Chrome takes a fast one for a fling and for some 300 ms swallows the next tap, the one on Yes, No
   // or Clear. Not by React, whose touchmove listeners are passive and can't.
@@ -89,7 +141,7 @@ export function useCellSelection({ body, canGuess, onGuess }: {
   const onPointerDown = ({ isPrimary, button, pointerId, target, clientX, clientY }: ReactPointerEvent) => {
     if (!isPrimary) return;
     const key = button === 0 ? keyOf(target as Element) : null;
-    press.current = key !== null && canGuess(key) ? { pointer: pointerId, key, startX: clientX, startY: clientY, x: clientX, y: clientY, dragging: false } : null;
+    press.current = key !== null && takesGuess(key) ? { pointer: pointerId, key, startX: clientX, startY: clientY, x: clientX, y: clientY, dragging: false } : null;
   };
   const onPointerMove = (event: ReactPointerEvent) => {
     const { pointerId, buttons, clientX, clientY, currentTarget } = event;
@@ -103,10 +155,11 @@ export function useCellSelection({ body, canGuess, onGuess }: {
       now.dragging = true;
       skipClick.current = true;
       currentTarget.setPointerCapture(pointerId);
+      origin.current = document.activeElement;
       setDragging(true);
       setTrail([now.key]);
     }
-    const crossed = path.slice(1).flatMap((to, i) => keysBetween(path[i], to)).filter(canGuess);
+    const crossed = path.slice(1).flatMap((to, i) => keysBetween(path[i], to)).filter(takesGuess);
     if (crossed.length > 0) setTrail(before => crossed.reduce(visit, before));
   };
   const lift = ({ pointerId }: ReactPointerEvent) => {
@@ -118,21 +171,64 @@ export function useCellSelection({ body, canGuess, onGuess }: {
   };
   // The browser took the pointer away (a zoom, the phone's Back swipe).
   const onPointerCancel = (event: ReactPointerEvent) => { if (lift(event)) setTrail(NONE); };
-  // Only a pointer's click (`detail`): after a drag that made none, a key press still works.
   const onClickCapture = (event: MouseEvent) => {
-    if (!skipClick.current || event.detail === 0) return;
+    const isOnCell = keyOf(event.target as Element) !== null;
+    if (event.detail === 0) { // Enter, Space or a screen reader: as a tap, on a cell it only ends the selection
+      if (!isOpen) return;
+      drop();
+      if (isOnCell) event.stopPropagation();
+      return;
+    }
+    if (!skipClick.current) return;
     skipClick.current = false;
     event.stopPropagation();
   };
   const forget = () => { press.current = null; skipClick.current = false; };
-  const set = (value: Guess) => { onGuess?.([...lit], value); setTrail(NONE); };
+  const set = (keys: readonly string[], value: Guess) => {
+    if (keys.length === 0) return;
+    onGuess?.(keys, value);
+    drop();
+    setDone(({ times }) => ({ times: times + 1, text: `${keys.length} ${value ? `set to ${value}` : 'cleared'}` }));
+  };
+  /** On to the next cell that takes a guess, from the selection's end or, with none there, from the focused cell. */
+  const extend = (focused: string, [down, across]: readonly [number, number]) => {
+    const before = lit.has(focused) ? live : [focused];
+    const end = before[before.length - 1];
+    let row = rows.findIndex(id => end.startsWith(`${id}:`)), col = tags.findIndex(tag => end === `${rows[row]}:${tag}`), next: string;
+    do {
+      row += down;
+      col += across;
+      if (!(row in rows) || !(col in tags)) return;
+      next = `${rows[row]}:${tags[col]}`;
+    } while (!takesGuess(next));
+    origin.current = document.activeElement;
+    // The focus first: it lands on a cell not lit yet, which ends the selection; then this one stands.
+    focusCell(body.current, next);
+    setTrail(visit(before, next));
+  };
+  const onKeyDown = (event: ReactKeyboardEvent) => {
+    const key = keyOf(event.target as Element);
+    if (key === null || event.ctrlKey || event.metaKey || event.altKey) return;
+    const arrow = event.shiftKey ? ARROWS[event.key] : undefined;
+    const value = GUESS_KEYS[event.key.toLowerCase()];
+    if (arrow) extend(key, arrow);
+    else if (value !== undefined) set(isOpen ? [...lit] : [key].filter(takesGuess), value);
+    else return;
+    event.preventDefault();
+  };
 
-  const overlay = isOpen && !dragging && (
-    <div ref={bar} data-selection-bar="" role="group" aria-label={`${lit.size} ${lit.size === 1 ? 'answer' : 'answers'} selected`} className="absolute right-0 bottom-full z-20 flex gap-xxs rounded-full bg-neutral-1 shadow-m">
-      {BUTTONS.map(([text, value]) => (
-        <button key={text} type="button" tabIndex={-1} onClick={() => set(value)} className="btn btn-ghost h-11 min-w-14 px-m shadow-[inset_0_0_0_1px_var(--control-edge)] -outline-offset-2">{text}</button>
-      ))}
-    </div>
+  const overlay = (
+    <>
+      {isOpen && !dragging && (
+        <div ref={bar} data-selection-bar="" role="group" aria-label={`${lit.size} ${lit.size === 1 ? 'answer' : 'answers'} selected`} className="absolute right-0 bottom-full z-20 flex gap-xxs rounded-full bg-neutral-1 shadow-m">
+          {BUTTONS.map(([text, value, key]) => (
+            // Out of the Tab order: Tab leaves the selection, which ends it, and the keys do the same.
+            <button key={text} type="button" tabIndex={-1} aria-keyshortcuts={key} onClick={() => { focusCell(body.current, live.at(-1)); set([...lit], value); }} className="btn btn-ghost h-11 min-w-14 px-m shadow-[inset_0_0_0_1px_var(--control-edge)] -outline-offset-2">{text}</button>
+          ))}
+        </div>
+      )}
+      <p aria-live="polite" data-selection-live="" className="sr-only"><span key={done.times}>{isOpen && !dragging ? `${lit.size} selected` : done.text}</span></p>
+    </>
   );
-  return { lit, handlers: { onPointerDown, onPointerMove, onPointerUp: event => { lift(event); }, onPointerCancel, onClickCapture }, forget, overlay };
+  return { lit, handlers: { onPointerDown, onPointerMove, onPointerUp: event => { lift(event); }, onPointerCancel, onClickCapture, onKeyDown }, forget, overlay };
 }

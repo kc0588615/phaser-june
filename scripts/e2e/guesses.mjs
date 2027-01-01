@@ -1,7 +1,8 @@
 // The player's own guesses in the evidence grid (plan 2027-01-01-cc-guess-dots). Dragging over hidden answers to select them, then
-// Yes, No or Clear for all of them at once: `selection.mjs`.
+// Yes, No or Clear for all of them at once: `selection.mjs`, and by keyboard `selectionKeys.mjs`.
 import { openPage } from '../cdp.mjs';
 import { checkSelection } from './selection.mjs';
+import { checkSelectionKeys } from './selectionKeys.mjs';
 
 /** `watch(sessionId)` adds a tab to the run's console checks. */
 export async function checkGuesses({ browser, base, seed, setUpPage, watch, check, report, screenshot }) {
@@ -16,6 +17,7 @@ export async function checkGuesses({ browser, base, seed, setUpPage, watch, chec
     watch(tab.sessionId);
     await setUpPage(tab.page);
     await checkSelection({ tab, base, seed, lap, check, report, screenshot });
+    await checkSelectionKeys({ tab, base, seed, lap, check, screenshot });
     check('guesses: the checks ran to the end', true);
   } catch (error) {
     check('guesses: the checks ran to the end', false, error.message);

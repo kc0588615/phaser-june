@@ -505,8 +505,10 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   useCardCover({ isOpen: isGuideOpen, covers, page, board, card: guideCard, title: guideTitle });
   // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
   const notesOpen = !wide && sheet?.kind === 'notes';
+  /** A sheet is over the page. */
+  const covered = helpOpen || journalOpen || notesOpen || sheet?.kind === 'menu' || round?.status === 'out-of-moves' || covers === 'page';
   // The status line is hidden (short screens, a background tab) or covered: nothing on it counts as read.
-  const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || isGuideOpen || sheet?.kind === 'menu' || round?.status === 'out-of-moves' || reviewing;
+  const tickerHeld = !tickerShown || pageHidden || covered || isGuideOpen || reviewing;
   const landOn = round && end && !boardBusy && !reviewing ? round.mysteryId : null;
 
   // The notes button opens them: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
@@ -542,7 +544,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
         {/* It slides up over the panel at a round's end. The next round's is under the panel at once: sliding down it would cross the new picture. */}
         <motion.div ref={gridBox} initial={false} animate={{ y: folded ? -boardBox.fold : 0 }} transition={folded ? LARGE : { duration: 0 }} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
           {session && round ? (
-            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : openGuide} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} />
+            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : openGuide} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} covered={covered} />
           ) : (
             <div className="flex items-center">{corner}</div>
           )}
