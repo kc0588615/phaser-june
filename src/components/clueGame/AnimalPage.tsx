@@ -11,6 +11,7 @@ import type { Count } from '@/clueGame/progress';
 import type { FieldNote, Source } from '@/clueGame/questionMatch';
 import { redListStatus } from '@/clueGame/speciesInfo';
 import type { SpeciesRange } from '@/clueGame/worldMap';
+import { dayOf } from '@/lib/dayOf';
 import { GlossaryText } from './GlossaryText';
 import { RANGE_MAPS_CREDIT, RangeMap } from './RangeMap';
 import { LABEL } from './Sheet';
@@ -103,12 +104,6 @@ function Section({ name, title, children }: { name: string; title: ReactNode; ch
       {children}
     </section>
   );
-}
-
-/** "27 Dec 2026", the player's own day; null for a date that doesn't parse. */
-function dayOf(iso: string): string | null {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** The player's record: a tile each for the finds, the best moves, the first find and any Sharp eye. */

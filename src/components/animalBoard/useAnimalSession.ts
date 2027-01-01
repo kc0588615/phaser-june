@@ -29,6 +29,8 @@ import { clearSavedGame, fitsShape, readSavedGame, writeSavedGame, type SavedBoa
 
 /** One ready-made board of a chapter: who is on it, who is the mystery and what the gems ask. */
 export interface ChapterBoard {
+  /** The chapter's key. */
+  chapter: string;
   /** Where this tab keeps the board. */
   saveKey: string;
   /** With the animals, decides the board's gems. */

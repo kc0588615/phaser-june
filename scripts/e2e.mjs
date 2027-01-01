@@ -22,6 +22,7 @@ import { checkCard } from './e2e/card.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
 import { checkDeals } from './e2e/deals.mjs';
 import { drag } from './e2e/drag.mjs';
+import { RECORD_ENDS, keptRounds, recordedEnds } from './e2e/finishedRounds.mjs';
 import { checkJournal } from './e2e/journal.mjs';
 import { checkPanel } from './e2e/panel.mjs';
 import { PARTS } from './e2e/parts.mjs';
@@ -218,6 +219,7 @@ async function main() {
       await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       // A returning player: skip the how-to-play dialog.
       await page('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('${HOW_TO_KEY}', '1'); localStorage.setItem('critter-connect:slide-hint:v1', '1'); } catch {}` });
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: RECORD_ENDS });
       // Plan 045: an animal's name in the grid takes a drag of its photo (rule out / back in) and a long press (its field guide).
       await page('Page.addScriptToEvaluateOnNewDocument', { source: `
       window.__pill = id => document.querySelector('table[aria-label="Evidence"] tr[data-suspect="' + id + '"] button[data-pill]');
@@ -3110,6 +3112,13 @@ async function main() {
       }
 
       check('sources: the journal showed a fact list with sources', journalSources > 0, `${journalSources} lists`);
+
+      // Every round this tab has ended so far, before the device is cleared for the first time.
+      const ends = await recordedEnds({ evaluate }), keptEnds = Object.fromEntries(Object.entries(await keptRounds({ evaluate })).map(([deal, { found, moves }]) => [deal, { found, moves }]));
+      const notKept = Object.entries(ends).filter(([deal, end]) => JSON.stringify(keptEnds[deal]) !== JSON.stringify(end)), unseen = Object.keys(keptEnds).filter(deal => !(deal in ends));
+      const outcomes = Object.values(ends).map(({ found }) => found);
+      check('averages: each deal this run ended is kept on the device once, with the result and the moves of its first end', outcomes.includes(true) && outcomes.includes(false) && notKept.length === 0 && unseen.length === 0, JSON.stringify({ ended: outcomes.length, kept: Object.keys(keptEnds).length, notKept: notKept.map(([deal, end]) => [deal, end, keptEnds[deal] ?? null]), unseen }));
+      report.finishedRounds = ends;
 
       // An AmphibiaWeb-sourced animal's card cites it in full (CC BY-NC). Whatever the database holds: the pool names the
       // animals, the continent with the most of them is played, and the first seed that deals one as the mystery is named.

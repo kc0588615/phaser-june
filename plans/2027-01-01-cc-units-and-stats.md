@@ -469,7 +469,7 @@ Three steps of work, then the final verification. One item is one session. "§1"
   - **Show once that the icon check can fail:** with `subpixelPositioning` taken out, run (E) with `game` and stop it after the globe's checks (2 to 3 min). It must print FAIL. Put the line back. Note both distances in the Log.
   - **Look at** the screenshots, both themes: a round and a review in pounds at 390 and 320 px, an animal's page in pounds at 320 px, and the globe full of icons.
 
-- [ ] **S2. Each finished round is kept once, and the journal shows the averages.** §3, all but the globe's card; Must do 3.
+- [x] **S2. Each finished round is kept once, and the journal shows the averages.** §3, all but the globe's card; Must do 3.
   - **App, new:** `src/clueGame/averages.ts`, `src/components/clueGame/useFinishedRounds.ts`, `src/components/clueGame/JournalAverages.tsx`, `src/lib/dayOf.ts` (moved from `AnimalPage.tsx:109`).
   - **App, changed:** `src/lib/deviceStorage.ts` (`deviceKeys`, `retryUnsaved`); `src/clueGame/questionMatch.ts` and `questionMatchContent.ts` (`CLASS_NAMES`); `src/clueGame/spoilers.ts` (`isKindKept`); `AnimalPage.tsx`; `JournalSheet.tsx`, between the overview and "Words you've learned", only once `animals` is there; `AnimalGame.tsx:299` (the effect as §3 writes it) and `:606`; `useAnimalSession.ts:31` and `ChapterPlay.tsx:24` (`chapter`).
   - If a round keeps back both groups and continents, "The rest is back when this round ends." stands once.
@@ -592,6 +592,9 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - **U2. The round in pounds has a file of its own,** `scripts/e2e/unitsRound.mjs`. The plan put the whole lap in `journal.mjs`, which is over 800 lines already. It is still a lap of `journal`.
 - **U3. Four animals' pages have no measurement at all** (Spiny Softshell Turtle, Big-headed Turtle, Pig-nosed Turtle, De Winton's Golden Mole): their records have none. So "a measurement on every page" is asked of each animal with a size on record.
 - **P2. The averages' checks get one helper file,** `scripts/e2e/finishedRounds.mjs`. The design names one new helper, for the units; but three parts of the E2E (`game`, `journal`, `chapter`) look at the kept rounds, and one copy is better than three.
+- **A1. The lap `averages` has a file of its own,** `scripts/e2e/averages.mjs`, as U2 did for the round in pounds. It is still part of `journal`.
+- **A2. "The rest is back when this round ends." stands only when something is kept back.** With no continent's round yet, a round that asks a region hides nothing, and the line would be untrue.
+- **A3. A round whose mystery is of a class without a name isn't counted.** There is none today, and the kept round has to name one of the four. The E2E looks at every class of the pool (S3).
 
 ## Log
 
@@ -603,5 +606,6 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - 2027-01-01 08:24 UTC · Revision: all seven MUST-FIX items accepted. Each finished round gets its own key on the device, its deal, and the averages are counted from those: a shared total lost rounds with two tabs, even under Web Locks; a key per round lost none of 600. Chapter rounds count under their animal group only (R1 to R7). Checked the design against the code. No code changed.
 - 2027-01-01 08:30 UTC · Steps: three steps of work (units and the globe check; finished rounds and the journal; the globe's card, chapters and docs), then the final verification. The website's privacy page joins the work (P1). Checked that the files, lines and scripts the steps name are there. No code changed.
 - 2027-01-01 09:13 UTC · S1: the unit switch's five rules, a status line that changes with the switch, and the E2E of both. 298 texts convert, only the three rates stay metric, and all 186 weights keep their side of the size limits. Globe icons: 0 px from their place while it turns; 0.702 px without the fix, where the check fails as it should. typecheck, lint, 329 unit tests pass; E2E `game,chapter,journal` 3356/3356, nothing not reached (`$S/step-e2e/`). New laps: units 24 s, a round in pounds 22 s, a chapter's round 12 s.
+- 2027-01-01 09:48 UTC · S2: each finished round is kept once on the device, under its deal, and the journal has "Your averages" (all rounds, continents, animal groups), without what a running round keeps back. typecheck, lint, 329 unit tests pass. E2E, one part at a time: `game` 1734/1734, `journal` 752/752, nothing not reached, no console errors (`$S/step-e2e/game`, `$S/step-e2e/journal`). New laps: averages 99 s, storage that refuses and malformed texts 41 s.
 
 ## Summary

@@ -22,7 +22,7 @@ function boardOf(chapter: Chapter, pool: CluePool, seed: number, round: number, 
   const { animals, questions } = chapter.rounds[round];
   const idOf = (animal: string): number => animalNamed(pool, animal)!.id; // the chapter's check has found them all
   return {
-    saveKey: BOARD_KEY, seed, onDone,
+    chapter: chapter.key, saveKey: BOARD_KEY, seed, onDone,
     suspects: animals.map(idOf), mysteryId: idOf(mysteriesOf(chapter, seed)[round]), questions: questions.map(({ tag }) => tag),
     title: textOf(chapter, 'chapter.name'),
     progress: textOf(chapter, 'round.progress', { n: round + 1, total: chapter.rounds.length }),

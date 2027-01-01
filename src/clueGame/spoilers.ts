@@ -29,6 +29,9 @@ export function keptBack(round: Pick<AnimalRound, 'status' | 'suspects' | 'order
   return { onBoard: new Set(round.suspects), kinds: new Set([ALWAYS, ...kinds]) };
 }
 
+/** Whether numbers by this kind are kept back, whatever animals they count: one find alone in its group tells where that animal belongs. */
+export const isKindKept = (kept: KeptBack | null, kind: string): boolean => kept !== null && kept.kinds.has(kind);
+
 /** Whether this kind of an animal's record is kept back. */
 export const isKept = (kept: KeptBack | null, animalId: number, kind: string): boolean =>
   kept !== null && kept.onBoard.has(animalId) && kept.kinds.has(kind);

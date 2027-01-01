@@ -14,6 +14,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { countsByTag } from '@/clueGame/progress';
+import { isAnimalClass } from '@/clueGame/questionMatch';
 import { CONTINENT_NAMES } from '@/clueGame/regions';
 import { NOTHING, type PanelFocus, type PanelKnown } from '@/clueGame/roundPanel';
 import { signPhrase } from '@/clueGame/signs';
@@ -24,6 +25,7 @@ import { reducedMotion } from '@/game/motion';
 import { isSoundOn, setSoundOn, sfx, wakeOnFirstGesture } from '@/game/sfx';
 import { JournalSheet } from '@/components/clueGame/JournalSheet';
 import { PhaserGame } from '@/components/clueGame/PhaserGame';
+import { useFinishedRounds } from '@/components/clueGame/useFinishedRounds';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
 import { InUnits, useUnits } from '@/components/clueGame/useUnits';
@@ -152,7 +154,9 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   const inUnits = useUnits();
   const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(chapterBoard);
   const inChapter = chapterBoard !== undefined;
+  const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
+  const { rounds, count } = useFinishedRounds();
   const [sheet, setSheet] = useState<Sheet>(null);
   // Where a field guide stands on a phone, kept for the rest of the round.
   const [cardStop, setCardStop] = useState<CardStop>('full');
@@ -293,19 +297,22 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
   useEffect(() => { setSheet(null); setCardStop('full'); setSelected(null); setHint(null); setBoardBusy(false); }, [roundNo]);
   useEffect(() => { EventBus.emit('clue-board-select', { id: selected }); }, [selected, roundNo]);
 
-  // Record each finished round once in the journal: every find (by release or by name).
+  // Count each finished round once for the averages, lost ones too, and record every find (by release or by name) once in the journal.
   const recorded = useRef<number | null>(null);
   const end = session?.end;
   useEffect(() => {
-    if (!session || !end || recorded.current === session.roundNo || recordedRound === session.roundNo) return;
+    if (!session || !end || recorded.current === session.roundNo) return;
     recorded.current = session.roundNo;
     const { round: done } = session;
-    if (end.outcome !== 'found') return;
+    const group = session.book.byId.get(done.mysteryId)?.familyTree.class.latin.toLowerCase();
+    // Its deal is its name (the board's seed and the mystery), so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
+    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed });
+    if (recordedRound === session.roundNo || end.outcome !== 'found') return; // the journal has this find, or there is none
     const species = speciesById.get(done.mysteryId);
     if (!species) return;
     if (isNew(species.scientificName)) setFirstFind(session.roundNo); // asked before the find is in the journal
     record(species, done.movesUsed, inChapter ? null : { score: session.score, streak: session.bestStreak }, sharpEye(done));
-  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter]);
+  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, count]);
 
   // Quiet: the move has settled and no question gem is still flying to the grid.
   const flying = round?.orders.some((order, i) => (shown[i] ?? 0) < order.have) ?? false;
@@ -603,7 +610,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
           <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={endBox} beside={beside} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
-        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
+        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} rounds={rounds} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>
   );

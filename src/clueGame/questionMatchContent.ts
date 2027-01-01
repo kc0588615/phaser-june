@@ -10,9 +10,13 @@ import type { CluePool } from '@/clueGame/pool';
 import { SIGNS, heldSigns, isKnownSign, signsOf, witnessSentence, type SignTable } from '@/clueGame/signs';
 import { FAMILY_NAMES, ORDER_NAMES } from '@/clueGame/speciesInfo';
 import { REGIONS, countryName, regionOfCountry, type ContinentKey } from '@/clueGame/regions';
-import { PREFIX_CATEGORY, prefixOf, type Animal, type FieldNote, type Source } from '@/clueGame/questionMatch';
+import { CLASS_NAMES, PREFIX_CATEGORY, isAnimalClass, prefixOf, type Animal, type FieldNote, type Source } from '@/clueGame/questionMatch';
 
-const CLASS_PLAIN: Record<string, string> = { mammalia: 'mammals', amphibia: 'amphibians', reptilia: 'reptiles', aves: 'birds' };
+/** A class's plain name; null for one the game has no name for. */
+const classPlainOf = (name: string): string | null => {
+  const key = name.toLowerCase();
+  return isAnimalClass(key) ? CLASS_NAMES[key] : null;
+};
 
 const title = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
@@ -69,7 +73,7 @@ function giveawaysOf(animal: { commonName: string; scientificName: string; taxon
   return [
     animal.commonName.toLowerCase(),
     ...nameWords(animal.commonName),
-    ...[CLASS_PLAIN[tax.class.toLowerCase()] ?? null, ORDER_NAMES[tax.order.toUpperCase()]?.toLowerCase() ?? null, familyPlainOf(tax.family)].flatMap(groupNouns).flatMap(forms),
+    ...[classPlainOf(tax.class), ORDER_NAMES[tax.order.toUpperCase()]?.toLowerCase() ?? null, familyPlainOf(tax.family)].flatMap(groupNouns).flatMap(forms),
     ...[tax.class, tax.order, tax.family, tax.genus].map(name => name.toLowerCase()),
     ...animal.scientificName.toLowerCase().split(/\s+/).slice(1),
     ...animal.countries.map(country => country.name.toLowerCase()),
@@ -127,7 +131,7 @@ function buildAnimal(input: AnimalInput, warn: (text: string) => void): Animal {
   const tax = input.taxonomy;
   const familyPlain = familyPlainOf(tax.family);
   const familyTree: Animal['familyTree'] = {
-    class: { latin: title(tax.class), plain: CLASS_PLAIN[tax.class.toLowerCase()] ?? null },
+    class: { latin: title(tax.class), plain: classPlainOf(tax.class) },
     order: { latin: title(tax.order), plain: ORDER_NAMES[tax.order.toUpperCase()]?.toLowerCase() ?? null },
     family: { latin: title(tax.family), plain: familyPlain ?? `the ${input.commonName.toLowerCase()} family` },
     genus: title(tax.genus),

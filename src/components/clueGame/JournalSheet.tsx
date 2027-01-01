@@ -2,6 +2,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { animalPage } from '@/clueGame/animalPage';
+import type { FinishedRound } from '@/clueGame/averages';
 import { GLOSSARY } from '@/clueGame/glossary';
 import type { Journal, JournalEntry, Records } from '@/clueGame/journal';
 import { playableSpeciesIds, type CluePool, type PoolSpecies } from '@/clueGame/pool';
@@ -13,6 +14,7 @@ import { SuspectPhoto } from '@/components/animalBoard/AnimalCard';
 import { LARGE, backdropMotion, drawerSideMotion, useOverlayPresence } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
 import { AnimalPage } from './AnimalPage';
+import { JournalAverages } from './JournalAverages';
 import { JournalOverview } from './JournalOverview';
 import { RANGE_MAPS_CREDIT } from './RangeMap';
 import { PORTRAIT_PX, portraitUrl } from './SpeciesPortrait';
@@ -22,11 +24,11 @@ import { useWordsLearned } from './useWordsLearned';
 
 /**
  * The field journal: its total and best score, then the overview (`JournalOverview`) of the animals this player has
- * identified or a chapter showed them, or the page of the one opened there. Opening the journal asks for every animal's
- * photo, found or not, and what it shows only draws them: what the servers are asked for never tells what a player has
- * found.
+ * identified or a chapter showed them and the player's averages (`JournalAverages`), or the page of the animal opened
+ * there. Opening the journal asks for every animal's photo, found or not, and what it shows only draws them: what the
+ * servers are asked for never tells what a player has found.
  */
-export function JournalSheet({ pool, animals, journal, counts, records, ranges, kept, onClose }: {
+export function JournalSheet({ pool, animals, journal, counts, records, rounds, ranges, kept, onClose }: {
   pool: CluePool | null;
   /** The pool's animals as the game knows them, by id: undefined while loading. */
   animals: ReadonlyMap<number, Animal> | undefined;
@@ -34,9 +36,11 @@ export function JournalSheet({ pool, animals, journal, counts, records, ranges, 
   /** The player's progress by group (`countsByTag`), without what the running round keeps back. */
   counts: ReadonlyMap<string, Count>;
   records: Records;
+  /** The finished rounds on this device, for the averages. */
+  rounds: readonly FinishedRound[];
   /** Every animal's range (`useRanges`): undefined while loading. */
   ranges: ReadonlyMap<number, SpeciesRange> | undefined;
-  /** What the running round keeps back, on the pages of its board's animals and by their place in the overview; null when none is running. */
+  /** What the running round keeps back, on the pages of its board's animals, by their place in the overview and in the averages; null when none is running. */
   kept: KeptBack | null;
   onClose: () => void;
 }) {
@@ -103,6 +107,8 @@ export function JournalSheet({ pool, animals, journal, counts, records, ranges, 
         <div className={`flex-col gap-m p-m ${opened ? 'hidden' : 'flex'}`}>
           {isEmpty && <p className="m-0 px-m text-center text-s text-neutral-7">Find the animal the camera saw to start your journal.</p>}
           {pool && animals && <JournalOverview animals={animals} speciesOf={id => playable.find(species => species.id === id)} counts={counts} kept={kept} recordOf={recordOf} onOpen={openPage} />}
+          {/* Not before the animals are there: until then nobody knows whether a saved round goes on, or what it keeps back. */}
+          {animals && <JournalAverages rounds={rounds} kept={kept} />}
           {words.length > 0 && (
             <details className="rounded-s bg-neutral-2 p-s">
               <summary className="cursor-pointer rounded-s py-xs text-s font-medium text-neutral-10">Words you&apos;ve learned ({words.length})</summary>
