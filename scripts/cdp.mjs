@@ -39,10 +39,12 @@ export function connect(url) {
   ws.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     const waiting = message.id && pending.get(message.id);
-    if (waiting) {
+    if (waiting && message.error?.code === NO_SESSION) {
+      giveUp([message.id], new Gone(`${waiting.method}: ${message.error.message}`));
+    } else if (waiting) {
       pending.delete(message.id);
       clearTimeout(waiting.timer);
-      if (message.error) waiting.reject(new (message.error.code === NO_SESSION ? Gone : Error)(`${waiting.method}: ${message.error.message}`));
+      if (message.error) waiting.reject(new Error(`${waiting.method}: ${message.error.message}`));
       else waiting.resolve(message.result);
     } else {
       // Chrome doesn't answer what a tab still had to do when it closed.
