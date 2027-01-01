@@ -68,7 +68,7 @@ New chapters, smaller groups, new content, the category dots, dragging, pictures
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -541,7 +541,242 @@ SC: SHOULD-CONSIDER. An item two reviewers share is answered once.
 
 ## Steps
 
+Six steps of work, then the final verification. One item is one session. "§1" to "§8" are the numbered parts of **Target design**: read the ones a step names, and the **Findings** they answer, before you start it. Line numbers are those of `e06c3f4b`; search by name once code has moved.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-group-mode`. One heavy job at a time (2 CPUs). The database is the live one: read only.
+
+- **Order inside a step:** write its E2E checks first, then the code. No new unit test. Only the unit tests a step names change.
+- **No library from memory.** Next: `node_modules/next/dist/docs`. MapLibre: `node_modules/maplibre-gl/dist/maplibre-gl.d.ts`.
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint`, `npm test` (329 tests today), all exit 0.
+- **(E) E2E,** only the parts the step names. Bash timeout 7200000 ms.
+
+  ```sh
+  df -h /      # under 1.5 GB free: rm -rf .next-e2e .next .test-dist e2e-artifacts/*
+  CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=90 E2E_PARTS=<parts> npm run e2e:fresh > $S/e2e-step.log 2>&1; echo "exit $?"
+  grep -E "FAIL|not reached|checks passed|part:" $S/e2e-step.log
+  ```
+
+  It must exit 0 with nothing "not reached". Measured here on 2027-01-01, in minutes: `game` 15, `panel` 10, `journal` 10, `card` 7, `chapter` 5, `requests` 4, `deals` 2.
+- **(A) Keep one intermediate artifact,** in place of the last one:
+
+  ```sh
+  r=$(ls -d e2e-artifacts/*-seed* | tail -1); [ -f "$r/report.json" ] && rm -rf $S/e2e-step $S/baseline/e2e-deals && mv "$r" $S/e2e-step && rm -rf e2e-artifacts/*
+  ```
+
+- **Too big?** Stop at a line marked **Split here** with (Q) and its E2E passing, and make the rest an item of its own.
+- **Half-done states are named in the steps.** Nothing is released before the end, and no screen leads to a group before S4.
+- Anything you do otherwise than written: under **Decisions**, with the reason.
+
+### Checklist
+
+- [ ] **S1. What a round is dealt from, and the groups' draw.** §1 (Origin, the dealer), §3, and of §8 the proof, the bot and `deals`. First because all the rest stands on it, and because it alone can change what continents deal. Nothing new shows yet.
+  - **Before any change,** write down what today's code deals. `git diff --stat 1b26a141 -- src scripts db` must print nothing; then this is `1b26a141`.
+    - New `$S/scripts/same-deals.mjs <file>`, on the model of the `same` mode of `$S/experiments/final-draw.mjs`: three rounds of 500 seeds for "Surprise me" and the five continents, and the chapter's three boards for 50 seeds (`boardSeedOf` and `newAnimalRound` for each round in `CHAPTERS`). It must run on the code before and after: `dealerFor` takes `(book, ids, place, rules)` today and `(book, asked, rules)` afterwards, so choose by `dealerFor.length` (4, then 3). Write `$S/deals-before.txt`.
+    - `node scripts/run-typescript.mjs scripts/balance-044.ts --deals --places world,africa,asia,north-america,south-america,oceania > $S/bot-deals-before.txt`
+  - **App:**
+    - New `src/clueGame/origin.ts`, as §1 writes it, with its helpers. It imports `regions.ts` only. `isContinent` moves there from `averages.ts:25`.
+    - `questionMatch.ts`: `isFrom(animal, origin)`, and `poolFor(animals, origin)` built on it.
+    - `animalBoard.ts`: `pickSuspectSet(…, withoutRegions = false)` (:225) with the test exactly as §3 words it, and `roundStillFits(book, round, origin = round.place)` (:285) with `isFrom` for the mystery and every suspect.
+    - `dealer.ts`: `Dealer.origin` for `Dealer.place`, `dealerFor(book, asked, rules)` with the rule of 12 animals (`MIN_PLACE_ANIMALS`), the four steps of §3 for a group only, and `boardSeedOf(…, group = null)`.
+    - `useAnimalSession.ts`: only what the new signatures need. `continent` becomes the dealer's origin when that is a continent. The game plays as before.
+  - **Bot:** `scripts/balance-044.ts`, both loops over `--places` (:248, :365): a name is an `Origin` or `world`, and `boardSeedOf` gets the dealer's group. The line "Falls back to Anywhere" now comes from `dealer.origin` being another than asked.
+  - **Tests and E2E:**
+    - `tests/clueGame/animalBoard.test.ts:357` and `:401` follow the signatures. D6 stays as it is.
+    - `scripts/e2e/savedRounds.mjs`: `roundDealer`, `seedFinder` and `savedRounds` deal by `origin`, and `savedRounds` opens `?group=`. Rename the option in every caller (`rg -n 'savedRounds\(' scripts/e2e`: `averages`, `averagesShown`, `card`, `deals`, `journal`, `panel`). `savedRounds` throws when `origin` is undefined: a caller you missed would quietly play "Surprise me".
+    - `scripts/e2e/deals.mjs`, in Node, a lap `groups`: what §8 lists for `deals`, but the round in the page, which needs S2. The test says itself which animals belong to a group, from the pool's class, not through `isInGroup`. Also: every animal of a group is in one of its fives (true today for all three).
+    - `press` and `tabTo` stand in `journal.mjs:596-606`, and `press` again in `card.mjs:81-84`. S4 needs them a third time: move them to one `scripts/e2e/keys.mjs`.
+  - **Check:** (Q), then:
+    - `same-deals.mjs` again, into `$S/deals-after.txt`: `cmp` says the two files are the same.
+    - The bot's `--deals` again: `diff <(grep -v '^7. Timing' $S/bot-deals-before.txt) <(grep -v '^7. Timing' $S/bot-deals-after.txt)` prints nothing.
+    - **The one bot run,** about 2.5 minutes: `node scripts/run-typescript.mjs scripts/balance-044.ts --places amphibians,birds,mammals --rounds 400 --seed 44 --players careful,reader,autoguess > $S/balance-after.txt`. Its table must equal the one in `$S/experiments/final-balance.txt`. If a number differs, the draw isn't the one measured: find out why before you go on.
+    - (E) with `deals,card`, and (A). `panel` and `journal` use the renamed option too; `journal` runs in S3, `panel` in the final run.
+  - **Log:** region questions a round per group, and how many of the 500 games have more than one.
+
+- [ ] **S2. A group's game at its own address.** §1 ("Asked and dealt", "How it flows"). Must do 5. Needs S1.
+  - **E2E first:** a new part `groups`, between `deals` and `requests` in `scripts/e2e/parts.mjs` and `scripts/e2e.mjs`, in a new `scripts/e2e/groups.mjs` with its own browser context and laps. No number of today's content in it (§8). Laps:
+    1. **Each of the three groups by address:** `Birds · Critter Connect` as title, `h1` and menu title, all five animals of the group, and the menu's replay line with `?group=` and the seed. That address deals the same round again.
+    2. **Other addresses:** `?chapter=turtles&group=birds` is the chapter, `?group=birds&place=continent:africa` is birds. `?group=dragons`, `?group=`, `?group=Birds` and `?group=turtles` give the notice and its way to the globe.
+    3. **Resume:** a mark, then a reload, keeps a bird round. "Surprise me" after it starts afresh, and so does another group; the same the other way round. Go by address: the globe clears the save. Saves with `requested` `'africa'` and null, written out as they are today, still load.
+    4. **A round from outside the group.** *Note:* swapping one suspect in a save proves nothing, because its answers no longer match and the round is dropped anyway. And today no dealt five mixes classes, in "Surprise me" either. So build a good round of four birds and a mammal: `decksOf(null, five)` and `withQuestions` (all 39 such fives I tried have a deck and load today). Saved as "Surprise me" it resumes. Saved as birds it starts afresh.
+    5. **A continent with under 12 animals** (the pool says which; a note in the report if there is none): no place in title, `h1`, menu and replay line, and a reload keeps the round.
+    - `scripts/e2e/deals.mjs`: in the page, one group round is the one the dealer gives.
+  - **App:**
+    - `ExploreScreen.tsx` reads the address once (`?place=` through `continentOf`, so old country links still work) and hands `asked` to `AnimalGame.tsx`. The notice is `ChapterNotice` with its `text`.
+    - `AnimalGame.tsx`: `originName(origin)` at `:489`, the replay address at `:598`.
+    - `useAnimalSession.ts`: takes `asked`, no longer reads the address for it, gives back `origin` (the dealt one) in the place of `continent`, and hands it to `roundStillFits`.
+    - `savedGame.ts:20`: the type of `requested`.
+    - `explorePath.ts`: `origin` for `place`. Its caller `GlobeScreen.tsx:83` passes `continentOf(selected.key)`.
+  - **Half-done until S3:** a finished group round is stored like a "Surprise me" one, and a mammal round that asks covering hides the class. Neither gives anything away.
+  - **Check:** (Q); (E) with `groups,deals,game,chapter`, about 30 min, since `game` covers a continent's resume and the chapter shares the hook; (A). Look at a bird round and a notice at 390 px, light and dark.
+
+- [ ] **S3. What a group's round gives away, and what is kept of it.** §4, and §2 but for the cards. Must do 6. Needs S2.
+  - **E2E first:**
+    - `scripts/e2e/keptKinds.mjs`: a second argument, "a group was dealt", which takes `class` out. Written by hand: never read from `spoilers.ts`.
+    - `groups.mjs`, **a mammal round that asks covering** (`seedFor('mammals', …)`), every animal found: each guide shows the class, hides the order and leaks nothing else that `keptKinds` names. In the journal the Mammals header, the sum of its orders and the `Class` row of a page are one number, without the board's five. The averages show the animal groups. After the round the number is the full one.
+    - `groups.mjs`, **a round ends:** the device keeps it once, with `place` and `chapter` null, the mystery's class and `pickedGroup`, and a reload adds nothing. A "Surprise me" round and one on the small continent have no `pickedGroup`, and no place. The journal counts the bird round under "All rounds" and Birds, and under no continent.
+    - `averages.mjs`, "Texts that are no finished round": `pickedGroup` as `'dragons'`, `'turtles'`, `''`, `5`, `null` and `['birds']`; one whose class isn't that group's; one beside a place; one beside a chapter. Start each from a round without a place, or the place is the fault that is tested. One good group round counts, and the two old-shape rounds there still do.
+  - **App:** `averages.ts` (`pickedGroup`, `parseRound`), `AnimalGame.tsx:309` (writes it, from `origin`), `spoilers.ts` (`keptBack(round, origin)`) with its caller `AnimalGame.tsx:294`, `progress.ts:26` (the new rule, and the comment above it).
+  - **Check:** (Q); (E) with `groups,journal`, about 12 min; (A). Look at the guide and at the journal's Mammals in that round, light and dark.
+
+- [ ] **S4. Two tabs, four groups, four cards.** §5 and the layout of §7. Must do 1 to 4, and 7. Needs S3. Follow `GUI.md`.
+  - **First half: one list and one card for both kinds.** Continents look and read as today.
+    - Badge by the chapter's key: a constant with the order of the levels and `bestBadge(earned)` in `chapterMatch.ts`, the constant in `chapterRules.ts:255`, `savedBadges.ts`, its callers `ChapterHome.tsx:28` and `ReviewScreen.tsx:40`, and `tests/clueGame/chapters.test.ts:501`.
+    - New `src/components/globe/choices.ts`; `PlaceList.tsx` and `PlaceCard.tsx` draw a `Choice`. `aria-pressed` and `selectedKey` go (finding 5). Focus goes to the card's title, and back to the row (finding 6).
+    - E2E: `averagesShown.mjs:106` and `chapter.mjs:804`, `:809`, `:968` look for `main li button`.
+    - **Split here,** with (E) `game,chapter,journal`.
+  - **Second half: the tabs and the groups.**
+    - New `GlobeTabs.tsx`, `globeTab.ts` and `src/components/clueGame/tabLook.ts` (the switch in `JournalOverview.tsx:47-51` takes its look from it, and nothing else changes there). *Note:* `writeDevice` stores JSON, so what is kept is `"groups"` with its quotes.
+    - `GlobeScreen.tsx`: the tab, the groups' choices, and what the globe gets on that tab: one constant empty list of places, `selected` null, `found` filtered and memoised. It belongs here, not in S5: with the continents' dots left in, a tap on the globe would pick a continent under the groups' list.
+    - Play stays a button with `router.push`. A `Link` would fetch ahead, and a pick must ask for nothing.
+  - **E2E:**
+    - `e2e.mjs:593`: the two tabs, Continents on, in the place of the heading.
+    - `groups.mjs`, **tabs:** everything §8 lists, by real keys (`keys.mjs`).
+    - `groups.mjs`, **rows:** the ids of each group in `/api/places` are those in the pool, and the row says that many.
+    - `groups.mjs`, **from the globe by keyboard:** each of the three groups: row, card, Play, board. Focus is on the card's title, and after Back on the row; once on a continent too. Never moved by a page load.
+    - `groups.mjs`, **the card counts:** rounds planted with `plantRounds`: the Birds card counts its `pickedGroup` only, not a bird found in "Surprise me" or Africa; Turtles counts the chapter's.
+    - `groups.mjs`, **Turtles:** both sentences about finds, no badge and each of the three (`badgeKey`), then Play to the chapter's home.
+  - **Check:** (Q); (E) with `groups,game,chapter,journal`, about 35 min; (A). Look at both tabs, a group's card and Turtles' with its badge, at 390 and 320 px, light and dark.
+
+- [ ] **S5. The globe on the groups tab, the requests, and every size.** §6, §7. Must do 8. Needs S4.
+  - **E2E first:**
+    - `groups.mjs`, **the globe:** every animal found. Pick a continent, go Back, open the groups: the zoom is back at its start. Run this once before the code is there: it must fail. Then no dots, no outline request, the globe turns with a group picked, and only that group's icons show; Back shows them all.
+    - `groups.mjs`, **looks:** both tabs, a group's card and Turtles' at 320, 390 and 1280 px: nothing wider than the screen, axe in both themes, screenshots.
+    - `requests.mjs`, `visit` (:242): after the continent's card go Back, open the groups, pick Birds, go Back, pick Turtles, letting it settle each time. None of it asks for anything, with none, one and all found.
+  - **App:** `Globe.tsx`: the prop `isWorldView`, its one effect and the label. `GlobeScreen.tsx` passes it.
+  - **Check:** (Q); (E) with `groups,requests,game`, about 24 min, since `game` holds the spin's checks; (A). Write the seconds of `groups` into the Log: over 240, drop its 1280 px pass first. Look at the globe with Birds picked.
+
+- [ ] **S6. Words, docs and the release's tools.** §8 (Website, Docs). Needs S5. No code of the game changes.
+  - **Website:** `src/site/pages/Home.tsx:48-49`, the two lines §8 gives. Line 94 and the pictures stay.
+  - **Docs:** `CONTEXT.md`, `docs/CLUE_MATCH.md`, `AGENTS.md` and `README.md` line 3, as §8 lists. `AGENTS.md:50` and `docs/CLUE_MATCH.md:29` say that nothing on the globe leads to a chapter: no longer true. *Note:* §8's list leaves out `.claude/skills/playtest/SKILL.md`, whose sections 2 and 3 describe the globe's list and the game's addresses: add the groups there too.
+  - **For the release,** in `$S`, committed nowhere:
+    - `scripts/live-check.mjs <base>`, on the model of `/srv/critter-ai/agent-state/missions/cc-units-and-stats/scripts/live-check.mjs`: no dev bridge, its own throwaway browser profile with every animal in the journal, one OK or BAD line a check, exit 1 on any BAD. Checks 1 to 6 under **The release** below.
+    - `release-smoke.sh <merge commit>`, a copy of the one in `cc-units-and-stats` with `S`, the addresses and the website's words changed.
+    - `handoff-item.md`: see **The release**.
+  - **Check:** (Q); `npm run site:build`, and `out/site/index.html` has both new lines; `live-check.mjs https://play.critterconnect.org` gives BAD on 1 to 5 today. No (E).
+
+- [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
+
 ## Verification
+
+Once, in this order, one at a time. `S` as in **Steps**. Mend a failure and run its command again before you go on. After a mend, run only the part of the E2E it touches, into `$S/e2e-final/again-<part>/`.
+
+1. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0, 329 tests or more.
+2. **`npm run build`:** exit 0. Then, with port 3100 free (`ss -ltn`), `node_modules/.bin/next start -p 3100` in the background, and:
+   - `CHROME_PATH=~/.local/bin/chrome-nosandbox node $S/scripts/live-check.mjs http://localhost:3100`: all OK, exit 0.
+   - The landing page loads no chapter. This prints nothing:
+
+     ```sh
+     curl -s localhost:3100/ | grep -oE '/_next/static/[^"]+\.js' | sort -u | while read f; do curl -s "localhost:3100$f" | grep -q 'home.noBadge' && echo "BAD $f"; done
+     ```
+
+   Stop the server, `rm -rf .next`.
+3. **The full E2E, once, all eight parts.** About an hour. Bash timeout 7200000 ms.
+
+   ```sh
+   rm -rf .next-e2e e2e-artifacts/*; df -h /
+   CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   rm -rf $S/e2e-final && mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{parts, failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests, groups: .groups.laps}' $S/e2e-final/report.json
+   ```
+
+   Expected: exit 0, and `failed`, `notReached`, `consoleErrors` and `failedRequests` empty. A failure that is only a gap in the test, or was on `main` already, doesn't hold the release: record it in Decisions and the Summary. The `panel` part's 20 s hint check is parked (issue #122): it fails on GitHub and passes here.
+4. **No check lost by accident.** Explain every line this prints in Decisions. The heading "Pick a continent" is one; another animal, tag or seed in a name is fine.
+
+   ```sh
+   kinds() { jq -r '.checks[].name' "$@" | sed -E 's/[0-9]+/N/g' | sort -u; }
+   U=/srv/critter-ai/agent-state/missions/cc-units-and-stats/e2e-final
+   comm -23 <(kinds $U/part-a/report.json $U/part-b/report.json) <(kinds $S/e2e-final/report.json)
+   ```
+
+5. **The website,** since its words change: `npm run site:build`, `npm run site:serve` in the background (port 3101), `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:site`: exit 0. Stop the server. Keep its `report.json` as `$S/e2e-final/site-report.json`.
+6. **What shows each Must do,** in `$S/e2e-final/`. Open each screenshot named here.
+
+   | Must do | Checks | Look at |
+   |---|---|---|
+   | 1. Two tabs | `groups`: tabs, looks; `game`: the tabs at a first visit | both tabs, 320, 390, 1280 px |
+   | 2. Four rows | `groups`: rows | the groups' list |
+   | 3. A group's card | `groups`: from the globe by keyboard | Birds, light and dark |
+   | 4. Turtles and its badge | `groups`: Turtles | its card with gold |
+   | 5. Rounds, address, seed, resume, whole world | `groups`: by address, other addresses, resume, from outside; `deals`: groups | a bird round |
+   | 6. What a round gives away | `groups`: covering; `journal`, `card` unchanged | the guide, the journal's Mammals |
+   | 7. Averages on the card | `groups`: a round ends, the card counts; `journal`: averages | the card's line |
+   | 8. The globe | `groups`: the globe | Birds picked |
+   | Rules: others as before, requests | S1's two comparisons (in the Log); `requests` | |
+
+7. **One `playtest` round per new group:** mammals, birds, amphibians, each from the globe's tab through its card to the round-end card, with the `playtest` skill on a dev server (port 3100). One of them at 320 px, the others at 390×844; every view in light and dark. The driver of the last one is a model: `/srv/critter-ai/agent-state/missions/cc-question-variety/scripts/play.mjs`. It picks swipes by what the screen shows and names nobody; it only needs the group's address. Judge: does any text still speak of a place, do the questions make sense inside one group, do amphibians still feel like "where, where, where", do birds feel unfair, is it clear how to get back to the groups. Report `docs/playtests/<date>-animal-groups.md`, in the skill's form, with the seeds. Mend a fault of this mission's own; the rest goes in the report and the Summary.
+8. **Clean up:** `rm -rf $S/e2e-step $S/e2e-step.log .next-e2e .next e2e-artifacts/*`. To repeat the artifact: the second line of 3, on the same commit (seed 7).
+9. **The Summary,** then `status: done`, commit and push.
+
+### What the Summary must say
+
+From the brief:
+
+- How each group plays against the continents, in one small table: careful and reader, found and moves left.
+- How often amphibian questions come back, before and after: the same five and questions again at round 13 of a sitting (10 before), and about one question of four shared with the round before. They still come back soonest.
+- Smaller groups, and what each would take. Frogs 12 animals (9 fives), carnivores 11 (9), game birds 8 (6), even-toed hoofed animals 6 (2). One row in `GROUPS`, by order; `spoilers.ts` must then keep back neither class nor order. *And, which **Risks** leaves out:* a group opens at 12 animals (§5), so of the four only frogs would. The other three need more animals or a lower limit for groups, which is the owner's choice.
+- The website's pictures still show the old landing screen: why no new ones (§8), and what it would take.
+
+From the architecture:
+
+- Amphibian fives are picked so that regions aren't needed: 2.35 region questions a round before, 0.89 now, at the same difficulty. Why (see Decisions).
+- **For the owner: birds are a little harder,** because they have few witness notes. The numbers of §3: 2.2 possible notes against 6.5 to 8.4 on continents; 13% of rounds without one; 42% of those run out of moves for a careless player. Picking by shared signs gives 2.6 notes at best, 3% without one, and about one point of finds. The cure is more signs on birds, which is content.
+- What is counted where: a group's card counts rounds played from it, so the journal's "Birds" can be higher. Turtles' card counts finds from any game, and the chapter's rounds.
+- While a mammal round keeps the order back, the board's five count in no class either, and come back when it ends.
+- What the globe shows on the groups tab.
+- The groups' addresses, and that a wrong one gives a notice.
+- If the release is taken back: an older build reads a group's round as a "Surprise me" round, and nothing is lost.
+- That continents, "Surprise me" and the chapter deal as before, and how it was shown.
+- The E2E's new length, and that of `groups`.
+- Astra's SHOULD-CONSIDER items from the code review, and what the playtest found.
+- No content build is needed: the content hasn't changed.
+
+### The release
+
+In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. CI: `check` must pass; `e2e` is advice. Then `$S/release-smoke.sh <merge commit>`, all OK:
+
+| Address | Expect |
+|---|---|
+| `https://play.critterconnect.org/version.txt` | the merge commit |
+| `/`, `/explore/`, `/explore/?group=mammals`, `?group=birds`, `?group=amphibians`, `/explore/?chapter=turtles`, `/review/?chapter=turtles`, and `/explore/?place=continent:` with each of the five continents | 200 |
+| `https://critterconnect.org/` | 200, with "Pick a continent or an animal group" and "You get five look-alike animals from it." |
+| `check-live-board.mjs` on `/explore/?group=birds` and on `/explore/?place=continent:africa` | board drawn |
+
+A 200 says little here, because `/explore/` draws everything in the browser. So `live-check.mjs https://play.critterconnect.org` runs last, alone:
+
+1. `/`: two tabs, Continents on. An arrow key opens "Animal groups": four rows, each with the number of its animals in `/api/places`.
+2. Birds picked: fewer icons than on the tab itself, and as many as its found birds with a range. Its card says "in this group".
+3. Play, for each of the three groups: the address `/explore/?group=…`, the title `… · Critter Connect`, five animals and a board, no alert.
+4. Birds: one animal named from its guide, then a reload. The globe's Birds card says 1 round.
+5. `/explore/?group=dragons`: "There's no animal group by that name." Turtles' Play: the chapter's home.
+6. No console error, no failed request.
+
+**The one handoff item,** once the smoke test passes: `$S/handoff-item.md` into `/srv/critter-ai/handoff/critter-connect.md` under the next number (today "Last number used: H56"; update that line). Title: "Play one round of each animal group on the phone". `Blocks: nothing yet`. Its steps: open the globe, tap "Animal groups", play one round each of Mammals, Birds and Amphibians, then open Turtles and tap Play. Reply lines: the two tabs; each of the three groups (fine, too hard or too easy); Turtles' card.
+
+## Failure modes
+
+Written before the code. Each has a check that must fail if it happens.
+
+| What could go wrong | Caught by |
+|---|---|
+| A continent, "Surprise me" or the chapter deals other rounds | S1: the two comparisons with `1b26a141` |
+| The groups' draw isn't the one measured | S1: the bot's table equals `final-balance.txt` |
+| A group round and a "Surprise me" round of one seed share a storage key, so one isn't counted | `deals`: groups |
+| Amphibian rounds still ask mostly "where", or an animal of a group is in none of its fives | `deals`: groups |
+| A wrong group in the address quietly plays another game | `groups`: other addresses |
+| A bird round resumes as "Surprise me", or in another group | `groups`: resume |
+| A saved round with an animal from outside the group resumes | `groups`: from outside, and its twin that must resume |
+| A small continent's name stands over a game dealt from everywhere | `groups`: a continent with under 12 |
+| A group's round shows more than its class, or hides the class | `groups`: covering; `keptKinds.mjs`, by hand |
+| The journal's header, orders and `Class` row say different numbers | `groups`: covering |
+| A card counts rounds that weren't played from it | `groups`: the card counts |
+| The globe and the pool disagree on who is in a group | `groups`: rows, by id |
+| The stored tab wins over a newer one, or junk breaks the page | `groups`: tabs |
+| The keyboard loses its place | `groups`: from the globe by keyboard |
+| A group's finds are out of view after a continent, or the globe stops turning | `groups`: the globe |
+| A pick tells the server something | `requests` |
+| The landing page loads the chapter | Verification 2 |
 
 ## Code review (Astra)
 
@@ -566,5 +801,6 @@ SC: SHOULD-CONSIDER. An item two reviewers share is answered once.
 - 2027-01-01 14:14 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (a group's round and a "Surprise me" round can share a storage key, so the second isn't counted; a resumed round isn't checked against its group; the asked and the dealt origin, as Fable found). All three checked in the code and real; the first reproduced with seed 132. For the Revision. No code changed.
 - 2027-01-01 14:23 UTC · Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (with class known and order kept back, the journal's Mammals header would count finds its orders don't). Reproduced with the real records: 108 of 500 mammal rounds. Its first suggestion is the better fix for Astra's storage key. For the Revision. No code changed.
 - 2027-01-01 14:37 UTC · Revision: all five MUST-FIX items resolved in the design (asked and dealt origin; the `aria-pressed` rows; the group's name in the board's seed; a resumed round checked against its group; one count for a class). Measured again on the revised draw: amphibians 0.89 region questions a round, no shared storage key in 2000 seeds a group, continents and "Surprise me" deal the same bytes, balance within the bot's error. Checked against the code and the experiments' output. No code changed.
+- 2027-01-01 14:46 UTC · Steps: six steps of work (S1 draw and origin, S2 address, S3 what is kept back and stored, S4 tabs and cards, S5 globe, S6 words and docs), then the final verification; the release's smoke test and the Summary's contents are listed. Two findings while planning: a save with one swapped suspect is dropped today anyway, so the E2E builds a good mixed five instead; smaller groups also need a lower limit than 12 animals, except frogs. Checked that the commands, parts and scripts the Steps name exist. No code changed.
 
 ## Summary
