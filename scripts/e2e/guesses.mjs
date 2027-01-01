@@ -1,0 +1,27 @@
+// The player's own guesses in the evidence grid (plan 2027-01-01-cc-guess-dots). Dragging over hidden answers to select them, then
+// Yes, No or Clear for all of them at once: `selection.mjs`.
+import { openPage } from '../cdp.mjs';
+import { checkSelection } from './selection.mjs';
+
+/** `watch(sessionId)` adds a tab to the run's console checks. */
+export async function checkGuesses({ browser, base, seed, setUpPage, watch, check, report, screenshot }) {
+  const t0 = Date.now();
+  report.guesses = { laps: {} };
+  let lapAt = t0;
+  /** Seconds since the last lap, kept under `name`. */
+  const lap = name => { report.guesses.laps[name] = Math.round((Date.now() - lapAt) / 1000); lapAt = Date.now(); };
+  const { browserContextId } = await browser.send('Target.createBrowserContext');
+  try {
+    const tab = await openPage(browser, browserContextId);
+    watch(tab.sessionId);
+    await setUpPage(tab.page);
+    await checkSelection({ tab, base, seed, lap, check, report, screenshot });
+    check('guesses: the checks ran to the end', true);
+  } catch (error) {
+    check('guesses: the checks ran to the end', false, error.message);
+  } finally {
+    await browser.send('Target.disposeBrowserContext', { browserContextId });
+    report.guesses.seconds = Math.round((Date.now() - t0) / 1000);
+    console.log(`guesses part: ${report.guesses.seconds} s, ${JSON.stringify(report.guesses.laps)}`);
+  }
+}

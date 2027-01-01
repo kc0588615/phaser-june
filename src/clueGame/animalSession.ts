@@ -54,7 +54,8 @@ export type AnimalAction =
   | { type: 'mark'; id: number; ruledOut: boolean; heading?: Heading }
   /** Plan 053: name the mystery (once; any time, or out of moves). `null`: skip, out of moves only. */
   | { type: 'name'; id: number | null }
-  | { type: 'pencil'; id: number; tag: string; value: 'yes' | 'no' | null }
+  /** One guess for these cells (`${id}:${tag}`), null to clear them; one that takes no guess (`canGuess`) is left as it is. */
+  | { type: 'pencil'; cells: readonly string[]; value: 'yes' | 'no' | null }
   /** Toggle a cell's highlight (`id` null: the question's gem, its whole column). */
   | { type: 'highlight'; id: number | null; tag: string };
 
@@ -104,10 +105,13 @@ export function animalSessionReducer(session: AnimalSession | null, action: Anim
     case 'name':
       return advance(session, nameIt(round, action.id, session.pencil));
     case 'pencil': {
-      if (round.status !== 'playing' || round.marked.includes(action.id)) return session;
+      const cells = action.cells.filter(key => canGuess(round, key));
+      if (cells.length === 0) return session;
       const pencil = { ...session.pencil };
-      if (action.value) pencil[`${action.id}:${action.tag}`] = action.value;
-      else delete pencil[`${action.id}:${action.tag}`];
+      for (const key of cells) {
+        if (action.value) pencil[key] = action.value;
+        else delete pencil[key];
+      }
       return { ...session, pencil };
     }
     case 'highlight': {
@@ -129,6 +133,11 @@ function live(round: AnimalRound, key: string): boolean {
   const id = Number(key.slice(0, at));
   const i = round.suspects.indexOf(id);
   return i >= 0 && !order.seen[i] && !round.marked.includes(id);
+}
+
+/** Whether a cell (`${id}:${tag}`) takes a guess: while the round plays, until its answer is scouted or its animal ruled out. */
+export function canGuess(round: AnimalRound, key: string): boolean {
+  return round.status === 'playing' && !key.startsWith('*:') && live(round, key);
 }
 
 /** The highlights to show (the grid's purple, the board's glowing gems); the rest wait in `highlight` (an animal ruled back in shows its own again). */

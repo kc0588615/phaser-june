@@ -293,7 +293,7 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
     for (const id of shownMismatches(session.round)) markSuspect(id, true);
   }, [autoRuleOut, session, board, markSuspect]);
   const name = useCallback((id: number | null) => dispatch({ type: 'name', id }), []);
-  const pencil = useCallback((id: number, tag: string, value: 'yes' | 'no' | null) => dispatch({ type: 'pencil', id, tag, value }), []);
+  const pencil = useCallback((cells: readonly string[], value: 'yes' | 'no' | null) => dispatch({ type: 'pencil', cells, value }), []);
   const highlight = useCallback((id: number | null, tag: string) => dispatch({ type: 'highlight', id, tag }), []);
   const nextRound = useCallback(() => {
     const current = sessionRef.current;

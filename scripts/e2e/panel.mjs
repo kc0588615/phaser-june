@@ -19,7 +19,7 @@ const CONTINENT = 'africa';
 const PHONE = [390, 844];
 /** What the layout gives each phone and window, in px, the same in every game. A changed number is a changed design. `room`: what
  *  is left under the first witness note, null where the notes are a drawer. */
-const SIZES = [
+export const SIZES = [
   { size: PHONE, panel: 150, head: 64, row: 44, photo: 40, board: 390 },
   { size: [360, 800], panel: 136, head: 64, row: 44, photo: 40, board: 360 },
   { size: [375, 667], panel: 98, head: 53, row: 34, photo: 30, board: 326 },

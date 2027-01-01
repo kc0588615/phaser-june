@@ -450,13 +450,15 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     pickAnimal(id);
   }, [openGuide, pickAnimal]);
 
-  // Pencil a guess in a hidden cell; the first time a round, say what it is (and isn't).
+  // Pencil a guess in one or more hidden cells (`${id}:${tag}`); the first time a round, say what it is (and isn't).
   const pencilled = useRef(0);
-  const onPencil = useCallback((id: number, tag: string, value: 'yes' | 'no' | null) => {
-    pencil(id, tag, value);
+  const onPencil = useCallback((cells: readonly string[], value: 'yes' | 'no' | null) => {
+    pencil(cells, value);
     if (value && pencilled.current !== roundNo) {
       pencilled.current = roundNo ?? 0;
-      say(<>Pencilled your guess for the {nameOf(id)}. <span className="text-neutral-7">Clear that color next to its card to see the real answer.</span></>);
+      say(cells.length === 1
+        ? <>Pencilled your guess for the {nameOf(Number(cells[0].split(':')[0]))}. <span className="text-neutral-7">Clear that color next to its card to see the real answer.</span></>
+        : <>Pencilled {cells.length} guesses. <span className="text-neutral-7">Clear those colors next to their cards to see the real answers.</span></>);
     }
   }, [pencil, roundNo, nameOf, say]);
 
@@ -585,7 +587,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
 
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
-        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={stop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
+        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={stop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil([`${picked.id}:${tag}`], value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
         {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu
