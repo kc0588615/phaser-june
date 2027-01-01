@@ -25,7 +25,7 @@ import { getJson } from '@/lib/getJson';
 import { isSeed, mulberry32, randomSeed } from '@/lib/seededRng';
 import { urlParam, urlSeed } from '@/lib/urlParam';
 import { isAutoRuleOutOn, setAutoRuleOutOn } from './autoRuleOut';
-import { clearSavedGame, fitsShape, readSavedGame, writeSavedGame, type SavedBoard, type SavedRowOrder } from './savedGame';
+import { clearSavedGame, endFits, fitsShape, readSavedGame, writeSavedGame, type SavedBoard, type SavedRowOrder } from './savedGame';
 
 /** One ready-made board of a chapter: who is on it, who is the mystery and what the gems ask. */
 export interface ChapterBoard {
@@ -131,11 +131,12 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
       setContent(data);
       const load = { type: 'load' as const, book: data.book, ...first, trail: newTrail(ANIMAL_RULES) };
       if (saved) {
-        try { // only the guard, the shape check and the restore: a save that throws or doesn't fit is dropped
+        try { // only the guard, the shape and end checks and the restore: a save that throws or doesn't fit is dropped
           const sameBoard = !given || (saved.seed === seed && isSameDeal(saved.session.round, first.round));
           if (sameBoard && saved.requested === requested && saved.session.round.place === data.continent && saved.session.round.rules.version === ANIMAL_RULES.version && roundStillFits(data.book, saved.session.round)) {
             const { book: _book, ...fresh } = animalSessionReducer(null, load)!;
             if (!fitsShape(saved.session, fresh)) throw new Error("a field today's code writes is missing");
+            if (!endFits(saved.session)) throw new Error("its end doesn't match its round");
             rng.current = rngAfter(seed, saved.session.roundNo);
             setBoard(saved.board);
             setRowOrder(saved.rowOrder ?? null);

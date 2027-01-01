@@ -193,7 +193,25 @@ export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, 
   await findIt();
   const { mysteryId } = await clueOf(tab), { at: _at, ...written } = (await keptRounds(tab))[own];
   check('journal: averages: a malformed text under a round\'s own key is written over', same(written, { place: 'africa', chapter: null, group: classOf(mysteryId), found: true, moves: 0 }), JSON.stringify(written));
-  await plantRounds(tab, {});
+
+  // ---- Saves whose end doesn't match their round ----
+
+  const endOf = outcome => ({ outcome, lostBy: outcome === 'lost' ? 'wrong-name' : null, stars: 0, points: 0 });
+  const MISFITS = [
+    ['playing', {}], ['playing', endOf('lost')], ['playing', 'lost'], ['out-of-moves', endOf('lost')],
+    ['found', null], ['found', endOf('lost')], ['found', {}], ['lost', null], ['lost', endOf('found')],
+  ];
+  const misfit = gameOn(tab, 'africa', first);
+  await misfit.deal();
+  for (const [status, end] of MISFITS) {
+    await plantRounds(tab, {});
+    await misfit.resumeWith(({ session }) => {
+      Object.assign(session.round, { status, movesUsed: 7, movesLeft: session.round.rules.moves - 7 });
+      session.end = end;
+    }, undefined, misfit.firstDeal());
+    const now = { ...await evaluate(card => { const { status, end, movesUsed } = window.__cc.clue(); return { status, end, movesUsed, card: Boolean(document.querySelector(card)) }; }, CARD), kept: await keptRounds(tab) };
+    check(`journal: averages: a save that says ${status} with the end ${JSON.stringify(end?.outcome ?? end)} is dropped: a new round, no end card, nothing counted`, same(now, { status: 'playing', end: null, movesUsed: 0, card: false, kept: {} }), JSON.stringify(now));
+  }
   lap('averages: storage');
   return { ends: wanted, tabs: both };
 }
