@@ -66,7 +66,7 @@ Points for guesses, new modes, pictures, and the "corner match" idea, which the 
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
+- [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
@@ -132,28 +132,28 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
-Checked in the code at `048990f3`. Numbers: `$S/baseline/sets.txt` (script `$S/scripts/sets.mjs`), colours `$S/baseline/dot-colours.txt` (script `$S/scripts/dot-colours.mjs`; it takes the palette as JSON, without one it prints the sketch's), touch behaviour `$S/scripts/pointer-probe.mjs` (real touches in this server's Chrome).
+Revised once after the three reviews; this section alone is the design. Checked in the code at `048990f3` (only this plan has changed since). Numbers: `$S/baseline/sets.txt` (script `$S/scripts/sets.mjs`), colours `$S/baseline/dot-colours.txt` (script `$S/scripts/dot-colours.mjs`; it takes the palette as JSON, without one it prints the sketch's), touch behaviour `$S/scripts/pointer-probe.mjs` and `short-drag-probe.mjs`. For the revision: `revision-probe.mjs`, `storage-probe.mjs`, `fold-check.mjs`, results in `$S/baseline/revision-probes.txt` (real input events in this server's Chrome).
 
 ### Findings
 
 What gets in the way, worst first:
 
-1. **Counting guesses at the round's end would make random guessing the fastest way.** With the new drag, two gestures fill all 20 cells. A coin flip on every cell then makes a set in 4 rounds, against 5 to 8 for players who think (table in 2). If only scouted guesses count, the moves limit how many guesses can count, and the thinker is faster. Fix: judge on scouting only.
-2. **A touch drag over the cells is taken away by the browser.** The cells have no `touch-action` (`EvidenceGrid.tsx:300`). In the probe, a finger drag ended in `pointercancel` after one cell; with `touch-action: pinch-zoom` it reached every cell. Fix: that class on the cells that take a guess.
-3. **The reducer pencils a cell that already shows its answer** (`animalSession.ts:106-112` checks only the animal's mark). No button reaches it today. A selection left open while a move scouts one of its cells would, and the guess would be "right" afterwards. Breaks fail fast. Fix: guard with the rule highlights already use (`live`, `:124-132`).
-4. **Nothing kept today can carry the dots.** A finished round is kept only at its end, and its first end stands (`AnimalGame.tsx:303-310`, `useFinishedRounds.ts:15-19`). A round left halfway would take back a dot the player saw fill. The sparkle's effect skips what the log held before a reload (`AnimalGame.tsx:350-353`), so it can't keep the count either. Fix: a key per deal, written as guesses are judged.
+1. **Counting guesses at the round's end would pay for filling the grid without a thought.** With the new drag, two gestures fill all 20 cells. A coin flip on every cell then makes a set in 4 rounds, against 5 to 8 for a player who guesses what they scout and some of the rest (table in 2). On the same cells the better guesser is faster under either rule; what scouting adds is a limit, from the moves, on how many guesses can count. Fix: judge on scouting only.
+2. **A touch drag over the cells is taken away by the browser, and a short one ends in a tap.** The cells have no `touch-action` (`EvidenceGrid.tsx:300`): a finger drag ended in `pointercancel` after one cell; with `touch-action: pinch-zoom` it reached every cell. And a drag of 11 to about 30 px still ends in a `click` on a cell, which would change its guess. Fix: that class on the cells that take a guess, and a drag swallows its own click.
+3. **The reducer pencils a cell that already shows its answer** (`animalSession.ts:106-112` checks only the animal's mark). No button reaches it today. A selection left open while a move scouts one of its cells would, and the guess would be "right" afterwards. Breaks fail fast. Fix: one rule for "takes a guess", `canGuess` (9), in the reducer, the grid and the selection.
+4. **Nothing kept today can carry the dots.** A finished round is kept only at its end, and its first end stands (`AnimalGame.tsx:303-310`, `useFinishedRounds.ts:15-19`). A round left halfway would take back a dot the player saw fill. The sparkle's effect skips what the log held before a reload (`AnimalGame.tsx:350-353`), so it can't keep the count either. Fix: a key for each right guess, written as it is judged.
 5. **`EvidenceGrid.tsx` already holds two gesture machines** (the name's slide, `:58-157`; the cells' hold, `:158-181`) in 345 lines. A third inside it breaks SRP and the brief's "own module". Fix: a hook of its own, attached to the `<tbody>`, which stays mounted all round. The cells don't: a scouted one remounts (`:331`).
-6. **Escape would do two things at once.** `useEscapeKey.ts:7` listens on the window, so with the field guide at its lower stop one Escape would drop the selection and close the guide. Fix: the selection takes the key first (capture) and stops it there.
+6. **Escape would do two things at once, or the wrong one.** `useEscapeKey.ts:7` listens on the window, so with the field guide at its lower stop one Escape would drop the selection and close the guide. And the menu, notes, journal and How to play don't take the focus as they open (`Sheet.tsx`, `AnimalSheets.tsx:262`), so a selection left open behind one would eat its Escape. Fix: the selection takes the key first and stops it there, and it never outlives a sheet's opening (9).
 7. **`onPencil` takes one cell** and its message names one animal (`AnimalGame.tsx:455-461`). Fix: it takes a list.
 8. **The word "dots" is taken**: How to play calls a hidden answer a dot (`AnimalSheets.tsx:273-274`). Fix: in the app's words the new ones are always "category dots".
 
-What helps, and stays as it is: rows wait while a finger is down and keep the keyboard's focus when they move (`useRowOrder.ts:21-60`); `deviceStorage.ts` already handles refused storage; `savedGame.ts` needs no change, because the session gets no new field; the corner's empty space is real (118 px wide at 360, 148 at 390, 142 at md, 162 at lg; 78 at 320).
+What helps, and stays as it is: rows wait while a finger is down and keep the keyboard's focus when they move (`useRowOrder.ts:21-60`); `deviceStorage.ts` already keeps and retries what storage refuses; the sparkle's effect already tells a move from a round just loaded; the corner's empty space is real (118 px wide at 360, 148 at 390, 142 at md, 162 at lg; 78 at 320).
 
 ### Target design
 
 #### 1. When a guess counts
 
-Only when a move scouts its cell, in the same moment as the sparkle. Guesses on cells never scouted don't count, though the round-end grid shows them. *Arguable; the alternative is to judge those too at the round's end: sets come twice as fast, but filling the grid at random wins.* Lost rounds, chapter rounds and group rounds count the same.
+Only when a move scouts its cell, in the same moment as the sparkle. Guesses on cells never scouted don't count, though the round-end grid shows them. *Arguable; the alternative is to judge those too at the round's end: sets come twice as fast, but filling the grid without a thought pays best.* Lost rounds, chapter rounds and group rounds count the same.
 
 #### 2. How many, and overflow
 
@@ -168,7 +168,7 @@ Only when a move scouts its cell, in the same moment as the sparkle. Guesses on 
 | and at the end | 3 | coin flip, every cell | 4 (9) | 4 (8) | 4 (7) | 4 (8) | 6 (11) | 6 (15) | 4 (8) | 10 (27) |
 | and at the end | 3 | 75%, what it scouts + 30% of the rest | 6 (11) | 5 (10) | 5 (8) | 6 (10) | 8 (15) | 7 (17) | 5 (9) | 14 (31) |
 
-- Two meets "a few rounds" best: about one trail. A player who guesses only half of what they scout needs 9 to 13 on the continents; at three it would be 13 to 18. *Arguable: the brief suggested three. The device keeps the cells, not totals, so changing the constant later recounts everything.*
+- Two meets "a few rounds" best: about one trail. A player who guesses only half of what they scout needs 9 to 13 on the continents; at three it would be 13 to 18. *Arguable: the brief suggested three. The device keeps the guesses, not totals, so changing the constant later recounts everything; a player's sets can then drop (say so in the handoff item).*
 - **Overflow is lost.** A right guess on a full dot changes nothing. When the fifth dot fills, that is one set and all five are empty again. Carrying the surplus over would leave Habitat full for good.
 
 #### 3. Random guessing
@@ -181,36 +181,41 @@ South America never asks Range, the turtle chapter never asks Habits. That dot s
 
 #### 5. Storage and data flow
 
-- **Key:** `critter-connect:guesses:v1:<boardSeed>:<mysteryId>`, one per deal. **Value:** `{ "<animal id>:<tag>": <ms when counted> }`, only cells scouted with a right guess. No total is stored.
+- **One key for each right guess:** `critter-connect:guess:v1:<boardSeed>:<mysteryId>:<animal id>:<tag>`; its value is when it counted, in ms. No total, no list. That is the whole guarantee for two tabs: a write holds one guess, so it can't carry another away. (Probe: two tabs writing at once kept 600 of 600 guesses this way, and 300 of 600 in one key a deal that each read, merged and wrote.) The same cell in both tabs is the same key, so it counts once.
+  About 5 keys a round. 10,000 of them (some 2,000 rounds) take 0.7 of the 5 million characters a site may keep, and 40 ms to read and sort here.
+- **The order they fill the dots in:** by time, then by the whole key as plain text (`<`, not `localeCompare`). Guesses one move judges share one time, so ties are usual. Checked on 200,000 random histories: a later guess never changes what earlier ones did, one guess more never takes progress away, and the order storage hands them over in doesn't matter. (So a clock set back can misplace a step, never lose one.)
 - **`src/clueGame/categoryDots.ts`** (new, pure):
   ```ts
   export const RIGHT_PER_DOT = 2;
-  export type RightCells = Readonly<Record<string, number>>;
-  export interface Dots { level: Readonly<Record<ChargeCategory, number>>; sets: number }
-  calledCells(round, pencil): string[]                  // scouted, and the guess was right
-  parseRightCells(text: string | null): RightCells      // entries with an unknown tag or a bad time left out; else {}
-  dotsOf(deals: ReadonlyMap<string, RightCells>): Dots  // every cell by time, folded: +1 up to the cap, five full = a set, back to 0
-  gainOf(deals, deal): { right: Record<ChargeCategory, number>; sets: number } // one deal's; sets = with it less without it
-  dotsText(dots, gain?): string                         // the spoken label
+  /** When each right guess counted (ms), by `${deal}:${animal id}:${tag}`. */
+  export type RightGuesses = ReadonlyMap<string, number>;
+  export interface Dots { level: Record<ChargeCategory, number>; sets: number }
+  /** What some of the guesses did themselves: the steps they filled, and the number of the last set one of them completed. */
+  export interface Gain { filled: Record<ChargeCategory, number>; fullSet: number | null }
+  rightCells(round, pencil): string[]                     // `${id}:${tag}`: scouted, and the guess was right
+  foldDots(guesses, isMine?: (guess: string, at: number) => boolean): { dots: Dots; gain: Gain }
+  dotsText(dots, filled?): string                         // the spoken label; on the card with what the round filled
   ```
-  More cells never mean fewer sets or a lower dot within a set, in whatever order two tabs' cells come together.
-- **`src/components/clueGame/useRightGuesses.ts`** (new, the twin of `useFinishedRounds`): `{ deals, countRight(deal, cells) }`. `countRight` merges into what storage holds at that moment; a kept cell keeps its first time; no new cell, no write. Its first state is read at once (`useState(readAll)`, the game is client only), so nothing looks new after a reload. The filter for keys that name a deal (`DEAL`, `useFinishedRounds.ts:8,12`) moves into a small shared `dealKeys(prefix)`.
-- **`AnimalGame.tsx`:** `const deal = boardSeed:mysteryId` (now also used at `:310`); an effect on the session calls `countRight(deal, calledCells(round, pencil))`. It works from the state, not the log, so it is safe to repeat.
+  One pass: a guess fills a step of its dot, or nothing if that dot is full; the step that fills the fifth dot completes a set and empties all five. `gain` adds up what the `isMine` guesses did in that pass. So a set belongs to the round whose guess completed it, and a guess lost on a full dot is no gain.
+- **`src/components/clueGame/useRightGuesses.ts`** (new): `{ guesses, moment, countRight(deal, cells, isLive) }`. `countRight` tries again what storage refused (`retryUnsaved`), writes the cells not kept yet, all with one time, and reads everything again. `moment` is the guesses it has just written when `isLive`, else null. Its first state is read at once (`useState(readGuesses)`): only the client-only game screen uses it, never the globe. A key of another shape, an unknown tag prefix or a bad time is left out.
+- **`AnimalGame.tsx`**, in the sparkle's effect (`:345-375`): where it first sees a round, new or loaded, `countRight(deal, rightCells(round, pencil), false)`; where a move's right guess plays `calledIt`, `countRight(deal, <that move's right cells>, true)`. One reading of the log gives the sparkle, the sound and the dots. `deal` is `boardSeed:mysteryId`, now a const also used at `:310`.
+- **What a round gained:** its deal's guesses with `at >= startedAt`, folded with all the others. `startedAt` is when this play of the round was dealt: one optional field of the saved game, beside `firstFind`, which is there for the same reason (`savedGame.ts:26-27`). `useAnimalSession` sets it at each deal and restores it; a save without it reads 0. It keeps an earlier play's guesses out of a replay's card.
 
 | Case | What happens |
 |---|---|
-| Reload, mid-round or on the end card | the cells are kept already: nothing is written or played |
-| Same round in two tabs, or a replay (`?seed=`) | same key, same cells: each counts once. A replay can add only cells not counted before |
-| Two different rounds in two tabs | two keys. This tab shows the other's at its next count or load, as the averages do |
+| Reload, mid-round or on the end card | all is kept already: nothing is written, played or said, and the card's gain is the same |
+| Tab closed mid-move | the game resumes before the move; what it judged stays, and counts nothing when scouted again |
+| The same round in two tabs (a copied tab) | the same cell counts once, different cells both stay |
+| Different rounds in two tabs | both stay; each tab shows the other's at its own next right guess, round or load, as the averages do, without a moment |
+| A replay (`?seed=`, a chapter's too) | what counted before adds nothing and isn't in its card's gain; only cells new to the deal count |
 | Round left halfway | what was judged stays |
 | Rounds finished before this release | nothing is known of their guesses: the dots start empty |
-| Round saved before this release | it resumes (`fitsShape` sees the same session); its right, scouted guesses count on that first load |
-| Tab closed mid-move | the game resumes before the move; scouting the cell again counts nothing twice |
-| Storage refuses | kept for the visit (`readUnsaved`, `retryUnsaved`) |
+| Round saved before this release | it resumes (the session has no new field); its right, scouted guesses count on that first load, without a moment |
+| Storage refuses | kept for the visit and tried again at every right guess and every round's start. After a reload the running round's guesses are counted again from its save; an earlier round's are lost only if storage still refuses when the page is left or reloaded |
 
 #### 6. The five colours
 
-Tokens in `globals.css`, `:root` and `[data-theme="dark"]`, used only by `CategoryDots.tsx`. The icon on the filled part is `--neutral-1` in both modes, so "icon on dot" and "dot on page" are one ratio. Contrast computed on neutral-1 / -2 / -3; distance is OKLab to the nearest gem or theme colour.
+Tokens in `globals.css`, `:root` and `:root[data-theme="dark"]` (the blocks the lint reads), used only by `CategoryDots.tsx`. The icon on the filled part is `--neutral-1` in both modes, so "icon on dot" and "dot on page" are one ratio. Contrast computed on neutral-1 / -2 / -3; distance is OKLab to the nearest gem or theme colour.
 
 | Token | Light | on page | nearest taken | Dark | on page | nearest taken |
 |---|---|---|---|---|---|---|
@@ -226,79 +231,109 @@ Tokens in `globals.css`, `:root` and `[data-theme="dark"]`, used only by `Catego
 
 #### 7. Where the dots are
 
-One component, `src/components/animalBoard/CategoryDots.tsx`: `CategoryDots({ dots, gain?, words? })`, a `role="img"` whose label is `dotsText`, e.g. "Category dots: Body 1 of 2, Habits 2 of 2, ...". It has no visible text by itself, so the E2E's "30 moves left and nothing else" stays true (`e2e.mjs:1169`, `chapter.mjs:665`).
+One component, `src/components/animalBoard/CategoryDots.tsx`: `CategoryDots({ dots, moment?, filled?, words? })`, a `role="img"` whose label is `dotsText`, e.g. "Category dots: Body 1 of 2, Habits 2 of 2, ...". Only the corner passes `moment` (8), only the card `filled`, only the journal `words`. It has no visible text by itself, so the E2E's "30 moves left and nothing else" stays true (`e2e.mjs:1169`, `chapter.mjs:665`).
 
-- **During a round:** in `Corner` (`AnimalGame.tsx:141`), over the moves left, only when the menu button isn't there. Container classes the corner already uses: hidden under 7.25rem (116 px), 20 px dots from there (5 x 20 + 4 x 4 = 116), 24 px from 8.5rem. Heights: 24 + 4 + 28 = 56 of 64 px; on short screens 24 + 4 + 20 = 48 of 52. So no size in `SIZES` changes.
+- **During a round:** in `Corner` (`AnimalGame.tsx:141`), over the moves left, only when the menu button isn't there. Container classes the corner already uses: hidden under 7.25rem (116 px), 20 px dots from there (5 x 20 + 4 x 4 = 116, so the row has no side padding), 24 px from 8.5rem. Heights: 24 + 4 + 28 = 56 of 64 px; on short screens 24 + 4 + 20 = 48 of 52. So no size in `SIZES` changes.
   - **Shown:** 390x844 (24 px), 360x800, 360x640, 375x667, 375x568 (20 px), 844x390 and every window from md up (24 px).
   - **Left out:** phones about 357 px wide and under (320, 340, 351, 352), 375x548 (the menu button stands there), and a phone's corner once the round is over. There the round-end card and the journal show them.
-- **Round-end card:** under "pencil guesses right" in the `beside` slot: the dots as they now stand, and under each the round's right, scouted guesses ("+2"), also when the dot was full already. When the round has more right guesses than scouted ones, one line: "Right guesses fill the dots once scouted." After a set: "Full set! You have 3." All of it comes from `deals`, so it reads the same after a reload.
-- **Journal:** a quiet card above "Your averages", always open: heading "Category dots", the five with their words, "3 full sets" (or "No full set yet"), and "Guess an animal's answer, then scout it. 2 right guesses fill a dot, five full dots make a set. Not every place asks about all five." It tells nothing of the running round: only answers already showing count.
+- **Round-end card:** under "pencil guesses right" in the `beside` slot: the dots as they stand now, and under each the steps this round filled ("+2"; nothing for none).
+  - Filled fewer steps than it had right guesses: one line, "A right guess counts once, when you scout it, if its dot isn't full." It is true of every reason there is: never scouted, a full dot, a replay.
+  - Completed a set: "Full set number 3!", the number of the set its guess completed, so it is the same after a reload. Every player gets this line, also where the corner has no dots.
+- **Journal:** a quiet card above "Your averages", always open: heading "Category dots", the five with their words, "3 full sets" (or "No full set yet"), and "Guess an animal's answer, then scout it. 2 right guesses fill a dot, five full dots make a set. Not every place asks about all five." (the 2 from `RIGHT_PER_DOT`). It tells nothing of the running round: only answers already showing count.
 
 #### 8. The moments
 
-- **A dot fills:** the level rises (`clip-path`, 600 ms) with one small pop. **A dot is full:** a larger pop and one ring that fades (900 ms). **A full set:** all five stay full for 2.4 s with one wave across them, then drain to the new count; the status line says "All five dots are full: a full set! They start again." (`say`, spoken by its live region), also where the corner has no dots.
-- The component animates only a change since it mounted (the state it last drew). A reload, the next round, the card and the journal mount it with the count as it is, so nothing replays.
+- **Only `moment` plays anything:** the guesses this tab's last move has just earned (5), with their own gain. Whatever else changes the count (another tab, an old save, a reload, the next round) is drawn at once. So another tab's set is never celebrated here. A moment the component was mounted with doesn't play: turning the phone can mount the corner's dots again.
+- **A step fills:** the level rises (600 ms) with one small pop. **A dot is full:** a larger pop and one ring that fades (900 ms). **A full set:** all five stand full for 2.4 s with one wave across them, then fall to the new count. These are CSS keyframes over the level already drawn (`0%, 80% { clip-path: inset(0) }`, 3 s), so they need no timer and no state.
+- **Said:** the full set has a polite live region of its own in `data-spoken` (`AnimalGame.tsx:577`): "All five category dots are full: full set number 3! They start again." The move's message, the status line and `say` aren't touched.
 - It runs beside the sparkle, off the same move, and the sparkle stays as it is. **No new sound:** `calledIt` already plays at that moment.
-- **Reduced motion:** the level changes at once, no pop, ring or wave (added to the list at the end of `globals.css`). The set still stays full for 2.4 s, and the words are the same.
+- **Reduced motion:** no rise, pop, ring or wave (the list at the end of `globals.css`); a full set stands still, full, for its 3 s and then shows the new count at once (`step-end`, as `.ev-scroll`).
 
 #### 9. Dragging guesses
 
 **Module:** `src/components/animalBoard/useCellSelection.tsx` (hook and bar in one file).
 
 ```ts
-useCellSelection({ canGuess, rows, tags, onGuess }: {
+useCellSelection({ canGuess, rows, tags, covered, onGuess }: {
   canGuess: (key: string) => boolean;                 // `${id}:${tag}`, now
   rows: readonly number[]; tags: readonly string[];   // as drawn, for the arrow keys
-  onGuess?: (keys: readonly string[], value: 'yes' | 'no' | null) => void; // absent: nothing can be selected
+  covered: boolean;                                   // a sheet is over the page: nothing stays selected
+  onGuess?: (keys: readonly string[], value: 'yes' | 'no' | null) => void;
 }): { lit: ReadonlySet<string>; handlers; /* for the tbody */ forget(): void; overlay: ReactNode }
 ```
 
 The grid knows only this. Paint or pen-first would be another hook with the same four results (no overlay, `onGuess` while moving).
 
-- **The path:** a list of cells. Coming onto a cell adds it; coming back onto the cell before the last takes the last one out; any other cell already in stays. Finger and keyboard share this one function.
-- **Start:** a primary pointer goes down on a cell with `canGuess`, moves more than 10 px *and* leaves that cell. Under that it is still a tap or a hold. Then the `<tbody>` captures the pointer. Between two events the line is sampled every 8 px (`elementFromPoint`), so a fast swipe skips no cell. Scouted cells, ruled-out animals, names and everything off the grid add nothing; lifting off the grid keeps what is lit.
-- **The hold** stays in the grid. When its second is up it calls `forget()`, so a later move starts nothing; over 10 px of movement calls the hold off, as today. **The tap:** nothing changes; after a capture, a mouse's click lands on the `<tbody>`, not the button (probe). **The name's slide and hold:** the press isn't on an answer cell, so the hook ignores it.
-- **Touch:** `touch-pinch-zoom` on the cells that take a guess: no scroll, zoom with two fingers still works. A second finger is ignored, or starts a zoom, which cancels the drag. `pointercancel` (also Android's Back swipe from the screen's edge) drops the selection and sets nothing.
-- **Kept by key, shown if still possible:** `lit` is the path filtered by `canGuess`, as `liveHighlights` does. A cell scouted or ruled out meanwhile goes dark and can't be set; with none left the bar goes. Rows may re-order after the finger lifts and the light moves with its cell.
+- **One rule for "takes a guess":** `canGuess(round, key)`, new in `animalSession.ts` and exported: the round is playing, the key is a cell's (not a question's `*:`), and `live` holds. The `pencil` action, the grid's buttons and this hook all use it.
+- **The trail:** the cells in the order they were come onto. `visit(trail, cell)`: the cell it ends on, nothing; the cell before that one, the last step is taken back; any other, added. The lit cells are the trail's cells. So moving back takes cells out, and a loop over a lit cell changes nothing until it is retraced. Finger and keyboard share this one function.
+- **Start:** a primary pointer (a mouse's main button) goes down on a cell with `canGuess`, moves more than 10 px *and* leaves that cell. Under that it is still a tap or a hold. Then the `<tbody>` captures the pointer. Between two events the line is sampled every 8 px (`elementFromPoint`), so a fast swipe skips no cell. Scouted cells, ruled-out animals, names and everything off the grid add nothing; lifting off the grid keeps what is lit.
+- **The click after a drag is swallowed:** the lift of a short finger drag, or of any mouse drag, ends in a click. One flag, set when a drag begins, cleared at the next press; the `<tbody>`'s `onClickCapture` stops the next click that has it. Only a pointer's (`event.detail > 0`), so a key press after a drag that made no click still works. (Probe: 12 to 40 px, across and down, finger and mouse: both cells lit, no guess changed, no row picked, the next tap works.)
+- **The hold** stays in the grid. When its second is up it calls `forget()`, so a later move starts nothing; over 10 px of movement calls the hold off, as today. **The name's slide and hold:** the press isn't on an answer cell, so the hook ignores it. Its `handlers` are `onPointerDown/Move/Up/Cancel`, `onClickCapture` and `onKeyDown`; `onPointerDownCapture` stays `useRowOrder`'s.
+- **Touch:** `touch-pinch-zoom` on the cells that take a guess: no scroll, zoom with two fingers still works. A second finger is ignored, or starts a zoom, which cancels the drag.
+- **Kept by key, shown if still possible:** `lit` is the trail filtered by `canGuess`, as `liveHighlights` does. A cell scouted or ruled out meanwhile goes dark and can't be set. Rows may re-order after the finger lifts and the light moves with its cell.
 - **Look:** `bg-neutral-3`, a 2 px `neutral-10` ring (19:1 light, 14:1 dark) and `data-selected`. Purple stays visible under it.
-- **Dropping it:** a press anywhere but on the bar (window listener, capture), or Escape (finding 6). If that press is on an answer cell, its click does nothing else; `event.detail > 0` keeps keyboard clicks out of this. Elsewhere the press works as usual, so a swipe on the board isn't lost.
-- **The bar:** Yes, No, Clear, each 44 px high and at least 56 wide, shown once the finger lifts. It stands right above the questions, over the foot of the picture panel, right-aligned to the answer columns: `absolute bottom-full right-0` in a `relative` wrapper round the table. It is outside the table, so it can cover no cell at any size, and it takes no room, so nothing moves. At 375x548, the tightest, it starts 2 px under the top of the page. The hand isn't over it, and the field guide's lower stop doesn't hide it. *Arguable; the alternative is under the grid, nearer the thumb: it hides the board's top row and is itself hidden by the guide, and a phone on its side has no room there.*
-- **Setting:** one reducer action, `{ type: 'pencil'; cells: readonly string[]; value }`, skipping any cell where the exported `live` check fails; a tap and the field guide send one cell. For several, the once-a-round message reads "Pencilled 3 guesses. Clear those colors next to their cards to see the real answers."
-- **Keyboard**, on an answer cell: Shift+arrow goes to the next cell that takes a guess in that direction, skipping the others, and moves the focus; going back takes out. Y, N, and Delete or Backspace set the selection, or the focused cell when there is none. H, Enter and Space stay. Ruled-out cells stay disabled and are skipped. After a bar button, focus goes to the selection's last cell.
-- **Spoken:** the cell's label gains ", selected"; a live region in the hook says "3 selected", then "3 set to yes" or "3 cleared"; the bar is a group named "3 answers selected". The table's caption gains the keys.
+
+**What ends a selection**, always without changing a guess, except the last:
+
+| What | How |
+|---|---|
+| A press anywhere but on the bar | on the window, in the capture phase, primary pointers only. On an answer cell a tap does only that (the same flag swallows its click); elsewhere the press works as usual, so a swipe on the board isn't lost. A new drag starts with such a press |
+| Enter or Space on a cell | the same as a tap there: it only ends the selection |
+| Escape | on the window, in the capture phase, only while something is lit, and stopped there: an open guide stays (probe) |
+| The focus lands elsewhere | `focusin` on the document: on anything but a selected cell, the bar, or the element that had the focus when the selection began. So Tab into the panel under the bar, onto a name, or a guide that takes the focus ends it. Rows that re-order give the focus back to the element that had it, which doesn't. Not `focusout`: Chrome fires it when a row is re-inserted (probe) |
+| A sheet opens over the page | `covered`: the menu, the notes, the journal, How to play, a guide over the whole page (one const in `AnimalGame.tsx`, also used in `tickerHeld`). A press or the focus has nearly always ended it by then; but those sheets don't take the focus, and assistive technology can click without either |
+| No cell of it can take a guess any more | also when the round stops: `canGuess` |
+| The browser takes the pointer (`pointercancel`, also Android's Back swipe) | while dragging only |
+| A guess is set | by the bar or by Y, N, Delete |
+
+- **The bar:** Yes, No, Clear (the cc `btn` classes), each 44 px high and at least 56 wide, shown once the finger lifts (for the keyboard at once), also for one cell. It stands right above the questions, right-aligned to the answer columns: `absolute bottom-full right-0 z-20` in a `relative` wrapper round the table. It is outside the table, so it can cover no cell at any size, and it takes no room, so nothing moves. The hand isn't over it, and the field guide's lower stop doesn't hide it. *Arguable; the alternative is under the grid, nearer the thumb: it hides the board's top row and is itself hidden by the guide, and a phone on its side has no room there.*
+  - **It covers the foot of the picture panel** while a selection is open: the notes button, Rule out / Bring back, the note chips, part of the status line; at 375x548 the whole 42 px panel. A tap anywhere else gives them back. `docs/CLUE_MATCH.md` says so.
+  - At 375x548 it starts 2 px under the top of the page, so it has no padding of its own and its buttons' focus outline is inside them (`-outline-offset-2`).
+  - Its buttons aren't in the Tab order (`tabIndex={-1}`, `aria-keyshortcuts`): the keyboard has Y, N and Delete, and Tab onto anything not selected ends the selection. After one is pressed the focus goes to the selection's last cell.
+- **Setting:** one reducer action, `{ type: 'pencil'; cells: readonly string[]; value }`, skipping any cell where `canGuess` fails; a tap and the field guide send one cell. For several, the once-a-round message reads "Pencilled 3 guesses. Clear those colors next to their cards to see the real answers."
+- **Keyboard**, handled only when the key's target is an answer cell, never on a name, and never with Ctrl, Meta or Alt (those stay the browser's, as for H): Shift+arrow goes to the next cell that takes a guess in that direction, skipping the others, and moves the focus; going back takes out. Y, N, and Delete or Backspace set the selection, or the focused cell when there is none. H stays, and leaves the selection as it is; plain arrows do nothing, as today. Ruled-out cells stay disabled and are skipped.
+- **Spoken:** the button's label gains ", selected"; the cell gets no text, and no "yes" or "no" in its names (the E2E's `__cellWords` checks both). A live region in the hook says "3 selected", then "3 set to yes" or "3 cleared"; the bar is a group named "3 answers selected". The table's caption gains the keys.
 - **Without dragging (WCAG 2.5.7):** tapping each cell gives exactly the same result, and the field guide has its Yes and No buttons. No extra mode.
-- **Chapters** use the same `AnimalGame`, so they get it too. How to play gains one sentence each for the drag and the category dots under "More tips"; its key isn't bumped, so it doesn't open again for everyone.
+- **Chapters** use the same `AnimalGame`, so they get it too. How to play gains one sentence each for the drag (with its keys) and the category dots under "More tips"; its key isn't bumped, so it doesn't open again for everyone.
 
 #### 10. Rules version and docs
 
-`ANIMAL_RULES.version` stays `055-2`: no rule, score or saved field changes. Docs: `docs/CLUE_MATCH.md` (the corner, the grid, round-end card, journal, what the device keeps, code table, the E2E list), `CONTEXT.md` (new: **Category dot**, **Full set**; one clause in **Pencil mark**), `AGENTS.md` (the new files, the new E2E part).
+`ANIMAL_RULES.version` stays `055-2`: no rule, score or session field changes, and the saved game's new field is optional. Docs: `docs/CLUE_MATCH.md` (the corner, the grid, what the bar covers, round-end card, journal, what the device keeps, code table, the E2E list), `CONTEXT.md` (new: **Category dot**, **Full set**; one clause in **Pencil mark**), `AGENTS.md` (the new files, the new E2E part).
 
 ### E2E
 
-A new part, `guesses` (`parts.mjs`, `e2e.mjs`, `scripts/e2e/guesses.mjs`; the drag in `scripts/e2e/selection.mjs`). `drag.mjs` gets a version for a path with corners, and `drag` becomes its one-leg case. The key's prefix is written out in the test, as `ROUND_PREFIX` is.
+A new part, `guesses` (`parts.mjs`, `e2e.mjs`, `scripts/e2e/guesses.mjs`; the drag in `scripts/e2e/selection.mjs`). `drag.mjs` gets a version for a path with corners, and `drag` becomes its one-leg case. The key's prefix, the two a dot and the order of the fold (time, then the whole key, `<`) are written out in the test, as `ROUND_PREFIX` is.
 
-- **Dots, every move of a played round** (in `game` too, which already pencils every cell): the kept cells are exactly the scouted right ones, and the dots show the test's own fold of them. A wrong guess changes nothing. Cells never scouted add nothing at the end.
-- **Once each:** reload mid-round and on the card (no running animation, no message), the same round in two tabs, two rounds in two tabs, a replay, a round left for the globe, junk under the prefix, storage refused, a saved round with right guesses and no kept cells.
-- **Moments:** from a planted count one short of a set, one right scout: five full for about 2.4 s, then the new count; the status line, the card's line, the journal's count. Again with reduced motion and no animation running.
+- **Dots, every move of a played round** (in `game` too, which already pencils every cell): the kept guesses are exactly the scouted right ones, and the dots show the test's own fold of them. A wrong guess changes nothing. Cells never scouted add nothing at the end.
+- **Once each:** reload mid-round and on the card (the card's words the same, no animation, nothing said), a round left for the globe, junk under the prefix, storage refused and then working again, a saved round with right guesses, no kept ones and no `startedAt`.
+- **Two tabs:** a copied tab on the same deal, a different right cell scouted in each: both kept. Guesses planted with one time at a set's boundary, in both storage orders: the same dots as the test's fold.
+- **Whose gain:** guesses planted mid-round as another tab would write them, one of which completes a set: at this tab's next right guess nothing is celebrated or said, and the card has no "Full set". A right guess on a full dot: no "+", and the line. A replay: no "+" for what counted before.
+- **Moments:** from a planted count one short of a set, one right scout: five full for about 2.4 s, then the new count; the card's "Full set number N!", the journal's count; the live region read by an observer set before the move, and the move's own message said too. Again with reduced motion, sampled each frame: nothing moves in between.
 - **Places:** at every size in `SIZES` the heights as today, and the dots inside the corner clear of the moves, or absent where 7 says.
-- **Drag, real touches:** across, down, back, an L, off the grid, fast, over scouted and ruled-out cells: exactly the expected cells lit, and no guess changed before a button. Yes, No, Clear each set all of them and nothing else. At every size, with all 20 selected: the bar on screen, its buttons 44 px high, over no answer cell, board and rows where they were. Then a hold, a tap and a slide right after a drag; cancel; a second finger; dropping by a tap on a cell (its guess unchanged), Escape (an open guide stays open) and a new drag; with a mouse at 1280x800; once on the turtle board.
-- **Scouted under a selection:** select, play the move by the board's keys, set: the scouted cell keeps its guess, the others change.
-- **Keyboard:** Shift+arrows out and back, past a ruled-out row, Y, N, Delete, the focus after, what is said.
+- **Drag, real touches:** across, down, back, an L, a loop and its way back, off the grid, fast, over scouted and ruled-out cells: exactly the expected cells lit, and no guess changed before a button. 12 to 25 px over a border, across and down: both lit, none changed. Yes, No, Clear each set all of them and nothing else. At every size, with all 20 selected: the bar on screen, each button 44 px high and the topmost thing at its middle, over no answer cell, board and rows where they were. Then a hold, a tap and a slide right after a drag; cancel; a second finger; a tap on a cell (its guess unchanged), Escape (an open guide stays open) and a new drag; with a mouse at 1280x800; once on the turtle board.
+- **Scouted under a selection:** select, play the move through the dev bridge (`__cc.drag`, which neither presses nor focuses), set: the scouted cell keeps its guess, the others change.
+- **Keyboard:** Shift+arrows out and back, past a ruled-out row, Y, N, Delete, the focus after, what is said; Enter ends it with no guess changed; Ctrl+N and Ctrl+Y aren't taken. It ends at Tab into the panel, on a name (Shift+Enter there then opens the guide, and one Escape closes it) and when the menu opens by a bare `click()`. It stays when the rows re-order, with the focus on a selected cell and, after a touch drag, on a name.
 - **axe** in both themes with a selection open, on the card and in the journal. **Artifact** `dots.png`: the real component empty, partway and full, in both themes, on one page.
 
 ### Rejected alternatives
 
-- **Judge never-scouted guesses at the round's end too:** faster, but random filling wins (finding 1).
+- **Judge never-scouted guesses at the round's end too:** faster, but filling without a thought pays best (finding 1).
 - **Three a dot:** 7 to 12 rounds for a good guesser, 13 to 18 on the continents for one who guesses half of what they scout.
 - **Only the first N guesses of a round count, or a column counts only if mostly right:** breaks "each right guess fills" or "takes nothing away", and needs explaining.
 - **Carry overflow into the next set, or into another dot:** Habitat would always be full; "its category's dot" would be untrue.
+- **One key a deal, merged at each write:** two tabs lose guesses (probe: half).
 - **A field in the finished-round key:** loses rounds left halfway, and mixes two jobs in one record.
 - **Stored totals:** two tabs overwrite each other, and a changed constant can't recount.
-- **The kept cells in the session:** a new required field drops every saved round.
+- **The kept guesses in the session:** a new required field drops every saved round.
+- **A round's gain as the sets with its guesses less the sets without them:** credits it with a set another round completed.
+- **Replays never count:** a shared `?seed=` link is a first play for whoever opens it.
+- **The full set in the status line (`say`):** it replaces the move's own message, and short phones have no such line.
 - **A ring that fills round the icon:** it is what the question heads use for gems.
 - **Dots in the picture panel or at 14 px on a 320 px phone:** no free spot, or an 8 px icon.
 - **A rectangle from the first cell to the last:** simpler, but it lights cells the finger never crossed.
+- **Crossing a lit cell cuts the trail back to it:** one loop would lose what the finger has just lit.
 - **A bar that follows the selection:** it would cover other cells, and a different place each time.
+- **The bar in the Tab order:** Tab passes names and the panel first, where the selection must end.
 - **A "select" mode for taps:** tapping the cells already does it.
 
 ### What the brief asks that can't be met as written
@@ -364,6 +399,36 @@ SHOULD-CONSIDER:
 
 ## Revision notes
 
+2027-01-01. Every claim was checked in the code; what a probe could settle was run (`$S/baseline/revision-probes.txt`). None rejected outright; partly taken ones say so.
+
+**Fable, MUST-FIX**
+1. Short drag ends in a click: fixed in 9 (one flag, `onClickCapture` on the `<tbody>`), finding 2, E2E. Probed from 12 to 40 px, finger and mouse.
+2. Keyboard selection outlives its use: fixed in 9, "What ends a selection", by `focusin`, not the `focusout` proposed: Chrome fires `focusout` when a row is re-inserted, so a re-order would drop it.
+
+**Fable, MISSED**
+1. Ties: one order, time then key, in 5 and in the test's own fold.
+2. What the bar covers: said in 9 and in the docs list; `z-20`.
+3. The set's words don't last: the card's line is the sure sign (7), a live region of its own (8); the E2E reads it by observer.
+4. Finding 1 reworded to what the numbers show.
+
+**Fable, SHOULD-CONSIDER:** 1 taken (recount note in 2). 2 taken (`canGuess`, 9). 3 taken (9, Keyboard). 4 taken (9, Spoken). 5 taken (`btn`, `RIGHT_PER_DOT` in the journal's words, the dark block, client only).
+
+**Astra, MUST-FIX**
+1. Two tabs lose guesses: right, and reproduced (300 of 600 kept). One key for each guess instead of one a deal (5), which also takes out the merge. Retry after a refusal: the last row of 5's table.
+2. Order: as Fable's MISSED 1.
+3. Attribution: right. The fold itself says what each guess did, so a set is its completing guess's (5). Replays: `startedAt` in the saved game keeps earlier plays out of the card.
+4. Short drags: as Fable's 1.
+5. Keyboard selection: as Fable's 2; re-ordered rows keep it.
+
+**Astra, SHOULD-CONSIDER:** 1 taken (the trail keeps repeats; a loop changes nothing until retraced, 9). 2 taken (`canGuess`). 3 taken (only filled steps show as "+", and one line for the rest, 7). 4 taken (E2E, Two tabs).
+
+**Gemini, MUST-FIX**
+1. Sync and old saves animate: fixed in 5 and 8. Only `moment`, the guesses this tab's move has just written, plays or speaks.
+2. Selection behind sheets, and names inside the `<tbody>`: fixed in 9 (`covered`; `focusin` on the document; keys only on answer cells). Partly taken: the focus may also land on the element that had it before, a name included, or a re-order after a touch drag would drop the selection.
+3. `say` hides the move's message: fixed in 8 with a live region of its own. Nothing goes to the status line, not even as a non-urgent event: the corner and the card show it.
+
+**Gemini, SHOULD-CONSIDER:** 1 taken (no padding, inside outline). 2 taken (primary pointers only); a second pointer type pressing mid-drag does end it, which is harmless. 3 taken (`onPointerDownCapture` stays `useRowOrder`'s). 4 taken (no side padding). 5 taken: Enter and Space end the selection, as a tap does.
+
 ## Steps
 
 ## Verification
@@ -376,6 +441,7 @@ SHOULD-CONSIDER:
 ## Decisions
 
 - Architecture (2027-01-01), before the reviews; the reasons stand in Architecture, marked *Arguable*: only scouted guesses count; two right guesses fill a dot, not the suggested three; overflow is lost; Body and Habitat moved from the sketch's colours; the Yes / No / Clear bar stands above the grid. The owner judges these on the built thing (handoff item at the release).
+- Revision (2027-01-01), after the reviews: one storage key for each right guess, so two tabs can't lose one; the saved game gains one optional field, `startedAt`, so a replay's card claims only its own guesses and old saves still resume; only what this tab's move earned animates or is spoken; a selection ends when the focus, a press or a sheet goes elsewhere, and the bar's buttons stay out of the Tab order because Y, N and Delete do the same.
 
 ## Log
 
@@ -384,5 +450,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 21:39 UTC · Fable review: APPROVE_WITH_CHANGES, two MUST-FIX for the Revision stage: a short finger drag still ends in a click on a cell, and a keyboard selection must drop when the focus leaves the grid. Checked: its probe, run again here, shows the click after a 30 px drag and none from 40 px (kept as `$S/scripts/short-drag-probe.mjs`). No code changed.
 - 2027-01-01 21:40 UTC · Astra review: APPROVE_WITH_CHANGES, five MUST-FIX for the Revision stage. Three match Fable's (the short drag's click, the keyboard selection, ties in the fold); two are new: two tabs on the same deal can overwrite each other's cells, and "sets with this deal less without it" can credit a round with a set it didn't finish. No code changed.
 - 2027-01-01 21:48 UTC · Gemini review: APPROVE_WITH_CHANGES, three MUST-FIX for the Revision stage: animate and announce only what this move earned, not another tab's or an old save's guesses; drop the selection when a sheet opens or the focus lands on an animal's name; say the full set in a live region of its own, because `say` replaces the move's own message. Checked against the code: the names sit inside the `<tbody>`, `say` replaces the status line, and a restored save arrives after the first render. No code changed.
+- 2027-01-01 22:04 UTC · Revision: the architect resolved all ten MUST-FIX items in the design (notes under Revision notes); three were met another way than proposed, none rejected. Checked: the code it cites, that the brief and the reviews are untouched, and its three probes run again with the same results (short drags change no guess; 600 of 600 guesses kept from two tabs; the fold's rules hold on 200,000 histories). The probes use bare pages, not the app. No code changed.
 
 ## Summary
