@@ -825,6 +825,11 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **PR:** https://github.com/kc0588615/phaser-june/pull/121. No rebase was needed: `origin/main` was still `2f3d5872`, so the final Verification stands. CI on the PR: `check` and `e2e` both pass.
+- **Merge commit:** `cb73a47bb7920b9fddf7a06d5bb9b46c3fb43779`.
+- **Deploy:** `deploy critter-connect: live at https://critterconnect.org`, exit 0. Log: `$S/deploy.log`.
+- **Smoke test:** pass. `version.txt` is the merge commit, the 10 pages answer 200, the Africa board is drawn, and on the live game Oceania's seeds 208 and 192 deal the same five animals with different questions; seed 208 again asks its own; no console error, no failed request. Log: `$S/release-smoke.log`.
+
 ## Decisions
 
 - **S1.** The spoiler rule for the two sea questions lands with the countries (step 2), before the draw can ask them.
