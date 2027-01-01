@@ -65,7 +65,7 @@ New chapters, smaller groups, new content, the category dots, dragging, pictures
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -400,6 +400,28 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Finished rounds can collide across modes.** Seed `132` produces different Mammals and “Surprise me” questions with the same storage key `184956137:44`. The second result is silently discarded. Include the group in the deal identity while preserving existing keys and replay deduplication.
+2. **Resume validation ignores group membership.** `roundStillFits` treats a null place as unrestricted. Validate every saved suspect against the current group before restoring. Otherwise a stale or malformed save can bypass group restrictions and expose protected clues.
+3. **Requested and effective origins must be distinct.** Europe currently falls back to worldwide play. Use the effective origin for titles, replay links, spoilers and statistics. Preserve the requested origin for save matching.
+
+SHOULD-CONSIDER:
+1. Verify that globe group membership matches the playable pool by animal ID.
+2. Define the one-region limit as a tuning target or a guaranteed invariant. The proposed fallback permits exceptions.
+3. Restore the globe’s world view when entering Groups after selecting a continent.
+4. Clarify that the Turtles card counts global finds. The chapter cannot produce every turtle as a mystery.
+5. Remote freshness was unverified because the read-only checkout blocked fetching. Reviewed `agent/cc-group-mode` at `f69ee754`.
+
+**Checked by the mission session, for the Revision:**
+
+- **MUST-FIX 1 is real, and rare.** `useFinishedRounds.ts` keeps a round under `<board seed>:<mystery>`, and the board's seed comes from the seed, the round number and the five animals, not from what was picked. Seed 132 gives `184956137:44` in Mammals and in "Surprise me", with other questions. In the first rounds of seeds 1 to 2000, the keys are the same for 39 mammal, 18 bird and 22 amphibian rounds, and for none of Africa's or Asia's (`node $S/scripts/collide.mjs`, 17 s; `$S/astra-collide.txt`). It takes the same seed in both modes, so a changed link. `DEAL` in that file skips every key that isn't two numbers, so it must learn a group's key. Measured on today's draw; the tuned one changes the fives, not the cause.
+- **MUST-FIX 2 is real.** `roundStillFits` (`animalBoard.ts:285`) checks where the animals live only when `place` isn't null, and a group's is null. `requested` keeps the modes apart, but nothing checks that the five are of the group.
+- **MUST-FIX 3 is Fable's MUST-FIX 1.** One fix for both. The stored round already has the place it was dealt from (`done.place`).
+- SHOULD-CONSIDER 1 and 3 are Fable's MISSED 2 and SHOULD-CONSIDER 1.
+- On 5: the remote's freshness is the release's concern; the release rebases on `origin/main`.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -420,5 +442,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 13:47 UTC · Baseline: typecheck, lint and 329 unit tests pass; the code is the one cc-units-and-stats verified today (4326/4327, the one failure passed when run again), and the E2E part `deals` passes here (37/37). The brief's counts hold. Mammals play like a continent, amphibians slightly easier, birds harder. Amphibian rounds ask 2.35 region questions of 4. No code changed.
 - 2027-01-01 14:01 UTC · Architecture: one `Origin` (continent, group or everywhere) from the address to the finished round; real tabs; a card for every group, Turtles' leading to its chapter. Measured with the bot: picking amphibian fives that don't need regions cuts region questions from 2.4 to 0.9 a round; birds' gap is content, for the owner. Its figures checked against the experiments' output. No code changed.
 - 2027-01-01 14:11 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (what a round is called when a small continent falls back to everywhere; three lines of the `chapter` E2E part that look for `aria-pressed`). Both checked in the code and real; the architect resolves them at Revision, after the other reviews. No code changed.
+- 2027-01-01 14:14 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (a group's round and a "Surprise me" round can share a storage key, so the second isn't counted; a resumed round isn't checked against its group; the asked and the dealt origin, as Fable found). All three checked in the code and real; the first reproduced with seed 132. For the Revision. No code changed.
 
 ## Summary
