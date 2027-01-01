@@ -1,5 +1,5 @@
 // The whole screen when a chapter can't open: the address names no chapter (nothing given), or the chapter no longer
-// matches its records, so nothing unproved is shown.
+// matches its records, so nothing unproved is shown. Also when it names no animal group (`text`).
 import Head from 'next/head';
 import Link from 'next/link';
 import Wordmark from '@/components/Wordmark';

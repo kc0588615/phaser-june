@@ -13,9 +13,9 @@ import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
+import { originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
 import { isAnimalClass } from '@/clueGame/questionMatch';
-import { CONTINENT_NAMES } from '@/clueGame/regions';
 import { NOTHING, type PanelFocus, type PanelKnown } from '@/clueGame/roundPanel';
 import { signPhrase } from '@/clueGame/signs';
 import { keptBack } from '@/clueGame/spoilers';
@@ -149,10 +149,10 @@ function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: n
   );
 }
 
-/** The continent game, as the address says; with a `chapterBoard`, that one board, without hearts, trail or score. */
-export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
+/** The game with a trail, dealt from the origin `asked` for; with a `chapterBoard`, that one board, without hearts, trail or score (and nothing asked). */
+export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoard?: ChapterBoard }) {
   const inUnits = useUnits();
-  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(chapterBoard);
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, origin, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(asked, chapterBoard);
   const inChapter = chapterBoard !== undefined;
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
@@ -486,7 +486,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     : introShown ? { key: 'witness', node: <span data-witness-intro><Gem className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {teaching}</span> }
     : { key: `stage-${stage}${stage === 'compare' && autoRuleOut ? '-auto' : ''}`, node: <span data-hint-stage={stage}>{teaching}</span> };
 
-  const placeName = chapterBoard?.title ?? (continent ? CONTINENT_NAMES[continent] : null);
+  const placeName = chapterBoard?.title ?? originName(origin);
   const mystery = session && round ? session.book.byId.get(round.mysteryId) : undefined;
   const mysterySpecies = mystery && speciesById.get(mystery.id);
   const chapterText = chapterBoard?.text ?? null;
@@ -595,7 +595,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
             gems={round?.orders.map(({ gem }, i) => ({ ...known.questions[i], gem })) ?? []}
             orderSize={size}
             seed={seed}
-            replayPath={chapterBoard?.replayPath ?? explorePath({ place: continent && `continent:${continent}`, seed })}
+            replayPath={chapterBoard?.replayPath ?? explorePath({ origin, seed })}
             soundOn={soundOn}
             onSound={toggleSound}
             autoRuleOut={autoRuleOut}

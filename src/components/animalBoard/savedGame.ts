@@ -1,12 +1,12 @@
 // The game in progress, kept for this tab (tabStorage.ts) so a reload, a Back that misses the page cache or a
-// discarded tab picks up where the player left off. One slot for the continent game, which the globe clears; a
+// discarded tab picks up where the player left off. One slot for the game with a trail, which the globe clears; a
 // chapter's board has a key of its own, so neither game ends the other's.
 import type { AnimalSession } from '@/clueGame/animalSession';
-import type { ContinentKey } from '@/clueGame/regions';
+import type { Origin } from '@/clueGame/origin';
 import type { Grid, Toys } from '@/game/BoardModel';
 import { clearTab, readTabJson, writeTab } from '@/lib/tabStorage';
 
-/** The continent game's slot, unless a caller names another. */
+/** The slot of the game with a trail, unless a caller names another. */
 const EXPLORE_KEY = 'cc:explore:game';
 
 /** The board after the last settled move of round `roundNo`; `pins`: where the animals stand now (plan 047: they walk). */
@@ -17,7 +17,8 @@ export interface SavedRowOrder { roundNo: number; ids: number[] }
 export interface SavedGame {
   v: 1;
   seed: number;
-  requested: ContinentKey | null;
+  /** What the address asked for, which for a continent with too few animals isn't what the round was dealt from. */
+  requested: Origin;
   session: Omit<AnimalSession, 'book'>;
   board: SavedBoard | null;
   /** The evidence grid's rows as last drawn, so a reload on the round-end card shows the order the round ended on. */
@@ -26,7 +27,7 @@ export interface SavedGame {
   firstFind?: number | null;
 }
 
-/** Null for a save that names a `chapter` too: a chapter's trail was once kept in the continent game's slot. */
+/** Null for a save that names a `chapter` too: a chapter's trail was once kept in the other game's slot. */
 export function readSavedGame(key = EXPLORE_KEY): SavedGame | null {
   const saved = readTabJson(key) as (SavedGame & { chapter?: string | null }) | null;
   return saved?.v === 1 && !saved.chapter ? saved : null;

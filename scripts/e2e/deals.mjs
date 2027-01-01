@@ -206,6 +206,10 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
       const resumed = await evaluate(readRound);
       check('deals: a saved round with other questions than its seed draws today keeps them, and its mark', same([resumed.suspects, resumed.mysteryId, resumed.tags, resumed.drawn.tags, resumed.marked], [again.suspects, again.mysteryId, others[0], others[0], [out]]), JSON.stringify({ wanted: others[0], resumed }));
 
+      // An animal group's round too (the part `groups` opens each by its address).
+      const birds = await dealIn(tab, 'birds', seeds[0]), [dealtBirds] = live.roundsOf('birds', seeds[0]);
+      check('deals: the page plays the round of birds the dealer gives for the seed, on the same board', isDealt(birds.seen, dealtBirds, live) && birds.game.firstDeal().session.boardSeed === dealtBirds.boardSeed, told(birds.seen));
+
       lap('same seed, saved round');
 
       // ---- Never the same questions twice in a row ----

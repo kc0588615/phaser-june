@@ -594,7 +594,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
     - (E) with `deals,card`, and (A). `panel` and `journal` use the renamed option too; `journal` runs in S3, `panel` in the final run.
   - **Log:** region questions a round per group, and how many of the 500 games have more than one.
 
-- [ ] **S2. A group's game at its own address.** §1 ("Asked and dealt", "How it flows"). Must do 5. Needs S1.
+- [x] **S2. A group's game at its own address.** §1 ("Asked and dealt", "How it flows"). Must do 5. Needs S1.
   - **E2E first:** a new part `groups`, between `deals` and `requests` in `scripts/e2e/parts.mjs` and `scripts/e2e.mjs`, in a new `scripts/e2e/groups.mjs` with its own browser context and laps. No number of today's content in it (§8). Laps:
     1. **Each of the three groups by address:** `Birds · Critter Connect` as title, `h1` and menu title, all five animals of the group, and the menu's replay line with `?group=` and the seed. That address deals the same round again.
     2. **Other addresses:** `?chapter=turtles&group=birds` is the chapter, `?group=birds&place=continent:africa` is birds. `?group=dragons`, `?group=`, `?group=Birds` and `?group=turtles` give the notice and its way to the globe.
@@ -794,6 +794,8 @@ Written before the code. Each has a check that must fail if it happens.
 - **No new website screenshots.** It isn't one step.
 - 2027-01-01, S1. `GlobeGroup` ties each key to its chapter in its type (the three round groups have none, Turtles has one), so no code can treat Turtles as rounds. The `groups` lap of `deals` runs on both pools, the server's and this repo's profiles, as the lap before it does.
 - The bot's `--places europe` now deals from everywhere, as the game does, and a name the game has no rounds for stops it.
+- 2027-01-01, S2. `AnimalGame` must be told what is asked (`asked`, null for everywhere and for a chapter's board), so a caller can't forget it and quietly play "Surprise me".
+- The E2E's resume lap plays six games in a row, not every pair: each kind of change to or from a group is in it once. Ten took 62 s and repeated the same five kinds.
 
 ## Log
 
@@ -805,5 +807,6 @@ Written before the code. Each has a check that must fail if it happens.
 - 2027-01-01 14:37 UTC · Revision: all five MUST-FIX items resolved in the design (asked and dealt origin; the `aria-pressed` rows; the group's name in the board's seed; a resumed round checked against its group; one count for a class). Measured again on the revised draw: amphibians 0.89 region questions a round, no shared storage key in 2000 seeds a group, continents and "Surprise me" deal the same bytes, balance within the bot's error. Checked against the code and the experiments' output. No code changed.
 - 2027-01-01 14:46 UTC · Steps: six steps of work (S1 draw and origin, S2 address, S3 what is kept back and stored, S4 tabs and cards, S5 globe, S6 words and docs), then the final verification; the release's smoke test and the Summary's contents are listed. Two findings while planning: a save with one swapped suspect is dropped today anyway, so the E2E builds a good mixed five instead; smaller groups also need a lower limit than 12 animals, except frogs. Checked that the commands, parts and scripts the Steps name exist. No code changed.
 - 2027-01-01 15:03 UTC · S1: one `Origin` from the dealer down, the groups' draw, the bot and the E2E by origin. Continents, "Surprise me" and the chapter deal the same bytes as `1b26a141` (9,156 lines, sets and questions' counts included; the bot's `--deals` too), and the bot's 400 rounds a group equal `final-balance.txt` line for line. Typecheck, lint, 329 tests; E2E `deals,card` 259/259. In 500 games a group, region questions a round: mammals 0.85, birds 1.00, amphibians 0.87; games with more than one: none. `journal` and `panel` only had an option renamed; they run in S3 and at the end.
+- 2027-01-01 15:35 UTC · S2: `/explore/?group=mammals|birds|amphibians` plays that group's rounds under its name; an unknown, empty or wrongly written group, and `turtles`, gets a notice with the way to the globe. A saved round comes back only to the game it was dealt for, and only if all its animals are of the group. Typecheck, lint, 329 tests; E2E `groups,deals` 117/117, then `game,chapter,groups` 2719/2719, nothing not reached. The new part `groups` takes 110 s. Looked at a bird round, its menu and the notice at 390 px, light and dark. Artifact `$S/e2e-step/`. Half-done until S3, as planned: a finished group round is stored like a "Surprise me" one.
 
 ## Summary

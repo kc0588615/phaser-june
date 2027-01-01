@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Shuffle } from 'lucide-react';
 import { MIN_PLACE_ANIMALS, classColor, type PlaceAnimal, type PlacesResponse } from '@/clueGame/places';
+import { continentOf } from '@/clueGame/regions';
 import { useFinishedRounds } from '@/components/clueGame/useFinishedRounds';
 import { useJournal } from '@/components/clueGame/useJournal';
 import Wordmark from '@/components/Wordmark';
@@ -80,7 +81,7 @@ export function GlobeScreen() {
               rounds={rounds.filter(({ place }) => `continent:${place}` === selected.key)}
               onBack={() => setSelectedKey(null)}
               minAnimals={MIN_PLACE_ANIMALS}
-              onStart={() => router.push(explorePath({ place: selected.key }))}
+              onStart={() => router.push(explorePath({ origin: continentOf(selected.key) }))}
             />
           )}
           {data && !selected && (

@@ -124,5 +124,5 @@ export function savedRounds({ page, evaluate, waitFor }, { base, seed, origin })
     }, swap, SWIPES, String(during), args);
   };
 
-  return { load, saved, resumeWith, dealTurtles, playAnd, deal, firstDeal: () => firstDeal, steadyFrames };
+  return { path, load, saved, resumeWith, dealTurtles, playAnd, deal, firstDeal: () => firstDeal, steadyFrames };
 }
