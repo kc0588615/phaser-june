@@ -64,7 +64,7 @@ New chapters, smaller groups, new content, the category dots, dragging, pictures
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -380,6 +380,24 @@ interface Choice {
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **The design doesn't say which origin the title and the replay link use after the small-continent fallback.** Today the hook returns the continent it really dealt from: null when the asked one has under 12 animals (`useAnimalSession.ts:115-117`, `:313`). The title and the replay link use that one (`AnimalGame.tsx:489`, `:598`). The design's table names them by `originName(origin)` and `explorePath({ origin })`, where `origin` is what `ExploreScreen` read from the address. Europe is a valid key (`regions.ts:11`) with 0 animals today. Failure: `/explore/?place=continent:europe` shows "Europe" as title, `h1` and menu title over a game dealt from everywhere, and its replay link says `?place=continent:europe`. Today it has no title and replays as "Surprise me". That breaks "continents and Surprise me play as before", and no E2E plays a small continent (`rg -i europe scripts/e2e*` finds only the averages' rows). Fix: `dealerFrom` (or the hook) gives back the origin it dealt from. Title, `h1`, menu, replay link and `keptBack` use that one. `SavedGame.requested` keeps the asked one, as today (`:136`, `:193`). Add one E2E check of the Europe address.
+2. **"E2E that must change" leaves out the `chapter` part.** `scripts/e2e/chapter.mjs:804`, `:809` and `:968` find the globe's rows by `main li button[aria-pressed]`, as `averagesShown.mjs:106` does. Finding 5 removes `aria-pressed`. Failure: the `chapter` part waits 30 s for "the continents" and for "the globe" after `history.back()`, then fails, and it shows only in the final full run. Add the three lines to the list (`main li button`).
+
+MISSED:
+1. **The tuned pick's test isn't pinned, and the obvious way to write it differs from what was measured.** Both experiments test `questionGroups(...).flat()` without the region questions (`experiments/tuned-repeats.mjs:43`, `make-tune-bot.mjs:29-33`). `pickSuspectSet` tests `fullTable` (`animalBoard.ts:233`), which keeps only the first question of each split (`:124-126`). Region sorts before birth, young and lifespan (`questionMatch.ts:18-24`, `animalBoard.ts:76`). So a split that both a region and "lays eggs" make is stood for by the region, and dropping regions from `fullTable` drops that split. Failure: other fives than the measured ones, more often none, then the usual five with two to four regions, and the "at most one region" check fails. State the test as the experiment has it.
+2. **A group's row and card count animals from `/api/places`, its rounds deal from the pool.** `/api/places` returns only animals that are on some continent (`src/lib/places.ts:20-23`). The two already differ for Asia (27 against 25, Baseline). Today the groups match (52, 39, 15, 11; I counted the pool's again). An animal on no continent would be dealt in Birds and missing from the Birds card. The `groups` part should compare each row's number with the pool's, so it fails loudly.
+3. **One `isInGroup` has to read two shapes.** The globe has `PlaceAnimal.className` and `taxonOrder` in the database's spelling (`places.ts:39-46` upper-cases to compare). The game has tags in lower case (`class:aves`) and `familyTree.class.latin` that `AnimalGame.tsx:307` lower-cases. `GROUPS.latin` is lower case. Failure if compared as written: every group has 0 animals on the globe and shows "coming soon". Say which shape the helper takes, or name one for each.
+
+SHOULD-CONSIDER:
+1. The globe on the groups tab: "the spin goes on, so its finds all come round" doesn't hold after a continent was picked. The camera stays zoomed in after Back (`Globe.tsx:210`, up to zoom 5) and the spin slows with zoom (`globeSpin.ts:25`: a quarter speed at zoom 3, none above 5), at a fixed latitude. Zoom back out to `fitZoom` when the groups tab opens, or drop the claim.
+2. Birds: the plan says picking by shared signs gives "2.6 notes at best", but not that rounds with no note fall from 13% to 3% (my rerun of `notes.mjs`, "signs x3, no ranks"), and no bot run tried it. From a per-round dump of the reader (no note: 42% out of moves; one to three: 20 to 22%; four or more: 0 to 7%) that is worth about one point of found. The conclusion stands; put these numbers in the Summary so the owner can judge.
+3. Record the amphibian tuning under Decisions with its reason. The brief's trigger for tuning is difficulty, and amphibians weren't clearly easier. The reason here is 2.35 region questions of 4. Use one name for the flag (`withoutRegions` and `sparesRegions` are two).
+4. Figures. My reruns match the tables: 0.89 regions a round, never more than 1, fresh water 59%, 12 fives with a median of 10 decks, 12 of 15 fives redrawn, 57 ms more for mammals, birds 2.16 notes and 13% none, continents 6.45 to 8.38. One differs: "size, trees and activity 0.27 to 1.48" is 0.32 to 1.44 by `dealRound`. "24 KB gzipped" comes from no build; measure it when the build runs.
+5. The new E2E checks shouldn't hold 52, 39, 15, 11 or the tuned counts as numbers. CI plays on `phaser_june_dev`, and the owner's content build lands after the deploy. Derive them from the pool.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -401,5 +419,6 @@ interface Choice {
 
 - 2027-01-01 13:47 UTC · Baseline: typecheck, lint and 329 unit tests pass; the code is the one cc-units-and-stats verified today (4326/4327, the one failure passed when run again), and the E2E part `deals` passes here (37/37). The brief's counts hold. Mammals play like a continent, amphibians slightly easier, birds harder. Amphibian rounds ask 2.35 region questions of 4. No code changed.
 - 2027-01-01 14:01 UTC · Architecture: one `Origin` (continent, group or everywhere) from the address to the finished round; real tabs; a card for every group, Turtles' leading to its chapter. Measured with the bot: picking amphibian fives that don't need regions cuts region questions from 2.4 to 0.9 a round; birds' gap is content, for the owner. Its figures checked against the experiments' output. No code changed.
+- 2027-01-01 14:11 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (what a round is called when a small continent falls back to everywhere; three lines of the `chapter` E2E part that look for `aria-pressed`). Both checked in the code and real; the architect resolves them at Revision, after the other reviews. No code changed.
 
 ## Summary
