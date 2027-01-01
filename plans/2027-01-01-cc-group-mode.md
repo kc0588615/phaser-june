@@ -2,7 +2,7 @@
 mission: cc-group-mode
 project: critter-connect
 branch: agent/cc-group-mode
-status: active
+status: done
 started: 2027-01-01 13:35 UTC
 ---
 
@@ -666,7 +666,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
   - **App:** `Object.hasOwn(CONTINENT_NAMES, value)` in `continentOf`. `origin.ts` imports `regions.ts`, so `isContinent` can't be used there.
   - **Check:** (Q); (E) with `groups`; (A).
 
-- [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
+- [x] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
 
 ## Verification
 
@@ -830,6 +830,10 @@ SHOULD-CONSIDER:
 - 2027-01-01, S6. The glossary's **Animal group** names both uses: the four picked on the globe, and the averages' four, which are the classes (Reptiles for Turtles). In the docs a set of five animals is now "a five", as in the code, so that "group" means an animal group.
 - For the Summary: the website's pictures are older than the landing screen this mission changes. They still show "Sign in" and "Anywhere" and 76 animals.
 - 2027-01-01, code review. Both MUST-FIX items are real, by reading the code: steps R1 and R2. The SHOULD-CONSIDER items go into the Summary. The third is answered: `origin/main` was fetched just before the review and is still `1b26a141`.
+- 2027-01-01, Verification. **Two kinds of check are gone by name, none by content** (Verification 4): the two renamed in S3 and S4, as noted above. 124 kinds are new.
+- The full E2E ran its parts one after the other, not side by side: this server has 2 processors, and S5 measured side by side as twice as slow.
+- The playtest's bird round ended without a name, because the script skips the last question. It was played again with the same seed for the pictures of its end; both runs are the same, move for move. What the playtest found is older than this mission, so nothing was changed.
+- For the release: on GitHub the E2E took 33 minutes on `1b26a141`, and the part `groups` adds about 5. The job's limit is 45.
 
 ## Log
 
@@ -849,5 +853,43 @@ SHOULD-CONSIDER:
 - 2027-01-01 17:43 UTC · Code review (Astra): APPROVE_WITH_CHANGES, 2 MUST-FIX (the globe stays still when the groups tab zooms it out from above zoom 5; `?place=continent:constructor` deals nothing). Both checked in the code and real; added as steps R1 and R2. No code changed.
 - 2027-01-01 18:08 UTC · R1: when the groups tab zooms the globe out, the spin's idle pause is counted again, so the globe turns after it. The new check (wheel past zoom 5, wait 4 s, open Animal groups) failed on the old code and passes now. Typecheck, lint, 329 tests; E2E `groups,game` 1823/1823, nothing not reached. `groups` takes 301 s with the new check. Artifact `$S/e2e-step/`.
 - 2027-01-01 18:23 UTC · R2: a continent in the address is looked up by its own name only, so `?place=continent:constructor` and `continent:__proto__` deal a "Surprise me" round again, the one the dealer gives for the seed. Both new checks failed on the old code (no board came) and pass now. Typecheck, lint, 329 tests; E2E `groups` 102/102, nothing not reached. Artifact `$S/e2e-step/`.
+- 2027-01-01 19:39 UTC · V: everything under Verification passes. Typecheck, lint, 329 tests, build; `live-check.mjs` all OK on the production build, whose landing page loads no chapter; the full E2E, all eight parts, 4441/4441, nothing not reached, no console errors, no failed requests; the website 444/444. One round of each group played from the globe, looked at in light and dark: no fault of this mission. Artifact `$S/e2e-final/`, report `docs/playtests/2027-01-01-animal-groups.md`.
 
 ## Summary
+
+**Done: the globe has two tabs, Continents and Animal groups.** You can play Mammals, Birds and Amphibians; Turtles opens its chapter and shows your best badge. Each group has a card like a continent's. Not live yet: the release is the next session.
+
+**Checked:** E2E 4441 of 4441, the website 444 of 444, and one round of each group played and looked at.
+- Artifact: `/srv/critter-ai/agent-state/missions/cc-group-mode/e2e-final/` (`report.json`, screenshots, `run.log`, `site-report.json`). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh` (seed 7).
+- The full E2E takes 57 minutes, of which the new part `groups` takes 5.
+- Playtest: `docs/playtests/2027-01-01-animal-groups.md`.
+- Continents, "Surprise me" and the turtle chapter deal as before: 9,156 lines of deals are the same, byte for byte, as on `1b26a141`.
+
+**How each group plays** (the balance bot, 400 rounds each; "reader" is a player who swipes at random):
+
+| | Careful: found, moves left | Reader: found, moves left |
+|---|---|---|
+| Mammals | 99%, 19.7 | 98%, 15.2 |
+| Birds | 98%, 17.5 | 93%, 12.1 |
+| Amphibians | 99%, 20.3 | 98%, 16.3 |
+| Five continents | 99 to 100%, 18.6 to 19.4 | 95 to 97%, 13.8 to 15.6 |
+
+**For you to know or decide:**
+1. **Birds are a little harder,** because they have few witness notes: 2.2 possible notes a bird, against 6.5 to 8.4 on continents. 13% of bird rounds have none, and a careless player runs out of moves in 42% of those. Choosing the five birds by shared signs would give 2.6 notes at best, leave 3% without one, and win about one point of finds. The cure is more signs on birds, which is content.
+2. **Amphibian questions come back soonest:** there are only 15 amphibians. The same five with the same questions come back at about round 13 of a sitting (round 10 before the tuning). About one question of four is shared with the round before.
+3. **Amphibian rounds were tuned to ask less "where":** 0.89 region questions a round instead of 2.35, at the same difficulty. Only which five animals meet has changed, and only in groups.
+4. **Smaller groups:** a group needs 12 animals, so only frogs (12 animals, 9 different fives) could come now. Carnivores (11; 9), game birds (8; 6) and even-toed hoofed animals (6; 2) need more animals or a lower limit, which is your choice. Each is one more row in `GROUPS`, by order; `spoilers.ts` must then hide neither class nor order.
+5. **The website's pictures still show the old landing screen:** "Sign in", "Anywhere" and 76 animals. `npm run site:shots` takes all of them in one command, but each then needs a look, so it isn't one step. The website's words are new.
+
+**How it works:**
+- **Addresses:** `/explore/?group=mammals`, `birds` or `amphibians`, with `&seed=` if you like. A wrong name gives a notice with the way to the globe.
+- **The globe on the groups tab:** the whole world, no continent dots, all your finds; with a group picked, only that group's.
+- **What is counted where:** a group's card counts the rounds started from it, so the journal's "Birds" can be higher. Turtles' card counts finds from any game, and the chapter's rounds.
+- **During some mammal rounds** the order is hidden. The five on the board then count in no class either, and come back when the round ends.
+- **If the release is taken back,** the older build reads a group's round as a "Surprise me" round. Nothing is lost.
+- No content build is needed.
+
+**Left open:**
+- From Astra's code review, not done: the tabs also react to an arrow key pressed with Alt or Ctrl, which can get in the way of the browser's Back and Forward; and the dealer works out a group's question decks twice while loading. Its third point, a fresh `origin/main`, was checked.
+- From the playtest, older than this mission: Darwin's Frog says No to "fresh water" and Yes to "wetlands (rivers, lakes, marshes)". Both follow the Red List, but the words clash. At 320 px "North America" is cut short in the list.
+- The `panel` part's hint check may still fail on GitHub (issue #122, parked). It passed here.
