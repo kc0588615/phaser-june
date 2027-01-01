@@ -506,6 +506,21 @@ Three steps of work, then the final verification. One item is one session. "§1"
   - **Check:** (Q), `npm run site:build`, (E) with `chapter,journal`, about 20 min, and (A). Run `live-check.mjs https://play.critterconnect.org` once: today's live site must give BAD on 1, 2 and 3.
   - **Look at** the globe's card at 390 and 320 px in both themes, and the privacy page.
 
+- [ ] **F1. Only a real deal's key counts, and only a real date and chapter** (Astra's code review, MUST-FIX 1).
+  - How it could fail: a good round under `12:1:copy`, `12`, `:1`, `a:1` or an empty deal counts; a date that isn't one ("2026-02-31T12:00:00.000Z", which JavaScript turns into 3 March) or is no ISO time ("5") is taken; a chapter named " " counts; a round kept today stops counting.
+  - `useFinishedRounds.ts`: `readRounds` takes only keys whose rest is `<digits>:<digits>` (`boardSeed` is a whole number from `hash32`, never negative; the mystery is an id). `averages.ts`, `parseRound`: `at` must be exactly what `toISOString()` gives for it, checked after the date is known to parse (`toISOString` throws on a bad one); a chapter must hold more than blanks.
+  - E2E first, in `averages.mjs`, "Texts that are no finished round": good rounds under those bad keys, and the dates and the blank chapter in `FAULTS`. `plantRounds` and `keptRounds` take any key already.
+  - (Q); (E) with `E2E_PARTS=journal`; (A).
+- [ ] **F2. A saved round whose end doesn't match its state is dropped** (MUST-FIX 2).
+  - How it could fail: a save still playing with `end: {}` is kept as a loss and draws an end card; one that says found with a lost end, or ended with no end, is taken; a good save, on its end card, out of moves or in a chapter, is dropped.
+  - Where the save is loaded, not where the round is counted: such a save also shows a false end card. In `savedGame.ts` a small check of its own beside `fitsShape` (whose unit test uses an end on a playing round on purpose: leave both alone): no `end` while the round's status is neither `found` nor `lost`, else `end.outcome` equals the status. `useAnimalSession.ts` asks it with `fitsShape`, so a misfit goes the way of every save that doesn't fit: dropped, and a new game starts.
+  - E2E first, in `averages.mjs`: with `resumeWith`-style edits of the save, each misfit above loads a round in play, with nothing kept and no end card. The good saves are in the laps already.
+  - (Q); (E) with `E2E_PARTS=journal,chapter`; (A).
+- [ ] **F3. A switch that is off can be seen** (MUST-FIX 3).
+  - How it could fail: the thumb on its track, or the track on the menu, is under 3:1, on or off, in light or dark.
+  - `AnimalSheets.tsx`, `SwitchRow`: the track when off is `bg-control-edge` in place of `bg-neutral-5`. One class, for all the menu's switches. Worked out from the tokens: the thumb on it 3.48:1 light and 4.29:1 dark (today 1.60 and 2.62); the track on the menu 3.16 and 3.22 (today 1.45 and 1.97). `check-theme.mjs` already holds `control-edge` to 3:1 on both.
+  - E2E first, in `journal.mjs` where the lap `units` opens the menu: the colors as drawn, on and off, in both themes, by `scripts/contrast.mjs`. Let the color change finish before reading.
+  - (Q); (E) with `E2E_PARTS=journal`; (A). Look at the menu in both themes.
 - [ ] **S4. Final verification,** once `## Code review (Astra)` is filled and the fixes it asks for are done: everything under **Verification**, then the Summary.
 
 ## Verification
@@ -574,6 +589,19 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 
 ## Code review (Astra)
 
+Of `git diff origin/main...HEAD` at `dd06ff98` (B1).
+
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `src/components/clueGame/useFinishedRounds.ts:10` — Any key with the round prefix counts. A valid record copied under `12:1:copy` doubles the tally. Validate the deal key and reject malformed timestamps and blank chapter names in `src/clueGame/averages.ts:38–40`.
+2. `src/components/animalBoard/AnimalGame.tsx:304–309` — A restored playing round with `end: {}` passes the save validation and permanently records a loss. Require a terminal status matching the outcome before counting.
+3. `src/components/animalBoard/AnimalSheets.tsx:189` — The new switch inherits insufficient off-state contrast. Thumb-to-track contrast is 1.60:1 in light mode and 2.62:1 in dark mode. Both fall below WCAG AA’s 3:1 requirement.
+
+SHOULD-CONSIDER:
+1. `src/lib/deviceStorage.ts:45` — A refused write can later overwrite another tab’s saved result. Preserve valid stored rounds when retrying.
+2. `src/clueGame/units.ts:27` — Signed temperatures and hyphenated ranges convert incorrectly. Add exact-output coverage before introducing such content.
+3. `scripts/e2e/averages.mjs:170` — Extend malformed-storage coverage to invalid keys, normalized dates and inconsistent saved outcomes.
 
 ## Release
 
@@ -598,6 +626,9 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - **P3. The looks, the round that ends with the journal open, and the globe's card have a file of their own,** `scripts/e2e/averagesShown.mjs`, still laps of `journal`. `averages.mjs` is about counting once; this one is about what shows.
 - **A4. The card takes the rounds whose `continent:<place>` is the picked place's key,** not by `continentOf` as the step says: that gives null for a key it doesn't know, and a "Surprise me" round has a null place too, so the two would match.
 - **A5. The card's line says "1 of 1 round found" and "1 move per find"** where there is one. The design gave only the plural.
+- **C1. Astra's three MUST-FIX items are all accepted** (F1 to F3). The first two need storage that someone or something has damaged; the brief says anything malformed is dropped.
+- **C2. The switch's fix reaches the menu's older switches too.** Their off state was this faint on `main` already. They are one component, and a new switch that looks different from its neighbors would be worse. Only the off track gets darker. While a mouse is over a row the track is 2.77:1 (light) and 2.45:1 (dark) on the row, but the thumb on the track, which says on or off, stays above 3:1.
+- **C3. Astra's SHOULD-CONSIDER items go to the Summary,** not into the work, but for what F1 and F2 cover of the third. The first: a result storage refused can, on a later try, replace the one another tab kept for the same deal; it still counts once.
 
 ## Log
 
@@ -611,5 +642,6 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - 2027-01-01 09:13 UTC · S1: the unit switch's five rules, a status line that changes with the switch, and the E2E of both. 298 texts convert, only the three rates stay metric, and all 186 weights keep their side of the size limits. Globe icons: 0 px from their place while it turns; 0.702 px without the fix, where the check fails as it should. typecheck, lint, 329 unit tests pass; E2E `game,chapter,journal` 3356/3356, nothing not reached (`$S/step-e2e/`). New laps: units 24 s, a round in pounds 22 s, a chapter's round 12 s.
 - 2027-01-01 09:48 UTC · S2: each finished round is kept once on the device, under its deal, and the journal has "Your averages" (all rounds, continents, animal groups), without what a running round keeps back. typecheck, lint, 329 unit tests pass. E2E, one part at a time: `game` 1734/1734, `journal` 752/752, nothing not reached, no console errors (`$S/step-e2e/game`, `$S/step-e2e/journal`). New laps: averages 99 s, storage that refuses and malformed texts 41 s.
 - 2027-01-01 10:08 UTC · S3: the globe's card has its one line, a chapter's rounds are checked to count under Reptiles only and once, and the docs, glossary and privacy page say what is kept. typecheck, lint, 329 unit tests and `site:build` pass. E2E `chapter,journal` 1716/1716, nothing not reached, no console errors (`$S/step-e2e/`): chapter 288 s, journal 550 s. New laps: averages as shown 47 s, the globe's cards 15 s. For the release: `$S/scripts/live-check.mjs` (31 s; on today's live site BAD on icons, units and averages, as it should), `release-smoke.sh`, `handoff-item.md`.
+- 2027-01-01 10:12 UTC · Code review (Astra), against `main`: APPROVE_WITH_CHANGES, three MUST-FIX, each checked in the code and accepted: a round under a made-up key counts, a damaged save counts as a loss, and a switch that is off is too faint. Steps F1 to F3 added. No code changed.
 
 ## Summary
