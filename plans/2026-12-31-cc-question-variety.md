@@ -829,6 +829,11 @@ SHOULD-CONSIDER:
 - **Merge commit:** `cb73a47bb7920b9fddf7a06d5bb9b46c3fb43779`.
 - **Deploy:** `deploy critter-connect: live at https://critterconnect.org`, exit 0. Log: `$S/deploy.log`.
 - **Smoke test:** pass. `version.txt` is the merge commit, the 10 pages answer 200, the Africa board is drawn, and on the live game Oceania's seeds 208 and 192 deal the same five animals with different questions; seed 208 again asks its own; no console error, no failed request. Log: `$S/release-smoke.log`.
+- **Dev copy's content build:** done after `main`'s first CI run had ended. 117 of 117 playable, `0 errors, 0 warnings.` Log: `$S/dev-build.log`. On it, the two links in the owner's item deal Livingstone's Flying Fox and the Hispaniolan Solenodon (`$S/scripts/owner-links.mjs`).
+- **`main`'s CI after the merge:** https://github.com/kc0588615/phaser-june/actions/runs/53072542110. `check` passes. `e2e` fails one check, twice (3989/3990, and 4183/4184 when run again on the new content): "panel: with an animal up, the witness intro comes once, after the first hint, and the hint returns". The hint hadn't returned when the test's fixed 20 s ended. **Not from this release:** the same check failed on `main` at `2f3d5872` (run 52972867881), and it passed here and on the PR. Likely cause, not proven: the two hints take about 11 s to read, a board tip between them at least 6 s more, and CI is slow. The test should wait for the hint, not for 20 s.
+- **Owner's item:** H55 is posted, and H54 no longer asks about the five "Surprise me" drawings.
+
+Result: done
 
 ## Decisions
 
@@ -888,6 +893,7 @@ SHOULD-CONSIDER:
 - 2027-01-01 00:14 UTC · Step 8: `cdp.mjs` sends Chrome's "no such tab" answer through `giveUp`, so a command nobody waits for can't end the run. `no-session.mjs`: exit 1 before, exit 0 now, and an awaited command still fails with `Gone`; any other error that nobody waits for still ends Node. `hang`, `lanes` and `killed` as in §4's table; the live board check OK; `e2e:site` 444/444; typecheck, lint and 329 unit tests pass.
 - 2027-01-01 00:37 UTC · Step 9: when a part's wait times out, every request still on its way is named as unended, with the wait's message. Shown to fail: with the pool held back, `requests` fails both "the checks ran to the end" and "every request ended", and the second names `/api/clue-game/pool/` (`$S/pool-held.log`); before, the second passed. The fault is out again: `requests` 121/121, `unended` empty; typecheck, lint and 329 unit tests pass. Photo proof again: 302 of 302 reloads asked for each photo once (`$S/repeat-fixed.txt`; step 1's in `repeat-fixed-step1.txt`).
 - 2027-01-01 01:26 UTC · Verification, on `7d2438b9`: typecheck, lint, 329 unit tests and the build pass; `live-questions.mjs` on the built app all OK. Full E2E, seed 7, live pool: **3990/3990**, exit 0, nothing not reached, no console error, no failed or unended request. No check lost (S20). Artifact `$S/e2e-final/`. `origin/main` is still `2f3d5872`.
+- 2027-01-01 03:07 UTC · Release: PR #121 merged as `cb73a47b` and deployed; the smoke test passes. The dev copy has the new content; H55 is posted. `main`'s `e2e` fails one timing check that already failed before this release (see Release).
 
 ## Summary
 
@@ -906,6 +912,10 @@ SHOULD-CONSIDER:
 **Reviews:** Fable, Astra and Gemini on the design, and Astra on the code: all APPROVE_WITH_CHANGES. Every MUST-FIX is done.
 
 **For the owner,** in the handoff item that is posted at the release: run the content build from WSL, judge the eight drawings, and two small calls (Haiti, and the sloth in the Caribbean).
+
+**Released** on 2027-01-01: PR #121, merge `cb73a47b`, live and smoke-tested. The live game still needs the owner's content build (H55) for the two animals.
+
+**To fix next:** CI's `e2e` on `main` is red because of one old timing check in the `panel` part (the witness intro's 20 s window, `scripts/e2e/panel.mjs`). It isn't a fault this release brought. Run: https://github.com/kc0588615/phaser-june/actions/runs/53072542110.
 
 **Suggestions from the code review, not done:**
 
