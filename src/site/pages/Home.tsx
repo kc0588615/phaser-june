@@ -45,8 +45,8 @@ export default function Home({ shots, animals }: PageProps) {
         <h2 id="round" className={H2}>How a round works</h2>
         <ol className="grid gap-xl md:grid-cols-3">
           <li className="flex flex-col gap-s">
-            <h3 className={H3}>Pick a continent</h3>
-            <p>You get five look-alike animals from there. One of them was caught on camera.</p>
+            <h3 className={H3}>Pick a continent or an animal group</h3>
+            <p>You get five look-alike animals from it. One of them was caught on camera.</p>
             <Screenshot shot={globe} crop={TOP} />
           </li>
           <li className="flex flex-col gap-s">
