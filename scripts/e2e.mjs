@@ -169,6 +169,7 @@ async function main() {
   // The app's own constants the ux checks read (plan 2026-12-11-cc-ux-polish); a missing one fails the checks that read it.
   const [questionMatch, regions, animalBoard, placeEmoji] = await Promise.all(['clueGame/questionMatch.ts', 'clueGame/regions.ts', 'clueGame/animalBoard.ts', 'components/globe/placeEmoji.ts'].map(importSrc));
   const COLUMN_LABEL = questionMatch?.COLUMN_LABEL ?? null;
+  const { inUsUnits } = await importSrc('clueGame/units.ts');
   const FIXED_QUESTION_TAGS = questionMatch?.FIXED_QUESTION_TAGS ?? null;
   const REGIONS = regions?.REGIONS ?? null;
   const RULES = animalBoard?.ANIMAL_RULES ?? null;
@@ -1624,7 +1625,7 @@ async function main() {
         check(`ux3 labels: round ${n}: every evidence header reads as a question (ends in "?")`, unasked.length === 0, JSON.stringify(unasked));
         if (n === 1) {
           // ux3: every column label the game has (COLUMN_LABEL) is a question that fits two lines, phones and desktop.
-          const labels = COLUMN_LABEL ? Object.values(COLUMN_LABEL) : null;
+          const labels = COLUMN_LABEL ? [...new Set(Object.values(COLUMN_LABEL).flatMap(label => [label, inUsUnits(label)]))] : null; // in both units
           check('ux3 labels: every COLUMN_LABEL value ends in "?"', Boolean(labels) && labels.every(label => label.endsWith('?')), JSON.stringify(labels?.filter(label => !label.endsWith('?')) ?? 'COLUMN_LABEL not exported'));
           const labelViewports = [...HEADER_VIEWPORTS, [1280, 800, false]];
           const misfitLabels = labels ? await headerMisfitsAcross(labels, labelViewports) : null;

@@ -481,6 +481,37 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     report.journal.pages = { animals: pool.species.length, diversityLinks: links };
 
     lap('every page');
+    // The units switch in the menu: on, no animal's page shows a metric measurement and none gets too wide; off, the pages read as before.
+    const flipUnits = async () => {
+      await closeJournal(tab);
+      await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
+      const on = await waitFor(() => { const row = [...document.querySelectorAll('[role=switch]')].find(button => button.textContent === 'Pounds and feet'); row?.click(); return row ? { was: row.getAttribute('aria-checked') } : null; }, 'the units switch', 5000);
+      await evaluate(() => document.querySelector('[role=dialog] button[aria-label="Close"]').click());
+      await waitFor(() => !document.querySelector('[role=switch]'), 'the menu to close', 5000);
+      await openJournal(tab);
+      return on;
+    };
+    const METRIC_LEFT = /\d ?(?:kg|g|cm|mm|m|km|km\/h|L|°C|grams?|met(?:er|re)s?|kilomet(?:er|re)s?|lit(?:er|re)s?|hectares?)(?![\w/])/g, US_UNIT = /\d ?(?:lb|oz|inch(?:es)?|feet|foot|miles?|mph|°F)(?!\w)/;
+    const textsOf = whole => [...whole.rows.map(row => row.text), ...whole.notes.map(note => note.text)];
+    const sampled = pool.species[0].id, before = textsOf((await visit(sampled)).page);
+    const wasOff = await flipUnits();
+    const metricLeft = [], tooWidePages = [];
+    let inUs = 0;
+    for (const { id, commonName } of pool.species) {
+      const { page: whole, wide } = await visit(id);
+      const texts = textsOf(whole), left = texts.flatMap(text => text.match(METRIC_LEFT) ?? []);
+      if (left.length > 0) metricLeft.push(`${commonName}: ${left.join(', ')}`);
+      if (wide.scrolls || wide.over.length > 0) tooWidePages.push(commonName);
+      if (texts.some(text => US_UNIT.test(text))) inUs++;
+    }
+    const wasOn = await flipUnits();
+    const after = textsOf((await visit(sampled)).page);
+    check('journal: the units switch is off at first, and on after a tap', wasOff.was === 'false' && wasOn.was === 'true', JSON.stringify([wasOff, wasOn]));
+    check('journal: in pounds and feet, no animal\'s page shows a metric measurement', metricLeft.length === 0, metricLeft.slice(0, 5).join('; '));
+    check('journal: in pounds and feet, every animal\'s page shows its size in pounds or ounces', inUs === pool.species.length, `${inUs} of ${pool.species.length}`);
+    check(`journal: in pounds and feet, no page scrolls sideways at ${NARROW[0]} px`, tooWidePages.length === 0, tooWidePages.slice(0, 5).join(', '));
+    check('journal: with the switch off again, a page reads as before', same(before, after) && before.some(text => /\d ?(?:kg|g)\b/.test(text)), JSON.stringify(after.slice(0, 8)));
+    lap('units');
     // The world regions: Back, from the second tile of an animal of two regions and from one more; both views with every group open.
     const isTwoRealm = ({ id }) => Object.keys(groupsOf.get(id) ?? {}).filter(key => key.startsWith('realm:')).length === 2;
     await showView('regions');

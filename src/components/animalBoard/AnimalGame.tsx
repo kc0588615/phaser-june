@@ -26,6 +26,7 @@ import { JournalSheet } from '@/components/clueGame/JournalSheet';
 import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
+import { useUnits } from '@/components/clueGame/useUnits';
 import { explorePath } from '@/lib/explorePath';
 import { LARGE } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
@@ -62,18 +63,19 @@ const NO_REVEAL: ReadonlySet<string> = new Set();
 const REVEAL_MS = 3100;
 
 function LogText({ entry, nameOf, count, pencil = {} }: { entry: AnimalLogEntry; nameOf: (id: number) => string; count: number; pencil?: Pencil }): ReactNode {
+  const inUnits = useUnits();
   switch (entry.kind) {
-    case 'answer': return <span>{clueFace(entry.tag)} {entry.question} <Stamp>{entry.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp></span>;
+    case 'answer': return <span>{clueFace(entry.tag)} {inUnits(entry.question)} <Stamp>{entry.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp></span>;
     case 'scouted': {
       const guess = pencil[`${entry.id}:${entry.tag}`];
       return (
         <span>
-          🔍 The {nameOf(entry.id)}: {clueFace(entry.tag)} {entry.question} <b className="font-medium">{entry.yes ? 'Yes.' : 'No.'}</b>
+          🔍 The {nameOf(entry.id)}: {clueFace(entry.tag)} {inUnits(entry.question)} <b className="font-medium">{entry.yes ? 'Yes.' : 'No.'}</b>
           {guess && ((guess === 'yes') === entry.yes ? <> <Stamp>You called it! ✨</Stamp></> : <span className="text-neutral-7"> You guessed {guess === 'yes' ? 'Yes' : 'No'}.</span>)}
         </span>
       );
     }
-    case 'note': return <span><NotebookPen className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {entry.note.text} <span className="text-neutral-7">({[entry.note.sign, ...entry.note.also].map(signPhrase).join(' or ')}) Fits {entry.note.fits} of {count}.</span></span>;
+    case 'note': return <span><NotebookPen className="inline h-4 w-4 align-[-3px] text-notes" aria-hidden="true" /> {inUnits(entry.note.text)} <span className="text-neutral-7">({[entry.note.sign, ...entry.note.also].map(signPhrase).join(' or ')}) Fits {entry.note.fits} of {count}.</span></span>;
     case 'released': return <span>The {nameOf(entry.id)} {entry.walked ? 'wandered off' : 'left'} the board.</span>;
     case 'escaped': return <span className="font-medium text-error">The {nameOf(entry.id)} was the one caught on camera. It escaped!</span>;
     case 'found': return <span className="font-medium text-color-1">Found it: the {nameOf(entry.id)}!</span>;
@@ -147,6 +149,7 @@ function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: n
 
 /** The continent game, as the address says; with a `chapterBoard`, that one board, without hearts, trail or score. */
 export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
+  const inUnits = useUnits();
   const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, continent, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(chapterBoard);
   const inChapter = chapterBoard !== undefined;
   const { journal, records, isNew, record } = useJournal();
@@ -402,17 +405,17 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     round.orders.forEach((order, i) => {
       if ((shown[i] ?? 0) === 0 || order.answer || started.current.tags.has(order.tag)) return;
       started.current.tags.add(order.tag);
-      say(<>{clueFace(order.tag)} {order.question} <span className="text-neutral-7">Match more of its gems to find out.</span></>, false);
+      say(<>{clueFace(order.tag)} {inUnits(order.question)} <span className="text-neutral-7">Match more of its gems to find out.</span></>, false);
     });
-  }, [round, roundNo, shown, say]);
+  }, [round, roundNo, shown, say, inUnits]);
 
   // Its gem count is on the head's ring, in the head's name and in the menu, not here.
   const onQuestion = useCallback((i: number) => {
     const order = round?.orders[i];
     if (!order) return;
     look({ kind: 'question', tag: order.tag });
-    say(<>{clueFace(order.tag)} {order.question} {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
-  }, [round, answerShown, look, say]);
+    say(<>{clueFace(order.tag)} {inUnits(order.question)} {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
+  }, [round, answerShown, look, say, inUnits]);
 
   // A tap picks an animal, which the panel then shows, or drops it, which leaves the panel as it is.
   const pickAnimal = useCallback((id: number) => {
@@ -569,7 +572,7 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
         <p aria-live="polite" data-teach-live>{teaching}</p>
         {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
         <p aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterText) : ''}</p>
-        <p aria-live="polite">{boardStatus}</p>
+        <p aria-live="polite">{inUnits(boardStatus)}</p>
       </div>
 
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}

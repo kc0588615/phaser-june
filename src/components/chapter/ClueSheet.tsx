@@ -12,12 +12,14 @@ import { countryName } from '@/clueGame/regions';
 import { CategoryMark } from '@/components/animalBoard/CategoryMark';
 import { LABEL, Sheet } from '@/components/clueGame/Sheet';
 import { SourceEntries } from '@/components/clueGame/SourceList';
+import { useUnits } from '@/components/clueGame/useUnits';
 
 /** `animals`: the grid's rows. `button`: the one that opened it; it gets the focus back. */
 export function ClueSheet({ chapter, pool, animals, nameOf, column, button, onClose }: {
   chapter: Chapter; pool: CluePool; animals: readonly string[]; nameOf: (animal: string) => string;
   column: Column; button: HTMLButtonElement; onClose: () => void;
 }) {
+  const inUnits = useUnits();
   const title = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     // Every other child of <body>, not only the page's: `next dev` puts its own button there.
@@ -35,7 +37,7 @@ export function ClueSheet({ chapter, pool, animals, nameOf, column, button, onCl
   const listed = prefixOf(tag) === 'region' ? animals.filter((_, row) => cells[row]) : [];
   return createPortal(
     <Sheet
-      title={<span ref={title} tabIndex={-1} className="outline-none!">{questionText(tag)}</span>}
+      title={<span ref={title} tabIndex={-1} className="outline-none!">{inUnits(questionText(tag))}</span>}
       detail={<CategoryMark category={categoryOf(tag)} small className="text-xs text-neutral-7" />}
       onClose={onClose}
     >

@@ -2,11 +2,13 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { glossaryParts, type GlossaryTerm } from '@/clueGame/glossary';
 import { popoverMotion } from '@/lib/motion';
+import { useUnits } from './useUnits';
 import { learnWord } from './useWordsLearned';
 
 /** Text whose science words can be tapped; the tapped word's meaning opens underneath. */
 export function GlossaryText({ text }: { text: string }) {
   const [open, setOpen] = useState<GlossaryTerm | null>(null);
+  const inUnits = useUnits();
   const definitionId = useId();
   const definitionRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -17,7 +19,7 @@ export function GlossaryText({ text }: { text: string }) {
 
   return (
     <>
-      {glossaryParts(text).map((part, index) => typeof part === 'string'
+      {glossaryParts(inUnits(text)).map((part, index) => typeof part === 'string'
         ? <Fragment key={index}>{part}</Fragment>
         : (
           <button

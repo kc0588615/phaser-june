@@ -188,9 +188,10 @@ export function Globe({ places, selected, found, onPick }: {
       type: 'FeatureCollection',
       features: drawn.map(({ feature, animal }) => ({ ...feature, properties: { ...feature.properties, color: animal.color } })),
     });
-    // Hidden, not dimmed, on the far side of the globe.
+    // Hidden, not dimmed, on the far side of the globe. Subpixel: each step of the spin ends a move, where a marker is
+    // otherwise put on whole pixels, so the icons wobbled against the land.
     const markers = drawn.map(({ feature: { properties }, animal }) =>
-      new maplibregl.Marker({ element: markerElement(animal), opacityWhenCovered: '0' }).setLngLat([properties.lon, properties.lat]).addTo(map));
+      new maplibregl.Marker({ element: markerElement(animal), opacityWhenCovered: '0', subpixelPositioning: true }).setLngLat([properties.lon, properties.lat]).addTo(map));
     return () => markers.forEach(marker => marker.remove());
   }, [found, ranges]);
 
