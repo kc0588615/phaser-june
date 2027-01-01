@@ -806,6 +806,16 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- PR #125, merged as `5b75f8441b872c12a47da579ba9502c852140457`. `origin/main` was still `1b26a141`, so there was no rebase and the final Verification stands.
+- **CI:** `check` passed. `e2e` failed twice (https://github.com/kc0588615/phaser-june/actions/runs/53189233224), so it was merged on the owner's rule that this job is advice:
+  - First try, 4363 of 4365: the `panel` part's 20 s hint check (issue #122, parked), and "requests: the checks ran to the end: Timed out waiting for the card of a lost round".
+  - Rerun, 4440 of 4441: only the hint check. `requests` passed there, and also here on the same commit (124 of 124). Why it timed out the first time isn't known.
+- **Deploy:** `deploy critter-connect`, exit 0. Last line: "deploy critter-connect: live at https://critterconnect.org". Log: `/srv/critter-ai/agent-state/missions/cc-group-mode/deploy.log`.
+- **Smoke:** `release-smoke.sh`, all OK: `version.txt` is the merge commit, every address answers 200, the website has its new words, both boards are drawn, and `live-check.mjs` passes 1 to 6. Log: `/srv/critter-ai/agent-state/missions/cc-group-mode/release-smoke.log`.
+- No content build is needed. Handoff item: H57.
+
+Result: done
+
 ## Decisions
 
 - 2027-01-01, Revision. **Amphibian rounds are tuned, though they aren't too hard or too easy.** The reason is what they ask: 2.35 of 4 questions were "where". Only the pick of the five changes, for groups only; no rule's number does. Region questions fall to 0.89 a round at the same difficulty.
@@ -854,10 +864,11 @@ SHOULD-CONSIDER:
 - 2027-01-01 18:08 UTC · R1: when the groups tab zooms the globe out, the spin's idle pause is counted again, so the globe turns after it. The new check (wheel past zoom 5, wait 4 s, open Animal groups) failed on the old code and passes now. Typecheck, lint, 329 tests; E2E `groups,game` 1823/1823, nothing not reached. `groups` takes 301 s with the new check. Artifact `$S/e2e-step/`.
 - 2027-01-01 18:23 UTC · R2: a continent in the address is looked up by its own name only, so `?place=continent:constructor` and `continent:__proto__` deal a "Surprise me" round again, the one the dealer gives for the seed. Both new checks failed on the old code (no board came) and pass now. Typecheck, lint, 329 tests; E2E `groups` 102/102, nothing not reached. Artifact `$S/e2e-step/`.
 - 2027-01-01 19:39 UTC · V: everything under Verification passes. Typecheck, lint, 329 tests, build; `live-check.mjs` all OK on the production build, whose landing page loads no chapter; the full E2E, all eight parts, 4441/4441, nothing not reached, no console errors, no failed requests; the website 444/444. One round of each group played from the globe, looked at in light and dark: no fault of this mission. Artifact `$S/e2e-final/`, report `docs/playtests/2027-01-01-animal-groups.md`.
+- 2027-01-01 21:03 UTC · Release: PR #125 merged as `5b75f844` and deployed; the smoke test is all OK. CI `check` passed; `e2e` failed on the parked hint check, and once on a timeout in `requests` that passed on the rerun and here. Handoff item H57.
 
 ## Summary
 
-**Done: the globe has two tabs, Continents and Animal groups.** You can play Mammals, Birds and Amphibians; Turtles opens its chapter and shows your best badge. Each group has a card like a continent's. Not live yet: the release is the next session.
+**Done: the globe has two tabs, Continents and Animal groups.** You can play Mammals, Birds and Amphibians; Turtles opens its chapter and shows your best badge. Each group has a card like a continent's. Live since 2027-01-01 21:01 UTC (PR #125, merge `5b75f844`), smoke test passed.
 
 **Checked:** E2E 4441 of 4441, the website 444 of 444, and one round of each group played and looked at.
 - Artifact: `/srv/critter-ai/agent-state/missions/cc-group-mode/e2e-final/` (`report.json`, screenshots, `run.log`, `site-report.json`). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh` (seed 7).
@@ -892,4 +903,5 @@ SHOULD-CONSIDER:
 **Left open:**
 - From Astra's code review, not done: the tabs also react to an arrow key pressed with Alt or Ctrl, which can get in the way of the browser's Back and Forward; and the dealer works out a group's question decks twice while loading. Its third point, a fresh `origin/main`, was checked.
 - From the playtest, older than this mission: Darwin's Frog says No to "fresh water" and Yes to "wetlands (rivers, lakes, marshes)". Both follow the Red List, but the words clash. At 320 px "North America" is cut short in the list.
-- The `panel` part's hint check may still fail on GitHub (issue #122, parked). It passed here.
+- **On GitHub the `e2e` job failed twice, and it was merged anyway** (https://github.com/kc0588615/phaser-june/actions/runs/53189233224). Both times the `panel` part's hint check (issue #122, parked). The first time also `requests`: it waited in vain for the card of a lost round. It passed on the rerun and here, so it comes and goes; the cause isn't known. Look at it if it comes back.
+- The `e2e` job now takes 40 minutes on GitHub, and its limit is 45. The next mission that adds checks should split the job or raise the limit.
