@@ -64,7 +64,7 @@ Points for guesses, new modes, pictures, and the "corner match" idea, which the 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -331,6 +331,21 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Concurrent writes can lose progress (§5).** Two tabs can read the same deal, add different cells and overwrite each other. Use atomic updates or independent cell keys. Cover retries after storage failures too.
+2. **Progress needs deterministic ordering (§5).** Simultaneous guesses can produce different balances after a set resets. Define a stable tie-breaker using deal and cell identity.
+3. **Round attribution is incorrect (§5–7).** Subtracting totals with and without a deal can credit several rounds for the same completed set. Replays also inherit earlier guesses. Attribute gains and set completions to the events that earned them.
+4. **Short drags can change guesses before confirmation (§9).** The existing touch probe demonstrates this. A recognized drag must suppress its resulting click.
+5. **Keyboard selection can outlive its interaction (§9).** Clear selection when focus leaves the grid and bar, preserving legitimate focus restoration during row reordering. Otherwise the overlay can obscure controls or intercept Escape behind a guide.
+
+SHOULD-CONSIDER:
+1. Define how revisiting a selected cell through a loop behaves. The proposed backtracking rule covers only immediate reversals.
+2. Keep one eligibility rule for all guess entry points, excluding question headers and completed rounds.
+3. Distinguish newly earned progress from correct guesses discarded because a dot was full.
+4. Test concurrent writes with different correct cells in the same deal and equal timestamps at a set boundary.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -353,5 +368,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 21:13 UTC · Baseline: typecheck, lint and 329 unit tests pass; the code is the one cc-group-mode verified today (4441/4441), and the E2E part `deals` passes here (68/68). Simulated the dots: at three right guesses a dot, a set takes 7 to 13 rounds on most continents when only scouted guesses count, 3 to 4 when those still hidden count at the round's end too. South America never asks range and the turtle chapter never asks habits. Random guessing is barely slower than knowing. No code changed.
 - 2027-01-01 21:28 UTC · Architecture: the architect wrote the findings and the design. Dots count right guesses when a move scouts them, two a dot, kept per deal on the device; the drag is a hook of its own. Checked: the code it cites, and its contrast numbers by running the script on its palette; all match. No code changed.
 - 2027-01-01 21:39 UTC · Fable review: APPROVE_WITH_CHANGES, two MUST-FIX for the Revision stage: a short finger drag still ends in a click on a cell, and a keyboard selection must drop when the focus leaves the grid. Checked: its probe, run again here, shows the click after a 30 px drag and none from 40 px (kept as `$S/scripts/short-drag-probe.mjs`). No code changed.
+- 2027-01-01 21:40 UTC · Astra review: APPROVE_WITH_CHANGES, five MUST-FIX for the Revision stage. Three match Fable's (the short drag's click, the keyboard selection, ties in the fold); two are new: two tabs on the same deal can overwrite each other's cells, and "sets with this deal less without it" can credit a round with a set it didn't finish. No code changed.
 
 ## Summary
