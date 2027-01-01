@@ -56,7 +56,7 @@ Group rounds (next mission), the pendant, dragging, pictures, and the "corner ma
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -96,6 +96,187 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
+Checked at `f686fbf1`. What was run: `inUsUnits` and a trial copy over the 3559 texts of the live pool, the questions and the weight picture (one public GET, no database); MapLibre 6.16.0 with our `globeSpin.ts` on a scratch page in headless Chrome, 5 s per case. Nothing is left running, and no code was changed.
+
+### Findings
+
+By impact. "Keep" and "change" for the WIP are in the design below.
+
+1. **A lost round is counted nowhere, and a round has no identity.** `AnimalGame.tsx:303` returns before anything is recorded on a loss. `seed:roundNo` is not an identity either:
+   - A copied tab is a reload, so it deals its later rounds from `rngAfter` (`useAnimalSession.ts:137`), while the first tab goes on with its own rng. Round 4 can be two different rounds in the two tabs.
+   - A save that doesn't fit is dropped, but its seed is kept (`:74`). The same seed then starts at round 1 again, maybe in another place or on new content.
+
+   Fix: the deal itself is the identity (Averages, below).
+2. **The journal's merge can't carry sums.** `mergeJournals` takes the larger count. Two tabs that each add a different round to 10 both hold 11, and the merge says 11, not 12. `writeDevice` has the same limit: what storage refused is kept as a whole text, and two totals can't be joined. Fix: never merge totals. Add a round to what storage holds now, and keep refused *rounds*, not refused totals.
+3. **The switch misses "million km²" on three pages** (111, 112, 113). `MEASURE` (`units.ts:27`) knows neither "km²" nor a word between number and unit.
+4. **One sentence is half converted, and the survey can't see it.** Animal 92: "about 1.9 square miles, but can be anywhere from 1 to 100". The 1 to 100 are square kilometers. I read every converted text that keeps a number from before; this is the only one.
+5. **The E2E's pattern has the code's own blind spot** (`journal.mjs:494`): it wants a digit right before the unit, as `MEASURE` does, so it could never have caught 3. It is also never run on a round, a chapter or a label a screen reader hears. And `textsOf` (`:495`) reads `page.rows`, which doesn't exist, so the lap ends the part.
+6. **The status line keeps the old unit after a flip.** `AnimalGame.tsx:408` and `:417` put a converted text into the `hint` state. Tap the size question, open the menu, flip the switch: the line, and its live region, still say "100 g to 2 kg". Fix: convert as it is drawn.
+7. **Small values read oddly**: "0.035 or 0.071 oz", "0.87 to 2 inches", "0.62 miles" on one page and "0.6 miles" on another.
+8. **The globe fix is right and enough; measured.** See Globe, below.
+9. **Seen, left alone:** a round finished in two copies of a tab raises the journal's "found ×N" twice (`saveSolve` has no id). It is so today, and the brief doesn't ask for it.
+
+**Fine as it is:** converting at display and leaving the records metric (rules, checks and saves compare the metric texts); the other places that show a question, trait or note (all go through `useUnits`; sign phrases, region captions, glossary and chapter copy hold no measurement); `useUnits.ts` as the switch's one store; the switch off at first.
+
+### Target design
+
+#### 1. Units
+
+**Keep** all of the WIP's `useUnits` calls, the menu row and `units.ts`'s shape. **Change:**
+
+- `units.ts`, four rules. The trial copy gave exactly the results quoted.
+  - `km²` and `m²` are the square units. `MEASURE` allows " million" between number and unit and puts it back: "about 3.5 million square miles", "3 million", "1.5 million".
+  - A unit said once for a later range: `IN_WORDS` first completes "5 square kilometers, but can be anywhere from 1 to 100." with the unit, so it reads "about 1.9 square miles, but can be anywhere from 0.4 to 39 square miles".
+  - Under 1, one figure: "0.04 or 0.07 oz", "0.9 to 2 inches", "0.4 miles". **Pounds are the exception** and keep two: 100 g is the size questions' limit, and "0.2–4.4 lb?" would let in an animal of 3.4 oz (0.21 lb) that isn't small. So that label stays "0.22–4.4 lb?".
+  - Everything else rounds as the WIP does. "49 feet" for 15 m stays: a whole number, and true.
+- **Rates per area stay metric, whole** (74, 98, 106). The converter already leaves them alone. Converting them needs a rule for each, and "15,500 per square mile" is no easier to read.
+- `useUnits.ts` gains a small component, `InUnits({ text })`, which returns the text in the player's units. Lines 408 and 417 use it inside `say(...)`, so a flip changes the line already on screen. `inUnits` leaves those two dependency lists.
+
+#### 2. Globe
+
+**Keep** `subpixelPositioning: true` (`Globe.tsx:194`), nothing else. In the source: `marker.ts:773` rounds on every event but `move`; `camera.ts` `jumpTo` fires `move` and then `moveend` on each spin step; `marker.ts:402-406` listens to both. So every step ended on whole pixels. No other rounding exists in `_update`.
+
+| 390 px phone, 15 to 17 fps (this server has no GPU) | From the projected place, median / max | Against the land as painted, change from frame to frame, median / max |
+|---|---|---|
+| Live: whole pixels | 0.40 / 0.69 px | 0.35 / 1.29 px |
+| With `subpixelPositioning` | 0 / 0 px | 0.001 / 0.23 px |
+
+One thing remains, and it isn't a wobble: the icons are painted one spin step ahead of the land, because MapLibre draws in the next frame. It is a steady shift of one frame at about 6.8 px/s: 0.1 px at 60 fps, 0.3 px (median) here. Asking for the next frame before `setCenter` removes the shift, but at a low frame rate it flips between 0 and 0.58 px, which *is* a wobble. So leave it.
+
+#### 3. Averages
+
+**Files**
+- `src/clueGame/averages.ts`, pure: the types, `addRound`, `parseAverages`, `tallyOf(averages, wanted)` and `movesPerFind(tally)`.
+- `src/components/clueGame/savedAverages.ts`, the device: `readAverages()` and `countRound(round)`. Like `savedMet.ts`.
+- `src/components/clueGame/JournalAverages.tsx`, the journal's section.
+- `PlaceCard.tsx`, one line.
+
+**What is stored**, under `critter-connect:averages:v1`:
+
+```ts
+interface Tally { played: number; found: number; moves: number }          // moves: of the finds only
+interface Averages {
+  since: string;                                                          // when the first counted round ended
+  rows: Array<Tally & { place: ContinentKey | null; group: string }>;     // group: the mystery's tag, 'class:aves'
+  ids: string[];                                                          // the last 50 rounds counted
+}
+interface FinishedRound { id: string; at: string; place: ContinentKey | null; group: string; found: boolean; moves: number }
+```
+
+One row for each place and group that was played: at most 28. A continent, a group and "all" are sums over the rows, so they can't disagree, and a round adds to one row. The key's `v1` is the version; another shape takes another key.
+
+**A round's identity** is `` `${session.boardSeed}:${round.mysteryId}` ``. `boardSeed` is already a hash of the seed, the round number and the five animals, and is already in the tab's save. So the same deal has the same id after a reload, in a copied tab and on a replanted save; any other deal has another. It needs no new field in the save.
+
+**Counting.** In the effect of `AnimalGame.tsx:298`, before the early return for a loss:
+
+```ts
+// savedAverages.ts
+const waiting: FinishedRound[] = [];  // what storage refused; the module's, so it lasts the visit on every screen
+export const readAverages = () => waiting.reduce<Averages | null>(addRound, parseAverages(readDevice(KEY)));
+export function countRound(round: FinishedRound): void {
+  waiting.push(round);
+  writeDevice(KEY, readAverages());
+  if (readUnsaved(KEY) === null) waiting.length = 0;  // storage took them
+}
+```
+
+`addRound` returns what it was given when the id is in `ids`; otherwise it adds to the row and keeps the last 50 ids.
+
+**Why each round counts exactly once.** What a tab shows is always *storage now + the rounds this tab still holds*, each added at most once by its id. Totals are never merged, and a tab keeps no copy of them.
+
+| Case | What happens |
+|---|---|
+| Reload on the end card | `recordedRound` skips it, as for the journal. If it didn't, the id is known. |
+| Two different rounds in two tabs, in any order | The second reads storage with the first in it and adds. Both count. |
+| A copied tab, the same round finished in both | Same id: the first to finish counts, with its result. |
+| A copied tab, later rounds | Different deals have different ids: both count. An identical deal is the same round: once. |
+| Storage refuses | The round waits in the tab and shows for the visit. The next round tries again with both, on top of what other tabs wrote meanwhile. Reloaded first, the waiting rounds are gone, as finds are today. |
+| The same round waits in one tab and is stored by another | Same id: once. |
+| A save with a kept seed starts at round 1 elsewhere | Other animals, another id: counts. |
+
+Two limits, both accepted. Reading and writing are one synchronous step, as in `useJournal`; two tabs would have to finish within the same few milliseconds to collide, and a hidden tab can't be played. And a copied tab left unfinished while 50 other rounds end could count its round again. The alternative is a list that grows forever.
+
+**What counts**
+- **Played** is a round that ended, found or lost. One left before its end isn't counted; out of moves isn't an end until the name is given or skipped.
+- **A find by name counts, and so do its moves:** `movesUsed` is the moves made up to the name, all of them when it was named out of moves. It is the number the journal's "best moves" already uses. Left out, the average would be over fewer finds than the "12" beside it.
+- **"Surprise me"** has `place: null`: its group and all. **A chapter round** too (`round.place` is already null there): its group and all. It has the same rules and moves.
+- **A game whose address has `?seed=` isn't counted**, a chapter's too. It is a replay on purpose, its answers can be known, and it is dealt again on each load. `useAnimalSession` returns `isReplay`, from `urlSeed()`. Its finds stay in the journal, as today.
+
+**Parsing.** Not JSON, not an object, or `since` not a date: start from zero, with a new date. A row is dropped unless `place` is a continent or null, `group` looks like `class:word`, all three numbers are whole, `1 ≤ played`, `0 ≤ found ≤ played`, `moves ≥ 0`, and `moves` is 0 when `found` is. An id that isn't `number:number` is dropped. The next round writes the clean text back.
+
+**In the journal.** One closed `<details>` under the overview and above "Words you've learned", with that one's look:
+
+> **Your averages**
+>
+> | | Moves per find | Found |
+> |---|---|---|
+> | All rounds | 12.4 | 12 of 15 |
+> | *Continents* | | |
+> | Africa | 11 | 4 of 5 |
+> | *Animal groups* | | |
+> | Mammals | 13.2 | 8 of 10 |
+>
+> Rounds since 1 Jan 2027.
+
+- Only rows with a round. Continents as in `CONTINENT_NAMES`; groups with the names and order of `familyTree(...)` above. So turtles are "Reptiles": one group mustn't have two names on one screen.
+- One decimal at most ("12", "12.4"). No find yet: "–", read out as "no finds yet".
+- "Rounds since <date>." says that earlier ones aren't in, without explaining. The date is written by `AnimalPage`'s `dayOf`, moved where both can use it.
+- Empty: "Your next round is the first one counted." and no table.
+- It reads storage once as it opens, like `readMet`.
+
+**While a round runs.** The sums hold finished rounds only, so they never tell the mystery. They can tell about a *suspect*: with one round played, "Birds 1 of 1" says that the animal found in it, now on the board, is a bird. So `spoilers.ts` decides, by kind: groups are left out while it keeps back `class`, continents while it keeps back `region`, each with the words the animal's page already uses: "The rest is back when this round ends." "All rounds" always shows. One new query there, `isKindKept(kept, kind)`.
+
+**On the globe's continent card.** One line under "29 animals live here. You've found 4.": "12 of 15 rounds found, 12.4 moves per find." Without a find: "0 of 3 rounds found." Without a round: no line. No round runs on that screen (it clears the saved game), so nothing is held back.
+
+**Accessibility and width.** A real `<table>` with a caption for screen readers, `scope` on its headers, `neutral-7` or stronger, `tabular-nums`, a summary of at least 24 px. At 320 px the longest name ("South America") and two narrow columns fit; "Moves per find" may take two lines. The card's line may wrap. No motion, no color that carries meaning.
+
+**Requests.** None: nothing here fetches.
+
+**The next mission.** The shape doesn't block group rounds: with `place: null` they count under their group and all, with no change. If it wants an average per chapter, a row needs one more field, and rounds counted before can't be split by chapter.
+
+**Docs:** `CONTEXT.md` (Moves per find, Counted round), `docs/CLUE_MATCH.md` (journal, units, E2E list), `AGENTS.md` (the new files).
+
+#### 4. E2E
+
+One new helper, `scripts/e2e/metricWords.mjs`, for `journal` and `chapter`: the pattern, and a watcher.
+
+**The pattern looks for the unit word alone, without a number, and shares no code with `units.ts`:** `mg g kg t tonnes`, `mm cm m km`, `mm² … km²`, `ml L`, `km/h`, `°C`, `ha`, and the long words, as whole words and not after an apostrophe ("can't"). On today's texts it finds every one of the 365 the switch changes and, after it, exactly the three rates. Three checks keep it honest:
+- with the switch **off**, it finds a measurement on every animal's page;
+- every text the switch changes is one it finds with the switch off. A pattern narrower than the converter fails here;
+- with the switch **on**, what it still finds is a rate ("per" or "each" + area) *and* is word for word the metric text. A half-converted rate fails.
+
+**The watcher** sweeps the page and then follows every change (text, `aria-label`, `alt`, `title`, SVG text), so it also hears live regions. It leaves out citations and photo credits, which are quoted.
+
+| Part | What is checked | How it could fail |
+|---|---|---|
+| `journal`, lap `units` | `page.open` instead of `page`. Every page in both units, the three checks above, width at 320 px; the animals of finding 4 and of "million km²" by their exact words; off again, all as before. | A note with a new way to write a unit; a row that skips `useUnits`; a longer text that scrolls. |
+| `journal`, lap `units in a round` | The watcher on for one round that asks size: the question tapped and **the switch flipped while the status line shows it**, panel and weight picture, menu, field guide, a pencil, arrow keys on the board, the log, the end card. A witness note with a measurement too: a seed whose mystery deals the `fast_runner` note, because a save whose notes the round wouldn't deal is dropped (`roundStillFits`). At least one US text seen at each step. Panel label and menu gems not cut at 320, 375×548 and 390. | A label only a screen reader gets; a text frozen in state; a step that wasn't reached. |
+| `chapter` | Turtle round 1 asks `size:small`: its board and its review (grid, column sheet, mystery's card) under the watcher, switch on. | A chapter screen added without `useUnits`. |
+| `game`, ux3 labels | As the WIP has it. | A US label of three lines. |
+| `game`, globe | Every animal in the journal. During the spin, each frame: each shown marker's center (`getBoundingClientRect`) against `map.project` of its range's point. Largest distance ≤ 0.5 px. Required: as many markers as finds with a range, 20 spin frames, 200 samples, and markers that moved 2 px or more. | The option goes, or MapLibre changes it: the live code measured 0.69 here. A globe that stands still passes nothing, because it must move. |
+| `game` | After the `?seed=` rounds the averages key is still absent. | Replays counted. |
+| `journal`, lap `averages` | Against the test's own sums, in storage and on screen: a find, a find by name out of moves, a loss, "Surprise me", three groups, two continents; a reload on each end card. Two tabs: the same round in both, then a different one in each with both loaded beforehand, then a copied tab playing on. Storage that refuses (`setItem` throws) for two rounds while another tab writes one, then works again: all four are there. Each malformed text of "Parsing" planted: only the good rows show, and the next round adds to them. Empty state. Both themes with axe, 320 px, by keyboard. | Counted twice, or not at all; a loss in the average; a total that overwrites another tab's; a bad row shown or crashing the journal. |
+| `journal`, the running rounds | The four rounds it already has (region, covering, turtles, birth), with averages for all groups and continents: which parts show, by the test's own `keptKinds`, as dealt, after a reload, out of moves and over. | A suspect's class or continent told. |
+| `journal`, at its end | The globe: the card's line for a continent played, one only lost, one never played; 320 px; axe. | The wrong continent's numbers; "NaN". |
+| `chapter` | A chapter round counts under Reptiles and all, under no continent; the same run with `&seed=` doesn't count. | A chapter in a continent's numbers. |
+
+No unit tests: every case above shows in the browser, and these failures were written down before the code. `requests` stays as it is; the final suite runs it.
+
+### Rejected alternatives
+
+- **Convert the pool or the questions once, as they load:** rules, checks and saves compare those texts, and a flip would leave old ones in the save.
+- **Extend the E2E's digit-and-unit pattern with "million" and "km²":** it stays a copy of the converter's, blind to the next case.
+- **Convert the three rates:** three rules for three sentences that read no better.
+- **`map.setCenter` after asking for the next frame, or `map.redraw()` on each step:** the first wobbles at low frame rates (measured); the second forces a draw to remove a steady 0.1 px.
+- **Totals merged by the larger number, as the journal:** loses a round when two tabs play (finding 2).
+- **A total per tab, merged by tab:** correct, but it grows with every visit.
+- **A list of all rounds:** grows; the brief asks for sums.
+- **A random id per deal:** needs a new field in the save, and an identical deal in a copied tab would count twice.
+- **`seed:roundNo` as the id:** wrong in two ways (finding 1).
+- **Web Locks or a storage listener:** async code against a collision no player can make.
+- **Hide the whole section while any round runs:** the journal is mostly opened during a round, so it would hardly be seen.
+- **Averages inside each group of the overview:** continents have no place there, and the brief wants one place.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -120,5 +301,6 @@ Pointers for the design (facts, no conclusions):
 ## Log
 
 - 2027-01-01 07:43 UTC · Baseline: typecheck, lint and 329 unit tests pass. E2E (`journal,game,chapter,panel,card`) 3461/3462: the one failure is the unfinished `units` lap, cause known. The switch misses three "million km²" notes.
+- 2027-01-01 07:54 UTC · Architecture: keep the unfinished work with four unit fixes; the globe option is enough (0.69 px before, 0 after, on a scratch page); averages are sums per place and group, each round counted once by its deal. No code changed.
 
 ## Summary
