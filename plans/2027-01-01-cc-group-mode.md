@@ -66,7 +66,7 @@ New chapters, smaller groups, new content, the category dots, dragging, pictures
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -424,6 +424,25 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Keeping `order` back without `class` breaks `JournalOverview`'s Family Tree counts.** The plan states no reader of `spoilers.ts` needs to change (`plans/2027-01-01-cc-group-mode.md:278`). Today `class` and `order` are always kept back together (`src/clueGame/spoilers.ts:12-13`). In a Mammals round asking `covering` or `birth`, `order` stays in `kept.kinds` while `class` is removed: `JournalOverview` still moves all 5 board mammals to "On this board" and renders them as `?` inside Mammals (`src/components/clueGame/JournalOverview.tsx:18`, `src/components/clueGame/JournalOverview.tsx:41-43`), but `countsByTag` still counts them under `class:mammalia` (`src/clueGame/progress.ts:27`) and `familyTree` displays that count on the Mammals header (`src/clueGame/progress.ts:62`). A player whose only found mammal is on the board sees `1 of 52` / `0 of 16 orders` expanding to 52 `?` marks and "16 orders to discover"; a player with all 52 sees `52 of 52` (full bar) containing `?` marks and hidden orders, violating `docs/CLUE_MATCH.md:40` ("the board's animals stand above the groups in a row, 'On this board', and count nowhere"). Fix: keep `countsByTag` as-is for `AnimalPage`'s `Class` row, and derive each class's displayed `count.found` in `familyTree` (`src/clueGame/progress.ts:62`) from its orders' counts so the header, bar, orders, and `?` marks agree.
+
+SHOULD-CONSIDER:
+1. **Keep rollback compatibility when fixing Astra's finished-round key collision.** Changing the `localStorage` key format for group rounds breaks rollback on the old `DEAL = /^\d+:\d+$/` check (`src/components/clueGame/useFinishedRounds.ts:8`), contradicting Section 2 (`plans/2027-01-01-cc-group-mode.md:241`). Hashing `origin` into `boardSeedOf` for group rounds only (`src/clueGame/dealer.ts:28`) prevents collisions with "Surprise me", preserves bit-identical continent/world/chapter deals, and keeps `<digits>:<digits>` keys so rollback still reads them.
+2. **Verify the redrawn group set actually reduces regions before replacing `usual`.** In `pickSuspectSet` (`src/clueGame/animalBoard.ts:233-235`), separating 5 animals with all non-region clues does not guarantee a 4-clue deck with at most one region, and `rankedDecks(...).next().done` accepts any 4-clue deck regardless of region count. Only swap in the redrawn set in `dealerFor` if its best deck needs fewer region questions than `usual`.
+3. **Avoid a module cycle between `origin.ts` and `questionMatch.ts`.** Since `poolFor` (`src/clueGame/questionMatch.ts:182`) will import `origin.ts`, keep `origin.ts` depending only on `src/clueGame/regions.ts` rather than importing `Animal` or `CLASS_NAMES` back from `questionMatch.ts`.
+4. **Prefer `readUnsaved` over `readDevice` in `globeTab.ts`, and note two minor interface edges.** Unlike write-once finished rounds (`src/components/clueGame/useFinishedRounds.ts:11`), a mutable tab preference needs `readUnsaved(key) ?? readDevice(key)` (`src/lib/deviceStorage.ts:7-18`) so a stale stored tab cannot override an in-visit switch if storage becomes unavailable. Also guard `src/lib/explorePath.ts:8` against emitting `/explore/?` when no params are set, and add `src/components/chapter/ChapterHome.tsx:28` (a caller of `readBestBadge`) to the plan's file list.
+
+**Checked by the mission session, for the Revision** (Gemini's file links are written here as paths):
+
+- **MUST-FIX 1 is real.** In 108 of 500 mammal rounds a question keeps order back. With every animal found, the journal's Mammals header would say 52 of 52 over orders that add up to 47; with one find, on the board, 1 of 52 over 0 of 19 orders. Today both agree (47 and 47, 0 and 0). It gives no answer away: the class is known. `node $S/scripts/keptcount.mjs`, 2 s; `$S/gemini-keptcount.txt`. Gemini's "16 orders" is 19. Its fix leaves the header and the `Class` row of an animal's page apart by the board's finds during such a round; the architect decides whether that matters. It also corrects section 4's "none of them changes".
+- **SHOULD-CONSIDER 1 is the better fix for Astra's MUST-FIX 1.** A group's name in `boardSeedOf` makes the keys differ and keeps them two numbers, so `DEAL` and an older build still read them. The seed also draws the questions (`dealer.ts:70`), so a group's single deals change, not their odds. The bot and the E2E call `boardSeedOf` too (`balance-044.ts:376`): they must give it the same group. A chapter, a continent and "Surprise me" must hash the same text as today.
+- SHOULD-CONSIDER 2 is cheap and makes the rule safe for animals added later. In the measured groups the new five never needed more than one region.
+- SHOULD-CONSIDER 3: only a real import would make a cycle; a type import doesn't.
+- SHOULD-CONSIDER 4: right on the tab (a stored tab would win over a newer one that storage refused) and on `ChapterHome.tsx:28`, which the file list lacks. `/explore/?` is today's address of "Surprise me" and works; changing it isn't this mission's.
+
 ## Revision notes
 
 ## Steps
@@ -443,5 +462,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 14:01 UTC · Architecture: one `Origin` (continent, group or everywhere) from the address to the finished round; real tabs; a card for every group, Turtles' leading to its chapter. Measured with the bot: picking amphibian fives that don't need regions cuts region questions from 2.4 to 0.9 a round; birds' gap is content, for the owner. Its figures checked against the experiments' output. No code changed.
 - 2027-01-01 14:11 UTC · Fable review: APPROVE_WITH_CHANGES, 2 MUST-FIX (what a round is called when a small continent falls back to everywhere; three lines of the `chapter` E2E part that look for `aria-pressed`). Both checked in the code and real; the architect resolves them at Revision, after the other reviews. No code changed.
 - 2027-01-01 14:14 UTC · Astra review: APPROVE_WITH_CHANGES, 3 MUST-FIX (a group's round and a "Surprise me" round can share a storage key, so the second isn't counted; a resumed round isn't checked against its group; the asked and the dealt origin, as Fable found). All three checked in the code and real; the first reproduced with seed 132. For the Revision. No code changed.
+- 2027-01-01 14:23 UTC · Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (with class known and order kept back, the journal's Mammals header would count finds its orders don't). Reproduced with the real records: 108 of 500 mammal rounds. Its first suggestion is the better fix for Astra's storage key. For the Revision. No code changed.
 
 ## Summary
