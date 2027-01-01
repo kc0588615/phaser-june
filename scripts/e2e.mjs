@@ -862,6 +862,42 @@ async function main() {
       const loadGap = loadAt === null ? null : Math.round(loadAt - tapAt);
       check('a tap just before the globe loads keeps its idle pause', Boolean(heldLand) && !loadedAtTap && loadGap > 0 && Boolean(loadReturn) && inIdleWindow(loadReturn.gap), JSON.stringify({ landHeld: Boolean(heldLand), loadedAtTap, loadMsAfterTap: loadGap, restMs: loadReturn?.gap, window: IDLE_WINDOW }));
 
+      // The found animals' icons stay on the land while the globe turns: in each frame, each one's middle against where the
+      // map puts its animal's place. With every animal found, and the journal taken out again after: the rounds start without one.
+      const { species: everyone } = await (await fetch(`${BASE}/api/clue-game/pool/`)).json();
+      const foundKey = 'clue-match:journal:v1', foundAt = new Date().toISOString();
+      await evaluate((key, journal) => localStorage.setItem(key, JSON.stringify(journal)), foundKey, Object.fromEntries(everyone.map(({ scientificName, commonName }) => [scientificName, { scientificName, commonName, timesSolved: 1, bestMoves: 1, firstSolvedAt: foundAt, lastSolvedAt: foundAt }])));
+      await goto(`${BASE}/`);
+      // The markers carry no id, but stand in the page in the order of the ranges.
+      const homes = (await (await fetch(`${BASE}/api/clue-game/ranges/`)).json()).features.map(({ properties: { speciesId, lon, lat } }) => ({ speciesId, at: [lon, lat] })).filter(({ speciesId }) => everyone.some(({ id }) => id === speciesId)).map(({ at }) => at);
+      const markersUp = await waitFor(count => document.querySelectorAll('.maplibregl-marker').length === count, 'an icon for every animal', 30_000, homes.length).catch(() => false);
+      const icons = await evaluate(async homes => {
+        const map = window.__globe, markers = [...document.querySelectorAll('.maplibregl-marker')], box = map.getContainer();
+        const moved = new Map(), ends = performance.now() + 15_000;
+        let frames = 0, samples = 0, worst = 0, lng = map.getCenter().lng;
+        while (performance.now() < ends && (frames < 30 || samples < 300)) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          if (map.getCenter().lng === lng) continue; // at rest: nothing to see
+          lng = map.getCenter().lng;
+          frames++;
+          const { left, top } = box.getBoundingClientRect();
+          for (const [i, marker] of markers.entries()) {
+            if (marker.style.opacity === '0') continue; // on the far side
+            const r = marker.getBoundingClientRect(), x = r.left + r.width / 2 - left, y = r.top + r.height / 2 - top, at = map.project(homes[i]);
+            samples++;
+            worst = Math.max(worst, Math.hypot(x - at.x, y - at.y));
+            const first = moved.get(i) ?? { x, y, far: 0 };
+            moved.set(i, { ...first, far: Math.max(first.far, Math.hypot(x - first.x, y - first.y)) });
+          }
+        }
+        return { markers: markers.length, frames, samples, worstPx: Math.round(worst * 1000) / 1000, movers: [...moved.values()].filter(({ far }) => far >= 2).length };
+      }, homes);
+      await screenshot('01e-globe-icons.png');
+      report.globeIcons = { ...icons, ranges: homes.length };
+      console.log(`globe icons: ${JSON.stringify(report.globeIcons)}`);
+      check('globe icons: while the globe turns, each animal\'s icon stays within 0.5 px of its place', Boolean(markersUp) && homes.length > 100 && icons.markers === homes.length && icons.frames >= 20 && icons.samples >= 200 && icons.movers > 0 && icons.worstPx <= 0.5, JSON.stringify(report.globeIcons));
+      await evaluate(key => localStorage.removeItem(key), foundKey);
+
       // ux5: the globe starts bigger where there's room (fitZoom), never below today's 1.1; "Surprise me" is in view on a
       // small phone; a continent picked from the list still plays, and the game's top bar names it.
       const zooms = [];

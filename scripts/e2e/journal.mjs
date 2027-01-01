@@ -2,6 +2,7 @@
 // fact comes from, compared with the pool the server answers. On the round-end card, after a loss and after a find, and
 // in the field journal, for every animal, and what those of a running round's board hold back there. The journal's two
 // overviews, family tree and world regions, and where they put a running round's board. What each group counts, and the "+1" of a first find, with two tabs too.
+// "Pounds and feet" in the menu: on every animal's page, and in a round from its deal to its card.
 // Wikimedia is answered here with one pixel, so a run doesn't load every animal's photo.
 import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
@@ -10,8 +11,10 @@ import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
 import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
+import { isMetric, isRate, isUs, metricSeen, watchUnits } from './metricWords.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
+import { FAST_RUNNER, checkRoundInUnits } from './unitsRound.mjs';
 
 const CONTINENT = 'africa';
 /** The traits a page shows, each with a source of its own. */
@@ -164,7 +167,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const tab = await newTab();
     const { page, evaluate, waitFor } = tab;
     const { deal, dealTurtles, load, resumeWith, playAnd } = savedRounds(tab, { base, seed, continent: CONTINENT });
-    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { traitLabel }, { ORDER_NAMES }, { REALM_LABEL }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles'].map(name => importSrc(`${name}.ts`)));
+    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { COLUMN_LABEL, traitLabel }, { ORDER_NAMES }, { REALM_LABEL }, { inUsUnits }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles', 'clueGame/units'].map(name => importSrc(`${name}.ts`)));
     const pool = await (await fetch(`${base}/api/clue-game/pool/`)).json();
     const animals = animalsFromPool(pool);
     const seedFor = await seedFinder(importSrc, animals);
@@ -465,6 +468,9 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     check('journal: with every animal found, a tile for each', same([...rows].sort((a, b) => a - b), pool.species.map(species => species.id).sort((a, b) => a - b)), `${rows.length} tiles, ${pool.species.length} animals`);
     await checkOverview('journal: with every animal found', everyone.finds);
     const everyPage = [];
+    /** What each page says, row by row and note by note, in the records' own units. */
+    const textsOf = ({ open }) => [...open.rows, ...open.notes].map(({ text }) => text);
+    const asWritten = new Map();
     let links = 0;
     for (const species of pool.species) {
       const { opened, page: whole, wide, back } = await visit(species.id);
@@ -475,42 +481,85 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
         { name: 'Back returns to the same place, with the same groups open and the focus on the tile it came from', holds: back.to === back.from && back.sameTile && back.sameGroups && back.pages === 0 && back.buttons === 0, seen: JSON.stringify(back) },
       );
       if (diversityPage(species)) links++;
+      asWritten.set(species.id, textsOf(whole));
       everyPage.push([species, findings]);
     }
     checkPages('journal: every animal\'s page', everyPage);
     report.journal.pages = { animals: pool.species.length, diversityLinks: links };
 
     lap('every page');
-    // The units switch in the menu: on, no animal's page shows a metric measurement and none gets too wide; off, the pages read as before.
+    // "Pounds and feet" on: every animal's page again, held against what it said before.
+    /** Flips the switch in the menu; what it was. */
     const flipUnits = async () => {
-      await closeJournal(tab);
       await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
-      const on = await waitFor(() => { const row = [...document.querySelectorAll('[role=switch]')].find(button => button.textContent === 'Pounds and feet'); row?.click(); return row ? { was: row.getAttribute('aria-checked') } : null; }, 'the units switch', 5000);
+      const was = await waitFor(() => { const row = [...document.querySelectorAll('[role=switch]')].find(button => button.textContent === 'Pounds and feet'), was = row?.getAttribute('aria-checked'); row?.click(); return was; }, 'the units switch', 5000);
       await evaluate(() => document.querySelector('[role=dialog] button[aria-label="Close"]').click());
       await waitFor(() => !document.querySelector('[role=switch]'), 'the menu to close', 5000);
-      await openJournal(tab);
-      return on;
+      return was;
     };
-    const METRIC_LEFT = /\d ?(?:kg|g|cm|mm|m|km|km\/h|L|°C|grams?|met(?:er|re)s?|kilomet(?:er|re)s?|lit(?:er|re)s?|hectares?)(?![\w/])/g, US_UNIT = /\d ?(?:lb|oz|inch(?:es)?|feet|foot|miles?|mph|°F)(?!\w)/;
-    const textsOf = whole => [...whole.rows.map(row => row.text), ...whole.notes.map(note => note.text)];
-    const sampled = pool.species[0].id, before = textsOf((await visit(sampled)).page);
+    const ids = pool.species.map(({ id }) => id), commonName = new Map(pool.species.map(species => [species.id, species.commonName]));
+    const listed = (ids, most = 5) => `${ids.length}: ${ids.slice(0, most).map(id => commonName.get(id)).join(', ')}`;
+    await closeJournal(tab);
     const wasOff = await flipUnits();
-    const metricLeft = [], tooWidePages = [];
-    let inUs = 0;
-    for (const { id, commonName } of pool.species) {
-      const { page: whole, wide } = await visit(id);
-      const texts = textsOf(whole), left = texts.flatMap(text => text.match(METRIC_LEFT) ?? []);
-      if (left.length > 0) metricLeft.push(`${commonName}: ${left.join(', ')}`);
-      if (wide.scrolls || wide.over.length > 0) tooWidePages.push(commonName);
-      if (texts.some(text => US_UNIT.test(text))) inUs++;
+    await openJournal(tab);
+    await watchUnits(tab);
+    const usVisits = await visitAll(ids);
+    const metricLeft = await metricSeen(tab);
+    const inUs = new Map(usVisits.map(({ page: whole }, i) => [ids[i], textsOf(whole)]));
+    const pairs = ids.flatMap(id => asWritten.get(id).map((text, i) => ({ id, metric: text, us: inUs.get(id)[i] })));
+    // A few records have no size, and no other measurement either.
+    const noSize = pool.species.filter(species => !rowsOf(species).includes('size')).map(({ id }) => id);
+    const without = (texts, isUnit) => ids.filter(id => !noSize.includes(id) && !texts.get(id).some(isUnit));
+    const noMetric = without(asWritten, isMetric), noUs = without(inUs, isUs);
+    check('journal: units: as the records say it, the page of each animal with a size has a metric measurement the pattern finds', noSize.length < ids.length / 2 && noMetric.length === 0, `without: ${listed(noMetric)}; no size on record: ${listed(noSize)}`);
+    const unseen = pairs.filter(({ metric, us }) => metric !== us && !isMetric(metric));
+    check('journal: units: the pattern finds every text the switch changes', pairs.some(({ metric, us }) => metric !== us) && unseen.length === 0, JSON.stringify(unseen.slice(0, 3)));
+    // What may stay metric is a count for each area, word for word as written: half of one converted would be wrong.
+    const stayed = pairs.filter(({ us }) => isMetric(us)), wrong = stayed.filter(({ metric, us }) => metric !== us || !isRate(us));
+    const elsewhere = metricLeft.filter(said => !stayed.some(({ us }) => us.includes(plain(said.slice(said.indexOf(': ') + 2)))));
+    check('journal: in pounds and feet, no animal\'s page has a metric measurement, drawn or read out, but a whole rate per area', wrong.length === 0 && elsewhere.length === 0, JSON.stringify({ wrong: wrong.slice(0, 3), elsewhere: elsewhere.slice(0, 3), stayed: stayed.length }));
+    check('journal: in pounds and feet, the page of each animal with a size shows a US measurement', noUs.length === 0, listed(noUs));
+    const tooWidePages = ids.filter((id, i) => usVisits[i].wide.scrolls || usVisits[i].wide.over.length > 0);
+    check(`journal: in pounds and feet, no page scrolls sideways at ${NARROW[0]} px`, tooWidePages.length === 0, listed(tooWidePages));
+    // Said in a way the converter once missed: millions, and a unit named once for two numbers.
+    const SAID = [
+      [111, 'Its range covers about 3.5 million square miles, from Nepal and India east to China and south to Indonesia.'],
+      [112, 'Its range covers about 3 million square miles, from India and Nepal east to Vietnam and Cambodia.'],
+      [113, 'Its range covers about 1.5 million square miles, in India, Nepal, Pakistan and Sri Lanka.'],
+      [92, 'A territory is usually about 1.9 square miles, but can be anywhere from 0.4 to 39 square miles.'],
+    ];
+    const unsaid = SAID.filter(([id, text]) => !inUs.get(id)?.includes(text));
+    check('journal: in pounds and feet, millions and a unit said once are converted whole', unsaid.length === 0, JSON.stringify(unsaid));
+    // A weight must fall on the same side of the size questions' limits in both units, or the page would contradict the answer.
+    const WEIGHT = /(\d[\d,]*(?:\.\d+)?)(?:(?: to | or | and |–|, up to )(\d[\d,]*(?:\.\d+)?))? ?(kg|g|grams?|lb|oz)(?![\w/])/g;
+    const weightsIn = text => [...text.matchAll(WEIGHT)].flatMap(([, first, second, unit]) => [first, second].filter(Boolean).map(number => ({ number: Number(number.replaceAll(',', '')), unit })));
+    const PER_UNIT = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 1, lb: 16 };
+    /** The limits the column labels show, in grams or in ounces, smallest first; each as its unit writes it. */
+    const limitsOf = inUnits => Object.entries(COLUMN_LABEL).filter(([tag]) => tag.startsWith('size:')).flatMap(([, label]) => weightsIn(inUnits(label)));
+    const metricLimits = limitsOf(text => text), usLimits = limitsOf(inUsUnits);
+    /** Where a weight stands against each limit: one written in its own unit if there is one (100 g is both 3.5 oz and 0.22 lb). */
+    const sidesOf = ({ number, unit }, limits) => limits.map((limit, i) => {
+      const twin = limits.find((other, j) => other.unit === unit && metricLimits[j].number * PER_UNIT[metricLimits[j].unit] === metricLimits[i].number * PER_UNIT[metricLimits[i].unit]) ?? limit;
+      return Math.sign(Math.round(1000 * (number * PER_UNIT[unit] - twin.number * PER_UNIT[twin.unit])));
+    });
+    const weighed = pairs.filter(({ metric, us }) => metric !== us).map(pair => ({ ...pair, was: weightsIn(pair.metric), is: weightsIn(pair.us) }));
+    const moved = weighed.filter(({ was, is }) => was.length !== is.length || was.some((weight, i) => !same(sidesOf(weight, metricLimits), sidesOf(is[i], usLimits))));
+    const weights = weighed.flatMap(({ was }) => was).length;
+    check('journal: every weight is on the same side of the size questions\' limits in both units', metricLimits.length === 8 && usLimits.length === 8 && weights >= pool.species.length && moved.length === 0, JSON.stringify({ weights, metricLimits, usLimits, moved: moved.slice(0, 3) }));
+    for (const id of [113, 92]) {
+      await evaluate((journal, id) => { const tile = document.querySelector(`${journal} [data-tile="${id}"]`); tile.closest('details').open = true; tile.click(); }, JOURNAL, id);
+      await evaluate(journal => document.querySelector(`${journal} [data-page-section="body"]`).scrollIntoView(), JOURNAL);
+      await inBothThemes(tab, theme => screenshot(`41-units-page-${id}-${theme}.png`, tab));
+      await evaluate(journal => document.querySelector(`${journal} button[aria-label^="Back"]`).click(), JOURNAL);
     }
+    await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await closeJournal(tab);
     const wasOn = await flipUnits();
-    const after = textsOf((await visit(sampled)).page);
-    check('journal: the units switch is off at first, and on after a tap', wasOff.was === 'false' && wasOn.was === 'true', JSON.stringify([wasOff, wasOn]));
-    check('journal: in pounds and feet, no animal\'s page shows a metric measurement', metricLeft.length === 0, metricLeft.slice(0, 5).join('; '));
-    check('journal: in pounds and feet, every animal\'s page shows its size in pounds or ounces', inUs === pool.species.length, `${inUs} of ${pool.species.length}`);
-    check(`journal: in pounds and feet, no page scrolls sideways at ${NARROW[0]} px`, tooWidePages.length === 0, tooWidePages.slice(0, 5).join(', '));
-    check('journal: with the switch off again, a page reads as before', same(before, after) && before.some(text => /\d ?(?:kg|g)\b/.test(text)), JSON.stringify(after.slice(0, 8)));
+    await openJournal(tab);
+    check('journal: the units switch is off at first, and on after a tap', wasOff === 'false' && wasOn === 'true', JSON.stringify([wasOff, wasOn]));
+    const changed = (await visitAll(ids)).flatMap(({ page: whole }, i) => (same(textsOf(whole), asWritten.get(ids[i])) ? [] : [ids[i]]));
+    check('journal: with the switch off again, every page reads as before', changed.length === 0, listed(changed));
+    report.journal.units = { changed: pairs.filter(({ metric, us }) => metric !== us).length, weights, rates: [...new Set(stayed.map(({ us }) => us))] };
     lap('units');
     // The world regions: Back, from the second tile of an animal of two regions and from one more; both views with every group open.
     const isTwoRealm = ({ id }) => Object.keys(groupsOf.get(id) ?? {}).filter(key => key.startsWith('realm:')).length === 2;
@@ -599,6 +648,10 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     await closeJournal(tab);
 
     lap('looks');
+    // A size between two limits has the longest words.
+    const fastRound = seedFor(CONTINENT, (_kinds, _id, { orders, notesLeft }) => orders.some(({ tag }) => ['size:small', 'size:medium', 'size:large'].includes(tag)) && notesLeft.some(({ sign }) => sign === FAST_RUNNER));
+    report.journal.unitsRound = await checkRoundInUnits({ tab, game: savedRounds(tab, { base, seed: fastRound, continent: CONTINENT }), sizes: [NARROW, SHORT, PHONE], setSize, flipUnits, nameOf: id => plain(commonName.get(id)), check, screenshot });
+    lap('units in a round');
     // ---- A round running: what its board's pages keep back ----
 
     /** A find in each class, and one of an animal of two regions. */

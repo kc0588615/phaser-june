@@ -26,7 +26,7 @@ import { JournalSheet } from '@/components/clueGame/JournalSheet';
 import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
-import { useUnits } from '@/components/clueGame/useUnits';
+import { InUnits, useUnits } from '@/components/clueGame/useUnits';
 import { explorePath } from '@/lib/explorePath';
 import { LARGE } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
@@ -405,17 +405,17 @@ export function AnimalGame({ chapterBoard }: { chapterBoard?: ChapterBoard }) {
     round.orders.forEach((order, i) => {
       if ((shown[i] ?? 0) === 0 || order.answer || started.current.tags.has(order.tag)) return;
       started.current.tags.add(order.tag);
-      say(<>{clueFace(order.tag)} {inUnits(order.question)} <span className="text-neutral-7">Match more of its gems to find out.</span></>, false);
+      say(<>{clueFace(order.tag)} <InUnits text={order.question} /> <span className="text-neutral-7">Match more of its gems to find out.</span></>, false);
     });
-  }, [round, roundNo, shown, say, inUnits]);
+  }, [round, roundNo, shown, say]);
 
   // Its gem count is on the head's ring, in the head's name and in the menu, not here.
   const onQuestion = useCallback((i: number) => {
     const order = round?.orders[i];
     if (!order) return;
     look({ kind: 'question', tag: order.tag });
-    say(<>{clueFace(order.tag)} {inUnits(order.question)} {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
-  }, [round, answerShown, look, say, inUnits]);
+    say(<>{clueFace(order.tag)} <InUnits text={order.question} /> {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
+  }, [round, answerShown, look, say]);
 
   // A tap picks an animal, which the panel then shows, or drops it, which leaves the panel as it is.
   const pickAnimal = useCallback((id: number) => {

@@ -1,6 +1,6 @@
 // The player's units: metric unless they turned on pounds and feet in the menu; kept on this device. `useUnits` gives what
 // turns a text into the player's units; every text that can hold a measurement is shown through it.
-import { useSyncExternalStore } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { inUsUnits } from '@/clueGame/units';
 
 const KEY = 'critter-connect:us-units:v1';
@@ -25,3 +25,7 @@ const asWritten = (text: string) => text;
 
 export const useUsUnits = (): boolean => useSyncExternalStore(subscribe, isUsUnitsOn, () => false);
 export const useUnits = (): ((text: string) => string) => (useUsUnits() ? inUsUnits : asWritten);
+/** The same for a text kept as a node (the status line's): it changes with the switch, where it stands. */
+export function InUnits({ text }: { text: string }): ReactNode {
+  return useUnits()(text);
+}

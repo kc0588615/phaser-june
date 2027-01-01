@@ -1,6 +1,6 @@
 // A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
 // go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
-// It reloads at every kind of step. Then its screens in both widths and themes with the credits open, leaving in the middle,
+// It reloads at every kind of step. Round 1 once more in pounds and feet. Then its screens in both widths and themes with the credits open, leaving in the middle,
 // the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, what both pages say
 // when the chapter can't open, old links and what older code or a broken write left behind, and the times. The words are read from the chapter's copy file by id, so new words break nothing. Each part
 // has a browser context of its own.
@@ -9,6 +9,7 @@ import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 import { reviewRecords } from './chapterRecords.mjs';
 import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
+import { UNITS_KEY, metricSeen, usIn, watchUnits } from './metricWords.mjs';
 
 const EXPLORE_KEY = 'cc:explore:game';
 const POOL_PATH = '/api/clue-game/pool/';
@@ -850,6 +851,53 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check(`${byTouch}: then a tap on the page works again`, await showView(tab, 'main', 'board').then(() => true, () => false));
     });
     lap('column');
+
+    // "Pounds and feet" left on: round 1, which asks for a size, from its primer to its review.
+    await inContext(async tab => {
+      const label = 'chapter: round 1 in pounds and feet', tag = 'size:small';
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) localStorage.setItem('${UNITS_KEY}', 'on');` });
+      await open(tab, EXPLORE_PATH);
+      await screenOn(tab, 'primer');
+      await putInTab(tab, RUN_KEY, runAt(0));
+      await reload(tab);
+      await screenOn(tab, 'primer');
+      await watchUnits(tab);
+      /** Each place, and the US text it gave. */
+      const reached = {};
+      const see = async (what, selector) => { reached[what] = (await usIn(tab, selector))[0] ?? null; };
+      await tap(tab, '[data-next]');
+      const { mysteryId } = await boardOn(tab);
+      const head = `table[aria-label="Evidence"] th[data-tag="${tag}"]`;
+      await see('the board', head);
+      await tab.evaluate(head => document.querySelector(`${head} button`).click(), head);
+      await see('the panel', '[data-round-panel]');
+      await tab.evaluate(id => window.__nameIt(id), mysteryId);
+      await cardUp(tab);
+      await see('the round-end card', `${CARD} [data-page-row="size"]`);
+      await press(tab, CARD, say('board.next'));
+      await screenOn(tab, 'review');
+      await see('the review\'s grid', `main [data-clue-grid] th[data-tag="${tag}"]`);
+      await see('the mystery\'s card', 'main [data-profile]');
+      await checkFit(tab, `${label}: the review`);
+      for (const [width, height] of SHOT_SIZES) {
+        await setSize(tab, width, height);
+        for (const view of ['more', 'board']) {
+          await showView(tab, 'main', view);
+          const { cut } = await gridOn(tab, 'main');
+          check(`${label}, ${width} px: the review's ${view} clues: no name or label is cut`, cut.length === 0, cut.join());
+        }
+        await intoView(tab, 'main [data-clue-grid]', 'start');
+        await inBothThemes(tab, theme => screenshot(`24-chapter-units-${width}-${theme}.png`, tab));
+      }
+      await openColumn(tab, 'main', tag);
+      await sheetOn(tab);
+      await see('the column\'s sheet', SHEET);
+      await checkFit(tab, `${label}: the sheet of ${tag}`);
+      const missed = Object.entries(reached).filter(([, text]) => text === null).map(([what]) => what), metric = await metricSeen(tab);
+      check(`${label}: each place that gives a weight was looked at, and gives it in US units`, missed.length === 0, JSON.stringify({ missed, reached }));
+      check(`${label}: from the primer to the review, nothing metric is drawn or read out`, metric.length === 0, metric.slice(0, 5).join('; '));
+    });
+    lap('pounds and feet');
 
     // 3. Every primer and review at two widths: nothing past the side, targets a finger can hit, the credits, axe.
     await inContext(async tab => {

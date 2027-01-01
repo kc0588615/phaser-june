@@ -453,7 +453,7 @@ Three steps of work, then the final verification. One item is one session. "§1"
 
 ### Checklist
 
-- [ ] **S1. Pounds and feet finished; the globe's icons checked.** §1, §2; Must do 1 and 2. This finishes the chat session's work.
+- [x] **S1. Pounds and feet finished; the globe's icons checked.** §1, §2; Must do 1 and 2. This finishes the chat session's work.
   - **First:** `cp $S/baseline-e2e/report.json $S/baseline-report.json`, and `cp /srv/critter-ai/agent-state/missions/cc-question-variety/e2e-final/report.json $S/reference-report.json` (the last full run, 3990 checks: the baseline here ran five parts and stopped early in `journal`). Then `rm -rf $S/baseline-e2e` (87 MB).
   - **App:**
     - `src/clueGame/units.ts`: the five rules of §1.
@@ -588,6 +588,9 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - **R6. Saves players hold keep working.** No save changes shape. A round standing on its end card at the release counts once, with its real result.
 - **R7. The three rates per area stay metric** (74, 98, 106), whole, as the brief allows.
 - **P1. The website's privacy page names the finished rounds.** The design's list of docs leaves it out, but that page lists what stays on the device, and would no longer be complete. A few words and its date; nothing else on the website changes.
+- **U1. The size questions' "L" isn't liters.** The large band's face is the letter L, in a text of its own beside the question. The E2E's pattern leaves out that one text, by what it is ("L" alone), and stays as wide as designed.
+- **U2. The round in pounds has a file of its own,** `scripts/e2e/unitsRound.mjs`. The plan put the whole lap in `journal.mjs`, which is over 800 lines already. It is still a lap of `journal`.
+- **U3. Four animals' pages have no measurement at all** (Spiny Softshell Turtle, Big-headed Turtle, Pig-nosed Turtle, De Winton's Golden Mole): their records have none. So "a measurement on every page" is asked of each animal with a size on record.
 - **P2. The averages' checks get one helper file,** `scripts/e2e/finishedRounds.mjs`. The design names one new helper, for the units; but three parts of the E2E (`game`, `journal`, `chapter`) look at the kept rounds, and one copy is better than three.
 
 ## Log
@@ -599,5 +602,6 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - 2027-01-01 08:12 UTC · Gemini review: APPROVE_WITH_CHANGES, two MUST-FIX (the averages go stale when a round ends while the journal is open; a stored text whose rows are all bad must count as empty). For the Revision stage, with Fable's one and Astra's four. No code changed.
 - 2027-01-01 08:24 UTC · Revision: all seven MUST-FIX items accepted. Each finished round gets its own key on the device, its deal, and the averages are counted from those: a shared total lost rounds with two tabs, even under Web Locks; a key per round lost none of 600. Chapter rounds count under their animal group only (R1 to R7). Checked the design against the code. No code changed.
 - 2027-01-01 08:30 UTC · Steps: three steps of work (units and the globe check; finished rounds and the journal; the globe's card, chapters and docs), then the final verification. The website's privacy page joins the work (P1). Checked that the files, lines and scripts the steps name are there. No code changed.
+- 2027-01-01 09:13 UTC · S1: the unit switch's five rules, a status line that changes with the switch, and the E2E of both. 298 texts convert, only the three rates stay metric, and all 186 weights keep their side of the size limits. Globe icons: 0 px from their place while it turns; 0.702 px without the fix, where the check fails as it should. typecheck, lint, 329 unit tests pass; E2E `game,chapter,journal` 3356/3356, nothing not reached (`$S/step-e2e/`). New laps: units 24 s, a round in pounds 22 s, a chapter's round 12 s.
 
 ## Summary
