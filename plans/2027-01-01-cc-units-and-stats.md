@@ -58,7 +58,7 @@ Group rounds (next mission), the pendant, dragging, pictures, and the "corner ma
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -313,6 +313,22 @@ Checked against the code at `987ecf2a`; nothing was run but two read-only script
 
 ## Architecture review (Astra)
 
+```
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. The averages update is not atomic across tabs. Two concurrent finishes can overwrite each other. Serialize the read, deduplication and write using Web Locks or an IndexedDB transaction.
+2. Keeping only 50 round IDs violates the once-per-round requirement. An older copied tab can count the same round again. Retain deduplication records for every round that can still resume.
+3. An ended save is treated as proof that averages were recorded. A failed write followed by reload permanently loses that round. Make recording retryable and idempotent on resume.
+4. Seeded chapter runs can resume through an unseeded URL. `savedChapter.ts` preserves the run, so checking `urlSeed()` alone can count replay rounds. Persist replay eligibility with the run.
+
+SHOULD-CONSIDER:
+1. Preserve chapter identity separately from “Surprise me” to support future reporting.
+2. Reject unknown groups, duplicate rows, unsafe integers and malformed collection fields during parsing.
+3. Verify that converted weights remain consistent with displayed size thresholds.
+4. Test simultaneous finishes and copied rounds older than 50 subsequent finishes.
+```
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -335,5 +351,6 @@ Checked against the code at `987ecf2a`; nothing was run but two read-only script
 - 2027-01-01 07:43 UTC · Baseline: typecheck, lint and 329 unit tests pass. E2E (`journal,game,chapter,panel,card`) 3461/3462: the one failure is the unfinished `units` lap, cause known. The switch misses three "million km²" notes.
 - 2027-01-01 07:54 UTC · Architecture: keep the unfinished work with four unit fixes; the globe option is enough (0.69 px before, 0 after, on a scratch page); averages are sums per place and group, each round counted once by its deal. No code changed.
 - 2027-01-01 08:02 UTC · Fable review: APPROVE_WITH_CHANGES, one MUST-FIX (a stored chapter round can't be told from a "Surprise me" round). For the Revision stage, after Astra and Gemini. No code changed.
+- 2027-01-01 08:03 UTC · Astra review: APPROVE_WITH_CHANGES, four MUST-FIX, all on counting each round once (two tabs at the same moment, only 50 ids kept, a refused write lost on reload, a seeded chapter resumed without its seed). For the Revision stage, after Gemini. No code changed.
 
 ## Summary
