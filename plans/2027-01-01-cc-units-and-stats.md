@@ -605,6 +605,15 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **PR:** https://github.com/kc0588615/phaser-june/pull/124, into `main` (B1). `main` had not moved since the final verification, so there was no rebase and that verification stands.
+- **CI:** `check` passes. `e2e` failed in both runs on one and the same check, 4315/4316 each time: "panel: with an animal up, the witness intro comes once, after the first hint, and the hint returns". That is the parked issue #122; it fails on `main` too and passes here. Advice only, so merged. Run, both attempts: https://github.com/kc0588615/phaser-june/actions/runs/53136988688
+- **Merge commit:** `1b26a1417723fb666610f099b41b971252c25db8`
+- **Deploy:** `deploy critter-connect: live at https://critterconnect.org` (log `$S/deploy.log`).
+- **Smoke test:** pass, all OK (`$S/release-smoke.log`): the version stamp, 11 pages at 200, the privacy page's new words, a board drawn on Africa, and on the live site the icons, the switch, an animal's page in pounds, the averages after a round and after a reload, and the globe's card. No console error, no failed request.
+- **Content build:** not needed. The content hasn't changed.
+
+Result: done
+
 ## Decisions
 
 - **B1. The code review and the release go against `main`.** The runner names `agent/units-and-icons` as the base, because the branch was cut from it. But `deploy` ships `origin/main`, missions merge into `main`, and the brief says to check that branch's work too. So: `astra-review --code origin/main <plan>`, rebase on `origin/main`, and a PR into `main`. `agent/units-and-icons` holds nothing that isn't here.
@@ -651,10 +660,13 @@ SHOULD-CONSIDER:
 - 2027-01-01 10:52 UTC · F2: a saved round whose end doesn't match its state is dropped at the load, and a new round starts (`endFits` in `savedGame.ts`). Nine misfits in the E2E; each failed before the fix, most with a false loss counted. typecheck, lint, 329 unit tests pass; E2E `journal,chapter` 1725/1725, nothing not reached, no console errors, journal 578 s (`$S/step-e2e/`).
 - 2027-01-01 11:07 UTC · F3: the menu's switches can be seen when off, in both themes: thumb on track 3.48:1 light and 4.29:1 dark (before 1.60 and 2.62), track on menu 3.16 and 3.22 (before 1.45 and 1.97). The new check reads the colors as drawn, on and off; it failed before the fix and passes after. Looked at the menu in both themes. typecheck, lint, 329 unit tests pass; E2E `journal` 782/782, nothing not reached, no console errors, 584 s (`$S/step-e2e/`).
 - 2027-01-01 12:16 UTC · S4, final verification, on `36616496`: typecheck, lint, 329 unit tests, build and `site:build` pass; `live-check.mjs` on the build all OK; website 444/444. E2E, all seven parts in two halves: 2036/2036 and 2290/2291, nothing not reached, no console errors, no failed requests. The one failure is a hitch in the `panel` part's setup (V2); that part again: 550/550. Looked at the globe, the round, review and page in pounds, the averages (full, empty, kept back) and the globe's card. Artifact `$S/e2e-final/`.
+- 2027-01-01 13:32 UTC · Release: PR #124 merged into `main` (`1b26a141`) and deployed; the smoke test on the live site passes. CI `check` passes; `e2e` failed twice on the parked #122 check only. Handoff item H56 added.
 
 ## Summary
 
-All three parts work and are checked. Not live yet: the release is next.
+All three parts are live since 2027-01-01 (PR #124, merge `1b26a141`), and the smoke test passes. No content build is needed. To look at on the phone: handoff item H56.
+
+CI's `e2e` job was red at the merge: one check, the parked issue #122, failed in both runs ([run](https://github.com/kc0588615/phaser-june/actions/runs/53136988688)). Everything else in it passed.
 
 **What changed**
 - **Pounds and feet.** A switch in the game's menu, off at first. On, nothing metric shows or is read out in rounds, the panel, cards, the journal, notes, the log or a chapter's review. Three notes that count animals per square kilometer or hectare stay metric, whole (animals 74, 98 and 106). Off, every text is as before.
@@ -674,7 +686,7 @@ All three parts work and are checked. Not live yet: the release is next.
 - Artifact: `/srv/critter-ai/agent-state/missions/cc-units-and-stats/e2e-final/` (`part-a`, `part-b`, `panel-again`, `site-report.json`, logs).
 - 4326 of 4327 E2E checks passed. The one failure was a hitch in a test's setup, and passed when run again (V2).
 - To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=90 npm run e2e:fresh`, seed 7.
-- The full E2E now takes 52 min here, 46 before. CI took 31 to 34 min, so expect 36 to 40; it stops at 45. The next mission shouldn't add much without joining cases.
+- The full E2E now takes 52 min here, 46 before. CI took 36 and 38 min for this one (31 to 34 before); it stops at 45. The next mission shouldn't add much without joining cases.
 
 **Reviews**
 - Architecture: Fable, Astra and Gemini each APPROVE_WITH_CHANGES; all seven MUST-FIX items done.
