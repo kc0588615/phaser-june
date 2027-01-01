@@ -57,7 +57,7 @@ Group rounds (next mission), the pendant, dragging, pictures, and the "corner ma
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -279,6 +279,38 @@ No unit tests: every case above shows in the browser, and these failures were wr
 
 ## Architecture review (Fable)
 
+```
+VERDICT: APPROVE_WITH_CHANGES
+MUST-FIX:
+1. Chapter rounds can't be told apart once stored, and the brief's safest choice wasn't taken. The brief says
+   "the safest is under their group only". The design counts them under their group and all, in a row with
+   `place: null`, the same row a "Surprise me" round uses. So the choice can never be undone, and the plan says
+   so itself ("rounds counted before can't be split by chapter"). The next mission in the chain makes group
+   chapters the main mode. Fix: mark the row (for example `chapter: string | null` as part of what makes a row).
+   Then either keep chapter rounds out of "All rounds", as the brief says, or keep them in and record why under
+   Decisions. Add the case to the `chapter` E2E row and to "Parsing".
+MISSED:
+1. Nothing checks that a weight stays on its side of a size limit once both are rounded. An animal of 98 g would
+   read "3.5 oz" beside "<3.5 oz?", and look small when the answer is tiny. Today it holds: I ran all 185 weights
+   in `db/content/animals` through `inUsUnits` and none changes band. The next animal may. Add it to the `units`
+   lap: each weight on a page falls in the same band in both units, by the limits as shown.
+SHOULD-CONSIDER:
+1. `isReplay` must read the address itself. The hook's own `replay` is null when a board is given
+   (`useAnimalSession.ts:72`), so reusing it would count a chapter's `&seed=` runs. Say so in the Steps.
+2. Record the calls the brief asked for under Decisions, not only here: a find by name counts with its moves;
+   `?seed=` games aren't counted, so a player who came by a shared link builds no averages; turtles show as
+   "Reptiles", where the brief says turtles.
+3. CI's `e2e` job stops at 45 minutes (`.github/workflows`), and five parts took 35 here. Reach each round's end
+   from a planted save (`savedRounds.mjs`, `resumeWith`; for a chapter, a planted run), not by play, and note the
+   added time.
+4. "Parsing" leaves three cases open: two rows with the same place and group, `rows` or `ids` that aren't lists,
+   and a group no animal has (it would count in "All rounds" and show in no group row). Say what happens to each.
+5. `subpixelPositioning` also leaves a still icon on part of a pixel, so its badge may look a little soft at rest.
+   Put "icons sharp when the globe stands still" in the phone check.
+```
+
+Checked against the code at `987ecf2a`; nothing was run but two read-only scripts over local files. The findings hold: the loss returns early (`AnimalGame.tsx:303`), `mergeJournals` takes the larger count, `MEASURE` misses "million km²", lines 408 and 417 freeze a converted text in state, `marker.ts` rounds on every event but `move`, and `boardSeed` hashes the seed, the round number and the five animals. A chapter's run has a random seed (`savedChapter.ts`), so a chapter played again has new ids. No question asks `class`, `order`, `realm` or `country` directly, so hiding by `class` and `region` covers what `spoilers.ts` keeps back.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -302,5 +334,6 @@ No unit tests: every case above shows in the browser, and these failures were wr
 
 - 2027-01-01 07:43 UTC · Baseline: typecheck, lint and 329 unit tests pass. E2E (`journal,game,chapter,panel,card`) 3461/3462: the one failure is the unfinished `units` lap, cause known. The switch misses three "million km²" notes.
 - 2027-01-01 07:54 UTC · Architecture: keep the unfinished work with four unit fixes; the globe option is enough (0.69 px before, 0 after, on a scratch page); averages are sums per place and group, each round counted once by its deal. No code changed.
+- 2027-01-01 08:02 UTC · Fable review: APPROVE_WITH_CHANGES, one MUST-FIX (a stored chapter round can't be told from a "Surprise me" round). For the Revision stage, after Astra and Gemini. No code changed.
 
 ## Summary
