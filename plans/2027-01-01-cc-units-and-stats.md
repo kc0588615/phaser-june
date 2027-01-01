@@ -61,7 +61,7 @@ Group rounds (next mission), the pendant, dragging, pictures, and the "corner ma
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -427,7 +427,150 @@ All seven MUST-FIX items name real faults, and all are fixed. Astra 1 and 4 are 
 
 ## Steps
 
+Three steps of work, then the final verification. One item is one session. "§1" to "§4" are the numbered parts of **Target design**. The ways each part can fail are in §4's table ("How it could fail"), written before the code, so there is no separate **Failure modes** section and no unit test.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-units-and-stats`. One heavy job at a time (2 CPUs). Line numbers are those of `3f380339`; search by name once code has moved.
+
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint` and `npm test` (329 tests today), all exit 0.
+- **(E) E2E,** only the parts the step names. It starts its own dev server and only reads the live database. Bash timeout 5400000 ms.
+
+  ```sh
+  df -h /      # under 1.5 GB free: rm -rf .next-e2e .next .test-dist e2e-artifacts/*
+  CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=75 E2E_PARTS=<parts> npm run e2e:fresh > $S/step-e2e.log 2>&1; echo "exit $?"
+  grep -E "FAIL|not reached|checks passed|part:" $S/step-e2e.log
+  ```
+
+  It must exit 0 with nothing "not reached". Write the seconds of each new lap into the Log: CI stops its `e2e` job at 45 min, and it took 31 last time.
+- **(A) Keep one intermediate artifact:**
+
+  ```sh
+  r=$(ls -d e2e-artifacts/*-seed* | tail -1); [ -f "$r/report.json" ] && rm -rf $S/step-e2e && mv "$r" $S/step-e2e && rm -rf e2e-artifacts/*
+  ```
+
+- **If a step is too big,** split it at the line marked "Split here", with (Q) and its E2E passing, and do the first half.
+
+### Checklist
+
+- [ ] **S1. Pounds and feet finished; the globe's icons checked.** §1, §2; Must do 1 and 2. This finishes the chat session's work.
+  - **First:** `cp $S/baseline-e2e/report.json $S/baseline-report.json`, and `cp /srv/critter-ai/agent-state/missions/cc-question-variety/e2e-final/report.json $S/reference-report.json` (the last full run, 3990 checks: the baseline here ran five parts and stopped early in `journal`). Then `rm -rf $S/baseline-e2e` (87 MB).
+  - **App:**
+    - `src/clueGame/units.ts`: the five rules of §1.
+    - `src/components/clueGame/useUnits.ts`: `InUnits`, with return type `ReactNode`. It returns a string, so the file stays `.ts`.
+    - `src/components/animalBoard/AnimalGame.tsx:408` and `:417`: `<InUnits text={order.question} />` inside `say(...)`, and `inUnits` out of both dependency lists.
+    - `src/components/animalBoard/StatusTicker.tsx:85`: `useUsUnits()` joins `lineKey`.
+    - `src/components/globe/Globe.tsx` stays as it is.
+  - **E2E:** new `scripts/e2e/metricWords.mjs` (the pattern and the watcher; no code shared with `units.ts`).
+    - `scripts/e2e/journal.mjs`: lap `units` mended (`page.open`) and completed, then the new lap `units in a round`. Africa deals a round that asks size and whose mystery has the `fast_runner` note (seeds 5, 16 and 17 today), so one round covers both: find it with `seedFor`, on `round.notes` and `round.notesLeft`. Move the note from `notesLeft` to `notes` in the save, with its `log` entry, and no swipe is needed (`roundStillFits` wants the two to agree).
+    - `scripts/e2e/chapter.mjs`: round 1 (it asks `size:small`) with the switch on from the device, under the watcher: board, review, the size column's sheet, the mystery's card, and `checkFit` on the review, because its labels must fit in both units.
+    - `scripts/e2e.mjs`, in the globe block after the "tap just before the globe loads" check: the icon check of §4. The markers carry no id, but they stand in the DOM in the order of the ranges' features. Put every animal in the journal, load the globe, sample while it spins, then take the journal key out again: the rounds after it start without one.
+  - **Check:** (Q). `node $S/scripts/units-survey.mjs > $S/units-survey-after.txt`: the only texts that still hold a metric word are the three rates (74, 98, 106), and the animal 92 sentence and the three "million" ones read as in §1. Read its diff with `units-survey.txt`. Then (E) with `game,chapter,journal`, about 30 min, and (A).
+  - **Show once that the icon check can fail:** with `subpixelPositioning` taken out, run (E) with `game` and stop it after the globe's checks (2 to 3 min). It must print FAIL. Put the line back. Note both distances in the Log.
+  - **Look at** the screenshots, both themes: a round and a review in pounds at 390 and 320 px, an animal's page in pounds at 320 px, and the globe full of icons.
+
+- [ ] **S2. Each finished round is kept once, and the journal shows the averages.** §3, all but the globe's card; Must do 3.
+  - **App, new:** `src/clueGame/averages.ts`, `src/components/clueGame/useFinishedRounds.ts`, `src/components/clueGame/JournalAverages.tsx`, `src/lib/dayOf.ts` (moved from `AnimalPage.tsx:109`).
+  - **App, changed:** `src/lib/deviceStorage.ts` (`deviceKeys`, `retryUnsaved`); `src/clueGame/questionMatch.ts` and `questionMatchContent.ts` (`CLASS_NAMES`); `src/clueGame/spoilers.ts` (`isKindKept`); `AnimalPage.tsx`; `JournalSheet.tsx`, between the overview and "Words you've learned", only once `animals` is there; `AnimalGame.tsx:299` (the effect as §3 writes it) and `:606`; `useAnimalSession.ts:31` and `ChapterPlay.tsx:24` (`chapter`).
+  - If a round keeps back both groups and continents, "The rest is back when this round ends." stands once.
+  - **E2E:** new `scripts/e2e/finishedRounds.mjs`, for the three parts that look at the rounds: the key's prefix written out by hand (as in `chapterKeys.mjs`: a renamed key would lose what players have), planting rounds (it first removes those already there), reading them, the test's own sums, and the section as it reads.
+    - `journal`, the lap `averages`, after `first finds`: results, tabs and replays, malformed.
+      - Plant the moves in the save (`movesUsed`, `movesLeft`) and end the round by a name or "Skip". Out of moves: as `chapter.mjs:698` does it.
+      - Two tabs at the same moment: bring both to the name's last question, then click both in one `Promise.all`. A click started earlier would be slowed in the tab behind.
+      - Check what is on the device and what is on screen.
+    - **Split here.**
+    - `journal`, the lap `averages`: storage that refuses.
+    - `journal`, the four running rounds: a check of the section beside each `checkOverview`, by the test's own `keptKinds`. Over, the round just played is in the sums. And the journal opened before the animals have loaded (the pool's answer held back): no section.
+    - `scripts/e2e.mjs`, "the played rounds": a recorder in `setUpPage` notes the first end of each deal, `__cc.state().boardSeed` with `__cc.clue().mysteryId`, in the tab's storage. Compare just before the AmphibiaWeb probe, where the device is first cleared (`:3094`).
+  - **Check:** (Q), then (E) with `game,journal`, about 30 min, and (A).
+  - **Look at** the section in both themes at 390 and 320 px: full, and with groups or continents kept back.
+
+- [ ] **S3. The globe's card, a chapter's rounds, and the docs.** The rest of §3 and §4; Must do 3.
+  - **App:** `src/components/globe/GlobeScreen.tsx` (`useFinishedRounds`; `continentOf(place.key)` gives the continent) and `PlaceCard.tsx` (the one line).
+  - **E2E,** with `finishedRounds.mjs`:
+    - `journal`: lap `averages`, looks (empty, axe in both themes, by keyboard, 320 px, a chapter's line, a name in `CLASS_NAMES` for every class of the pool); the round that ends with the journal open (the one swipe, `playAnd`); at its end, the globe's card. The sections must be open for axe and for the width: it checks nothing in a closed `<details>`.
+    - `chapter`: a chapter's round counts under Reptiles and nowhere else; the same run with `&seed=` and then without it counts once.
+  - **Docs:**
+    - `CONTEXT.md`: **Moves per find** and **Counted round**.
+    - `docs/CLUE_MATCH.md`: the journal's section and what it keeps back; the switch; the globe's line; the code table; the E2E list. "No round is saved" in the line under the chapters is no longer true: nothing is saved on the server, and finished rounds stay on the device.
+    - `AGENTS.md`, "Where Things Live": `units`, `averages`, `useUnits`, `useFinishedRounds`, `JournalAverages`.
+    - `src/site/pages/Privacy.tsx` (P1): the finished rounds among what stays on the device and among what clearing the browser deletes, and the date at the top.
+  - **For the release,** in `$S`, committed nowhere:
+    - `scripts/live-check.mjs <base>`, on the model of `/srv/critter-ai/agent-state/missions/cc-question-variety/scripts/live-questions.mjs`. One OK or BAD line a check, exit 1 on any BAD. It needs no dev bridge, and everything it plants is in its own throwaway browser profile.
+      1. Globe, with every animal in the journal: over 3 s of spin, icons stand on parts of a pixel (`.maplibregl-marker`, its `transform`).
+      2. `/explore/?place=continent:africa`: the menu's switch on; one animal's page has pounds or ounces and no metric word.
+      3. One animal named from its field guide. The journal then shows 1 round under "All rounds", Africa and its group, and still 1 after a reload. The globe's card for Africa says it too.
+      4. No console error, no failed request.
+    - `release-smoke.sh`: a copy of `cc-question-variety/release-smoke.sh`, with `S` and the last script changed, and the privacy page's check added.
+    - `handoff-item.md`: see **Verification**, the release.
+  - **Check:** (Q), `npm run site:build`, (E) with `chapter,journal`, about 20 min, and (A). Run `live-check.mjs https://play.critterconnect.org` once: today's live site must give BAD on 1, 2 and 3.
+  - **Look at** the globe's card at 390 and 320 px in both themes, and the privacy page.
+
+- [ ] **S4. Final verification,** once `## Code review (Astra)` is filled and the fixes it asks for are done: everything under **Verification**, then the Summary.
+
 ## Verification
+
+Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its command again before going on.
+
+1. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0, 329 tests or more.
+2. **`npm run build`:** exit 0. Then, with port 3100 free (`ss -ltn`), `node_modules/.bin/next start -p 3100` in the background and `CHROME_PATH=~/.local/bin/chrome-nosandbox node $S/scripts/live-check.mjs http://localhost:3100`: all OK, exit 0. Stop the server, `rm -rf .next`.
+3. **The full E2E, once, all seven parts.** About 55 min; Bash timeout 6000000 ms.
+
+   ```sh
+   rm -rf .next-e2e e2e-artifacts/*; df -h /
+   CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=90 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   rm -rf $S/e2e-final && mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests, laps: .journal.laps}' $S/e2e-final/report.json
+   ```
+
+   Expected: exit 0, and the first four lists empty. A failure that is only a gap in the test, or was on `main` already, doesn't hold the release: record it in Decisions and the Summary.
+4. **No check lost by accident.** Explain every line this prints in Decisions (another animal, tag or seed in a name is fine):
+
+   ```sh
+   kinds() { jq -r '.checks[].name' "$1" | sed -E 's/[0-9]+/N/g' | sort -u; }
+   comm -23 <(kinds $S/reference-report.json) <(kinds $S/e2e-final/report.json)
+   ```
+
+5. **The website,** since its privacy page changed: `npm run site:build`, `npm run site:serve` in the background (port 3101), `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:site`: exit 0. Stop the server. Keep its `report.json` as `$S/e2e-final/site-report.json`.
+6. **What shows each Must do,** in `$S/e2e-final/` (`report.json`, `run.log`, the screenshots). Open each screenshot named here.
+
+   | Must do | Checks in `report.json` | Look at |
+   |---|---|---|
+   | 1. Units on: nothing metric anywhere a player reads or hears | `journal`, laps `units` and `units in a round`; `chapter`, round 1 in pounds | a round, a review and an animal's page in pounds |
+   | 1. Every label fits at every size | `ux3 labels` in both units; the width checks of `units`; the panel label and menu gems at 320, 375×548 and 390; `checkFit` on the review | the same at 320 px |
+   | 1. Off: every text as today | `units`, off again; the `panel`, `card` and `chapter` parts, which run with it off | |
+   | 1. Rates per area never half converted | the third check of §4's pattern | |
+   | 2. Icons within 0.5 px while the globe spins | the icon check in `game`: markers, frames, samples, largest distance | the globe full of icons |
+   | 3. Averages and "12 of 15", per continent, per group, for all | `averages`: results and looks; `game`, the played rounds | the section, full and empty |
+   | 3. Lost, named, "Surprise me", chapter rounds | `averages`: results; `chapter`, its two checks | the section with the chapter's line |
+   | 3. Once each: reload, two tabs, replays, refused storage; bad data dropped | `averages`: tabs and replays, storage that refuses, malformed | |
+   | 3. Nothing that gives a group away | `journal`, the running rounds; the journal opened while loading | the section with groups kept back |
+   | 3. One line on the globe's card | `journal`, at its end | the card, both themes |
+   | Rules: WCAG, requests | axe in both themes; the `requests` part, unchanged | |
+
+7. **Clean up:** `rm -rf $S/step-e2e .next-e2e .next e2e-artifacts/*`. To repeat the artifact: the second line of 3, on the same commit (seed 7).
+8. **The Summary names:** where the averages stand; what counts (R2 to R5, one line each); rounds start from zero; the largest icon distance before and after; the three rates still in metric; the privacy page's line; the E2E's new length.
+
+**The release,** in its own session after `status: done`, against `main` (B1), as `~/.claude/CLAUDE.md` step 8 says: rebase, PR, CI (`check` must pass; `e2e` is advice, and its `panel` 20 s hint check is the parked issue #122), merge, `deploy critter-connect`. Then:
+
+1. **Smoke test:** `$S/release-smoke.sh <merge commit>`, all OK:
+   - `version.txt` is the merge commit;
+   - 200 for `/`, `/explore/`, `/explore/?chapter=turtles`, `/review/?chapter=turtles`, `/explore/?place=continent:` with each of the five continents, and `https://critterconnect.org/`;
+   - `https://critterconnect.org/privacy/` answers 200 and names the finished rounds;
+   - `check-live-board.mjs` on Africa: board drawn;
+   - `live-check.mjs https://play.critterconnect.org`, alone, after the others.
+   - No content build: the content hasn't changed.
+2. **The one handoff item,** once the smoke test passes: `$S/handoff-item.md` into `/srv/critter-ai/handoff/critter-connect.md` under the next number (today "Last number used: H55"; update that line). Title: "Look at pounds, the globe's icons and your averages on the phone". `Blocks: nothing yet`. What to look at:
+   - the globe with found animals: the icons stand still while it turns, and are they sharp enough when it stops;
+   - menu, "Pounds and feet": a round and an animal's page;
+   - the journal, "Your averages", after two or three rounds, and the line on a continent's card. Older rounds aren't in.
+   - Reply lines: the icons (fine, or too soft); the averages (fine, or what to change).
+
+### Risks
+
+- **The E2E's length.** About 25 more page loads. If CI would pass 40 of its 45 min, join cases on one load before dropping any.
+- **The pattern looks for unit words alone** ("m", "g", "L"), so an unrelated word in the game's screens could match. Leave that element out by its place, with the reason beside it. Don't narrow the pattern: it must stay wider than the converter.
+- **Two tabs in headless Chrome:** the tab behind runs its timers slowly. Judge by the keys on the device, not by time.
 
 ## Code review (Astra)
 
@@ -444,6 +587,8 @@ All seven MUST-FIX items name real faults, and all are fixed. Astra 1 and 4 are 
 - **R5. Turtles show as "Reptiles".** The brief says turtles. The journal's family tree, right above, says "Reptiles" for the same group, and one group mustn't have two names on one screen. Every reptile in the game is a turtle today.
 - **R6. Saves players hold keep working.** No save changes shape. A round standing on its end card at the release counts once, with its real result.
 - **R7. The three rates per area stay metric** (74, 98, 106), whole, as the brief allows.
+- **P1. The website's privacy page names the finished rounds.** The design's list of docs leaves it out, but that page lists what stays on the device, and would no longer be complete. A few words and its date; nothing else on the website changes.
+- **P2. The averages' checks get one helper file,** `scripts/e2e/finishedRounds.mjs`. The design names one new helper, for the units; but three parts of the E2E (`game`, `journal`, `chapter`) look at the kept rounds, and one copy is better than three.
 
 ## Log
 
@@ -453,5 +598,6 @@ All seven MUST-FIX items name real faults, and all are fixed. Astra 1 and 4 are 
 - 2027-01-01 08:03 UTC · Astra review: APPROVE_WITH_CHANGES, four MUST-FIX, all on counting each round once (two tabs at the same moment, only 50 ids kept, a refused write lost on reload, a seeded chapter resumed without its seed). For the Revision stage, after Gemini. No code changed.
 - 2027-01-01 08:12 UTC · Gemini review: APPROVE_WITH_CHANGES, two MUST-FIX (the averages go stale when a round ends while the journal is open; a stored text whose rows are all bad must count as empty). For the Revision stage, with Fable's one and Astra's four. No code changed.
 - 2027-01-01 08:24 UTC · Revision: all seven MUST-FIX items accepted. Each finished round gets its own key on the device, its deal, and the averages are counted from those: a shared total lost rounds with two tabs, even under Web Locks; a key per round lost none of 600. Chapter rounds count under their animal group only (R1 to R7). Checked the design against the code. No code changed.
+- 2027-01-01 08:30 UTC · Steps: three steps of work (units and the globe check; finished rounds and the journal; the globe's card, chapters and docs), then the final verification. The website's privacy page joins the work (P1). Checked that the files, lines and scripts the steps name are there. No code changed.
 
 ## Summary
