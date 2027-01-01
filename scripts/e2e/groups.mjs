@@ -1,11 +1,12 @@
 // Animal groups (plan 2027-01-01-cc-group-mode): a group's game at its own address, what wins when an address names more
 // than one game, the notice for a group that isn't one, and which saved rounds come back: only one dealt from what the
 // address asks for, with animals of the group alone. Also a continent with too few animals, which deals from everywhere.
-// What a group's round gives away and what is kept of it: `groupRounds.mjs`.
+// What a group's round gives away and what is kept of it: `groupRounds.mjs`. The groups on the globe: `groupsOnGlobe.mjs`.
 // No number of today's content: what to expect is worked out from the pool the server answers.
 import { inBothThemes } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { checkGroupRounds } from './groupRounds.mjs';
+import { checkGroupsOnGlobe } from './groupsOnGlobe.mjs';
 import { EXPLORE_KEY, GROUPS, roundDealer, savedRounds } from './savedRounds.mjs';
 
 /** Said here, not read from the game's table: a group's name on screen and the pool's own word for its class. */
@@ -198,6 +199,7 @@ export async function checkGroups({ browser, base, seed, setUpPage, watch, impor
     lap('small continent');
 
     await checkGroupRounds({ tab, base, seed, dealer, pool, animals, membersOf, small, traitLabel, journalKey: JOURNAL_STORAGE_KEY, lap, check, report, screenshot });
+    await checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKey: JOURNAL_STORAGE_KEY, lap, check, screenshot });
     check('groups: the checks ran to the end', true);
   } catch (error) {
     check('groups: the checks ran to the end', false, error.message);

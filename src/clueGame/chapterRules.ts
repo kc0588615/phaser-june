@@ -2,6 +2,7 @@
 // animal, and who says so": the check and the Sources lists both read it. `answerOf` is the same for a question, regions
 // included: the check and the review's comparison (chapterCompare.ts) both read it. Pure.
 import { ANIMAL_RULES, tellsApart } from '@/clueGame/animalBoard';
+import { BADGE_LEVELS } from '@/clueGame/chapterMatch';
 import type { Chapter, ChapterAnimal, Claim, Facts, Question, Round } from '@/clueGame/chapters';
 import { clueFace } from '@/clueGame/clueFaces';
 import { tagOutcome } from '@/clueGame/deduction';
@@ -252,7 +253,7 @@ function badgeProblems({ badges, animals }: Chapter): string[] {
   const total = Object.keys(animals).length;
   const rising = badges.every(({ least }, i) => least > (badges[i - 1]?.least ?? 0));
   return [
-    ...(badges.map(badge => badge.level).join() === 'bronze,silver,gold' && rising ? [] : ['badges must be bronze, silver and gold, each harder than the last']),
+    ...(badges.map(badge => badge.level).join() === BADGE_LEVELS.join() && rising ? [] : ['badges must be bronze, silver and gold, each harder than the last']),
     ...(badges.at(-1)?.least === total ? [] : [`gold takes all ${total}`]),
   ];
 }

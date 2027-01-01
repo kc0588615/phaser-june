@@ -498,7 +498,7 @@ test('M7: the best badge of any mix', () => {
     [[], null], [['bronze'], 'bronze'], [['gold'], 'gold'], [['gold', 'bronze'], 'gold'], [['silver', 'bronze'], 'silver'],
     [['bronze', 'silver', 'gold'], 'gold'], [['platinum'], null], [['platinum', '', 'bronze'], 'bronze'],
   ];
-  for (const [earned, best] of cases) assert.equal(bestBadge(turtles, earned), best, earned.join());
+  for (const [earned, best] of cases) assert.equal(bestBadge(earned), best, earned.join());
 });
 
 // ---- The words ----

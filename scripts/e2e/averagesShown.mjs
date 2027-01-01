@@ -103,7 +103,7 @@ export async function checkAveragesShown({ tab, base, seedFor, classOf, classNam
   ];
   await page('Page.navigate', { url: `${base}/` });
   const cardOf = async name => {
-    await waitFor(name => { const button = [...document.querySelectorAll('main li button[aria-pressed]')].find(button => button.textContent.startsWith(name)); button?.click(); return Boolean(button); }, `${name} in the list`, 60_000, name);
+    await waitFor(name => { const button = [...document.querySelectorAll('main li button')].find(button => button.textContent.startsWith(name)); button?.click(); return Boolean(button); }, `${name} in the list`, 60_000, name);
     return waitFor((panel, name) => document.querySelector(`${panel} h2`)?.textContent === name && { line: document.querySelector(`${panel} [data-rounds-here]`)?.textContent ?? null }, `the card of ${name}`, 10_000, PANEL, name);
   };
   const seen = [];

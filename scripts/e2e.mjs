@@ -583,15 +583,15 @@ async function main() {
       report.place = { key: place.key, name: place.name, animals: place.speciesIds.length };
       const listed = await waitFor(() => document.querySelectorAll('ul button').length, 'the continent list', 30_000).catch(() => 0);
       check('the globe lists the continents', listed === continents.length, `${listed} rows shown, ${continents.length} continents from /api/places`);
-      // ux5: the list says what to do, and each continent row shows a few of its animals as emoji (PLACE_EMOJI, by place key).
+      // The tabs say what the list holds, Continents at a first visit, and each continent row shows a few of its animals as emoji (PLACE_EMOJI, by place key).
       const globeList = await evaluate(() => {
         const graphemes = text => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].filter(part => /\S/.test(part.segment)).length;
         return {
-          heading: document.querySelector('h2')?.textContent.trim() ?? null,
+          tabs: [...document.querySelectorAll('[role=tab]')].map(tab => [tab.textContent, tab.getAttribute('aria-selected')]),
           rows: [...document.querySelectorAll('ul button')].map(button => ({ name: button.querySelector('span')?.textContent ?? '', emoji: graphemes(button.querySelector('[data-emoji]')?.textContent ?? '') })),
         };
       });
-      check('ux5 globe: the continent list\'s heading reads "Pick a continent"', globeList.heading === 'Pick a continent', JSON.stringify(globeList.heading));
+      check('the globe has two tabs over its list, and a first visit starts on Continents', JSON.stringify(globeList.tabs) === JSON.stringify([['Continents', 'true'], ['Animal groups', 'false']]), JSON.stringify(globeList.tabs));
       const emojiRows = globeList.rows.filter(row => PLACE_EMOJI?.[places.find(candidate => candidate.name === row.name)?.key]);
       check('ux5 globe: each continent row with a PLACE_EMOJI entry shows at least 2 animal emoji', Boolean(PLACE_EMOJI) && emojiRows.length > 0 && emojiRows.every(row => row.emoji >= 2), JSON.stringify({ placeEmoji: Boolean(PLACE_EMOJI), rows: globeList.rows }));
       const listedAt = Date.now();

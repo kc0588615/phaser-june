@@ -12,6 +12,7 @@ import type { Animal } from '@/clueGame/questionMatch';
 import { isKept, type KeptBack } from '@/clueGame/spoilers';
 import type { RealmTag } from '@/clueGame/traits';
 import { SpeciesPortrait } from './SpeciesPortrait';
+import { TAB_BAR, tabLook } from './tabLook';
 
 /** `kinds`: what a tile's place in the view tells of its animal. */
 const VIEWS = {
@@ -43,10 +44,9 @@ export function JournalOverview({ animals, counts, kept, ...tiles }: Tiles & {
   const away = [...animals.values()].filter(animal => isKnown(animal) && isAway(animal));
   return (
     <>
-      {/* cc Tabs' look. The pressed one is heavier and ringed too, so it isn't told by its shade alone. */}
-      <div role="group" aria-label="Sort the animals by" className="flex gap-xxs rounded-m bg-neutral-3 p-xxs">
+      <div role="group" aria-label="Sort the animals by" className={TAB_BAR}>
         {(Object.keys(VIEWS) as View[]).map(option => (
-          <button key={option} type="button" onClick={() => setView(option)} aria-pressed={view === option} className={`min-h-[40px] flex-1 cursor-pointer rounded-s px-s text-s ${view === option ? 'bg-neutral-1 font-heavy text-neutral-10 shadow-[inset_0_0_0_1px_var(--control-edge)]' : 'font-medium text-neutral-7 hover:text-neutral-10'}`}>
+          <button key={option} type="button" onClick={() => setView(option)} aria-pressed={view === option} className={tabLook(view === option)}>
             {VIEWS[option].label}
           </button>
         ))}

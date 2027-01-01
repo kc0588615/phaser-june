@@ -620,7 +620,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
   - **App:** `averages.ts` (`pickedGroup`, `parseRound`), `AnimalGame.tsx:309` (writes it, from `origin`), `spoilers.ts` (`keptBack(round, origin)`) with its caller `AnimalGame.tsx:294`, `progress.ts:26` (the new rule, and the comment above it).
   - **Check:** (Q); (E) with `groups,journal`, about 12 min; (A). Look at the guide and at the journal's Mammals in that round, light and dark.
 
-- [ ] **S4. Two tabs, four groups, four cards.** §5 and the layout of §7. Must do 1 to 4, and 7. Needs S3. Follow `GUI.md`.
+- [x] **S4. Two tabs, four groups, four cards.** §5 and the layout of §7. Must do 1 to 4, and 7. Needs S3. Follow `GUI.md`.
   - **First half: one list and one card for both kinds.** Continents look and read as today.
     - Badge by the chapter's key: a constant with the order of the levels and `bestBadge(earned)` in `chapterMatch.ts`, the constant in `chapterRules.ts:255`, `savedBadges.ts`, its callers `ChapterHome.tsx:28` and `ReviewScreen.tsx:40`, and `tests/clueGame/chapters.test.ts:501`.
     - New `src/components/globe/choices.ts`; `PlaceList.tsx` and `PlaceCard.tsx` draw a `Choice`. `aria-pressed` and `selectedKey` go (finding 5). Focus goes to the card's title, and back to the row (finding 6).
@@ -645,7 +645,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
     - `groups.mjs`, **looks:** both tabs, a group's card and Turtles' at 320, 390 and 1280 px: nothing wider than the screen, axe in both themes, screenshots.
     - `requests.mjs`, `visit` (:242): after the continent's card go Back, open the groups, pick Birds, go Back, pick Turtles, letting it settle each time. None of it asks for anything, with none, one and all found.
   - **App:** `Globe.tsx`: the prop `isWorldView`, its one effect and the label. `GlobeScreen.tsx` passes it.
-  - **Check:** (Q); (E) with `groups,requests,game`, about 24 min, since `game` holds the spin's checks; (A). Write the seconds of `groups` into the Log: over 240, drop its 1280 px pass first. Look at the globe with Birds picked.
+  - **Check:** (Q); (E) with `groups,requests,game`, about 24 min, since `game` holds the spin's checks; (A). Write the seconds of `groups` into the Log: over 240, drop its 1280 px pass first. *Note from S4:* it takes 287 s already. `shoot` in `groupsOnGlobe.mjs` takes about 20 s of it, for the same views as **looks**: make the two one. While you work, `$S/scripts/globe-laps.mjs` runs only the globe's laps, on a dev server that is up. Look at the globe with Birds picked.
 
 - [ ] **S6. Words, docs and the release's tools.** §8 (Website, Docs). Needs S5. No code of the game changes.
   - **Website:** `src/site/pages/Home.tsx:48-49`, the two lines §8 gives. Line 94 and the pictures stay.
@@ -799,6 +799,9 @@ Written before the code. Each has a check that must fail if it happens.
 - 2027-01-01, S3. The checks of a group's round stand in `scripts/e2e/groupRounds.mjs`, called by `groups.mjs`, which would have become too long. The reading of guide and journal labels moved from `deals.mjs` to `scripts/e2e/keptLabels.mjs`, which both parts use; it now also asks that class and order show in the journal where they aren't kept back.
 - Only the bird round is loaded again on its end card: each reload costs about 4 s, and `journal` already reloads "Surprise me" and continent rounds.
 - For Verification 4: "the two good rounds show" (`averages.mjs`) is now "the 3 good rounds show".
+- 2027-01-01, S4. The checks of the globe's groups stand in `scripts/e2e/groupsOnGlobe.mjs`, called by `groups.mjs`, for the reason `groupRounds.mjs` does.
+- The list is drawn anew on each tab, from its top. Changing the tab forgets the row that Back would give the focus to, or that row would take it from the tab.
+- For Verification 4: "the continent list's heading reads "Pick a continent"" is now "the globe has two tabs over its list, and a first visit starts on Continents".
 
 ## Log
 
@@ -812,5 +815,6 @@ Written before the code. Each has a check that must fail if it happens.
 - 2027-01-01 15:03 UTC · S1: one `Origin` from the dealer down, the groups' draw, the bot and the E2E by origin. Continents, "Surprise me" and the chapter deal the same bytes as `1b26a141` (9,156 lines, sets and questions' counts included; the bot's `--deals` too), and the bot's 400 rounds a group equal `final-balance.txt` line for line. Typecheck, lint, 329 tests; E2E `deals,card` 259/259. In 500 games a group, region questions a round: mammals 0.85, birds 1.00, amphibians 0.87; games with more than one: none. `journal` and `panel` only had an option renamed; they run in S3 and at the end.
 - 2027-01-01 15:35 UTC · S2: `/explore/?group=mammals|birds|amphibians` plays that group's rounds under its name; an unknown, empty or wrongly written group, and `turtles`, gets a notice with the way to the globe. A saved round comes back only to the game it was dealt for, and only if all its animals are of the group. Typecheck, lint, 329 tests; E2E `groups,deals` 117/117, then `game,chapter,groups` 2719/2719, nothing not reached. The new part `groups` takes 110 s. Looked at a bird round, its menu and the notice at 390 px, light and dark. Artifact `$S/e2e-step/`. Half-done until S3, as planned: a finished group round is stored like a "Surprise me" one.
 - 2027-01-01 15:58 UTC · S3: in a group's round the class shows and the order stays hidden when covering or birth is asked; until such a round ends its five count in neither, so the journal's Mammals, its orders and the `Class` row say one number (47 of 52, then 52 of 52). A finished group round keeps `pickedGroup`; no other round does, and a round with a wrong one is dropped. The new checks were run first on the old code: 8 failed, as they should. Then typecheck, lint, 329 tests; E2E `groups,deals,journal` 892/892, nothing not reached. `groups` takes 172 s (aim: under 4 minutes, and S4 and S5 still add to it). Looked at the guide, an animal's page and the journal's Mammals in that round; guide and Mammals in light and dark. Artifact `$S/e2e-step/`.
+- 2027-01-01 16:43 UTC · S4: the globe's list has two tabs, Continents and Animal groups, kept on the device. Mammals, Birds, Amphibians and Turtles have a row and a card like a continent's; the card counts the rounds played from it, and Turtles' shows the best badge and leads to the chapter's home. Opening a card puts the focus on its title, Back on its row, continents too. The globe gets no dots on the groups tab and only the picked group's finds. Typecheck, lint, 329 tests; E2E `groups,game,chapter,journal` 3527/3527, nothing not reached, no console errors. `groups` takes 287 s, over the aim of 240: noted in S5. Looked at the groups' tab, Birds' card and Turtles' with gold at 390 and 320 px, and Africa's card, light and dark; Continents' tab at 390 px in light. Artifact `$S/e2e-step/`.
 
 ## Summary
