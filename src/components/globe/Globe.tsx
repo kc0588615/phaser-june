@@ -232,7 +232,9 @@ export function Globe({ places, selected, found, isWorldView, onPick }: {
     const map = mapRef.current;
     if (!map || !ready || !isWorldView) return;
     const zoom = worldZoom(map.getContainer(), map.getCenter().lat);
-    if (map.isMoving() || map.getZoom() > zoom + WORLD_SLACK) map.easeTo({ zoom, duration: 1600 });
+    if (!map.isMoving() && map.getZoom() <= zoom + WORLD_SLACK) return;
+    map.easeTo({ zoom, duration: 1600 });
+    spinRef.current?.resumeLater();
   }, [isWorldView, ready]);
 
   const label = isWorldView ? 'Globe. It shows where the animals you found live.' : 'Globe. Pick a place from the list, or tap a dot.';

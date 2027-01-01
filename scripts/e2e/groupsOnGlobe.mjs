@@ -9,6 +9,8 @@ import { keysOf } from './keys.mjs';
 /** Written out, not imported: a renamed key would forget the player's tab, so it must fail here. */
 const TAB_KEY = 'critter-connect:globe-tab:v1';
 const CONTINENTS = 'Continents', GROUPS = 'Animal groups';
+/** The globe's own numbers (`globeSpin.ts`): closer than this it doesn't turn, and after this long without input it starts to. */
+const SPIN_MAX_ZOOM = 5, SPIN_IDLE_MS = 3000;
 const PHONE = [390, 844], NARROW = [320, 568], DESKTOP = [1280, 800];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -272,7 +274,7 @@ export async function checkGroupsOnGlobe({ tab, base, pool, membersOf, journalKe
 
 /** What the globe itself shows on the groups tab, and where its camera goes. The same arguments, and the run's `browser`. On a phone's screen. */
 export async function checkGlobeOnGroups({ browser, tab, base, pool, membersOf, journalKey, lap, check, screenshot }) {
-  const { evaluate, waitFor } = tab, { openGlobe, tapTab, tapRow, tapBack } = globeScreen(tab, base), birds = membersOf('birds');
+  const { page, evaluate, waitFor } = tab, { openGlobe, tapTab, tapRow, tapBack } = globeScreen(tab, base), birds = membersOf('birds');
   const outlines = [];
   browser.on(({ sessionId, method, params }) => { if (sessionId === tab.sessionId && method === 'Network.requestWillBeSent' && params.request.url.includes('/api/places/outline')) outlines.push(params.request.url); });
   const [{ places: allPlaces }, { features }] = await Promise.all(['/api/places/', '/api/clue-game/ranges/'].map(async route => (await fetch(`${base}${route}`)).json()));
@@ -292,6 +294,14 @@ export async function checkGlobeOnGroups({ browser, tab, base, pool, membersOf, 
   const flyTo = async () => {
     await tapRow(near.name);
     return waitFor(start => !window.__globe.isMoving() && window.__globe.getZoom() > start, `the flight to ${near.name}`, 15_000, atStart.size);
+  };
+  /** Turns the mouse wheel over the middle of the globe until it is closer than `zoom`, and lets it come to rest. */
+  const wheelPast = async zoom => {
+    const middle = await evaluate(() => { const { left, top, width, height } = window.__globe.getCanvas().getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2 }; });
+    for (let turns = 0; turns < 60 && await evaluate(zoom => window.__globe.getZoom() <= zoom + 0.2, zoom); turns++) {
+      await page('Input.dispatchMouseEvent', { type: 'mouseWheel', ...middle, deltaX: 0, deltaY: -240 });
+    }
+    return waitFor(zoom => !window.__globe.isMoving() && window.__globe.getZoom() > zoom, `a zoom past ${zoom}`, 10_000, zoom);
   };
 
   await openGlobe({ [TAB_KEY]: null, [journalKey]: journalOf(pool.species) });
@@ -324,5 +334,13 @@ export async function checkGlobeOnGroups({ browser, tab, base, pool, membersOf, 
   await tapTab(GROUPS);
   await waitFor(() => !window.__globe.isMoving(), 'the globe to rest', 8000);
   check('groups: the globe, in the middle of a flight to a continent: opening the groups ends it at the whole world', await sizeIs(atStart.size), JSON.stringify({ start: atStart.size, now: (await evaluate(readGlobe)).size }));
+  // Zoomed in by hand past where it turns, and left until its idle pause has run out with nothing to start: the groups must start it again.
+  await tapTab(CONTINENTS);
+  await wheelPast(SPIN_MAX_ZOOM);
+  await new Promise(done => setTimeout(done, SPIN_IDLE_MS + 1000));
+  const byHand = await evaluate(readGlobe);
+  await tapTab(GROUPS);
+  const isBack = await sizeIs(atStart.size), turnsAgain = await turnsOn();
+  check('groups: the globe, zoomed in by hand and at rest: opening the groups brings the whole world back, and it turns again', isBack && turnsAgain, JSON.stringify({ isBack, turnsAgain, start: atStart.size, byHand: byHand.size, now: (await evaluate(readGlobe)).size }));
   lap('the globe');
 }
