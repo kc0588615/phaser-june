@@ -187,6 +187,14 @@ _Avoid_: profile, card, entry, dossier
 The player's record of the animals they've found or named, kept on the device only. It opens on an overview by family tree or by world region, with how many animals of each group are found; an animal opens its page. One not found yet is a "?" that says nothing about it.
 _Avoid_: collection, log, album
 
+**Counted round**:
+A round that ended, found or lost, kept on the device for the averages. Each deal counts once, the first time it ends: a reload, a second tab or a replay adds nothing. A round left before its end isn't counted.
+_Avoid_: game, attempt, session
+
+**Moves per find**:
+The moves of the rounds found, averaged; a lost round counts as played ("12 of 15") but never in the moves. The journal gives it for all rounds, per continent and per animal group, and the globe's card for its continent. A "Surprise me" round counts for no continent, a chapter's round for its animal group only.
+_Avoid_: average score, best moves (that's one animal's record)
+
 **World region**:
 One of the six large parts of the world the journal sorts animals by, such as "Africa south of the Sahara", with the scientists' name (its realm, Afrotropical) small beside it. An animal that lives in two counts in both. Not a region, which is a part of a continent that questions ask about.
 _Avoid_: zone, biome, continent

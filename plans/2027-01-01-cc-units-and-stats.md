@@ -485,7 +485,7 @@ Three steps of work, then the final verification. One item is one session. "§1"
   - **Check:** (Q), then (E) with `game,journal`, about 30 min, and (A).
   - **Look at** the section in both themes at 390 and 320 px: full, and with groups or continents kept back.
 
-- [ ] **S3. The globe's card, a chapter's rounds, and the docs.** The rest of §3 and §4; Must do 3.
+- [x] **S3. The globe's card, a chapter's rounds, and the docs.** The rest of §3 and §4; Must do 3.
   - **App:** `src/components/globe/GlobeScreen.tsx` (`useFinishedRounds`; `continentOf(place.key)` gives the continent) and `PlaceCard.tsx` (the one line).
   - **E2E,** with `finishedRounds.mjs`:
     - `journal`: lap `averages`, looks (empty, axe in both themes, by keyboard, 320 px, a chapter's line, a name in `CLASS_NAMES` for every class of the pool); the round that ends with the journal open (the one swipe, `playAnd`); at its end, the globe's card. The sections must be open for axe and for the width: it checks nothing in a closed `<details>`.
@@ -595,6 +595,9 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - **A1. The lap `averages` has a file of its own,** `scripts/e2e/averages.mjs`, as U2 did for the round in pounds. It is still part of `journal`.
 - **A2. "The rest is back when this round ends." stands only when something is kept back.** With no continent's round yet, a round that asks a region hides nothing, and the line would be untrue.
 - **A3. A round whose mystery is of a class without a name isn't counted.** There is none today, and the kept round has to name one of the four. The E2E looks at every class of the pool (S3).
+- **P3. The looks, the round that ends with the journal open, and the globe's card have a file of their own,** `scripts/e2e/averagesShown.mjs`, still laps of `journal`. `averages.mjs` is about counting once; this one is about what shows.
+- **A4. The card takes the rounds whose `continent:<place>` is the picked place's key,** not by `continentOf` as the step says: that gives null for a key it doesn't know, and a "Surprise me" round has a null place too, so the two would match.
+- **A5. The card's line says "1 of 1 round found" and "1 move per find"** where there is one. The design gave only the plural.
 
 ## Log
 
@@ -607,5 +610,6 @@ Once, in this order, one at a time. `S` as in Steps. Mend a failure and run its 
 - 2027-01-01 08:30 UTC · Steps: three steps of work (units and the globe check; finished rounds and the journal; the globe's card, chapters and docs), then the final verification. The website's privacy page joins the work (P1). Checked that the files, lines and scripts the steps name are there. No code changed.
 - 2027-01-01 09:13 UTC · S1: the unit switch's five rules, a status line that changes with the switch, and the E2E of both. 298 texts convert, only the three rates stay metric, and all 186 weights keep their side of the size limits. Globe icons: 0 px from their place while it turns; 0.702 px without the fix, where the check fails as it should. typecheck, lint, 329 unit tests pass; E2E `game,chapter,journal` 3356/3356, nothing not reached (`$S/step-e2e/`). New laps: units 24 s, a round in pounds 22 s, a chapter's round 12 s.
 - 2027-01-01 09:48 UTC · S2: each finished round is kept once on the device, under its deal, and the journal has "Your averages" (all rounds, continents, animal groups), without what a running round keeps back. typecheck, lint, 329 unit tests pass. E2E, one part at a time: `game` 1734/1734, `journal` 752/752, nothing not reached, no console errors (`$S/step-e2e/game`, `$S/step-e2e/journal`). New laps: averages 99 s, storage that refuses and malformed texts 41 s.
+- 2027-01-01 10:08 UTC · S3: the globe's card has its one line, a chapter's rounds are checked to count under Reptiles only and once, and the docs, glossary and privacy page say what is kept. typecheck, lint, 329 unit tests and `site:build` pass. E2E `chapter,journal` 1716/1716, nothing not reached, no console errors (`$S/step-e2e/`): chapter 288 s, journal 550 s. New laps: averages as shown 47 s, the globe's cards 15 s. For the release: `$S/scripts/live-check.mjs` (31 s; on today's live site BAD on icons, units and averages, as it should), `release-smoke.sh`, `handoff-item.md`.
 
 ## Summary

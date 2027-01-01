@@ -8,6 +8,7 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 import { reviewRecords } from './chapterRecords.mjs';
+import { averagesWanted, dealNow, keptRounds, readAverages } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 import { UNITS_KEY, metricSeen, usIn, watchUnits } from './metricWords.mjs';
 
@@ -642,6 +643,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check('chapter: three rounds, three different mysteries', new Set(mysteries).size === 3 && total === 3, mysteries.join());
       await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !localStorage.getItem('${RECORDS_STORAGE_KEY}')) localStorage.setItem('${RECORDS_STORAGE_KEY}', '${JSON.stringify(BESTS)}');` });
       await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
+      /** What the device must keep of the rounds ended so far. */
+      const played = [];
 
       for (const [round, { animals, questions }] of chapter.rounds.entries()) {
         const n = round + 1;
@@ -729,6 +732,17 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         const finds = Object.values(await onDevice(tab, JOURNAL_STORAGE_KEY) ?? {});
         check(`chapter: after board ${n} the journal has each find once, and no loss`, same(sorted(finds.map(find => find.scientificName)), sorted(mysteries.slice(1, n))) && finds.every(find => find.timesSolved === 1), JSON.stringify(finds.map(find => [find.scientificName, find.timesSolved])));
 
+        // Each round counts for the averages, once, under the turtles' group and nowhere else.
+        played.push({ place: null, chapter: CHAPTER, group: 'reptilia', found: round > 0, moves: round === 1 ? 30 : 0 });
+        const counted = Object.values(await keptRounds(tab)).sort((a, b) => a.at.localeCompare(b.at));
+        check(`chapter: after board ${n} each finished round is counted once, as the chapter's`, same(counted.map(({ at: _at, ...one }) => one), played), JSON.stringify(counted));
+        if (round === 2) {
+          await openJournal(tab);
+          const shown = await readAverages(tab), wanted = averagesWanted(counted);
+          check('chapter: the averages have its rounds under Reptiles, and none under a continent or all rounds', same(shown, wanted) && same(shown.sections, [{ title: 'Animal groups', rows: [['Reptiles', '15', '2 of 3']] }]), JSON.stringify({ shown, wanted }));
+          await closeJournal(tab);
+        }
+
         // The last board closes just as its tab comes back to the front: Phaser would touch audio it has closed ("no console errors" sees it).
         if (round === 2) await evaluate((card, words) => { document.dispatchEvent(new Event('visibilitychange')); [...document.querySelectorAll(`${card} button`)].find(button => button.textContent.trim() === words).click(); }, CARD, say('board.next'));
         else await press(tab, CARD, say('board.next'));
@@ -761,6 +775,18 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await evaluate(() => { const button = document.querySelector('[data-next]'); button.click(); button.click(); });
       await boardOn(tab);
       check('chapter: a double tap goes one step', (await inTab(tab, RUN_KEY)).at === 1);
+
+      // The run named by its seed once more, its address without the seed: the same deal, now with the other end.
+      const before = await keptRounds(tab);
+      await putInTab(tab, RUN_KEY, runAt(0));
+      await reload(tab);
+      await screenOn(tab, 'primer');
+      await tap(tab, '[data-next]');
+      const again = await boardOn(tab);
+      await evaluate(id => window.__nameIt(id), again.mysteryId);
+      await cardUp(tab);
+      const [deal, after] = [await dealNow(tab), await keptRounds(tab)];
+      check('chapter: the same run resumed without its seed in the address adds no round, and the first end stays', deal in before && before[deal].found === false && await evaluate(() => window.__cc.clue().status) === 'found' && same(after, before), JSON.stringify({ deal, before, after }));
     });
     lap('run again');
 

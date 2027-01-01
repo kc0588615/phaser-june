@@ -2,13 +2,14 @@
 // fact comes from, compared with the pool the server answers. On the round-end card, after a loss and after a find, and
 // in the field journal, for every animal, and what those of a running round's board hold back there. The journal's two
 // overviews, family tree and world regions, and where they put a running round's board. What each group counts, and the "+1" of a first find, with two tabs too.
-// "Your averages" there: every end of a round counted once (`averages.mjs`), and what a running round keeps back of them.
+// "Your averages" there: every end of a round counted once (`averages.mjs`), what a running round keeps back of them, how they look, and the globe's line (`averagesShown.mjs`).
 // "Pounds and feet" in the menu: on every animal's page, and in a round from its deal to its card.
 // Wikimedia is answered here with one pixel, so a run doesn't load every animal's photo.
 import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { checkAverages } from './averages.mjs';
+import { checkAveragesShown } from './averagesShown.mjs';
 import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
 import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { averagesWanted, dealNow, keptRounds, plantRounds, readAverages } from './finishedRounds.mjs';
@@ -173,7 +174,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const tab = await newTab();
     const { page, evaluate, waitFor } = tab;
     const { deal, dealTurtles, load, resumeWith, playAnd } = savedRounds(tab, { base, seed, continent: CONTINENT });
-    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { COLUMN_LABEL, traitLabel }, { ORDER_NAMES }, { REALM_LABEL }, { inUsUnits }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles', 'clueGame/units'].map(name => importSrc(`${name}.ts`)));
+    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { CLASS_NAMES, COLUMN_LABEL, traitLabel }, { ORDER_NAMES }, { REALM_LABEL }, { inUsUnits }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles', 'clueGame/units'].map(name => importSrc(`${name}.ts`)));
     const pool = await (await fetch(`${base}/api/clue-game/pool/`)).json();
     const animals = animalsFromPool(pool);
     const seedFor = await seedFinder(importSrc, animals);
@@ -688,7 +689,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const inChapter = new Set(chapterByKey(CHAPTER).rounds.flatMap(metIn));
     const keepInDevice = (journal, met = []) => evaluate((journalKey, metKey, journal, met) => { localStorage.setItem(journalKey, JSON.stringify(journal)); localStorage.setItem(metKey, JSON.stringify(met)); }, JOURNAL_STORAGE_KEY, MET_KEY, journal, met);
     /** Plays the round's last move and opens the journal while it still plays: after it, the ask for a name covers the menu. */
-    const lastMove = swap => playAnd(swap, async journal => {
+    const lastMove = (game, swap) => game.playAnd(swap, async journal => {
       document.querySelector('button[aria-label="Menu"]').click();
       const row = () => [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent === 'Field journal');
       await window.__until(row);
@@ -767,7 +768,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       // Out of moves it still runs: the name is still to be given.
       const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: ['black'], again: true }] });
       await resumeWith(save => { save.board = board; Object.assign(save.session.round, { movesLeft: 1, movesUsed: save.session.round.rules.moves - 1 }); }, key);
-      const last = await lastMove(swap);
+      const last = await lastMove({ playAnd }, swap);
       await waitFor(() => window.__cc.clue().status !== 'playing', 'the round to run out of moves', 10_000);
       const status = await evaluate(() => window.__cc.clue().status);
       check(`${label}: the journal opened while the last move played, and then the moves ran out`, last.counted && last.did?.open && last.did.status === 'playing' && status === 'out-of-moves', JSON.stringify({ last, status }));
@@ -896,6 +897,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     lap('first finds');
     const classOf = id => pool.species.find(species => species.id === id).className.toLowerCase();
     report.journal.averages = await checkAverages({ tab, newTab, closeTab, inFront, setPhone, base, seedFor, classOf, nameOf: id => plain(commonName.get(id)), lap, check });
+    await checkAveragesShown({ tab, base, seedFor, classOf, classNames: CLASS_NAMES, classesInPool: classKeys, chapter: CHAPTER, sizes: [PHONE, NARROW], setSize, press, tabTo, lastMove, checkAxe, shootAverages, lap, check, screenshot });
 
     // ---- Kinds of note today's content has none of ----
 
