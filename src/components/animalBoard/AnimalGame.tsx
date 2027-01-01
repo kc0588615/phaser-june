@@ -13,7 +13,7 @@ import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
-import { originName, type Origin } from '@/clueGame/origin';
+import { groupIn, originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
 import { isAnimalClass } from '@/clueGame/questionMatch';
 import { NOTHING, type PanelFocus, type PanelKnown } from '@/clueGame/roundPanel';
@@ -291,7 +291,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   const ranges = useRanges(Boolean(session));
   const suspects = round?.suspects;
   useEffect(() => { if (suspects) loadPictures(cardPhotoUrls(suspects.map(id => speciesById.get(id)))); }, [suspects, speciesById]);
-  const kept = useMemo(() => keptBack(round), [round]);
+  const kept = useMemo(() => keptBack(round, origin), [round, origin]);
   const counts = useMemo(() => countsByTag(session?.book.byId.values() ?? [], animal => Boolean(journal[animal.scientificName]), kept), [session?.book, journal, kept]);
   const { shown, landed: gemsLanded } = useShownOrders(round, roundNo);
   useEffect(() => { setSheet(null); setCardStop('full'); setSelected(null); setHint(null); setBoardBusy(false); }, [roundNo]);
@@ -305,14 +305,15 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     recorded.current = session.roundNo;
     const { round: done } = session;
     const group = session.book.byId.get(done.mysteryId)?.familyTree.class.latin.toLowerCase();
+    const pickedGroup = groupIn(origin);
     // Its deal is its name (the board's seed and the mystery), so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
-    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed });
+    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed, ...(pickedGroup && { pickedGroup }) });
     if (recordedRound === session.roundNo || end.outcome !== 'found') return; // the journal has this find, or there is none
     const species = speciesById.get(done.mysteryId);
     if (!species) return;
     if (isNew(species.scientificName)) setFirstFind(session.roundNo); // asked before the find is in the journal
     record(species, done.movesUsed, inChapter ? null : { score: session.score, streak: session.bestStreak }, sharpEye(done));
-  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, count]);
+  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, origin, count]);
 
   // Quiet: the move has settled and no question gem is still flying to the grid.
   const flying = round?.orders.some((order, i) => (shown[i] ?? 0) < order.have) ?? false;

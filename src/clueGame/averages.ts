@@ -1,7 +1,7 @@
 // The player's averages (plan 2027-01-01-cc-units-and-stats): moves per find and rounds found, for all rounds, per
 // continent and per animal group. Every number is counted from the finished rounds the device keeps, one by one
 // (`useFinishedRounds`); no total is stored. Pure.
-import { isContinent } from '@/clueGame/origin';
+import { isContinent, isInGroup, isRoundGroup, type RoundGroup } from '@/clueGame/origin';
 import { CLASS_NAMES, isAnimalClass, type AnimalClass } from '@/clueGame/questionMatch';
 import { CONTINENT_NAMES, type ContinentKey } from '@/clueGame/regions';
 
@@ -9,12 +9,14 @@ import { CONTINENT_NAMES, type ContinentKey } from '@/clueGame/regions';
 export interface FinishedRound {
   /** When it was counted, as `toISOString` writes it. */
   at: string;
-  /** Null for "Surprise me" and for a chapter's round. */
+  /** Null for "Surprise me", for an animal group's round and for a chapter's. */
   place: ContinentKey | null;
   /** The chapter's key; null outside a chapter. */
   chapter: string | null;
   /** The mystery's. */
   group: AnimalClass;
+  /** The animal group the round was dealt from; absent from any other round. */
+  pickedGroup?: RoundGroup;
   found: boolean;
   /** As played; a loss's are never averaged. */
   moves: number;
@@ -40,14 +42,15 @@ export function parseRound(text: string | null): FinishedRound | null {
     return null;
   }
   if (!value || typeof value !== 'object') return null;
-  const { at, place, chapter, group, found, moves } = value as Record<string, unknown>;
+  const { at, place, chapter, group, pickedGroup, found, moves } = value as Record<string, unknown>;
   if (!isTime(at)) return null;
   if (place !== null && !isContinent(place)) return null;
   if (chapter !== null && (typeof chapter !== 'string' || chapter.trim() === '')) return null;
   if (place !== null && chapter !== null) return null;
   if (!isAnimalClass(group) || typeof found !== 'boolean') return null;
+  if (pickedGroup !== undefined && (!isRoundGroup(pickedGroup) || place !== null || chapter !== null || !isInGroup(pickedGroup, { class: group, order: null }))) return null;
   if (typeof moves !== 'number' || !Number.isSafeInteger(moves) || moves < 0) return null;
-  return { at, place, chapter, group, found, moves };
+  return { at, place, chapter, group, found, moves, ...(pickedGroup && { pickedGroup }) };
 }
 
 export function tallyOf(rounds: readonly FinishedRound[]): Tally {

@@ -611,7 +611,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
   - **Half-done until S3:** a finished group round is stored like a "Surprise me" one, and a mammal round that asks covering hides the class. Neither gives anything away.
   - **Check:** (Q); (E) with `groups,deals,game,chapter`, about 30 min, since `game` covers a continent's resume and the chapter shares the hook; (A). Look at a bird round and a notice at 390 px, light and dark.
 
-- [ ] **S3. What a group's round gives away, and what is kept of it.** §4, and §2 but for the cards. Must do 6. Needs S2.
+- [x] **S3. What a group's round gives away, and what is kept of it.** §4, and §2 but for the cards. Must do 6. Needs S2.
   - **E2E first:**
     - `scripts/e2e/keptKinds.mjs`: a second argument, "a group was dealt", which takes `class` out. Written by hand: never read from `spoilers.ts`.
     - `groups.mjs`, **a mammal round that asks covering** (`seedFor('mammals', …)`), every animal found: each guide shows the class, hides the order and leaks nothing else that `keptKinds` names. In the journal the Mammals header, the sum of its orders and the `Class` row of a page are one number, without the board's five. The averages show the animal groups. After the round the number is the full one.
@@ -796,6 +796,9 @@ Written before the code. Each has a check that must fail if it happens.
 - The bot's `--places europe` now deals from everywhere, as the game does, and a name the game has no rounds for stops it.
 - 2027-01-01, S2. `AnimalGame` must be told what is asked (`asked`, null for everywhere and for a chapter's board), so a caller can't forget it and quietly play "Surprise me".
 - The E2E's resume lap plays six games in a row, not every pair: each kind of change to or from a group is in it once. Ten took 62 s and repeated the same five kinds.
+- 2027-01-01, S3. The checks of a group's round stand in `scripts/e2e/groupRounds.mjs`, called by `groups.mjs`, which would have become too long. The reading of guide and journal labels moved from `deals.mjs` to `scripts/e2e/keptLabels.mjs`, which both parts use; it now also asks that class and order show in the journal where they aren't kept back.
+- Only the bird round is loaded again on its end card: each reload costs about 4 s, and `journal` already reloads "Surprise me" and continent rounds.
+- For Verification 4: "the two good rounds show" (`averages.mjs`) is now "the 3 good rounds show".
 
 ## Log
 
@@ -808,5 +811,6 @@ Written before the code. Each has a check that must fail if it happens.
 - 2027-01-01 14:46 UTC · Steps: six steps of work (S1 draw and origin, S2 address, S3 what is kept back and stored, S4 tabs and cards, S5 globe, S6 words and docs), then the final verification; the release's smoke test and the Summary's contents are listed. Two findings while planning: a save with one swapped suspect is dropped today anyway, so the E2E builds a good mixed five instead; smaller groups also need a lower limit than 12 animals, except frogs. Checked that the commands, parts and scripts the Steps name exist. No code changed.
 - 2027-01-01 15:03 UTC · S1: one `Origin` from the dealer down, the groups' draw, the bot and the E2E by origin. Continents, "Surprise me" and the chapter deal the same bytes as `1b26a141` (9,156 lines, sets and questions' counts included; the bot's `--deals` too), and the bot's 400 rounds a group equal `final-balance.txt` line for line. Typecheck, lint, 329 tests; E2E `deals,card` 259/259. In 500 games a group, region questions a round: mammals 0.85, birds 1.00, amphibians 0.87; games with more than one: none. `journal` and `panel` only had an option renamed; they run in S3 and at the end.
 - 2027-01-01 15:35 UTC · S2: `/explore/?group=mammals|birds|amphibians` plays that group's rounds under its name; an unknown, empty or wrongly written group, and `turtles`, gets a notice with the way to the globe. A saved round comes back only to the game it was dealt for, and only if all its animals are of the group. Typecheck, lint, 329 tests; E2E `groups,deals` 117/117, then `game,chapter,groups` 2719/2719, nothing not reached. The new part `groups` takes 110 s. Looked at a bird round, its menu and the notice at 390 px, light and dark. Artifact `$S/e2e-step/`. Half-done until S3, as planned: a finished group round is stored like a "Surprise me" one.
+- 2027-01-01 15:58 UTC · S3: in a group's round the class shows and the order stays hidden when covering or birth is asked; until such a round ends its five count in neither, so the journal's Mammals, its orders and the `Class` row say one number (47 of 52, then 52 of 52). A finished group round keeps `pickedGroup`; no other round does, and a round with a wrong one is dropped. The new checks were run first on the old code: 8 failed, as they should. Then typecheck, lint, 329 tests; E2E `groups,deals,journal` 892/892, nothing not reached. `groups` takes 172 s (aim: under 4 minutes, and S4 and S5 still add to it). Looked at the guide, an animal's page and the journal's Mammals in that round; guide and Mammals in light and dark. Artifact `$S/e2e-step/`.
 
 ## Summary

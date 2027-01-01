@@ -8,9 +8,8 @@
 import { openPage } from '../cdp.mjs';
 import { CARD } from './chapterKeys.mjs';
 import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
-import { GUIDE, showGuide } from './guideCard.mjs';
-import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
+import { labelsShown } from './keptLabels.mjs';
 import { CONTINENTS, EXPLORE_KEY, GROUPS, SEEDS, roundDealer, savedRounds } from './savedRounds.mjs';
 
 /** How often one group is dealt, and the fewest different sets of questions it must then have asked. */
@@ -31,7 +30,6 @@ const CARIBBEAN = 'region:caribbean'; // only the placed pool can ask it: it nee
 const kindOf = tag => tag.slice(0, tag.indexOf(':'));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const deckKey = tags => [...tags].sort().join(' ');
-const plain = text => text.replace(/\u00ad/g, '').toLowerCase();
 
 /** In the page: the round, by the rules and as the grid draws it. */
 const readRound = () => {
@@ -41,22 +39,6 @@ const readRound = () => {
     roundNo, suspects, mysteryId, marked, tags: orders.map(order => order.tag), rows: orders.map(order => order.row),
     drawn: { suspects: [...grid.querySelectorAll('tr[data-suspect]')].map(row => Number(row.dataset.suspect)).sort((a, b) => a - b), tags: [...grid.querySelectorAll('thead th[data-tag]')].map(th => th.dataset.tag) },
   };
-};
-/** In the page: the labels and ranks on the open field guide. */
-const readGuide = guide => {
-  const root = document.querySelector(guide);
-  return { tags: [...root.querySelectorAll('[data-trait]')].map(el => el.dataset.trait), ranks: [...root.querySelectorAll('[data-guide-rank]')].map(el => el.dataset.guideRank) };
-};
-/** In the page: an animal's page in the open journal, its rows and whether it draws a map; then back to the overview. */
-const readJournalPage = async (journal, id) => {
-  document.querySelector(`${journal} [data-tile="${id}"]`).click();
-  await null;
-  const root = document.querySelector(`${journal} [data-animal-page="${id}"]`);
-  const rows = [...root.querySelectorAll('[data-page-row]')].map(row => ({ key: row.dataset.pageRow, text: row.querySelector('dd').textContent }));
-  const map = Boolean(root.querySelector('[data-page-section="places"] svg[role="img"]'));
-  document.querySelector(`${journal} button[aria-label^="Back"]`).click();
-  await null;
-  return { rows, map };
 };
 
 /** `watch(sessionId)` adds a tab to the run's console checks; `importSrc`: a `src/` module's exports. */
@@ -123,25 +105,6 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
 
     // ---- No answer shows ----
 
-    /** What an animal's guide and journal page show and keep back in a round that asks `tags`. `leaks`: what they show and mustn't; `held`: how many labels and ranks were kept back. */
-    const labelsOf = (animal, kept, guide, journal) => {
-      const tags = Object.values(animal.traits).flat().filter(tag => tag !== 'trees:no');
-      const [held, free] = [tags.filter(tag => kept.has(kindOf(tag))), tags.filter(tag => !kept.has(kindOf(tag)))];
-      const ranks = ['class', 'order'].filter(rank => !kept.has(rank));
-      const said = journal.rows.flatMap(({ text }) => plain(text).split(', '));
-      // A rank, a realm or the countries are a row of their own; another row can hold several kinds, so its labels are looked at.
-      const rowKind = key => ({ class: 'class', order: 'order', family: 'family', countries: 'country' })[key] ?? (key.startsWith('realm:') ? 'realm' : null);
-      return {
-        held: held.length + 2 - ranks.length,
-        leaks: [
-          ...guide.tags.filter(tag => kept.has(kindOf(tag))), ...guide.ranks.filter(rank => kept.has(rank)),
-          ...journal.rows.filter(({ key }) => kept.has(rowKind(key))).map(({ key }) => `journal row ${key}`),
-          ...held.filter(tag => said.includes(plain(traitLabel(tag)))).map(tag => `journal ${tag}`), ...(journal.map ? ['journal map'] : []),
-        ],
-        // A region has no label in the journal: its page has realms and countries.
-        missing: [...free.filter(tag => !guide.tags.includes(tag)), ...ranks.filter(rank => !guide.ranks.includes(rank)), ...free.filter(tag => kindOf(tag) !== 'region' && !said.includes(plain(traitLabel(tag)))).map(tag => `journal ${tag}`)],
-      };
-    };
     /** A round that asks `tag`: neither the guide nor the journal page of its animals answers one of its questions. */
     const checkKept = async (tab, from, { name, continent, tag, without }) => {
       const label = `deals: a round that asks ${tag}`;
@@ -149,22 +112,8 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
       report.deals.seeds[tag] = { continent, seed };
       const { seen: { suspects, tags } } = await dealIn(tab, continent, seed);
       check(`${label}: that is what it asks`, tags.includes(tag) && !tags.map(kindOf).includes(without), tags.join());
-      const kept = keptKinds(tags), guides = [], pages = [];
-      for (const id of suspects) {
-        await showGuide(tab, id, from.animalOf(id).name);
-        guides.push(await tab.evaluate(readGuide, GUIDE));
-      }
-      await screenshot(`50-deals-${name}-guide.png`, tab);
-      await tab.evaluate(guide => document.querySelector(`${guide} button[aria-label="Close"]`).click(), GUIDE);
-      await tab.waitFor(guide => !document.querySelector(guide), 'the card to close', 5000, GUIDE);
-      await openJournal(tab);
-      for (const id of suspects) pages.push(await tab.evaluate(readJournalPage, JOURNAL, id));
-      await tab.evaluate((journal, id) => document.querySelector(`${journal} [data-tile="${id}"]`).click(), JOURNAL, suspects.at(-1));
-      await screenshot(`50-deals-${name}-journal.png`, tab);
-      await closeJournal(tab);
-      const labels = suspects.map((id, i) => ({ id, ...labelsOf(from.animalOf(id), kept, guides[i], pages[i]) }));
+      const { labels, leaking, thin } = await labelsShown(tab, suspects.map(from.animalOf), { kept: keptKinds(tags), traitLabel, shoot: which => screenshot(`50-deals-${name}-${which}.png`, tab) });
       report.deals.seeds[tag].held = labels.map(({ id, held }) => [id, held]);
-      const leaking = labels.filter(({ leaks }) => leaks.length > 0), thin = labels.filter(({ missing, held }) => missing.length > 0 || held === 0);
       check(`${label}: no guide or journal page of its animals has a label that answers a question`, leaking.length === 0, JSON.stringify(leaking));
       check(`${label}: each animal has labels kept back, and shows all the others`, thin.length === 0, JSON.stringify(thin));
     };

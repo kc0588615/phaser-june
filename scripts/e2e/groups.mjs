@@ -1,9 +1,11 @@
 // Animal groups (plan 2027-01-01-cc-group-mode): a group's game at its own address, what wins when an address names more
 // than one game, the notice for a group that isn't one, and which saved rounds come back: only one dealt from what the
 // address asks for, with animals of the group alone. Also a continent with too few animals, which deals from everywhere.
+// What a group's round gives away and what is kept of it: `groupRounds.mjs`.
 // No number of today's content: what to expect is worked out from the pool the server answers.
 import { inBothThemes } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
+import { checkGroupRounds } from './groupRounds.mjs';
 import { EXPLORE_KEY, GROUPS, roundDealer, savedRounds } from './savedRounds.mjs';
 
 /** Said here, not read from the game's table: a group's name on screen and the pool's own word for its class. */
@@ -43,7 +45,7 @@ export async function checkGroups({ browser, base, seed, setUpPage, watch, impor
   };
   try {
     const pool = await (await fetch(`${base}/api/clue-game/pool/`)).json();
-    const [{ animalsFromPool }, { CONTINENT_NAMES }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/regions'].map(name => importSrc(`${name}.ts`)));
+    const [{ animalsFromPool }, { CONTINENT_NAMES }, { traitLabel }, { JOURNAL_STORAGE_KEY }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/regions', 'clueGame/questionMatch', 'clueGame/journal'].map(name => importSrc(`${name}.ts`)));
     const animals = animalsFromPool(pool);
     const dealer = await roundDealer(importSrc, animals);
     const membersOf = group => new Set(pool.species.filter(({ className }) => className?.toLowerCase() === CLASS_OF[group]).map(({ id }) => id));
@@ -194,6 +196,8 @@ export async function checkGroups({ browser, base, seed, setUpPage, watch, impor
       check(`${label}: a reload keeps the round and its mark`, same(kept, { ...seen, marked: [out] }), JSON.stringify(kept));
     }
     lap('small continent');
+
+    await checkGroupRounds({ tab, base, seed, dealer, pool, animals, membersOf, small, traitLabel, journalKey: JOURNAL_STORAGE_KEY, lap, check, report, screenshot });
     check('groups: the checks ran to the end', true);
   } catch (error) {
     check('groups: the checks ran to the end', false, error.message);
