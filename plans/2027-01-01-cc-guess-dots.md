@@ -67,7 +67,7 @@ Points for guesses, new modes, pictures, and the "corner match" idea, which the 
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -431,7 +431,212 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+Seven steps of work, then the final verification. One item is one session. "§1" to "§10" are the numbered parts of **Target design**: read the ones a step names, and the **Findings** they answer, before you start it. Line numbers are those of `048990f3`; search by name once code has moved. "Correction:" marks what the design misses against the code.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-guess-dots`. One heavy job at a time (2 CPUs). The database is the live one: read only.
+
+- **Order inside a step:** write its E2E checks first, then the code. No new unit test.
+- **No library from memory.** Next: `node_modules/next/dist/docs`. For UI work follow `GUI.md`.
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint`, `npm test` (329 tests today), all exit 0.
+- **(E) E2E,** only the parts the step names. Bash timeout 7200000 ms.
+
+  ```sh
+  df -h /      # under 1.5 GB free: rm -rf .next-e2e .next .test-dist e2e-artifacts/*
+  CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=90 E2E_PARTS=<parts> npm run e2e:fresh > $S/e2e-step.log 2>&1; echo "exit $?"
+  grep -E "FAIL|not reached|checks passed|part:" $S/e2e-step.log
+  ```
+
+  It must exit 0 with nothing "not reached". Measured here on 2027-01-01, in minutes: `game` 15, `panel` 10, `journal` 10, `card` 7, `chapter` 5, `groups` 5, `requests` 4, `deals` 2.
+- **(A) Keep one intermediate artifact,** in place of the last one:
+
+  ```sh
+  r=$(ls -d e2e-artifacts/*-seed* | tail -1); [ -f "$r/report.json" ] && rm -rf $S/e2e-step $S/baseline/e2e-deals && mv "$r" $S/e2e-step && rm -rf e2e-artifacts/*
+  ```
+
+- **Too big?** Stop at the line marked **Split here** with (Q) and its E2E passing, and make the rest an item of its own.
+- **Half-done states are named in the steps.** Nothing is released before the end.
+- Anything you do otherwise than written: under **Decisions**, with the reason.
+
+### Checklist
+
+- [ ] **S1. Drag over hidden cells, then Yes, No or Clear, by finger and mouse.** §9 but for what S2 takes; findings 2, 3, 5 and 7. First because the browser's own touch handling can break it, and because it is the part the owner hasn't settled.
+  - **E2E first:** a new part `guesses`, between `groups` and `requests` in `scripts/e2e/parts.mjs` and `scripts/e2e.mjs` (its header lists the parts), in a new `scripts/e2e/guesses.mjs` with its own browser context and laps, on the model of `groups.mjs`. The drags go in `scripts/e2e/selection.mjs`.
+    - `drag.mjs`: a version that takes a list of legs; `drag` becomes its one-leg case and its callers (`e2e.mjs`, `card.mjs`) stay as they are.
+    - `panel.mjs:22`: export `SIZES`, to use here and in S4.
+    - From the design's E2E list: all of **Drag, real touches** but Escape, and **Scouted under a selection** (`plannedBoard.mjs` gives a board where one known swap scouts chosen cells).
+    - Write down each path's expected cells by hand. Read `data-selected` while the finger is still down, and every cell's `data-pencil` before and after.
+  - **App:**
+    - New `src/components/animalBoard/useCellSelection.tsx`.
+    - `animalSession.ts`: `canGuess` exported; the `pencil` action takes `cells`. Its one caller is `useAnimalSession.ts:296`.
+    - `AnimalGame.tsx:455`: `onPencil` takes a list of cells, with the message for several. The guide at `:588` sends one.
+    - `EvidenceGrid.tsx`: the `relative` wrapper with the overlay, the handlers on `<tbody>` beside `onPointerDownCapture`, `data-selected` with its look, `touch-pinch-zoom`, `canGuess` for the buttons, `forget()` when the hold's second is up.
+  - **Split here,** once a finger drag at 390x844 lights the right cells, the three buttons set them, and a tap, a new drag and a cancel drop them. The rest: mouse, every size with all 20 selected, the turtle board.
+  - **Half-done until S2:** no keys, no Escape, nothing said, and a selection can stay open behind a sheet that was opened by keyboard.
+  - **Check:** (Q); (E) with `guesses,game`, since `game` holds the taps, the hold, the slide and the sorting; (A). Look at a selection at 390x844, 375x548 and 1280x800, light and dark.
+
+- [ ] **S2. The selection by keyboard, what is said, and what ends it.** §9: the table "What ends a selection", the bar's focus, Keyboard, Spoken, the caption. Finding 6. Needs S1.
+  - **E2E first:** the design's **Keyboard** bullet; Escape from **Drag, real touches** (an open guide stays); each row of the table that S1 left; axe in both themes with a selection open.
+    - `scripts/e2e/keys.mjs` has no codes for letters, Delete, Backspace and Space, and no Ctrl: add them. `press` and `tabTo` stay as they are for the others.
+    - **Correction:** `card.mjs:689-690` checks that no live line stands in the page, `[4, 0]`. The hook's own line stands in the grid, so in the page. Make it `[4, 1]` and change the check's name. That is safe: under a guide that makes the page inert nothing is selected. Empty the line when `covered`, or it is read again when the guide closes.
+  - **App:** `useCellSelection.tsx`; `AnimalGame.tsx`: one const for "a sheet is over the page", given as `covered` and used in `tickerHeld`; the caption in `EvidenceGrid.tsx`.
+    - *Note:* Enter and Space both reach a button as a `click` with `detail` 0. Ending the selection there, in the same `onClickCapture`, covers both keys in every browser, and a screen reader's click too.
+  - **Check:** (Q); (E) with `guesses,card`, about 12 min; (A).
+
+- [ ] **S3. Each right guess is kept once on the device.** §1, and of §5 the key, the order, `rightCells`, `countRight` and the table. Finding 4. Nothing shows yet.
+  - **E2E first,** in `guesses`, reading the keys themselves. The prefix is written out in the test.
+    - A planned round where one move scouts a right guess, a wrong one and a cell without a guess: one key, with the deal, the animal and the tag. At the round's end the cells never scouted add none.
+    - From **Once each:** reload mid-round and on the card, a round left for the globe, storage refused and then working (the model is `refuseRounds` in `averages.mjs`), and a save with right guesses but no keys, as one from before this release has.
+    - **Two tabs:** a copied tab on the same deal, another right cell scouted in each: both kept.
+  - **App:** new `src/clueGame/categoryDots.ts` (`RightGuesses`, `rightCells`); new `src/components/clueGame/useRightGuesses.ts`, on the model of `useFinishedRounds.ts` and `src/lib/deviceStorage.ts`; the two calls in the sparkle's effect of `AnimalGame.tsx`, and the `deal` const.
+    - The globe must not import `useRightGuesses`: it is drawn on the server.
+  - **Check:** (Q); (E) with `guesses`; (A).
+
+- [ ] **S4. Five category dots in the grid's corner.** §2, §5 (`foldDots`, `dotsText`), §6, §7 (the component, "During a round"), and the two sentences in How to play (§9, last point). Needs S3.
+  - **E2E first:**
+    - The test's own fold, in a new `scripts/e2e/categoryDots.mjs`: two a dot, by time and then the whole key, `<`. In `guesses` and in `game`'s loop over moves (from about `:2285`): the kept keys are the scouted right guesses, and the dots show the fold of them. `game` clears the storage at `:3140` and `:3200`, so read the keys afresh each time.
+    - Junk under the prefix, and ties at a set's boundary planted in both storage orders.
+    - **Places,** at every size in `SIZES`.
+    - `dots.png`: the real component empty, partway and full, in both themes, on one page. Take `bundleSrc.mjs` and the app's stylesheet, as `drawings.mjs` does. The theme hangs on `:root[data-theme]`, so one page can't hold both: shoot each theme, then put the two pictures on one page.
+    - `e2e.mjs:1044`: add "category dots" and the drag to `tipWords`.
+  - **App:** `categoryDots.ts`; new `src/components/animalBoard/CategoryDots.tsx`; `Corner` in `AnimalGame.tsx`; the tokens in `globals.css` (both blocks); one line of `PAIRS` in `scripts/check-theme.mjs`; `AnimalSheets.tsx:272`.
+    - Words that chapters may not show: heart, trail, score, points, streak (`chapter.mjs`, `TRAIL_WORDS`). It reads labels too.
+  - **Check:** before the component, `foldDots` against the fold of `$S/scripts/fold-check.mjs` on its random histories, in a script in `$S`. Then (Q); (E) with `guesses,game,chapter`, about 25 min; (A). Open `dots.png`. Look at the corner at 390x844, 360x640, 844x390 and 320x720, light and dark.
+
+- [ ] **S5. The dots on the round-end card and in the journal.** §7 (the card, the journal), §5 (`gain`, `startedAt`). Needs S4.
+  - **E2E first:** the design's **Whose gain**; the card's words the same after a reload; "Full set number N!", and the journal's count; a save without `startedAt`; axe on the card and the journal in both themes.
+    - *Note:* for a replay open the `?seed=` address. A second `deal()` of `savedRounds.mjs` puts the first save back with its old `startedAt`, so it is a resume.
+    - In "Whose gain", nothing is celebrated or said yet: check that half in S6.
+  - **App:** `startedAt` in `src/components/animalBoard/savedGame.ts` and `useAnimalSession.ts`, wherever `firstFind` is set, kept and restored; the `beside` slot of `RoundEndSheet.tsx`; the card in `JournalSheet.tsx`, above `JournalAverages`.
+  - **Check:** (Q); (E) with `guesses,card,journal,chapter`, about 27 min; (A). Look at a card with "+2" and a full set, and at the journal, at 390 and 320 px, light and dark.
+
+- [ ] **S6. The moments: a step, a full dot, a full set.** §8. Needs S5.
+  - **E2E first:** the design's **Moments**, with and without reduced motion, and the rest of **Whose gain**: another tab's set isn't celebrated or said. Nothing plays after a reload, on the next round, or when the phone is turned.
+  - **App:** `moment` in `useRightGuesses.ts`, through `Corner` to `CategoryDots.tsx`; the keyframes and the list for reduced motion in `globals.css`; the full set's live line in `AnimalGame.tsx`.
+    - **Correction:** that line must be neither the first nor the last in `[data-spoken]`. `card.mjs:674` and `unitsRound.mjs` read the board's line as `:last-child` and the status line as `:first-child`. Put it just before the board's line.
+    - **Correction:** the count in `card.mjs:690` becomes `[5, 1]`, and its name says five lines.
+  - **Check:** (Q); (E) with `guesses,card`, about 12 min; (A). Watch one full set live at 390x844. Write the seconds of `guesses` into the Log. Over 360: look for laps that can share a load.
+
+- [ ] **S7. Words, docs and the release's tools.** §10. Needs S6. No code of the game changes.
+  - **Docs:** `docs/CLUE_MATCH.md`, `CONTEXT.md` and `AGENTS.md`, as §10 lists; `guesses` goes into both `E2E_PARTS` lists. *Note:* §10 leaves out `.claude/skills/playtest/SKILL.md`, section 3: add the drag, the three buttons and the dots.
+  - **Correction:** §10 leaves out the website's privacy page, which lists everything the game keeps on the device. Add "your category dots" to both lists in `src/site/pages/Privacy.tsx` (:15 and :49) and set its date.
+  - **Correction:** `.github/workflows/ci.yml:64` stops the E2E job at 45 minutes. It takes about 33 today, up to 40 on a slow run, and this mission adds a part. Make it 60.
+  - **For the release,** in `$S`, committed nowhere, on the models in `/srv/critter-ai/agent-state/missions/cc-group-mode/`:
+    - `scripts/live-check.mjs <base>`: no dev bridge, a throwaway browser profile, one OK or BAD line a check, exit 1 on any BAD. Checks 1 to 6 under **The release** below.
+    - `release-smoke.sh <merge commit>`: `S`, the addresses and the website's words changed.
+    - `handoff-item.md`: see **The release**.
+    - `scripts/play.mjs`, for the playtest: the old one pencils nothing. This one guesses before it scouts, by real drags and taps, from what the field guides say.
+  - **Check:** (Q); `npm run site:build`, and `out/site/privacy/index.html` has the new words; `live-check.mjs https://play.critterconnect.org` gives BAD on 1 to 5 today. No (E).
+
+- [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
+
 ## Verification
+
+Once, in this order, one at a time. `S` as in **Steps**. Mend a failure and run its command again before you go on. After a mend, run only the part of the E2E it touches, into `$S/e2e-final/again-<part>/`.
+
+1. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0, 329 tests or more.
+2. **`npm run build`:** exit 0. Then, with port 3100 free (`ss -ltn`), `node_modules/.bin/next start -p 3100` in the background and `CHROME_PATH=~/.local/bin/chrome-nosandbox node $S/scripts/live-check.mjs http://localhost:3100`: all OK, exit 0. Stop the server, `rm -rf .next`.
+3. **The full E2E, once, all nine parts.** A little over an hour. Bash timeout 7200000 ms.
+
+   ```sh
+   rm -rf .next-e2e e2e-artifacts/*; df -h /
+   CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   rm -rf $S/e2e-final && mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{parts, failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests, guesses: .guesses.laps}' $S/e2e-final/report.json
+   ls $S/e2e-final/dots.png
+   ```
+
+   Expected: exit 0, and `failed`, `notReached`, `consoleErrors` and `failedRequests` empty. A failure that is only a gap in the test, or was on `main` already, doesn't hold the release: record it in Decisions and the Summary. The `panel` part's 20 s hint check is parked (issue #122): it fails on GitHub and passes here.
+4. **No check lost by accident.** Explain every line this prints in Decisions. "the four lines read aloud …" is one; another animal, tag or seed in a name is fine.
+
+   ```sh
+   kinds() { jq -r '.checks[].name' "$@" | sed -E 's/[0-9]+/N/g' | sort -u; }
+   comm -23 <(kinds /srv/critter-ai/agent-state/missions/cc-group-mode/e2e-final/report.json) <(kinds $S/e2e-final/report.json)
+   ```
+
+5. **The website,** since its privacy page changes: `npm run site:build`, `npm run site:serve` in the background (port 3101), `CHROME_PATH=~/.local/bin/chrome-nosandbox npm run e2e:site`: exit 0. Stop the server. Keep its `report.json` as `$S/e2e-final/site-report.json`.
+6. **What shows each item of the brief,** in `$S/e2e-final/`. Open each screenshot named here.
+
+   | Brief | Checks in `guesses`, and others | Look at |
+   |---|---|---|
+   | 1.1, 1.2 Five dots, own colours, icon inside | `npm run lint` (contrast); axe | `dots.png` |
+   | 1.3 Right and scouted only, once | dots every move (`game` too), once each, two tabs | |
+   | 1.4 Carries on, full sets | ties, whose gain, the card, the journal | the journal's card |
+   | 1.5 Where, and nothing moves | places; `panel` sizes unchanged | the corner at 390 and 360 px, the card with "+" |
+   | 1.6 The moments | moments, with reduced motion too | a full set |
+   | 1.7 No points | `game`: score, stars, Sharp eye unchanged | |
+   | 2.1, 2.2 Select, lock in, back | drag, real touches | a selection with its bar |
+   | 2.3 Tap, hold, slide, name as before | right after a drag; `game`, `card` unchanged | |
+   | 2.4 Mouse, keyboard, said aloud | mouse, keyboard, axe | |
+   | 2.5 The bar covers no cell | every size, all 20 selected | 375x548 |
+   | 2.6 Turtles | on the turtle board; `chapter` | |
+
+7. **Two `playtest` rounds,** with the `playtest` skill on a dev server (port 3100) and `$S/scripts/play.mjs`: one on a continent at 390x844, one on the turtle chapter at 360x640. Most guesses by real drags over two or more cells, every view in light and dark. Plant enough right guesses in one of them that a full set comes. Judge: does the drag start when meant and never else, is the bar easy to reach and is what it hides missed, are the dots seen without pulling the eye from the board, is it clear why a right guess didn't count, is a full set a small joy or in the way. Report `docs/playtests/<date>-category-dots.md`, in the skill's form, with the seeds. Mend a fault of this mission's own; the rest goes in the report and the Summary.
+8. **Clean up:** `rm -rf $S/e2e-step $S/e2e-step.log .next-e2e .next e2e-artifacts/*`. To repeat the artifact: the second line of 3, on the same commit (seed 7).
+9. **The Summary,** then `status: done`, commit and push.
+
+### What the Summary must say
+
+- Only guesses that a move scouts count, two fill a dot, and why: the table in §2. A set takes about 5 to 9 rounds for a good guesser, about 15 with birds alone.
+- Random guessing is slower, not slow (§3).
+- South America never fills Range and the turtle chapter never fills Habits (§4).
+- Where a phone shows no dots during a round (§7).
+- If the number a dot needs changes later, everything is counted again, and a player's sets can go down.
+- Body's and Habitat's colours aren't the sketch's, and why.
+- What the Yes, No, Clear bar hides while it is open, and that another drag style is one file to replace.
+- What is new on the device: one key for each right guess, one optional field in the saved game. The rules version stays. If the release is taken back, an older build ignores both, and saved rounds still resume.
+- The E2E's new length, that of `guesses`, and CI's new limit.
+- Astra's SHOULD-CONSIDER items from the code review, and what the playtests found.
+- No content build is needed: the content hasn't changed.
+
+### The release
+
+In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. CI: `check` must pass; `e2e` is advice. Then `$S/release-smoke.sh <merge commit>`, all OK:
+
+| Address | Expect |
+|---|---|
+| `https://play.critterconnect.org/version.txt` | the merge commit |
+| `/`, `/explore/`, `/explore/?place=continent:africa`, `/explore/?group=birds`, `/explore/?chapter=turtles`, `/review/?chapter=turtles` | 200 |
+| `https://critterconnect.org/`, `https://critterconnect.org/privacy/` | 200, and "category dots" on the privacy page |
+| `check-live-board.mjs` on `/explore/?place=continent:africa` and on `/explore/?group=birds` | board drawn |
+
+A 200 says little here, because `/explore/` draws everything in the browser. So `live-check.mjs https://play.critterconnect.org` runs last, alone. It plants its guesses in its own browser profile, and the game never writes to the database.
+
+1. `/explore/?place=continent:africa` at 390x844, nothing planted: five dots in the grid's corner, all empty, and "30 moves left" under them. At 320x720 no dots, and the board drawn.
+2. With eleven right guesses planted, one full set and one Body over: the corner says "Body 1 of 2", and the journal's "Category dots" says "1 full set".
+3. A real-touch drag over two hidden cells: both light up, Yes, No and Clear show, no guess has changed. Yes sets both and the bar goes.
+4. A drag, then a tap on a cell: the light goes and no guess changes. The same with Escape.
+5. `/explore/?chapter=turtles`, past its primer: the dots, and check 3 once.
+6. No console error, no failed request.
+
+**The one handoff item,** once the smoke test passes: `$S/handoff-item.md` into `/srv/critter-ai/handoff/critter-connect.md` as **H58** (today "Last number used: H57"; update that line). Title: "Try the category dots and dragging guesses on the phone". `Blocks: nothing yet`. It asks:
+
+- **The dots:** how do they look, in light and dark, and do they fill too fast or too slowly? Two right guesses fill one. Say in a line that a guess counts only once it is scouted; that a new number recounts everything, so a player's sets can go down; and that Body and Habitat got other colours than in the sketch, because those were too close to the error red and the find green.
+- **The drag:** play one round and drag over several dots in the grid. Does it start when you mean it, and are Yes, No and Clear in a good place above the questions?
+- **The two other styles,** a line each. Paint: mark one cell, drag, and the others get the same mark. Pen first: choose Yes, No or Clear, then every cell you touch gets it.
+
+Reply lines: the dots' look; the dots' speed (fine, faster, slower); the drag (keep, paint, pen first).
+
+## Failure modes
+
+Only what the design's own list (E2E) doesn't say. Each has a check that must fail if it happens.
+
+| What could go wrong | Caught by |
+|---|---|
+| The flag that swallows a drag's click also eats the next real tap, when the drag made no click | S1: a tap right after a long drag, after one that ends off the grid, and after a cancel |
+| The selection's line is read again when a guide or sheet closes | S2: an observer on the line while the guide closes |
+| The full set's line takes the place of the board's or the status line, and the board goes silent | S6: `card`; `panel` and `journal` in the final run |
+| The dots' words say "points" or "score" in the turtle chapter | S4, S5: `chapter` |
+| A test deals a second time and resumes an old save, so a wrong gain looks right | S5: the replay goes by `?seed=` |
+| A save from before this release is dropped because of the new field | S5: a save without `startedAt` resumes |
+| The dots grow the corner by a few pixels, and the board shrinks | S4: places, at every size |
+| The new part pushes CI over its limit, and the whole E2E job is lost | S7: the limit, and the Log's seconds |
+
+### Risks
+
+- **This server tries touches in desktop Chrome only.** How a real phone tells a drag from a tap differs by device; the design doesn't depend on it, but only the owner's phone shows it. That is in the handoff item.
+- **Timed touches can be flaky** on two CPUs. Wait for a state, not for a time. Run `guesses` twice in a row at the end of S1.
 
 ## Code review (Astra)
 
@@ -442,6 +647,7 @@ SHOULD-CONSIDER:
 
 - Architecture (2027-01-01), before the reviews; the reasons stand in Architecture, marked *Arguable*: only scouted guesses count; two right guesses fill a dot, not the suggested three; overflow is lost; Body and Habitat moved from the sketch's colours; the Yes / No / Clear bar stands above the grid. The owner judges these on the built thing (handoff item at the release).
 - Revision (2027-01-01), after the reviews: one storage key for each right guess, so two tabs can't lose one; the saved game gains one optional field, `startedAt`, so a replay's card claims only its own guesses and old saves still resume; only what this tab's move earned animates or is spoken; a selection ends when the focus, a press or a sheet goes elsewhere, and the bar's buttons stay out of the Tab order because Y, N and Delete do the same.
+- Steps (2027-01-01): two things the brief doesn't name come along in S7. The website's privacy page lists what the game keeps on the device, so it must name the category dots. CI's E2E limit goes from 45 to 60 minutes: the run on `main` took 33 today, and this adds a part.
 
 ## Log
 
@@ -451,5 +657,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 21:40 UTC · Astra review: APPROVE_WITH_CHANGES, five MUST-FIX for the Revision stage. Three match Fable's (the short drag's click, the keyboard selection, ties in the fold); two are new: two tabs on the same deal can overwrite each other's cells, and "sets with this deal less without it" can credit a round with a set it didn't finish. No code changed.
 - 2027-01-01 21:48 UTC · Gemini review: APPROVE_WITH_CHANGES, three MUST-FIX for the Revision stage: animate and announce only what this move earned, not another tab's or an old save's guesses; drop the selection when a sheet opens or the focus lands on an animal's name; say the full set in a live region of its own, because `say` replaces the move's own message. Checked against the code: the names sit inside the `<tbody>`, `say` replaces the status line, and a restored save arrives after the first render. No code changed.
 - 2027-01-01 22:04 UTC · Revision: the architect resolved all ten MUST-FIX items in the design (notes under Revision notes); three were met another way than proposed, none rejected. Checked: the code it cites, that the brief and the reviews are untouched, and its three probes run again with the same results (short drags change no guess; 600 of 600 guesses kept from two tabs; the fold's rules hold on 200,000 histories). The probes use bare pages, not the app. No code changed.
+- 2027-01-01 22:14 UTC · Steps: the planner wrote seven steps, the final verification, the release's smoke checks and the handoff item. Four small corrections to the design, marked in S2, S6 and S7: two live-line counts in `card.mjs`, the privacy page, CI's limit. Checked: the files, functions and test parts they name exist, and CI's run times. No code changed.
 
 ## Summary
