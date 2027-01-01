@@ -661,7 +661,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
   - **App:** `GlobeSpin` gets a command that counts the idle pause from now (its `resumeLater`), and the effect in `Globe.tsx` calls it after its `easeTo`. A picked group still holds the globe.
   - **Check:** (Q); `$S/scripts/globe-laps.mjs` while you work; (E) with `groups,game`, since `game` holds the spin's checks; (A).
 
-- [ ] **R2. An address like `?place=continent:constructor` plays "Surprise me" again.** Code review, MUST-FIX 2. `continentOf` (`regions.ts`) asks `value in CONTINENT_NAMES`, which is true for inherited names, while `isContinent` is not, so the dealer finds no animals.
+- [x] **R2. An address like `?place=continent:constructor` plays "Surprise me" again.** Code review, MUST-FIX 2. `continentOf` (`regions.ts`) asks `value in CONTINENT_NAMES`, which is true for inherited names, while `isContinent` is not, so the dealer finds no animals.
   - **E2E first,** in the lap "other addresses" of `groups.mjs`: `?place=continent:constructor` and `?place=continent:__proto__` deal a "Surprise me" round. It must fail on the old code.
   - **App:** `Object.hasOwn(CONTINENT_NAMES, value)` in `continentOf`. `origin.ts` imports `regions.ts`, so `isContinent` can't be used there.
   - **Check:** (Q); (E) with `groups`; (A).
@@ -848,5 +848,6 @@ SHOULD-CONSIDER:
 - 2027-01-01 17:39 UTC · S6: the website's first step, `README.md`, `CONTEXT.md`, `docs/CLUE_MATCH.md`, `AGENTS.md` and the `playtest` skill name the animal groups, their address and the way to the turtle chapter. For the release, in `$S`: `scripts/live-check.mjs`, `release-smoke.sh`, `handoff-item.md`. `live-check.mjs` says BAD on 1 to 5 on today's live site, and all OK in 40 s on a production build of this branch, whose landing page loads no chapter. Typecheck, lint, 329 tests; `site:build` has both new lines, looked at on 320 and 1280 px. No code of the game changed, so no E2E.
 - 2027-01-01 17:43 UTC · Code review (Astra): APPROVE_WITH_CHANGES, 2 MUST-FIX (the globe stays still when the groups tab zooms it out from above zoom 5; `?place=continent:constructor` deals nothing). Both checked in the code and real; added as steps R1 and R2. No code changed.
 - 2027-01-01 18:08 UTC · R1: when the groups tab zooms the globe out, the spin's idle pause is counted again, so the globe turns after it. The new check (wheel past zoom 5, wait 4 s, open Animal groups) failed on the old code and passes now. Typecheck, lint, 329 tests; E2E `groups,game` 1823/1823, nothing not reached. `groups` takes 301 s with the new check. Artifact `$S/e2e-step/`.
+- 2027-01-01 18:23 UTC · R2: a continent in the address is looked up by its own name only, so `?place=continent:constructor` and `continent:__proto__` deal a "Surprise me" round again, the one the dealer gives for the seed. Both new checks failed on the old code (no board came) and pass now. Typecheck, lint, 329 tests; E2E `groups` 102/102, nothing not reached. Artifact `$S/e2e-step/`.
 
 ## Summary

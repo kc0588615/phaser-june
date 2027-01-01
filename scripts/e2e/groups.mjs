@@ -110,6 +110,12 @@ export async function checkGroups({ browser, base, seed, setUpPage, watch, impor
     await open('/explore/?place=country:ken');
     const country = await read();
     check('groups: an old link to a country still plays its continent', country.title === titleOf(CONTINENT_NAMES.africa), country.title);
+    // Names every object has, which a continent's name must not be looked up by.
+    const [{ round: anywhere }] = dealer.roundsOf(null, seed);
+    for (const key of ['constructor', '__proto__']) {
+      const dealt = await open(`/explore/?place=continent:${key}&seed=${seed}`).then(read, () => null);
+      check(`groups: /explore/?place=continent:${key} is no continent, so it deals "Surprise me"`, dealt?.title === titleOf(null) && same(roundIn(dealt), [anywhere.suspects, anywhere.mysteryId, dealer.tagsOf(anywhere)]), JSON.stringify(dealt));
+    }
 
     /** Opens an address that shows no board, in a tab of its own, and hands over what it asked the server for. */
     const withoutBoard = async (path, run) => {
