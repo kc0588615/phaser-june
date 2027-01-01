@@ -105,7 +105,7 @@ _Avoid_: power-up, booster, bomb, special
 ### Reasoning
 
 **Question**:
-One of a round's 4 yes/no questions about the mystery animal's traits. Matching 20 of its clue gem answers it; together the 4 tell every suspect apart.
+One of a round's 4 yes/no questions about the mystery animal's traits. Matching 20 of its clue gem answers it; together the 4 tell every suspect apart. The same five animals can be asked other questions another time: a round draws its 4 from the group's equally good sets of questions, those few groups can be asked likelier. A chapter's questions are fixed.
 _Avoid_: clue, order
 
 **Answer**:

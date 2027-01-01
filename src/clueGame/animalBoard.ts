@@ -9,7 +9,9 @@
 // they travel and leave off it; the round is decided once the whole move settles.
 // Release every look-alike and the last one is found; release the mystery and it
 // escapes. Plan 053: the player may name the mystery once a round, any time (even out
-// of moves): right is a find (one star), wrong loses the round. Plan 054: a right name also scores the player's pencil marks (a bonus, once an animal is ruled out). Pure: no DOM, no Phaser, no randomness except the rng passed in. The game
+// of moves): right is a find (one star), wrong loses the round. Plan 054: a right name also scores the player's pencil marks (a bonus, once an animal is ruled out).
+// A set of suspects has many equally good decks of questions (`bestDecks`); which one a round asks is drawn in dealer.ts,
+// or written by a chapter. Pure: no DOM, no Phaser, no randomness except the rng passed in. The game
 // (useAnimalSession.ts) and the balance bot (scripts/balance-044.ts) both play it.
 import type { Cell, ExplodePhase, Special } from '@/game/BoardModel';
 import type { GemType } from '@/game/constants';
@@ -21,7 +23,6 @@ import { clueFace } from '@/clueGame/clueFaces';
 import { neverAsked } from '@/clueGame/traits';
 import { SIGNS, heldSigns, witnessSentence, type SignTable } from '@/clueGame/signs';
 import { REGIONS, type ContinentKey } from '@/clueGame/regions';
-import { hash32 } from '@/lib/seededRng';
 
 // A new rule flag the board needs travels ANIMAL_RULES -> useAnimalSession (`clue-board-setup`, typed in EventBus)
 // -> ClueBoardScene -> BoardModel; the bot (scripts/balance-044.ts) sets its own. Bumping `version` drops saved games.
@@ -95,8 +96,8 @@ function clueFor(book: Book, suspects: readonly number[], tag: string): Clue | n
 /**
  * Every question a set can be asked, grouped by how it splits the set (a question and its opposite share a group): every
  * suspect has a record for the trait and the answers aren't all alike; Range stays inside the place, as in the 041
- * game. Groups in the order of their first question (prefix order, then tag); each keeps the first question of each
- * category, plus every Range question (their faces differ, and one may collide with another clue's).
+ * game. Questions in prefix order, then by code units, so the order never follows the browser's language (a seed's draw
+ * goes by it); groups in the order of their first question.
  */
 export function questionGroups(book: Book, set: readonly number[], place: ContinentKey | null): Clue[][] {
   const tags = new Set<string>();
@@ -104,22 +105,19 @@ export function questionGroups(book: Book, set: readonly number[], place: Contin
   const ordered = [...tags]
     .filter(tag => !neverAsked(tag))
     .filter(tag => !(prefixOf(tag) === 'region' && place && REGIONS[tag.slice(7)]?.continent !== place))
-    .sort((a, b) => QUESTION_PREFIXES.indexOf(prefixOf(a)) - QUESTION_PREFIXES.indexOf(prefixOf(b)) || a.localeCompare(b));
-  const groups = new Map<string, { clues: Clue[]; categories: Set<string> }>();
+    .sort((a, b) => QUESTION_PREFIXES.indexOf(prefixOf(a)) - QUESTION_PREFIXES.indexOf(prefixOf(b)) || (a < b ? -1 : a > b ? 1 : 0));
+  const groups = new Map<string, Clue[]>();
   for (const tag of ordered) {
     const clue = clueFor(book, set, tag);
     if (!clue) continue;
     const { row } = clue;
     if (row.every(answer => answer === row[0])) continue;
     const split = row.map(answer => (answer === row[0] ? 0 : 1)).join('');
-    const group = groups.get(split) ?? { clues: [], categories: new Set<string>() };
-    groups.set(split, group);
-    const category = PREFIX_CATEGORY[prefixOf(tag)];
-    if (category !== 'range' && group.categories.has(category)) continue;
-    group.categories.add(category);
-    group.clues.push(clue);
+    const group = groups.get(split);
+    if (group) group.push(clue);
+    else groups.set(split, [clue]);
   }
-  return [...groups.values()].map(group => group.clues);
+  return [...groups.values()];
 }
 
 /** The questions a set can be asked: one per way of splitting the set (each group's first; see questionGroups). */
@@ -152,7 +150,7 @@ function bitCount(mask: number): number {
   return count;
 }
 
-/** How a deck ranks before the hash tie-break (see dealClues). */
+/** How good a deck is (see rankedDecks). */
 interface DeckRank { excessRegions: number; score: number; regions: number }
 
 /** Negative when `a` ranks above `b`: fewer Range questions past the first, then a higher score, then fewer Range questions. */
@@ -161,19 +159,17 @@ function compareRanks(a: DeckRank, b: DeckRank): number {
 }
 
 /**
- * The clue deck: `count` questions that tell every suspect apart, chosen from the set alone (its sorted ids), so the
- * deck never depends on which suspect is the mystery. Each question from a different split (questionGroups), so the
- * splits decide which decks tell the set apart, and any question of a split may stand in for it. Prefers at most one
+ * The clue decks of a set: `count` questions that tell every suspect apart, from the set alone (its sorted ids), so they
+ * never depend on which suspect is the mystery. Each question from a different split (questionGroups), so the splits
+ * decide which decks tell the set apart, and any question of a split may stand in for it. A deck ranks by at most one
  * Range question (more only when no deck with one tells the set apart), then a mix of a strong clue (splits 2 against
- * 3) and a weak one (1 against 4) plus the most categories, then fewer Range questions; ties break on a hash of the
- * set. No two clues show the same picture on the board (clueFace), or their gems couldn't be told apart. Null when no
- * such deck exists.
+ * 3) and a weak one (1 against 4) plus the most categories, then fewer Range questions. No two clues show the same
+ * picture on the board (clueFace), or their gems couldn't be told apart. Yields, in a fixed order, each deck that ranks
+ * as well as the best before it, or better (`isBetter`; the first one is): none when the set has no deck.
  */
-export function dealClues(book: Book, set: readonly number[], place: ContinentKey | null, count: number): Clue[] | null {
+function* rankedDecks(book: Book, set: readonly number[], place: ContinentKey | null, count: number): Generator<{ deck: Clue[]; isBetter: boolean }> {
   const sorted = [...set].sort((a, b) => a - b);
   const groups = questionGroups(book, sorted, place);
-  if (groups.length < count) return null;
-  const salt = sorted.join(',');
   // What ranking needs from each question and split, worked out once. A split's questions share its row, so its minor
   // side (the fewer suspects) is its first question's.
   const splits = groups.map(group => {
@@ -187,7 +183,7 @@ export function dealClues(book: Book, set: readonly number[], place: ContinentKe
       minor: Math.min(yes, sorted.length - yes),
     };
   });
-  let best: (DeckRank & { clues: Clue[]; tie: number }) | null = null;
+  let best: DeckRank | null = null;
   for (const picked of combinations(splits, count)) {
     const splitMix = (picked.some(split => split.minor >= 2) ? 4 : 0) + (picked.some(split => split.minor === 1) ? 4 : 0);
     // Cut-off: the best rank any deck from these splits could reach. An all-Range split adds a Range question; the
@@ -205,12 +201,20 @@ export function dealClues(book: Book, set: readonly number[], place: ContinentKe
       const rank = { excessRegions: Math.max(0, regions - 1), score: splitMix + bitCount(deck.reduce((mask, entry) => mask | entry.categoryBit, 0)), regions };
       const order = best ? compareRanks(rank, best) : -1;
       if (order > 0) continue;
-      const clues = deck.map(entry => entry.clue);
-      const tie = hash32(`${salt}:${clues.map(clue => clue.tag).join('|')}`);
-      if (order < 0 || tie < best!.tie) best = { ...rank, clues, tie };
+      if (order < 0) best = rank;
+      yield { deck: deck.map(entry => entry.clue), isBetter: order < 0 };
     }
   }
-  return best?.clues ?? null;
+}
+
+/** Every deck a set's round may ask, all equally good (rankedDecks), in an order that no order of the ids changes; empty when there is none. */
+export function bestDecks(book: Book, set: readonly number[], place: ContinentKey | null, count: number): Clue[][] {
+  let decks: Clue[][] = [];
+  for (const { deck, isBetter } of rankedDecks(book, set, place, count)) {
+    if (isBetter) decks = [];
+    decks.push(deck);
+  }
+  return decks;
 }
 
 /**
@@ -228,7 +232,7 @@ export function pickSuspectSet(book: Book, pool: readonly number[], seedId: numb
     if (set.length === rules.suspects) break;
     if (tellsApart(fullTable(book, [...set, id], place), set.length + 1)) set.push(id);
   }
-  if (set.length < rules.suspects || !dealClues(book, set, place, rules.clues)) return null;
+  if (set.length < rules.suspects || rankedDecks(book, set, place, rules.clues).next().done) return null; // any deck will do
   return set.sort((a, b) => a - b);
 }
 
@@ -402,8 +406,8 @@ export interface AnimalRound {
   log: AnimalLogEntry[];
 }
 
-/** The deck of a board whose questions are given, in their order. Throws when a suspect has no record for one. */
-function givenClues(book: Book, suspects: readonly number[], questions: readonly string[]): Clue[] {
+/** A round's questions as clues, in their order. Throws when a suspect has no record for one. */
+function cluesOf(book: Book, suspects: readonly number[], questions: readonly string[]): Clue[] {
   return questions.map(tag => {
     const clue = clueFor(book, suspects, tag);
     if (!clue) throw new Error(`Not every suspect (${suspects.join(', ')}) has a record for ${tag}`);
@@ -411,15 +415,13 @@ function givenClues(book: Book, suspects: readonly number[], questions: readonly
   });
 }
 
-/** `questions`: this deck, as given; without it the dealer picks one. */
-export function newAnimalRound(book: Book, rules: AnimalRules, { suspects, mysteryId, place, questions }: { suspects: readonly number[]; mysteryId: number; place: ContinentKey | null; questions?: readonly string[] }): AnimalRound {
+/** `questions`: the tags of the round's deck, in the order of its gems: drawn (dealer.ts) or a chapter's own. */
+export function newAnimalRound(book: Book, rules: AnimalRules, { suspects, mysteryId, place, questions }: { suspects: readonly number[]; mysteryId: number; place: ContinentKey | null; questions: readonly string[] }): AnimalRound {
   const sorted = [...suspects].sort((a, b) => a - b);
   if (!sorted.includes(mysteryId)) throw new Error('The mystery must be a suspect');
-  const deck = questions ? givenClues(book, sorted, questions) : dealClues(book, sorted, place, rules.clues);
-  if (!deck) throw new Error('No clue deck for these suspects');
   return {
     rules, place, suspects: sorted, mysteryId,
-    orders: deck.map((clue, i) => ({ ...clue, gem: CLUE_GEMS[i], have: 0, answer: null, seen: sorted.map(() => !rules.scout) })),
+    orders: cluesOf(book, sorted, questions).map((clue, i) => ({ ...clue, gem: CLUE_GEMS[i], have: 0, answer: null, seen: sorted.map(() => !rules.scout) })),
     notesLeft: witnessNotes(book, sorted, mysteryId), notes: [],
     marked: [], headings: {}, released: [], movesLeft: rules.moves, movesUsed: 0, status: 'playing', lostBy: null, named: null, pencilBonus: null, sharp: false, fewestIn: sorted.length, log: [],
   };

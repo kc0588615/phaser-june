@@ -7,12 +7,13 @@ import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
+import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
+import { keptKinds } from './keptKinds.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 
 const CONTINENT = 'africa';
-const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 /** The traits a page shows, each with a source of its own. */
 const TRAITS = ['size', 'lifespan', 'diet', 'activity', 'birth', 'young', 'social', 'trees', 'covering'];
 const SECTIONS = ['head', 'links', 'record', 'classification', 'places', 'body', 'notes'];
@@ -24,8 +25,6 @@ const MET_WORDS = 'Met in a chapter';
 const VIEW_LABEL = { tree: 'Family tree', regions: 'World regions' };
 const CLASS_NAME = { MAMMALIA: 'Mammals', AVES: 'Birds', AMPHIBIA: 'Amphibians', REPTILIA: 'Reptiles' };
 const KEPT_WORDS = 'The rest is back when this round ends.', BOARD_WORDS = 'On this board: Back in their groups when this round ends.';
-/** What a round keeps back besides what it asks (the plan's item 7), written out here so that a change in the game's own table fails. */
-const ALSO_KEPT = { covering: ['class', 'order'], birth: ['class', 'order'], region: ['realm', 'country'] };
 /** The kinds of tag behind the rows that aren't ranks or realms, in the page's order. */
 const ROW_KINDS = { countries: ['country'], habitat: ['system', 'habitat', 'trees'], covering: ['covering'], size: ['size'], diet: ['diet'], activity: ['activity', 'social'], young: ['birth', 'young'], lifespan: ['lifespan'] };
 /** The Animal Diversity Web pages kept under an animal's older Latin name, each opened and compared by hand (the plan's D27). Another one fails until someone has looked at it. */
@@ -144,11 +143,9 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
   try {
     /** What the pool's answer becomes on its way in, once it is asked for (at the end). */
     let addToPool = null;
-    const WIKIMEDIA = { urlPattern: 'https://*.wikimedia.org/*' };
     const changedPool = async (page, requestId) => {
       const { body, base64Encoded } = await page('Fetch.getResponseBody', { requestId });
-      const answer = addToPool(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body));
-      await page('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(answer)).toString('base64') });
+      await answerJson(page, requestId, addToPool(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body)));
     };
     const newTab = async () => {
       const tab = await openPage(browser, browserContextId);
@@ -157,9 +154,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       browser.on(({ sessionId: from, method, params }) => {
         if (from !== sessionId || method !== 'Fetch.requestPaused') return;
         if (new URL(params.request.url).pathname.startsWith('/api/')) { changedPool(page, params.requestId).catch(error => check('journal: the changed pool is answered', false, error.message)); return; }
-        const responseHeaders = [['content-type', 'image/png'], ['access-control-allow-origin', '*']].map(([name, value]) => ({ name, value }));
-        // Fails only when the page has gone meanwhile.
-        page('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders, body: PIXEL }).catch(() => {});
+        answerPixel(page, params.requestId);
       });
       await page('Fetch.enable', { patterns: [WIKIMEDIA] });
       await setUpPage(page);
@@ -207,7 +202,6 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const found = members.filter(species => finds.has(species.scientificName) && !(kept?.suspects.includes(species.id) && kept.kinds.has(rowKind(key)))).length;
       return progress !== `${found}/${members.length}` || marked !== gained || says !== `${gained ? '+1' : ''}${found} of ${members.length} found${gained ? ', 1 new' : ''}`;
     });
-    const keptKinds = asked => new Set(['family', ...asked, ...asked.flatMap(kind => ALSO_KEPT[kind] ?? [])]);
 
     /** An animal's whole page (`readWhole`) against its record. `progress`: as `wrongCounts` takes it. `record`: what the player's record reads, null for none. Each finding: what is checked, whether it holds, what was seen. */
     const pageFindings = ({ seen, open }, id, record, progress) => {
@@ -254,14 +248,14 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       return findings;
     };
 
-    /** The page of an animal on a running round's board: only what gives none of its answers. `asked`: the kinds its questions ask. */
-    const keptFindings = ({ seen }, id, record, asked, progress) => {
+    /** The page of an animal on a running round's board: only what gives none of its answers. `orders`: the tags its questions ask. */
+    const keptFindings = ({ seen }, id, record, orders, progress) => {
       const findings = [];
       const add = (name, holds, detail) => findings.push({ name, holds: Boolean(holds), seen: detail });
       const species = pool.species.find(animal => animal.id === id);
       add('it is the animal\'s page', seen?.id === id, JSON.stringify(seen?.id ?? null));
       if (!seen) return findings;
-      const kept = keptKinds(asked);
+      const kept = keptKinds(orders);
       const keys = rowsOf(species, kept).filter(key => key !== 'habitat' || tagsOf(species).some(tag => ROW_KINDS.habitat.includes(kindOf(tag)) && !kept.has(kindOf(tag)) && tag !== 'trees:no'));
       const holdsAny = names => keys.some(key => names.some(name => key === name || key.startsWith(name)));
       const sections = ['head', 'record', ...(holdsAny(['class', 'order', 'genus']) ? ['classification'] : []), ...(holdsAny(['realm:', 'countries', 'habitat']) ? ['places'] : []), 'body'];
@@ -611,7 +605,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       report.journal.running[name] = { suspects, orders };
       check(`${label}: that is what it asks`, asks.every(kind => asked.includes(kind)), orders.join());
       const speciesOf = id => pool.species.find(species => species.id === id);
-      const kept = { suspects, kinds: keptKinds(asked) };
+      const kept = { suspects, kinds: keptKinds(orders) };
       const during = { ...everyone, kept };
       /** The view with the row "On this board". */
       const keptView = kept.kinds.has('realm') ? 'regions' : 'tree';
@@ -621,7 +615,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       const relatives = groupKeys.flatMap(wanted => pool.species.find(({ id }) => !suspects.includes(id) && Object.entries(groupsOf.get(id) ?? {}).some(([key, group]) => `${key} ${group}` === wanted)) ?? []);
       const others = [...new Set([pool.species.find(({ id }) => !suspects.includes(id)), ...relatives])];
       check(`${label}: other animals share a group whose count is kept back`, relatives.length > 0, groupKeys.join());
-      const boardPages = async () => (await visitAll(suspects)).map(({ page: seen }, i) => [speciesOf(suspects[i]), keptFindings(seen, suspects[i], recordOf(speciesOf(suspects[i])), asked, during)]);
+      const boardPages = async () => (await visitAll(suspects)).map(({ page: seen }, i) => [speciesOf(suspects[i]), keptFindings(seen, suspects[i], recordOf(speciesOf(suspects[i])), orders, during)]);
       for (const when of ['as dealt', 'after a reload']) {
         if (when === 'after a reload') await load(() => page('Page.reload'));
         await openJournal(tab);

@@ -386,7 +386,7 @@ async function load(file: string, target: string): Promise<void> {
 
 // Goal 3, D6, D16. $1 = the trace's geometries (a JSON array, never a table), $2 = id_no, $3–$6 = the frame's
 // envelope in EPSG:3857, $7 = half a pixel in metres. Truth is the doc's kept rule (presence 1–2, else everything),
-// countries are RANGES_SQL's own shapes and overlap line, without the two-animal HAVING.
+// countries are RANGES_SQL's own shapes and overlap line, without its two-animal rule.
 const MEASURE_SQL = `
 WITH ${COUNTRY_SHAPES_CTE}, trace AS (
   SELECT ST_Union(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(e::text), 4326))) AS g FROM json_array_elements($1::text::json) e

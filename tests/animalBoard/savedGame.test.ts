@@ -9,7 +9,7 @@
 //     pre-filled one would drop valid saves.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANIMAL_RULES, newAnimalRound, newTrail, pickSuspectSet } from '@/clueGame/animalBoard';
+import { ANIMAL_RULES, bestDecks, newAnimalRound, newTrail, pickSuspectSet } from '@/clueGame/animalBoard';
 import { animalSessionReducer } from '@/clueGame/animalSession';
 import { makeBook, poolFor } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
@@ -23,7 +23,8 @@ const animals = animalsFromPool(contentPool);
 const book = makeBook(animals);
 const ids = poolFor(animals, 'africa');
 const suspects = ids.map(id => pickSuspectSet(book, ids, id, ANIMAL_RULES, 'africa')).find(set => set !== null)!;
-const round = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId: suspects[0], place: 'africa' });
+const [deck] = bestDecks(book, suspects, 'africa', ANIMAL_RULES.clues);
+const round = newAnimalRound(book, ANIMAL_RULES, { suspects, mysteryId: suspects[0], place: 'africa', questions: deck.map(clue => clue.tag) });
 const { book: _book, ...live } = animalSessionReducer(null, { type: 'load', book, round, boardSeed: 1, trail: newTrail(ANIMAL_RULES) })!;
 /** A fresh round 1 as the hook builds it, and as a tab would save it (through JSON). */
 const fresh: Session = live;

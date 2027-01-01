@@ -49,7 +49,10 @@ const SUN = '#f2c230';
 const WORM = 'M9.5 29 Q12 26 15 28.6 T21.5 28 T27 24.5 Q29 22.5 29.5 18.5';
 const PATCH = 'M9 7.6 Q15 2.6 22 5.2 Q30.4 6 31.8 13.6 Q34 21 28.6 26.6 Q23.6 32.6 16.4 30.2 Q7.4 30.6 5.4 23 Q1.6 14.6 9 7.6Z';
 
-const young = (at: ReadonlyArray<readonly [number, number]>, r: number) => at.map(([cx, cy]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} fill={ink} />);
+/** An animal side on, no more than a body, a head and legs: which one stays open. */
+const BODY = 'M2.6 18.4 Q2.6 9.6 12.4 9.6 Q18.6 9.6 22 10.6 Q24 6.6 28.2 6.6 Q33.6 7 33.6 12 Q33.4 16.6 29.8 17.8 Q30 22 28.4 24.4 Q28.6 29.4 25.6 29.4 Q22.8 29.4 22.8 26.6 Q17 27.6 11.6 26.6 Q11.6 29.4 8.8 29.4 Q5.8 29.4 6 24.8 Q2.6 22.4 2.6 18.4Z';
+/** Dots of one size: the young of a parent, the animals of a group. */
+const dots = (at: ReadonlyArray<readonly [number, number]>, r: number) => at.map(([cx, cy]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} fill={ink} />);
 
 /** The drawing of each other tag that has one, in a round of 36 units, as the signs' (signDrawings.tsx). */
 export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
@@ -80,12 +83,39 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
     <circle cx="18" cy="18" r="17.5" fill={ink} />
     {[4, 13.5, 23, 32.5].map((y, band) => <path key={y} d={[0, 1, 2, 3, 4, 5].map(i => plate(i * 6.8 - (band % 2 ? 0 : 2.6) + 1, y)).join(' ')} fill="#cfcac0" />)}
   </>,
+  // Pointed at the tip, as a feather isn't, and grown in rings. No colour in particular: they are pale on one, dark on another.
+  'covering:scales': <>
+    <circle cx="18" cy="18" r="17.5" fill={ink} />
+    {[[1, 28], [18, 28], [35, 28], [-7.5, 19], [9.5, 19], [26.5, 19], [43.5, 19], [1, 10], [18, 10], [35, 10], [-7.5, 1], [9.5, 1], [26.5, 1], [43.5, 1], [1, -8], [18, -8], [35, -8]].map(([x, y]) => (
+      <g key={`${x} ${y}`} transform={`translate(${x} ${y})`} stroke={ink}>
+        <path d="M-8.5 -6 V2 Q-7.6 7.4 0 12.4 Q7.6 7.4 8.5 2 V-6Z" fill="#cfcac0" strokeWidth="1.6" />
+        <path d="M-5 5 Q-3 7 0 8.9 Q3 7 5 5" fill="none" strokeWidth="1.2" />
+      </g>
+    ))}
+  </>,
+  // Out of a coat, as both that have them say: straight and sharp, where hair bends. Pale with a dark edge: one's are white, in dark fur.
+  'covering:spines': <>
+    <path d="M-6 41 A24 24 0 0 1 42 41Z" fill="#a39b8b" stroke={ink} strokeWidth="1.5" />
+    {[[-1.0, 29.1, -58, 11.5], [2.6, 24.8, -43.5, 11.5], [7.1, 21.4, -29.0, 11.5], [12.4, 19.3, -14.5, 11.5], [18.0, 18.6, 0.0, 11.5], [23.6, 19.3, 14.5, 11.5], [28.9, 21.4, 29.0, 11.5], [33.4, 24.8, 43.5, 11.5], [37.0, 29.1, 58.0, 11.5], [8.1, 30.8, -44, 7.6], [12.7, 27.8, -22, 7.6], [18.0, 26.8, 0, 7.6], [23.3, 27.8, 22, 7.6], [27.9, 30.8, 44, 7.6]].map(([x, y, turn, length]) => (
+      <path key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn})`} d={`M-2 0 L0 ${-length} L2 0Z`} fill={paper} stroke={ink} strokeWidth="1.3" />
+    ))}
+    <path d="M8.4 31.6 q1.2 1.6 -0.4 3 M13.4 30.6 q1.2 1.6 -0.4 3 M18.2 29.4 q1.2 1.6 -0.4 3 M23 30.6 q1.2 1.6 -0.4 3 M28 31.6 q1.2 1.6 -0.4 3 M15.8 33 q1.2 1.4 -0.4 2.6 M20.8 33 q1.2 1.4 -0.4 2.6" fill="none" stroke={ink} strokeWidth="1.3" />
+  </>,
   'habitat:caves': <>
     <path d="M-2 31 L2.5 15 L9 6.5 L17 2.5 L27.5 5.5 L33.5 14 L38 31Z" fill="#cfcac0" stroke={ink} strokeWidth="1.5" />
     <path d="M8 31 L9 22 L12 15.5 L17 12.5 L23.5 14 L27 20 L28.5 31Z" fill={ink} />
     <path d="M13.6 13.6 L15 20 L16.8 12.2Z M20.6 12.8 L21.8 17 L23.2 13.6Z" fill="#cfcac0" />
     <path d="M7 14.5 L9.5 11.5 L9 9 M28 10 L30 15 M4.5 24 L6.2 21" fill="none" stroke={ink} strokeWidth="1.3" />
     <path d="M0 31 H36" stroke={ink} strokeWidth="1.5" />
+  </>,
+  // Where the land ends: sand, the line of surf, the sea beyond. Nothing that grows there and no shell: a coast has many kinds.
+  'habitat:marine': <>
+    <path d="M-1 8 H37 V37 H-1Z" fill={water} />
+    <path d="M-1 8 H37" stroke={ink} strokeWidth="1.5" />
+    <path d="M12 12.6 q2.2 -2.2 4.4 0 t4.4 0 M24 16.4 q2.2 -2.2 4.4 0 t4.4 0" fill="none" stroke="#1f5f7e" strokeWidth="1.4" />
+    <path d="M-1 12.6 q4.4 -1.4 5 2.4 q4.6 -0.6 4.8 3.2 q4.6 -0.4 4.8 3 q4.8 -0.4 5.2 2.8 q5 -0.6 5.8 2.4 q5 -1 6.4 1.8 q4 -1 6 1 V37 H-1Z" fill={paper} stroke={ink} strokeWidth="1.3" />
+    <path d="M-1 17.4 Q5.6 20 9.8 24 T22 30.4 T37 33 V37 H-1Z" fill="#ead9a8" stroke={ink} strokeWidth="1.3" />
+    <path d="M3 23.6 h.1 M5.6 28.4 h.1 M10.6 28 h.1 M11.4 32.4 h.1 M16.4 31.4 h.1 M20.6 33.6 h.1" stroke="#76591a" strokeWidth="1.8" />
   </>,
   // The marker stands on the land: it is what is asked, not the shore. The water is on the left, clear of the answer's sign.
   'system:terrestrial': <g transform="matrix(-1 0 0 1 36 0)">
@@ -94,6 +124,16 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
     <path d="M-1 20.5 H18.5 Q22.5 20.5 24 26.5 Q25.5 32 31 37 H-1Z" fill="#8a6a45" stroke={ink} strokeWidth="1.6" />
     <Marker x={13} y={18.5} />
   </g>,
+  // The same marker, by a wave that breaks: small waves alone are fresh water's. Not the open sea: the one that has it keeps to the coast.
+  'system:marine': <>
+    <path d="M-1 19 H37 V37 H-1Z" fill={water} />
+    <path d="M23 19 H37" stroke={ink} strokeWidth="1.5" />
+    <path d="M-1 12 Q6 3.4 14 4.6 Q22 6 22.4 12.6 Q22 16.4 18.4 16 Q15.6 15 17.2 12.4 Q12.4 11.4 11.6 17 Q11.4 24 23 27 H-1Z" fill={water} />
+    <path d="M-1 12 Q6 3.4 14 4.6 Q22 6 22.4 12.6 Q22 16.4 18.4 16 Q15.6 15 17.2 12.4 Q12.4 11.4 11.6 17 Q11.4 24 23 27" fill="none" stroke={ink} strokeWidth="1.6" />
+    <path d="M1.4 16.4 Q5.6 9.4 11.4 9 M2.4 23.4 Q4 16.6 7.4 14.4" fill="none" stroke="#1f5f7e" strokeWidth="1.4" />
+    <path d="M-1 31.6 q3 -3.4 6 0 t6 0 t6 0 t6 0 t6 0 t6 0" fill="none" stroke="#1f5f7e" strokeWidth="1.6" />
+    <Marker x={27.4} y={25} />
+  </>,
   'diet:plants': <Sprig />,
   // Not only insects: "bugs and other small animals without backbones".
   'diet:insects': <>
@@ -117,6 +157,12 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
   'activity:day': <>
     <path d={rays(18, 13.5, 8.2, 11, 36, 0, 324)} stroke={ink} strokeWidth="1.6" />
     <circle cx="18" cy="13.5" r="5.8" fill={SUN} stroke={ink} strokeWidth="1.6" />
+    <path d="M-2 28.5 H38 V38 H-2Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
+  </>,
+  'activity:night': <>
+    <path d="M-1 -1 H37 V37 H-1Z" fill={ink} />
+    <path d="M20.5 5.4 A8.4 8.4 0 1 0 25.6 18.6 A7.4 7.4 0 0 1 20.5 5.4Z" fill={paper} />
+    <path d="M28 9 h.1 M31.4 16.4 h.1 M7 7.6 h.1 M5.4 18.6 h.1 M24.4 4.6 h.1" stroke={paper} strokeWidth="2" />
     <path d="M-2 28.5 H38 V38 H-2Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
   </>,
   'activity:twilight': <>
@@ -143,6 +189,10 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
     <circle cx="16.2" cy="20.6" r="3.4" fill={ink} />
     <circle cx="21.4" cy="14.4" r="3.4" fill={ink} />
   </>,
+  'social:groups': <>
+    <path d={PATCH} fill={SKIN} stroke={ink} strokeWidth="1.5" />
+    {dots([[11, 16.4], [16.6, 11.4], [17.6, 18], [23.4, 14], [12.8, 23], [25.4, 20.4], [20, 24.6]], 2.5)}
+  </>,
   // The marker is up in the crown: it is where they live, not the tree, that is asked.
   'trees:yes': <>
     <path d="M15.5 36 V22 H20.5 V36Z" fill="#8a6a45" stroke={ink} strokeWidth="1.5" />
@@ -157,23 +207,34 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
   </>,
   'young:few': <>
     <circle cx="10" cy="18" r="6.6" fill={ink} />
-    {young([[21, 8.4], [28.6, 12.6], [21.6, 17.4], [29.4, 21.4], [21.4, 26.6]], 2.6)}
+    {dots([[21, 8.4], [28.6, 12.6], [21.6, 17.4], [29.4, 21.4], [21.4, 26.6]], 2.6)}
   </>,
   'young:many': <>
     <circle cx="9" cy="18" r="6" fill={ink} />
-    {young([[17.5, 6.5], [22.3, 5.2], [26.8, 8.2], [20.6, 10.2], [30.4, 12.4], [25, 12.8], [19.6, 14.8], [28.8, 17.2], [23.6, 17.8], [33, 17.6], [19.2, 20.4], [27.4, 22], [31.6, 23.2], [23, 24.2], [18.2, 26], [27.4, 27], [22.2, 29], [17.2, 30.8]], 1.6)}
+    {dots([[17.5, 6.5], [22.3, 5.2], [26.8, 8.2], [20.6, 10.2], [30.4, 12.4], [25, 12.8], [19.6, 14.8], [28.8, 17.2], [23.6, 17.8], [33, 17.6], [19.2, 20.4], [27.4, 22], [31.6, 23.2], [23, 24.2], [18.2, 26], [27.4, 27], [22.2, 29], [17.2, 30.8]], 1.6)}
   </>,
   'birth:eggs': <path d="M18 4.4 C24 4.4 28.4 13 28.4 20 C28.4 27 24 31.4 18 31.4 C12 31.4 7.6 27 7.6 20 C7.6 13 12 4.4 18 4.4Z" fill={SKIN} stroke={ink} strokeWidth="1.7" />,
+  // Carried inside the parent, whose outline says no more than a head, a body and legs.
+  'birth:live': <g transform="translate(1 1.2) scale(.92)">
+    <path d={BODY} fill={SKIN} stroke={ink} strokeWidth="1.8" />
+    <path transform="translate(8.8 11.4) scale(.38)" d={BODY} fill={ink} />
+  </g>,
   // The sheets under it are the years gone by.
-  'lifespan:long': <>
-    <path d="M12 11.4 H30 V29 H12Z" fill={SKIN} stroke={ink} strokeWidth="1.3" />
+  'lifespan:medium': <Calendar years="5–20" under={1} />,
+  'lifespan:long': <Calendar years="20+" under={2} />,
+};
+
+/** A calendar's sheet with the years on it. `under`: how many lie below. */
+function Calendar({ years, under }: { years: string; under: 1 | 2 }) {
+  return <>
+    {under > 1 && <path d="M12 11.4 H30 V29 H12Z" fill={SKIN} stroke={ink} strokeWidth="1.3" />}
     <path d="M9.4 9.4 H27.6 V27 H9.4Z" fill={SKIN} stroke={ink} strokeWidth="1.3" />
     <path d="M5.8 7.4 H25.2 V25 H5.8Z" fill={paper} stroke={ink} strokeWidth="1.5" />
     <path d="M5.8 7.4 H25.2 V11.4 H5.8Z" fill={ink} />
     <path d="M10.6 5.2 V8.6 M20.4 5.2 V8.6" stroke={ink} strokeWidth="2.8" />
-    <text x="15.5" y="21.8" textAnchor="middle" fontSize="9.8" fontWeight="700" fill={ink}>20+</text>
-  </>,
-};
+    <text x="15.5" y={years.length > 3 ? 21.2 : 21.8} textAnchor="middle" fontSize={years.length > 3 ? 7.4 : 9.8} fontWeight="700" fill={ink}>{years}</text>
+  </>;
+}
 
 /** Where they live, its point at (x, y). */
 function Marker({ x, y }: { x: number; y: number }) {

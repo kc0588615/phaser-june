@@ -11,7 +11,7 @@
 // Sources list; an AmphibiaWeb-sourced animal (found by probing seeds) shows its full CC BY-NC citation.
 //
 //   npm run e2e:fresh  starts its own dev server (scripts/e2e-fresh.mjs)
-//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, journal, card, requests; all by default), CHROME_PATH
+//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, journal, card, deals, requests; all by default), CHROME_PATH
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +20,7 @@ import { openPage, startBrowser } from './cdp.mjs';
 import { bundleSrc } from './e2e/bundleSrc.mjs';
 import { checkCard } from './e2e/card.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
+import { checkDeals } from './e2e/deals.mjs';
 import { drag } from './e2e/drag.mjs';
 import { checkJournal } from './e2e/journal.mjs';
 import { checkPanel } from './e2e/panel.mjs';
@@ -3407,6 +3408,7 @@ async function main() {
     if (PARTS.includes('panel')) await checkPanel({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), hints: roundHint, importSrc, outDir, check, report, screenshot });
     if (PARTS.includes('journal')) await checkJournal({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('card')) await checkCard({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
+    if (PARTS.includes('deals')) await checkDeals({ browser, base: BASE, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));

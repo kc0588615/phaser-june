@@ -54,7 +54,7 @@ export const COUNTRY_REGIONS: ReadonlyArray<readonly [string, string, string, st
   ['CUW', 'CW', 'caribbean', 'Curaçao'],
   ['CYM', 'KY', 'caribbean', 'Cayman Is.'],
   ['DMA', 'DM', 'caribbean', 'Dominica'],
-  ['DOM', 'DO', 'caribbean', 'Dominican Rep.'],
+  ['DOM', 'DO', 'caribbean', 'Dominican Republic'],
   ['GRD', 'GD', 'caribbean', 'Grenada'],
   ['HTI', 'HT', 'caribbean', 'Haiti'],
   ['JAM', 'JM', 'caribbean', 'Jamaica'],
@@ -309,7 +309,8 @@ export function regionOfCountry(code: string): string | null {
   return BY_CODE.get(code.toUpperCase())?.region ?? null;
 }
 
-/** A country's short name (Natural Earth, e.g. 'Dem. Rep. Congo'), or null when unknown. */
+/** A country's short name (Natural Earth, e.g. 'Dem. Rep. Congo'), or null when unknown. The Dominican Republic's is
+ *  written out: a clue ends with the last country's name, and "Dominican Rep.." would have two full stops. */
 export function countryName(code: string): string | null {
   return BY_CODE.get(code.toUpperCase())?.name ?? null;
 }

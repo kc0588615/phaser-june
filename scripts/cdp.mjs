@@ -11,34 +11,60 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // One command that never answers would stall a run for good: waitFor's own limit is only read between answers.
 const COMMAND_TIMEOUT_MS = Number(process.env.E2E_COMMAND_TIMEOUT_MS ?? 600_000);
 
+/** The browser, or the tab a command was for, is gone: trying again can't help. */
+export class Gone extends Error {}
+/** Chrome's code for a command to a tab that has closed. */
+const NO_SESSION = -32001;
+
 /** A minimal Chrome DevTools Protocol client over the browser's WebSocket. */
 export function connect(url) {
   const ws = new WebSocket(url);
   let nextId = 0;
   const pending = new Map();
   const listeners = [];
+  /** Why nothing can be sent any more; null while connected. */
+  let ended = null;
+  /** Fails these commands. Each gets a handler first, so one that nobody waits for any more can't end the run before its report. */
+  const giveUp = (ids, error) => {
+    for (const id of ids) {
+      const { answer, reject, timer } = pending.get(id);
+      pending.delete(id);
+      clearTimeout(timer);
+      answer.catch(() => {});
+      reject(error);
+    }
+  };
+  const end = why => { ended ??= new Gone(why); giveUp([...pending.keys()], ended); };
+  ws.onclose = () => end('Chrome is gone: its connection closed');
   ws.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     const waiting = message.id && pending.get(message.id);
-    if (waiting) {
+    if (waiting && message.error?.code === NO_SESSION) {
+      giveUp([message.id], new Gone(`${waiting.method}: ${message.error.message}`));
+    } else if (waiting) {
       pending.delete(message.id);
       clearTimeout(waiting.timer);
       if (message.error) waiting.reject(new Error(`${waiting.method}: ${message.error.message}`));
       else waiting.resolve(message.result);
     } else {
+      // Chrome doesn't answer what a tab still had to do when it closed.
+      if (message.method === 'Target.detachedFromTarget') giveUp([...pending].filter(([, { sessionId }]) => sessionId === message.params.sessionId).map(([id]) => id), new Gone('the tab has closed'));
       for (const listener of listeners) listener(message);
     }
   };
   return {
     opened: new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error(`Could not connect to ${url}`)); }),
-    send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    send: (method, params = {}, sessionId) => {
+      const { promise: answer, resolve, reject } = Promise.withResolvers();
       const id = ++nextId;
       const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method}: no answer in ${COMMAND_TIMEOUT_MS / 1000} s`)); }, COMMAND_TIMEOUT_MS);
-      pending.set(id, { resolve, reject, method, timer });
-      ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-    }),
+      pending.set(id, { answer, resolve, reject, method, timer, sessionId });
+      if (ended) giveUp([id], ended);
+      else ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+      return answer;
+    },
     on: listener => listeners.push(listener),
-    close: () => { for (const { timer } of pending.values()) clearTimeout(timer); ws.close(); },
+    close: () => { end('the browser was closed'); ws.close(); },
   };
 }
 
@@ -104,7 +130,7 @@ export async function openPage(browser, browserContextId) {
   const waitFor = async (fn, what, timeoutMs = 30_000, ...args) => {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
-      const value = await evaluate(fn, ...args).catch(() => null);
+      const value = await evaluate(fn, ...args).catch(error => { if (error instanceof Gone) throw error; return null; });
       if (value) return value;
       await sleep(250);
     }

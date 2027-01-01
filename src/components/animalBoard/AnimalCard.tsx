@@ -16,8 +16,9 @@ export function SuspectPhoto({ species, size = 120, loaded = false, alt = '' }: 
   const src = loaded ? picture : url;
   if (!src || failed) return <span className="grid h-full w-full place-items-center text-m" {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}>{species ? speciesBadge(species) : '?'}</span>;
   // Crop toward the top: in a tall photo the head sits high, and a centre crop cuts it off.
+  // Not loading="lazy": all five are wanted at the deal, and after a reload Chrome then sometimes asks for one twice.
   // eslint-disable-next-line @next/next/no-img-element -- a small remote Commons thumbnail
-  return <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover object-[50%_25%]" />;
+  return <img src={src} alt={alt} decoding="async" draggable={false} onError={() => setFailed(true)} className="h-full w-full object-cover object-[50%_25%]" />;
 }
 
 /** The red marker cross over a ruled-out animal's photo. Fills the positioned box it stands in. */

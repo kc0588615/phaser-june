@@ -21,8 +21,8 @@ const GROUP_OF = { body: 'body', habits: 'habits', habitat: 'places', range: 'pl
 const NO_PICTURE = {
   body: ['horns', 'tusks', 'big ears', 'ringed tail', 'hooves'],
   habits: ['fish eater', 'glider', 'fast runner', 'uses tools', 'hangs upside down'],
-  places: ['leaf litter', 'fog drinker', 'borrowed burrows', 'prairie dog towns', 'coral reef'],
-  life: ['pouch', 'foam nest', 'gives birth', 'striped young', 'rain breeder'],
+  places: ['leaf litter', 'fog drinker', 'borrowed burrows', 'prairie dog towns', 'hollow logs'],
+  life: ['pouch', 'foam nest', 'cub mane', 'striped young', 'rain breeder'],
 };
 /** An agent opens a picture this large as it is. */
 const SHEET_MAX = 1400;
