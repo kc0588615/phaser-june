@@ -63,7 +63,7 @@ Points for guesses, new modes, pictures, and the "corner match" idea, which the 
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -310,6 +310,25 @@ A new part, `guesses` (`parts.mjs`, `e2e.mjs`, `scripts/e2e/guesses.mjs`; the dr
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **A short finger drag ends in a click on a cell.** Design 9 relies on "after a capture, a mouse's click lands on the `<tbody>`", and the probe tried fingers only over a long drag. Probed here on the same page (`touch-action: pinch-zoom`, the `<tbody>` capturing after 10 px; this server's Chrome, 390x844 at 2x): a finger that moves 11 to 30 px across a cell's border and lifts gets `click` on the button under it (`b00` or `b01`), with or without the capture; from 40 px on there is none. So a two-cell drag that short lights both cells and then cycles one cell's guess: "no guess changed before a button" fails. The slop is the browser's and differs by device. Fix: once a drag has started, the hook swallows the click its lift makes (capture on the `<tbody>`, cleared at the next press), as the hold (`cellClick`) and the name (`skipClick`) already do. E2E: add a finger drag of 12 to 25 px over a border, across and down: both lit, no guess changed. (Probe: `/tmp/fable-probe/short.mjs`, the architect's page with a short path; temporary.)
+2. **A keyboard selection ends only by Escape or a press.** Two results. (a) Shift+arrows, then Shift+Enter on a name: the field guide opens full screen over a live selection (`cardStop` starts `full`, no press happened). The first Escape then drops a selection nobody sees and the guide stays open: finding 6's fix turned around. (b) If the bar shows for a keyboard selection (the design doesn't say), Shift+Tab into the panel's strip puts the focus on Rule out / Bring back or a note chip fully under the bar: WCAG 2.4.11 (AA). Fix: the selection drops when the focus moves outside the grid and the bar (one `focusout` check in the hook; a tap on the bar stays inside). Add both to the keyboard E2E.
+
+MISSED:
+1. **Ties in the fold.** One move often scouts several cells, and one `countRight` stamps them with the same time. At a set's boundary their order decides what the next set starts with (Habitat then Body: the Habitat guess is lost on a full dot; Body then Habitat: the new set starts with Habitat 1). The design gives no rule, and the E2E folds by itself. State one in `dotsOf` (time, then key) and use it in the test.
+2. **What the bar covers.** "The foot of the picture panel" is the notes button, Rule out / Bring back, the note chips and part of the status line; at 375x548 the whole 42 px panel. Acceptable while a selection is open, but the design and the docs should say so, and the bar needs a z-index over the panel's own (`z-10` menu button).
+3. **The full set's words don't last.** `say` shows until the next event, and the same move's next one (an answer landing, a note, a release) replaces it; phones under 560 px have no status line at all. The round-end card's "Full set!" line is the one sign every player gets. The E2E should assert that line, and read the live region by observer, not poll the ticker.
+4. **Finding 1 says more than the numbers.** At equal coverage a 75% guesser beats the coin flip under both rules (at the end 3 rounds against 4, scouted 7 against 9). What is true: judging at the end pays for filling the grid without a thought, and scouted-only limits everyone to what the moves show.
+
+SHOULD-CONSIDER:
+1. The Arguable calls stand, judged on their merits. Scouted-only: it is what the sparkle does (brief, part 1 item 3), and it keeps the dots apart from the pencil bonus, which scores only cells still hidden at a name (`scorePencils`); checked against `sets.txt`. Two a dot: right once scouted-only is chosen (three: 7 to 12 rounds). The colours: re-ran `dot-colours.mjs` on both palettes, all numbers match, the sketch's 0.059 / 0.088 / 0.029 too. The bar above the grid: yes, with MISSED 2. Say in the handoff item that a later change of `RIGHT_PER_DOT` recounts, so a player's set count can drop.
+2. One rule for "takes a guess": the grid's `canGuess` and the reducer both use the exported `live`, and the `pencil` action refuses `*:` keys, which `live` accepts for question gems.
+3. Y, N, Delete, Backspace and Shift+arrows pass when Ctrl, Meta or Alt is down, as H does (`EvidenceGrid.tsx:306`): Ctrl+N and Ctrl+Y stay the browser's.
+4. The selected state adds no text inside a hidden cell's `<td>` and no "yes" or "no" word to its label: `__cellWords` (`e2e.mjs:331-335`) checks both on every move. ", selected" in the button's label is fine.
+5. Small things for the steps: the bar's buttons use the cc `btn` classes (`CODING_STANDARDS.md`); the journal's sentence takes its number from `RIGHT_PER_DOT`; the dark tokens go in `:root[data-theme="dark"]`, the block `check-theme.mjs` reads; `useRightGuesses` stays on the client-only game screen (its `useState(readAll)` would mismatch on the prerendered globe).
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -333,5 +352,6 @@ A new part, `guesses` (`parts.mjs`, `e2e.mjs`, `scripts/e2e/guesses.mjs`; the dr
 
 - 2027-01-01 21:13 UTC · Baseline: typecheck, lint and 329 unit tests pass; the code is the one cc-group-mode verified today (4441/4441), and the E2E part `deals` passes here (68/68). Simulated the dots: at three right guesses a dot, a set takes 7 to 13 rounds on most continents when only scouted guesses count, 3 to 4 when those still hidden count at the round's end too. South America never asks range and the turtle chapter never asks habits. Random guessing is barely slower than knowing. No code changed.
 - 2027-01-01 21:28 UTC · Architecture: the architect wrote the findings and the design. Dots count right guesses when a move scouts them, two a dot, kept per deal on the device; the drag is a hook of its own. Checked: the code it cites, and its contrast numbers by running the script on its palette; all match. No code changed.
+- 2027-01-01 21:39 UTC · Fable review: APPROVE_WITH_CHANGES, two MUST-FIX for the Revision stage: a short finger drag still ends in a click on a cell, and a keyboard selection must drop when the focus leaves the grid. Checked: its probe, run again here, shows the click after a 30 px drag and none from 40 px (kept as `$S/scripts/short-drag-probe.mjs`). No code changed.
 
 ## Summary
