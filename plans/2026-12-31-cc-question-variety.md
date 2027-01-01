@@ -2,7 +2,7 @@
 mission: cc-question-variety
 project: critter-connect
 branch: agent/cc-question-variety
-status: active
+status: done
 started: 2026-12-31 18:33 UTC
 ---
 
@@ -861,6 +861,7 @@ SHOULD-CONSIDER:
   | region:caribbean | 0 | 0.6 |
 
   No question is gone. `size:tiny` and `system:marine` still never come up on a continent. The bot finds the mystery as often as before, within 1 point; three stars move by at most 2 points (Oceania and "Surprise me", careful).
+- **S20.** Verification 4, the 21 check names the baseline had and the final run hasn't: 3 are S6's new name. The other 18 are the looks at three drawn questions (by twilight, fur, forest), which the draw replaced with three others (by day, bare skin, desert), 18 looks again. No check is lost.
 
 ## Log
 
@@ -881,10 +882,27 @@ SHOULD-CONSIDER:
 - 2027-01-01 00:11 UTC · Step 7: the field guide and the screen-reader labels now ask "Oldest known lived 5 to 20 years?". Looked at on the Jaguar's card (South America, seed 6) at 320, 390 and 1280 px, light and dark, open and answered: two lines on phones, one on desktop, nothing cut (`$S/lifespan-look/`, made by `$S/scripts/look-lifespan.mjs`). Typecheck, lint and 329 unit tests pass; E2E `deals,card` on the live pool 229/229, nothing not reached.
 - 2027-01-01 00:14 UTC · Step 8: `cdp.mjs` sends Chrome's "no such tab" answer through `giveUp`, so a command nobody waits for can't end the run. `no-session.mjs`: exit 1 before, exit 0 now, and an awaited command still fails with `Gone`; any other error that nobody waits for still ends Node. `hang`, `lanes` and `killed` as in §4's table; the live board check OK; `e2e:site` 444/444; typecheck, lint and 329 unit tests pass.
 - 2027-01-01 00:37 UTC · Step 9: when a part's wait times out, every request still on its way is named as unended, with the wait's message. Shown to fail: with the pool held back, `requests` fails both "the checks ran to the end" and "every request ended", and the second names `/api/clue-game/pool/` (`$S/pool-held.log`); before, the second passed. The fault is out again: `requests` 121/121, `unended` empty; typecheck, lint and 329 unit tests pass. Photo proof again: 302 of 302 reloads asked for each photo once (`$S/repeat-fixed.txt`; step 1's in `repeat-fixed-step1.txt`).
+- 2027-01-01 01:26 UTC · Verification, on `7d2438b9`: typecheck, lint, 329 unit tests and the build pass; `live-questions.mjs` on the built app all OK. Full E2E, seed 7, live pool: **3990/3990**, exit 0, nothing not reached, no console error, no failed or unended request. No check lost (S20). Artifact `$S/e2e-final/`. `origin/main` is still `2f3d5872`.
 
 ## Summary
 
-To be written after the Verification. From the code review, for the owner (suggestions, not done):
+**A group of five animals now asks different questions when it comes back.** Each round draws its four questions from all the decks that are as good as the best one, with rarely usable questions likelier. The draw uses the seed and the group only, never the mystery. The same seed gives the same round, and a group doesn't repeat its questions twice in a row. The turtle chapter is unchanged.
+
+- **Questions.** On the continents 54 different questions come up, 46 before. New, in 100 rounds: 5 to 20 years 6.9, groups 3.1, scales 2.5, at night 2.3, gives birth 1.9, coasts and sea 1.0, spines 0.6, Caribbean 0.6. None is gone. `size:tiny` and `system:marine` still never come up on a continent. "Surprise me" asks both. All counts: `$S/question-counts.md`.
+- **Difficulty.** The bot finds the mystery as often as before, within 1 point. Three stars move by at most 2 points.
+- **Eight drawings,** all named by the test readers, none false. Night, groups, scales and 5–20 years passed at the first try. Spines, coasts and sea, sea and gives birth were redrawn once and then passed. Three small remarks stay (S11).
+- **Two animals with no continent.** Livingstone's Flying Fox now has the Comoros (Africa) and the Hispaniolan Solenodon the Dominican Republic (North America). Haiti is left out: only 0.8% of the mapped range is there, and a country needs 5%. Both wait for the owner's content build on the live database. Until then only "Surprise me" deals them.
+- **Repeated photo requests.** Chrome itself asked again for photos marked `loading="lazy"`: 4 of 134 loads. Why Chrome does it isn't fully known. Without the attribute, 608 of 608 loads asked for each photo once.
+- **The request that never ended** didn't come back, so its cause is still unknown. If it does, the run no longer hangs: it fails one check that names the address.
+- **Wording.** The lifespan question now asks for the oldest known age, because that is what the record holds.
+
+**Verification:** 3990 of 3990 E2E checks, seed 7; typecheck, lint, 329 unit tests and the build pass. Artifact: `$S/e2e-final/` (`report.json`, `run.log`, screenshots, `drawings.png`, `new-eight.png`, the counts, the bot's tables). To repeat it, on the same commit: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=75 npm run e2e:fresh`.
+
+**Reviews:** Fable, Astra and Gemini on the design, and Astra on the code: all APPROVE_WITH_CHANGES. Every MUST-FIX is done.
+
+**For the owner,** in the handoff item that is posted at the release: run the content build from WSL, judge the eight drawings, and two small calls (Haiti, and the sloth in the Caribbean).
+
+**Suggestions from the code review, not done:**
 
 - `scripts/e2e/deals.mjs`: report an interception that fails for another reason than a closed page; today every failure there is let go.
 - `scripts/balance-044.ts --deals`: list each best deck, as the design says; today it prints their number, the counts per question and a fingerprint of all of them.
