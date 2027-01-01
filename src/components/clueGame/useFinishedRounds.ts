@@ -4,10 +4,12 @@ import { deviceKeys, readDevice, readUnsaved, retryUnsaved, writeDevice } from '
 
 /** Then the round's deal. A key of its own for each round: two tabs that end one at the same moment can't lose either, as they would in a shared total. */
 const PREFIX = 'critter-connect:round:v1:';
+/** A deal: the board's seed and the mystery's id. A round under any other key is a stray copy. */
+const DEAL = /^\d+:\d+$/;
 
 /** What storage holds stands: the first end of a deal counts. */
 const readRound = (key: string): FinishedRound | null => parseRound(readDevice(key)) ?? parseRound(readUnsaved(key));
-const readRounds = (): FinishedRound[] => deviceKeys(PREFIX).flatMap(key => readRound(key) ?? []);
+const readRounds = (): FinishedRound[] => deviceKeys(PREFIX).filter(key => DEAL.test(key.slice(PREFIX.length))).flatMap(key => readRound(key) ?? []);
 
 /** Keeps the round unless its deal is kept already. */
 function saveRound(deal: string, round: FinishedRound): void {

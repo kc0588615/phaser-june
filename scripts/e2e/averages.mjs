@@ -170,22 +170,26 @@ export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, 
   const FAULTS = [
     '', '{', 'null', '5', '"found"', '[]', '{}', ...Object.keys(good).map(without),
     ...Object.entries({
-      at: ['someday', '', 5, null], place: ['atlantis', 'toString', '', 5], chapter: ['', 5, 'turtles'], group: ['pisces', 'constructor', 'Aves', null],
+      // JavaScript reads "5" as a day in 2001 and February 31 as March 3.
+      at: ['someday', '', '5', '2026-12-20', '2026-02-31T12:00:00.000Z', 5, null], place: ['atlantis', 'toString', '', 5], chapter: ['turtles'], group: ['pisces', 'constructor', 'Aves', null],
       found: ['true', 1, null], moves: [-1, 1.5, '7', 1e300, null],
     }).flatMap(([key, values]) => values.map(value => ({ ...good, [key]: value }))),
+    ...['', ' ', 5].map(chapter => ({ ...good, place: null, chapter })), // a place beside them would be a fault of its own
   ];
-  const bad = Object.fromEntries(FAULTS.map((fault, i) => [`${2000 + i}:1`, fault]));
+  // Good rounds, but no deal has such a key: a copy of a round would count again.
+  const NO_DEALS = ['', '12', ':1', '12:', 'a:1', '12:1:copy', ' 12:1', '-12:1', '1.5:1'];
+  const bad = { ...Object.fromEntries(FAULTS.map((fault, i) => [`${2000 + i}:1`, fault])), ...Object.fromEntries(NO_DEALS.map(key => [key, good])) };
   const rounds = { '3000:1': { ...good, more: 'a field nobody knows' }, '3001:2': { ...good, at: '2026-12-22T12:00:00.000Z', place: null, chapter: 'turtles', group: 'reptilia', found: false } };
   // A running round that keeps back neither groups nor continents.
   const open = gameOn(tab, 'africa', seedFor('africa', kinds => !['region', 'covering', 'birth'].some(kind => kinds.includes(kind))));
   await open.deal();
   await plantRounds(tab, { ...bad, ...rounds });
   await reloadGame(open);
-  await checkShown(`beside ${FAULTS.length} malformed texts, the two good rounds show and nothing else`, Object.values(rounds));
+  await checkShown(`beside ${FAULTS.length} malformed texts and ${NO_DEALS.length} keys that are no deal, the two good rounds show and nothing else`, Object.values(rounds));
   const own = await dealNow(tab);
   await plantRounds(tab, { ...bad, [own]: '{"at":' });
   await reloadGame(open);
-  await checkShown('with only malformed texts, no round is counted yet, and no date is given', []);
+  await checkShown('with only malformed texts and keys, no round is counted yet, and no date is given', []);
   await findIt();
   const { mysteryId } = await clueOf(tab), { at: _at, ...written } = (await keptRounds(tab))[own];
   check('journal: averages: a malformed text under a round\'s own key is written over', same(written, { place: 'africa', chapter: null, group: classOf(mysteryId), found: true, moves: 0 }), JSON.stringify(written));

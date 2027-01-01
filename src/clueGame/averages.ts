@@ -6,7 +6,7 @@ import { CONTINENT_NAMES, type ContinentKey } from '@/clueGame/regions';
 
 /** A round that ended, as the device keeps it. */
 export interface FinishedRound {
-  /** When it was counted. */
+  /** When it was counted, as `toISOString` writes it. */
   at: string;
   /** Null for "Surprise me" and for a chapter's round. */
   place: ContinentKey | null;
@@ -24,6 +24,13 @@ export interface Tally { played: number; found: number; moves: number }
 
 const isContinent = (value: unknown): value is ContinentKey => typeof value === 'string' && Object.hasOwn(CONTINENT_NAMES, value);
 
+/** As `toISOString` writes it. JavaScript also reads "5" as a day, and February 31 as March 3. */
+function isTime(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const ms = Date.parse(value);
+  return !Number.isNaN(ms) && new Date(ms).toISOString() === value;
+}
+
 /** A stored round; null for anything that isn't one. */
 export function parseRound(text: string | null): FinishedRound | null {
   if (!text) return null;
@@ -35,9 +42,9 @@ export function parseRound(text: string | null): FinishedRound | null {
   }
   if (!value || typeof value !== 'object') return null;
   const { at, place, chapter, group, found, moves } = value as Record<string, unknown>;
-  if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
+  if (!isTime(at)) return null;
   if (place !== null && !isContinent(place)) return null;
-  if (chapter !== null && (typeof chapter !== 'string' || chapter === '')) return null;
+  if (chapter !== null && (typeof chapter !== 'string' || chapter.trim() === '')) return null;
   if (place !== null && chapter !== null) return null;
   if (!isAnimalClass(group) || typeof found !== 'boolean') return null;
   if (typeof moves !== 'number' || !Number.isSafeInteger(moves) || moves < 0) return null;
