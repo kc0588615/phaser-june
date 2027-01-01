@@ -16,10 +16,11 @@
 import type { Cell, ExplodePhase, Special } from '@/game/BoardModel';
 import type { GemType } from '@/game/constants';
 import {
-  FAMILY_TREE_RANKS, PREFIX_CATEGORY, likeness, prefixOf, questionText, shortQuestionText,
+  FAMILY_TREE_RANKS, PREFIX_CATEGORY, isFrom, likeness, prefixOf, questionText, shortQuestionText,
   type Animal, type Book, type ChargeCategory, type FieldNote,
 } from '@/clueGame/questionMatch';
 import { clueFace } from '@/clueGame/clueFaces';
+import type { Origin } from '@/clueGame/origin';
 import { neverAsked } from '@/clueGame/traits';
 import { SIGNS, heldSigns, witnessSentence, type SignTable } from '@/clueGame/signs';
 import { REGIONS, type ContinentKey } from '@/clueGame/regions';
@@ -221,8 +222,13 @@ export function bestDecks(book: Book, set: readonly number[], place: ContinentKe
  * A round's suspects (sorted ids): the seed animal and its closest look-alikes from the pool (relatives first, then the
  * most shared traits). A look-alike that no full yes/no question could tell from the others is skipped for the next
  * one (the two long-beaked echidnas, two poison frogs). Null when the seed can't make a set with a clue deck.
+ * `withoutRegions`: the questions that tell a look-alike from the others may not be Range ones, so the round needn't ask
+ * any. That looks at every question, not at `fullTable`: its one question a split is often the Range one.
  */
-export function pickSuspectSet(book: Book, pool: readonly number[], seedId: number, rules: AnimalRules, place: ContinentKey | null): number[] | null {
+export function pickSuspectSet(book: Book, pool: readonly number[], seedId: number, rules: AnimalRules, place: ContinentKey | null, withoutRegions = false): number[] | null {
+  const cluesOn = (ids: readonly number[]) => (withoutRegions
+    ? questionGroups(book, ids, place).flat().filter(({ tag }) => prefixOf(tag) !== 'region')
+    : fullTable(book, ids, place));
   const tree = animal(book, seedId).familyTree;
   const closeness = (id: number) => FAMILY_TREE_RANKS.filter(rank => animal(book, id).familyTree[rank].latin === tree[rank].latin).length;
   const order = pool.filter(id => id !== seedId)
@@ -230,7 +236,7 @@ export function pickSuspectSet(book: Book, pool: readonly number[], seedId: numb
   const set = [seedId];
   for (const id of order) {
     if (set.length === rules.suspects) break;
-    if (tellsApart(fullTable(book, [...set, id], place), set.length + 1)) set.push(id);
+    if (tellsApart(cluesOn([...set, id]), set.length + 1)) set.push(id);
   }
   if (set.length < rules.suspects || rankedDecks(book, set, place, rules.clues).next().done) return null; // any deck will do
   return set.sort((a, b) => a - b);
@@ -277,18 +283,17 @@ function sameNote(saved: unknown, fresh: WitnessNote | undefined): boolean {
 
 /**
  * Content can change between visits (the owner's content build lands after the deploy): a saved round resumes only if
- * every suspect (and the mystery) is still in the book and, on a continent, still lives there, and the book would deal
+ * every suspect (and the mystery) is still in the book and its `origin` may still deal it, and the book would deal
  * it the same clue rows and witness notes now. Ids first, so witnessNotes never meets an id the book lacks; notes
  * compare on what the player reads (sign, text, fits, also), and the log's note entries must be the collected notes in
  * order. A malformed saved note or log entry returns false, never throws.
  */
-export function roundStillFits(book: Book, round: AnimalRound): boolean {
-  const place = round.place;
-  const inBook = book.byId.has(round.mysteryId) && round.suspects.every(id => {
+export function roundStillFits(book: Book, round: AnimalRound, origin: Origin = round.place): boolean {
+  const mayDeal = (id: number) => {
     const found = book.byId.get(id);
-    return found !== undefined && (place === null || found.continents.includes(place));
-  });
-  if (!inBook) return false;
+    return found !== undefined && isFrom(found, origin);
+  };
+  if (!mayDeal(round.mysteryId) || !round.suspects.every(mayDeal)) return false;
   const rowsFit = round.orders.every(order => round.suspects.every((id, i) =>
     book.traits.get(id)?.get(prefixOf(order.tag))?.has(order.tag) === order.row[i]));
   if (!rowsFit) return false;

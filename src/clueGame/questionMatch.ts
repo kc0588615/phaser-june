@@ -2,6 +2,7 @@
 // categories and the trait prefixes each asks about, each question's full, short and column text, the Animal
 // type the content builds (questionMatchContent.ts), the book that looks animals up, poolFor and likeness.
 // Pure: no DOM, no Phaser.
+import { isInGroup, isRoundGroup, type Origin } from '@/clueGame/origin';
 import type { ContinentKey } from '@/clueGame/regions';
 import { REGIONS } from '@/clueGame/regions';
 
@@ -178,10 +179,15 @@ export function makeBook(animals: readonly Animal[]): Book {
   };
 }
 
-/** The animals a place holds: every animal on that continent, or everyone when there's no place. */
-export function poolFor(animals: readonly Animal[], place: ContinentKey | null): number[] {
-  return animals.filter(a => !place || a.continents.includes(place)).map(a => a.id);
+/** Whether an origin may deal this animal. */
+export function isFrom(animal: Animal, origin: Origin): boolean {
+  if (origin === null) return true;
+  if (isRoundGroup(origin)) return isInGroup(origin, { class: animal.familyTree.class.latin, order: animal.familyTree.order.latin });
+  return animal.continents.includes(origin);
 }
+
+/** The animals an origin may deal. */
+export const poolFor = (animals: readonly Animal[], origin: Origin): number[] => animals.filter(animal => isFrom(animal, origin)).map(({ id }) => id);
 
 /** How alike two animals' records are: +1 for each kind of trait they share, -1 for each they differ on (no record: 0). */
 export function likeness(book: Book, a: number, b: number): number {

@@ -12,9 +12,9 @@ import {
 import { animalDebugSummary, animalSessionReducer, liveHighlights } from '@/clueGame/animalSession';
 import { clueFace } from '@/clueGame/clueFaces';
 import { boardSeedOf, dealRound, dealerFor, rngAfter, type Dealer, type DealtRound } from '@/clueGame/dealer';
-import { MIN_PLACE_ANIMALS } from '@/clueGame/places';
+import { continentIn } from '@/clueGame/origin';
 import { POOL_LOAD_ERROR, POOL_URL, type CluePool, type PoolSpecies } from '@/clueGame/pool';
-import { makeBook, poolFor, type Animal, type Book } from '@/clueGame/questionMatch';
+import { makeBook, type Animal, type Book } from '@/clueGame/questionMatch';
 import { animalsFromPool } from '@/clueGame/questionMatchContent';
 import { continentOf, type ContinentKey } from '@/clueGame/regions';
 import { photoAt, speciesBadge } from '@/clueGame/speciesInfo';
@@ -112,11 +112,9 @@ export function useAnimalSession(chapterBoard?: ChapterBoard) {
         const pool = await getJson<CluePool>(POOL_URL);
         const animals = animalsFromPool(pool);
         if (cancelled) return;
-        const onContinent = requested ? poolFor(animals, requested) : [];
-        const continent = onContinent.length >= MIN_PLACE_ANIMALS ? requested : null;
-        const ids = continent ? onContinent : poolFor(animals, null);
         const book = makeBook(animals);
-        const dealer = given ? null : dealerFor(book, ids, continent, ANIMAL_RULES);
+        const dealer = given ? null : dealerFor(book, requested, ANIMAL_RULES);
+        const continent = continentIn(dealer?.origin ?? null);
         if (dealer?.sets.length === 0) {
           setLoadError('Not enough animals that can be told apart yet.');
           return;

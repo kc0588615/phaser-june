@@ -2,7 +2,7 @@
 // four that tell it apart; the same seed deals the same; no round repeats the questions of the one before; a saved round
 // keeps its own; the two animals that got a country only with that plan come up on their continents; and a round that asks
 // a question few groups can keeps every label back that answers it. The seeds are searched for, whatever seed the run has.
-// The last block deals in Node only, 500 games a place, and counts what is asked.
+// The last blocks deal in Node only, 500 games a place and 500 an animal group, and count what is asked.
 // Two pools: the one the server answers, and "placed", built from this repo's profiles: what the server answers after the
 // next content build. Once that has run they are the same.
 import { openPage } from '../cdp.mjs';
@@ -11,7 +11,7 @@ import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
 import { GUIDE, showGuide } from './guideCard.mjs';
 import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
-import { CONTINENTS, EXPLORE_KEY, SEEDS, roundDealer, savedRounds } from './savedRounds.mjs';
+import { CONTINENTS, EXPLORE_KEY, GROUPS, SEEDS, roundDealer, savedRounds } from './savedRounds.mjs';
 
 /** How often one group is dealt, and the fewest different sets of questions it must then have asked. */
 const DEALS = 6, FEWEST_DECKS = 3;
@@ -22,6 +22,10 @@ const PLACED = [[45, 'africa'], [49, 'north-america']];
 /** Questions that a continent must ask now and then: those never asked while a group's four were fixed, and those whose share moved most. */
 const ASKED = ['lifespan:medium', 'social:groups', 'covering:scales', 'activity:night', 'birth:live', 'habitat:marine', 'covering:spines',
   'young:one', 'young:few', 'lifespan:long', 'birth:eggs', 'system:freshwater', 'habitat:shrubland', 'diet:mixed', 'habitat:savanna'];
+/** The class each group is, by the pool's own word: said here, not read from the game's table. */
+const CLASS_OF = { mammals: 'mammalia', birds: 'aves', amphibians: 'amphibia' };
+/** The share of a group's games that may ask about more than one region. Today none does; before its fives were picked for it, most amphibian rounds did. */
+const MANY_REGIONS = 0.1;
 const CARIBBEAN = 'region:caribbean'; // only the placed pool can ask it: it needs the Solenodon
 
 const kindOf = tag => tag.slice(0, tag.indexOf(':'));
@@ -109,7 +113,7 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
     };
     /** Deals round 1 of a seed in this tab, anew each time, and reads it. */
     const dealIn = async (tab, continent, seed) => {
-      const game = savedRounds(tab, { base, seed, continent });
+      const game = savedRounds(tab, { base, seed, origin: continent });
       await game.deal();
       return { game, seen: await tab.evaluate(readRound) };
     };
@@ -268,6 +272,35 @@ export async function checkDeals({ browser, base, setUpPage, watch, importSrc, c
       check(`deals: ${SEEDS} games a place, ${name} pool: the continents ask each of ${wanted.length} questions that once were rare or never came`, never.length === 0, never.join());
     }
     lap('counts');
+
+    // ---- What an animal group deals ----
+
+    report.deals.groups = {};
+    for (const [name, from] of [['live', live], ['placed', placed]]) for (const group of GROUPS) {
+      const members = new Set(from.pool.species.filter(({ className }) => className?.toLowerCase() === CLASS_OF[group]).map(({ id }) => id));
+      const label = `deals: ${SEEDS} games of ${group}, ${name} pool`;
+      const wrong = [], strangers = [], sameKey = [], regions = {};
+      for (let seed = 1; seed <= SEEDS; seed++) {
+        const [dealt] = from.roundsOf(group, seed), [anywhere] = from.roundsOf(null, seed), { suspects } = dealt.round, tags = from.tagsOf(dealt.round);
+        const found = faults(from, suspects, tags);
+        if (found.length > 0) wrong.push({ seed, tags, found });
+        if (!suspects.every(id => members.has(id))) strangers.push({ seed, suspects });
+        // A finished round is kept under these two numbers.
+        if (dealt.boardSeed === anywhere.boardSeed && dealt.round.mysteryId === anywhere.round.mysteryId) sameKey.push(seed);
+        const asked = tags.filter(tag => kindOf(tag) === 'region').length;
+        regions[asked] = (regions[asked] ?? 0) + 1;
+      }
+      const inFives = new Set(from.fivesOf(group).flat()), never = [...members].filter(id => !inFives.has(id));
+      const many = Object.entries(regions).reduce((sum, [asked, games]) => sum + (asked > 1 ? games : 0), 0);
+      const perRound = Object.entries(regions).reduce((sum, [asked, games]) => sum + asked * games, 0) / SEEDS;
+      (report.deals.groups[name] ??= {})[group] = { animals: members.size, regionQuestions: regions, perRound, manyRegions: many };
+      check(`${label}: every round's questions are a good set`, wrong.length === 0, `${wrong.length} wrong: ${JSON.stringify(wrong.slice(0, 3))}`);
+      check(`${label}: all five animals are of the group`, members.size > 0 && strangers.length === 0, `${members.size} in it; ${JSON.stringify(strangers.slice(0, 3))}`);
+      check(`${label}: every animal of the group is in one of its fives`, members.size > 0 && never.length === 0, never.join());
+      check(`${label}: few rounds ask about more than one region`, many < MANY_REGIONS * SEEDS, JSON.stringify(regions));
+      check(`${label}: no round is kept under the key of the same seed's "Surprise me" round`, sameKey.length === 0, sameKey.join());
+    }
+    lap('groups');
     check('deals: the checks ran to the end', true);
   } catch (error) {
     check('deals: the checks ran to the end', false, error.message);

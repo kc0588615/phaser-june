@@ -12,7 +12,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** `seedFor`, `newTab` (a second tab on the same device), `inFront` and `lap` as journal.mjs has them. `classOf`: an animal's class by id, in lower case; `nameOf`: its name as a button says it. */
 export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, base, seedFor, classOf, nameOf, lap, check }) {
   const { evaluate, waitFor } = tab;
-  const gameOn = (at, continent, seed) => savedRounds(at, { base, seed, continent });
+  const gameOn = (at, continent, seed) => savedRounds(at, { base, seed, origin: continent });
   const cardUp = at => at.waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
   const clueOf = at => at.evaluate(() => window.__cc.clue());
   const reloadGame = game => game.load(() => tab.page('Page.reload'));

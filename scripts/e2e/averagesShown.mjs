@@ -24,7 +24,7 @@ export async function checkAveragesShown({ tab, base, seedFor, classOf, classNam
   check('journal: averages: every class in the game has a name there', classesInPool.length === 4 && unnamed.length === 0, JSON.stringify({ classesInPool, unnamed }));
 
   // A round that keeps back neither groups nor continents, so a reload shows what is planted.
-  const open = savedRounds(tab, { base, continent: 'africa', seed: seedFor('africa', kinds => !['region', 'covering', 'birth'].some(kind => kinds.includes(kind))) });
+  const open = savedRounds(tab, { base, origin: 'africa', seed: seedFor('africa', kinds => !['region', 'covering', 'birth'].some(kind => kinds.includes(kind))) });
   /** Nothing in the open section is wider than the journal, on the narrowest phone. */
   const checkFit = async label => {
     await setSize(narrow);
@@ -66,7 +66,7 @@ export async function checkAveragesShown({ tab, base, seedFor, classOf, classNam
   // ---- A round that ends with the journal open ----
 
   // It asks covering, so it keeps the groups back until then. Its last look-alike, ruled out, stands beside the one match left to make.
-  const ending = savedRounds(tab, { base, continent: 'north-america', seed: seedFor('north-america', kinds => kinds.includes('covering') && !kinds.includes('region')) });
+  const ending = savedRounds(tab, { base, origin: 'north-america', seed: seedFor('north-america', kinds => kinds.includes('covering') && !kinds.includes('region')) });
   await ending.deal();
   await plantRounds(tab, byDeal([round('north-america', 'aves', true, 10), round('asia', 'mammalia', false, 30)]));
   const { suspects, mysteryId, kinds } = await evaluate(() => { const { suspects, mysteryId, orders } = window.__cc.clue(); return { suspects, mysteryId, kinds: orders.map(({ tag }) => tag) }; });

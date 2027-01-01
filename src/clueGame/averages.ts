@@ -1,6 +1,7 @@
 // The player's averages (plan 2027-01-01-cc-units-and-stats): moves per find and rounds found, for all rounds, per
 // continent and per animal group. Every number is counted from the finished rounds the device keeps, one by one
 // (`useFinishedRounds`); no total is stored. Pure.
+import { isContinent } from '@/clueGame/origin';
 import { CLASS_NAMES, isAnimalClass, type AnimalClass } from '@/clueGame/questionMatch';
 import { CONTINENT_NAMES, type ContinentKey } from '@/clueGame/regions';
 
@@ -21,8 +22,6 @@ export interface FinishedRound {
 
 /** `moves`: those of the finds only. */
 export interface Tally { played: number; found: number; moves: number }
-
-const isContinent = (value: unknown): value is ContinentKey => typeof value === 'string' && Object.hasOwn(CONTINENT_NAMES, value);
 
 /** As `toISOString` writes it. JavaScript also reads "5" as a day, and February 31 as March 3. */
 function isTime(value: unknown): value is string {

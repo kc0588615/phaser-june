@@ -80,7 +80,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     watch(tab.sessionId);
     await setUpPage(page);
 
-    const { load, saved, deal, firstDeal, resumeWith, steadyFrames } = savedRounds(tab, { base, seed, continent: CONTINENT });
+    const { load, saved, deal, firstDeal, resumeWith, steadyFrames } = savedRounds(tab, { base, seed, origin: CONTINENT });
     const setSize = ([width, height]) => page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 600 ? 2 : 1, mobile: width < 600 });
 
     /** The table, the notes and the board as they stand, in px. */
@@ -512,7 +512,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     /** The longest name on any continent, a letter longer than the longest turtle's. */
     const checkContinentName = async () => {
       const { id } = animals.find(({ name }) => name === LONGEST_ON_CONTINENTS);
-      const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { suspects, notesLeft }) => suspects.includes(id) && notesLeft.length >= NOTES) });
+      const game = savedRounds(tab, { base, origin: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { suspects, notesLeft }) => suspects.includes(id) && notesLeft.length >= NOTES) });
       await game.deal();
       await game.resumeWith(({ session: { round } }) => collect(round, NOTES));
       await checkLongestName('a continent', id, LONGEST_ON_CONTINENTS);
@@ -530,7 +530,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       report.panel.wordsCard = { undrawn: undrawn.length, shown: {} };
       for (const [name, wanted] of [['the longest', longest(({ sign }) => sign.length)], ['one with an "or"', longest(({ also }) => also.join(' or ').length)]]) {
         const isWanted = note => keyOf(note) === keyOf(wanted);
-        const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => notesLeft.some(isWanted)) });
+        const game = savedRounds(tab, { base, origin: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => notesLeft.some(isWanted)) });
         await game.deal();
         const { notesLeft } = game.firstDeal().session.round, last = notesLeft.findIndex(isWanted), note = notesLeft[last];
         await game.resumeWith(({ session: { round } }) => collect(round, last + 1)); // a saved round keeps its notes' order
@@ -567,7 +567,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
     const checkDrawnNote = async () => {
       const isDrawnAlone = note => !isUndrawn(note.sign) && note.also.length === 0;
       const drawn = Object.keys(SIGNS).filter(sign => witnessSentence(sign) !== null && !isUndrawn(sign)).map(signPhrase);
-      const game = savedRounds(tab, { base, continent: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => isDrawnAlone(notesLeft[0])) });
+      const game = savedRounds(tab, { base, origin: CONTINENT, seed: seedFor(CONTINENT, (_kinds, _mystery, { notesLeft }) => isDrawnAlone(notesLeft[0])) });
       await game.deal();
       const [note] = game.firstDeal().session.round.notesLeft;
       await game.resumeWith(({ session: { round } }) => collect(round, 1));
@@ -612,7 +612,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
             if (seed) break;
           }
           if (!seed) throw new Error(`no continent deals a question whose picture is a ${kind} and whose answer is ${answer}`);
-          const game = savedRounds(tab, { base, continent, seed });
+          const game = savedRounds(tab, { base, origin: continent, seed });
           await game.deal();
           for (const state of ['open', answer]) {
             await game.resumeWith(({ session: { round } }) => { const order = round.orders.find(other => other.tag === tag); order.have = round.rules.orderSize - (state === 'open' ? 1 : 0); if (state !== 'open') order.answer = state; });
@@ -1308,7 +1308,7 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
 
     /** "Surprise me" can ask four regions too far apart for one map: up to three captions under it. A chapter has two at most. */
     const checkFourRegions = async () => {
-      const game = savedRounds(tab, { base, continent: null, seed: seedFor(null, kinds => kinds.every(kind => kind === 'region'), { seeds: FAR_SEEDS }) });
+      const game = savedRounds(tab, { base, origin: null, seed: seedFor(null, kinds => kinds.every(kind => kind === 'region'), { seeds: FAR_SEEDS }) });
       await game.deal();
       const answers = {};
       await game.resumeWith(({ session: { round } }) => { answerRegions(round, answers); collect(round, 2); });

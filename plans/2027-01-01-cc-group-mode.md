@@ -571,7 +571,7 @@ Six steps of work, then the final verification. One item is one session. "§1" t
 
 ### Checklist
 
-- [ ] **S1. What a round is dealt from, and the groups' draw.** §1 (Origin, the dealer), §3, and of §8 the proof, the bot and `deals`. First because all the rest stands on it, and because it alone can change what continents deal. Nothing new shows yet.
+- [x] **S1. What a round is dealt from, and the groups' draw.** §1 (Origin, the dealer), §3, and of §8 the proof, the bot and `deals`. First because all the rest stands on it, and because it alone can change what continents deal. Nothing new shows yet.
   - **Before any change,** write down what today's code deals. `git diff --stat 1b26a141 -- src scripts db` must print nothing; then this is `1b26a141`.
     - New `$S/scripts/same-deals.mjs <file>`, on the model of the `same` mode of `$S/experiments/final-draw.mjs`: three rounds of 500 seeds for "Surprise me" and the five continents, and the chapter's three boards for 50 seeds (`boardSeedOf` and `newAnimalRound` for each round in `CHAPTERS`). It must run on the code before and after: `dealerFor` takes `(book, ids, place, rules)` today and `(book, asked, rules)` afterwards, so choose by `dealerFor.length` (4, then 3). Write `$S/deals-before.txt`.
     - `node scripts/run-typescript.mjs scripts/balance-044.ts --deals --places world,africa,asia,north-america,south-america,oceania > $S/bot-deals-before.txt`
@@ -792,6 +792,8 @@ Written before the code. Each has a check that must fail if it happens.
 - **Turtles opens a card like the other groups, and its Play opens the chapter's home.** Its card says that finds from any game count.
 - **On the groups tab the globe shows the whole world, without dots, with all finds or the picked group's.** (Must do 8.)
 - **No new website screenshots.** It isn't one step.
+- 2027-01-01, S1. `GlobeGroup` ties each key to its chapter in its type (the three round groups have none, Turtles has one), so no code can treat Turtles as rounds. The `groups` lap of `deals` runs on both pools, the server's and this repo's profiles, as the lap before it does.
+- The bot's `--places europe` now deals from everywhere, as the game does, and a name the game has no rounds for stops it.
 
 ## Log
 
@@ -802,5 +804,6 @@ Written before the code. Each has a check that must fail if it happens.
 - 2027-01-01 14:23 UTC · Gemini review: APPROVE_WITH_CHANGES, 1 MUST-FIX (with class known and order kept back, the journal's Mammals header would count finds its orders don't). Reproduced with the real records: 108 of 500 mammal rounds. Its first suggestion is the better fix for Astra's storage key. For the Revision. No code changed.
 - 2027-01-01 14:37 UTC · Revision: all five MUST-FIX items resolved in the design (asked and dealt origin; the `aria-pressed` rows; the group's name in the board's seed; a resumed round checked against its group; one count for a class). Measured again on the revised draw: amphibians 0.89 region questions a round, no shared storage key in 2000 seeds a group, continents and "Surprise me" deal the same bytes, balance within the bot's error. Checked against the code and the experiments' output. No code changed.
 - 2027-01-01 14:46 UTC · Steps: six steps of work (S1 draw and origin, S2 address, S3 what is kept back and stored, S4 tabs and cards, S5 globe, S6 words and docs), then the final verification; the release's smoke test and the Summary's contents are listed. Two findings while planning: a save with one swapped suspect is dropped today anyway, so the E2E builds a good mixed five instead; smaller groups also need a lower limit than 12 animals, except frogs. Checked that the commands, parts and scripts the Steps name exist. No code changed.
+- 2027-01-01 15:03 UTC · S1: one `Origin` from the dealer down, the groups' draw, the bot and the E2E by origin. Continents, "Surprise me" and the chapter deal the same bytes as `1b26a141` (9,156 lines, sets and questions' counts included; the bot's `--deals` too), and the bot's 400 rounds a group equal `final-balance.txt` line for line. Typecheck, lint, 329 tests; E2E `deals,card` 259/259. In 500 games a group, region questions a round: mammals 0.85, birds 1.00, amphibians 0.87; games with more than one: none. `journal` and `panel` only had an option renamed; they run in S3 and at the end.
 
 ## Summary
