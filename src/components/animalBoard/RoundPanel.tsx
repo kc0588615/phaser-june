@@ -11,6 +11,7 @@ import { regionsInView } from '@/clueGame/regionMap';
 import { PANEL_TEXT, pictureOfQuestion, pictureOfSign, type PanelFocus, type PanelKnown } from '@/clueGame/roundPanel';
 import { signPhrase } from '@/clueGame/signs';
 import { CARD_PHOTO_PX } from '@/clueGame/speciesInfo';
+import { useUnits } from '@/components/clueGame/useUnits';
 import { CrossOut, SuspectPhoto } from './AnimalCard';
 import { CluePicture } from './CluePicture';
 
@@ -50,14 +51,14 @@ function WordsCard({ words, name }: { words: string; name: string }) {
 /** What one view shows. `label`: the words beside the picture; `aside`: a stamp or a second word after them. */
 interface View { picture: ReactNode; label: string; aside?: ReactNode; captions?: ReactNode[] }
 
-function viewOf({ focus, known, speciesById, nameOf, animals, compact }: Props): View {
+function viewOf({ focus, known, speciesById, nameOf, animals, compact }: Props, inUnits: (text: string) => string): View {
   const start: View = { picture: <span role="img" aria-label={PANEL_TEXT.start} className="grid h-full place-items-center rounded-xs bg-neutral-3 text-neutral-7"><Camera className="h-1/2 w-1/2" aria-hidden="true" /></span>, label: PANEL_TEXT.start };
   switch (focus.kind) {
     case 'start': return start;
     case 'question': {
       const question = known.questions.find(({ tag }) => tag === focus.tag);
       if (!question) return start;
-      const { tag, answer } = question, picture = pictureOfQuestion(tag), state = answer ?? 'open', label = traitLabel(tag);
+      const { tag, answer } = question, picture = pictureOfQuestion(tag), state = answer ?? 'open', label = inUnits(traitLabel(tag));
       const earlier = known.questions.flatMap(other => other.tag !== tag && other.answer && other.tag.startsWith(REGION) ? [{ region: other.tag.slice(REGION.length), state: other.answer }] : []);
       const left = picture.kind === 'map' ? regionsInView(picture.region, earlier.map(({ region }) => region), compact).left : [];
       return {
@@ -94,7 +95,7 @@ function viewOf({ focus, known, speciesById, nameOf, animals, compact }: Props):
 
 export function RoundPanel(props: Props) {
   const { focus, known, compact, folded, menuButton, ticker, notesButton, onNote, onRule, animals } = props;
-  const { picture, label, aside, captions = [] } = viewOf(props);
+  const { picture, label, aside, captions = [] } = viewOf(props, useUnits());
   const animal = focus.kind === 'animal' && !known.gone.includes(focus.id) ? focus.id : null;
   const out = animal !== null && known.ruledOut.includes(animal);
   const high = compact ? 'h-6' : 'h-7';

@@ -6,6 +6,7 @@
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { type Ground, type NotePicture, type QuestionPicture, SIZE_BANDS, type SizeBand } from '@/clueGame/roundPanel';
 import type { ChargeCategory } from '@/clueGame/questionMatch';
+import { useUnits } from '@/components/clueGame/useUnits';
 import { CATEGORY_ICON } from './CategoryMark';
 import { Hatch, PAINT, type PictureState, RegionMap, signSize, StateSign } from './RegionMap';
 import { SIGN_DRAWINGS } from './signDrawings';
@@ -74,8 +75,9 @@ function GroundCard({ ground, state, compact, name }: { ground: Ground; state: P
 /** The five weight bands as rising bars; the asked one carries the state, with the weights it lies between under it. */
 const WEIGHTS = ['100 g', '2 kg', '30 kg', '300 kg'];
 function WeightCard({ band, state, compact, name }: { band: SizeBand; state: PictureState; compact: boolean; name: string }) {
+  const inUnits = useUnits();
   const floor = compact ? 82 : 70, at = SIZE_BANDS.indexOf(band), middle = 17 + at * 21.5;
-  const weight = (label: string | undefined, x: number, textAnchor: 'start' | 'end') => label && <text x={x} y="83" textAnchor={textAnchor} fontSize="10.5" fontWeight="700" fill={ink}>{label}</text>;
+  const weight = (label: string | undefined, x: number, textAnchor: 'start' | 'end') => label && <text x={x} y="83" textAnchor={textAnchor} fontSize="10.5" fontWeight="700" fill={ink}>{inUnits(label)}</text>;
   return (
     <Card kind="weight" state={state} compact={compact} name={name}>{hatch => <>
       {SIZE_BANDS.map((each, i) => {

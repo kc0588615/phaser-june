@@ -15,6 +15,7 @@ import { isKept, type KeptBack } from '@/clueGame/spoilers';
 import { LABEL, NOTICE } from '@/components/clueGame/Sheet';
 import { PhotoCredit } from '@/components/clueGame/SpeciesPortrait';
 import { useEscapeKey } from '@/components/clueGame/useEscapeKey';
+import { useUnits } from '@/components/clueGame/useUnits';
 import { SMALL, drawerUpMotion, useOverlayPresence } from '@/lib/motion';
 import { SuspectPhoto } from './AnimalCard';
 import { CHIP, SignChip } from './AnimalSheets';
@@ -231,6 +232,7 @@ function Section({ section: { category, orders, chips }, index, disabled, guessO
   guessOf: (tag: string) => PencilValue | undefined;
   onPencil: (tag: string, value: PencilValue | null) => void;
 }) {
+  const inUnits = useUnits();
   return (
     <section data-guide-section={category} className="flex flex-col gap-xs py-s shadow-[inset_0_1px_0_0_var(--neutral-4)]">
       <h3 className={LABEL}><CategoryMark category={category} /></h3>
@@ -239,15 +241,15 @@ function Section({ section: { category, orders, chips }, index, disabled, guessO
           {orders.map(order => (
             <li key={order.tag} data-answer-tag={order.tag} className="flex min-h-11 items-center gap-s rounded-s bg-neutral-2 px-s py-xxs">
               <span className="w-6 shrink-0 text-center text-m" aria-hidden="true">{clueFace(order.tag)}</span>
-              <span className="min-w-0 flex-1">{order.short}</span>
-              {order.seen[index] ? <Answer yes={order.row[index]} /> : <PencilButtons question={order.question} guess={guessOf(order.tag)} disabled={disabled} onPencil={value => onPencil(order.tag, value)} />}
+              <span className="min-w-0 flex-1">{inUnits(order.short)}</span>
+              {order.seen[index] ? <Answer yes={order.row[index]} /> : <PencilButtons question={inUnits(order.question)} guess={guessOf(order.tag)} disabled={disabled} onPencil={value => onPencil(order.tag, value)} />}
             </li>
           ))}
         </ul>
       )}
       {chips.length > 0 && (
         <ul className="m-0 flex list-none flex-wrap gap-xxs p-0">
-          {chips.map(({ tag, text, isSign }) => (isSign ? <SignChip key={tag} tag={tag} /> : <li key={tag} data-trait={tag} className={CHIP}>{text}</li>))}
+          {chips.map(({ tag, text, isSign }) => (isSign ? <SignChip key={tag} tag={tag} /> : <li key={tag} data-trait={tag} className={CHIP}>{inUnits(text)}</li>))}
         </ul>
       )}
     </section>

@@ -12,6 +12,7 @@ import { signCategory, signPhrase } from '@/clueGame/signs';
 import { GlossaryText } from '@/components/clueGame/GlossaryText';
 import { Sheet } from '@/components/clueGame/Sheet';
 import { useEscapeKey } from '@/components/clueGame/useEscapeKey';
+import { setUsUnitsOn, useUnits, useUsUnits } from '@/components/clueGame/useUnits';
 import { backdropMotion, dialogMotion, drawerUpMotion, useOverlayPresence } from '@/lib/motion';
 import { currentTheme, setTheme } from '@/lib/theme';
 import { CategoryMark } from './CategoryMark';
@@ -101,7 +102,7 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
     <li>
       <button type="button" role="switch" aria-checked={on} onClick={onToggle} className={MENU_ROW}>
         <span className="flex-1">{label}</span>
-        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-color-1' : 'bg-neutral-5'}`} aria-hidden="true">
+        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-color-1' : 'bg-control-edge'}`} aria-hidden="true">
           <span className={`absolute top-xxs h-5 w-5 rounded-full bg-neutral-1 transition-[left] ${on ? 'left-6' : 'left-xxs'}`} />
         </span>
       </button>
@@ -112,7 +113,7 @@ function SwitchRow({ label, on, onToggle }: { label: string; on: boolean; onTogg
 /** One question's gems, as the grid shows them. */
 interface MenuGem { tag: string; gem: AnimalRound['orders'][number]['gem']; have: number; answer: 'yes' | 'no' | null }
 
-/** The menu: the place and trail, each question's gems so far (or the camera's answer), then the globe, the journal, how to play, sound, auto rule-out and dark mode, then the seed. */
+/** The menu: the place and trail, each question's gems so far (or the camera's answer), then the globe, the journal, how to play, sound, auto rule-out, units and dark mode, then the seed. */
 export function GameMenu({ title, stats, hearts, gems, orderSize, seed, replayPath, soundOn, onSound, autoRuleOut, onAutoRuleOut, onJournal, onHelp, onClose }: {
   title: string;
   /** Where the trail stands ([label, value]), or a chapter's board ([line]); null while loading. */
@@ -131,6 +132,7 @@ export function GameMenu({ title, stats, hearts, gems, orderSize, seed, replayPa
   autoRuleOut: boolean; onAutoRuleOut: () => void;
   onJournal: () => void; onHelp: () => void; onClose: () => void;
 }) {
+  const usUnits = useUsUnits(), inUnits = useUnits();
   // The menu only mounts after a tap, so reading <html> here can't mismatch the server render.
   const [dark, setDark] = useState(() => currentTheme() === 'dark');
   const toggleDark = () => { setTheme(dark ? 'light' : 'dark'); setDark(!dark); };
@@ -169,7 +171,7 @@ export function GameMenu({ title, stats, hearts, gems, orderSize, seed, replayPa
             <li key={tag} data-menu-gem={tag} className="flex min-w-0 flex-1 flex-col items-center gap-xxs rounded-xs bg-neutral-3 px-xxs py-xs text-center text-xs text-neutral-8">
               <FaceIcon gem={gem} face={clueFace(tag)} className="h-6 w-6 text-[13px]" />
               <b className="font-medium text-neutral-10">{answer ? (answer === 'yes' ? 'Yes' : 'No') : `${have} of ${orderSize}`}</b>
-              <span lang="en">{columnLabel(tag)}</span>
+              <span lang="en">{inUnits(columnLabel(tag))}</span>
             </li>
           ))}
         </ul>
@@ -184,6 +186,7 @@ export function GameMenu({ title, stats, hearts, gems, orderSize, seed, replayPa
       <ul className={`${GROUP} mt-s`} aria-label="Settings">
         <SwitchRow label="Sound" on={soundOn} onToggle={onSound} />
         <SwitchRow label="Auto rule-out" on={autoRuleOut} onToggle={onAutoRuleOut} />
+        <SwitchRow label="Pounds and feet" on={usUnits} onToggle={() => setUsUnitsOn(!usUnits)} />
         <SwitchRow label="Dark mode" on={dark} onToggle={toggleDark} />
         {canFull && <SwitchRow label="Full screen" on={full} onToggle={toggleFull} />}
       </ul>

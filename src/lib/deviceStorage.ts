@@ -18,12 +18,29 @@ export function readUnsaved(key: string): string | null {
   return unsaved.get(key) ?? null;
 }
 
-export function writeDevice(key: string, value: unknown): void {
-  const text = JSON.stringify(value);
+/** Every key that starts with `prefix`, in storage or waiting to be. */
+export function deviceKeys(prefix: string): string[] {
+  let stored: string[] = [];
+  try {
+    stored = Object.keys(window.localStorage);
+  } catch {
+    // Only what is waiting, then.
+  }
+  return [...new Set([...stored, ...unsaved.keys()])].filter(key => key.startsWith(prefix));
+}
+
+function store(key: string, text: string): void {
   try {
     window.localStorage.setItem(key, text);
     unsaved.delete(key);
   } catch {
     unsaved.set(key, text);
   }
+}
+
+export const writeDevice = (key: string, value: unknown): void => store(key, JSON.stringify(value));
+
+/** Tries again what storage refused this visit under the keys that start with `prefix`. */
+export function retryUnsaved(prefix: string): void {
+  for (const [key, text] of [...unsaved]) if (key.startsWith(prefix)) store(key, text);
 }

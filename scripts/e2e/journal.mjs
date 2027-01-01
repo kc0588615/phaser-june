@@ -2,18 +2,28 @@
 // fact comes from, compared with the pool the server answers. On the round-end card, after a loss and after a find, and
 // in the field journal, for every animal, and what those of a running round's board hold back there. The journal's two
 // overviews, family tree and world regions, and where they put a running round's board. What each group counts, and the "+1" of a first find, with two tabs too.
+// "Your averages" there: every end of a round counted once (`averages.mjs`), what a running round keeps back of them, how they look, and the globe's line (`averagesShown.mjs`).
+// "Pounds and feet" in the menu: on every animal's page, and in a round from its deal to its card.
 // Wikimedia is answered here with one pixel, so a run doesn't load every animal's photo.
 import { readFileSync } from 'node:fs';
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
+import { checkAverages } from './averages.mjs';
+import { checkAveragesShown } from './averagesShown.mjs';
 import { BOARD_KEY, CARD, CHAPTER, MET_KEY } from './chapterKeys.mjs';
 import { WIKIMEDIA, answerJson, answerPixel } from './fetchAnswers.mjs';
+import { averagesWanted, dealNow, keptRounds, plantRounds, readAverages } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, journalGone, openJournal } from './journalSheet.mjs';
 import { keptKinds } from './keptKinds.mjs';
+import { checkMenuSwitches } from './menuSwitches.mjs';
+import { isMetric, isRate, isUs, metricSeen, watchUnits } from './metricWords.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
+import { FAST_RUNNER, checkRoundInUnits } from './unitsRound.mjs';
 
 const CONTINENT = 'africa';
+/** What a tab asks of `Fetch.enable` to have the pool's answer held too. */
+const HELD_POOL = { patterns: [WIKIMEDIA, { urlPattern: '*/api/clue-game/pool/*', requestStage: 'Response' }] };
 /** The traits a page shows, each with a source of its own. */
 const TRAITS = ['size', 'lifespan', 'diet', 'activity', 'birth', 'young', 'social', 'trees', 'covering'];
 const SECTIONS = ['head', 'links', 'record', 'classification', 'places', 'body', 'notes'];
@@ -141,10 +151,11 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
   const lap = name => { report.journal.laps[name] = Math.round((Date.now() - lapAt) / 1000); lapAt = Date.now(); };
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   try {
-    /** What the pool's answer becomes on its way in, once it is asked for (at the end). */
-    let addToPool = null;
+    /** What the pool's answer becomes on its way in, and what it waits for, in a tab that holds it (`HELD_POOL`). */
+    let addToPool = answer => answer, poolWait = null;
     const changedPool = async (page, requestId) => {
       const { body, base64Encoded } = await page('Fetch.getResponseBody', { requestId });
+      await poolWait;
       await answerJson(page, requestId, addToPool(JSON.parse(base64Encoded ? Buffer.from(body, 'base64').toString() : body)));
     };
     const newTab = async () => {
@@ -164,7 +175,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const tab = await newTab();
     const { page, evaluate, waitFor } = tab;
     const { deal, dealTurtles, load, resumeWith, playAnd } = savedRounds(tab, { base, seed, continent: CONTINENT });
-    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { traitLabel }, { ORDER_NAMES }, { REALM_LABEL }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles'].map(name => importSrc(`${name}.ts`)));
+    const [{ animalsFromPool }, { JOURNAL_STORAGE_KEY }, { chapterByKey }, { metIn }, { CLASS_NAMES, COLUMN_LABEL, traitLabel }, { ORDER_NAMES }, { REALM_LABEL }, { inUsUnits }] = await Promise.all(['clueGame/questionMatchContent', 'clueGame/journal', 'clueGame/chapters', 'clueGame/chapterRules', 'clueGame/questionMatch', 'clueGame/speciesInfo', 'clueGame/profiles', 'clueGame/units'].map(name => importSrc(`${name}.ts`)));
     const pool = await (await fetch(`${base}/api/clue-game/pool/`)).json();
     const animals = animalsFromPool(pool);
     const seedFor = await seedFinder(importSrc, animals);
@@ -465,6 +476,9 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     check('journal: with every animal found, a tile for each', same([...rows].sort((a, b) => a - b), pool.species.map(species => species.id).sort((a, b) => a - b)), `${rows.length} tiles, ${pool.species.length} animals`);
     await checkOverview('journal: with every animal found', everyone.finds);
     const everyPage = [];
+    /** What each page says, row by row and note by note, in the records' own units. */
+    const textsOf = ({ open }) => [...open.rows, ...open.notes].map(({ text }) => text);
+    const asWritten = new Map();
     let links = 0;
     for (const species of pool.species) {
       const { opened, page: whole, wide, back } = await visit(species.id);
@@ -475,12 +489,87 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
         { name: 'Back returns to the same place, with the same groups open and the focus on the tile it came from', holds: back.to === back.from && back.sameTile && back.sameGroups && back.pages === 0 && back.buttons === 0, seen: JSON.stringify(back) },
       );
       if (diversityPage(species)) links++;
+      asWritten.set(species.id, textsOf(whole));
       everyPage.push([species, findings]);
     }
     checkPages('journal: every animal\'s page', everyPage);
     report.journal.pages = { animals: pool.species.length, diversityLinks: links };
 
     lap('every page');
+    // "Pounds and feet" on: every animal's page again, held against what it said before.
+    /** Flips the switch in the menu; what it was. */
+    const flipUnits = async () => {
+      await evaluate(() => document.querySelector('button[aria-label="Menu"]').click());
+      const was = await waitFor(() => { const row = [...document.querySelectorAll('[role=switch]')].find(button => button.textContent === 'Pounds and feet'), was = row?.getAttribute('aria-checked'); row?.click(); return was; }, 'the units switch', 5000);
+      await evaluate(() => document.querySelector('[role=dialog] button[aria-label="Close"]').click());
+      await waitFor(() => !document.querySelector('[role=switch]'), 'the menu to close', 5000);
+      return was;
+    };
+    const ids = pool.species.map(({ id }) => id), commonName = new Map(pool.species.map(species => [species.id, species.commonName]));
+    const listed = (ids, most = 5) => `${ids.length}: ${ids.slice(0, most).map(id => commonName.get(id)).join(', ')}`;
+    await closeJournal(tab);
+    const wasOff = await flipUnits();
+    await openJournal(tab);
+    await watchUnits(tab);
+    const usVisits = await visitAll(ids);
+    const metricLeft = await metricSeen(tab);
+    const inUs = new Map(usVisits.map(({ page: whole }, i) => [ids[i], textsOf(whole)]));
+    const pairs = ids.flatMap(id => asWritten.get(id).map((text, i) => ({ id, metric: text, us: inUs.get(id)[i] })));
+    // A few records have no size, and no other measurement either.
+    const noSize = pool.species.filter(species => !rowsOf(species).includes('size')).map(({ id }) => id);
+    const without = (texts, isUnit) => ids.filter(id => !noSize.includes(id) && !texts.get(id).some(isUnit));
+    const noMetric = without(asWritten, isMetric), noUs = without(inUs, isUs);
+    check('journal: units: as the records say it, the page of each animal with a size has a metric measurement the pattern finds', noSize.length < ids.length / 2 && noMetric.length === 0, `without: ${listed(noMetric)}; no size on record: ${listed(noSize)}`);
+    const unseen = pairs.filter(({ metric, us }) => metric !== us && !isMetric(metric));
+    check('journal: units: the pattern finds every text the switch changes', pairs.some(({ metric, us }) => metric !== us) && unseen.length === 0, JSON.stringify(unseen.slice(0, 3)));
+    // What may stay metric is a count for each area, word for word as written: half of one converted would be wrong.
+    const stayed = pairs.filter(({ us }) => isMetric(us)), wrong = stayed.filter(({ metric, us }) => metric !== us || !isRate(us));
+    const elsewhere = metricLeft.filter(said => !stayed.some(({ us }) => us.includes(plain(said.slice(said.indexOf(': ') + 2)))));
+    check('journal: in pounds and feet, no animal\'s page has a metric measurement, drawn or read out, but a whole rate per area', wrong.length === 0 && elsewhere.length === 0, JSON.stringify({ wrong: wrong.slice(0, 3), elsewhere: elsewhere.slice(0, 3), stayed: stayed.length }));
+    check('journal: in pounds and feet, the page of each animal with a size shows a US measurement', noUs.length === 0, listed(noUs));
+    const tooWidePages = ids.filter((id, i) => usVisits[i].wide.scrolls || usVisits[i].wide.over.length > 0);
+    check(`journal: in pounds and feet, no page scrolls sideways at ${NARROW[0]} px`, tooWidePages.length === 0, listed(tooWidePages));
+    // Said in a way the converter once missed: millions, and a unit named once for two numbers.
+    const SAID = [
+      [111, 'Its range covers about 3.5 million square miles, from Nepal and India east to China and south to Indonesia.'],
+      [112, 'Its range covers about 3 million square miles, from India and Nepal east to Vietnam and Cambodia.'],
+      [113, 'Its range covers about 1.5 million square miles, in India, Nepal, Pakistan and Sri Lanka.'],
+      [92, 'A territory is usually about 1.9 square miles, but can be anywhere from 0.4 to 39 square miles.'],
+    ];
+    const unsaid = SAID.filter(([id, text]) => !inUs.get(id)?.includes(text));
+    check('journal: in pounds and feet, millions and a unit said once are converted whole', unsaid.length === 0, JSON.stringify(unsaid));
+    // A weight must fall on the same side of the size questions' limits in both units, or the page would contradict the answer.
+    const WEIGHT = /(\d[\d,]*(?:\.\d+)?)(?:(?: to | or | and |–|, up to )(\d[\d,]*(?:\.\d+)?))? ?(kg|g|grams?|lb|oz)(?![\w/])/g;
+    const weightsIn = text => [...text.matchAll(WEIGHT)].flatMap(([, first, second, unit]) => [first, second].filter(Boolean).map(number => ({ number: Number(number.replaceAll(',', '')), unit })));
+    const PER_UNIT = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 1, lb: 16 };
+    /** The limits the column labels show, in grams or in ounces, smallest first; each as its unit writes it. */
+    const limitsOf = inUnits => Object.entries(COLUMN_LABEL).filter(([tag]) => tag.startsWith('size:')).flatMap(([, label]) => weightsIn(inUnits(label)));
+    const metricLimits = limitsOf(text => text), usLimits = limitsOf(inUsUnits);
+    /** Where a weight stands against each limit: one written in its own unit if there is one (100 g is both 3.5 oz and 0.22 lb). */
+    const sidesOf = ({ number, unit }, limits) => limits.map((limit, i) => {
+      const twin = limits.find((other, j) => other.unit === unit && metricLimits[j].number * PER_UNIT[metricLimits[j].unit] === metricLimits[i].number * PER_UNIT[metricLimits[i].unit]) ?? limit;
+      return Math.sign(Math.round(1000 * (number * PER_UNIT[unit] - twin.number * PER_UNIT[twin.unit])));
+    });
+    const weighed = pairs.filter(({ metric, us }) => metric !== us).map(pair => ({ ...pair, was: weightsIn(pair.metric), is: weightsIn(pair.us) }));
+    const moved = weighed.filter(({ was, is }) => was.length !== is.length || was.some((weight, i) => !same(sidesOf(weight, metricLimits), sidesOf(is[i], usLimits))));
+    const weights = weighed.flatMap(({ was }) => was).length;
+    check('journal: every weight is on the same side of the size questions\' limits in both units', metricLimits.length === 8 && usLimits.length === 8 && weights >= pool.species.length && moved.length === 0, JSON.stringify({ weights, metricLimits, usLimits, moved: moved.slice(0, 3) }));
+    for (const id of [113, 92]) {
+      await evaluate((journal, id) => { const tile = document.querySelector(`${journal} [data-tile="${id}"]`); tile.closest('details').open = true; tile.click(); }, JOURNAL, id);
+      await evaluate(journal => document.querySelector(`${journal} [data-page-section="body"]`).scrollIntoView(), JOURNAL);
+      await inBothThemes(tab, theme => screenshot(`41-units-page-${id}-${theme}.png`, tab));
+      await evaluate(journal => document.querySelector(`${journal} button[aria-label^="Back"]`).click(), JOURNAL);
+    }
+    await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await closeJournal(tab);
+    const switches = await checkMenuSwitches({ tab, check, screenshot });
+    const wasOn = await flipUnits();
+    await openJournal(tab);
+    check('journal: the units switch is off at first, and on after a tap', wasOff === 'false' && wasOn === 'true', JSON.stringify([wasOff, wasOn]));
+    const changed = (await visitAll(ids)).flatMap(({ page: whole }, i) => (same(textsOf(whole), asWritten.get(ids[i])) ? [] : [ids[i]]));
+    check('journal: with the switch off again, every page reads as before', changed.length === 0, listed(changed));
+    report.journal.units = { changed: pairs.filter(({ metric, us }) => metric !== us).length, weights, rates: [...new Set(stayed.map(({ us }) => us))], switches };
+    lap('units');
     // The world regions: Back, from the second tile of an animal of two regions and from one more; both views with every group open.
     const isTwoRealm = ({ id }) => Object.keys(groupsOf.get(id) ?? {}).filter(key => key.startsWith('realm:')).length === 2;
     await showView('regions');
@@ -568,13 +657,28 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     await closeJournal(tab);
 
     lap('looks');
+    // A size between two limits has the longest words.
+    const fastRound = seedFor(CONTINENT, (_kinds, _id, { orders, notesLeft }) => orders.some(({ tag }) => ['size:small', 'size:medium', 'size:large'].includes(tag)) && notesLeft.some(({ sign }) => sign === FAST_RUNNER));
+    report.journal.unitsRound = await checkRoundInUnits({ tab, game: savedRounds(tab, { base, seed: fastRound, continent: CONTINENT }), sizes: [NARROW, SHORT, PHONE], setSize, flipUnits, nameOf: id => plain(commonName.get(id)), check, screenshot });
+    lap('units in a round');
     // ---- A round running: what its board's pages keep back ----
 
     /** A find in each class, and one of an animal of two regions. */
     const classes = [...new Set(pool.species.map(species => species.className))];
     const known = [...classes.map(name => pool.species.find(species => species.className === name && species.id !== metAnimal.id)), pool.species.find(isTwoRealm)].map(species => species.scientificName);
 
-    const roundOn = (continent, wanted) => () => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent }).deal();
+    const roundOn = (continent, wanted) => Object.assign(() => savedRounds(tab, { base, seed: seedFor(continent, wanted), continent }).deal(), { continent });
+    /** The averages in both themes, on a phone and on the narrowest. */
+    const shootAverages = async name => {
+      for (const size of [PHONE, NARROW]) {
+        await setSize(size);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await evaluate(journal => document.querySelector(`${journal} [data-averages]`).scrollIntoView({ block: 'center' }), JOURNAL);
+        await inBothThemes(tab, theme => screenshot(`42-averages-${name}-${size[0]}-${theme}.png`, tab));
+      }
+      await evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+      await setSize(PHONE);
+    };
     const RUNNING = [
       // All of "Where it lives" is asked, so its heading must go too.
       { name: 'a round that asks a region', start: roundOn('africa', kinds => ['region', 'system', 'habitat'].every(kind => kinds.includes(kind)) && !kinds.includes('covering') && !kinds.includes('birth')), key: EXPLORE_KEY, asks: ['region'] },
@@ -587,7 +691,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const inChapter = new Set(chapterByKey(CHAPTER).rounds.flatMap(metIn));
     const keepInDevice = (journal, met = []) => evaluate((journalKey, metKey, journal, met) => { localStorage.setItem(journalKey, JSON.stringify(journal)); localStorage.setItem(metKey, JSON.stringify(met)); }, JOURNAL_STORAGE_KEY, MET_KEY, journal, met);
     /** Plays the round's last move and opens the journal while it still plays: after it, the ask for a name covers the menu. */
-    const lastMove = swap => playAnd(swap, async journal => {
+    const lastMove = (game, swap) => game.playAnd(swap, async journal => {
       document.querySelector('button[aria-label="Menu"]').click();
       const row = () => [...document.querySelectorAll('[role=dialog] button')].find(button => button.textContent === 'Field journal');
       await window.__until(row);
@@ -597,6 +701,14 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     }, JOURNAL);
     await keepInDevice(everyFind);
     report.journal.running = {};
+    // A round of every continent and every class, one of "Surprise me" and one of a chapter: whatever a round keeps back, there is something to keep.
+    const classKeys = classes.map(name => name.toLowerCase());
+    await plantRounds(tab, Object.fromEntries([...CONTINENTS, null, null].map((place, i) => [`${i}:1`, { at: `2026-12-${10 + i}T12:00:00.000Z`, place, chapter: i === 6 ? CHAPTER : null, group: classKeys[i % 4], found: i % 3 > 0, moves: 5 + i }])));
+    /** The open journal's averages against the test's own sums of what the device holds. `kinds`: what the running round keeps back. */
+    const checkSection = async (label, kinds) => {
+      const shown = await readAverages(tab), wanted = averagesWanted(Object.values(await keptRounds(tab)), kinds);
+      check(`${label}: the averages show ${kinds ? 'all but what this round keeps back' : 'everything again'}`, same(shown, wanted), JSON.stringify({ shown, wanted }));
+    };
     for (const { name, start, key, asks, found, overviewOnly } of RUNNING) {
       const label = `journal: ${name}`;
       await start();
@@ -620,6 +732,8 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
         if (when === 'after a reload') await load(() => page('Page.reload'));
         await openJournal(tab);
         await checkOverview(`${label}, ${when}`, everyone.finds, [], kept);
+        await checkSection(`${label}, ${when}`, kept.kinds);
+        if (when === 'as dealt' && !found) await shootAverages(`kept-${asks[0]}`);
         if (keptView === 'regions') {
           await showView(keptView);
           const fromRow = await visitAll(suspects);
@@ -656,12 +770,13 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       // Out of moves it still runs: the name is still to be given.
       const { board, swaps: [swap] } = plannedBoard({ animals: suspects, moves: [{ gems: ['black'], again: true }] });
       await resumeWith(save => { save.board = board; Object.assign(save.session.round, { movesLeft: 1, movesUsed: save.session.round.rules.moves - 1 }); }, key);
-      const last = await lastMove(swap);
+      const last = await lastMove({ playAnd }, swap);
       await waitFor(() => window.__cc.clue().status !== 'playing', 'the round to run out of moves', 10_000);
       const status = await evaluate(() => window.__cc.clue().status);
       check(`${label}: the journal opened while the last move played, and then the moves ran out`, last.counted && last.did?.open && last.did.status === 'playing' && status === 'out-of-moves', JSON.stringify({ last, status }));
       checkPages(`${label}, out of moves: the pages of its animals`, await boardPages());
       await checkOverview(`${label}, out of moves`, everyone.finds, [], kept);
+      await checkSection(`${label}, out of moves`, kept.kinds);
       await evaluate((at, id) => document.querySelector(`${at} [data-tile="${id}"]`).click(), JOURNAL_SCROLLER, mysteryId);
       if (key === BOARD_KEY) await checkAxe(`${label}: the page of an animal on the board`, JOURNAL);
       await shoot(`journal-kept-${asks[0]}`, JOURNAL_SCROLLER, ['top']);
@@ -674,14 +789,34 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
       await waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
       const end = await evaluate(() => window.__cc.clue().status);
       check(`${label}: it ended ${found ? 'with a find' : 'with a loss'}`, end === (found ? 'found' : 'lost'), end);
+      const counted = (await keptRounds(tab))[await dealNow(tab)], chapter = key === BOARD_KEY ? CHAPTER : null;
+      check(`${label}, over: it is kept, with its end, its moves and where it was played`, same({ ...counted, at: null }, { at: null, place: chapter ? null : start.continent, chapter, group: speciesOf(mysteryId).className.toLowerCase(), found: Boolean(found), moves: 30 }), JSON.stringify(counted));
       await openJournal(tab);
       await checkOverview(`${label}, over`, everyone.finds);
+      await checkSection(`${label}, over`);
+      if (found) await shootAverages('full');
       // The find has just been added to the mystery's record.
       const recordNow = id => (found && id === mysteryId ? /^found×\d+best move/ : recordOf(speciesOf(id)));
       checkPages(`${label}, over: the pages of its animals are whole again`, (await visitAll(suspects)).map(({ page: seen }, i) => [speciesOf(suspects[i]), pageFindings(seen, suspects[i], recordNow(suspects[i]), everyone)]));
       await closeJournal(tab);
       lap(name);
     }
+
+    // The last of them still runs. Until the animals are there nobody knows that it does, so the averages wait too.
+    let sendPool;
+    poolWait = new Promise(resolve => { sendPool = resolve; });
+    await page('Fetch.enable', HELD_POOL);
+    await evaluate(() => { window.__ccOldPage = true; });
+    await page('Page.reload');
+    await waitFor(() => !window.__ccOldPage && Boolean(document.querySelector('button[aria-label="Menu"]')), 'the menu button');
+    await openJournal(tab);
+    const early = { section: await readAverages(tab), tiles: await evaluate(journal => document.querySelectorAll(`${journal} [data-tile]`).length, JOURNAL) };
+    sendPool();
+    await waitFor(journal => Boolean(document.querySelector(`${journal} [data-averages]`)), 'the averages', 30_000, JOURNAL);
+    await page('Fetch.enable', { patterns: [WIKIMEDIA] });
+    check('journal: opened before the animals have loaded, it shows no averages', early.section === null && early.tiles === 0, JSON.stringify(early));
+    await checkSection('journal: the animals loaded while it is open', keptKinds(report.journal.running[RUNNING.at(-1).name].orders));
+    await closeJournal(tab);
 
     // ---- Counts, and "+1" ----
 
@@ -719,8 +854,10 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     await evaluate(key => localStorage.removeItem(key), JOURNAL_STORAGE_KEY);
     const tabB = await newTab();
     const [gameA, gameB] = [tab, tabB].map(at => savedRounds(at, { base, seed: twoRealmSeed, continent: place }));
+    const setPhone = at => at.page('Emulation.setDeviceMetricsOverride', { width: PHONE[0], height: PHONE[1], deviceScaleFactor: 2, mobile: true });
+    const closeTab = ({ targetId }) => browser.send('Target.closeTarget', { targetId });
     const inFront = async at => { await at.page('Page.bringToFront'); await at.waitFor(() => document.visibilityState === 'visible', 'the tab in front', 10_000); };
-    for (const [at, game] of [[tab, gameA], [tabB, gameB]]) { await inFront(at); await at.page('Emulation.setDeviceMetricsOverride', { width: PHONE[0], height: PHONE[1], deviceScaleFactor: 2, mobile: true }); await game.deal(); }
+    for (const [at, game] of [[tab, gameA], [tabB, gameB]]) { await inFront(at); await setPhone(at); await game.deal(); }
     const { mysteryId: twoRealm, suspects: five } = await tabB.evaluate(() => window.__cc.clue());
     const once = new Set([nameOf(twoRealm)]);
     const cardIn = at => at.waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 10_000, CARD);
@@ -757,9 +894,12 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     await gameA.deal();
     await evaluate(id => window.__nameIt(id), five.find(id => id !== twoRealm));
     await checkGained('a loss has none, and counts nothing', tab, twoRealm, { finds: new Set() }, 'lost');
-    await browser.send('Target.closeTarget', { targetId: tabB.targetId });
+    await closeTab(tabB);
     report.journal.firstFind = { place, seed: twoRealmSeed, animal: twoRealm };
     lap('first finds');
+    const classOf = id => pool.species.find(species => species.id === id).className.toLowerCase();
+    report.journal.averages = await checkAverages({ tab, newTab, closeTab, inFront, setPhone, base, seedFor, classOf, nameOf: id => plain(commonName.get(id)), lap, check });
+    await checkAveragesShown({ tab, base, seedFor, classOf, classNames: CLASS_NAMES, classesInPool: classKeys, chapter: CHAPTER, sizes: [PHONE, NARROW], setSize, press, tabTo, lastMove, checkAxe, shootAverages, lap, check, screenshot });
 
     // ---- Kinds of note today's content has none of ----
 
@@ -769,7 +909,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const added = { taxonomy: 'A made-up note about its relatives.', key_fact: 'A made-up key fact.', made_up: 'A made-up note of a kind no group holds.' };
     const clueOf = (category, i) => ({ id: noted.id * 100 + 98 + i, speciesId: noted.id, category, label: added[category], compareTags: [], revealOrder: 98 + i, isFiltering: false, source });
     addToPool = answer => ({ ...answer, clues: [...answer.clues, clueOf('taxonomy', 0), clueOf('key_fact', 1)], facts: [...answer.facts, { id: noted.id * 100 + 99, speciesId: noted.id, category: 'made_up', text: added.made_up, sortOrder: 99, source }] });
-    await page('Fetch.enable', { patterns: [WIKIMEDIA, { urlPattern: '*/api/clue-game/pool/*', requestStage: 'Response' }] });
+    await page('Fetch.enable', HELD_POOL);
     await journalWith(everyFind);
     check('journal: with notes of kinds the content has none of, the game still deals a round and plays it to its end', await evaluate(() => window.__cc.clue().status) === 'lost', noted.commonName);
     const { open: withNotes } = (await visit(noted.id)).page;

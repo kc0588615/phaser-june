@@ -54,6 +54,12 @@ export function fitsShape(saved: unknown, fresh: SavedGame['session']): boolean 
     && holdsKeys(session?.round?.rules, fresh.round.rules) && holdsKeys(session?.trail, fresh.trail);
 }
 
+/** Whether a saved session's end is its round's: none while the round runs, else the same outcome. One that isn't would
+ *  show a false end card and count a round that never ended. */
+export function endFits({ round, end }: SavedGame['session']): boolean {
+  return round.status === 'found' || round.status === 'lost' ? end?.outcome === round.status : end === null;
+}
+
 export function writeSavedGame(game: SavedGame, key = EXPLORE_KEY): void {
   writeTab(key, game);
 }

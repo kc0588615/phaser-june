@@ -1,6 +1,6 @@
 // A chapter's run (plan 2026-12-25-cc-turtle-badge) on a phone: each round's primer, board and review on /explore/, in one
 // go, then the way to the final match. Round 1 is lost and the others won, by naming (the continent game covers the gems).
-// It reloads at every kind of step. Then its screens in both widths and themes with the credits open, leaving in the middle,
+// It reloads at every kind of step. Round 1 once more in pounds and feet. Then its screens in both widths and themes with the credits open, leaving in the middle,
 // the chapter's home on /review/, the final match with its badges, a visit whose storage is refused, what both pages say
 // when the chapter can't open, old links and what older code or a broken write left behind, and the times. The words are read from the chapter's copy file by id, so new words break nothing. Each part
 // has a browser context of its own.
@@ -8,7 +8,9 @@ import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { openPage } from '../cdp.mjs';
 import { BOARD_KEY, CARD, CHAPTER, EXPLORE_PATH, MATCH_KEY, MET_KEY, REVIEW_PATH, RUN_KEY, badgeKey } from './chapterKeys.mjs';
 import { reviewRecords } from './chapterRecords.mjs';
+import { averagesWanted, dealNow, keptRounds, readAverages } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
+import { UNITS_KEY, metricSeen, usIn, watchUnits } from './metricWords.mjs';
 
 const EXPLORE_KEY = 'cc:explore:game';
 const POOL_PATH = '/api/clue-game/pool/';
@@ -641,6 +643,8 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check('chapter: three rounds, three different mysteries', new Set(mysteries).size === 3 && total === 3, mysteries.join());
       await page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http') && !localStorage.getItem('${RECORDS_STORAGE_KEY}')) localStorage.setItem('${RECORDS_STORAGE_KEY}', '${JSON.stringify(BESTS)}');` });
       await open(tab, `${EXPLORE_PATH}&seed=${seed}`);
+      /** What the device must keep of the rounds ended so far. */
+      const played = [];
 
       for (const [round, { animals, questions }] of chapter.rounds.entries()) {
         const n = round + 1;
@@ -728,6 +732,17 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
         const finds = Object.values(await onDevice(tab, JOURNAL_STORAGE_KEY) ?? {});
         check(`chapter: after board ${n} the journal has each find once, and no loss`, same(sorted(finds.map(find => find.scientificName)), sorted(mysteries.slice(1, n))) && finds.every(find => find.timesSolved === 1), JSON.stringify(finds.map(find => [find.scientificName, find.timesSolved])));
 
+        // Each round counts for the averages, once, under the turtles' group and nowhere else.
+        played.push({ place: null, chapter: CHAPTER, group: 'reptilia', found: round > 0, moves: round === 1 ? 30 : 0 });
+        const counted = Object.values(await keptRounds(tab)).sort((a, b) => a.at.localeCompare(b.at));
+        check(`chapter: after board ${n} each finished round is counted once, as the chapter's`, same(counted.map(({ at: _at, ...one }) => one), played), JSON.stringify(counted));
+        if (round === 2) {
+          await openJournal(tab);
+          const shown = await readAverages(tab), wanted = averagesWanted(counted);
+          check('chapter: the averages have its rounds under Reptiles, and none under a continent or all rounds', same(shown, wanted) && same(shown.sections, [{ title: 'Animal groups', rows: [['Reptiles', '15', '2 of 3']] }]), JSON.stringify({ shown, wanted }));
+          await closeJournal(tab);
+        }
+
         // The last board closes just as its tab comes back to the front: Phaser would touch audio it has closed ("no console errors" sees it).
         if (round === 2) await evaluate((card, words) => { document.dispatchEvent(new Event('visibilitychange')); [...document.querySelectorAll(`${card} button`)].find(button => button.textContent.trim() === words).click(); }, CARD, say('board.next'));
         else await press(tab, CARD, say('board.next'));
@@ -760,6 +775,18 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       await evaluate(() => { const button = document.querySelector('[data-next]'); button.click(); button.click(); });
       await boardOn(tab);
       check('chapter: a double tap goes one step', (await inTab(tab, RUN_KEY)).at === 1);
+
+      // The run named by its seed once more, its address without the seed: the same deal, now with the other end.
+      const before = await keptRounds(tab);
+      await putInTab(tab, RUN_KEY, runAt(0));
+      await reload(tab);
+      await screenOn(tab, 'primer');
+      await tap(tab, '[data-next]');
+      const again = await boardOn(tab);
+      await evaluate(id => window.__nameIt(id), again.mysteryId);
+      await cardUp(tab);
+      const [deal, after] = [await dealNow(tab), await keptRounds(tab)];
+      check('chapter: the same run resumed without its seed in the address adds no round, and the first end stays', deal in before && before[deal].found === false && await evaluate(() => window.__cc.clue().status) === 'found' && same(after, before), JSON.stringify({ deal, before, after }));
     });
     lap('run again');
 
@@ -850,6 +877,53 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
       check(`${byTouch}: then a tap on the page works again`, await showView(tab, 'main', 'board').then(() => true, () => false));
     });
     lap('column');
+
+    // "Pounds and feet" left on: round 1, which asks for a size, from its primer to its review.
+    await inContext(async tab => {
+      const label = 'chapter: round 1 in pounds and feet', tag = 'size:small';
+      await tab.page('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) localStorage.setItem('${UNITS_KEY}', 'on');` });
+      await open(tab, EXPLORE_PATH);
+      await screenOn(tab, 'primer');
+      await putInTab(tab, RUN_KEY, runAt(0));
+      await reload(tab);
+      await screenOn(tab, 'primer');
+      await watchUnits(tab);
+      /** Each place, and the US text it gave. */
+      const reached = {};
+      const see = async (what, selector) => { reached[what] = (await usIn(tab, selector))[0] ?? null; };
+      await tap(tab, '[data-next]');
+      const { mysteryId } = await boardOn(tab);
+      const head = `table[aria-label="Evidence"] th[data-tag="${tag}"]`;
+      await see('the board', head);
+      await tab.evaluate(head => document.querySelector(`${head} button`).click(), head);
+      await see('the panel', '[data-round-panel]');
+      await tab.evaluate(id => window.__nameIt(id), mysteryId);
+      await cardUp(tab);
+      await see('the round-end card', `${CARD} [data-page-row="size"]`);
+      await press(tab, CARD, say('board.next'));
+      await screenOn(tab, 'review');
+      await see('the review\'s grid', `main [data-clue-grid] th[data-tag="${tag}"]`);
+      await see('the mystery\'s card', 'main [data-profile]');
+      await checkFit(tab, `${label}: the review`);
+      for (const [width, height] of SHOT_SIZES) {
+        await setSize(tab, width, height);
+        for (const view of ['more', 'board']) {
+          await showView(tab, 'main', view);
+          const { cut } = await gridOn(tab, 'main');
+          check(`${label}, ${width} px: the review's ${view} clues: no name or label is cut`, cut.length === 0, cut.join());
+        }
+        await intoView(tab, 'main [data-clue-grid]', 'start');
+        await inBothThemes(tab, theme => screenshot(`24-chapter-units-${width}-${theme}.png`, tab));
+      }
+      await openColumn(tab, 'main', tag);
+      await sheetOn(tab);
+      await see('the column\'s sheet', SHEET);
+      await checkFit(tab, `${label}: the sheet of ${tag}`);
+      const missed = Object.entries(reached).filter(([, text]) => text === null).map(([what]) => what), metric = await metricSeen(tab);
+      check(`${label}: each place that gives a weight was looked at, and gives it in US units`, missed.length === 0, JSON.stringify({ missed, reached }));
+      check(`${label}: from the primer to the review, nothing metric is drawn or read out`, metric.length === 0, metric.slice(0, 5).join('; '));
+    });
+    lap('pounds and feet');
 
     // 3. Every primer and review at two widths: nothing past the side, targets a finger can hit, the credits, axe.
     await inContext(async tab => {

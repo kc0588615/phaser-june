@@ -6,9 +6,11 @@ import { textOf } from '@/clueGame/chapterCopy';
 import type { Chapter } from '@/clueGame/chapters';
 import { traitLabel } from '@/clueGame/questionMatch';
 import { CategoryMark } from '@/components/animalBoard/CategoryMark';
+import { useUnits } from '@/components/clueGame/useUnits';
 
 export function MysteryProfile({ chapter, profile }: { chapter: Chapter; profile: Profile }) {
   const headingId = useId();
+  const inUnits = useUnits();
   return (
     <section data-profile aria-labelledby={headingId} className="flex flex-col gap-xs">
       <h2 id={headingId} className="m-0 text-m font-heavy">{textOf(chapter, 'profile.title')}</h2>
@@ -34,7 +36,7 @@ export function MysteryProfile({ chapter, profile }: { chapter: Chapter; profile
                   <ul className="m-0 flex list-none flex-wrap gap-xxs p-0">
                     {traits.map(({ tag }) => (
                       <li key={tag} data-trait-tag={tag} className="rounded-xs bg-neutral-3 px-xs text-xs font-medium text-neutral-10 tabular-nums">
-                        {traitLabel(tag)}
+                        {inUnits(traitLabel(tag))}
                       </li>
                     ))}
                   </ul>
@@ -50,7 +52,7 @@ export function MysteryProfile({ chapter, profile }: { chapter: Chapter; profile
             <h3 className="m-0 text-xs font-medium uppercase text-neutral-7">{textOf(chapter, 'profile.notes')}</h3>
             <ul className="m-0 flex list-none flex-col gap-xxs p-0">
               {profile.notes.map(note => (
-                <li key={note.text} data-trivia className="text-s text-neutral-9">{note.text}</li>
+                <li key={note.text} data-trivia className="text-s text-neutral-9">{inUnits(note.text)}</li>
               ))}
             </ul>
           </div>

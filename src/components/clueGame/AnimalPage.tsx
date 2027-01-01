@@ -11,12 +11,14 @@ import type { Count } from '@/clueGame/progress';
 import type { FieldNote, Source } from '@/clueGame/questionMatch';
 import { redListStatus } from '@/clueGame/speciesInfo';
 import type { SpeciesRange } from '@/clueGame/worldMap';
+import { dayOf } from '@/lib/dayOf';
 import { GlossaryText } from './GlossaryText';
 import { RANGE_MAPS_CREDIT, RangeMap } from './RangeMap';
 import { LABEL } from './Sheet';
 import { CitationText } from './SourceList';
 import { useSourceMarks } from './SourceMarks';
 import { PhotoCredit } from './SpeciesPortrait';
+import { useUnits } from './useUnits';
 
 type MarkOf = (source: Source | null) => ReactNode;
 
@@ -104,12 +106,6 @@ function Section({ name, title, children }: { name: string; title: ReactNode; ch
   );
 }
 
-/** "27 Dec 2026", the player's own day; null for a date that doesn't parse. */
-function dayOf(iso: string): string | null {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 /** The player's record: a tile each for the finds, the best moves, the first find and any Sharp eye. */
 function Finds({ record }: { record: JournalEntry | string }) {
   if (typeof record === 'string') return <p className="m-0 text-s text-neutral-7" data-page-section="record" data-met>{record}</p>;
@@ -161,7 +157,8 @@ function Progress({ count, gained }: { count: Count | undefined; gained: boolean
 
 /** Bare labels share one line ("Fresh water, land, forests"); a fact with a source has its own, its sentence under its label. */
 function Parts({ parts, latin, isLatin, markOf }: { parts: readonly PagePart[]; latin?: string; isLatin: boolean; markOf: MarkOf }) {
-  const labels = parts.filter(part => !part.source && !part.detail).map(part => part.text);
+  const inUnits = useUnits();
+  const labels = parts.filter(part => !part.source && !part.detail).map(part => inUnits(part.text));
   const facts = parts.filter(part => part.source || part.detail);
   return (
     <>
@@ -173,8 +170,8 @@ function Parts({ parts, latin, isLatin, markOf }: { parts: readonly PagePart[]; 
       )}
       {facts.map(({ text, detail, source }) => (
         <span key={text} data-fact={source ? '' : undefined}>
-          {text}
-          {detail && <span className="block text-neutral-8">{detail}{markOf(source)}</span>}
+          {inUnits(text)}
+          {detail && <span className="block text-neutral-8">{inUnits(detail)}{markOf(source)}</span>}
           {!detail && markOf(source)}
         </span>
       ))}

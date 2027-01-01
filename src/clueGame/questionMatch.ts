@@ -35,6 +35,11 @@ export interface RankName { latin: string; plain: string | null }
 /** A group's name on its own: its plain one ("the land tortoises" -> "Land tortoises"), else the Latin one. */
 export const rankLabel = ({ latin, plain }: RankName): string => plain?.replace(/^the /, '').replace(/^./, first => first.toUpperCase()) ?? latin;
 
+/** The classes the game has, by their Latin name in lower case, as in an animal's `class:` tag; in the order the averages list them. */
+export const CLASS_NAMES = { mammalia: 'mammals', aves: 'birds', amphibia: 'amphibians', reptilia: 'reptiles' } as const;
+export type AnimalClass = keyof typeof CLASS_NAMES;
+export const isAnimalClass = (value: unknown): value is AnimalClass => typeof value === 'string' && Object.hasOwn(CLASS_NAMES, value);
+
 export interface Animal {
   id: number;
   name: string;

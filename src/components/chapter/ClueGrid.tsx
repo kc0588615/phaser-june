@@ -8,6 +8,7 @@ import type { Chapter } from '@/clueGame/chapters';
 import { clueFace } from '@/clueGame/clueFaces';
 import { categoryOf, columnLabel } from '@/clueGame/questionMatch';
 import { CategoryMark } from '@/components/animalBoard/CategoryMark';
+import { useUnits } from '@/components/clueGame/useUnits';
 
 type CellState = 'yes' | 'no' | 'none';
 type View = 'board' | 'more';
@@ -59,6 +60,7 @@ export function ClueGrid({ chapter, compared, nameOf, mystery, level, onOpen }: 
   onOpen: (column: Column, button: HTMLButtonElement) => void;
 }) {
   const headingId = useId();
+  const inUnits = useUnits();
   const [view, setView] = useState<View>('board');
   const hasMore = compared.more.length > 0;
   const activeView: View = hasMore ? view : 'board';
@@ -118,7 +120,7 @@ export function ClueGrid({ chapter, compared, nameOf, mystery, level, onOpen }: 
                     <span className="min-h-[calc(2*var(--line-xs))] w-full text-xs text-neutral-9 tabular-nums hyphens-auto [overflow-wrap:anywhere]" lang="en">
                       <CategoryMark category={categoryOf(column.tag)} word={false} small className="align-[-1px] text-neutral-7" />
                       {'\u00a0'}
-                      {columnLabel(column.tag)}
+                      {inUnits(columnLabel(column.tag))}
                     </span>
                   </button>
                 </th>

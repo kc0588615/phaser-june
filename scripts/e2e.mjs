@@ -22,6 +22,7 @@ import { checkCard } from './e2e/card.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
 import { checkDeals } from './e2e/deals.mjs';
 import { drag } from './e2e/drag.mjs';
+import { RECORD_ENDS, keptRounds, recordedEnds } from './e2e/finishedRounds.mjs';
 import { checkJournal } from './e2e/journal.mjs';
 import { checkPanel } from './e2e/panel.mjs';
 import { PARTS } from './e2e/parts.mjs';
@@ -169,6 +170,7 @@ async function main() {
   // The app's own constants the ux checks read (plan 2026-12-11-cc-ux-polish); a missing one fails the checks that read it.
   const [questionMatch, regions, animalBoard, placeEmoji] = await Promise.all(['clueGame/questionMatch.ts', 'clueGame/regions.ts', 'clueGame/animalBoard.ts', 'components/globe/placeEmoji.ts'].map(importSrc));
   const COLUMN_LABEL = questionMatch?.COLUMN_LABEL ?? null;
+  const { inUsUnits } = await importSrc('clueGame/units.ts');
   const FIXED_QUESTION_TAGS = questionMatch?.FIXED_QUESTION_TAGS ?? null;
   const REGIONS = regions?.REGIONS ?? null;
   const RULES = animalBoard?.ANIMAL_RULES ?? null;
@@ -217,6 +219,7 @@ async function main() {
       await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       // A returning player: skip the how-to-play dialog.
       await page('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('${HOW_TO_KEY}', '1'); localStorage.setItem('critter-connect:slide-hint:v1', '1'); } catch {}` });
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: RECORD_ENDS });
       // Plan 045: an animal's name in the grid takes a drag of its photo (rule out / back in) and a long press (its field guide).
       await page('Page.addScriptToEvaluateOnNewDocument', { source: `
       window.__pill = id => document.querySelector('table[aria-label="Evidence"] tr[data-suspect="' + id + '"] button[data-pill]');
@@ -860,6 +863,42 @@ async function main() {
       const loadAt = await evaluate(() => window.__globeLoadAt);
       const loadGap = loadAt === null ? null : Math.round(loadAt - tapAt);
       check('a tap just before the globe loads keeps its idle pause', Boolean(heldLand) && !loadedAtTap && loadGap > 0 && Boolean(loadReturn) && inIdleWindow(loadReturn.gap), JSON.stringify({ landHeld: Boolean(heldLand), loadedAtTap, loadMsAfterTap: loadGap, restMs: loadReturn?.gap, window: IDLE_WINDOW }));
+
+      // The found animals' icons stay on the land while the globe turns: in each frame, each one's middle against where the
+      // map puts its animal's place. With every animal found, and the journal taken out again after: the rounds start without one.
+      const { species: everyone } = await (await fetch(`${BASE}/api/clue-game/pool/`)).json();
+      const foundKey = 'clue-match:journal:v1', foundAt = new Date().toISOString();
+      await evaluate((key, journal) => localStorage.setItem(key, JSON.stringify(journal)), foundKey, Object.fromEntries(everyone.map(({ scientificName, commonName }) => [scientificName, { scientificName, commonName, timesSolved: 1, bestMoves: 1, firstSolvedAt: foundAt, lastSolvedAt: foundAt }])));
+      await goto(`${BASE}/`);
+      // The markers carry no id, but stand in the page in the order of the ranges.
+      const homes = (await (await fetch(`${BASE}/api/clue-game/ranges/`)).json()).features.map(({ properties: { speciesId, lon, lat } }) => ({ speciesId, at: [lon, lat] })).filter(({ speciesId }) => everyone.some(({ id }) => id === speciesId)).map(({ at }) => at);
+      const markersUp = await waitFor(count => document.querySelectorAll('.maplibregl-marker').length === count, 'an icon for every animal', 30_000, homes.length).catch(() => false);
+      const icons = await evaluate(async homes => {
+        const map = window.__globe, markers = [...document.querySelectorAll('.maplibregl-marker')], box = map.getContainer();
+        const moved = new Map(), ends = performance.now() + 15_000;
+        let frames = 0, samples = 0, worst = 0, lng = map.getCenter().lng;
+        while (performance.now() < ends && (frames < 30 || samples < 300)) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          if (map.getCenter().lng === lng) continue; // at rest: nothing to see
+          lng = map.getCenter().lng;
+          frames++;
+          const { left, top } = box.getBoundingClientRect();
+          for (const [i, marker] of markers.entries()) {
+            if (marker.style.opacity === '0') continue; // on the far side
+            const r = marker.getBoundingClientRect(), x = r.left + r.width / 2 - left, y = r.top + r.height / 2 - top, at = map.project(homes[i]);
+            samples++;
+            worst = Math.max(worst, Math.hypot(x - at.x, y - at.y));
+            const first = moved.get(i) ?? { x, y, far: 0 };
+            moved.set(i, { ...first, far: Math.max(first.far, Math.hypot(x - first.x, y - first.y)) });
+          }
+        }
+        return { markers: markers.length, frames, samples, worstPx: Math.round(worst * 1000) / 1000, movers: [...moved.values()].filter(({ far }) => far >= 2).length };
+      }, homes);
+      await screenshot('01e-globe-icons.png');
+      report.globeIcons = { ...icons, ranges: homes.length };
+      console.log(`globe icons: ${JSON.stringify(report.globeIcons)}`);
+      check('globe icons: while the globe turns, each animal\'s icon stays within 0.5 px of its place', Boolean(markersUp) && homes.length > 100 && icons.markers === homes.length && icons.frames >= 20 && icons.samples >= 200 && icons.movers > 0 && icons.worstPx <= 0.5, JSON.stringify(report.globeIcons));
+      await evaluate(key => localStorage.removeItem(key), foundKey);
 
       // ux5: the globe starts bigger where there's room (fitZoom), never below today's 1.1; "Surprise me" is in view on a
       // small phone; a continent picked from the list still plays, and the game's top bar names it.
@@ -1624,7 +1663,7 @@ async function main() {
         check(`ux3 labels: round ${n}: every evidence header reads as a question (ends in "?")`, unasked.length === 0, JSON.stringify(unasked));
         if (n === 1) {
           // ux3: every column label the game has (COLUMN_LABEL) is a question that fits two lines, phones and desktop.
-          const labels = COLUMN_LABEL ? Object.values(COLUMN_LABEL) : null;
+          const labels = COLUMN_LABEL ? [...new Set(Object.values(COLUMN_LABEL).flatMap(label => [label, inUsUnits(label)]))] : null; // in both units
           check('ux3 labels: every COLUMN_LABEL value ends in "?"', Boolean(labels) && labels.every(label => label.endsWith('?')), JSON.stringify(labels?.filter(label => !label.endsWith('?')) ?? 'COLUMN_LABEL not exported'));
           const labelViewports = [...HEADER_VIEWPORTS, [1280, 800, false]];
           const misfitLabels = labels ? await headerMisfitsAcross(labels, labelViewports) : null;
@@ -3073,6 +3112,13 @@ async function main() {
       }
 
       check('sources: the journal showed a fact list with sources', journalSources > 0, `${journalSources} lists`);
+
+      // Every round this tab has ended so far, before the device is cleared for the first time.
+      const ends = await recordedEnds({ evaluate }), keptEnds = Object.fromEntries(Object.entries(await keptRounds({ evaluate })).map(([deal, { found, moves }]) => [deal, { found, moves }]));
+      const notKept = Object.entries(ends).filter(([deal, end]) => JSON.stringify(keptEnds[deal]) !== JSON.stringify(end)), unseen = Object.keys(keptEnds).filter(deal => !(deal in ends));
+      const outcomes = Object.values(ends).map(({ found }) => found);
+      check('averages: each deal this run ended is kept on the device once, with the result and the moves of its first end', outcomes.includes(true) && outcomes.includes(false) && notKept.length === 0 && unseen.length === 0, JSON.stringify({ ended: outcomes.length, kept: Object.keys(keptEnds).length, notKept: notKept.map(([deal, end]) => [deal, end, keptEnds[deal] ?? null]), unseen }));
+      report.finishedRounds = ends;
 
       // An AmphibiaWeb-sourced animal's card cites it in full (CC BY-NC). Whatever the database holds: the pool names the
       // animals, the continent with the most of them is played, and the first seed that deals one as the mystery is named.

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Shuffle } from 'lucide-react';
 import { MIN_PLACE_ANIMALS, classColor, type PlaceAnimal, type PlacesResponse } from '@/clueGame/places';
+import { useFinishedRounds } from '@/components/clueGame/useFinishedRounds';
 import { useJournal } from '@/components/clueGame/useJournal';
 import Wordmark from '@/components/Wordmark';
 import { explorePath } from '@/lib/explorePath';
@@ -21,6 +22,7 @@ export function GlobeScreen() {
   const router = useRouter();
   const [data, setData] = useState<PlacesResponse | null>(null);
   const { journal } = useJournal();
+  const { rounds } = useFinishedRounds();
   const [error, setError] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // Play from here always starts a new game; only coming back to /explore resumes one.
@@ -75,6 +77,7 @@ export function GlobeScreen() {
               place={selected}
               animals={selected.speciesIds.flatMap(id => animals.get(id) ?? [])}
               isFound={isFound}
+              rounds={rounds.filter(({ place }) => `continent:${place}` === selected.key)}
               onBack={() => setSelectedKey(null)}
               minAnimals={MIN_PLACE_ANIMALS}
               onStart={() => router.push(explorePath({ place: selected.key }))}

@@ -1,6 +1,7 @@
 // The line of messages in the picture panel: what just happened, and the round's teaching hint.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Pause } from 'lucide-react';
+import { useUsUnits } from '@/components/clueGame/useUnits';
 
 /** Reading time for a status line: 1.5 s to look over plus 0.3 s a word (~200 wpm), 4-8 s; an event at least 6 s. */
 function dwellMs(text: string, isEvent: boolean): number {
@@ -81,8 +82,9 @@ export function StatusTicker({ now, nowKey, nowKind, rest, onRestRead, held, key
     : [`rest:${rest.key}`, rest.node];
   const restKey = at.kind === 'rest' ? rest.key : null;
 
-  // How far the text showing overflows its lines.
-  useLayoutEffect(() => setScroll(Math.max(0, (text.current?.offsetHeight ?? 0) - (box.current?.clientHeight ?? 0))), [lineKey]);
+  // How far the text showing overflows its lines; the units switch can change it in place.
+  const usUnits = useUsUnits();
+  useLayoutEffect(() => setScroll(Math.max(0, (text.current?.offsetHeight ?? 0) - (box.current?.clientHeight ?? 0))), [lineKey, usUnits]);
   const scrollMs = scroll * 50;
   // Held while paused, while the board's keys show, or while hidden or covered; after, the line showing gets its full
   // turn again. A rest line whose key changes gets its own turn, reported with the key it was armed for.

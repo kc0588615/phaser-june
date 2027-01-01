@@ -1,12 +1,22 @@
 import { ArrowLeft, Play } from 'lucide-react';
+import { movesPerFind, tallyOf, type FinishedRound } from '@/clueGame/averages';
 import type { Place, PlaceAnimal } from '@/clueGame/places';
 import { speciesBadge } from '@/clueGame/speciesInfo';
 
-/** The picked place: who lives there (named once found) and the button to play. */
-export function PlaceCard({ place, animals, isFound, minAnimals, onBack, onStart }: {
+/** "12 of 15 rounds found, 12.4 moves per find." The second half needs a find. */
+function roundsLine(rounds: readonly FinishedRound[]): string {
+  const tally = tallyOf(rounds), moves = movesPerFind(tally);
+  const found = `${tally.found} of ${tally.played} ${tally.played === 1 ? 'round' : 'rounds'} found`;
+  return moves === null ? `${found}.` : `${found}, ${moves} ${moves === '1' ? 'move' : 'moves'} per find.`;
+}
+
+/** The picked place: who lives there (named once found), how the player's rounds there went, and the button to play. */
+export function PlaceCard({ place, animals, isFound, rounds, minAnimals, onBack, onStart }: {
   place: Place;
   animals: PlaceAnimal[];
   isFound: (animal: PlaceAnimal) => boolean;
+  /** The finished rounds played here. */
+  rounds: readonly FinishedRound[];
   /** A continent opens at this many animals. */
   minAnimals: number;
   onBack: () => void;
@@ -33,10 +43,11 @@ export function PlaceCard({ place, animals, isFound, minAnimals, onBack, onStart
       </div>
 
       <section aria-label="Animals that live here">
-        <p className="m-0 mb-xs text-s text-neutral-8">
+        <p className="m-0 text-s text-neutral-8">
           <b className="font-medium text-neutral-10">{animals.length} animals</b> live here. {found > 0 ? `You've found ${found}.` : 'Find them all!'}
         </p>
-        <ul className="m-0 flex list-none flex-wrap gap-xxs p-0">
+        {rounds.length > 0 && <p className="m-0 text-s text-neutral-8" data-rounds-here>{roundsLine(rounds)}</p>}
+        <ul className="m-0 mt-xs flex list-none flex-wrap gap-xxs p-0">
           {animals.map(animal => isFound(animal) ? (
             <li key={animal.id} className="flex items-center gap-xxs rounded-full bg-option-badge py-xxs pl-xxs pr-xs text-xs font-medium text-on-option-badge">
               <span aria-hidden="true">{speciesBadge(animal)}</span>{animal.commonName}
