@@ -70,7 +70,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -348,6 +348,22 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+```
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Part 8 — Production exposure.** `import-natural-earth.mjs` prioritizes `NATURAL_EARTH_DATABASE_URL` over the guarded `DATABASE_URL`. An inherited production URL would make T2’s production target valid. Explicitly clear the override or bind it to the verified dev connection.
+2. **Part 8 — Unsafe recovery.** The removal rehearsal violates `docs/SHAPEFILE_BEST_PRACTICES.md:67`. The branch changes `profiles.ts` and lacks a tested restore. Isolate the rehearsal or satisfy the documented safeguards before changing shared dev data.
+3. **Part 8 — Country data loss.** T6’s malformed country fixture can silently pass and commit an empty `natural_earth.countries` table. Remove that case or guarantee rollback and provide a tested restore.
+4. **Part 6 — Incomplete map guarantee.** `iucn.wkb_geometry` is nullable, and the importer does not explicitly reject empty polygons. Require a non-null, non-empty polygon among the rows selected by the views’ presence rules. Preserve valid zero-area ranges.
+
+SHOULD-CONSIDER:
+1. Coordinate dev builds between renumbering and merge. An older build can restore the incorrect IDs.
+2. Serialize map validation with range replacements so a concurrent change cannot invalidate a successful build check.
+3. Verify the nine polygons through the underlying species-to-range join. Unrefreshed materialized views cannot establish that the next refresh will succeed.
+4. Strengthen T4 and R5. Unchanged fingerprints cannot prove guard ordering, and a lock timeout alone cannot prove concurrent builds preserve newly added animals.
+```
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -368,5 +384,6 @@ SHOULD-CONSIDER:
 - 2027-01-02 12:48 UTC · Baseline: typecheck, lint, 329 unit tests and the build pass; E2E `journal,groups,requests` 986/986. The brief's nine rows hold on live and dev, and their polygons' md5 are kept for the proof. The three tiny ranges show on the journal map and the globe, phone and desktop. No code or data changed.
 - 2027-01-02 12:58 UTC · Architecture: seven findings and the design. One SQL file renumbers and rolls back; one shared target guard (`scripts/target.ts`) for four write scripts; build and ranges refuse a lost animal or map; tiny ranges need no change. Only read-only queries ran; the SQL hasn't been run as a whole yet. No code or data changed.
 - 2027-01-02 13:08 UTC · Fable review: approved with changes, 2 MUST-FIX (a snapshot and tested restore before the dev builds; the broken-country test could empty dev's countries), both checked against the code and the doc and real. They wait for the Revision stage. No code or data changed.
+- 2027-01-02 13:10 UTC · Astra review: approved with changes, 4 MUST-FIX. Two repeat Fable's (the restore before the dev builds; the broken-country test). Two are new and real in the code: `import-natural-earth.mjs` takes `NATURAL_EARTH_DATABASE_URL` before `DATABASE_URL`, so the tests must clear it; the IUCN import doesn't refuse a null or empty polygon, so the map check must look for a real one that the views' presence rule keeps. They wait for the Revision stage. No code or data changed.
 
 ## Summary
