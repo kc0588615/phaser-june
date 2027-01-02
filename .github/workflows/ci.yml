@@ -59,9 +59,19 @@ jobs:
 
   # Plays the game in headless Chrome against the scrubbed copy phaser_june_dev, so CI holds no live database
   # credentials (docs/DATABASE_ACCESS.md).
+  # Its parts share nothing, so they play on four machines at once; on each, one after another.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        parts:
+          - game,chapter
+          - panel,journal
+          - card,deals,groups
+          # All the others: one added later is played here until it gets a place above.
+          - '-game,-chapter,-panel,-journal,-card,-deals,-groups'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -72,11 +82,12 @@ jobs:
       - run: npm run e2e:fresh
         env:
           DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+          E2E_PARTS: ${{ matrix.parts }}
           NEXT_TELEMETRY_DISABLED: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e
+          name: e2e-${{ strategy.job-index }}
           path: |
             e2e-artifacts/
             .next-e2e/server.log

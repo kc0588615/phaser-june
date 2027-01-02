@@ -690,6 +690,9 @@ SHOULD-CONSIDER:
 - V (2027-01-02): **three checks failed in the full run because of the test, not the app.** They hold a cell or a question with made-up pointer events that don't say `isPrimary`, and since F3 only the first finger can hold. A real finger always says it, and the real-touch holds in `guesses` passed in the same run. The three events in `scripts/e2e.mjs` now say it; the part `game` run again passes 1870/1870. F3 ran only `guesses` and `card`, so it didn't show there.
 - V (2027-01-02): two check names of cc-group-mode's run are gone, both on purpose. "the four lines read aloud" is now about the lines this mission added to; the how-to check's name also lists dragging and the category dots (S4).
 - V (2027-01-02): the browser runs went one after the other. One playtest alone leaves 3.5% of the CPU idle, and the E2E times its loads, so side by side they would fail falsely.
+- Release (2027-01-02): **CI's `e2e` hung, because of the test's output, not the game.** In `dotsPage.mjs` React warns about `useLayoutEffect` on a server, and each warning prints the whole bundle's `data:` address: eight lines of 2.2 MB. In CI the log stops just before the first of them, and the job ran into its 60 minutes without even uploading its artifact. The page is now drawn by React's production build, which doesn't warn; the markup is the same. Here the part `guesses` passed 456/456 before the change. The rerun already under way was cancelled, since it would have hung too.
+- Release (2027-01-02): CI plays the E2E's nine parts on four machines at once, no longer one after the other, which came near the 60-minute limit. All checks still run. The fourth machine plays every part the others don't name (`E2E_PARTS` with a "-" before each name), so a new part can't be left out. The limit is 40 minutes a machine.
+- Release (2027-01-02): the full verification isn't run again here: `main` hasn't moved, and only the test, CI and a line in `AGENTS.md` changed. CI runs the whole E2E on the result.
 
 ## Log
 
@@ -735,7 +738,7 @@ SHOULD-CONSIDER:
 
 **Checks**
 - Full E2E, 66 minutes (57 before; the new part `guesses` takes 8): 5019 of 5022. The three were a gap in the test, mended; that part run again passes 1870 of 1870. Website 444 of 444. Artifact: `/srv/critter-ai/agent-state/missions/cc-guess-dots/e2e-final/` (`dots.png` shows all states in both themes; `again-game/` is the second run). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh`.
-- CI's E2E limit is now 60 minutes, from 45.
+- CI now plays the E2E on four machines at once, with a limit of 40 minutes each.
 - A tap on Clear that did nothing once (S5) didn't happen again. Its cause isn't known.
 - Reviews: Fable, Astra and Gemini approved the design with changes, all made. Astra rejected the code with three faults; all three are mended, each with a check. Both of its smaller points are done too (those checks, and splitting one function in two).
 - Two playtests: no fault. Small things left as they are: after a full set the card can show "+2" under a half-full dot, and during a round nothing says that a dot is already full.

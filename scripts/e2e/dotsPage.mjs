@@ -10,8 +10,8 @@ const evenly = steps => Object.fromEntries(Object.keys(DOTS).map(category => [ca
 const STATES = [['empty', evenly(0)], ['partway', evenly(1)], ['full', evenly(PER_DOT)], ['mixed', { body: 1, habits: 2, habitat: 2, range: 0, life: 1 }]];
 const WIDTH = 420, HEIGHT = 190, SCALE = 3;
 
-/** The app's own dots, as markup. */
-const appDots = async () => (await import(await bundleSrc({ stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
+/** The app's own dots, as markup. By React's production build: the other warns about `useLayoutEffect` on a server, with this whole bundle's address in each warning, 2 MB on one line, and CI's log hangs on it. */
+const appDots = async () => (await import(await bundleSrc({ define: { 'process.env.NODE_ENV': '"production"' }, stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
   import { renderToStaticMarkup } from 'react-dom/server.browser';
   import { CategoryDots } from '@/components/animalBoard/CategoryDots';
   export const draw = dots => renderToStaticMarkup(<CategoryDots dots={dots} />);` } }))).draw;
