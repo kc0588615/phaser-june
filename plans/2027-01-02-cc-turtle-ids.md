@@ -689,6 +689,20 @@ SHOULD-CONSIDER:
 
 ## Release
 
+2027-01-02. Everything is in `/srv/critter-ai/agent-state/missions/cc-turtle-ids/release/`.
+
+- **Merge:** PR #128, merge commit `7714bd41518fae511abed5baccf48fccdd67daca`. No rebase was needed: `main` hadn't moved, so the final Verification stands.
+- **CI:** `check` passes. `e2e (panel,journal)` failed on the PR, again on its one rerun, and on `main`, each time 1369 of 1370 and on the same step: "with an animal up, the witness intro comes once, after the first hint, and the hint returns". It is the known 20 s timing step, parked as issue #122, and it passed in this mission's own E2E. Merged anyway, as that job is advice: https://github.com/kc0588615/phaser-june/actions/runs/53317442493
+- **Deploy:** `deploy critter-connect: live at https://critterconnect.org` (`deploy.log`).
+- **Smoke:** `version.txt` is the merge commit; `/`, `/explore/`, `/explore/?chapter=turtles`, `/review/?chapter=turtles` and the website answer 200 with their own page; `pool` and `ranges` answer as before the deploy (`smoke.txt`).
+- **Dev build, from merged `main`:** "Built."; `check`: 117 playable, 0 errors, 0 warnings; the fingerprint is the same as before the build; 117 ranges.
+- **Dump before the live write:** `/var/backups/critter-connect/daily/phaser_june-2027-01-02T161410Z.dump`, 118 MB, seen on the server.
+- **Live write:** 16:14:29 UTC, one run, exit 0, `COMMIT` (`live-write.txt`). Nothing else was written to live.
+- **After it, from outside:** the nine hold the brief's correct numbers; their polygons and other columns have the same md5; 117 animals join to a map; `schema-check.sql` is the same as before; `pool` and `ranges` answer the same.
+- **Owner:** the one handoff item is H60.
+
+Result: done
+
 ## Decisions
 
 - 2027-01-02 · No branch build commits on dev before the merge. The guard tests can't change a row, so they need no snapshot or restore.
@@ -729,12 +743,15 @@ SHOULD-CONSIDER:
 - 2027-01-02 14:11 UTC · S6: `build` locks `species`, then the clues, as the first thing in its transaction, before every check but the target's. Test first, as T5's two cases (they replace the old one): with `species` held, the old code said `No range map`, so FAIL (`$S/write-guards-before-s6.txt`); now it gives up on the lock. The case with the clues held passed on the old code too, because that lock already came before its check; it now keeps it there. `write-guards.sh` whole, 55 `ok`, no address in it; dev's fingerprint still equals `fp-after.txt`; typecheck, lint and 348 tests pass. No doc gave the old order. Nothing was written to dev or live.
 - 2027-01-02 14:16 UTC · S7: `write-guards.sh` stops when its first fingerprint can't be taken, and says FAIL when the last one can't. Shown first on copies with a broken `fingerprint.sql` (`$S/scripts/broken-fingerprint.sh`): the old script said "all passed" and exited 0, both when both captures failed and when only the last one did; now both cases say FAIL and exit 1 (`$S/broken-fingerprint-*.txt`). The real script whole on dev: 55 `ok`, no FAIL, no address in it (`$S/write-guards.txt`); dev's fingerprint still equals `fp-after.txt`; typecheck, lint and 348 tests pass. Nothing was written to dev or live. Only V is left.
 - 2027-01-02 15:30 UTC · V: the full E2E on the renumbered dev copy, 5076/5076 in 66 min, all nine parts, no console error, no failed request. Typecheck, lint, 348 tests and the build pass. `write-guards.sh` wasn't run again: S7's output stands, since no script, test, rule or profile changed after it. Dev holds the new numbers with 117 maps, and its fingerprint equals `fp-after.txt`; live is as it was before the mission. No client or view file differs from `main`, so the Baseline's pictures of the tiny ranges are the final ones; looked at again, all three show. Artifact: `$S/e2e-final/`, no address in it. Nothing was written to live.
+- 2027-01-02 16:16 UTC · Release: PR #128 merged and deployed, smoke passes, the dev build from merged `main` passes, and the live write ran once after a fresh dump. Live holds the nine correct numbers with the same maps, 117 of 117. Handoff item H60 filed.
 
 ## Summary
 
+**Released** 2027-01-02: PR #128, merge `7714bd41`, live. The nine turtles were renumbered on live at 16:14 UTC, after a fresh dump, and every check after it passed. The CI job `e2e (panel,journal)` failed on the known timing step (issue #122); details under **Release**.
+
 **What changed**
 
-- **The nine turtles have their correct Red List numbers** in their profiles and in the dev copy. Live gets them at the release, by `db/proposals/07-renumber-nine-turtles.sql`: 18 rows in one transaction, with its own rollback. Maps and credits stay as they are.
+- **The nine turtles have their correct Red List numbers** in their profiles, in the dev copy and on live, by `db/proposals/07-renumber-nine-turtles.sql`: 18 rows in one transaction, with its own rollback. Maps and credits stay as they are.
 - **A wrong number can't come back:** a profile whose `iucnId` isn't the number in its Red List link is refused.
 - **The write scripts need the database's name.** `content -- build`, `iucn -- import` and `import-natural-earth.mjs` stop without `--target`, or when the database or role isn't the one named. `trace -- load` uses the same shared check.
 - **A build can't lose an animal quietly.** It refuses an empty folder, an animal without a map, and any playable animal that would leave without `--remove <id>`. `ranges` refuses an animal without a map before its first file.
@@ -746,6 +763,6 @@ SHOULD-CONSIDER:
 
 **For the owner**
 
-- No content build is needed. Before your next one, pull `main` in WSL: an old copy would put the wrong numbers back. The one handoff item, filed at the release, gives the new command.
+- No content build is needed. Before your next one, pull `main` in WSL: an old copy would put the wrong numbers back. The handoff item, H60, gives the new command.
 - An agent printed `CLERK_SECRET_KEY` into this server's private session log. It is a test key of the sign-in removed in 2026, and no code uses it. Delete the old Clerk app, or change the key. It isn't in git.
 - Left from Astra's code review, to weigh: `trace -- load` takes the first of two `--target`s without a word (the check of database and role still holds); `content -- ranges` could read the maps in one snapshot (`REPEATABLE READ`), so that a change between its check and its query can't slip in.
