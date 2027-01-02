@@ -23,9 +23,9 @@ Three schemas: `public`, `oneearth` and `natural_earth`. They hold 11 tables and
 | `species_facts` | table | 491 | 384 kB | content build | the game's pool, practice SQL |
 | `content_sources` | table | 16 | 96 kB | content build | the game's pool |
 | `habitat_colormap` | table | 82 | 32 kB | nothing (kept by the owner) | nothing |
-| `iucn` | table | 207 | 71 MB | `npm run iucn -- import` | `range_polygons` (which both views, `content -- ranges` and the practice SQL read), `trace -- measure` |
+| `iucn` | table | 207 | 71 MB | `npm run iucn -- import` | `range_polygons` (which both views, `content -- ranges` and `build` and the practice SQL read), `trace -- measure` |
 | `range_traced` | table | 39 on live and dev (2026-12-12) | small | `npm run trace -- load` | `range_polygons`, `content -- ranges` and `build` (`tracedRangeProblems`) |
-| `range_polygons` | view | `iucn` + `range_traced` (246 on live and dev, 2026-12-12) | none (a view) | nothing (a view) | both materialized views, `content -- ranges`, practice SQL `04` and `06` |
+| `range_polygons` | view | `iucn` + `range_traced` (246 on live and dev, 2026-12-12) | none (a view) | nothing (a view) | both materialized views, `content -- ranges` and `build`, practice SQL `04` and `06` |
 | `clue_match_ranges` | materialized view | 76 | 296 kB | `REFRESH` by hand | `/api/clue-game/ranges` |
 | `clue_match_places` | materialized view | 5 | 432 kB | `REFRESH` by hand | `/api/places`, `/api/places/outline` |
 | `natural_earth.countries` | table | 258 | 7.9 MB | `scripts/import-natural-earth.mjs` | `clue_match_places`, `content -- ranges`, `clue:world-map`, `trace -- trace` and `measure` |
@@ -38,10 +38,10 @@ The nightly backup, `pg_dump` (`deploy/backup/pg-backup.sh:20`), reads every tab
 
 ## Content tables (`public`)
 
-`npm run content -- build` writes these from `db/content/` in one transaction (`scripts/content.ts:181-193`):
+`npm run content -- build --target <database>` writes these from `db/content/` in one transaction (`build` in `scripts/content.ts`). Before it deletes anything, it checks the database and role, the traced ranges' credits, that every animal has a range map, and that no playable animal leaves without `--remove <id>`. Then:
 
-1. It deletes every clue and fact (`:186-187`).
-2. It upserts `content_sources`, `species`, the clues and the facts by `id` (`load`, `:30-40`).
+1. It deletes every clue and fact.
+2. It upserts `content_sources`, `species`, the clues and the facts by `id` (`load`).
 
 Ids are stable: a clue's or fact's id is its species id × 100 plus its position in the profile (`src/clueGame/profiles.ts:504`, `:516`). Every row follows that rule today [22].
 
@@ -221,7 +221,7 @@ One row per kept legend class of a traced map; today one row per bird.
 - **Links:** `id_no` joins `species.iucn_id`, with no foreign key, as `iucn.id_no` does. An id is never in both `range_traced` and `iucn` (the triggers below).
 - **Read by:**
   - `range_polygons`;
-  - `scripts/content.ts:106` (`tracedRangeProblems`' rows: `content -- ranges` always, `build` whenever the table exists or a profile credits a trace).
+  - `assertTracedRangesTrue` in `scripts/content.ts` (`tracedRangeProblems`' rows: `content -- ranges` and `build`, always).
 - **Written by:** `scripts/trace-range.ts:368` (DELETE an id's rows) and `:345` (INSERT one row per class), in one transaction that first asserts the database and role (`npm run trace -- load`).
 
 ### `range_polygons`
@@ -232,7 +232,7 @@ A plain view: every row of `iucn` and of `range_traced`, with `iucn`'s column na
 - **Definition:** `SELECT id_no, presence, wkb_geometry, false AS traced FROM iucn UNION ALL SELECT id_no::numeric, presence::numeric, wkb_geometry::geometry(Geometry, 4326), true FROM range_traced`. The cast keeps the geometry column typed, so `geometry_columns` reports SRID 4326.
 - **Read by:**
   - both materialized views (their `ranges` step in `db/schema.sql`);
-  - `scripts/content.ts:48` (`RANGES_SQL`, `content -- ranges`);
+  - `scripts/keptRanges.ts` (`KEPT_POLYGONS_CTE`: the first step of `RANGES_SQL`, and the check in `content -- ranges` and `build` that every animal has a map);
   - practice SQL `04` and `06`.
 
 ### The one-source trigger
@@ -269,11 +269,11 @@ The IUCN Red List range polygons of the game's animals only: 202 polygons for 76
 - **Indexes:** `ix_iucn_wkb_geometry` GiST (`wkb_geometry`). There is no index on `id_no`. The views' join compares `id_no` with `species.iucn_id::numeric`, a hash join over 202 rows [10].
 - **Read by:**
   - both views;
-  - `scripts/content.ts:52` (`content -- ranges`, through `range_polygons`);
+  - `scripts/keptRanges.ts` (`content -- ranges` and `build`, through `range_polygons`);
   - `scripts/iucn.ts:133-138`, which reads `information_schema.columns` and the ids already present;
   - practice SQL `04` and `06`.
 
-  Since proposal 06, the views, `content -- ranges` and the practice SQL read it through `range_polygons` instead, and `npm run trace -- measure` reads an id's polygons as the truth a trace is measured against (`scripts/trace-range.ts:393`).
+  Since proposal 06, the views, `content -- ranges` and `build` and the practice SQL read it through `range_polygons` instead, and `npm run trace -- measure` reads an id's polygons as the truth a trace is measured against (`scripts/trace-range.ts:393`).
 - **Written by:** `scripts/iucn.ts:144-147` (`ST_Multi(ST_SetSRID(..., 4326))`).
 - **Trigger** (proposal 06): `iucn_one_source` refuses an `id_no` that `range_traced` has ([The one-source trigger](#the-one-source-trigger)). It guards the table; it adds no column.
 
