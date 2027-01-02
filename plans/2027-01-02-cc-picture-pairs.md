@@ -54,7 +54,7 @@ The witness notes' drawings, except one that clashes with a redrawn question; ph
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -134,6 +134,187 @@ Pointers for the design (facts, no conclusions):
 
 ## Architecture
 
+Prototypes: `$S/proto/` (throwaway, drawn with the app's own grounds and gems). `drawings.png` is the target for the redraws, `places.png` the whole set of places, `faces3.png` and `canvas.png` the gems. **(D1)** to **(D9)** mark choices to record under Decisions.
+
+### Findings, by impact
+
+1. **Two frames give two looks for one thing** (DRY, SRP). `CluePicture.tsx:59-74` (`GroundCard`) and `:95-109` (`WindowCard`) each build the patch, the edge, the window and the sign. So "yes" has two looks, and a place looks different by which frame it landed in. Fix: one frame.
+2. **Fresh water never says which water it is.** `tagDrawings.tsx:17` is small waves to the edge. Nothing in it says "fresh", and sea and fresh water are almost never in view together (0.02 rounds). A reader only knows by elimination. Fix: the picture shows the land round the water.
+3. **A face on a gem is drawn by hand in three places** (DRY): `FaceIcon.tsx:8-13`, `useShownOrders.ts:34-37`, `faceTextures.ts:20-21`. They share only the height and the font. Hence:
+   - S, M, L are white on the board (1.4 to 1 on yellow, 2.0 on green, 2.4 on orange). In the app they take the text colour: black in light mode, near white in dark.
+   - Nothing keeps a yellow moon off a yellow gem.
+4. **"x1", "x3", "x10" spill** because the colour emoji font draws their digits (`clueFaces.ts:11`).
+5. **Seven faces say another question** (Baseline). Four of them say each other's: 🌳 reads as lives in trees, 🌲 as forests, 🌾 as grassland, 🏞️ as wetlands. 📍 reads as land. The pictures are fine; they're on the wrong tags.
+6. **Fresh water on its own fill is 2.69 to 1**, let through by `CONTRAST_KNOWN` (`drawings.mjs:31-32`). A known failure passes in silence (fail fast). The redraw ends it, and the exception goes.
+7. Small: `EARTH` is private to `signDrawings.tsx:9`, and the new drawings need it. The headers of `clueFaces.ts:1-3` and `faceTextures.ts:1-2` still promise drawn faces "later (Part 4)".
+
+**Fine as they are:** `clueFace` as the one place that picks a face, `pictureOfQuestion`, `StateSign`, `Hatch`, `RegionMap`, `WeightCard`, the dealer. `clueFace`'s ❓ stays: `chapterRules.ts` gives it tags that may be wrong and reports them itself.
+
+### 1. The audit
+
+"Not one set" is the two Baseline readers' answer. Open cards, unless it says otherwise.
+
+| Set and pair | Shared | Differs | What breaks the set | Verdict |
+|---|---|---|---|---|
+| **Fresh water / sea / land** | nothing | frame, scale, viewpoint, pin, colour | all of it; fresh water alone could be sea | **redraw all three** as one scene |
+| Coasts / sea | round, blue water | coast from above, sea from the side; pin in one | viewpoint, pin | **redraw coasts** in that scene |
+| Wetlands / fresh water | waves, whole card | reeds | nothing today. Later: a pattern beside a scene | wetlands **stays**: it meets savanna (3.3) and the other grounds, fresh water only 0.4 **(D1)** |
+| Forest, savanna, shrubland, grassland, wetlands, rocky | whole card, upright marks row on row, one line colour | the mark | open they are lines on white, where every other place is coloured | drawings **stay**; **restyle**: their colour from the start |
+| Desert / savanna | whole card, line colour, sparse marks | desert has a skyline | the viewpoint, a little. Named right every time; they meet in 1.0 | desert **stays**; restyled as above |
+| Rocky / caves | stone | pattern to the edge / coloured lump in a round | frame, scale | **redraw caves**: the same picture, out to the edge |
+| Lives in trees / forest | trees | one tree and a pin / rows of them | nothing: a habit, not a place; the one tree is the difference | stays |
+| Day / night | ground line, disc above it | light or dark sky | nothing: the sky is the one difference | both stay |
+| Day / dawn & dusk | ground line, sun, rays | high or half down | nothing | both stay |
+| Night / day & night | dark sky, stars, disc | no ground; disc larger and lower | ground line, scale | **redraw day & night** |
+| Alone / pairs / groups | the same patch, dots | how many | nothing | stay |
+| 1–2 / 3–10 / over 10 young | parent dot left, young right | how many | nothing | stay |
+| Eggs / gives birth | grey, one outline, no ground | an egg / a body with a young one in it | nothing (one reader of two) | stay |
+| 5–20 / over 20 years | the same calendar | number, sheets under it | nothing | stay |
+| Skin, fur, feathers, scales, armor | a patch close up, grey, fills the round | the texture | nothing | stay |
+| Shell / armor | grey, ink | whole thing / patch | scale. A patch of plates would be **false**: three of the eleven are softshells or the Pig-nosed Turtle, which have none | shell stays |
+| Fur / spines | grey, ink | flat patch / fan from the side | viewpoint. From above a spine is a dot or a hair | spines stays |
+| Plants / meat / bugs / plants & animals | the food itself, same size; the last shows the other three | the food | nothing | stay |
+| Five weights | the same five bars | which bar | nothing | stay |
+
+So: **six redraws** (fresh water, sea, land, coasts, caves, day & night), **one restyle** (seven grounds), and the rest untouched.
+
+### 2. The rule, for `docs/CONTENT_SOURCES.md#adding-a-drawing`
+
+> **Sets.** Questions of one kind are one set. A set shares its frame, scale, ground line and viewpoint, and one thing alone differs: that thing is the answer to the question.
+> - A place fills the card (a pattern in `GROUND_LINES`, or a scene in `SCENES`). Anything else stands in the round.
+> - Land, fresh water, sea and coast are one scene, cut through from the side, with a pin at the surface: only what is under the pin differs. By day, at night, at dawn & dusk and day & night share a ground line with a disc above it: only the sky differs.
+> - Each picture must say its word alone: two of a set are rarely seen in one round.
+> - The answer never changes a drawing. It goes round it: green and ✓ for yes, hatching and ✗ for no.
+> - The gem's face (`clueFaces.ts`) shows the same subject. Look at it on all four clue gems, at 19 px.
+
+### 3. The redraws
+
+All are `TAG_DRAWINGS` entries in its round of 36 units (window: centre 18,18, radius 17). A scene's marks go on past the round, from x −26 to 58 and y −12 to 48, which covers the card at both sizes. Lines are `ink`, 1.7 wide. The smallest card is 53x40 px. Exact paths: `$S/proto/drawings.mjs`; lift them from there.
+
+**The water scene.** Shared: side view, cut through; ground line at y 17; `Marker` in the middle, its point at the surface; empty sky. Colours: earth `EARTH` #a98a62 (ink on it 3.9), `water` #8cc4dc (ink 6.6), wave lines #1f5f7e as the sea has now (3.7), soil as short ink dashes.
+
+| Picture | Under the pin | Small, and without colour | True of all, hints at none |
+|---|---|---|---|
+| **Fresh water** | Flat earth left and right, and between them a hollow 26 wide and 16 deep, its bottom round. Water in it from y 20, just under the banks, with three rows of small ripples. The pin's point dips in | The bowl, with a bank on each side. In the answer's window both banks still show (about 4 units each) | Any river, stream, lake or pond looks like this cut through. No reeds (wetlands), no trees, no depth or flow |
+| **Sea** | Water from edge to edge, no land. Breaking waves 30 long and 14 high, all curling right, the pin in the trough between two; under them three rows of ripples | Two large curling crests | Its one holder lives in the sea near the coast. No depth, no bottom, no far horizon |
+| **Land** | Earth from edge to edge, flat, with soil dashes. The pin stands on it | A dark half under a plain line | 112 holders, all on some ground. No grass, stones or sand: those are other questions |
+| **Coasts & sea** | Earth on the left that slopes down under the sea from about x 2; the sea's wave, smaller (19 by 11.5), on the right. The pin at the waterline | Half earth, half water, one crest in the window | Beach, estuary, mangrove: all are land that ends in the sea. Earth, not sand: sand would be only one of them |
+
+- **Fresh against sea, alone and in grey:** banks on both sides and ripples, against no land and high curling waves. Two signs, each enough by itself.
+- **Coasts against fresh water:** one bank and a breaker, against two banks and ripples.
+
+**Caves.** Today's cave, out to the card's edge: `rocky`'s grey (#cfcac0), a jagged top edge near y −5 to 2, cracks, the ground line at y 35. The dark mouth is 27 wide and 29 high with two stone teeth, in the middle, so it fills the window. Beside rocky places: the same stone, with a way in. True of both holders; nothing of a den, a bat or a burrow.
+
+**Day & night.** The ground of day and night (`#cfcac0` from y 28.5). One disc, radius 7.4, at (18, 14): left half sun with rays on a light sky, right half crescent on a dark one with four stars. Stays in the round.
+
+**Restyle: the seven grounds (D2).** Each shows its own fill from the start, not only on a yes. No line changes. Every line is 3.7 to 1 or more on its fill.
+- Why: every other picture has its colours from the start, and "a pattern against one coloured picture" is what both readers named. The fills are the ones the owner passed. See `places.png`, 1 against 2.
+- Cost: an open ground now looks a little like yesterday's yes. The dashed edge, no ✓ and no green round it tell it apart.
+- To undo it: drop the one `<rect>` that paints the fill.
+
+**If a redraw reads worse than the old one** (test in section 7): redraw it once, test the places group again, then fall back.
+- Fresh water, sea and land stand or fall together, or the set is broken again. Falling back: today's three, with fresh water's line in #1f5f7e, so that its contrast still passes.
+- Coasts, caves, and day & night each fall back alone. An old one stays in the round: take it out of `SCENES`.
+
+### 4. One yes, one no
+
+**One way (D3).** A drawn card's answer goes round the drawing: green or hatching, and the ✓ or ✗ in the same corner. An answered place closes to the round window, as a "no" does today. This is today's look for the 30 tags in the round, and for every "no". Only the yes of the grounds changes.
+
+- Why not the other way, each card in its own colour with the ✓ in the middle: most drawings have no ground colour, and the ✓ would cover the pin, the cave or the one tree.
+- **Weights and maps keep theirs.** There the asked thing is one part of the picture, so that part takes the green or the hatching and the sign. Same paint, same sign, and no window to go round.
+
+The code:
+
+- `CluePicture.tsx`: `DrawnCard` replaces `GroundCard` and `WindowCard`, for the kinds `ground`, `tag` and `mark`. It picks the marks (pattern, scene, drawing or category mark) and the clip: the whole card for an open place, else the window. `Card`, `edge`, `windowOf`, `cornerSign`, `WeightCard` and `Note` stay.
+- `tagDrawings.tsx`: `GROUND_LINES` loses `freshwater` (`fill`, `line` and `d` stay for the seven). `TAG_DRAWINGS` gets the six. New: `SCENES`, the five tags that fill the card (the four of the water scene, and caves), `breaker(length, height)` beside the other marks, and `EARTH`, exported as `SKIN` is.
+- `roundPanel.ts`: `system:freshwater` moves from `GROUNDS` to `DRAWN_TAGS`, and `freshwater` leaves `Ground`. No new kind, so `data-picture` and the E2E's loop over `ground` and `tag` hold.
+- **Gone:** one frame, the ✓ in the middle, the fill that depends on the answer, the freshwater pattern, `CONTRAST_KNOWN`.
+
+Data flow is unchanged: tag → `pictureOfQuestion` → `CluePicture`. Nothing here learns the animal or the mystery.
+
+### 5. The gem's faces
+
+**Emoji stay; no drawn marks (D4).** I drew eight marks for 10 to 23 px (`faces2.png`). At 10 px only the moon beat its emoji, and a dark edge fixes that emoji as well. Marks would need a second way to draw in Phaser, the flying gem and React, and flat marks beside glossy emoji would make the gems less of a set. 31 of 38 emoji already read right.
+
+**Every face gets a thin dark edge and one ink (D5).** The moon, and the faint sun, hand and egg, then show on all four gems (`canvas.png`). Letters are `ink` everywhere: 4.9 to 1 on the blue gem's colour (3.2 at its dark foot), more on the others.
+
+| Question | Now | Target | Why |
+|---|---|---|---|
+| Forests | 🌳 | 🌲 | both readers read 🌲 as forests |
+| Lives in trees | 🌲 | 🌳 | both read it so, and it is the panel's one round tree |
+| Grassland | 🌱 | 🌾 | both read it so; the panel's tufts |
+| Savanna | 🌾 | 🌳🌾 | trees and grass, as the panel. No single emoji says it, and it is the question asked most (27 in 100 rounds) **(D6)** |
+| Wetlands | 💦 | 🏞️ | both read it so; the question says "rivers, lakes, marshes" |
+| Land | 🏞️ | 📍 | both read it so; the panel's pin. The other three of the scene have a pin too, but their faces are water |
+| Has spines | 📍 | 🌵 | the spiny thing. Spare: 🪡 |
+| 1–2, 3–10, over 10 young | x1, x3, x10 | 1️⃣ 3️⃣ 🔟 | the same numbers, one glyph each: no spill |
+| Lives in groups | 👪 | 👤👥 | 👪 read as a family (birth). One, two, three heads, as the panel's dots **(D7)** |
+| By day, at night, bare skin, lays eggs | ☀️ 🌙 ✋ 🥚 | the same | the edge fixes them |
+| Fresh water, sea, coasts | 💧 🌊 🏖️ | the same | a drop, a breaker, a shore: as the panel |
+| Both years | ⏳ 🕰️ | the same | "time", as the calendar. Two calendar emoji can't be told apart |
+| Day & night, dawn & dusk, alone, pairs, shrubland, desert, rocky, caves, the other coverings, the foods, gives birth, weights, regions | | the same | read right; the subject matches |
+
+- **One description of a face on a gem.** `faceGlyphs.ts` gets `FACE_INK`, the edge, `faceScale(face)` (0.66 for a face of two emoji, else 1) and `faceStyle(gem, face)`: place, font, size in em, ink, edge, no wrap. `FaceIcon` and `flyGem` both use `faceStyle`. `faceTextures.ts` uses the same constants: 56 px times the scale, `FACE_INK`, and the edge as the text's shadow (blur 5, drawn twice, with padding so that it isn't cut).
+- **`GuideCard.tsx:243`** is 24 px wide, so a two-emoji face takes `faceScale` there too. The log, the status line and the chapter's clue grid have room for two.
+- **The decks can't change.** The dealer, `chapterRules.ts` and the `deals` part only ask whether two faces are equal. Today no two questions are alike except regions with regions, and the new table keeps exactly that. `$S/proto/alike.mjs` compares the groups of alike tags over all 66 questions: the same. The proof at the end is the bot's `--deals` fingerprint, still `c2a54f37`, run as the Baseline ran it.
+- **If a face reads worse,** go back in chain order, or two questions share one: 📍 (spines, then land), 🏞️ (land, then wetlands), 🌾 (savanna, then grassland), 🌳 and 🌲 together. Second choices: spines 🪡, land 🟫, groups 👪. Run `alike.mjs` after each.
+
+### 6. Files
+
+| File | Change |
+|---|---|
+| `src/components/animalBoard/CluePicture.tsx` | one frame for drawn questions |
+| `src/components/animalBoard/tagDrawings.tsx`, `signDrawings.tsx` | six drawings, `SCENES`, `breaker`; `EARTH` shared |
+| `src/clueGame/roundPanel.ts` | fresh water is a drawn tag |
+| `src/clueGame/clueFaces.ts` | eleven faces, header |
+| `src/game/faceGlyphs.ts`, `faceTextures.ts`, `src/components/animalBoard/FaceIcon.tsx`, `useShownOrders.ts`, `GuideCard.tsx` | one description of a face |
+| `src/components/animalBoard/CategoryMark.tsx:3` | its comment names 🌲 as the trees question's face |
+| `scripts/e2e/drawings.mjs` | `CONTRAST_KNOWN` goes. Grounds are checked on their fill only, as they no longer stand on paper. Added: the scenes' pairs (wave on water, ink on water, ink on earth, mouth on rock) |
+| `docs/CONTENT_SOURCES.md` | the rule; the table row for a place |
+| `docs/CLUE_MATCH.md:28`, `CONTEXT.md:94` | how a yes looks; a face is one emoji, two, or letters |
+
+**Untouched:** notes' drawings, maps, weight bars, photos, the dealer and every rule, content, database, copy, sizes of the board and the panel. `burrower` (a note) is also earth cut through, but it has a dark hole and a mound and no pin, so it doesn't clash. `swimmer` and `one_island` don't either. The third reader confirms this.
+
+### 7. How each claim is checked
+
+- **Truth:** one fresh reader gets the new sheet, each question and `$S/held.txt`, as in the docs.
+- **Naming:** the docs' blind test for the groups `places` and `habits`, two fresh readers each. Body and life pictures don't change, so they aren't repeated.
+- **Alone:** two more fresh readers. Each gets one water card, large, then small and grey: one gets fresh water, the other sea. "Fresh water, the sea, or could be either?" Must be right, and not "either".
+- **Pairs and faces:** the Baseline's questions with the Baseline's script, two fresh readers. Pass: 25 of 25 again; sea / fresh water "sure"; the water pairs, rocky / caves and night / day & night are now one set; the seven faces read right; no face that read right before reads wrong.
+- **`sets.mjs` draws the gem by hand,** so it would hide the edge and the two-emoji size. For the "after" it must use the app's `FaceIcon`. Phaser's side is judged on E2E screenshots of the board.
+- **Looks:** the sheets, and the `31-panel-drawn-*` screenshots in light and dark at the smallest panel.
+- **Code:** typecheck, lint, unit tests; E2E `panel,deals,chapter,guesses` while working; everything once at the end. The fingerprint.
+- **Artifact:** one before-and-after sheet, by set, in `docs/playtests/`.
+
+### 8. Risks
+
+- **An open ground looks like the old yes (D2).** Shown first in the owner's item, with how to undo it.
+- **🌳🌾 and 👤👥 are small at 19 px.** On the board they are clear. The word stands under the column.
+- **Keycaps look like the region arrows:** both are blue-grey squares. The sign in them differs, and so does the gem. The face readers see some of both.
+- **📍 is also the Range category's mark (D8).** The column's own mark says Habitat. If readers take it for a place on the map, use 🟫.
+- **Two emoji make a status line one character longer.** The `panel` part checks that it fits.
+- **Other phones' emoji differ.** All targets are as old as those in use (🌵 🏞️ 🔟 older; 🪡 as 🪶). The edge needs only the glyph's outline. Not testable here.
+- **The turtle rounds change too:** fresh water, grounds, faces. The brief says so; name it in the Summary.
+
+### Rejected alternatives
+
+- **A sea ground of large waves, and fresh water as it is:** fresh water alone still doesn't say "fresh".
+- **Fresh water as a river from above, with grass:** reads well, but land and sea have no such view, and it is only a river.
+- **Everything in the round, open too:** no redraw at all, but savanna would be one tree, and the grounds are asked most.
+- **The ground's fill only in the window of a yes:** keeps the open look, but the answer would change a drawing again, and the places stay half coloured.
+- **Redraw wetlands into the scene (D1):** breaks it from the grounds it meets, to match one it seldom does.
+- **Redraw desert, shell and spines because the readers said so:** false for some, or nothing gained (D9).
+- **Drawn faces for all 38 questions:** see D4.
+- **A white disc under each face:** fixes the contrast too, but hides the gem's colour, which is what the player matches.
+- **Putting a text font before the emoji font to mend "x10":** could turn ☀️ and ⏳ into black and white glyphs on some phones.
+
+### For the reviewers to look at
+
+Seen on the prototypes by the lead, not settled:
+
+- **The sea in the answer's window loses its crests.** In `drawings.png` and `places.png` the round cuts both, so a yes or a no at the smallest card is mostly blue with a pin. The open card reads well. A crest inside the round, beside the pin, may be needed; coasts has one.
+- **D2 recolours seven grounds the owner passed.** The brief says to redraw only what breaks a set. Is the set worth it, or are lines on white enough once the yes is the same for all?
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -153,8 +334,21 @@ Pointers for the design (facts, no conclusions):
 
 ## Decisions
 
+From the Architecture (2027-01-02), before the reviews. The reasons stand there.
+
+- **D1:** wetlands stays a ground; it isn't drawn into the water scene.
+- **D2:** the seven grounds show their own colour from the start.
+- **D3:** one yes and one no for every drawing: green and ✓, or hatching and ✗, go round it. Weights and maps keep theirs.
+- **D4:** the gems keep emoji; no drawn marks.
+- **D5:** every face gets a thin dark edge, and letters one dark ink, on the board and in the app.
+- **D6:** savanna's face is two emoji, 🌳🌾.
+- **D7:** groups' face is 👤👥.
+- **D8:** land's face is 📍, though the Range category has a pin too. Spare: 🟫.
+- **D9:** desert, shell and spines stay, though both readers said they don't fit their neighbour.
+
 ## Log
 
 - 2027-01-02 07:55 UTC · Baseline: typecheck, lint, 329 unit tests pass; E2E `panel,deals` 607/607 here. Every picture put on sheets by set, and shown to two new readers: no pair is mistaken, but ten aren't drawn as one set (fresh water and sea among them), and seven gem emoji say something else. Counted which pictures meet in a round. No code changed.
+- 2027-01-02 08:15 UTC · Architecture: six redraws (fresh water, sea, land and coasts as one scene; caves; day & night), the grounds in colour from the start, one yes and one no, eleven gem faces. Checked: the prototypes looked at, the code it cites read, and the new faces keep the same questions alike (`$S/proto/alike.mjs`). No code changed.
 
 ## Summary
