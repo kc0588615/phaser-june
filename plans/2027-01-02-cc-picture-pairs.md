@@ -466,20 +466,21 @@ Four steps of work, then the final verification. One item is one session. "§1" 
   NEXT_DIST_DIR=.next-e2e node_modules/.bin/next dev -p 3100 > /tmp/cpp-dev.log 2>&1 &
   ```
 
-- **Rounds to look at** (found with the game's own dealer; each is `?place=continent:<name>&seed=<n>`):
+- **Rounds to look at** (corrected in S1: the first list named seeds the game deals otherwise; these were read in the browser; each is `?place=continent:<name>&seed=<n>`):
 
   | Round | Asks |
   |---|---|
-  | South America 8 | fresh water (yes, yellow gem), savanna (no, green), 3–10 young (yes, blue), only plants |
-  | Africa 60 | savanna (blue), groups (green), 3–10 young (yellow), weight L (orange) |
-  | Asia 4, North America 18, Africa 8, everywhere 7 (no `place`) | land, caves, coasts, sea |
-  | North America 13, Oceania 15 | day & night with savanna, spines |
+  | South America 113 | fresh water (yes, yellow gem), savanna (no, green), 3–10 young (yes, blue), only plants (yes, orange) |
+  | South America 75 | weight L (yes, orange), groups (no, yellow), savanna (yes, green), wetlands (yes, blue) |
+  | Africa 94 | groups (no, green), savanna (no, blue), scales, southern Africa |
+  | South America 19, North America 60, Asia 16, everywhere 7 (no `place`) | land (and fresh water), caves, coasts, sea |
+  | South America 29, Oceania 108 | day & night with savanna, spines |
 
   A `?seed=` game is never saved. To change a round, start from a save: `savedRounds.mjs`, with the same seed and origin.
 
 ### Checklist
 
-- [ ] **S1. One frame for every drawn picture, the grounds in colour, and the six redraws.** §2, §3, §4, the first three rows of §6 that concern pictures, and the docs. First because it is most of what the owner asked for, and the readers can still send it back.
+- [x] **S1. One frame for every drawn picture, the grounds in colour, and the six redraws.** §2, §3, §4, the first three rows of §6 that concern pictures, and the docs. First because it is most of what the owner asked for, and the readers can still send it back.
   - **E2E first.** `scripts/e2e/panel.mjs:604`: the loop takes `ground`, `scene` and `tag`; mend the comment above it (:597). It must fail on today's code ("no continent deals …"). `scripts/e2e/drawings.mjs`:
     - `CONTRAST_KNOWN` goes. The ground lines stay checked on the fill and on the paper.
     - New: wave on water, ink on water, ink on earth, ink on rock, from `SCENE_PAINT` and `PAINT`, at 3 to 1.
@@ -493,7 +494,7 @@ Four steps of work, then the final verification. One item is one session. "§1" 
   - **Look,** and say in the Log what you saw:
     - `drawings.png` and `drawings-small-grey.png` from (D), beside `$S/proto/revised-full.png` and `revised-places.png`. They must match.
     - The run's `31-panel-drawn-{ground,scene,tag}-*` at 390x844 and 375x548 (the smallest panel), light and dark, beside the same names in `$S/baseline/e2e/`. The menu button covers nothing that tells the picture.
-    - **The answer landing, in motion.** A script `$S/scripts/land.mjs`, on the model of `/srv/critter-ai/agent-state/missions/cc-guess-dots/scripts/watch-set.mjs` (`plannedBoard`, `resumeWith`, `playAnd`, then screenshots in a row, here of `[data-panel-picture]`). South America 8 from a save, each question's `have` at one under full and its picture up: fresh water, savanna and 3–10 young, at 390x844 light and 375x548 dark. Does it look like a frame closing round the picture? The change is one frame long, as today. Don't add a transition (the brief: nothing else changes). If it jars, write it under Decisions and in the owner's item.
+    - **The answer landing, in motion.** A script `$S/scripts/land.mjs`, on the model of `/srv/critter-ai/agent-state/missions/cc-guess-dots/scripts/watch-set.mjs` (`plannedBoard`, `resumeWith`, `playAnd`, then screenshots in a row, here of `[data-panel-picture]`). South America 113 from a save, each question's `have` at one under full and its picture up: fresh water, savanna and 3–10 young, at 390x844 light and 375x548 dark. Does it look like a frame closing round the picture? The change is one frame long, as today. Don't add a transition (the brief: nothing else changes). If it jars, write it under Decisions and in the owner's item.
   - **Check:** (Q); (D); (E) with `panel`; (A). Then the baseline run has done its work: `cp $S/baseline/e2e/report.json $S/baseline/e2e-report.json && rm -rf $S/baseline/e2e`, so that no more than two artifact folders ever stand.
 
 - [ ] **S2. One way to draw a face, and the eleven new faces.** §5, D4 to D8, D11, D12, D14. Needs S1 only for its `drawings.mjs`.
@@ -506,7 +507,7 @@ Four steps of work, then the final verification. One item is one session. "§1" 
     - `Face` is read aloud as the bare emoji is today (the log and the status line are live regions): no `aria-hidden` of its own.
     - Phaser's text style (shadow, padding): read it in `node_modules/phaser`, not from memory.
   - **Docs:** `CONTEXT.md:94`: a face is one emoji, two, or letters.
-  - **Look.** A script `$S/scripts/look-faces.mjs` on (L), from saves. Africa 60 with toys put in the save (`board.toys[x][y]` = `'row'`, `'column'` or `'bomb'`, on gems of savanna's, groups' and L's colours), then North America 13 and Oceania 15:
+  - **Look.** A script `$S/scripts/look-faces.mjs` on (L), from saves. South America 75 and Africa 94 with toys put in the save (`board.toys[x][y]` = `'row'`, `'column'` or `'bomb'`, on gems of savanna's, groups' and L's colours), then South America 113 (the young's 3), South America 29 and Oceania 108:
     - the board at 390x844 and 375x548, light and dark, enlarged three times: savanna and groups as a row toy clear of the arrows, letters black, nothing cut at an edge;
     - each column's gem beside the board's: the same face, the same ink;
     - a gem in flight; the guide card's questions; the log and the status line, each with a two-emoji face, at 320 px wide;
@@ -623,7 +624,7 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. C
 
 Then `live-check.mjs https://play.critterconnect.org`, alone. It needs no dev bridge, plants only in its own browser profile, and the game never writes to the database. One OK or BAD line a check, exit 1 on any BAD.
 
-1. `/explore/?place=continent:south-america&seed=8` at 390x844, a tap on the fresh water question: the panel's picture is a `scene`, open, with no sign.
+1. `/explore/?place=continent:south-america&seed=113` at 390x844, a tap on the fresh water question: the panel's picture is a `scene`, open, with no sign.
 2. The same round, a tap on savanna: a `ground` with its own fill (#ecd78c) before any answer.
 3. The columns' faces there: 💧 for fresh water, 🌳🌾 for savanna, 3 for the young.
 4. A saved round with fresh water answered yes and savanna no: each picture in that state, one sign, the yes with the green band and the no with the hatching, at 390x844 and 375x548.
@@ -655,6 +656,8 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - **D12:** `faceMarks` in `faceGlyphs.ts` is the one description of how a face is drawn; `Face` shows it in text, in one emoji's room.
 - **D13:** in the smallest card the round stands 12 units left of the middle, clear of the sign.
 - **D14:** wetlands' still answer effect is 🏞️; the falling drop stays for all three waters.
+- **D15 (S1):** the seeds the Steps named for looking dealt other questions, so they were searched again with the live pool and read in the browser. Same kinds of rounds, other numbers.
+- **S1, for Verification 5:** two contrast checks changed their name. "a ground's lines are at least 3 to 1 on its fill and on the paper" is now "the grounds' lines are at least 3 to 1 on what is behind them", and the same stands for the scenes.
 
 ## Log
 
@@ -665,5 +668,6 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - 2027-01-02 08:25 UTC · Gemini review: approve with changes. Two must-fix items: the letters' ink is too weak at the foot of the blue, orange and green gems, and the two-emoji faces run under the toys' arrows and can wrap in the guide card and the log. Checked: the contrast recomputed from the gem files, the cited code read. No code changed.
 - 2027-01-02 08:38 UTC · Revision: all must-fix items resolved. An answered card keeps its whole picture inside a green or hatched band, so the sea keeps its crests and savanna its grass; letters on gems are black; the two-emoji faces overlap, clear of the row arrows; land's face is 🟫; the tests cover answered cards at the smallest size. Checked: every place looked at open, yes and no at 53x40 in colour and grey, the faces on the gems and toys; `revised-check.mjs` run again (same questions alike, black 5.39 to 1 or more); the cited code read. No code changed.
 - 2027-01-02 08:48 UTC · Steps: four steps of work (pictures; faces; reader tests; the owner's sheet and the release's tools), then the final verification. Two gaps of the design are mended in them: the check of alike faces would have compared the new faces with themselves, and the naming test lacked "lives in trees". Checked: the deck fingerprint is `c2a54f37` with the command given, the last full E2E has 5022 checks, and the scripts the steps build on exist. No code changed.
+- 2027-01-02 09:10 UTC · S1: one frame for every drawn picture, the seven grounds in colour, and the six redraws; the rule is in `docs/CONTENT_SOURCES.md`. Red first: `drawings.mjs` threw, and no question's picture was a `scene`, so the `panel` loop had none to play (that loop wasn't run on the old code). Checked: typecheck, lint, 329 unit tests; every contrast 3.69 to 1 or more, with no exception left; 96 cards compared with the approved prototype, all the same pixel for pixel (`$S/scripts/same-as-proto.mjs`); E2E `panel` 595/595, with a ground, a scene and a round drawing open, yes and no at nine sizes. Seen (`$S/look-s1/`): the menu button covers nothing that tells a picture, light and dark, at 390x844 and 375x548; when an answer lands the picture steps back once and the band stands round it, and nothing jars.
 
 ## Summary

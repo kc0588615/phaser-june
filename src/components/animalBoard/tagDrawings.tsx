@@ -1,20 +1,24 @@
-// What the questions' pictures draw: marks only, which CluePicture.tsx frames and colours by the camera's answer. SVG only,
-// in literal colours on light paper.
-import type { ReactNode } from 'react';
-import type { DrawnTag, Ground } from '@/clueGame/roundPanel';
+// What the questions' pictures draw: marks only, which CluePicture.tsx frames. The camera's answer never changes them. SVG
+// only, in literal colours on light paper. What a set of them shares: docs/CONTENT_SOURCES.md#adding-a-drawing.
+import type { ReactElement, ReactNode } from 'react';
+import type { DrawnScene, DrawnTag, Ground } from '@/clueGame/roundPanel';
 import { PAINT } from './RegionMap';
 
 const { ink, paper, water } = PAINT;
 /** A body, or a part of one, of no colour in particular. */
 export const SKIN = '#e9e5df';
+/** What the scenes are made of, besides water. */
+export const SCENE_PAINT = { earth: '#a98a62', rock: '#cfcac0', wave: '#1f5f7e' } as const;
 
 /** A question's card, in units. */
 export const W = 120, H = 90;
 
-/** The grounds' marks. `k`: how much larger than in the full-size card. Rows start where one whole mark lies in the round
- *  window that a "no" leaves, in the smallest panel too. */
+/** The bed of fresh water, and the land that runs down under the sea. */
+const BASIN = 'H5 Q7 32.6 18 32.8 Q29 32.6 31 17 H58', SHORE = 'M-26 13.5 H2 Q10.5 14 16.5 19 Q25 26.5 58 37';
+
+/** The grounds' marks. `k`: how much larger than in the full-size card. Rows start where whole marks stand clear of the
+ *  answer's sign, in the smallest panel too. */
 export const GROUND_LINES: Record<Ground, { fill: string; line: string; d: (k: number) => string }> = {
-  freshwater: { fill: water, line: '#2f7596', d: k => repeat(10 * k, H, 11 * k, y => waves(-4, y, Math.ceil(W / (12 * k)) + 1, k)) },
   grassland: { fill: '#a9c47a', line: '#40602f', d: k => repeat(14 * k, H, 13 * k, (y, row) => repeat((row % 2 ? 4 : 11) * k, W, 14 * k, x => tuft(x, y, k))) },
   // A few trees far apart, in grass.
   savanna: {
@@ -40,9 +44,56 @@ export const GROUND_LINES: Record<Ground, { fill: string; line: string; d: (k: n
     d: k => repeat(4 * k, H + 20 * k, 28 * k, (y, row) => `${waves(-4, y + 1.5 * k, Math.ceil(W / (12 * k)) + 1, k)} ${waves(-10, y + 7.5 * k, Math.ceil(W / (12 * k)) + 2, k)} ${repeat((k > 1 ? 3 : row % 2 ? 28 : 6) * k, W + 10 * k, (k > 1 ? 27 : 45) * k, x => reeds(x, y, k))}`),
   },
   rocky: {
-    fill: '#cfcac0', line: '#4a463d',
+    fill: SCENE_PAINT.rock, line: '#4a463d',
     d: k => repeat(7 * k, H + 24 * k, 26 * k, (y, row) => repeat((row % 2 ? -3 : 13) * k, W + 16 * k, 33 * k, x => boulder(x, y, k))),
   },
+};
+
+/** The places that are one scene, in units of the round of 36 that TAG_DRAWINGS has, going on past it to the card's edge: x from
+ *  -26 to 58, y from -12 to 48. Land, fresh water, sea and coast are cut through from the side at y 17, with a marker at the
+ *  surface: what lies under it is all that differs. */
+export const SCENES: Record<DrawnScene, ReactNode> = {
+  // Nothing grows or lies on it: grass, stones and sand are other questions.
+  'system:terrestrial': <>
+    <path d="M-26 17 H58 V48 H-26Z" fill={SCENE_PAINT.earth} />
+    <path d="M-26 17 H58" stroke={ink} strokeWidth="1.7" />
+    {soil([[7.6, 22.6], [20.4, 22], [25.4, 27], [12.4, 28], [18.6, 32], [-17, 22.6], [-8, 28], [-19, 33.6], [-1, 24.6], [2, 33], [37, 22.6], [44, 28], [34, 33.4], [-9, 38], [10, 38.4], [27, 38]])}
+    <Marker x={18} y={16} />
+  </>,
+  // Land on both sides: a river, a stream, a lake and a pond all look so, cut through.
+  'system:freshwater': <>
+    <path d={`M-26 17 ${BASIN} V48 H-26Z`} fill={SCENE_PAINT.earth} />
+    <path d="M5.4 20 H30.6 Q28.8 32.5 18 32.8 Q7.2 32.5 5.4 20Z" fill={water} />
+    <path d={`M-26 17 ${BASIN}`} fill="none" stroke={ink} strokeWidth="1.7" />
+    {ripples([[7.4, 23.4, 2], [22.2, 23.4, 2], [10.2, 27, 5], [13.2, 30.4, 3]])}
+    {soil([[-17, 22.6], [-8, 28], [-19, 33.6], [-1, 24.6], [2, 33], [37, 22.6], [44, 28], [34, 33.4], [-9, 38], [14, 38.4], [27, 38]])}
+    <Marker x={18} y={21} />
+  </>,
+  // No land, and waves that break: small ones are fresh water's. No depth and no horizon: the one that has it keeps to the coast.
+  'system:marine': <>
+    <path d={`M-46.4 19.5 ${breakers(4, 30, 14)} V48 H-46.4Z`} fill={water} />
+    <path d={`M-46.4 19.5 ${breakers(4, 30, 14)}`} fill="none" stroke={ink} strokeWidth="1.7" />
+    {ripples([[-22, 26.6, 24], [-20.4, 32.4, 24], [-22, 38.2, 24]])}
+    <Marker x={18} y={20} />
+  </>,
+  // Land that ends in the sea. Earth, not sand, and nothing that grows there: a coast has many kinds.
+  'habitat:marine': <>
+    <path d={`M16 20.6 ${breakers(3, 19, 11.5)} V48 H16Z`} fill={water} />
+    <path d={`${SHORE} V48 H-26Z`} fill={SCENE_PAINT.earth} />
+    <path d={`M16.6 20.2 ${breakers(3, 19, 11.5)}`} fill="none" stroke={ink} strokeWidth="1.7" />
+    <path d={SHORE} fill="none" stroke={ink} strokeWidth="1.7" />
+    {ripples([[29.4, 25.6, 5], [39, 30, 3]])}
+    {soil([[3.6, 20], [9, 25.6], [17, 28.6], [-17, 19.6], [-8, 25], [-19, 31], [-1, 30.6], [6, 33], [24, 34.4], [-9, 37], [14, 38.4], [34, 39]])}
+    <Marker x={14.6} y={18.4} />
+  </>,
+  // The stone of rocky places, with a way in.
+  'habitat:caves': <>
+    <path d="M-26 2 L-14 -4 L-3 .5 L7 -5.6 L20 -2.6 L31 -6.6 L58 2 V48 H-26Z" fill={SCENE_PAINT.rock} stroke={ink} strokeWidth="1.7" />
+    <path d="M4.4 35 L5.8 20.4 L10.4 10 L18.4 6 L26 9.6 L30.2 20.4 L31.8 35Z" fill={ink} />
+    <path d="M12.2 9.2 L14.6 19 L17.4 6.5Z M21 7.2 L23.2 15 L25.4 9.3Z" fill={SCENE_PAINT.rock} />
+    <path d="M-15 5 l4 7 l-2.4 5 M-5 7 l2.4 5.4 M39 4 l-3.4 7 l3 5.6 M-10 25 l4.4 4 M42 24 l-4 3.6 M47 9 l-2 5 M3 13.6 l2.6 -4" fill="none" stroke={ink} strokeWidth="1.5" />
+    <path d="M-26 35 H58" stroke={ink} strokeWidth="1.7" />
+  </>,
 };
 
 const SUN = '#f2c230';
@@ -101,39 +152,6 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
     ))}
     <path d="M8.4 31.6 q1.2 1.6 -0.4 3 M13.4 30.6 q1.2 1.6 -0.4 3 M18.2 29.4 q1.2 1.6 -0.4 3 M23 30.6 q1.2 1.6 -0.4 3 M28 31.6 q1.2 1.6 -0.4 3 M15.8 33 q1.2 1.4 -0.4 2.6 M20.8 33 q1.2 1.4 -0.4 2.6" fill="none" stroke={ink} strokeWidth="1.3" />
   </>,
-  'habitat:caves': <>
-    <path d="M-2 31 L2.5 15 L9 6.5 L17 2.5 L27.5 5.5 L33.5 14 L38 31Z" fill="#cfcac0" stroke={ink} strokeWidth="1.5" />
-    <path d="M8 31 L9 22 L12 15.5 L17 12.5 L23.5 14 L27 20 L28.5 31Z" fill={ink} />
-    <path d="M13.6 13.6 L15 20 L16.8 12.2Z M20.6 12.8 L21.8 17 L23.2 13.6Z" fill="#cfcac0" />
-    <path d="M7 14.5 L9.5 11.5 L9 9 M28 10 L30 15 M4.5 24 L6.2 21" fill="none" stroke={ink} strokeWidth="1.3" />
-    <path d="M0 31 H36" stroke={ink} strokeWidth="1.5" />
-  </>,
-  // Where the land ends: sand, the line of surf, the sea beyond. Nothing that grows there and no shell: a coast has many kinds.
-  'habitat:marine': <>
-    <path d="M-1 8 H37 V37 H-1Z" fill={water} />
-    <path d="M-1 8 H37" stroke={ink} strokeWidth="1.5" />
-    <path d="M12 12.6 q2.2 -2.2 4.4 0 t4.4 0 M24 16.4 q2.2 -2.2 4.4 0 t4.4 0" fill="none" stroke="#1f5f7e" strokeWidth="1.4" />
-    <path d="M-1 12.6 q4.4 -1.4 5 2.4 q4.6 -0.6 4.8 3.2 q4.6 -0.4 4.8 3 q4.8 -0.4 5.2 2.8 q5 -0.6 5.8 2.4 q5 -1 6.4 1.8 q4 -1 6 1 V37 H-1Z" fill={paper} stroke={ink} strokeWidth="1.3" />
-    <path d="M-1 17.4 Q5.6 20 9.8 24 T22 30.4 T37 33 V37 H-1Z" fill="#ead9a8" stroke={ink} strokeWidth="1.3" />
-    <path d="M3 23.6 h.1 M5.6 28.4 h.1 M10.6 28 h.1 M11.4 32.4 h.1 M16.4 31.4 h.1 M20.6 33.6 h.1" stroke="#76591a" strokeWidth="1.8" />
-  </>,
-  // The marker stands on the land: it is what is asked, not the shore. The water is on the left, clear of the answer's sign.
-  'system:terrestrial': <g transform="matrix(-1 0 0 1 36 0)">
-    <path d="M22 26 H37 V37 H20Z" fill="#d3e8f1" />
-    <path d="M23.5 26 q2.2 -2.2 4.4 0 t4.4 0 t4.4 0 t4.4 0 M27.5 31 q2.2 -2.2 4.4 0 t4.4 0" fill="none" stroke="#2f7596" strokeWidth="1.3" />
-    <path d="M-1 20.5 H18.5 Q22.5 20.5 24 26.5 Q25.5 32 31 37 H-1Z" fill="#8a6a45" stroke={ink} strokeWidth="1.6" />
-    <Marker x={13} y={18.5} />
-  </g>,
-  // The same marker, by a wave that breaks: small waves alone are fresh water's. Not the open sea: the one that has it keeps to the coast.
-  'system:marine': <>
-    <path d="M-1 19 H37 V37 H-1Z" fill={water} />
-    <path d="M23 19 H37" stroke={ink} strokeWidth="1.5" />
-    <path d="M-1 12 Q6 3.4 14 4.6 Q22 6 22.4 12.6 Q22 16.4 18.4 16 Q15.6 15 17.2 12.4 Q12.4 11.4 11.6 17 Q11.4 24 23 27 H-1Z" fill={water} />
-    <path d="M-1 12 Q6 3.4 14 4.6 Q22 6 22.4 12.6 Q22 16.4 18.4 16 Q15.6 15 17.2 12.4 Q12.4 11.4 11.6 17 Q11.4 24 23 27" fill="none" stroke={ink} strokeWidth="1.6" />
-    <path d="M1.4 16.4 Q5.6 9.4 11.4 9 M2.4 23.4 Q4 16.6 7.4 14.4" fill="none" stroke="#1f5f7e" strokeWidth="1.4" />
-    <path d="M-1 31.6 q3 -3.4 6 0 t6 0 t6 0 t6 0 t6 0 t6 0" fill="none" stroke="#1f5f7e" strokeWidth="1.6" />
-    <Marker x={27.4} y={25} />
-  </>,
   'diet:plants': <Sprig />,
   // Not only insects: "bugs and other small animals without backbones".
   'diet:insects': <>
@@ -173,11 +191,12 @@ export const TAG_DRAWINGS: Record<DrawnTag, ReactNode> = {
   </>,
   // One disc in a sky that is half day, half night.
   'activity:any': <>
-    <path d="M18 -1 H37 V37 H18Z" fill={ink} />
-    <path d={rays(18, 18, 11, 14.2, 36, 108, 252)} stroke={ink} strokeWidth="1.6" />
-    <path d="M18 9.5 A8.5 8.5 0 0 0 18 26.5Z" fill={SUN} stroke={ink} strokeWidth="1.6" />
-    <path d="M18 9.5 A8.5 8.5 0 0 1 18 26.5 Q23 18 18 9.5Z" fill={paper} />
-    <path d="M28.5 10 h.1 M31.5 17 h.1 M26 28 h.1 M24 5.5 h.1" stroke={paper} strokeWidth="2" />
+    <path d="M18 -1 H37 V29 H18Z" fill={ink} />
+    <path d={rays(18, 14, 9.6, 12.4, 36, 108, 252)} stroke={ink} strokeWidth="1.6" />
+    <path d="M18 6.6 A7.4 7.4 0 0 0 18 21.4Z" fill={SUN} stroke={ink} strokeWidth="1.6" />
+    <path d="M18 6.6 A7.4 7.4 0 0 1 18 21.4 Q22.4 14 18 6.6Z" fill={paper} />
+    <path d="M28 7.4 h.1 M31 15 h.1 M27.4 22.4 h.1 M23 3.6 h.1" stroke={paper} strokeWidth="2" />
+    <path d="M-2 28.5 H38 V38 H-2Z" fill="#cfcac0" stroke={ink} strokeWidth="1.6" />
   </>,
   // A piece of ground, and a dot for each that lives there. Not a round one: with two dots it is a snout.
   'social:alone': <>
@@ -272,6 +291,26 @@ function rays(x: number, y: number, near: number, far: number, step: number, fir
     const angle = (first + i * step) * Math.PI / 180, at = (r: number) => `${(x + r * Math.cos(angle)).toFixed(2)} ${(y + r * Math.sin(angle)).toFixed(2)}`;
     return `M${at(near)} L${at(far)}`;
   }).join(' ');
+}
+
+/** Short dashes in the earth, each from (x, y). */
+function soil(at: ReadonlyArray<readonly [number, number]>): ReactElement {
+  return <path d={at.map(([x, y]) => `M${x} ${y} h2.6`).join(' ')} stroke={ink} strokeWidth="1.5" />;
+}
+
+/** Rows of small waves under the surface: from (x, y), `count` of them. */
+function ripples(rows: ReadonlyArray<readonly [number, number, number]>): ReactElement {
+  return <path d={rows.map(([x, y, count]) => `M${x} ${y} q1.6 -2 3.2 0${' t3.2 0'.repeat(count - 1)}`).join(' ')} fill="none" stroke={SCENE_PAINT.wave} strokeWidth="1.6" />;
+}
+
+/** `count` waves that break to the right, each from trough to trough, as a path's curves. */
+function breakers(count: number, length: number, height: number): string {
+  const curve = (...points: ReadonlyArray<readonly [number, number]>) => `q${points.map(([x, y]) => `${(length * x).toFixed(1)} ${(height * y).toFixed(1)}`).join(' ')}`;
+  const one = [
+    curve([0.34, -0.08], [0.46, -0.72]), curve([0.08, -0.36], [0.27, -0.24]), curve([0.14, 0.14], [0.06, 0.42]), // up its back, over the crest, down the curl
+    curve([-0.02, -0.18], [-0.13, -0.12]), curve([-0.06, 0.4], [0.34, 0.66]), // in under it, down its face
+  ].join(' ');
+  return Array(count).fill(one).join(' ');
 }
 
 /** One feather, its quill at (x, y), pointing up and then turned: also a crest's. Round at the tip, as a leaf isn't. */

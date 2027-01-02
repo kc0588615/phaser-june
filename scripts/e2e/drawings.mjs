@@ -5,6 +5,7 @@
 //   drawings-small-grey.png   the same, small as on a phone, in grey
 // and, to test whether a picture says its word to someone who isn't told it (the plan's "How a drawing is tested"), for each group:
 //   drawings-blind-<group>.png, drawings-blind-small-<group>.png   numbered, shuffled by the seed, each its own way
+//   drawings-blind-small-no-<group>.png, drawings-blind-small-yes-<group>.png   its questions, small and grey, answered: the hardest to read
 //   drawings-words-<group>.txt   the group's words and five that have no picture
 //   drawings-key.json            the answers: never give it to a reader
 // The e2e's `panel` part calls it. Alone, without a server: node scripts/e2e/drawings.mjs <folder> <seed>
@@ -28,8 +29,6 @@ const NO_PICTURE = {
 const SHEET_MAX = 1400;
 /** WCAG 2.2 AA for a mark that carries the meaning. */
 const CONTRAST_MIN = 3;
-/** Fresh water, coloured in, is 2.69: the owner's live drawing, which stays, with its word beside it (the plan's Decisions). */
-const CONTRAST_KNOWN = ['freshwater on its fill'];
 /** Heights in CSS px. Small: a note in the panel's strip, a question in the smallest panel. */
 const FULL = { note: 150, question: 150 }, SMALL = { note: 28, question: 40 };
 
@@ -57,7 +56,7 @@ async function appDrawings() {
     import { signCategory, signPhrase } from '@/clueGame/signs';
     import { CluePicture } from '@/components/animalBoard/CluePicture';
     export { PAINT } from '@/components/animalBoard/RegionMap';
-    export { GROUND_LINES } from '@/components/animalBoard/tagDrawings';
+    export { GROUND_LINES, SCENE_PAINT } from '@/components/animalBoard/tagDrawings';
     export { mulberry32, shuffled } from '@/lib/seededRng';
 
     const questions = Object.keys(COLUMN_LABEL).map(tag => ({ key: tag, kind: 'question', word: traitLabel(tag).replaceAll('\\u00ad', ''), category: categoryOf(tag), picture: pictureOfQuestion(tag) }));
@@ -71,7 +70,7 @@ async function appDrawings() {
 
 /** `tab`: a page of its own. `screenshot(name, tab)` saves what the tab shows in `outDir`. */
 export async function checkDrawings({ tab: { page, evaluate }, tab, seed, outDir, check, report, screenshot }) {
-  const { entries, undrawn, draw, GROUND_LINES, PAINT, mulberry32, shuffled } = await appDrawings();
+  const { entries, undrawn, draw, GROUND_LINES, SCENE_PAINT, PAINT, mulberry32, shuffled } = await appDrawings();
   const groupOf = ({ category }) => GROUP_OF[category];
   const groups = [...new Set(Object.values(GROUP_OF))].map(name => ({ name, drawn: entries.filter(entry => groupOf(entry) === name) })).filter(({ drawn }) => drawn.length > 0);
 
@@ -110,9 +109,13 @@ export async function checkDrawings({ tab: { page, evaluate }, tab, seed, outDir
     const [full, small] = [shuffled(list, random), shuffled(list, random)];
     sheets[name] = await save(`drawings-blind-${name}.png`, cells(5, numbered(full, { heights: FULL })));
     sheets[`${name}, small`] = await save(`drawings-blind-small-${name}.png`, cells(5, numbered(small, { heights: SMALL, compact: true, grey: true })), 2);
+    const answered = Object.fromEntries(['no', 'yes'].map(state => [state, shuffled(ofKind(list, 'question'), random)]));
+    for (const [state, asked] of Object.entries(answered)) {
+      sheets[`${name}, small, ${state}`] = await save(`drawings-blind-small-${state}-${name}.png`, cells(5, numbered(asked, { heights: SMALL, compact: true, grey: true, state })), 2);
+    }
     const words = list.map(({ word }) => listed(word));
     writeFileSync(path.join(outDir, `drawings-words-${name}.txt`), `${[...words, ...NO_PICTURE[name]].sort().join('\n')}\n`);
-    key.groups[name] = { full: answers(full), small: answers(small) };
+    key.groups[name] = { full: answers(full), small: answers(small), smallNo: answers(answered.no), smallYes: answers(answered.yes) };
     check(`drawings: ${name}: every word has one picture, and the five others none`, new Set([...words, ...NO_PICTURE[name]]).size === words.length + 5, JSON.stringify(words));
   }
   writeFileSync(path.join(outDir, 'drawings-key.json'), `${JSON.stringify(key, null, 2)}\n`);
@@ -122,10 +125,16 @@ export async function checkDrawings({ tab: { page, evaluate }, tab, seed, outDir
   const twins = [...markup.values()].filter(list => list.length > 1).map(list => list.map(({ key }) => key));
   check('drawings: no two have the same picture', entries.length > 0 && twins.length === 0, JSON.stringify(twins));
 
-  const grounds = Object.entries(GROUND_LINES).flatMap(([ground, { fill, line }]) => [[`${ground} on its fill`, contrast(line, fill)], [`${ground} on the paper`, contrast(line, PAINT.paper)]]);
-  const faint = grounds.filter(([name, ratio]) => ratio < CONTRAST_MIN && !CONTRAST_KNOWN.includes(name));
-  check(`drawings: a ground's lines are at least ${CONTRAST_MIN} to 1 on its fill and on the paper`, grounds.length > 0 && faint.length === 0, JSON.stringify(faint));
-  report.drawings = { groups: Object.fromEntries(groups.map(({ name, drawn: list }) => [name, list.map(entry => entry.key)])), sheets, grounds: Object.fromEntries(grounds.map(([name, ratio]) => [name, Math.round(ratio * 100) / 100])) };
+  const contrasts = {
+    grounds: Object.entries(GROUND_LINES).flatMap(([ground, { fill, line }]) => [[`${ground} on its fill`, contrast(line, fill)], [`${ground} on the paper`, contrast(line, PAINT.paper)]]),
+    scenes: [['wave on water', contrast(SCENE_PAINT.wave, PAINT.water)], ...Object.entries({ water: PAINT.water, earth: SCENE_PAINT.earth, rock: SCENE_PAINT.rock }).map(([name, fill]) => [`ink on ${name}`, contrast(PAINT.ink, fill)])],
+  };
+  for (const [kind, pairs] of Object.entries(contrasts)) {
+    const faint = pairs.filter(([, ratio]) => !(ratio >= CONTRAST_MIN));
+    check(`drawings: the ${kind}' lines are at least ${CONTRAST_MIN} to 1 on what is behind them`, pairs.length > 0 && faint.length === 0, JSON.stringify(faint));
+  }
+  const rounded = pairs => Object.fromEntries(pairs.map(([name, ratio]) => [name, Math.round(ratio * 100) / 100]));
+  report.drawings = { groups: Object.fromEntries(groups.map(({ name, drawn: list }) => [name, list.map(entry => entry.key)])), sheets, grounds: rounded(contrasts.grounds), scenes: rounded(contrasts.scenes) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

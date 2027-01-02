@@ -594,14 +594,14 @@ export async function checkPanel({ browser, base, seed, setUpPage, watch, hints,
       await setSize(PHONE);
     };
 
-    /** A question with a drawing, on the ground (its card is the drawing) and in the window: open, answered Yes and answered No. Each on the
-     *  first continent that deals it: Africa may not. */
+    /** A question with a drawing, of each kind: a ground and a scene, which fill the card, and one in the round. Open, answered Yes and
+     *  answered No, each on the first continent that deals it: Africa may not. */
     const checkDrawnQuestion = async () => {
       const yes = (tag, mystery, { orders, suspects }) => orders.find(order => order.tag === tag).row[suspects.indexOf(mystery)];
       const asked = new Map(); // every question Africa asks in these seeds, with its picture
       seedFor(CONTINENT, (_kinds, _mystery, { orders }) => { for (const { tag } of orders) asked.set(tag, pictureOfQuestion(tag)); return false; }, { orNull: true });
       report.panel.drawnQuestions = { continent: CONTINENT, asked: asked.size, undrawn: [...asked].filter(([, { kind }]) => kind === 'mark').map(([tag]) => tag).sort(), shown: {} };
-      for (const kind of ['ground', 'tag']) {
+      for (const kind of ['ground', 'scene', 'tag']) {
         for (const answer of ['yes', 'no']) {
           let tag, continent, seed = null;
           for (continent of CONTINENTS) {
