@@ -59,7 +59,7 @@ The witness notes' drawings, except one that clashes with a redrawn question; ph
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -147,7 +147,7 @@ Final design, revised after the three reviews. Prototypes are in `$S/proto/`, dr
    - "x1", "x3", "x10" spill, because the colour emoji font draws their digits (`clueFaces.ts:11`).
 5. **Seven faces say another question** (Baseline). Four of them say each other's: 🌳 reads as lives in trees, 🌲 as forests, 🌾 as grassland, 🏞️ as wetlands. 📍 reads as land. And 👪 reads as a family, while the question about pairs is "pairs or small families" (`questionMatch.ts:72`).
 6. **Fresh water on its own fill is 2.69 to 1**, let through by `CONTRAST_KNOWN` (`drawings.mjs:31-32`). A known failure passes in silence (fail fast). The redraw ends it, and the exception goes.
-7. Small: `EARTH` is private to `signDrawings.tsx:9`, and the new drawings need it. `answerEffects.ts:98` gives wetlands 💧, fresh water's face. The headers of `clueFaces.ts:1-3` and `faceTextures.ts:1-2` still promise drawn faces "later (Part 4)".
+7. Small: `EARTH` is private to `signDrawings.tsx:9`, and the new drawings need it. `answerEffects.ts:99` gives wetlands 💧, fresh water's face. The headers of `clueFaces.ts:1-3` and `faceTextures.ts:1-2` still promise drawn faces "later (Part 4)".
 
 **Fine as they are:** `clueFace` as the one place that picks a face, `pictureOfQuestion`, `StateSign`, `Hatch`, `RegionMap`, `WeightCard`, the dealer. `clueFace`'s ❓ stays: `chapterRules.ts` gives it tags that may be wrong and reports them itself.
 
@@ -274,7 +274,7 @@ Data flow is unchanged: tag → `pictureOfQuestion` → `CluePicture`. Nothing h
 - `faceTextures.ts` draws each mark at 56 px times its size: letters once, emoji twice with the edge as the text's shadow, with padding so that it isn't cut.
 - **`Face`,** a new component in `FaceIcon.tsx`, is a face inside text: one emoji or letters as plain text that can't wrap, letters heavy; two emoji in one inline box of 1.25 em. `FaceIcon` puts it on the gem with the ink and the edge. `GuideCard.tsx:243`, `AnimalGame.tsx:73,78,434,443` and `ClueGrid.tsx:118` use it in place of the bare string. At 16 px it is 20 px wide, so it fits the guide card's 24, and it never splits (`revised-inline.png`).
 - `flyGem` maps the same marks, and gets a font size of its own (13 px), so the page's can't reach it.
-- `answerEffects.ts:98`: wetlands' still emoji is 🏞️. The falling 💧 and its ripples stay for all three waters: they act out water, they don't name the question.
+- `answerEffects.ts:99`: wetlands' still emoji is 🏞️. The falling 💧 and its ripples stay for all three waters: they act out water, they don't name the question.
 
 **The decks can't change.** The dealer, `chapterRules.ts` and the `deals` part only ask whether two faces are equal. `$S/proto/revised-check.mjs` compares the groups of alike tags over all 66 questions, with the targets and with every spare: the same as today. The proof at the end is the bot's `--deals` fingerprint, still `c2a54f37`, run as the Baseline ran it.
 
@@ -432,7 +432,205 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+Four steps of work, then the final verification. One item is one session. "§1" to "§8" are the numbered parts of **Architecture**: read the ones a step names before you start it. Line numbers are those of `2b2b5e7e`; search by name once code has moved. "Correction:" marks what the Architecture misses against the code. Anything done otherwise than written goes under **Decisions**, with the reason.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-picture-pairs`. One heavy job at a time (2 CPUs). `.env.local` is the **live** database: read only. No new unit test.
+
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint`, `npm test` (329 tests today), all exit 0.
+- **(D) The drawings alone,** a few seconds, no server. It makes every sheet and checks the contrasts: exit 0, no `FAIL`.
+
+  ```sh
+  CHROME_PATH=~/.local/bin/chrome-nosandbox node scripts/e2e/drawings.mjs /tmp/cpp-drawings 101
+  ```
+
+- **(E) E2E,** only the parts the step names. Seed 7, the default. Bash timeout 7200000 ms. Minutes here: `panel` 10, `guesses` 8, `card` 7, `chapter` 5, `deals` 2.
+
+  ```sh
+  df -h /      # under 1.5 GB free: rm -rf .next-e2e .next .test-dist e2e-artifacts/*
+  CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=90 E2E_PARTS=<parts> npm run e2e:fresh > $S/e2e-step.log 2>&1; echo "exit $?"
+  grep -E "FAIL|not reached|checks passed|part:" $S/e2e-step.log
+  ```
+
+  It must exit 0 with nothing "not reached". The `panel` part's 20 s hint check is parked (issue #122): it fails on GitHub and passes here.
+- **(A) Keep one intermediate artifact,** in place of the last one. The run's folder is `e2e-artifacts/<time>-seed7/`.
+
+  ```sh
+  r=$(ls -d e2e-artifacts/*-seed* | tail -1); [ -f "$r/report.json" ] && rm -rf $S/e2e-step && mv "$r" $S/e2e-step && rm -rf e2e-artifacts/*
+  ```
+
+- **(L) A dev server to look with,** never beside (E), which uses the same folder. Stop it after.
+
+  ```sh
+  NEXT_DIST_DIR=.next-e2e node_modules/.bin/next dev -p 3100 > /tmp/cpp-dev.log 2>&1 &
+  ```
+
+- **Rounds to look at** (found with the game's own dealer; each is `?place=continent:<name>&seed=<n>`):
+
+  | Round | Asks |
+  |---|---|
+  | South America 8 | fresh water (yes, yellow gem), savanna (no, green), 3–10 young (yes, blue), only plants |
+  | Africa 60 | savanna (blue), groups (green), 3–10 young (yellow), weight L (orange) |
+  | Asia 4, North America 18, Africa 8, everywhere 7 (no `place`) | land, caves, coasts, sea |
+  | North America 13, Oceania 15 | day & night with savanna, spines |
+
+  A `?seed=` game is never saved. To change a round, start from a save: `savedRounds.mjs`, with the same seed and origin.
+
+### Checklist
+
+- [ ] **S1. One frame for every drawn picture, the grounds in colour, and the six redraws.** §2, §3, §4, the first three rows of §6 that concern pictures, and the docs. First because it is most of what the owner asked for, and the readers can still send it back.
+  - **E2E first.** `scripts/e2e/panel.mjs:604`: the loop takes `ground`, `scene` and `tag`; mend the comment above it (:597). It must fail on today's code ("no continent deals …"). `scripts/e2e/drawings.mjs`:
+    - `CONTRAST_KNOWN` goes. The ground lines stay checked on the fill and on the paper.
+    - New: wave on water, ink on water, ink on earth, ink on rock, from `SCENE_PAINT` and `PAINT`, at 3 to 1.
+    - New, for each group: `drawings-blind-small-no-<group>.png` and `drawings-blind-small-yes-<group>.png`, small, compact and grey, questions only, each in its own order, and both in `drawings-key.json`. Name them in the header's list.
+  - **App:** `src/clueGame/roundPanel.ts`, `src/components/animalBoard/tagDrawings.tsx`, `signDrawings.tsx` (its `EARTH` becomes `SCENE_PAINT.earth`), `CluePicture.tsx` (its header too: it describes the old frames).
+    - **Lift the paths, don't redraw:** land, fresh water, sea, caves and day & night from `D` in `$S/proto/drawings.mjs`; the coast from `SCENE_ART` in `$S/proto/revised.mjs` (not exported, and its third wave is made by a `replace`: print it). Its `pin` is the app's `Marker`, its `rays` the app's `rays`.
+    - **`DrawnCard`:** `card()` in `$S/proto/revised.mjs` with `FINAL` is the exact layout, layer by layer. Trap: the clip stands outside the scaled group, or the frame shrinks with the picture.
+    - Trap: `mark` (only "under 5 years", which no round asks) goes through `DrawnCard` too, in the round.
+  - **Docs, in the same commit:** `docs/CONTENT_SOURCES.md#adding-a-drawing`: §2's rule as written; a table row for a scene (`DRAWN_SCENES`, `SCENES`); "`CluePicture.tsx` frames it and colours it by the camera's answer" becomes the band; the test's step 1 gets the two answered sheets, hardest first. `docs/CLUE_MATCH.md:28`: "dashed while open, coloured in with ✓ for yes, hatched with ✗ for no" becomes the band, with weights and maps as before.
+  - **Split here,** if it is too much: the frame, the band and the grounds' colour are in, `freshwater` is still a ground with `CONTRAST_KNOWN`, and `panel` passes with `ground` and `tag`. The rest is the `scene` kind and the six redraws.
+  - **Look,** and say in the Log what you saw:
+    - `drawings.png` and `drawings-small-grey.png` from (D), beside `$S/proto/revised-full.png` and `revised-places.png`. They must match.
+    - The run's `31-panel-drawn-{ground,scene,tag}-*` at 390x844 and 375x548 (the smallest panel), light and dark, beside the same names in `$S/baseline/e2e/`. The menu button covers nothing that tells the picture.
+    - **The answer landing, in motion.** A script `$S/scripts/land.mjs`, on the model of `/srv/critter-ai/agent-state/missions/cc-guess-dots/scripts/watch-set.mjs` (`plannedBoard`, `resumeWith`, `playAnd`, then screenshots in a row, here of `[data-panel-picture]`). South America 8 from a save, each question's `have` at one under full and its picture up: fresh water, savanna and 3–10 young, at 390x844 light and 375x548 dark. Does it look like a frame closing round the picture? The change is one frame long, as today. Don't add a transition (the brief: nothing else changes). If it jars, write it under Decisions and in the owner's item.
+  - **Check:** (Q); (D); (E) with `panel`; (A). Then the baseline run has done its work: `cp $S/baseline/e2e/report.json $S/baseline/e2e-report.json && rm -rf $S/baseline/e2e`, so that no more than two artifact folders ever stand.
+
+- [ ] **S2. One way to draw a face, and the eleven new faces.** §5, D4 to D8, D11, D12, D14. Needs S1 only for its `drawings.mjs`.
+  - **Tools first.**
+    - **Correction:** `$S/proto/revised-check.mjs` compares its own table with the app's `clueFace`. Once the app has the new faces it compares them with themselves and always says "the same". Take the old table from `git show 699cbb72:src/clueGame/clueFaces.ts` (it imports nothing, so `bundleSrc` takes it as `stdin`) and compare the app's own faces with that. Prove that it can fail: give savanna 🌲 for one run.
+    - `$S/proto/revised-faces.mjs`: `marks` reads the app's `faceMarks`. It writes its two pictures into the folder it is run from, so never run it in `$S/proto`, or it replaces the design's.
+  - **E2E first.** `scripts/e2e/chapter.mjs:333`: a column's face by `textContent`, the rest of its text as now (by `textContent` alone the words would run together). `scripts/e2e/drawings.mjs`: `FACE_INK` at 4.5 to 1 and `FACE_EDGE` at 3 to 1 on every `stop-color` of the four `CLUE_GEMS` files in `public/assets/evidence/`.
+  - **App:** `src/clueGame/clueFaces.ts` (eleven faces, header), `src/game/faceGlyphs.ts` (`faceMarks`, `FACE_INK`, `FACE_EDGE`), `src/game/faceTextures.ts` (header too), `src/components/animalBoard/FaceIcon.tsx` (`Face`), `useShownOrders.ts` (`flyGem`), `GuideCard.tsx:243`, `AnimalGame.tsx:73,78,434,443`, `src/components/chapter/ClueGrid.tsx:118`, the comment in `CategoryMark.tsx:3`, `src/game/answerEffects.ts`.
+    - **The edge in the app:** the prototypes drew it on a canvas only. Tried in Chrome for this plan: `text-shadow: 0 0 .09em` in `FACE_EDGE`, twice. The moon, sun, hand and egg then show at 19 and 24 px on yellow, blue and orange. Nothing on letters.
+    - `Face` is read aloud as the bare emoji is today (the log and the status line are live regions): no `aria-hidden` of its own.
+    - Phaser's text style (shadow, padding): read it in `node_modules/phaser`, not from memory.
+  - **Docs:** `CONTEXT.md:94`: a face is one emoji, two, or letters.
+  - **Look.** A script `$S/scripts/look-faces.mjs` on (L), from saves. Africa 60 with toys put in the save (`board.toys[x][y]` = `'row'`, `'column'` or `'bomb'`, on gems of savanna's, groups' and L's colours), then North America 13 and Oceania 15:
+    - the board at 390x844 and 375x548, light and dark, enlarged three times: savanna and groups as a row toy clear of the arrows, letters black, nothing cut at an edge;
+    - each column's gem beside the board's: the same face, the same ink;
+    - a gem in flight; the guide card's questions; the log and the status line, each with a two-emoji face, at 320 px wide;
+    - measured in the page: a guide row, a log line, the status line and a clue grid head are as high with 🌳🌾 as with 💧.
+  - **Check:** (Q); (D); `revised-check.mjs`: alike groups the same as at `699cbb72`, with every spare too; `revised-faces.mjs`: row arrows 0% for every face; the decks: `node scripts/run-typescript.mjs scripts/balance-044.ts --deals | tail -1` prints `8. Fingerprint of the decks: c2a54f37` (one second, no database); (E) with `chapter,card,deals,guesses`, about 22 min; (A). `card` is there because the guide card's rows change.
+
+- [ ] **S3. Reader tests, and what they send back.** §7, §3 "If a redraw reads worse", §5 "If a face reads worse". Needs S1 and S2. This step decides what the owner gets.
+  - **Sheets.** (D) into `$S/after/drawings` with seed 102. `$S/scripts/sets.mjs <folder> <seed>` into `$S/after/sets` with seed 12, after these changes, tools only, nothing in the repo:
+    - the gem is the app's `FaceIcon`, on a page of (L) for its styles and gem files (the model is `scripts/e2e/dotsPage.mjs`); keep the old `gem` function for S4;
+    - two more pairs: fresh water / coasts, land / coasts;
+    - pairs as four sheets, each with its own order, sides and questions: small grey no, small grey yes, small grey open, large open;
+    - "alone": four such pictures of fresh water, four of the sea, under names that don't tell;
+    - the four scenes as cards A to D beside land's gem.
+  - **Correction:** §7 wants to know if a place is taken for "lives in trees", but that word is on the `habits` list, not on `places`. Add "lives in trees" to the readers' copy of the `places` list, and "forests" to that of `habits`.
+  - **Readers:** new agents, one a row and reader, told only the question. Each gets copies of its own files in a folder of its own, one sheet at a time, **in this order: small grey no, small grey yes, small grey open, large.** Never a key, `sets-*.png`, this plan or a word about what changed.
+
+    | Readers | Get | Asked | Pass |
+    |---|---|---|---|
+    | Naming: 2 for `places`, 2 for `habits` | the group's blind sheets, its word list | name every number, or "don't know" | all right at full size; on no small sheet is a place taken for another or for "lives in trees" |
+    | Alone: 2 | one only fresh water, one only the sea | "Fresh water, the sea, or could be either?" and how sure | right every time, never "either" |
+    | Pairs: 2 | the four pair sheets, 27 pairs | "Which one is X?", how sure; at the end, for each pair, "drawn as one set?" | 27 of 27 on each sheet; sea / fresh water "sure"; fresh water / sea, fresh water / land, land / sea, coasts / sea, rocky / caves, night / day & night are one set |
+    | Faces: the same 2, after the pairs | `faces-blind.png`, its word list; then the cards A to D | name each gem; "which card does this gem go with?"; for 🌵, "could it be desert?" | the seven of the Baseline read right; none that read right before reads wrong; the block goes with land |
+    | Truth: 1 | `drawings.png`, each question, `$S/held.txt` | false for any holder? says more than the word? points at one kind? could a witness note's drawing (burrower, swimmer, one island) be taken for one of the four scenes? | nothing false, no clash |
+
+  - **If something fails.**
+    - A redraw: redraw it once, then new readers for its whole group and its pairs. Fails again: §3's fallback. An old drawing goes back to `DRAWN_TAGS`. Fresh water, sea and land only go back together, fresh water as a ground with the line #1f5f7e.
+    - A face: its spare (§5), then new readers for the faces. Savanna with grassland, and forests with lives in trees, go back together.
+    - Read right but "not one set": the old one wasn't either, so that alone takes nothing back. Mend it in the one redraw if §2's rule allows it, else record it for the owner.
+    - After any change: (Q), (D), `revised-check.mjs` (alike groups equal is the rule), the fingerprint still `c2a54f37`, then (E) with `panel` for a drawing, `chapter,deals` for a face, and (A). Mend the rule in `docs/CONTENT_SOURCES.md` if what it says is no longer so.
+  - **Split here:** the first round of readers is done and written down. Each second try can be an item of its own.
+  - **Write down:** all answers in `$S/after/answers.md`, in the form of `$S/before/answers.md`; a table `### Reader tests` under this checklist, one row a test, before against after; in `docs/CONTENT_SOURCES.md`, last paragraph of "The test", this plan beside the two it names.
+  - **Check:** the table has no open fail; (Q); what the changes above ask for. Nothing changed in `src/`: no (E).
+
+- [ ] **S4. The owner's sheet and the release's tools.** Needs S3: the pictures are final.
+  - **The before-and-after sheet, by set:** `docs/playtests/2027-01-02-picture-pairs.png`, by `$S/scripts/before-after.mjs`, from the parts of `sets.mjs`, on (L).
+    - Before: the code of `699cbb72`, drawn by itself. This works (tried): `mkdir -p $S/base-src && git archive 699cbb72 src scripts public/assets/evidence package.json tsconfig.json | tar -x -C $S/base-src && ln -sfn $PWD/node_modules $S/base-src/node_modules`, then import `$S/base-src/scripts/e2e/bundleSrc.mjs` with `resolveDir` there. Its gem: the old `gem` function. `rm -rf $S/base-src` after.
+    - A row for each question: the word; before: gem, open, yes, no; after: the same. Sets in the order of §1, water first, each with a line on what changed. One smallest card, yes and no, for the water set. Weights and maps: one line, only the gem's letters change.
+    - All drawn questions are on it. Under 1 MB. Words readable at phone width when zoomed in. Look at it.
+  - **For the release,** in `$S`, committed nowhere, on the models in `/srv/critter-ai/agent-state/missions/cc-guess-dots/`:
+    - `scripts/live-check.mjs <base>` and `release-smoke.sh <merge commit>`: what they check is under **The release**, below.
+    - `handoff-item.md`, the draft of H59: see item 8 of **Verification**.
+  - **Check:** `bash -n $S/release-smoke.sh`; `live-check.mjs https://play.critterconnect.org` says BAD on checks 1 to 5 today, and `live-check.mjs http://localhost:3100` on (L) says OK on all; (Q). No (E).
+
+- [ ] **V. Final verification, the artifact, the Summary and the owner's item.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, and `status: done`.
+
 ## Verification
+
+Once, in this order, one at a time. `S` as in **Steps**. Mend a failure and run its command again before you go on. After a mend, run only the part of the E2E it touches, into `$S/e2e-final/again-<part>/`.
+
+1. **The full E2E, once, all nine parts.** About 70 minutes. Bash timeout 7200000 ms.
+
+   ```sh
+   rm -rf .next-e2e .next e2e-artifacts/* $S/e2e-final; df -h /
+   CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{parts, checks: (.checks | length), failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests, drawings: .drawings.grounds}' $S/e2e-final/report.json
+   ```
+
+   Expected: exit 0, more than 5022 checks, and `failed`, `notReached`, `consoleErrors` and `failedRequests` empty. A failure that is only a gap in the test, or was on `main` already, doesn't hold the release: record it in Decisions and the Summary.
+
+   | Scenario | Part | What it shows |
+   |---|---|---|
+   | A scene, a ground and a round drawing, each open, yes and no, at nine phone sizes | `panel` | the right kind, state and sign; nothing under the menu button; axe |
+   | Every drawing on one page | `panel` (`drawings.mjs`) | no two alike; lines, waves and both inks on the gems over the WCAG floor |
+   | The clue grid's faces | `chapter` | each column's face is the app's, two emoji too |
+   | No two questions of a round share a face | `deals` | every dealt round |
+   | The round as a player plays it | `game`, `card`, `groups`, `guesses`, `journal` | nothing else moved |
+
+2. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0, 329 tests or more.
+3. **The decks are the same:** `node scripts/run-typescript.mjs scripts/balance-044.ts --deals | tail -1` prints `8. Fingerprint of the decks: c2a54f37`. `revised-check.mjs`: alike groups the same as at `699cbb72`.
+4. **`npm run build`:** exit 0. Then, with port 3100 free (`ss -ltn`), `node_modules/.bin/next start -p 3100` in the background and `CHROME_PATH=~/.local/bin/chrome-nosandbox node $S/scripts/live-check.mjs http://localhost:3100`: all OK, exit 0. Stop the server, `rm -rf .next`.
+5. **No check lost by accident.** Explain every line this prints in Decisions. Another tag, animal or seed in a name is fine.
+
+   ```sh
+   kinds() { jq -r '.checks[].name' "$@" | sed -E 's/[0-9]+/N/g' | sort -u; }
+   comm -23 <(kinds /srv/critter-ai/agent-state/missions/cc-guess-dots/e2e-final/report.json) <(kinds $S/e2e-final/report.json)
+   ```
+
+6. **What shows each item of the brief.** Open every picture named here.
+
+   | Brief | Shown by | Look at |
+   |---|---|---|
+   | 1 Audit | §1 | |
+   | 2 The rule | `docs/CONTENT_SOURCES.md#adding-a-drawing` | |
+   | 3 Redraws, water first | `### Reader tests`: alone, pairs | the sheet; `31-panel-drawn-scene-*` |
+   | 4 One yes, one no | `panel` | `31-panel-drawn-{ground,scene,tag}-{yes,no}-*`, light and dark, at 390x844 and 375x548 |
+   | 5 Gem and picture, one subject; no shared face | `### Reader tests`: faces; `deals`; 3 above | the board's screenshots, one with savanna or groups |
+   | 6 True for all, hints at none | `### Reader tests`: truth | `drawings.png` |
+   | Rules: contrast, no colour alone, turtles, nothing else | `drawings.mjs`; grey sheets; `chapter`; 5 above | the turtle clue grid |
+
+7. **The artifact,** `$S/e2e-final/`: `report.json`, `run.log`, the screenshots and sheets of the run. Copy in `docs/playtests/2027-01-02-picture-pairs.png`, `$S/after/answers.md` and the pictures of `look-faces.mjs` and `land.mjs`. Then `rm -rf $S/e2e-step $S/e2e-step.log .next-e2e e2e-artifacts/*`. To repeat it: the second line of 1, on the same commit.
+8. **The one handoff item,** from `$S/handoff-item.md` into `/srv/critter-ai/handoff/critter-connect.md` as **H59** (today "Last number used: H58"; update that line; if H59 is taken, the next one). Title: "Judge the before-and-after sheet of the clue pictures". `From: cc-picture-pairs`, `Blocks: nothing yet`. One link: the sheet on GitHub, `/blob/<commit>/docs/playtests/2027-01-02-picture-pairs.png`, which holds before and after the merge. In this order:
+   1. **The yes and the no (D3).** Every answered picture now has a green band with ✓ or a hatched band with ✗ round it, and stays whole inside. That changes the round pictures he had passed, too, and there is less green than before.
+   2. **The grounds in colour (D2).** Forest, savanna and the other five show their colour before the answer. If he wants them white again until a yes: an agent takes one line out of `CluePicture.tsx`, and no drawing changes.
+   3. **Fresh water, sea, land and coast** as one scene.
+   4. **The new faces on the gems:** savanna 🌳🌾, groups 👥👥, land 🟫, spines 🌵, young 1, 3, 10. On an iPhone they look different: does one read badly there?
+   5. Anything the readers or `land.mjs` left open.
+
+   Reply lines: the yes and no (fine, or what to change); the grounds (colour, or white again); the water pictures; the faces. The release adds "live, merge `<commit>`".
+9. **The Summary,** then `status: done`, commit and push. It says: what was redrawn, restyled and kept; the readers' results before and after; any fallback or spare used; that the turtle rounds change too, without a word of their copy; that decks, rules, content and database are the same, so no content build is needed; that the website's screenshots are of 2026-11-02 and show the old gems, as they showed an older panel before; that other phones' emoji weren't seen; Astra's SHOULD-CONSIDER items; the command that repeats the artifact.
+
+`npm run e2e:site` isn't run: nothing under `src/site` or `scripts/site.mjs` changes, and CI's `check` runs it on the PR.
+
+### The release
+
+In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. CI: `check` must pass; `e2e` is advice, and the parked hint check may fail there. After the deploy, `$S/release-smoke.sh <merge commit>`, all OK:
+
+| Address | Expect |
+|---|---|
+| `https://play.critterconnect.org/version.txt` | the merge commit |
+| `/`, `/explore/`, `/explore/?place=continent:south-america`, `/explore/?group=birds`, `/explore/?chapter=turtles`, `/review/?chapter=turtles` | 200 |
+| `https://critterconnect.org/` | 200 |
+| `check-live-board.mjs` on `/explore/?place=continent:africa` and on `/explore/?group=birds` | board drawn |
+
+Then `live-check.mjs https://play.critterconnect.org`, alone. It needs no dev bridge, plants only in its own browser profile, and the game never writes to the database. One OK or BAD line a check, exit 1 on any BAD.
+
+1. `/explore/?place=continent:south-america&seed=8` at 390x844, a tap on the fresh water question: the panel's picture is a `scene`, open, with no sign.
+2. The same round, a tap on savanna: a `ground` with its own fill (#ecd78c) before any answer.
+3. The columns' faces there: 💧 for fresh water, 🌳🌾 for savanna, 3 for the young.
+4. A saved round with fresh water answered yes and savanna no: each picture in that state, one sign, the yes with the green band and the no with the hatching, at 390x844 and 375x548.
+5. `/explore/?chapter=turtles`, past its primer: its fresh water question shows the same scene.
+6. No console error, no failed request.
+
+Last, add "live, merge `<commit>`" to H59.
 
 ## Code review (Astra)
 
@@ -466,5 +664,6 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - 2027-01-02 08:18 UTC · Astra review: approve with changes. Two must-fix items, both widening Fable's: every drawing must still say its word in the answered window beside the sign (savanna loses its grass there), and the tests must cover open, yes and no at the smallest size, with a scene in the `panel` E2E. Checked: the savanna claim holds on the prototype sheet. No code changed.
 - 2027-01-02 08:25 UTC · Gemini review: approve with changes. Two must-fix items: the letters' ink is too weak at the foot of the blue, orange and green gems, and the two-emoji faces run under the toys' arrows and can wrap in the guide card and the log. Checked: the contrast recomputed from the gem files, the cited code read. No code changed.
 - 2027-01-02 08:38 UTC · Revision: all must-fix items resolved. An answered card keeps its whole picture inside a green or hatched band, so the sea keeps its crests and savanna its grass; letters on gems are black; the two-emoji faces overlap, clear of the row arrows; land's face is 🟫; the tests cover answered cards at the smallest size. Checked: every place looked at open, yes and no at 53x40 in colour and grey, the faces on the gems and toys; `revised-check.mjs` run again (same questions alike, black 5.39 to 1 or more); the cited code read. No code changed.
+- 2027-01-02 08:48 UTC · Steps: four steps of work (pictures; faces; reader tests; the owner's sheet and the release's tools), then the final verification. Two gaps of the design are mended in them: the check of alike faces would have compared the new faces with themselves, and the naming test lacked "lives in trees". Checked: the deck fingerprint is `c2a54f37` with the command given, the last full E2E has 5022 checks, and the scripts the steps build on exist. No code changed.
 
 ## Summary
