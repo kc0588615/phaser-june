@@ -67,7 +67,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 
 ## Stages
 
-- [ ] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
+- [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [ ] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
@@ -76,6 +76,36 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 - [ ] Steps: `planner` writes Steps and Verification
 
 ## Baseline
+
+2027-01-02, `agent/cc-turtle-ids` `e8e93d72` = `origin/main` `b4f3e676` + this plan. `$S` = `/srv/critter-ai/agent-state/missions/cc-turtle-ids`.
+
+- Packages were installed at the mission's start. No migration was run: the repo has none. `.env.local` points at **live** `phaser_june` as `postgres`, though its comment says dev copy. Dev settings: `agent-state/secrets/critter-connect.env.local.dev-copy`.
+- `npm run typecheck` 0; `npm run lint` 0; `npm test` 329 pass, 0 fail; `next build` passes (`$S/baseline/build.log`).
+- **E2E, the parts this mission can touch, `journal,groups,requests`:** 986/986 in 19 min (`$S/baseline/e2e/report.json`). The full run wasn't repeated: only two plan files differ from `5b7a6199`, which the last mission played whole here today (`cc-picture-pairs/e2e-final/`), and CI on `b4f3e676` is green in every job.
+- **Live before the change:** `version.txt` = `b4f3e676` = `origin/main`, so the release ships only this mission.
+- Disk 4.7 GB free (90% used).
+
+**The database, live and dev** (read only: `$S/scripts/facts.sql`; outputs `$S/baseline/facts-*.txt`, `schema-*.out`):
+
+- The brief's table holds on both: each old number has one `iucn` row, no new number is used in `species`, `iucn` or `range_traced`, and no foreign key points at either column. Nothing else in the app's schemas holds the number.
+- The nine polygons and their other columns have the same md5 on live and dev (the "before" for the proof).
+- 117 of 117 animals join to a polygon; `clue_match_ranges` has 117 rows, `iucn` 207, `range_traced` 39.
+- `species`, clues and facts are the same on both, by whole-table md5. `clue_match_ranges` differs, in shapes, as `docs/DATABASE_SCHEMA.md` says it may. So compare each database with its own "before".
+- `iucn` has the trigger `iucn_one_source`, on `UPDATE OF id_no` too: the renumbering fires it, and it needs READ COMMITTED. `species` has no trigger.
+- Everything is owned by `postgres` on live and `critter_dev` on dev, as `LOAD_ROLES` has it.
+- Live API answers before: `$S/baseline/live-pool.json` sha256 `11274454…`, `live-ranges.json` `f6a0f468…`. Neither has the `iucn_id`; the pool's Red List links already hold the correct numbers.
+
+**The code** (`$S/scripts/refs.sh`, output `$S/baseline/refs.txt`):
+
+- Nine of 117 profiles differ from their link, exactly the brief's nine. Each old number stands once in its profile and nowhere else in the repo's code or docs (plans, pictures and map files not searched).
+- `content -- build` and `-- ranges` take no target and check none; `iucn -- import` and `import-natural-earth.mjs` neither. The last one reads `NATURAL_EARTH_DATABASE_URL` or `DATABASE_URL` from the environment, never `.env.local`, and is plain `.mjs`, while `connect.ts` and the trace loader's check are TypeScript.
+- `content -- build` deletes the clues and facts first, then upserts, so an animal missing from the profiles keeps its `species` row but has no clues. `content -- ranges` logs "no range map" and carries on, writing file by file.
+- **Order trap:** the merged profiles and the old live numbers disagree until the live write. A content build on live in between would renumber `species` alone, and the next view refresh would lose the nine maps. Goal 5's check stops that, if it joins on the profiles' numbers.
+
+**Tiny ranges (goal 6), looked at on the live site** (same commit): `$S/tiny-before/sheet.png`, made by `$S/scripts/tiny-shots.mjs <base> <folder> <phone|desktop>`.
+
+- **Journal map:** the shape itself is 0.1 px, but a dot and a pulsing ring mark all three, phone and desktop: dot 3.8 px (phone) or 4.3 px, ring about 14 or 16 px where it was frozen for the picture. All three can be found at a glance. In light mode the mark is 2.38 to 1 on the sea and 4.32 on land (computed from the colours). Dark mode wasn't looked at.
+- **Globe:** all three have their 28 px icon in the right place, phone and desktop, with their continent picked.
 
 ## Architecture
 
@@ -99,5 +129,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 ## Decisions
 
 ## Log
+
+- 2027-01-02 12:48 UTC · Baseline: typecheck, lint, 329 unit tests and the build pass; E2E `journal,groups,requests` 986/986. The brief's nine rows hold on live and dev, and their polygons' md5 are kept for the proof. The three tiny ranges show on the journal map and the globe, phone and desktop. No code or data changed.
 
 ## Summary
