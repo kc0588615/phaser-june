@@ -1,9 +1,10 @@
 // The player's own guesses in the evidence grid (plan 2027-01-01-cc-guess-dots). Dragging over hidden answers to select them, then
 // Yes, No or Clear for all of them at once: `selection.mjs`, and by keyboard `selectionKeys.mjs`. What the device keeps of the right ones: `rightGuesses.mjs`,
-// and the category dots they fill: `dotsInCorner.mjs`, and on the round-end card and in the journal `dotsOnCard.mjs`.
+// and the category dots they fill: `dotsInCorner.mjs`, and on the round-end card and in the journal `dotsOnCard.mjs`; both look at how they fill, too (`dotsWatch.mjs`).
 import { openPage } from '../cdp.mjs';
 import { checkDotsInCorner } from './dotsInCorner.mjs';
 import { checkDotsOnCard } from './dotsOnCard.mjs';
+import { watchDots } from './dotsWatch.mjs';
 import { checkRightGuesses } from './rightGuesses.mjs';
 import { checkSelection } from './selection.mjs';
 import { checkSelectionKeys } from './selectionKeys.mjs';
@@ -27,6 +28,7 @@ export async function checkGuesses({ browser, base, seed, setUpPage, watch, chec
     const tab = await newTab();
     await checkSelection({ tab, base, seed, lap, check, report, screenshot });
     await checkSelectionKeys({ tab, base, seed, lap, check, screenshot });
+    await watchDots(tab);
     await checkRightGuesses({ tab, newTab, closeTab, base, seed, lap, check, screenshot });
     await checkDotsInCorner({ tab, base, seed, lap, check, screenshot });
     await checkDotsOnCard({ tab, base, seed, lap, check, screenshot });

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
-import { foldDots, rightCells, type Dots } from '@/clueGame/categoryDots';
+import { foldDots, rightCells, type Dots, type Gain } from '@/clueGame/categoryDots';
 import { clueFace } from '@/clueGame/clueFaces';
 import { groupIn, originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
@@ -142,10 +142,10 @@ function MenuButton({ onMenu, className }: { onMenu: () => void; className: stri
 // The grid's corner: the moves left, after the menu button where no picture panel holds it, or else under the category dots,
 // if it is wide enough for them (116 px). It stays no taller than a column header, so the board keeps its size. Sizes follow
 // the corner's width (@container); narrow phones keep "30 moves".
-function Corner({ menuButton, movesLeft, dots }: { menuButton: ReactNode; movesLeft: number; dots: Dots }) {
+function Corner({ menuButton, movesLeft, dots, moment }: { menuButton: ReactNode; movesLeft: number; dots: Dots; moment: Gain | null }) {
   return (
     <div className="@container">
-      {!menuButton && <div className="pb-xxs @max-[7.25rem]:hidden"><CategoryDots dots={dots} /></div>}
+      {!menuButton && <div className="pb-xxs @max-[7.25rem]:hidden"><CategoryDots dots={dots} moment={moment} /></div>}
       <div className="flex flex-wrap items-center gap-xxs pb-xxs short:pb-zero">
         {menuButton}
         <div data-moves className={`whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs ${menuButton ? '' : 'pl-xxs'}`}><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
@@ -162,11 +162,13 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
   const { rounds, count } = useFinishedRounds();
-  const { guesses, countRight } = useRightGuesses();
+  const { guesses, earned, countRight } = useRightGuesses();
   /** What the device keeps of a round goes by its deal: the board's seed and the mystery. */
   const deal = session && `${session.boardSeed}:${session.round.mysteryId}`;
   // The dots, and what this play of the round has filled in them.
   const { dots, gain } = useMemo(() => foldDots(guesses, (guess, at) => at >= startedAt && guess.startsWith(`${deal}:`)), [guesses, deal, startedAt]);
+  // What this tab's last move filled: only that plays and is said, never another tab's, an old save's or a reload's.
+  const moment = useMemo(() => earned && foldDots(guesses, guess => earned.has(guess)).gain, [guesses, earned]);
   const [sheet, setSheet] = useState<Sheet>(null);
   // Where a field guide stands on a phone, kept for the rest of the round.
   const [cardStop, setCardStop] = useState<CardStop>('full');
@@ -361,7 +363,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     if (heard.current.roundNo !== current) {
       heard.current = { roundNo: current, logLength: log.length, answers: new Set(orders.filter(order => order.answer !== null).map(order => order.tag)) };
       setReveal(NO_REVEAL);
-      countRight(deal, right); // all kept already, unless storage refused one or the round was saved before they were
+      countRight(deal, right, false); // all kept already, unless storage refused one or the round was saved before they were
     }
     const scouted: string[] = [];
     for (const entry of log.slice(heard.current.logLength)) {
@@ -373,7 +375,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     const called = scouted.filter(cell => right.includes(cell));
     if (called.length > 0) {
       sfx.calledIt();
-      countRight(deal, called);
+      countRight(deal, called, true);
     }
     // Added to, so a quick next move doesn't cut the last one's flash short.
     if (scouted.length > 0) setReveal(before => new Set([...before, ...scouted]));
@@ -538,7 +540,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   // One on a page: over the picture, or in the grid's corner where the picture is tiny or folded away.
   const menuOnPicture = tickerShown && !folded;
   const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 not-narrow:tall-panel:h-10 not-narrow:tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
-  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} dots={dots} />;
+  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} dots={dots} moment={moment} />;
 
   const ticker = (
     <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind}
@@ -596,6 +598,8 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
         <p aria-live="polite" data-teach-live>{teaching}</p>
         {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
         <p aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterText) : ''}</p>
+        {/* A line of its own: the status line has the move's message. */}
+        <p aria-live="polite" data-set-live>{moment?.fullSet ? `All five category dots are full: full set number ${moment.fullSet}! They start again.` : ''}</p>
         <p aria-live="polite">{inUnits(boardStatus)}</p>
       </div>
 

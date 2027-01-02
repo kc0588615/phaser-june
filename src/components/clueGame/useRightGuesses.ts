@@ -26,14 +26,11 @@ const readGuesses = (): RightGuesses => new Map(deviceKeys(PREFIX).flatMap((key)
   return at === null ? [] : [[guess, at]];
 }));
 
-/** Keeps those of a deal's cells (`${id}:${tag}`) that aren't kept yet, all with one time. */
-function saveGuesses(deal: string, cells: readonly string[]): void {
+/** Keeps these, all with one time. */
+function saveGuesses(guesses: readonly string[]): void {
   retryUnsaved(PREFIX); // earlier ones of this visit that storage refused
   const at = Date.now();
-  for (const cell of cells) {
-    const key = `${PREFIX}${deal}:${cell}`;
-    if (readTime(key) === null) writeDevice(key, at);
-  }
+  for (const guess of guesses) writeDevice(PREFIX + guess, at);
 }
 
 /**
@@ -41,11 +38,13 @@ function saveGuesses(deal: string, cells: readonly string[]): void {
  * show after this tab's own next one. Read at once, so only for what is never drawn on the server.
  */
 export function useRightGuesses() {
-  const [guesses, setGuesses] = useState(readGuesses);
-  /** Counts right guesses, each once: safe to repeat after a reload, in a copied tab or in a replay. */
-  const countRight = useCallback((deal: string, cells: readonly string[]) => {
-    saveGuesses(deal, cells);
-    setGuesses(readGuesses());
+  /** `earned`: those this tab's last move has just added, for what plays and is said; null when a load or a new round was what counted. */
+  const [kept, setKept] = useState<{ guesses: RightGuesses; earned: ReadonlySet<string> | null }>(() => ({ guesses: readGuesses(), earned: null }));
+  /** Counts a deal's right cells (`${id}:${tag}`), each once: safe to repeat after a reload, in a copied tab or in a replay. `isLive`: a move has just scouted them. */
+  const countRight = useCallback((deal: string, cells: readonly string[], isLive: boolean) => {
+    const added = cells.map(cell => `${deal}:${cell}`).filter(guess => readTime(PREFIX + guess) === null);
+    saveGuesses(added);
+    setKept({ guesses: readGuesses(), earned: isLive ? new Set(added) : null });
   }, []);
-  return { guesses, countRight };
+  return { ...kept, countRight };
 }

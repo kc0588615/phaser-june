@@ -50,7 +50,7 @@ export const gainOf = (kept, isMine) => fold(kept, isMine).gain;
 /** The dots' spoken words at these levels; on the round-end card with what the round `filled`. */
 export const dotsWords = (level, filled) => `Category dots: ${Object.entries(DOTS).map(([category, word]) => `${word} ${level[category]} of ${PER_DOT}${filled?.[category] ? ` (${filled[category]} this round)` : ''}`).join(', ')}`;
 
-/** The dots inside `scope` as drawn: each one's level, from how much of its disc shows, their words, what is printed, and where they are (in the grid's corner, that and the moves left too); null when they aren't shown. */
+/** The dots inside `scope` as they stand at rest (how they get there: `dotsWatch.mjs`): each one's level, from how much of its disc shows, their words, what is printed, and where they are (in the grid's corner, that and the moves left too); null when they aren't shown. */
 export const dotsIn = ({ evaluate }, scope) => evaluate((scope, perDot) => {
   const box = el => { if (!el) return null; const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom }; };
   const root = document.querySelector(`${scope} [data-category-dots]`);
@@ -58,7 +58,7 @@ export const dotsIn = ({ evaluate }, scope) => evaluate((scope, perDot) => {
   const dots = [...root.querySelectorAll('[data-category-dot]')], corner = root.closest('td');
   return {
     level: Object.fromEntries(dots.map(dot => {
-      const hidden = /^inset\(([\d.]+)%/.exec(getComputedStyle(dot.querySelector('[data-fill]')).clipPath)?.[1];
+      const hidden = /^inset\(([\d.]+)%/.exec(dot.querySelector('[data-fill]').style.clipPath)?.[1];
       return [dot.dataset.categoryDot, hidden === undefined ? null : (1 - hidden / 100) * perDot];
     })),
     words: root.getAttribute('aria-label'), role: root.getAttribute('role'), text: root.textContent,

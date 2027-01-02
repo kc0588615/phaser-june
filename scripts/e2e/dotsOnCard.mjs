@@ -1,8 +1,10 @@
 // The category dots on the round-end card, with what the round itself filled, and in the field journal (plan 2027-01-01-cc-guess-dots,
-// Design 5 and 7). A set is its completing guess's: not another tab's, not an earlier play's of the same deal.
+// Design 5, 7 and 8). A set is its completing guess's: not another tab's, not an earlier play's of the same deal. Only such a set plays in the
+// grid's corner and is said.
 import { AXE_TAGS, inBothThemes, runAxe } from '../axe.mjs';
 import { CATEGORY, DOTS, GUESS_PREFIX, PER_DOT, TAG, dotsIn, dotsWords, foldKept, forgetGuesses, gainOf, keptGuesses, plantGuesses, showsLevel } from './categoryDots.mjs';
 import { CARD } from './chapterKeys.mjs';
+import { dotsSince, isQuiet, jumps, markDots, riseOf, setOf } from './dotsWatch.mjs';
 import { dealNow } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
@@ -27,10 +29,17 @@ export async function checkDotsOnCard({ tab, base, seed, lap, check, screenshot 
   const category = CATEGORY[orders[0].tag.split(':')[0]];
   const guess = (s, i, right) => ({ [`${suspects[s]}:${orders[i].tag}`]: orders[i].row[s] === right ? 'yes' : 'no' });
   const keyOf = (s, i) => `${deal}:${suspects[s]}:${orders[i].tag}`;
-  /** `sets` full sets, then every dot full but this round's first question's, which stands at `level`; all of other deals, long ago. */
-  const almost = (sets, level) => Array.from({ length: sets + 1 }, (_, n) => Object.entries(TAG).flatMap(([name, tag]) => Array.from({ length: n === sets && name === category ? level : PER_DOT }, (_, i) => [`${900 + n}:${i + 1}:1:${tag}`, String(1000 + n)]))).flat();
+  /** `sets` full sets, then every dot full but those in `last`, which stand at its levels; all of other deals, long ago. */
+  const almost = (sets, last) => Array.from({ length: sets + 1 }, (_, n) => Object.entries(TAG).flatMap(([name, tag]) => Array.from({ length: n === sets ? last[name] ?? PER_DOT : PER_DOT }, (_, i) => [`${900 + n}:${i + 1}:1:${tag}`, String(1000 + n)]))).flat();
   const begin = (planned, pencil, change = () => {}) => game.resumeWith(save => { save.board = planned?.board ?? null; save.session.pencil = pencil; change(save); }, undefined, game.firstDeal());
-  const play = async (label, swap) => { const { counted } = await game.playAnd(swap, () => true); await evaluate(() => window.__gridRest()); check(`guesses: card: ${label}: the move is played`, counted); };
+  /** Returns when it began, for `dotsSince`. */
+  const play = async (label, swap) => {
+    const from = await markDots(tab), { counted } = await game.playAnd(swap, () => true);
+    await evaluate(() => window.__gridRest());
+    check(`guesses: card: ${label}: the move is played`, counted);
+    return from;
+  };
+  const SET_SAID = n => `All five category dots are full: full set number ${n}! They start again.`;
   const reload = () => game.load(() => page('Page.reload'));
   const cardUp = () => waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
   const findIt = async () => { await evaluate(id => window.__nameIt(id), mysteryId); await cardUp(); };
@@ -99,9 +108,12 @@ export async function checkDotsOnCard({ tab, base, seed, lap, check, screenshot 
   // ---- The round completes a set ----
 
   const both = plannedBoard({ animals: suspects, moves: [{ gems: [gem(0)], beside: suspects[0], above: suspects[1] }] });
-  await plantGuesses(tab, almost(2, 0));
+  await plantGuesses(tab, almost(2, { [category]: 0 }));
   await begin(both, { ...guess(0, 0, true), ...guess(1, 0, true), ...guess(2, 0, false) });
-  await play('two right', both.swaps[0]);
+  const completing = await dotsSince(tab, await play('two right', both.swaps[0])), set = setOf(completing);
+  check('guesses: moments: a full set: all five stand full for about 2.4 s, then start again, once', set !== null && set.ms > 2000 && set.ms < 3200 && /0/.test(set.before) && set.after === '00000' && !set.again, JSON.stringify({ set, completing }));
+  check('guesses: moments: one wave goes across them', set !== null && set.wave.every(([at, scale], i) => scale > 1.1 && (i === 0 || at > set.wave[i - 1][0])), JSON.stringify(set));
+  check('guesses: moments: it is said once, and the move\'s own message too', same(completing.set, [SET_SAID(3)]) && completing.status.some(words => words.includes('You called it!')), JSON.stringify([completing.set, completing.status]));
   await findIt();
   const { gain: whole, card: full } = await checkCard('two right guesses fill the last dot: "+2" under it, and the set by its number', ofDeal);
   check('guesses: card: that is the third set, and no line about guesses that didn\'t count', whole.filled[category] === 2 && sum(whole.filled) === 2 && full.fullSet === 'Full set number 3!' && full.note === null, JSON.stringify({ whole, full }));
@@ -116,15 +128,23 @@ export async function checkDotsOnCard({ tab, base, seed, lap, check, screenshot 
   await checkJournal('three sets, and the dots start again', '3 full sets');
   await look('journal', IN_JOURNAL, `${JOURNAL} [data-journal-scroller]`);
   await closeJournal(tab);
+  check('guesses: moments: nothing of it is said again after that reload', (await dotsSince(tab)).set.length === 0);
+  const beforeNext = await markDots(tab);
+  await evaluate(card => { document.querySelector(`${card} .btn-primary`).click(); }, CARD);
+  await waitFor(() => window.__cc.clue().roundNo === 2 && window.__cc.state().ready && window.__cc.state().pins.length === 5, 'the next round', 20_000);
+  const next = await dotsSince(tab, beforeNext);
+  check('guesses: moments: the next round: nothing plays or is said', isQuiet(next) && jumps(next).at(-1) === '00000', JSON.stringify(next));
   lap('dots: the card and the journal');
 
   // ---- Another tab completes the set ----
 
   const one = plannedBoard({ animals: suspects, moves: [{ gems: [gem(0)], beside: suspects[0] }] });
-  await plantGuesses(tab, almost(0, PER_DOT - 1));
+  await plantGuesses(tab, almost(0, { [category]: PER_DOT - 1 }));
   await begin(one, guess(0, 0, true));
   await evaluate((key, at) => localStorage.setItem(key, at), `${GUESS_PREFIX}800:1:1:${TAG[category]}`, String(await evaluate(() => Date.now())));
-  await play('after another tab\'s set', one.swaps[0]);
+  const own = await dotsSince(tab, await play('after another tab\'s set', one.swaps[0])), step = riseOf(own, category);
+  check('guesses: moments: another tab\'s set isn\'t celebrated or said here', own.set.length === 0 && step !== null && !own.states.slice(1).some(({ dots }) => dots.every(({ level }) => level === PER_DOT)), JSON.stringify(own));
+  check('guesses: moments: this move\'s own step rises from empty to half with a small pop and no ring', step !== null && step.from === 0 && step.to === 1 && step.between >= 3 && step.onlyRose && step.largest > 1.05 && step.largest < 1.2 && !step.ring, JSON.stringify({ step, own }));
   await findIt();
   const { gain: after, card: others } = await checkCard('another tab\'s guess completes the set during the round: this round has its own "+1" and no set', ofDeal);
   await screenshot('72-dots-card-partway.png', tab);
@@ -137,10 +157,29 @@ export async function checkDotsOnCard({ tab, base, seed, lap, check, screenshot 
 
   await plantGuesses(tab, Array.from({ length: PER_DOT }, (_, i) => [`700:${i + 1}:1:${TAG[category]}`, '1000']));
   await begin(one, guess(0, 0, true));
-  await play('on a full dot', one.swaps[0]);
+  const onFull = await dotsSince(tab, await play('on a full dot', one.swaps[0]));
+  check('guesses: moments: a right guess on a full dot: nothing plays or is said', isQuiet(onFull) && jumps(onFull).length === 1, JSON.stringify(onFull));
   await findIt();
   const { gain: lost, card: told } = await checkCard('a right guess on a full dot: no "+", and the line that says why', ofDeal);
   check('guesses: card: it was right, and kept', told.right === 1 && sum(lost.filled) === 0 && told.note === NOTE && keyOf(0, 0) in await keptGuesses(tab), JSON.stringify({ lost, told }));
+
+  // ---- With reduced motion ----
+
+  // All full but for what the two moves fill: a step each, or both of one dot.
+  const steps = [category, CATEGORY[orders[1].tag.split(':')[0]]];
+  const atFirst = Object.fromEntries(Object.keys(DOTS).map(name => [name, PER_DOT - steps.filter(step => step === name).length]));
+  const lanes = plannedBoard({ animals: suspects, moves: [{ gems: [gem(0)], beside: suspects[0] }, { gems: [gem(1)], beside: suspects[1] }] });
+  const stands = (...filled) => Object.keys(DOTS).map(name => atFirst[name] + filled.filter(step => step === name).length).join('');
+  await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await plantGuesses(tab, almost(0, atFirst));
+  await begin(lanes, { ...guess(0, 0, true), ...guess(1, 1, true) });
+  const stepped = await dotsSince(tab, await play('with reduced motion, a step', lanes.swaps[0]));
+  check('guesses: moments: with reduced motion a step is there at once', same(jumps(stepped), [stands(), stands(steps[0])]) && stepped.set.length === 0, JSON.stringify({ stepped, atFirst }));
+  const still = await dotsSince(tab, await play('with reduced motion, the set', lanes.swaps[1])), stillSet = setOf(still);
+  check('guesses: moments: with reduced motion a full set stands still and full for about 3 s, then the dots start again at once', same(jumps(still), [stands(steps[0]), stands(...steps), '00000']) && stillSet.ms > 2700 && stillSet.ms < 3500, JSON.stringify({ stillSet, still }));
+  check('guesses: moments: and is said', same(still.set, [SET_SAID(1)]), JSON.stringify(still.set));
+  await page('Emulation.setEmulatedMedia', { features: [] });
+  lap('dots: reduced motion');
 
   // ---- An earlier play, and a save that doesn't say when it was dealt ----
 

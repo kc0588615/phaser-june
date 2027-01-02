@@ -1,9 +1,10 @@
 // The five category dots in the grid's corner (plan 2027-01-01-cc-guess-dots, Design 2, 5 and 7): they show the test's own fold of
 // the right guesses the device keeps, whatever else is under their prefix, and stand where there is room without moving anything.
-// What is kept, and when: `rightGuesses.mjs`.
-import { DOTS, PER_DOT, TAG, cornerDots, dotsWords, foldKept, forgetGuesses, keptGuesses, plantGuesses, showsLevel } from './categoryDots.mjs';
+// How one fills as it happens, and that it doesn't play again. What is kept, and when: `rightGuesses.mjs`.
+import { CATEGORY, DOTS, PER_DOT, TAG, cornerDots, dotsWords, foldKept, forgetGuesses, keptGuesses, plantGuesses, showsLevel } from './categoryDots.mjs';
 import { CARD } from './chapterKeys.mjs';
 import { shootDots } from './dotsPage.mjs';
+import { dotsSince, isQuiet, markDots, riseOf } from './dotsWatch.mjs';
 import { SIZES } from './panel.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { DESKTOP, PHONE, gridIn } from './selectionGrid.mjs';
@@ -40,14 +41,26 @@ export async function checkDotsInCorner({ tab, base, seed, lap, check, screensho
   await game.resumeWith(save => { save.board = board; save.session.pencil = { ...guess(0, 0, false), ...guess(1, 1, true), ...guess(2, 1, true), ...guess(3, 2, true) }; }, undefined, game.firstDeal());
   shows('guesses not scouted yet fill nothing', await cornerDots(tab), levels({}));
   const play = async swap => { const { counted } = await game.playAnd(swap, () => true); await evaluate(() => window.__gridRest()); return counted; };
+  const quiet = (label, seen) => check(`guesses: moments: ${label}: nothing plays or is said`, isQuiet(seen), JSON.stringify(seen));
+  const beforeWrong = await markDots(tab);
   const wrong = await play(swaps[0]);
+  quiet('a wrong guess', await dotsSince(tab, beforeWrong));
   shows('a wrong one, scouted, fills nothing', wrong ? await cornerDots(tab) : null, levels({}));
+  const beforeRight = await markDots(tab);
   const right = await play(swaps[1]);
+  const filling = await dotsSince(tab, beforeRight), rise = riseOf(filling, CATEGORY[orders[1].tag.split(':')[0]]);
+  check('guesses: moments: a dot two right ones fill rises from empty to full, pops and has a round ring; the others keep still', rise !== null && rise.from === 0 && rise.to === PER_DOT && rise.between >= 3 && rise.onlyRose && rise.largest > 1.2 && rise.ring === 'round', JSON.stringify({ rise, filling }));
+  check('guesses: moments: that is no full set, so none is said', filling.set.length === 0, JSON.stringify(filling.set));
   const kept = await keptGuesses(tab), two = foldKept(kept);
   check('guesses: dots: two right ones of one question are kept', right && Object.keys(kept).length === 2 && Object.values(two.level).includes(PER_DOT), JSON.stringify(kept));
   shows('and fill its dot', await cornerDots(tab), two.level);
+  // At 340 px they are out of sight, and on a phone on its side the menu button stands there: then they come back.
+  const beforeTurns = await markDots(tab);
+  for (const size of [[340, 800], PHONE, [667, 375], PHONE]) await setSize(size);
+  quiet('the phone turned', await dotsSince(tab, beforeTurns));
   await reload();
   shows('the same after a reload', await cornerDots(tab), two.level);
+  quiet('a reload', await dotsSince(tab));
   lap('dots: a move');
 
   // ---- What is kept, in any state ----

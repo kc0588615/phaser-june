@@ -3,6 +3,7 @@
 // Every move is a planned board's, so what it scouts is known beforehand.
 import { GUESS_PREFIX, forgetGuesses, keptGuesses } from './categoryDots.mjs';
 import { CARD } from './chapterKeys.mjs';
+import { dotsSince, isQuiet, jumps } from './dotsWatch.mjs';
 import { dealNow } from './finishedRounds.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { savedRounds } from './savedRounds.mjs';
@@ -97,6 +98,8 @@ export async function checkRightGuesses({ tab, newTab, closeTab, base, seed, lap
     session.pencil = { ...guess(0, 1, true), ...guess(1, 1, false), ...guess(2, 3, true), ...guess(3, 0, true) };
   }, undefined, game.firstDeal());
   await checkKept('a round saved without them resumes, and its scouted right guesses count as it loads', keys([0, 1], [2, 3]));
+  const loaded = await dotsSince(tab);
+  check('guesses: moments: what a load counts is drawn at once: nothing plays or is said', isQuiet(loaded) && /[12]/.test(jumps(loaded).at(-1)), JSON.stringify(loaded));
   check('guesses: kept: and that round goes on', (await clueNow()).orders[1].seen[0] && await dealNow(tab) === deal);
   lap('kept: left and resumed');
 
