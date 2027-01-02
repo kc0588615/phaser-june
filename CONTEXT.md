@@ -141,7 +141,7 @@ Showing a suspect's own answer to a question by clearing that question's clue ge
 _Avoid_: reveal, inspect
 
 **Pencil mark**:
-The player's own guess written in a hidden answer (yes or no). Once that answer is scouted, the grid shows the guess right or wrong; a right name scores the pencil marks (the pencil bonus).
+The player's own guess written in a hidden answer (yes or no). Once that answer is scouted, the grid shows the guess right or wrong, and a right one fills part of its category dot; a right name scores the pencil marks (the pencil bonus).
 _Avoid_: note, call
 
 **Witness note**:
@@ -190,6 +190,14 @@ _Avoid_: profile, card, entry, dossier
 **Journal**:
 The player's record of the animals they've found or named, kept on the device only. It opens on an overview by family tree or by world region, with how many animals of each group are found; an animal opens its page. One not found yet is a "?" that says nothing about it.
 _Avoid_: collection, log, album
+
+**Category dot**:
+One of five small dots, one for each question category, that fill with the player's right pencil marks as they are scouted: two fill a dot. A right one on a full dot, or never scouted, fills nothing; a wrong one takes nothing away. They carry on from round to round, on the device only, and give no points. Each has a color of its own and its category's icon.
+_Avoid_: badge, gem, point, pendant
+
+**Full set**:
+All five category dots full at once. It is counted in the journal, and the dots start again.
+_Avoid_: level, streak, collection
 
 **Counted round**:
 A round that ended, found or lost, kept on the device for the averages. Each deal counts once, the first time it ends: a reload, a second tab or a replay adds nothing. A round left before its end isn't counted.
