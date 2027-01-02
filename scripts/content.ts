@@ -147,10 +147,11 @@ async function build(sql: postgres.Sql, target: Target, removed: ReadonlySet<num
   console.log(`${profiles.reduce((sum, profile) => sum + checkCitations(profile, sources, citedPages).warnings.length, 0)} citation warnings (see preview).`);
   const rows = contentRowsFromProfiles(profiles);
   await writeTo(sql, target, async tx => {
+    // Before the checks, so what they saw still holds at the write: no other build can add an animal this one would
+    // delete, and no renumbering (db/proposals/07, which locks species first too) can move a map. Players still read.
+    await tx.unsafe('LOCK TABLE species, species_deduction_clues IN SHARE ROW EXCLUSIVE MODE');
     await assertTracedRangesTrue(tx, profiles);
     await assertEveryAnimalMapped(tx, profiles);
-    // Builds run one after the other from here, so none deletes an animal that another just added. Players still read.
-    await tx.unsafe('LOCK TABLE species_deduction_clues IN SHARE ROW EXCLUSIVE MODE');
     await assertOnlyNamedLeave(tx, new Set(rows.clues.map(clue => clue.species_id)), removed);
     await tx.unsafe('DELETE FROM species_facts');
     await tx.unsafe('DELETE FROM species_deduction_clues');

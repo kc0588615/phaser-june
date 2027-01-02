@@ -12,11 +12,14 @@
 #   R2. A build without one playable animal's profile passes, or names only the first of two.
 #   R3. --remove passes with another id, with an id that stays, or with something that isn't an id.
 #   R4. A removal named right is refused.
-#   R5. A second build commits between the check and the delete. T5 shows the lock that stops it.
+#   R5. A second build commits between the check and the delete. T5 shows that the lock that stops it comes before the
+#       check: with the clues held, a build that would be refused gives up on the lock instead.
 #   M1. `ranges` writes some files before it refuses an animal with no map.
 #   M2. `build` deletes before it refuses one, or looks the map up by the number in species and not the profile's.
 #   M3. A traced bird's range, or an extinct animal's, counts as no map: T6's full set has both.
 #   M4. A shape that is no map counts as one: tests/db/kept-ranges.mjs, run from here.
+#   M5. The nine turtles' renumbering, or its rollback (db/proposals/07), commits between the map check and the write to
+#       species, so the build puts numbers back that no map has. T5 shows it the same way, with species held.
 # No case can change a row, even when the guard it tests is broken, because something else stops it:
 #   - refused before connecting: DATABASE_URL is a dead address. So is every empty folder: it has no bad fact;
 #   - a build: one fact of the first profile ends in a NUL character, which checkProfile passes and Postgres refuses.
@@ -238,12 +241,24 @@ if out=$(in_copy node "$repo/tests/db/kept-ranges.mjs"); then ok 'M4 which shape
 
 # ── T5: a held lock ───────────────────────────────────────────────────────────────────────────────────────────
 
-hold species_deduction_clues
-started=$SECONDS
-refuses 'T5 content: a build gives up on a held table' 'canceling statement due to lock timeout' "${build[@]}"
-took=$((SECONDS - started))
-if [ "$took" -lt 30 ]; then ok "T5 content: in ${took} s"; else fail 'T5 content: too slow' "${took} s"; fi
-release
+# gives_up_on <table> <what the build would otherwise be refused for>: so the lock comes before that check.
+gives_up_on() {
+  local started took
+  hold "$1"
+  started=$SECONDS
+  refuses "T5 content: a build gives up on a held $1, before it checks for $2" 'canceling statement due to lock timeout' "${build[@]}"
+  took=$((SECONDS - started))
+  if [ "$took" -lt 30 ]; then ok "T5 content: in ${took} s"; else fail 'T5 content: too slow' "${took} s"; fi
+  release
+}
+vary
+unmap 25-tiger.json "$free"
+gives_up_on species 'an animal without a map'
+unvary
+vary
+rm "$animals/05-wallaces-flying-frog.json"
+gives_up_on species_deduction_clues 'a missing profile'
+unvary
 
 # ── T6: the right target gets through the guard, as far as what stops it ──────────────────────────────────────
 
