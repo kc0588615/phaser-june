@@ -2,12 +2,15 @@
 // ANURA, TURTLES, ...; downloaded by the owner, unzipped outside the repo) into
 // the iucn table, without ogr2ogr. Only the named species are read.
 //   npm run iucn -- find <dir> "<Genus species>" ...           which .shp holds each species
-//   npm run iucn -- import <file.shp> "<Genus species>" ...    append their polygons to iucn
+//   npm run iucn -- import <file.shp> "<Genus species>" ... --target phaser_june_dev|phaser_june
+//                                                              append their polygons to that database's iucn
 // A species already in iucn (same id_no) is skipped, so import can be re-run.
 // CLUE_USE_TUNNEL=1 connects through the agent SSH tunnel (127.0.0.1:55432).
 import { open, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { connect, run } from './connect';
+import { parseTarget, writeTo, type Target } from './target';
 
 type Field = { name: string; type: string; offset: number; length: number };
 type Row = Record<string, string | number | null>;
@@ -120,7 +123,7 @@ async function find(dir: string, names: string[]): Promise<void> {
   for (const name of wanted) if (!found.has(name)) console.log(`${name}\tnot found`);
 }
 
-async function importRanges(shp: string, names: string[]): Promise<void> {
+async function importRanges(shp: string, names: string[], target: Target): Promise<void> {
   const wanted = new Set(names.map(name => name.toLowerCase()));
   const rows = (await readDbf(shp.replace(/\.shp$/i, '.dbf'))).map((row, index) => ({ row, index }))
     .filter(({ row }) => wanted.has(String(row.sci_name).toLowerCase()));
@@ -129,7 +132,7 @@ async function importRanges(shp: string, names: string[]): Promise<void> {
   const shapes = await readShapes(shp, rows.map(({ index }) => index));
   const sql = connect();
   try {
-    await sql.begin(async tx => {
+    await writeTo(sql, target, async tx => {
       const columns = (await tx.unsafe<{ name: string }[]>(
         `SELECT column_name AS name FROM information_schema.columns
          WHERE table_schema = 'public' AND table_name = 'iucn' AND column_name NOT IN ('ogc_fid', 'wkb_geometry')`)).map(c => c.name);
@@ -160,8 +163,9 @@ async function importRanges(shp: string, names: string[]): Promise<void> {
 }
 
 run(async () => {
-  const [command, target, ...names] = process.argv.slice(2);
-  if (command === 'find' && target && names.length > 0) return find(target, names);
-  if (command === 'import' && target && names.length > 0) return importRanges(target, names);
-  throw new Error('Usage: npm run iucn -- find <dir> "<Genus species>" ... | import <file.shp> "<Genus species>" ...');
+  const { values, positionals: [command, source, ...names] } = parseArgs({ allowPositionals: true, options: { target: { type: 'string', multiple: true } } });
+  if (command !== 'import' && values.target) throw new Error('Only import takes --target.');
+  if (command === 'find' && source && names.length > 0) return find(source, names);
+  if (command === 'import' && source && names.length > 0) return importRanges(source, names, parseTarget(values.target));
+  throw new Error('Usage: npm run iucn -- find <dir> "<Genus species>" ... | import <file.shp> "<Genus species>" ... --target phaser_june_dev|phaser_june');
 });

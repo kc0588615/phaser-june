@@ -1,24 +1,11 @@
+// Natural Earth's countries (GeoJSON) -> natural_earth.countries, replacing them all.
+//   node scripts/import-natural-earth.mjs <countries.geojson> --target phaser_june_dev|phaser_june
+// Reads DATABASE_URL from the environment only, never .env.local.
 import postgres from 'postgres';
 import { readFile } from 'node:fs/promises';
-
-const [, , countriesPath] = process.argv;
-
-if (!countriesPath) {
-  console.error('Usage: node scripts/import-natural-earth.mjs <countries.geojson>');
-  process.exit(1);
-}
-
-const databaseUrl = process.env.NATURAL_EARTH_DATABASE_URL || process.env.DATABASE_URL;
-if (!databaseUrl) {
-  console.error('Set NATURAL_EARTH_DATABASE_URL or DATABASE_URL before running this script.');
-  process.exit(1);
-}
-
-const sql = postgres(databaseUrl, {
-  max: 1,
-  idle_timeout: 20,
-  connect_timeout: 10,
-});
+import { parseArgs } from 'node:util';
+import { run } from './connect.ts';
+import { parseTarget, writeTo } from './target.ts';
 
 async function readGeoJson(path) {
   const file = await readFile(path, 'utf8');
@@ -92,10 +79,20 @@ async function importCountries(tx, features) {
   return gid - 1;
 }
 
-try {
+run(async () => {
+  const { values, positionals: [countriesPath, ...words] } = parseArgs({ allowPositionals: true, options: { target: { type: 'string', multiple: true } } });
+  if (!countriesPath) throw new Error('Usage: node scripts/import-natural-earth.mjs <countries.geojson> --target phaser_june_dev|phaser_june');
+  if (words.length) throw new Error(`Unexpected '${words.join(' ')}' after ${countriesPath}.`);
+  const target = parseTarget(values.target);
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('Set DATABASE_URL before running this script.');
+
   const countries = await readGeoJson(countriesPath);
-  const count = await sql.begin(tx => importCountries(tx, countries));
-  console.log(`Imported ${count} countries.`);
-} finally {
-  await sql.end();
-}
+  const sql = postgres(databaseUrl, { max: 1, idle_timeout: 20, connect_timeout: 10 });
+  try {
+    const count = await writeTo(sql, target, tx => importCountries(tx, countries));
+    console.log(`Imported ${count} countries.`);
+  } finally {
+    await sql.end();
+  }
+});

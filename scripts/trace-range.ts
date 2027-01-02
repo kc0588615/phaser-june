@@ -22,6 +22,7 @@ import sharp from 'sharp';
 import type postgres from 'postgres';
 import { connect, run } from './connect';
 import { COUNTRY_SHAPES_CTE } from './countryShapes';
+import { parseTarget, writeTo, type Target } from './target';
 import {
   cropFit, fitPoints, MAP_AREA, parseScreenshotName, parseScreenshotSidecar, residentMask, screenshotReport, traceResident,
   type Box, type ControlPoint,
@@ -338,30 +339,21 @@ async function credit(file: string, png: string): Promise<void> {
 
 // ── load ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The role that owns range_traced on each target (proposal 06's role guard). */
-const LOAD_ROLES: Readonly<Record<string, string>> = { phaser_june_dev: 'critter_dev', phaser_june: 'postgres' };
-
 const INSERT_SQL = `
   INSERT INTO range_traced (id_no, presence, origin, seasonal, legend, assessment_id, citation, traced_on, wkb_geometry)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON($9::text), 4326)))
   RETURNING legend, round(ST_Area(wkb_geometry::geography) / 1e6)::float8 AS km2, ST_NPoints(wkb_geometry) AS points`;
 
 /**
- * Plan Goal 6, Loader (D15): checks the file in TS, then in one transaction asserts the database and role, replaces
+ * Plan Goal 6, Loader (D15): checks the file in TS, then in one transaction on the target (writeTo) replaces
  * the id's rows and reports each. The table's CHECKs and the one-table trigger are the final guard.
  */
-async function load(file: string, target: string): Promise<void> {
-  const role = LOAD_ROLES[target];
-  if (!role) throw new Error(`--target must be phaser_june_dev or phaser_june (got ${target}).`);
+async function load(file: string, target: Target): Promise<void> {
   const rows = parseTraceFile(JSON.parse(await readFile(file, 'utf8')));
   const { idNo } = rows[0];
   const sql = connect();
   try {
-    const report = await sql.begin(async (tx) => {
-      const [who] = await tx.unsafe<{ db: string; role: string }[]>('SELECT current_database() AS db, current_user AS role');
-      if (who.db !== target || who.role !== role) {
-        throw new Error(`Refused: --target ${target} needs database ${target} as ${role}; connected to ${who.db} as ${who.role}. Nothing was written.`);
-      }
+    const report = await writeTo(sql, target, async (tx) => {
       // The one-table trigger's lock, taken before the DELETE: otherwise two loads of a new id both delete 0 rows
       // and both insert. Same key, so the trigger's own lock is reentrant; the second load's DELETE then sees the first's rows.
       await tx.unsafe('SELECT pg_advisory_xact_lock($1::bigint)', [idNo]);
@@ -373,9 +365,9 @@ async function load(file: string, target: string): Promise<void> {
         ]);
         inserted.push(row);
       }
-      return { db: who.db, role: who.role, deleted: deleted.count, inserted };
+      return { deleted: deleted.count, inserted };
     });
-    console.log(`loaded id_no=${idNo} into ${report.db} as ${report.role}: replaced ${report.deleted} row(s) with ${report.inserted.length}`);
+    console.log(`loaded id_no=${idNo} into ${target}: replaced ${report.deleted} row(s) with ${report.inserted.length}`);
     for (const r of report.inserted) console.log(`  ${r.legend}: ${r.km2} km², ${r.points} points`);
   } finally {
     await sql.end();
@@ -530,7 +522,7 @@ run(async () => {
   if (mode === 'load') {
     const target = option(rest, '--target');
     if (!input?.endsWith('.geojson') || !target) throw new Error(USAGE);
-    return load(input, target);
+    return load(input, parseTarget([target]));
   }
   const image = /\.(png|jpg)$/.exec(input ?? '')?.[1];
   if (!input || !image || (mode !== 'screenshot' && image !== 'png')) throw new Error(USAGE);

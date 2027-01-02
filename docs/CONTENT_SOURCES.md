@@ -6,7 +6,7 @@ Content lives in git, in `db/content/`:
 - `animals/<id>-<slug>.json`: one profile per animal (`AnimalProfile` in `src/clueGame/profiles.ts`).
 - `citations.json`: one citation entry per page a clue, a fact or a chapter cites (see [Citations](#citations)). Not loaded into Postgres: the server bundles it and joins it to the pool at read time.
 
-`npm run content -- build` turns the profiles into `species`, `species_deduction_clues` and `species_facts` rows. Postgres is a copy; edit the files, not the rows.
+`npm run content -- build --target phaser_june` (the dev copy: `phaser_june_dev`) turns the profiles into `species`, `species_deduction_clues` and `species_facts` rows. Postgres is a copy; edit the files, not the rows.
 
 ## Source tiers
 
