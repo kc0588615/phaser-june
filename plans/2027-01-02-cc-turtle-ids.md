@@ -71,7 +71,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -366,6 +366,20 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+```
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **Part 8 — Unverified database-name guard in `targetRefusal`** (`plans/2027-01-02-cc-turtle-ids.md:231`, `plans/2027-01-02-cc-turtle-ids.md:240-241`; compare `scripts/trace-range.ts:342`, `scripts/trace-range.ts:360-363`, `tests/birdRef/guard.test.ts:31-42`): T2 claims to test "Right role, wrong database", but running against `phaser_june_dev` as `critter_dev` with `--target phaser_june` (which expects `postgres`) mismatches *both* database and role. Because T3 only tests "Right database, wrong role", a `targetRefusal` bug that omitted the `seen.db !== target` check and checked only `seen.role` would pass every test in the matrix, violating the brief's target-guard requirement and `AGENTS.md`'s isolation-testing rule. Add explicit "right role, wrong database" cases (e.g. `{ db: 'phaser_june_dev', role: 'postgres' }` for `phaser_june` and `{ db: 'phaser_june', role: 'critter_dev' }` for `phaser_june_dev`) to `tests/db/target.test.ts` alongside T3.
+
+SHOULD-CONSIDER:
+1. **Guard `-v rollback` explicitly in `db/proposals/07-renumber-nine-turtles.sql`** (`plans/2027-01-02-cc-turtle-ids.md:141-146`): `psql`'s `\if :rollback` treats a mistyped non-boolean value (e.g. `-v rollback=tru`) as false without aborting under `ON_ERROR_STOP=1`, silently running the forward branch; add `SELECT 1 / (:'rollback' IN ('true', 'false'))::int AS guard_rollback;` before `LOCK TABLE`.
+2. **Reject duplicate `--target` flags and stray positionals in `util.parseArgs`** (`plans/2027-01-02-cc-turtle-ids.md:194-198`): with `multiple: false` (default), Node's `util.parseArgs` lets a second `--target` silently overwrite the first (`--target phaser_june_dev --target phaser_june` targets live); parse `--target` with `multiple: true` and fail unless `length === 1`, and reject unexpected extra positionals.
+3. **Use a static regex and `Number.isInteger(profile.iucnId)` guard in `checkProfile`** (`plans/2027-01-02-cc-turtle-ids.md:174-175`, `src/clueGame/profiles.ts:384-386`): line 384 does not return early on a missing or non-integer `iucnId`, so interpolating `${profile.iucnId}` into `new RegExp(...)` can emit a spurious second error or throw on malformed input; match `/^https:\/\/www\.iucnredlist\.org\/species\/(\d+)\/\d+$/` and compare `Number(m[1]) === profile.iucnId` only when `Number.isInteger(profile.iucnId)`.
+4. **Run `content -- ranges`'s read-only transaction at `REPEATABLE READ`** (`scripts/content.ts:182`, `plans/2027-01-02-cc-turtle-ids.md:218`): `sql.begin('read only isolation level repeatable read', ...)` gives `assertTracedRangesTrue`, `assertEveryAnimalMapped`, and `RANGES_SQL` one consistent snapshot of `range_traced` and `range_polygons` without affecting any write trigger.
+5. **Finish Part 9's doc audit** (`plans/2027-01-02-cc-turtle-ids.md:267-279`): `docs/DEPLOY.md:55` also carries the bare `npm run content -- build` command, and `docs/DATABASE_SCHEMA.md:26`, `docs/DATABASE_SCHEMA.md:41`, `docs/DATABASE_SCHEMA.md:272`, `docs/DATABASE_SCHEMA.md:276` still show the bare build command or omit `build` from `iucn`/`range_polygons` readers.
+```
+
 ## Revision notes
 
 ## Steps
@@ -385,5 +399,6 @@ SHOULD-CONSIDER:
 - 2027-01-02 12:58 UTC · Architecture: seven findings and the design. One SQL file renumbers and rolls back; one shared target guard (`scripts/target.ts`) for four write scripts; build and ranges refuse a lost animal or map; tiny ranges need no change. Only read-only queries ran; the SQL hasn't been run as a whole yet. No code or data changed.
 - 2027-01-02 13:08 UTC · Fable review: approved with changes, 2 MUST-FIX (a snapshot and tested restore before the dev builds; the broken-country test could empty dev's countries), both checked against the code and the doc and real. They wait for the Revision stage. No code or data changed.
 - 2027-01-02 13:10 UTC · Astra review: approved with changes, 4 MUST-FIX. Two repeat Fable's (the restore before the dev builds; the broken-country test). Two are new and real in the code: `import-natural-earth.mjs` takes `NATURAL_EARTH_DATABASE_URL` before `DATABASE_URL`, so the tests must clear it; the IUCN import doesn't refuse a null or empty polygon, so the map check must look for a real one that the views' presence rule keeps. They wait for the Revision stage. No code or data changed.
+- 2027-01-02 13:18 UTC · Gemini review: approved with changes, 1 MUST-FIX, checked and real: the tests never try the right role on the wrong database, so a guard that checked only the role would pass; add both cases to `tests/db/target.test.ts`. Also checked: `parseArgs` lets a second `--target` win without a word, and psql takes an unknown `-v rollback=` value as false (`tru` counts as true, unlike its example). It waits for the Revision stage. No code or data changed.
 
 ## Summary
