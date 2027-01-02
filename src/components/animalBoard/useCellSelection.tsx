@@ -162,15 +162,17 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
     const crossed = path.slice(1).flatMap((to, i) => keysBetween(path[i], to)).filter(takesGuess);
     if (crossed.length > 0) setTrail(before => crossed.reduce(visit, before));
   };
-  const lift = ({ pointerId }: ReactPointerEvent) => {
-    if (press.current?.pointer !== pointerId) return false;
-    const { dragging: dragged } = press.current;
+  const isDraggedBy = ({ pointerId }: ReactPointerEvent) => press.current?.pointer === pointerId && press.current.dragging;
+  const endPress = ({ pointerId }: ReactPointerEvent) => {
+    if (press.current?.pointer !== pointerId) return;
     press.current = null;
     setDragging(false);
-    return dragged;
   };
   // The browser took the pointer away (a zoom, the phone's Back swipe).
-  const onPointerCancel = (event: ReactPointerEvent) => { if (lift(event)) setTrail(NONE); };
+  const onPointerCancel = (event: ReactPointerEvent) => {
+    if (isDraggedBy(event)) setTrail(NONE);
+    endPress(event);
+  };
   const onClickCapture = (event: MouseEvent) => {
     const isOnCell = keyOf(event.target as Element) !== null;
     if (event.detail === 0) { // Enter, Space or a screen reader: as a tap, on a cell it only ends the selection
@@ -230,5 +232,5 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
       <p aria-live="polite" data-selection-live="" className="sr-only"><span key={done.times}>{isOpen && !dragging ? `${lit.size} selected` : done.text}</span></p>
     </>
   );
-  return { lit, handlers: { onPointerDown, onPointerMove, onPointerUp: event => { lift(event); }, onPointerCancel, onClickCapture, onKeyDown }, forget, overlay };
+  return { lit, handlers: { onPointerDown, onPointerMove, onPointerUp: endPress, onPointerCancel, onClickCapture, onKeyDown }, forget, overlay };
 }

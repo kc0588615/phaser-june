@@ -143,6 +143,22 @@ export async function checkSelection({ tab, base, seed, lap, check, report, scre
     await sleep(AFTER_LIFT_MS);
     const up = await read();
     check('guesses: a second finger that joins a drag adds no cell and changes no guess', sorted(up.lit) === '20 21 22' && sameGuesses(up, before), JSON.stringify(brief(up)));
+    // One that rests, as long as a hold, on an answer and then on a question.
+    for (const [where, point] of [['an answer', at('00')], ['a question', heads]]) {
+      await touch('touchStart', at('20'));
+      await touch('touchMove', at('21'));
+      await touch('touchMove', at('22'));
+      await touch('touchStart', at('22'), point);
+      await sleep(HOLD_MS);
+      await touch('touchEnd');
+      await sleep(AFTER_LIFT_MS);
+      const rested = await read(), highlights = await evaluate(() => document.querySelectorAll('table[aria-label="Evidence"] [data-highlight]').length);
+      check(`guesses: a second finger that rests on ${where} during a drag highlights nothing, and Yes, No and Clear come for the drag's cells`, highlights === 0 && sorted(rested.lit) === '20 21 22' && rested.bar !== null && sameGuesses(rested, before), JSON.stringify({ highlights, rested: brief(rested) }));
+      const set = rested.bar ? await press('Yes') : rested;
+      check(`guesses: and Yes then sets them, after a second finger on ${where}`, ended(set) && ['20', '21', '22'].every(name => set.guesses[name] === 'yes'), JSON.stringify(brief(set)));
+      await stroke(['20', '22']);
+      await press('Clear');
+    }
     // Two fingers that come down together zoom the page.
     await touch('touchStart', at('11'));
     await touch('touchStart', at('11'), at('22'));

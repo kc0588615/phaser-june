@@ -161,6 +161,7 @@ export function EvidenceGrid({ round, speciesById, shown, landed = [], busy = fa
   // A long press on an answer cell highlights it; the click that ends it doesn't also pencil or pick.
   const cellHold = useRef<{ x: number; y: number; timer: number; held: boolean } | null>(null);
   const cellPress = (event: React.PointerEvent, id: number | null, tag: string) => {
+    if (!event.isPrimary) return; // a second finger that rests here while the first one drags
     if (cellHold.current) window.clearTimeout(cellHold.current.timer);
     const hold = { x: event.clientX, y: event.clientY, timer: 0, held: false };
     hold.timer = window.setTimeout(() => { hold.held = true; forget(); onHighlight?.(id, tag); }, HIGHLIGHT_MS);
