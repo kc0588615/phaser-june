@@ -211,9 +211,18 @@ The board's picture panel shows each question and each witness note as a picture
 |---|---|---|
 | a sign | `DRAWN_SIGNS` | `SIGN_DRAWINGS`, `signDrawings.tsx` |
 | a question | `DRAWN_TAGS` | `TAG_DRAWINGS`, `tagDrawings.tsx` |
-| a kind of ground | `Ground` and `GROUNDS` | `GROUND_LINES`, `tagDrawings.tsx` |
+| a place drawn as a pattern | `Ground` and `GROUNDS` | `GROUND_LINES`, `tagDrawings.tsx` |
+| a place drawn as a scene | `DRAWN_SCENES` | `SCENES`, `tagDrawings.tsx` |
 
-`CluePicture.tsx` frames it and colours it by the camera's answer.
+`CluePicture.tsx` frames it, and puts the camera's answer round it as a band.
+
+**Sets.** Questions of one kind are one set. A set shares its frame, scale, ground line and viewpoint, and one thing alone differs: that thing is the answer to the question.
+
+- A place fills the card (a pattern in `GROUND_LINES`, or a scene in `SCENES`). Anything else stands in the round.
+- Land, fresh water, sea and coast are one scene, cut through from the side, with a pin at the surface: only what is under the pin differs. By day, at night, at dawn & dusk and day & night share a ground line with a disc above it: only the sky differs.
+- Each picture must say its word alone: two of a set are rarely seen in one round.
+- The answer never changes a drawing. It is a band round it: green and ✓ for yes, hatched and ✗ for no. What tells a picture stays clear of the sign, at the lower right: look at it answered, at the smallest size, in grey.
+- The gem's face (`clueFaces.ts`) shows the same subject. Look at it on all four clue gems, at 19 px (`gem-faces.png` of the test below, which also checks that an emoji's edge stands out from each gem).
 
 **Rules.**
 
@@ -226,12 +235,12 @@ The board's picture panel shows each question and each witness note as a picture
 
 **The test.** `node scripts/e2e/drawings.mjs <folder> <seed>` (with `CHROME_PATH` on the VPS) makes the pages, for each group (body, habits, places, life) with its old drawings too, since a new one must be told apart from those.
 
-1. Two fresh readers (new agents, told nothing) each get only the group's blind sheet, its small grey sheet and its word list, never `drawings-key.json`. They name every number, or say "don't know". If the sheet has a barred drawing, ask at the end what the bar means.
+1. Two fresh readers (new agents, told nothing) each get only the group's word list and its four blind sheets, one at a time, hardest first, so that an easy one can't teach a hard one: small answered no, small answered yes, small open, full size. Never `drawings-key.json`. They name every number, or say "don't know". If the sheet has a barred drawing, ask at the end what the bar means.
 2. A third fresh agent gets `drawings.png`, the definition and the list of every holder. It says whether the drawing is false for any, says more than the definition, or points at one kind.
-3. It passes when both readers name it at full size, neither takes it for another on the grey sheet, and the third finds nothing false. Otherwise redraw it and test the whole group again with new agents.
+3. It passes when both readers name it at full size, neither takes it for another on a small grey sheet, and the third finds nothing false. Otherwise redraw it and test the whole group again with new agents.
 4. A sign that keeps failing stays on its words, a question on its category's mark.
 
-Then run the E2E's `panel` part, which makes the same pages. How the present ones did, and why some look as they do: `plans/2026-12-31-cc-continent-panel.md`, "Drawing tests" and Decisions; the eight drawn last (by night, in groups, scales, spines, coasts, sea, gives birth, 5–20 years) are in `plans/2026-12-31-cc-question-variety.md`.
+Then run the E2E's `panel` part, which makes the same pages. How the present ones did, and why some look as they do: `plans/2026-12-31-cc-continent-panel.md`, "Drawing tests" and Decisions; the eight drawn last (by night, in groups, scales, spines, coasts, sea, gives birth, 5–20 years) are in `plans/2026-12-31-cc-question-variety.md`; the water scene, caves, day & night, the answered cards and the gems' faces are in `plans/2027-01-02-cc-picture-pairs.md`, "Reader tests".
 
 ## Research access
 

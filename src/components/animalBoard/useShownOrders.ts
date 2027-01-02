@@ -10,9 +10,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WITNESS_GEM, type AnimalRound } from '@/clueGame/animalBoard';
 import { clueFace } from '@/clueGame/clueFaces';
 import { EventBus, type EventPayloads } from '@/game/EventBus';
-import { EMOJI_FONT, FACE_Y } from '@/game/faceGlyphs';
 import type { GemType } from '@/game/constants';
 import { loadPictures, usePicture } from '@/lib/pictures';
+import { marksOnGem } from './faceStyles';
 
 const FLIGHT_MS = 600;
 const pictureOf = (gem: GemType) => `/assets/evidence/${gem}.svg`;
@@ -26,16 +26,17 @@ function flyGem(from: { x: number; y: number }, target: Element, gem: GemType, f
   const el = document.createElement('span');
   el.className = 'ev-fly';
   el.setAttribute('aria-hidden', 'true');
-  Object.assign(el.style, { left: `${from.x - size / 2}px`, top: `${from.y - size / 2}px`, width: `${size}px`, height: `${size}px` });
+  Object.assign(el.style, { left: `${from.x - size / 2}px`, top: `${from.y - size / 2}px`, width: `${size}px`, height: `${size}px`, fontSize: '13px' });
   const img = document.createElement('img');
   img.src = picture;
   img.alt = '';
   el.append(img);
-  const top = `${((FACE_Y[gem] ?? 64) / 128) * 100}%`;
-  const text = document.createElement('span');
-  text.textContent = face;
-  Object.assign(text.style, { left: '50%', top, fontFamily: EMOJI_FONT, fontSize: '13px', lineHeight: '1' });
-  el.append(text);
+  for (const { text, style } of face ? marksOnGem(gem, face) : []) {
+    const mark = document.createElement('span');
+    mark.textContent = text;
+    Object.assign(mark.style, style);
+    el.append(mark);
+  }
   document.body.append(el);
   const dx = to.left + to.width / 2 - from.x;
   const dy = to.top + to.height / 2 - from.y;

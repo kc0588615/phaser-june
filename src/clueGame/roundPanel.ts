@@ -63,24 +63,27 @@ export const DRAWN_SIGNS = [
   'eggs_on_land',
 ] as const;
 export type DrawnSign = typeof DRAWN_SIGNS[number];
-/** The question tags with a drawing of their own, in a card's window. Add one here, and typecheck asks for its drawing. */
+/** The places drawn as a scene, which fills the card. Add one here, and typecheck asks for its drawing. */
+export const DRAWN_SCENES = ['system:terrestrial', 'system:freshwater', 'system:marine', 'habitat:marine', 'habitat:caves'] as const;
+export type DrawnScene = typeof DRAWN_SCENES[number];
+/** The question tags with a drawing of their own, in a card's round. Add one here, and typecheck asks for its drawing. */
 export const DRAWN_TAGS = [
   'covering:fur', 'covering:feathers', 'covering:shell', 'covering:skin', 'covering:armor', 'covering:scales', 'covering:spines',
-  'habitat:caves', 'habitat:marine', 'system:terrestrial', 'system:marine',
   'diet:plants', 'diet:insects', 'diet:meat', 'diet:mixed', 'activity:day', 'activity:night', 'activity:twilight', 'activity:any', 'social:alone', 'social:pairs', 'social:groups', 'trees:yes',
   'young:one', 'young:few', 'young:many', 'birth:eggs', 'birth:live', 'lifespan:medium', 'lifespan:long',
 ] as const;
 export type DrawnTag = typeof DRAWN_TAGS[number];
-export type Ground = 'freshwater' | 'grassland' | 'savanna' | 'forest' | 'shrubland' | 'desert' | 'wetlands' | 'rocky';
+/** The places drawn as a pattern, which fills the card. */
+export type Ground = 'grassland' | 'savanna' | 'forest' | 'shrubland' | 'desert' | 'wetlands' | 'rocky';
 
 /** `mark`: no true picture, so its category's mark (its word stands beside every picture). */
 export type Picture = { kind: 'map'; region: string } | { kind: 'weight'; band: SizeBand } | { kind: 'ground'; ground: Ground }
-  | { kind: 'tag'; tag: DrawnTag } | { kind: 'sign'; sign: DrawnSign } | { kind: 'mark'; category: ChargeCategory };
+  | { kind: 'scene'; scene: DrawnScene } | { kind: 'tag'; tag: DrawnTag } | { kind: 'sign'; sign: DrawnSign } | { kind: 'mark'; category: ChargeCategory };
 export type NotePicture = Extract<Picture, { kind: 'sign' | 'mark' }>;
 export type QuestionPicture = Exclude<Picture, { kind: 'sign' }>;
 
 const GROUNDS: Readonly<Record<string, Ground>> = {
-  'system:freshwater': 'freshwater', 'habitat:grassland': 'grassland', 'habitat:savanna': 'savanna', 'habitat:forest': 'forest',
+  'habitat:grassland': 'grassland', 'habitat:savanna': 'savanna', 'habitat:forest': 'forest',
   'habitat:shrubland': 'shrubland', 'habitat:desert': 'desert', 'habitat:wetlands': 'wetlands', 'habitat:rocky': 'rocky',
 };
 
@@ -92,6 +95,8 @@ export function pictureOfQuestion(tag: string): QuestionPicture {
   if (band) return { kind: 'weight', band };
   const ground = GROUNDS[tag];
   if (ground) return { kind: 'ground', ground };
+  const scene = DRAWN_SCENES.find(name => name === tag);
+  if (scene) return { kind: 'scene', scene };
   const drawn = DRAWN_TAGS.find(name => name === tag);
   return drawn ? { kind: 'tag', tag: drawn } : { kind: 'mark', category };
 }

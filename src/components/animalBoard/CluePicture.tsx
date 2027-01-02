@@ -4,13 +4,13 @@
 // signDrawings.tsx and tagDrawings.tsx; both come from the round-screen research (cc-field-hud) and the design the owner
 // chose. SVG only, in literal colours on its own light paper in both themes, as in RegionMap.tsx.
 import { type ReactElement, type ReactNode, useId } from 'react';
-import { type Ground, type NotePicture, type QuestionPicture, SIZE_BANDS, type SizeBand } from '@/clueGame/roundPanel';
+import { type NotePicture, type QuestionPicture, SIZE_BANDS, type SizeBand } from '@/clueGame/roundPanel';
 import type { ChargeCategory } from '@/clueGame/questionMatch';
 import { useUnits } from '@/components/clueGame/useUnits';
 import { CATEGORY_ICON } from './CategoryMark';
 import { Hatch, PAINT, type PictureState, RegionMap, signSize, StateSign } from './RegionMap';
 import { SIGN_DRAWINGS } from './signDrawings';
-import { GROUND_LINES, H, TAG_DRAWINGS, W } from './tagDrawings';
+import { GROUND_LINES, H, SCENES, TAG_DRAWINGS, W } from './tagDrawings';
 
 const { ink, soft, paper } = PAINT;
 
@@ -37,9 +37,11 @@ const spoken = (name: string | null) => (name === null ? { 'aria-hidden': true }
 
 // ---- Questions: a 4:3 card, its marks fewer and larger in the smallest panel ----
 
-/** What an answer's colour or hatching leaves white in the middle of a card, and where its sign then goes. */
-const windowOf = (compact: boolean) => (compact ? { cx: W / 2, cy: H / 2, r: 30 } : { cx: 70, cy: 48, r: 30 }); // clear of the menu button, over a full-size card's top left
-const cornerSign = (compact: boolean) => (compact ? { x: 96, y: 66 } : { x: 100, y: 72 });
+type Drawn = Extract<QuestionPicture, { kind: 'ground' | 'scene' | 'tag' | 'mark' }>;
+/** A card's patch inside its rim, and what an answer's band of 9 leaves of it. */
+const PATCH = { x: 3, y: 3, width: W - 6, height: H - 6, rx: 6 }, FRAME = { x: 12, y: 12, width: W - 24, height: H - 24, rx: 4 };
+/** Where a drawing's round stands: clear of the answer's sign, and of the menu button over a full-size card's top left. */
+const roundOf = (compact: boolean) => (compact ? { cx: 48, cy: H / 2, r: 30 } : { cx: 70, cy: 46, r: 30 });
 
 function Card({ kind, state, compact, name, children }: { kind: string; state: PictureState; compact: boolean; name: string; children: (hatch: string) => ReactNode }) {
   const hatch = useId();
@@ -53,24 +55,6 @@ function Card({ kind, state, compact, name, children }: { kind: string; state: P
 }
 /** The edge every asked thing has: dashed while open. */
 const edge = (state: PictureState) => ({ stroke: ink, strokeWidth: 1.6, vectorEffect: 'non-scaling-stroke', strokeDasharray: state === 'open' ? '4 3' : undefined, strokeLinecap: 'butt' }) as const;
-
-/** A patch of ground: its marks alone while open, coloured in for a yes. For a no it is hatched, and a round window keeps
- *  the marks in sight, so that it still says which ground (as the category's mark does). */
-function GroundCard({ ground, state, compact, name }: { ground: Ground; state: PictureState; compact: boolean; name: string }) {
-  const clip = useId(), { fill, line, d } = GROUND_LINES[ground], view = windowOf(compact), patch = { x: 3, y: 3, width: W - 6, height: H - 6, rx: 6 };
-  return (
-    <Card kind="ground" state={state} compact={compact} name={name}>{hatch => <>
-      <clipPath id={clip}>{state === 'no' ? <circle {...view} /> : <rect {...patch} />}</clipPath>
-      <rect {...patch} fill={state === 'open' ? paper : state === 'yes' ? fill : `url(#${hatch})`} />
-      <g clipPath={`url(#${clip})`}>
-        {state === 'no' && <circle {...view} fill={paper} />}
-        <path d={d(compact ? 2 : 1)} fill="none" stroke={line} strokeWidth={compact ? 3.4 : 1.8} />
-      </g>
-      <rect {...patch} fill="none" {...edge(state)} />
-      <StateSign state={state} {...(state === 'no' ? cornerSign(compact) : { x: W / 2, y: H / 2 })} r={signSize(W, compact)} />
-    </>}</Card>
-  );
-}
 
 /** The five weight bands as rising bars; the asked one carries the state, with the weights it lies between under it. */
 const WEIGHTS = ['100 g', '2 kg', '30 kg', '300 kg'];
@@ -91,21 +75,37 @@ function WeightCard({ band, state, compact, name }: { band: SizeBand; state: Pic
   );
 }
 
-/** A tag's drawing in a white window, which the answer's colour or hatching goes round; without one, its category's mark. */
-function WindowCard({ picture, state, compact, name }: { picture: Extract<QuestionPicture, { kind: 'tag' | 'mark' }>; state: PictureState; compact: boolean; name: string }) {
-  const clip = useId(), view = windowOf(compact);
+/** A question's drawing, the same open and answered: the answer is a band round it, green for a yes and hatched for a no. A place
+ *  fills the card, and steps back inside the band with it; anything else stands in a round on white, which never moves. */
+function DrawnCard({ picture, state, compact, name }: { picture: Drawn; state: PictureState; compact: boolean; name: string }) {
+  const clip = useId(), round = roundOf(compact), answered = state !== 'open', fills = picture.kind === 'ground' || picture.kind === 'scene';
   return (
     <Card kind={picture.kind} state={state} compact={compact} name={name}>{hatch => <>
-      <rect x="3" y="3" width={W - 6} height={H - 6} rx="6" fill={state === 'open' ? paper : state === 'yes' ? PAINT.yes : `url(#${hatch})`} {...edge(state)} />
-      <circle {...view} fill={paper} />
-      {picture.kind === 'mark' ? <Icon category={picture.category} x={view.cx} y={view.cy} size={42} /> : <>
-        <clipPath id={clip}><circle {...view} /></clipPath>
-        {/* A drawing's round, 17 units in radius, fills the window. */}
-        <g clipPath={`url(#${clip})`}><g transform={`translate(${view.cx} ${view.cy}) scale(${view.r / 17}) translate(-18 -18)`}>{TAG_DRAWINGS[picture.tag]}</g></g>
-      </>}
-      <StateSign state={state} {...cornerSign(compact)} r={signSize(W, compact)} />
+      <rect {...PATCH} fill={state === 'open' ? paper : state === 'yes' ? PAINT.yes : `url(#${hatch})`} />
+      {answered && <rect {...FRAME} fill={paper} />}
+      <clipPath id={clip}>{fills ? <rect {...(answered ? FRAME : PATCH)} /> : <circle {...round} />}</clipPath>
+      {/* The clip stays outside the scaled group, or the frame would shrink too. */}
+      <g clipPath={`url(#${clip})`}>
+        <g transform={fills && answered ? `translate(${W / 2} ${H / 2}) scale(${FRAME.width / PATCH.width}) translate(${-W / 2} ${-H / 2})` : undefined}><Drawing picture={picture} compact={compact} /></g>
+      </g>
+      {answered && <rect {...FRAME} fill="none" stroke={ink} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />}
+      <rect {...PATCH} fill="none" {...edge(state)} />
+      <StateSign state={state} {...(compact ? { x: 96, y: 66 } : { x: 100, y: 72 })} r={signSize(W, compact)} />
     </>}</Card>
   );
+}
+function Drawing({ picture, compact }: { picture: Drawn; compact: boolean }) {
+  const { cx, cy, r } = roundOf(compact);
+  if (picture.kind === 'mark') return <Icon category={picture.category} x={cx} y={cy} size={42} />;
+  if (picture.kind === 'ground') {
+    const { fill, line, d } = GROUND_LINES[picture.ground];
+    return <>
+      <rect width={W} height={H} fill={fill} />
+      <path d={d(compact ? 2 : 1)} fill="none" stroke={line} strokeWidth={compact ? 3.4 : 1.8} />
+    </>;
+  }
+  // A drawing's round, 17 units in radius, is the card's.
+  return <g transform={`translate(${cx} ${cy}) scale(${r / 17}) translate(-18 -18)`}>{picture.kind === 'scene' ? SCENES[picture.scene] : TAG_DRAWINGS[picture.tag]}</g>;
 }
 
 type Props =
@@ -119,9 +119,10 @@ export function CluePicture(props: Props): ReactElement {
   switch (picture.kind) {
     case 'map': return <RegionMap region={picture.region} earlier={earlier} {...look} />;
     case 'weight': return <WeightCard band={picture.band} {...look} />;
-    case 'ground': return <GroundCard ground={picture.ground} {...look} />;
+    case 'ground':
+    case 'scene':
     case 'tag':
-    case 'mark': return <WindowCard picture={picture} {...look} />;
+    case 'mark': return <DrawnCard picture={picture} {...look} />;
     default: throw new Error(`no picture for ${JSON.stringify(picture satisfies never)}`);
   }
 }

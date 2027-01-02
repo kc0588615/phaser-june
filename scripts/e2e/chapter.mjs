@@ -326,11 +326,12 @@ export async function checkChapters({ browser, base, seed, setUpPage, watch, imp
     const table = grid.querySelector('table');
     const all = selector => [...grid.querySelectorAll(selector)];
     const drawn = el => el.querySelector('[aria-hidden="true"]').innerHTML;
+    const faceOf = th => th.querySelector('button > :first-child').textContent; // innerText would break the line between a face's two emoji
     const legend = all('[data-legend] li').map(el => ({ word: words(el), shape: drawn(el) }));
     return {
       heading: words(grid.querySelector('h2, h3')), tableName: words(document.getElementById(table.getAttribute('aria-labelledby'))),
       views: all('[role="group"] button[data-view]').map(button => ({ view: button.dataset.view, text: words(button), pressed: button.getAttribute('aria-pressed') })),
-      columns: all('table thead th[scope="col"]').map(th => ({ tag: th.dataset.tag, text: words(th.querySelector('button')) })),
+      columns: all('table thead th[scope="col"]').map(th => ({ tag: th.dataset.tag, text: `${faceOf(th)} ${words(th.querySelector('button > :last-child'))}` })),
       rows: all('table tbody tr').map(tr => ({
         animal: tr.dataset.row, head: [...tr.querySelector('th[scope="row"]').children].map(words),
         cells: [...tr.querySelectorAll('td')].map(td => ({ state: td.dataset.cell, word: words(td), mark: legend.find(({ shape }) => shape === drawn(td))?.word ?? null })),

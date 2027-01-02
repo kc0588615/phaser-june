@@ -91,7 +91,7 @@ One of the 4 gem shapes that each carry one of the round's questions, shown by i
 _Avoid_: category gem, evidence gem
 
 **Face**:
-The emoji on a clue gem (and on its question in the grid) that says which question it fills: a sun for "Out in the day?", an egg for "Lays eggs?".
+The picture on a clue gem (and on its question in the grid) that says which question it fills: one emoji (a sun for "Out in the day?"), two drawn as one (a tree and grass for savanna), or letters (XS, 10). It shows the same subject as the question's drawing in the panel.
 _Avoid_: icon, glyph
 
 **Pebble**:

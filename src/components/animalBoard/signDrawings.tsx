@@ -3,10 +3,10 @@
 import type { ReactNode } from 'react';
 import type { DrawnSign } from '@/clueGame/roundPanel';
 import { PAINT } from './RegionMap';
-import { Feather, SKIN } from './tagDrawings';
+import { Feather, SCENE_PAINT, SKIN } from './tagDrawings';
 
 const { ink, soft, paper, water } = PAINT;
-const EARTH = '#a98a62', FRUIT = '#e2a04a';
+const EARTH = SCENE_PAINT.earth, FRUIT = '#e2a04a';
 
 const dots = (list: ReadonlyArray<readonly [number, number, number]>, look: { fill: string; stroke?: string }) => list.map(([cx, cy, r]) => <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} {...look} />);
 const STAR = Array.from({ length: 10 }, (_, i) => {
