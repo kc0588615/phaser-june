@@ -551,6 +551,15 @@ Five steps of work, then the final verification. One item is one session. "Part 
     5. An agent printed `CLERK_SECRET_KEY`, a test key of the sign-in removed in 2026, into this server's private session log. Nothing uses it. Delete the old Clerk instance, or rotate the key.
   - **Check:** `git grep -nE 'content -- build|iucn -- import|import-natural-earth\.mjs' -- . ':!plans' ':!docs/research'`: each line that gives a command to run has `--target`; the others only name it. (Q).
 
+- [ ] **S6. A build locks `species` before it checks the maps.** Astra's code review, MUST-FIX 1. Today a rollback of proposal 07 can commit between the map check and the species upsert; the build then puts the new numbers back in `species` alone, and nine maps go at the next refresh.
+  - **Test first,** in `tests/db/write-guards.sh`, as T5's second case: hold `species`, give one animal a number without a map, build on dev. It must say `canceling statement due to lock timeout`, not `No range map`: so the lock comes before the check. Add the way it can fail to the list at the top (R5 or M2). The same for `species_deduction_clues` with one profile missing: lock timeout, not `would take out of play` (Astra's SHOULD-CONSIDER 3; same few lines). Both must FAIL on the code as it is, or the reason why not is logged.
+  - **Code,** `scripts/content.ts`, `build`: one `LOCK TABLE species, species_deduction_clues IN SHARE ROW EXCLUSIVE MODE` at the start of the transaction, before `assertTracedRangesTrue`, in place of the later one. `species` first, as proposal 07 locks it, so the two can't deadlock. Mend the comment there and any line in the docs that gives the old order.
+  - **Check:** typecheck, lint, `npm test`, `write-guards.sh` whole on dev, fingerprint equal to `$S/fp-after.txt`.
+
+- [ ] **S7. The fingerprint in `write-guards.sh` can't fail quietly.** Astra's code review, MUST-FIX 2. `fingerprint` returns the status of `files`, so two failed queries with the same partial output pass as "nothing changed".
+  - **Code:** `db -f … && files`; both captures stop or FAIL when it returns an error.
+  - **Check:** with a broken query in a temporary copy of `fingerprint.sql`, the script says FAIL and exits 1; then `write-guards.sh` whole on dev, output to `$S/write-guards.txt`.
+
 - [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, the Summary, and `status: done`.
 
 ## Verification
@@ -577,7 +586,7 @@ Once, in this order, one at a time. `S`, `dev` and `reader` as in **Steps**. Men
 
 2. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0.
 3. **`DATABASE_URL=postgres://build@127.0.0.1:1/build npm run build`:** exit 0. CI's own dead address, so the build can't reach live. Then `rm -rf .next`.
-4. **The guards:** `dev bash tests/db/write-guards.sh > $S/write-guards.txt 2>&1; echo $?`: 0, no `FAIL`. S4's output stands if `git diff --quiet <S4's commit> HEAD -- scripts tests/db src/clueGame db/content` holds.
+4. **The guards:** `dev bash tests/db/write-guards.sh > $S/write-guards.txt 2>&1; echo $?`: 0, no `FAIL`. S7's output stands if `git diff --quiet <S7's commit> HEAD -- scripts tests/db src/clueGame db/content` holds.
 5. **Dev is ready, live is untouched:**
    - `nine.sql` through `dev`: the new numbers, one map each, `joined|117`. The fingerprint equals `$S/fp-after.txt`.
    - `nine.sql` through `reader` equals `$S/nine-live-before.txt`. No step wrote to live.
@@ -666,6 +675,17 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 
 ## Code review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. `scripts/content.ts:149–159` — A concurrent rollback can commit after map validation but before the species upsert. The build then restores the corrected species IDs against the old polygon IDs, losing nine maps at refresh. Lock `species` before validation to serialize both operations.
+2. `tests/db/write-guards.sh:152–153,263–264` — The fingerprint helper ignores SQL failures. Identical partial results can falsely pass the data preservation check. Require both fingerprint captures to succeed.
+
+SHOULD-CONSIDER:
+1. `scripts/trace-range.ts:523–525` — Reject duplicate targets. The existing parser accepts the first, even when a second requests another database.
+2. `scripts/content.ts:228–232` — Use `REPEATABLE READ` so map validation and range generation see the same polygons.
+3. `tests/db/write-guards.sh:241–246` — Test that the lock precedes removal validation. The current timeout test also passes if only the subsequent `DELETE` blocks.
+4. Review used `017742cf` against local `origin/main` at `b4f3e676`. Fetch failed on the read-only filesystem, so freshness remains unverified.
 
 ## Release
 
@@ -688,6 +708,7 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 · In `write-guards.sh` the cases that never connect run two at a time, one per CPU. The ones on dev stay one after the other, because they share its locks. 36 s whole, same lines as in series.
 - 2027-01-02 · The rehearsal is a script, `$S/scripts/rehearse.sh`. It checks that each refusal comes from the guard the plan names, by the line in the error, and rolls dev back if a run ends in any other way.
 - 2027-01-02 · In `docs/DATABASE_SCHEMA.md`, the lines S5 rewrites name the function or file, not a line number: the page dates its line numbers to older commits, and these would be wrong there.
+- 2027-01-02 · Astra's code review: both MUST-FIX items are real and became S6 and S7. S6 changes the build's order in parts 5 and 6: lock, traced credits, maps, leaving animals, delete, load. Its SHOULD-CONSIDER 3 goes into S6, as the same test; 1 and 2 stay open in the Summary. On 4: this session's own fetch had `origin/main` at `b4f3e676`, so the review read the right base.
 
 ## Log
 
@@ -704,5 +725,10 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 13:57 UTC · S3: the nine profiles hold their correct numbers, and `checkProfile` refuses an `iucnId` that isn't the number in `redList.url`. Tests first: 11 of the 13 new ones failed without the rule; with it, `npm test` named exactly the brief's nine until they were corrected. The order trap on dev, for real: `ranges` and `build` both refused before any write and named all nine with their new numbers; no row or file changed (`$S/order-trap.txt`, no address in it). Typecheck, lint and 348 tests pass; preview has no PROBLEM. Nothing was written to dev or live. Until S4 renumbers dev, `write-guards.sh` can't pass: that is the trap.
 - 2027-01-02 14:02 UTC · S4: `db/proposals/07-renumber-nine-turtles.sql` renumbers the nine in both tables, and is its own rollback. Rehearsed on dev, eight runs (`$S/rehearsal.txt`): five refusals, each by the right guard and with no row changed; apply changed only `species` and `iucn`; the rollback gave back exactly `fp-before.txt`; applied again and left so (`fp-after.txt`), 1.9 s. On the renumbered dev: the nine correct numbers, same polygons and other columns, 117 joined; `write-guards.sh` whole, 53 `ok`; `ranges` left `db/content` as it was; `content -- check` 117 playable, 0 errors, 0 warnings; the fingerprint still equals `fp-after.txt`. Typecheck, lint and 348 tests pass. Live, read only, is as before. **Dev stays renumbered until the release.**
 - 2027-01-02 14:05 UTC · S5: the seven files of part 9 give the new commands and say what `build` and `ranges` read and refuse. Every line that gives a write command to run has `--target`; the rest only name it. The owner's item is drafted in `$S/handoff-item.md`, for the release to file. Typecheck, lint and 348 tests pass. No code or data changed.
+- 2027-01-02 14:08 UTC · Code review (Astra), on `017742cf` against `b4f3e676`: approved with changes, 2 MUST-FIX. Both checked against the code and real: a build doesn't hold `species` while it checks the maps, and the guard test's fingerprint hides a failed query. Added as S6 and S7, before V. No code or data changed.
 
 ## Summary
+
+(Written at V. Kept here for it:)
+
+- Left from Astra's code review, for the owner to weigh: `trace -- load` takes the first of two `--target`s without a word (the check of database and role still holds); `content -- ranges` could read the maps in one snapshot (`REPEATABLE READ`), so that a change between its check and its query can't slip in.
