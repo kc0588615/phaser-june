@@ -2,7 +2,7 @@
 // sets them all. The grid knows only what this returns, so another way to drag (paint, a pen picked first) is another hook in its place.
 // A tap, a cell's hold and a name's slide stay the grid's: a drag starts only once a pointer has moved START_PX and left its cell.
 // By keyboard, on an answer cell: Shift with an arrow key selects, Y, N and Delete set the selection (or that cell alone).
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent as ReactTouchEvent, type RefObject } from 'react';
 
 type Guess = 'yes' | 'no' | null;
 /** The lit cells in the order they were come onto, by `${id}:${tag}`: a key, so the light stays with its cell when rows move. */
@@ -129,8 +129,8 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
     };
   }, [isOpen, drop]);
 
-  // A drag's moves are cancelled, or Chrome takes a fast one for a fling and for some 300 ms swallows the next tap, the one on Yes, No
-  // or Clear. Not by React, whose touchmove listeners are passive and can't.
+  // A drag's moves are cancelled, or Chrome takes a fast one for a fling and for some 300 ms swallows the next tap's click. When the page
+  // is slow to answer it may still, so Yes, No and Clear go by the finger's lift (below). Not by React, whose touchmove listeners are passive and can't.
   useEffect(() => {
     const grid = body.current;
     const onTouchMove = (event: TouchEvent) => { if (press.current?.dragging && event.cancelable) event.preventDefault(); };
@@ -192,6 +192,13 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
     drop();
     setDone(({ times }) => ({ times: times + 1, text: `${keys.length} ${value ? `set to ${value}` : 'cleared'}` }));
   };
+  const choose = (value: Guess) => { focusCell(body.current, live.at(-1)); set([...lit], value); };
+  /** A finger lifted on the button it came down on. No click may follow: it would land on what the buttons hid. */
+  const onLift = (event: ReactTouchEvent<HTMLButtonElement>, value: Guess) => {
+    event.preventDefault();
+    const { clientX, clientY } = event.changedTouches[0];
+    if (event.currentTarget.contains(document.elementFromPoint(clientX, clientY))) choose(value);
+  };
   /** On to the next cell that takes a guess, from the selection's end or, with none there, from the focused cell. */
   const extend = (focused: string, [down, across]: readonly [number, number]) => {
     const before = lit.has(focused) ? live : [focused];
@@ -225,7 +232,7 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
         <div ref={bar} data-selection-bar="" role="group" aria-label={`${lit.size} ${lit.size === 1 ? 'answer' : 'answers'} selected`} className="absolute right-0 bottom-full z-20 flex gap-xxs rounded-full bg-neutral-1 shadow-m">
           {BUTTONS.map(([text, value, key]) => (
             // Out of the Tab order: Tab leaves the selection, which ends it, and the keys do the same.
-            <button key={text} type="button" tabIndex={-1} aria-keyshortcuts={key} onClick={() => { focusCell(body.current, live.at(-1)); set([...lit], value); }} className="btn btn-ghost h-11 min-w-14 px-m shadow-[inset_0_0_0_1px_var(--control-edge)] -outline-offset-2">{text}</button>
+            <button key={text} type="button" tabIndex={-1} aria-keyshortcuts={key} onTouchEnd={event => onLift(event, value)} onClick={() => choose(value)} className="btn btn-ghost h-11 min-w-14 px-m shadow-[inset_0_0_0_1px_var(--control-edge)] -outline-offset-2">{text}</button>
           ))}
         </div>
       )}

@@ -106,6 +106,25 @@ export async function checkSelection({ tab, base, seed, lap, check, report, scre
     await stroke(['30', '32']);
     await press('Clear');
   }
+  // Chrome may still keep a tap's click back after a quick stroke, when the page is slow to answer. Here no click ever arrives, and the buttons must do without;
+  // nor may one come late, when what the bar hid lies under the finger.
+  await evaluate(() => {
+    const keep = event => { event.stopImmediatePropagation(); window.__clicksKept.push(event.target.textContent); };
+    window.__clicksKept = [];
+    window.addEventListener('click', keep, true);
+    window.__letClicks = () => window.removeEventListener('click', keep, true);
+  });
+  for (const [text, value] of [['Yes', 'yes'], ['No', 'no'], ['Clear', undefined]]) {
+    const { up: open } = await stroke(['30', '32']), after = await press(text);
+    check(`guesses: a tap on ${text} whose click never comes sets the lit cells`, sorted(open.lit) === '30 31 32' && ended(after) && ['30', '31', '32'].every(name => after.guesses[name] === value), JSON.stringify([open, after].map(brief)));
+  }
+  {
+    const { up: open } = await stroke(['30', '32']), { x, y } = open.bar.buttons[0];
+    const { up: away } = await stroke([{ x, y }, { x, y: y - 90 }], STEADY);
+    check('guesses: a finger that slides off Yes before it lifts sets nothing', open.lit.length === 3 && sorted(away.lit) === sorted(open.lit) && sameGuesses(away, open), JSON.stringify([open, away].map(brief)));
+    await press('Clear');
+  }
+  check('guesses: and no click comes after the lift', await evaluate(() => { window.__letClicks(); return window.__clicksKept.length === 0; }), JSON.stringify(await evaluate(() => window.__clicksKept)));
   {
     const open = await selected(), tapped = await tap('00'), again = await tap('00');
     check('guesses: a tap on a cell only ends the selection: no guess changes', open.lit.length === 4 && ended(tapped) && sameGuesses(tapped, open), JSON.stringify({ open: brief(open), tapped: brief(tapped) }));

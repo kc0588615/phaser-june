@@ -543,6 +543,7 @@ Seven steps of work, then the final verification. One item is one session. "§1"
   - **E2E first,** in `scripts/e2e/selection.mjs`, real touches: during a drag a second finger rests on another answer, and then on a question, longer than `HIGHLIGHT_MS`; both lift: no highlight, the drag's cells are lit, the bar shows, Yes sets them. It must fail on today's code.
   - **App:** `cellPress` ignores a pointer that isn't primary. In `useCellSelection.tsx`, split `lift` into a question (is this pointer dragging?) and a command (end the press), for the rule that a function asks or does (review, SHOULD-CONSIDER).
   - **Check:** (Q); (E) with `guesses,card` (`card` holds cells and names); (A).
+- [x] **F4 · Yes, No and Clear go by the finger's lift.** Found by CI at the release: after a stroke Chrome can keep a tap's click back, and the button did nothing. `useCellSelection.tsx`: `onTouchEnd` sets the cells and cancels the click; a mouse, a key and a screen reader still click. Check first, in `selection.mjs`: with no click at all the three buttons work, a finger that slides off sets nothing, and no click comes after the lift.
 
 - [x] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
 
@@ -692,7 +693,8 @@ SHOULD-CONSIDER:
 - V (2027-01-02): the browser runs went one after the other. One playtest alone leaves 3.5% of the CPU idle, and the E2E times its loads, so side by side they would fail falsely.
 - Release (2027-01-02): **CI's `e2e` hung, because of the test's output, not the game.** In `dotsPage.mjs` React warns about `useLayoutEffect` on a server, and each warning prints the whole bundle's `data:` address: eight lines of 2.2 MB. In CI the log stops just before the first of them, and the job ran into its 60 minutes without even uploading its artifact. The page is now drawn by React's production build, which doesn't warn; the markup is the same. Here the part `guesses` passed 456/456 before the change. The rerun already under way was cancelled, since it would have hung too.
 - Release (2027-01-02): CI plays the E2E's nine parts on four machines at once, no longer one after the other, which came near the 60-minute limit. All checks still run. The fourth machine plays every part the others don't name (`E2E_PARTS` with a "-" before each name), so a new part can't be left out. The limit is 40 minutes a machine.
-- Release (2027-01-02): the full verification isn't run again here: `main` hasn't moved, and only the test, CI and a line in `AGENTS.md` changed. CI runs the whole E2E on the result.
+- Release (2027-01-02): **the lost tap of S5 is found, and it was the app's.** Once CI got through `guesses`, 5 of its checks failed there: after a stroke, Yes, No and Clear got the press and the lift but no click, four times. Cancelling the stroke's moves (S1) keeps Chrome from taking it for a fling only when the page answers in time; CI's machines are slow, and so are some phones. A failing E2E doesn't block a release when the fault is the test's or was there before; this one is neither, so it's mended before the merge (F4).
+- Release (2027-01-02): the full verification isn't run again on this server: `main` hasn't moved, and CI now gets through the whole E2E, so its run on the last commit stands for it, with `guesses` whole here too.
 
 ## Log
 
@@ -739,7 +741,7 @@ SHOULD-CONSIDER:
 **Checks**
 - Full E2E, 66 minutes (57 before; the new part `guesses` takes 8): 5019 of 5022. The three were a gap in the test, mended; that part run again passes 1870 of 1870. Website 444 of 444. Artifact: `/srv/critter-ai/agent-state/missions/cc-guess-dots/e2e-final/` (`dots.png` shows all states in both themes; `again-game/` is the second run). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh`.
 - CI now plays the E2E on four machines at once, with a limit of 40 minutes each.
-- A tap on Clear that did nothing once (S5) didn't happen again. Its cause isn't known.
+- The tap on Clear that did nothing once (S5) came back on CI's slower machines: Chrome can keep a tap's click back after a stroke. The three buttons now act as the finger lifts, so they no longer need it (F4).
 - Reviews: Fable, Astra and Gemini approved the design with changes, all made. Astra rejected the code with three faults; all three are mended, each with a check. Both of its smaller points are done too (those checks, and splitting one function in two).
 - Two playtests: no fault. Small things left as they are: after a full set the card can show "+2" under a half-full dot, and during a round nothing says that a dot is already full.
 
