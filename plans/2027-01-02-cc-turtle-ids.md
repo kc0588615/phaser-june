@@ -69,7 +69,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -307,6 +307,45 @@ So only T3 and P1 to P3 get isolated tests. The rest run the real commands.
 
 ## Architecture review (Fable)
 
+```
+VERDICT: APPROVE_WITH_CHANGES
+MUST-FIX:
+1. The accepted runs (part 8) build a branch into dev without the way back the project asks for.
+   docs/SHAPEFILE_BEST_PRACTICES.md:67 allows that only with a snapshot and a tested restore of the
+   four tables `build` writes, said in the PR. Part 8 has neither. Its way back is the full build,
+   which is the code under test: if a new check wrongly refuses it, dev stays one animal short, and
+   an old checkout's build would put the old numbers back beside the renumbered `iucn`.
+   Before accepted run 2: snapshot `content_sources`, `species`, `species_deduction_clues` and
+   `species_facts` (a `\copy` of each is enough), prove the restore once, and say so in the PR.
+   Record under Decisions that the rule's `src` condition isn't met (`profiles.ts` changes) and why
+   that is safe here: the rows end as they were.
+2. T6's country case can empty dev's `natural_earth.countries`. `import-natural-earth.mjs:67-68`
+   skips a feature with no geometry, or one that isn't a Polygon or MultiPolygon. A file "broken"
+   that way raises nothing: the TRUNCATE commits and the script prints "Imported 0 countries". The
+   brief keeps a count check out, so nothing stops it. Drop the case (T2 already shows the script
+   goes through `writeTo`, and the build shows the right target is accepted). Or pin the fixture to
+   a Polygon whose coordinates Postgres refuses, try that geometry first in a read-only statement,
+   and add the table to item 1's snapshot.
+MISSED:
+1. The order trap on dev. From the dev renumbering until the merge, `origin/main` holds the old
+   numbers and has no map check. A build of `main` into dev in that time (step 9 of the new-animal
+   order, another mission) puts the nine old numbers back in dev's `species`. The next refresh
+   there loses nine maps, and every PR's CI fails on it. Part 2 covers live only. After the merge,
+   read the nine on dev again, and build merged `main` there if they moved.
+SHOULD-CONSIDER:
+1. Take the nine "after" fingerprints through the views' own join (`species.iucn_id` =
+   `range_polygons.id_no`). The views aren't refreshed, so "both views' row fingerprints unchanged"
+   holds whatever happened and says nothing about the next refresh.
+2. `~/AGENTS.md` and `~/.claude/CLAUDE.md` also give the bare `npm run content -- build`. The
+   mission may not edit them, so name them in the handoff item.
+3. `db/analysis/clue-match/05_text_quality.sql:6` gives the bare build command too. Add it to part 9.
+4. Node prints a MODULE_TYPELESS_PACKAGE_JSON warning when a `.mjs` imports a `.ts` in a package
+   with no `"type"`, as here (tried on 24.21; the import works). Say so in `target.ts`'s header, and
+   match words in the test's output, not whole output.
+5. T5's holding session should take SHARE ROW EXCLUSIVE and nothing stronger, so CI's readers on
+   dev never wait.
+```
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -328,5 +367,6 @@ So only T3 and P1 to P3 get isolated tests. The rest run the real commands.
 
 - 2027-01-02 12:48 UTC · Baseline: typecheck, lint, 329 unit tests and the build pass; E2E `journal,groups,requests` 986/986. The brief's nine rows hold on live and dev, and their polygons' md5 are kept for the proof. The three tiny ranges show on the journal map and the globe, phone and desktop. No code or data changed.
 - 2027-01-02 12:58 UTC · Architecture: seven findings and the design. One SQL file renumbers and rolls back; one shared target guard (`scripts/target.ts`) for four write scripts; build and ranges refuse a lost animal or map; tiny ranges need no change. Only read-only queries ran; the SQL hasn't been run as a whole yet. No code or data changed.
+- 2027-01-02 13:08 UTC · Fable review: approved with changes, 2 MUST-FIX (a snapshot and tested restore before the dev builds; the broken-country test could empty dev's countries), both checked against the code and the doc and real. They wait for the Revision stage. No code or data changed.
 
 ## Summary
