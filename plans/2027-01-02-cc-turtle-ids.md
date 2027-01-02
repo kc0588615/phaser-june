@@ -511,7 +511,7 @@ Five steps of work, then the final verification. One item is one session. "Part 
   - **Check:** (Q). `npm run content -- preview | grep -c PROBLEM` prints 0. `git diff --stat origin/main...HEAD -- db/content`, after the commit, lists nine files with one line each.
   - **From here to the end of S4,** `write-guards.sh` can't pass: its full set stops at the nine. That is the trap, not a fault.
 
-- [ ] **S4. The renumbering script, rehearsed on dev and left applied.** Part 1, and "On dev after the renumbering" in part 8. Needs S3.
+- [x] **S4. The renumbering script, rehearsed on dev and left applied.** Part 1, and "On dev after the renumbering" in part 8. Needs S3.
   - **Files:** `db/proposals/07-renumber-nine-turtles.sql`; the 18 full fingerprints are in `$S/baseline/facts-live.txt`. And `$S/scripts/nine.sql`, the proof from outside, for dev here and for live in the release. It is saved already, and tried on both, under 1 s:
 
     ```sql
@@ -686,6 +686,7 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 · The trace loader's success line no longer names the role: the guard has just proved it, and nothing reads that line.
 - 2027-01-02 · `keptRanges.ts` also holds `rangeAnimals`, the query's parameter, so the map check and `ranges` can't look the animals up by different numbers.
 - 2027-01-02 · In `write-guards.sh` the cases that never connect run two at a time, one per CPU. The ones on dev stay one after the other, because they share its locks. 36 s whole, same lines as in series.
+- 2027-01-02 · The rehearsal is a script, `$S/scripts/rehearse.sh`. It checks that each refusal comes from the guard the plan names, by the line in the error, and rolls dev back if a run ends in any other way.
 
 ## Log
 
@@ -700,5 +701,6 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 13:45 UTC · S1: `scripts/target.ts` guards all four write scripts; `content` and `iucn` and the country import need `--target`; the country import reads `DATABASE_URL` only. Tests first: on the old scripts every new refusal said FAIL and no row on dev changed (`$S/write-guards-before-code.txt`). Now `write-guards.sh` passes whole, 32 lines in 29 s (`$S/write-guards.txt`, no address in it); typecheck, lint and 335 tests pass; `content -- check` on dev: 117 playable, 0 errors, 0 warnings. Nothing was written to dev or live.
 - 2027-01-02 13:54 UTC · S2: a build refuses an empty folder, an animal without a range map, and any playable animal that would leave without `--remove <id>`, all before its first delete. `ranges` refuses an animal without a map before its first file. Tests first: on S1's code every new refusal said FAIL and no row on dev changed (`$S/write-guards-before-s2.txt`). Now `write-guards.sh` passes whole, 53 `ok` (`$S/write-guards.txt`, no address in it); typecheck, lint and 335 tests pass; preview has no PROBLEM; `ranges` on dev (125 s) left `db/content` as it was. Nothing was written to dev or live.
 - 2027-01-02 13:57 UTC · S3: the nine profiles hold their correct numbers, and `checkProfile` refuses an `iucnId` that isn't the number in `redList.url`. Tests first: 11 of the 13 new ones failed without the rule; with it, `npm test` named exactly the brief's nine until they were corrected. The order trap on dev, for real: `ranges` and `build` both refused before any write and named all nine with their new numbers; no row or file changed (`$S/order-trap.txt`, no address in it). Typecheck, lint and 348 tests pass; preview has no PROBLEM. Nothing was written to dev or live. Until S4 renumbers dev, `write-guards.sh` can't pass: that is the trap.
+- 2027-01-02 14:02 UTC · S4: `db/proposals/07-renumber-nine-turtles.sql` renumbers the nine in both tables, and is its own rollback. Rehearsed on dev, eight runs (`$S/rehearsal.txt`): five refusals, each by the right guard and with no row changed; apply changed only `species` and `iucn`; the rollback gave back exactly `fp-before.txt`; applied again and left so (`fp-after.txt`), 1.9 s. On the renumbered dev: the nine correct numbers, same polygons and other columns, 117 joined; `write-guards.sh` whole, 53 `ok`; `ranges` left `db/content` as it was; `content -- check` 117 playable, 0 errors, 0 warnings; the fingerprint still equals `fp-after.txt`. Typecheck, lint and 348 tests pass. Live, read only, is as before. **Dev stays renumbered until the release.**
 
 ## Summary
