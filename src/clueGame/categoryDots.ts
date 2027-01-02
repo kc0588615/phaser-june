@@ -13,6 +13,9 @@ export type RightGuesses = ReadonlyMap<string, number>;
 /** `level`: the right guesses in each dot, up to RIGHT_PER_DOT. `sets`: how often all five were full, which empties them. */
 export interface Dots { level: Record<ChargeCategory, number>; sets: number }
 
+/** What some of the guesses did themselves: the steps they filled, and the number of the last set one of them completed. */
+export interface Gain { filled: Record<ChargeCategory, number>; fullSet: number | null }
+
 /** The cells (`${id}:${tag}`) a move scouted whose guess was right. A hidden cell is in none of them, also once the round is over and the grid shows it. */
 export function rightCells({ suspects, orders }: AnimalRound, pencil: Pencil): string[] {
   return orders.flatMap(order => suspects.flatMap((id, i) => {
@@ -25,19 +28,26 @@ const NO_STEPS: Dots['level'] = { body: 0, habits: 0, habitat: 0, range: 0, life
 /** The question's tag in `${boardSeed}:${mystery id}:${animal id}:${tag}`. */
 const tagOf = (guess: string): string => guess.split(':').slice(3).join(':');
 
-/** The dots these guesses filled. A guess on a full dot is lost. Those one move counted share a time: then their text decides, so the order is the same everywhere. */
-export function foldDots(guesses: RightGuesses): Dots {
+/**
+ * The dots these guesses filled, and what those `isMine` picks did in them. A guess on a full dot is lost. Those one move
+ * counted share a time: then their text decides, so the order is the same everywhere.
+ */
+export function foldDots(guesses: RightGuesses, isMine: (guess: string, at: number) => boolean = () => false): { dots: Dots; gain: Gain } {
   let level = { ...NO_STEPS }, sets = 0;
-  for (const [guess] of [...guesses].sort(([a, atA], [b, atB]) => atA - atB || (a < b ? -1 : 1))) {
+  const gain: Gain = { filled: { ...NO_STEPS }, fullSet: null };
+  for (const [guess, at] of [...guesses].sort(([a, atA], [b, atB]) => atA - atB || (a < b ? -1 : 1))) {
     const category = categoryOf(tagOf(guess));
     if (level[category] === RIGHT_PER_DOT) continue;
+    const mine = isMine(guess, at);
     level[category]++;
+    if (mine) gain.filled[category]++;
     if (CHARGE_CATEGORIES.some(other => level[other] < RIGHT_PER_DOT)) continue;
     sets++;
+    if (mine) gain.fullSet = sets;
     level = { ...NO_STEPS };
   }
-  return { level, sets };
+  return { dots: { level, sets }, gain };
 }
 
-/** The dots in words, for who can't see them. */
-export const dotsText = ({ level }: Dots): string => `Category dots: ${CHARGE_CATEGORIES.map(category => `${CATEGORY_LABELS[category]} ${level[category]} of ${RIGHT_PER_DOT}`).join(', ')}`;
+/** The dots in words, for who can't see them; on the round-end card with the steps the round `filled`. */
+export const dotsText = ({ level }: Dots, filled?: Gain['filled']): string => `Category dots: ${CHARGE_CATEGORIES.map(category => `${CATEGORY_LABELS[category]} ${level[category]} of ${RIGHT_PER_DOT}${filled?.[category] ? ` (${filled[category]} this round)` : ''}`).join(', ')}`;

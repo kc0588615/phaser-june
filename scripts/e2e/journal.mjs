@@ -21,6 +21,7 @@ import { isMetric, isRate, isUs, metricSeen, watchUnits } from './metricWords.mj
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
 import { inFront } from './tabs.mjs';
+import { tooWide } from './tooWide.mjs';
 import { FAST_RUNNER, checkRoundInUnits } from './unitsRound.mjs';
 
 const CONTINENT = 'africa';
@@ -41,13 +42,6 @@ const KEPT_WORDS = 'The rest is back when this round ends.', BOARD_WORDS = 'On t
 const ROW_KINDS = { countries: ['country'], habitat: ['system', 'habitat', 'trees'], covering: ['covering'], size: ['size'], diet: ['diet'], activity: ['activity', 'social'], young: ['birth', 'young'], lifespan: ['lifespan'] };
 /** The Animal Diversity Web pages kept under an animal's older Latin name, each opened and compared by hand (the plan's D27). Another one fails until someone has looked at it. */
 const OLDER_NAMES = { Geochelone_sulcata: 'Centrochelys sulcata', Manis_gigantea: 'Smutsia gigantea', Manis_temminckii: 'Smutsia temminckii', Zaglossus_bruijni: 'Zaglossus bruijnii' };
-
-/** In the page: whether the scroller scrolls sideways, and what in it stands out past its edge. */
-const tooWide = selector => {
-  const scroller = document.querySelector(selector);
-  const edge = scroller.getBoundingClientRect().right;
-  return { scrolls: scroller.scrollWidth > scroller.clientWidth, over: [...scroller.querySelectorAll('*')].filter(el => !el.closest('.sr-only') && el.getBoundingClientRect().right > edge + 0.5).map(el => el.outerHTML.slice(0, 80)).slice(0, 3) };
-};
 
 /** In the page: the words of the tiles' names that stand on more than one line; a hyphen written in a name may break it. */
 const brokenWords = selector => {

@@ -1,7 +1,7 @@
 // The five category dots in the grid's corner (plan 2027-01-01-cc-guess-dots, Design 2, 5 and 7): they show the test's own fold of
 // the right guesses the device keeps, whatever else is under their prefix, and stand where there is room without moving anything.
 // What is kept, and when: `rightGuesses.mjs`.
-import { DOTS, PER_DOT, cornerDots, dotsWords, foldKept, forgetGuesses, keptGuesses, plantGuesses, showsLevel } from './categoryDots.mjs';
+import { DOTS, PER_DOT, TAG, cornerDots, dotsWords, foldKept, forgetGuesses, keptGuesses, plantGuesses, showsLevel } from './categoryDots.mjs';
 import { CARD } from './chapterKeys.mjs';
 import { shootDots } from './dotsPage.mjs';
 import { SIZES } from './panel.mjs';
@@ -15,8 +15,6 @@ const DOT_PX = {
   '352x800': 0, '357x800': 0, '358x800': 20,
 };
 const MORE_SIZES = [[352, 800], [357, 800], [358, 800]];
-/** One tag of each category. */
-const TAG = { body: 'size:small', habits: 'diet:meat', habitat: 'system:land', range: 'region:south-asia', life: 'birth:eggs' };
 const levels = steps => ({ ...Object.fromEntries(Object.keys(DOTS).map(category => [category, 0])), ...steps });
 
 export async function checkDotsInCorner({ tab, base, seed, lap, check, screenshot }) {

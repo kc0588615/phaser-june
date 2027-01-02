@@ -157,13 +157,16 @@ function Corner({ menuButton, movesLeft, dots }: { menuButton: ReactNode; movesL
 /** The game with a trail, dealt from the origin `asked` for; with a `chapterBoard`, that one board, without hearts, trail or score (and nothing asked). */
 export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoard?: ChapterBoard }) {
   const inUnits = useUnits();
-  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, origin, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(asked, chapterBoard);
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, origin, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind, startedAt } = useAnimalSession(asked, chapterBoard);
   const inChapter = chapterBoard !== undefined;
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
   const { rounds, count } = useFinishedRounds();
   const { guesses, countRight } = useRightGuesses();
-  const dots = useMemo(() => foldDots(guesses), [guesses]);
+  /** What the device keeps of a round goes by its deal: the board's seed and the mystery. */
+  const deal = session && `${session.boardSeed}:${session.round.mysteryId}`;
+  // The dots, and what this play of the round has filled in them.
+  const { dots, gain } = useMemo(() => foldDots(guesses, (guess, at) => at >= startedAt && guess.startsWith(`${deal}:`)), [guesses, deal, startedAt]);
   const [sheet, setSheet] = useState<Sheet>(null);
   // Where a field guide stands on a phone, kept for the rest of the round.
   const [cardStop, setCardStop] = useState<CardStop>('full');
@@ -307,8 +310,6 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   // Count each finished round once for the averages, lost ones too, and record every find (by release or by name) once in the journal.
   const recorded = useRef<number | null>(null);
   const end = session?.end;
-  /** What the device keeps of a round goes by its deal: the board's seed and the mystery. */
-  const deal = session && `${session.boardSeed}:${session.round.mysteryId}`;
   useEffect(() => {
     if (!session || !deal || !end || recorded.current === session.roundNo) return;
     recorded.current = session.roundNo;
@@ -623,10 +624,10 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
         )}
         {round?.status === 'out-of-moves' && <OutOfMovesSheet key="out-of-moves" round={round} chapterText={chapterText} nameOf={nameOf} onName={name} />}
         {session && pool && mystery && mysterySpecies && reviewing && (
-          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={endBox} beside={beside} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
+          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} dots={dots} gain={gain} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={endBox} beside={beside} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
-        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} rounds={rounds} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
+        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} dots={dots} rounds={rounds} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>
   );

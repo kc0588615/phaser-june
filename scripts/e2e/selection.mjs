@@ -206,8 +206,12 @@ export async function checkSelection({ tab, base, seed, lap, check, report, scre
     check(`${label}: they cover no answer`, up.bar !== null && Object.values(up.cells).every(cell => cell.left >= up.bar.right || cell.right <= up.bar.left || cell.top >= up.bar.bottom || cell.bottom <= up.bar.top), JSON.stringify(noted[size.join('x')]));
     check(`${label}: the rows and the board stand where they stood`, places(up) === places(before), JSON.stringify([places(before), places(up)]));
     if ([PHONE, [375, 548], DESKTOP].some(([width, height]) => width === size[0] && height === size[1])) await shoot(size.join('x'));
+    await evaluate(() => { window.__tapped = []; for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) window.addEventListener(type, ({ target }) => window.__tapped.push(`${type} ${target.textContent.slice(0, 8)}`), { capture: true, once: true }); });
     const cleared = await press('Clear');
-    check(`${label}: a tap on Clear reaches it and ends the selection`, ended(cleared) && Object.keys(cleared.guesses).length === 0, JSON.stringify(brief(cleared)));
+    const isCleared = ended(cleared) && Object.keys(cleared.guesses).length === 0;
+    // Failed once in some 250 taps, the cause unknown: whether its click came, and whether the selection ended after all, would tell.
+    const why = isCleared ? null : { events: await evaluate(() => window.__tapped), secondLater: await sleep(1000).then(read).then(brief) };
+    check(`${label}: a tap on Clear reaches it and ends the selection`, isCleared, JSON.stringify({ ...brief(cleared), ...why }));
   }
   lap('every size');
 

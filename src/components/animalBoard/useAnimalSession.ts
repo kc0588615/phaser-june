@@ -84,6 +84,8 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
   const [rowOrder, setRowOrder] = useState<SavedRowOrder | null>(null);
   /** The number of the last round whose find was the animal's first (savedGame.ts). */
   const [firstFind, setFirstFind] = useState<number | null>(null);
+  /** When this play of the round was dealt (savedGame.ts). */
+  const [startedAt, setStartedAt] = useState(0);
   const boardRef = useRef(board);
   useEffect(() => { boardRef.current = board; }, [board]);
   /** A resumed round that had already ended (its journal entry is already written). */
@@ -139,6 +141,7 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
             setBoard(saved.board);
             setRowOrder(saved.rowOrder ?? null);
             setFirstFind(saved.firstFind ?? null);
+            setStartedAt(saved.startedAt ?? 0);
             if (saved.session.end) setRecordedRound(saved.session.roundNo);
             dispatch({ type: 'restore', session: { ...saved.session, book: data.book } });
             return;
@@ -148,6 +151,7 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
           console.warn('[AnimalBoard] Dropped a saved game that no longer fits; a new game starts:', error);
         }
       }
+      setStartedAt(Date.now());
       dispatch(load);
     })();
     return () => { cancelled = true; };
@@ -188,8 +192,8 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
   useEffect(() => {
     if (!session || replay || moving.current) return;
     const { book: _book, ...rest } = session;
-    writeSavedGame({ v: 1, seed, requested: asked, session: rest, board: board?.roundNo === session.roundNo ? board : null, rowOrder, firstFind }, saveKey);
-  }, [session, board, rowOrder, firstFind, seed, asked, replay, saveKey]);
+    writeSavedGame({ v: 1, seed, requested: asked, session: rest, board: board?.roundNo === session.roundNo ? board : null, rowOrder, firstFind, startedAt }, saveKey);
+  }, [session, board, rowOrder, firstFind, startedAt, seed, asked, replay, saveKey]);
 
   // A fresh board for every round: the tiles, this round's faces, and no marks (or the saved board, released animals gone).
   const roundNo = session?.roundNo;
@@ -299,6 +303,7 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
     const current = sessionRef.current;
     if (!current?.end || !content) return;
     const dealt = deal(content, current.roundNo + 1, current.history, current.round.orders.map(order => order.tag));
+    setStartedAt(Date.now());
     if (current.trail.over) dispatch({ type: 'new-trail', ...dealt, trail: newTrail(ANIMAL_RULES) });
     else dispatch({ type: 'next', ...dealt });
   }, [content, deal]);
@@ -310,6 +315,6 @@ export function useAnimalSession(asked: Origin, chapterBoard?: ChapterBoard) {
     pool: content?.pool ?? null,
     /** What the rounds are dealt from; null until the animals are there, and for a given board. */
     origin: originOf(content),
-    markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind,
+    markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind, startedAt,
   };
 }
