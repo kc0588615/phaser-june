@@ -529,6 +529,21 @@ Seven steps of work, then the final verification. One item is one session. "§1"
     - `scripts/play.mjs`, for the playtest: the old one pencils nothing. This one guesses before it scouts, by real drags and taps, from what the field guides say.
   - **Check:** (Q); `npm run site:build`, and `out/site/privacy/index.html` has the new words; `live-check.mjs https://play.critterconnect.org` gives BAD on 1 to 5 today. No (E).
 
+- [ ] **F1. The round-end card claims only what its own play got right** (Astra's code review, 1). `AnimalGame.tsx:169`: `gain` takes every guess of the deal kept since `startedAt`, so a replay in another tab adds to an older card when that one is loaded again.
+  - **E2E first,** in `scripts/e2e/dotsOnCard.mjs`, beside **Whose gain**: finish a round in tab A, replay its deal in tab B by `?seed=` until a right guess A didn't make is kept, reload A: its card says the same words as before. It must fail on today's code.
+  - **App:** a guess is this play's only if its cell is also among `rightCells(session.round, session.pencil)`; `startedAt` stays, for the plays before. Nothing new is stored.
+  - **Check:** (Q); (E) with `guesses`; (A).
+
+- [ ] **F2. Tab after going back by keyboard ends the selection** (review, 2). `useCellSelection.tsx`, `extend` and `onFocus`: after Shift+Right and Shift+Left, `origin` is the cell just taken out, so Tab onto it ends nothing and Y sets the cell before it.
+  - **E2E first,** in `scripts/e2e/selectionKeys.mjs`: Shift+Right, Shift+Left, Tab: nothing is selected, and Y sets the cell with the focus and no other. It must fail on today's code. The checks for rows that re-order stay as they are.
+  - **App:** a selection by keyboard has the focus on one of its own cells, so it needs no exempt element: `extend` clears `origin` instead of setting it. Only a drag sets it.
+  - **Check:** (Q); (E) with `guesses`; (A).
+
+- [ ] **F3. A second finger that rests on a cell leaves the drag alone** (review, 3). `EvidenceGrid.tsx`, `cellPress`: its hold highlights the cell and calls `forget()`, so the first finger's lift no longer ends the drag, and Yes, No and Clear never show.
+  - **E2E first,** in `scripts/e2e/selection.mjs`, real touches: during a drag a second finger rests on another answer, and then on a question, longer than `HIGHLIGHT_MS`; both lift: no highlight, the drag's cells are lit, the bar shows, Yes sets them. It must fail on today's code.
+  - **App:** `cellPress` ignores a pointer that isn't primary. In `useCellSelection.tsx`, split `lift` into a question (is this pointer dragging?) and a command (end the press), for the rule that a function asks or does (review, SHOULD-CONSIDER).
+  - **Check:** (Q); (E) with `guesses,card` (`card` holds cells and names); (A).
+
 - [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
 
 ## Verification
@@ -640,6 +655,17 @@ Only what the design's own list (E2E) doesn't say. Each has a check that must fa
 
 ## Code review (Astra)
 
+VERDICT: REJECT
+
+MUST-FIX:
+1. `src/components/animalBoard/AnimalGame.tsx:169` — A replay can change an earlier round’s saved card. The predicate credits every same-deal guess since `startedAt`, including guesses earned later in another tab. Track the guesses actually earned by each play.
+2. `src/components/animalBoard/useCellSelection.tsx:121,204–215` — Shift+Right, Shift+Left, then Tab leaves the original cell selected while focus moves to the adjacent cell. Y edits the wrong cell because the focus exemption remembers the deselected cell.
+3. `src/components/animalBoard/EvidenceGrid.tsx:163–167` — Holding a second finger on another cell during a drag triggers its highlight and calls `forget()`. The primary lift then leaves `dragging` true, preventing the action buttons from appearing.
+
+SHOULD-CONSIDER:
+- Add E2E regressions for all three cases. Existing tests miss these combinations.
+- `src/components/animalBoard/useCellSelection.tsx:165–170` — Separate the drag-state query from the cleanup command to satisfy the owner's CQS rule.
+- Review used `agent/cc-guess-dots` at `01b1cfc0` against `origin/main` at `5b75f844`. Remote freshness is unverified because the read-only filesystem blocked fetch. No tests were rerun.
 
 ## Release
 
@@ -659,6 +685,7 @@ Only what the design's own list (E2E) doesn't say. Each has a check that must fa
 - S6 (2027-01-02): **the moments play with the browser's own `element.animate`, not with CSS keyframes** (§8), in a module of their own, `playDots.ts`. A class plays again each time the dots come back in sight, as when a narrow phone is turned and back; this way each plays once. The grid's rows and the flying gems already do it so. Reduced motion is asked there, so `globals.css` and its list stay as they were. A right guess that fills nothing doesn't cut short what still plays; one that fills something does. The checks live in `scripts/e2e/dotsWatch.mjs`, which notes every frame, and ride on rounds the `guesses` part plays anyway; only reduced motion has a round of its own.
 - S6 (2027-01-02): `guesses` takes 462 s, over the 360 S6 names. Looked for laps to share: the one real pair is the two walks through every phone size, the selection's (67 s) and the dots' (25 s), some 20 s in all. Left apart, since it would tie two checks together for 4% of the part. S7 raises CI's limit to 60 minutes, which holds it.
 - S7 (2027-01-02): `live-check.mjs` runs its check 2 after 3 and 4, so that one page load serves the first three, and it reads the grid and draws its strokes with the E2E's own helpers. On a small phone it also asks that the dots are in the page, only not shown; otherwise a site without them would pass. `play.mjs` opens the round's address, not the globe, which this mission doesn't change. `PLANT=1` puts the dots one step short of a full set; `SEED` names the round. Its guesses come from a list of words in the field guides, so some are wrong, as a player's are.
+- Code review (2027-01-02): Astra says REJECT with three MUST-FIX. All three hold when read against the code, and none is rejected: steps F1, F2 and F3. For 1 Astra asks to track what each play earned. F1 asks the saved round itself instead (its right cells), which needs no new stored field. What is left: the same cell got right in two tabs on one deal at the same time shows on both cards, though it is kept, and fills a dot, once. Both SHOULD-CONSIDER items are taken: a check for each case, and the split of `lift` in F3. The base Astra couldn't fetch was fresh: `origin/main` is still `5b75f844`.
 
 ## Log
 
@@ -676,5 +703,6 @@ Only what the design's own list (E2E) doesn't say. Each has a check that must fa
 - 2027-01-02 01:55 UTC · S5: the round-end card shows the five dots, "+2" under those the round filled, the set's number when it completed one, and a line when a right guess didn't count; the journal has them with their words and the full sets. A round's gain is its own: not another tab's, not an earlier play's (`startedAt` in the saved game; old saves resume). Typecheck, lint, 329 unit tests pass; the fold matches the design's on 200,000 histories. E2E `guesses,card,journal,chapter` 2333/2334: one check of S1's drag failed (see Decisions); `guesses` run again whole, 427/427. Broken on purpose in three places (`$S/scripts/mutants-s5.sh`), the new checks fail. Looked at the card and the journal at 390 and 320 px, light and dark. `guesses` takes 433 s, 87 of them new and over the 360 of S6: look there for laps that can share a load. Artifact `$S/e2e-step/`.
 - 2027-01-02 02:31 UTC · S6: a dot that fills rises with a small pop, a full one pops more and sends out a ring, and a full set stands full for 2.4 s with a wave, then starts again; the set is said aloud on a line of its own. Only this tab's own move plays: not a reload, an old save, the next round, a turned phone or another tab's set. With reduced motion a set stands still for 3 s. Typecheck, lint, 329 unit tests pass; E2E `guesses,card` 638/638 on a fresh server (`guesses` 462 s, `card` 404 s). Broken on purpose in four ways (`$S/scripts/mutants-s6.sh`): three were caught at once; a load that counts as a move wasn't, since a loading page draws no frame of it, so the checks now also note each animation that starts, and catch it. Watched a full dot and a full set frame by frame at 390x844, the set in light and dark (`$S/e2e-step/moments/`); that showed the ring was square, now mended and checked. Artifact `$S/e2e-step/`.
 - 2027-01-02 02:41 UTC · S7: `docs/CLUE_MATCH.md`, `CONTEXT.md`, `AGENTS.md` and the playtest skill tell of the drag, the category dots and the E2E part `guesses`; the website's privacy page names the dots in both lists; CI's E2E limit is 60 minutes. For the release, in `$S`: `scripts/live-check.mjs`, `release-smoke.sh`, `handoff-item.md`, `scripts/play.mjs`. Typecheck, lint, 329 unit tests pass; the website builds with the new words. `live-check.mjs` gives BAD on 1 to 5 on today's live site, and all OK on this branch's dev server (23 s). `play.mjs` tried on Africa and on the turtle chapter: no fault, and a planted full set came. No E2E, as planned: no code of the game changed.
+- 2027-01-02 02:45 UTC · Code review (Astra): REJECT, three MUST-FIX: a replay can add to an earlier round's card, Tab after going back by keyboard leaves the wrong cell selected, and a second finger resting on a cell breaks the drag. Read against the code, all three are real; added as steps F1 to F3, each with its E2E check first. Not reproduced in a browser yet: each step starts with a check that must fail. No code changed.
 
 ## Summary
