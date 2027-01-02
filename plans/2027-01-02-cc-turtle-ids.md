@@ -2,7 +2,7 @@
 mission: cc-turtle-ids
 project: critter-connect
 branch: agent/cc-turtle-ids
-status: active
+status: done
 started: 2027-01-02 12:23 UTC
 ---
 
@@ -560,7 +560,7 @@ Five steps of work, then the final verification. One item is one session. "Part 
   - **Code:** `db -f … && files`; both captures stop or FAIL when it returns an error.
   - **Check:** with a broken query in a temporary copy of `fingerprint.sql`, the script says FAIL and exits 1; then `write-guards.sh` whole on dev, output to `$S/write-guards.txt`.
 
-- [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, the Summary, and `status: done`.
+- [x] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, the Summary, and `status: done`.
 
 ## Verification
 
@@ -728,9 +728,24 @@ SHOULD-CONSIDER:
 - 2027-01-02 14:08 UTC · Code review (Astra), on `017742cf` against `b4f3e676`: approved with changes, 2 MUST-FIX. Both checked against the code and real: a build doesn't hold `species` while it checks the maps, and the guard test's fingerprint hides a failed query. Added as S6 and S7, before V. No code or data changed.
 - 2027-01-02 14:11 UTC · S6: `build` locks `species`, then the clues, as the first thing in its transaction, before every check but the target's. Test first, as T5's two cases (they replace the old one): with `species` held, the old code said `No range map`, so FAIL (`$S/write-guards-before-s6.txt`); now it gives up on the lock. The case with the clues held passed on the old code too, because that lock already came before its check; it now keeps it there. `write-guards.sh` whole, 55 `ok`, no address in it; dev's fingerprint still equals `fp-after.txt`; typecheck, lint and 348 tests pass. No doc gave the old order. Nothing was written to dev or live.
 - 2027-01-02 14:16 UTC · S7: `write-guards.sh` stops when its first fingerprint can't be taken, and says FAIL when the last one can't. Shown first on copies with a broken `fingerprint.sql` (`$S/scripts/broken-fingerprint.sh`): the old script said "all passed" and exited 0, both when both captures failed and when only the last one did; now both cases say FAIL and exit 1 (`$S/broken-fingerprint-*.txt`). The real script whole on dev: 55 `ok`, no FAIL, no address in it (`$S/write-guards.txt`); dev's fingerprint still equals `fp-after.txt`; typecheck, lint and 348 tests pass. Nothing was written to dev or live. Only V is left.
+- 2027-01-02 15:30 UTC · V: the full E2E on the renumbered dev copy, 5076/5076 in 66 min, all nine parts, no console error, no failed request. Typecheck, lint, 348 tests and the build pass. `write-guards.sh` wasn't run again: S7's output stands, since no script, test, rule or profile changed after it. Dev holds the new numbers with 117 maps, and its fingerprint equals `fp-after.txt`; live is as it was before the mission. No client or view file differs from `main`, so the Baseline's pictures of the tiny ranges are the final ones; looked at again, all three show. Artifact: `$S/e2e-final/`, no address in it. Nothing was written to live.
 
 ## Summary
 
-(Written at V. Kept here for it:)
+**What changed**
 
-- Left from Astra's code review, for the owner to weigh: `trace -- load` takes the first of two `--target`s without a word (the check of database and role still holds); `content -- ranges` could read the maps in one snapshot (`REPEATABLE READ`), so that a change between its check and its query can't slip in.
+- **The nine turtles have their correct Red List numbers** in their profiles and in the dev copy. Live gets them at the release, by `db/proposals/07-renumber-nine-turtles.sql`: 18 rows in one transaction, with its own rollback. Maps and credits stay as they are.
+- **A wrong number can't come back:** a profile whose `iucnId` isn't the number in its Red List link is refused.
+- **The write scripts need the database's name.** `content -- build`, `content -- ranges`, `iucn -- import` and `import-natural-earth.mjs` stop without `--target`, or when the database or role isn't the one named. `trace -- load` uses the same shared check.
+- **A build can't lose an animal quietly.** It refuses an empty folder, an animal without a map, and any playable animal that would leave without `--remove <id>`. `ranges` refuses an animal without a map before its first file.
+- **The three tiny ranges already show** on the journal map (dot and ring) and on the globe (icon), phone and desktop. Nothing was changed for them. The mark is pale on the light sea (2.39 to 1), but that is the color of every range map.
+
+**Verification:** E2E 5076/5076; typecheck, lint, 348 tests and the build pass; every refusal was tried on the dev copy (55 checks), never on live. The renumbering and its rollback were rehearsed on dev. Artifact: `/srv/critter-ai/agent-state/missions/cc-turtle-ids/e2e-final/` (`report.json`, screenshots, `tiny-ranges/sheet.png`, `write-guards.txt`, `rehearsal.txt`). To repeat it: Verification, points 1 and 4.
+
+**Reviews:** Fable, Astra and Gemini on the architecture, and Astra on the code, all approved with changes. Every MUST-FIX was real and is done.
+
+**For the owner**
+
+- No content build is needed. Before your next one, pull `main` in WSL: an old copy would put the wrong numbers back. The one handoff item, filed at the release, gives the new command.
+- An agent printed `CLERK_SECRET_KEY` into this server's private session log. It is a test key of the sign-in removed in 2026, and no code uses it. Delete the old Clerk app, or change the key. It isn't in git.
+- Left from Astra's code review, to weigh: `trace -- load` takes the first of two `--target`s without a word (the check of database and role still holds); `content -- ranges` could read the maps in one snapshot (`REPEATABLE READ`), so that a change between its check and its query can't slip in.
