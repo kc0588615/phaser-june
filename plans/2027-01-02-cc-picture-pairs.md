@@ -57,7 +57,7 @@ The witness notes' drawings, except one that clashes with a redrawn question; ph
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
-- [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
 
@@ -360,6 +360,26 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Gemini)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **`FACE_INK` (`#383329`) fails WCAG 2.2 AA text contrast on the gem gradients, with no check catching it.** The brief requires WCAG 2.2 AA (`plans/2027-01-02-cc-picture-pairs.md:41`). The letter faces (`XS`–`XL`, rendered at 10–20 px) are normal text and need 4.5:1, not 3:1. Against `blue.svg:3` (`#7dd0ff` → `#2f7df6`), `#383329` at `FACE_Y.blue = 60` (`src/game/faceGlyphs.ts:6`) drops to 4.14:1 across the lower half of the letters and 3.22:1 at the bottom stop (as noted at `plans/2027-01-02-cc-picture-pairs.md:239`); `orange.svg:3` (4.00:1) and `green.svg:3` (4.06:1) also dip below 4.5:1 at their lower stops. Adding a `#383329` shadow around `#383329` letters adds no contrast and blurs 10–13 px text (`src/components/animalBoard/QuestionHead.tsx:67`). Because `scripts/check-theme.mjs:11` skips `src/game/` and `scripts/e2e/drawings.mjs:125` checks only ground/scene colours, this fails silently. Use `#000000` for `FACE_INK` (5.39:1 at `blue.svg`'s darkest stop, 6.69:1+ on the others), skip the dark shadow on text faces, and check `FACE_INK` against all four gem gradient stops in `drawings.mjs`.
+2. **Compound faces (`🌳🌾`, `👤👥`) collide with toy rim overlays and wrap across lines in non-gem UI slots.**
+   - On the board, `src/game/ClueBoardScene.ts:159-160` stamps toy overlays on top of `faceTextures`. `src/game/toyTextures.ts:21-22` draws row-line arrows at `x = 2..33` and `95..126` (leaving only 62 px clear), and `src/game/toyTextures.ts:33-34` draws bomb spikes inward to radius 42 px. At `56 * 0.66 = 37 px` (`plans/2027-01-02-cc-picture-pairs.md:257`), two Noto Color Emoji span ~92 px (`x ≈ 18..110`), so row-line arrows and bomb spikes obscure Savanna (the most-asked question) and Groups when turned into toys. Keep compound faces within the 62 px clear band on `faceTextures` (or test toys in Section 7 and tighten `faceScale` / letter-spacing).
+   - Outside gems, `src/components/animalBoard/GuideCard.tsx:243` puts `{clueFace(order.tag)}` in a 24 px (`w-6`) span with no `whitespace-nowrap`; at `16 px * 0.66 = 10.56 px`, two Noto Color Emoji (~26–27 px wide) wrap onto two lines between the emoji. `src/components/animalBoard/AnimalGame.tsx:78` also renders `{clueFace(entry.tag)}` mid-line without `whitespace-nowrap`, letting a compound face split across lines in the status ticker/log. Prevent wrapping wherever a compound face renders inline.
+
+SHOULD-CONSIDER:
+1. **Make scenes a first-class kind in `src/clueGame/roundPanel.ts:67-96` instead of a `SCENES` side-list in `tagDrawings.tsx`.** Putting `SCENES` in `tagDrawings.tsx` splits picture-frame classification across two layers and breaks the type-checked contract in `docs/CONTENT_SOURCES.md:208-214` (adding a scene to `DRAWN_TAGS` without adding it to `SCENES` compiles cleanly and silently clips it into a round window). A `kind: 'scene'` (or `DRAWN_SCENES`) in `roundPanel.ts` enforces exhaustiveness and lets `scripts/e2e/panel.mjs:604` cover `ground`, `scene`, and `tag` without hardcoding `system:freshwater`.
+2. **Resolve the `📍` vs `CategoryMark` cross-category clash before committing to D8.** `src/components/animalBoard/CategoryMark.tsx:3-4` records the plan-055 rule that a question's face must not point at another category's mark, yet D8 assigns `📍` to `system:terrestrial` (Habitat, `src/clueGame/questionMatch.ts:21`) while `CATEGORY_ICON.range` is `MapPin` (`src/components/animalBoard/CategoryMark.tsx:8`). Section 7 tests faces without `CategoryMark` headers, so this confusion won't surface unless tested in context (or avoided by picking a non-pin land face).
+3. **Export the scene palette from `tagDrawings.tsx` for `scripts/e2e/drawings.mjs:60,125`.** Today `drawings.mjs` imports `GROUND_LINES` and `PAINT` so contrast checks cannot drift from rendered SVGs; export the scene wave/rock/earth constants the same way instead of duplicating hex values in `drawings.mjs`.
+4. **Set an explicit base `fontSize` on `el` in `flyGem` (`src/components/animalBoard/useShownOrders.ts:26-37`).** `FaceIcon` callers pass explicit pixel sizes (`text-[10px]` / `text-[13px]`), whereas `flyGem` appends `.ev-fly` directly to `document.body`; giving `el` its own base `fontSize` keeps `faceStyle`'s `em` scaling independent of `body`'s `--size-s` (`src/styles/globals.css:449`).
+5. **Check `src/game/answerEffects.ts:96-98` for face consistency.** `habitat:wetlands` uses `💧` in reduced motion (moving to `🏞️` in `clueFaces.ts`), and `system:marine` plays the `water` drop (`💧`) animation even though its face is `🌊`.
+
+**Checked by the lead, for the Revision** (file links above shortened to paths, the text is Gemini's):
+- Must-fix 1 holds. Recomputed from the gem files, `#383329` on the darkest stop is 3.22 on blue, 4.00 on orange, 4.06 on green and 3.26 on black; `#000000` is 5.39, 6.69, 6.79 and 5.46. Letters sit mid-gem, so they meet less than the darkest stop, but section 5's "4.9" is the middle, not the letters' foot. A dark edge round dark letters adds nothing.
+- Must-fix 2 holds. The row arrows with their outline reach x 33 and 95, and the burst's points reach in to radius 42, so 62 px is clear; two emoji at 37 px are wider than that by Gemini's figure (about 92 px, not measured here). `GuideCard.tsx:243` and `AnimalGame.tsx:78` have no `whitespace-nowrap`. Section 5 gives "no wrap" only to `faceStyle`, which neither uses.
+- Also true: `answerEffects.ts:98` gives wetlands 💧, which would no longer match its new face 🏞️. And 📍 for land is now doubted by all three reviewers (D8).
+
 ## Revision notes
 
 ## Steps
@@ -391,5 +411,6 @@ From the Architecture (2027-01-02), before the reviews. The reasons stand there.
 - 2027-01-02 08:06 UTC · Architecture: six redraws (fresh water, sea, land and coasts as one scene; caves; day & night), the grounds in colour from the start, one yes and one no, eleven gem faces. Checked: the prototypes looked at, the code it cites read, and the new faces keep the same questions alike (`$S/proto/alike.mjs`). No code changed.
 - 2027-01-02 08:17 UTC · Fable review: approve with changes. Two must-fix items: the sea's crest is cut away once the card is answered, and the reader tests must cover the answered cards and two new pairs. It backs D2, the grounds in colour. Checked: its picture of the answered cards looked at, and its E2E finding read in `panel.mjs`. No code changed.
 - 2027-01-02 08:18 UTC · Astra review: approve with changes. Two must-fix items, both widening Fable's: every drawing must still say its word in the answered window beside the sign (savanna loses its grass there), and the tests must cover open, yes and no at the smallest size, with a scene in the `panel` E2E. Checked: the savanna claim holds on the prototype sheet. No code changed.
+- 2027-01-02 08:25 UTC · Gemini review: approve with changes. Two must-fix items: the letters' ink is too weak at the foot of the blue, orange and green gems, and the two-emoji faces run under the toys' arrows and can wrap in the guide card and the log. Checked: the contrast recomputed from the gem files, the cited code read. No code changed.
 
 ## Summary
