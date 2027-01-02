@@ -30,9 +30,10 @@ function keyOf(element: Element | null): string | null {
   const row = cell?.closest<HTMLElement>('tr[data-suspect]');
   return cell && row ? `${row.dataset.suspect}:${cell.dataset.tag}` : null;
 }
-function focusCell(body: HTMLElement | null, key: string | undefined) {
+/** `byTouch`: without the focus ring, which the browser would show for a finger too once a key has been used. */
+function focusCell(body: HTMLElement | null, key: string | undefined, byTouch = false) {
   const cells = [...(body?.querySelectorAll<HTMLElement>('td[data-hidden]') ?? [])];
-  cells.find(cell => keyOf(cell) === key)?.querySelector('button')?.focus({ preventScroll: true });
+  cells.find(cell => keyOf(cell) === key)?.querySelector('button')?.focus({ preventScroll: true, ...(byTouch && { focusVisible: false }) });
 }
 const keyAt = (x: number, y: number) => keyOf(document.elementFromPoint(x, y));
 
@@ -192,12 +193,12 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
     drop();
     setDone(({ times }) => ({ times: times + 1, text: `${keys.length} ${value ? `set to ${value}` : 'cleared'}` }));
   };
-  const choose = (value: Guess) => { focusCell(body.current, live.at(-1)); set([...lit], value); };
+  const choose = (value: Guess, byTouch = false) => { focusCell(body.current, live.at(-1), byTouch); set([...lit], value); };
   /** A finger lifted on the button it came down on. No click may follow: it would land on what the buttons hid. */
   const onLift = (event: ReactTouchEvent<HTMLButtonElement>, value: Guess) => {
     event.preventDefault();
     const { clientX, clientY } = event.changedTouches[0];
-    if (event.currentTarget.contains(document.elementFromPoint(clientX, clientY))) choose(value);
+    if (event.currentTarget.contains(document.elementFromPoint(clientX, clientY))) choose(value, true);
   };
   /** On to the next cell that takes a guess, from the selection's end or, with none there, from the focused cell. */
   const extend = (focused: string, [down, across]: readonly [number, number]) => {
