@@ -73,7 +73,7 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
   const bar = useRef<HTMLDivElement>(null);
   // The click that ends a drag, or the tap that only ends a selection, changes no guess.
   const skipClick = useRef(false);
-  /** What had the focus when the selection began: rows that re-order give it back, which ends nothing. */
+  /** What had the focus when a drag began, on the selection or not: rows that re-order give it back, which ends nothing. By keyboard the focus is on the selection itself. */
   const origin = useRef<Element | null>(null);
   /** What the last guesses did, for the live line; `times` makes the same words new again. */
   const [done, setDone] = useState(SILENT);
@@ -201,7 +201,7 @@ export function useCellSelection({ body, rows, tags, covered, canGuess, onGuess 
       if (!(row in rows) || !(col in tags)) return;
       next = `${rows[row]}:${tags[col]}`;
     } while (!takesGuess(next));
-    origin.current = document.activeElement;
+    origin.current = null;
     // The focus first: it lands on a cell not lit yet, which ends the selection; then this one stands.
     focusCell(body.current, next);
     setTrail(visit(before, next));

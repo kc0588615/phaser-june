@@ -129,6 +129,12 @@ export async function checkSelectionKeys({ tab, base, seed, lap, check, screensh
   }
   {
     await focusCell('10');
+    const open = await keys(RIGHT, LEFT), onward = await keys('Tab'), set = await keys('y');
+    check('guesses: keys: Tab onto the answer that going back took out ends the selection, and Y there sets that answer alone', sorted(open.lit) === '10' && open.focus === '10' && ended(onward) && onward.focus === '11' && sameGuesses(onward, open) && same(Object.entries(set.guesses).sort(), Object.entries({ ...open.guesses, 11: 'yes' }).sort()), JSON.stringify([open, onward, set].map(seen)));
+    await keys('Delete');
+  }
+  {
+    await focusCell('10');
     const open = await keys(RIGHT);
     await evaluate(() => document.querySelector('main [data-notes]').focus());
     const onPanel = await look();
