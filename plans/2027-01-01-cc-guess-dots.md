@@ -670,6 +670,15 @@ SHOULD-CONSIDER:
 
 ## Release
 
+- **PR:** #126, merged 2027-01-02 as `699cbb72e26c9c8741d6031183698cc9e66df83a`. `main` hadn't moved, so there was no rebase.
+- **CI** on `276130f8`, the last commit with code: `check` passes, and so do all four `e2e` jobs, the panel's on its second try (the parked timing check, issue #122). Run: https://github.com/kc0588615/phaser-june/actions/runs/53263424231. The commit after it changed only this plan.
+- **Mended before the merge**, both found by CI: the test's output hung the job, and after a stroke Yes, No and Clear could stay dead on a slow machine (F4, Decisions).
+- **Deploy**, last line: `deploy critter-connect: live at https://critterconnect.org`. Log: `/srv/critter-ai/agent-state/missions/cc-guess-dots/release-deploy.log`.
+- **Smoke:** pass, all 24 lines OK: `version.txt` is the merge, eight pages answer 200, two boards are drawn, the privacy page names the dots, and `live-check.mjs` passes its six points on the live game. Log: `release-smoke.log`, beside the deploy's.
+- **Handoff:** H58, the phone check.
+
+Result: done
+
 ## Decisions
 
 - Architecture (2027-01-01), before the reviews; the reasons stand in Architecture, marked *Arguable*: only scouted guesses count; two right guesses fill a dot, not the suggested three; overflow is lost; Body and Habitat moved from the sketch's colours; the Yes / No / Clear bar stands above the grid. The owner judges these on the built thing (handoff item at the release).
@@ -718,10 +727,11 @@ SHOULD-CONSIDER:
 - 2027-01-02 03:10 UTC · F2: a selection made by keyboard no longer exempts any element from the rule that the focus landing elsewhere ends it, so Tab after going back ends it and Y sets the answer with the focus. Only a drag still remembers what had the focus. The new check failed first on the old code (the focus on the second answer, Y set the first) and passes now; the checks for rows that re-order pass unchanged. Typecheck, lint, 329 unit tests pass; E2E `guesses` 452/452 on a fresh server (470 s). Artifact `$S/e2e-step/`.
 - 2027-01-02 03:29 UTC · F3: a second finger that rests on an answer or a question during a drag no longer highlights it or breaks the drag: only the first finger can hold. Asking whether a pointer drags and ending its press are now two functions. The four new checks failed first on the old code (a highlight, and no Yes, No and Clear) and pass now. Typecheck, lint, 329 unit tests pass; E2E `guesses,card` 648/648 on a fresh server (478 and 408 s). Artifact `$S/e2e-step/`. Only the final verification is left.
 - 2027-01-02 05:10 UTC · Final verification: typecheck, lint, 329 unit tests and the build pass; `live-check.mjs` all OK on the built app; full E2E 5019/5022 in 66 minutes, the three being a gap in the test (Decisions), mended, and `game` run again 1870/1870; website 444/444. Two playtests without a fault (`docs/playtests/2027-01-02-category-dots.md`). Artifact `$S/e2e-final/`. Next: the release.
+- 2027-01-02 07:32 UTC · Release: PR #126 merged as `699cbb72` and deployed; the smoke test passes. Before the merge, two faults that CI showed were mended: the test's output hung the job, and Yes, No and Clear could miss a tap after a stroke (F4; the check failed first, 250/254, then 254/254). CI's E2E now runs on four machines, in some 17 minutes. `guesses` and `requests` here 574/574. H58 is added.
 
 ## Summary
 
-**Right guesses now fill five category dots, and you can drag over hidden answers to guess several at once.** Ready to release.
+**Right guesses now fill five category dots, and you can drag over hidden answers to guess several at once.** Live since 2027-01-02 (PR #126, merge `699cbb72`).
 
 **The dots**
 - One each for Body, Habits, Habitat, Range and Life cycle, each with its own colour and icon. They stand in the grid's corner during a round, on the round-end card ("+2") and in the journal, which counts the full sets.
@@ -747,4 +757,4 @@ SHOULD-CONSIDER:
 - Reviews: Fable, Astra and Gemini approved the design with changes, all made. Astra rejected the code with three faults; all three are mended, each with a check. Both of its smaller points are done too (those checks, and splitting one function in two).
 - Two playtests: no fault. Small things left as they are: after a full set the card can show "+2" under a half-full dot, and during a round nothing says that a dot is already full.
 
-**For the owner:** one phone check, H58, comes with the release: the dots' look and speed, and the drag, with the two other styles.
+**For the owner:** one phone check, H58, is waiting: the dots' look and speed, and the drag, with the two other styles.
