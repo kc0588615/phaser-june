@@ -31,7 +31,7 @@ export async function checkGuesses({ browser, base, seed, setUpPage, watch, chec
     await watchDots(tab);
     await checkRightGuesses({ tab, newTab, closeTab, base, seed, lap, check, screenshot });
     await checkDotsInCorner({ tab, base, seed, lap, check, screenshot });
-    await checkDotsOnCard({ tab, base, seed, lap, check, screenshot });
+    await checkDotsOnCard({ tab, newTab, closeTab, base, seed, lap, check, screenshot });
     check('guesses: the checks ran to the end', true);
   } catch (error) {
     check('guesses: the checks ran to the end', false, error.message);

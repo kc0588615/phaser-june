@@ -165,8 +165,12 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   const { guesses, earned, countRight } = useRightGuesses();
   /** What the device keeps of a round goes by its deal: the board's seed and the mystery. */
   const deal = session && `${session.boardSeed}:${session.round.mysteryId}`;
-  // The dots, and what this play of the round has filled in them.
-  const { dots, gain } = useMemo(() => foldDots(guesses, (guess, at) => at >= startedAt && guess.startsWith(`${deal}:`)), [guesses, deal, startedAt]);
+  // The dots, and what this play of the round has filled in them: its own right cells, kept since it was dealt. Another play
+  // of the deal, before or in another tab, has its own.
+  const { dots, gain } = useMemo(() => {
+    const own = new Set(session && rightCells(session.round, session.pencil).map(cell => `${deal}:${cell}`));
+    return foldDots(guesses, (guess, at) => at >= startedAt && own.has(guess));
+  }, [guesses, session, deal, startedAt]);
   // What this tab's last move filled: only that plays and is said, never another tab's, an old save's or a reload's.
   const moment = useMemo(() => earned && foldDots(guesses, guess => earned.has(guess)).gain, [guesses, earned]);
   const [sheet, setSheet] = useState<Sheet>(null);

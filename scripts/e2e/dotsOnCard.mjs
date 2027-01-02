@@ -8,7 +8,9 @@ import { dotsSince, isQuiet, jumps, markDots, riseOf, setOf } from './dotsWatch.
 import { dealNow } from './finishedRounds.mjs';
 import { JOURNAL, closeJournal, openJournal } from './journalSheet.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
+import { savedRounds } from './savedRounds.mjs';
 import { PHONE, gridIn } from './selectionGrid.mjs';
+import { inFront } from './tabs.mjs';
 import { tooWide } from './tooWide.mjs';
 
 const NARROW = [320, 720];
@@ -17,7 +19,8 @@ const IN_JOURNAL = `${JOURNAL} [data-journal-dots]`;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sum = steps => Object.values(steps).reduce((total, n) => total + n, 0);
 
-export async function checkDotsOnCard({ tab, base, seed, lap, check, screenshot }) {
+/** `newTab`: a second tab on the same device; `closeTab` takes it away. */
+export async function checkDotsOnCard({ tab, newTab, closeTab, base, seed, lap, check, screenshot }) {
   const { page, evaluate, waitFor } = tab;
   const { game, setSize } = gridIn(tab, { base, seed, screenshot });
   await game.deal();
@@ -195,6 +198,32 @@ export async function checkDotsOnCard({ tab, base, seed, lap, check, screenshot 
   await findIt();
   const { gain: old } = await checkCard('and all its right guesses are its own', ofDeal);
   check('guesses: card: with their "+1"', old.filled[category] === 1);
+
+  // ---- The deal replayed in another tab, this round over ----
+
+  await plantGuesses(tab, almost(0, atFirst));
+  await begin(one, guess(0, 0, true));
+  await play('before the other tab\'s replay', one.swaps[0]);
+  await findIt();
+  const isOwn = key => key === keyOf(0, 0);
+  const { gain: ended, card: atEnd } = await checkCard('a round over, its deal not replayed yet: its own "+1"', isOwn);
+  const tabB = await newTab(), gameB = savedRounds(tabB, { base, seed, origin: 'africa' });
+  const other = plannedBoard({ animals: suspects, moves: [{ gems: [gem(1)], beside: suspects[1] }] });
+  await inFront(tabB);
+  await gameB.deal();
+  await gameB.resumeWith(save => { save.board = other.board; save.session.pencil = guess(1, 1, true); }, undefined, gameB.firstDeal());
+  const sameDeal = await dealNow(tabB) === deal;
+  await gameB.playAnd(other.swaps[0], () => true);
+  await tabB.evaluate(() => window.__gridRest());
+  const withBoth = await keptGuesses(tab);
+  check('guesses: card: a replay in another tab counts a right guess this round didn\'t, and it completes a set', sameDeal && keyOf(1, 1) in withBoth && foldKept(withBoth).sets === 1, JSON.stringify({ sameDeal, withBoth }));
+  await closeTab(tabB);
+  await inFront(tab);
+  await reload();
+  await cardUp();
+  const { card: afterReplay } = await checkCard('loaded again after that replay, the older card has its own "+1" alone, and no set', isOwn);
+  const claims = ({ dots, fullSet, note, right }) => ({ under: dots?.under, fullSet, note, right });
+  check('guesses: card: so it claims what it did before', ended.filled[category] === 1 && same(claims(afterReplay), claims(atEnd)), JSON.stringify({ atEnd, afterReplay }));
   lap('dots: whose gain');
 
   // ---- A replay ----
