@@ -68,7 +68,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 ## Stages
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
-- [ ] Architecture: `architect` writes findings and the target design
+- [x] Architecture: `architect` writes findings and the target design
 - [ ] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
@@ -109,6 +109,202 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 
 ## Architecture
 
+Checked on `b4f3e676`, with light read-only queries on live and dev. Nothing was written, and the SQL below has not been run as a whole.
+
+### Findings, by impact
+
+1. **Nine turtles are filed under another number, in three places** (single source of truth; C1, A01, F-01). `db/content/animals/{04,12,15,17,18,19,20,21,22}-*.json:11`, `species.iucn_id`, `iucn.id_no`. The three agree with each other, so the maps show today. Change one alone and that animal loses its map at the next refresh, because both views join `range_polygons.id_no = species.iucn_id`. Fix: one script for both tables, and the nine profiles in the same PR.
+2. **A build can take animals out of play and say "Built."** (fail fast; A02). `scripts/content.ts:209-210` deletes every clue and fact, then loads what the folder holds. `readProfiles` returns `[]` for an empty folder, `assertProfilesReady` (`:98`) finds no problem in nothing, and `load` skips empty lists (`:36`). One missing file drops one animal the same way. Two builds can also cross: each statement sees the other's commit, so the second deletes an animal the first just added. Fix: part 5.
+3. **Three commands write to whatever `DATABASE_URL` says** (fail fast; C6, A03, F-03). `content.ts:162,204`, `iucn.ts:130-132`, `import-natural-earth.mjs:11-17,97`. `connect()` falls back to `.env.local`, which is live as a superuser (`connect.ts:8`). None sets a lock timeout, so a blocked write waits for ever. Fix: part 4.
+4. **A missing map is one line in a log** (fail fast; A05). `content.ts:189` prints "no range map", keeps that animal's old countries and goes on writing the other files. `build` never looks at the polygons. Fix: part 6.
+5. **Nothing compares the two numbers a profile holds** (C2). `checkProfile` (`src/clueGame/profiles.ts:384-386`) asks only that `iucnId` is a whole number. That is how finding 1 got in. Fix: part 3.
+6. **The one good check is private to one script** (DRY). `LOAD_ROLES` and its test sit inside `trace-range.ts:342,354-364`. Fix: part 4.
+7. **Small:** once the build reads `range_polygons`, `range_traced` must exist (the view is made of it), so the `to_regclass` branch in `content.ts:205-208` can never be false. Drop it and always run `assertTracedRangesTrue`.
+
+**Fine as they are:** each of the three scripts already has exactly one write transaction, with every database read inside it. The app never reads `iucn_id`. `/pool/` and `/places/` sort their animals by id, so rows that move on disk change no answer. `scripts/birdRef/guard.ts` stays: it is stricter (dev only), has its own tests and isn't in the brief. Tiny ranges: part 7.
+
+### 1. The renumbering: `db/proposals/07-renumber-nine-turtles.sql`
+
+House style of 02 to 06: a header with the commands and the risk, `-v target=`, one transaction, `1 / (…)::int` guards. The same file is the rollback, with `-v rollback=true`. So what is proved on dev is what would run on live, and no check is written twice.
+
+```sql
+\if :{?rollback} … \else \set rollback false \endif   -- each on its own line
+\if :rollback   -- from_col=correct, to_col=wrong; otherwise from_col=wrong, to_col=correct
+BEGIN ISOLATION LEVEL READ COMMITTED;       -- iucn_one_source refuses any other level
+SET LOCAL lock_timeout = '5s';
+SET LOCAL search_path = public;
+-- guard_target and guard_role, as in 06
+LOCK TABLE species, iucn, range_traced IN SHARE ROW EXCLUSIVE MODE;
+CREATE TEMP TABLE nine ON COMMIT DROP AS
+SELECT species_id, :from_col AS was, :to_col AS becomes, map_md5, rest_md5
+FROM (VALUES (4, 9605, 17585, '72049f74…', 'e5b90cee…'), …) AS t(species_id, wrong, correct, map_md5, rest_md5);
+```
+
+- **The table** holds the brief's three columns and, per animal, two fingerprints from the Baseline, which are the same on live and dev: `md5(ST_AsEWKB(wkb_geometry))` for the polygon, and `md5((to_jsonb(i) - 'id_no' - 'wkb_geometry')::text)` for every other column. Before and after are compared with the same constants.
+- **Lock, then check.** The lock keeps every other writer out (build, import, trace load) and no reader: players wait for nothing. At `READ COMMITTED`, each check after it sees the latest commit.
+- **Before:** first print the nine rows as they stand. Then: all nine species hold `was`; each `was` has exactly one `iucn` row and both fingerprints match; no `becomes` in `species`, `iucn` or `range_traced`; no species without a range polygon.
+- **The writes:** `UPDATE species`, then `UPDATE iucn`, joined to `nine`, each `RETURNING` into a count that must be 9. So 18 rows, or none. The order doesn't matter: there is no foreign key, `iucn_one_source` looks only at `range_traced`, and the old and new numbers don't overlap, so `species_iucn_id_key` can't trip halfway.
+- **After, before `COMMIT`:** all nine species hold `becomes`; each has one `iucn` row with both fingerprints; no `was` is left in the three tables; no species without a range polygon.
+- **A repeat run** stops at the first guard with the printed rows showing why, and changes nothing. If the connection drops at `COMMIT`, ask `SELECT iucn_id FROM species WHERE id = 4`: 17585 means it is done.
+- **The header** says dev's run time, and for live "straight after this file's merge; `species` 4 has `iucn_id` 17585 where it has run". That line can't go stale on `main`, as 06's did.
+
+**Who and how.** The mission session, with `./scripts/db`.
+- **Dev**, under the dev-copy guard, in this order: with the new profiles and the old numbers still there, run `content -- ranges` and `content -- build` (both must refuse: the order trap, for real); apply; apply again (refuses); roll back; apply. Leave it applied.
+- **Live**, in the release, after the merge, the deploy and its smoke test:
+  1. Read the nine rows and save both API answers again.
+  2. Run `pg-backup.sh`, and go on only at `backup ok: <file>`, with the file listed on the server.
+  3. Run the script once.
+  4. Prove from outside, as `critter_reader`: the nine fingerprints under the new numbers, 117 joined, and both views' row fingerprints unchanged.
+  5. `schema-check.sql` equals the Baseline's. Compare the API answers as `jq -S` output, so key order can't matter.
+- **If a check inside the script fails,** nothing was written: keep the release, add the handoff item. **If the outside proof fails after the commit,** also stop and hand off. The rollback on live waits for the owner's word, because his yes covers one write.
+
+### 2. The order trap
+
+| When | Build from merged `main` on live | Build from an old checkout on live |
+|---|---|---|
+| After the merge, before the live write | **Refused** by part 6, all nine named, nothing deleted | Writes the old numbers, which live still has: no harm |
+| After the live write | Passes, and changes no number | **Puts the nine old numbers back.** The maps go at the next refresh |
+
+- Part 6 closes the first row because it joins on the **profile's** number, never on `species.iucn_id`.
+- No code can close the last cell: an old checkout has the old script. That is the handoff item: pull `main` first, then `npm run content -- build --target phaser_june`. It heals: pull `main`, build again, refresh if the views were refreshed meanwhile. The polygons are never touched.
+- Players see nothing in between. Nothing in the app reads the number, and a refresh at any moment finds both tables in step.
+- If the live write fails, this state simply lasts: the game is right, and live builds refuse until it is settled.
+
+### 3. `checkProfile`
+
+One rule after `:386`, and no parser. The link must be exactly the page for that number:
+
+```ts
+if (profile.redList?.url && !new RegExp(`^https://www\\.iucnredlist\\.org/species/${profile.iucnId}/\\d+$`).test(profile.redList.url))
+  problems.push(`iucnId ${profile.iucnId} isn't the number in redList.url ${profile.redList.url} (https://www.iucnredlist.org/species/<iucnId>/<assessment id>)`);
+```
+
+- All 117 links have this form today, and 108 match.
+- An odd link (another site, `http`, no assessment, a `#` part) fails with the same line, which shows the right form. A missing link keeps today's "redList needs category, year and url" and gets no second line.
+- It reaches `npm test`, `preview`, `ranges` and `build` with no other change, since all four call `checkProfile`.
+
+### 4. One target guard: `scripts/target.ts`
+
+```ts
+const OWNERS = { phaser_june_dev: 'critter_dev', phaser_june: 'postgres' } as const;  // was LOAD_ROLES
+export type Target = keyof typeof OWNERS;
+export function parseTarget(name: string | undefined): Target;            // throws: --target must be … or …
+export function targetRefusal(target: Target, seen: { db: string; role: string }): string | null;  // today's words
+/** The one way a script opens a write: a transaction that gives up on a lock after 5 s and is on the target, or throws. */
+export async function writeTo<T>(sql: postgres.Sql, target: Target, work: (tx: postgres.TransactionSql) => Promise<T>): Promise<T>;
+```
+
+- **Inside the transaction, first thing:** `writeTo` sends `SET LOCAL lock_timeout = '5s'`, then reads `current_database()` and `current_user`, then runs `work`. A script can't open a write and forget the check.
+- **Four callers** swap `sql.begin(` for `writeTo(sql, target, `: `content.ts` build, `iucn.ts` import, `import-natural-earth.mjs`, and `trace-range.ts` load, which loses `LOAD_ROLES` and its own test. The loader gains the lock timeout, so a second load of the same bird gives up after 5 s where it waited.
+- **`.mjs` and TypeScript:** `import-natural-earth.mjs` imports `./target.ts` as it is. Node 24 strips the types itself; the repo pins Node 24, and I tried it on 24.21. So `target.ts` holds only erasable types and one `import type`, and its header says so. The `.mjs` still takes its URL from the environment only.
+- **The commands.** `parseTarget` runs before any file is read or any connection is made.
+  - `npm run content -- build --target phaser_june_dev|phaser_june [--remove <id>]…`
+  - `npm run iucn -- import <file.shp> "<Genus species>" … --target phaser_june_dev|phaser_june`
+  - `node scripts/import-natural-earth.mjs <countries.geojson> --target phaser_june_dev|phaser_june`
+- These three parse with Node's `util.parseArgs`, which refuses an unknown flag or a flag with no value. The modes that don't write (`find`, `check`, `ranges`, `photos`, `preview`) refuse `--target` and `--remove`.
+
+### 5. No animal dropped without a name
+
+- **Playable** means what the game means: the animal has a row in `species_deduction_clues` (`pool.ts:80`, and both views). A `species` row with no clues is already out of play and doesn't count.
+- **No profiles at all:** `assertProfilesReady` throws "No profiles in db/content/animals". That covers `ranges` too. No flag gets past it.
+- **In the build's transaction, before the first `DELETE`:**
+  1. `LOCK TABLE species_deduction_clues IN SHARE ROW EXCLUSIVE MODE`. Two builds now run one after the other, and the second sees what the first wrote, or gives up after 5 s. Players still read.
+  2. Read the playable animals, with names.
+  3. Leaving = playable, minus the animals in `rows.clues` (what this build will write).
+  4. Leaving must equal the `--remove` ids exactly. Otherwise throw one line that names every difference.
+- **A named id that isn't leaving is refused,** whether its profile is still there or it is already out of play. It is a typo or an old command, and a wrong id must not pass beside a right one. So the same `--remove` line works once; after that, run without it.
+- `--remove` may repeat, and takes whole numbers only.
+- A removal does what it does today: the clues and facts go, the `species` row stays.
+
+Lives in `content.ts` as `assertOnlyNamedLeave(tx, clueAnimals, named)`.
+
+### 6. No animal without a map
+
+`assertEveryAnimalMapped(tx, profiles)` in `content.ts`, used by both commands:
+
+```sql
+SELECT p.id FROM json_to_recordset($1::json) AS p(id integer, iucn_id bigint)
+WHERE NOT EXISTS (SELECT 1 FROM range_polygons r WHERE r.id_no = p.iucn_id) ORDER BY p.id
+```
+
+- It names every animal it finds, with its `iucnId`. Traced birds count, since `range_polygons` holds them. No stored polygon is null or empty today, and both loaders refuse one, so a row is enough.
+- **`ranges`:** in its read-only transaction, before the long query. Then build every new `range` in memory, throwing if an animal has no result, and only then write the first file. Today it writes as it goes.
+- **`build`:** before the lock and the deletes. It takes no lock on the maps: a map deleted a second after a build does the same harm.
+- The build's order is then: target, traced credits, maps, lock, leaving animals, delete, load.
+
+### 7. Tiny ranges: closed, nothing changes
+
+- **Light mode:** I looked at `$S/tiny-before/sheet.png`. All three are marked and easy to find on the journal map and on the globe, phone and desktop. That is the brief's "If all show clearly, change nothing and say so".
+- **Dark mode needs no look.** The globe's map has one set of colours in both modes. The journal's mark (`#6fa8bc`) and land are fixed too, and only the sea changes: the mark is 5.39 to 1 on the dark sea (`#1f2e2b`), against 2.39 on the light one. Dark is the easier case.
+- The light sea's 2.39 is the colour of all 117 range maps, not of the tiny ones. Changing it is a redesign the brief doesn't ask for. One line in the Summary.
+
+### 8. How each refusal is tested
+
+Every one on `phaser_june_dev` only. To test "wrong database", connect to **dev** and say `--target phaser_june`; never the other way round.
+
+**`tests/db/write-guards.sh`**, beside the other dev-only scripts, under the dev-copy guard. It copies `scripts`, `src`, `db`, `package.json` and `tsconfig.json` to a temporary folder and links `node_modules` (5 MB; tried with `preview`). It edits profiles only there. The folder has no `.env.local`, so a lost setting stops with "DATABASE_URL is required" and can't reach live. Each case must exit non-zero with the expected words, leave one fingerprint of the content tables, `iucn` and the countries unchanged, and leave every profile file unchanged. Its output is the artifact.
+
+What can go wrong, written before the code:
+
+| | Failure | Shown by |
+|---|---|---|
+| T1 | No `--target`, an unknown one, or a misspelt flag is accepted | the script, all three commands |
+| T2 | Right role, wrong database is accepted | the script, all four callers |
+| T3 | Right database, wrong role is accepted | `tests/db/target.test.ts` (dev has one login) |
+| T4 | The check runs after a write, or outside the transaction | the script: fingerprint unchanged |
+| T5 | A held lock blocks for ever | the script: one session holds the clue table, the build gives up in about 5 s |
+| T6 | The right target is refused | `iucn` import of a made-up shapefile whose id dev already has (skips, writes nothing); a broken country shape (gets past the guard, fails, rolls back); the build below |
+| R1 | An empty folder builds | the script |
+| R2 | One missing profile builds, or the message names only the first of two | the script |
+| R3 | `--remove` with another id, an id that stays, or `abc` passes | the script |
+| R4 | A named removal is refused; a new animal, or a row already out of play, counts as leaving | the accepted runs below |
+| R5 | A second build commits between the check and the delete | T5's lock, which is the same one |
+| M1 | `ranges` writes some files before it refuses | the script: a profile with a free number in both fields |
+| M2 | `build` deletes before it refuses, or checks `species.iucn_id` | the script; the order trap on dev |
+| M3 | A traced bird counts as having no map | the accepted runs |
+| P1 | A number that isn't the link's passes, a number that only starts it too (`901` for `9017`), or the assessment's own number | `tests/clueGame/content.test.ts` |
+| P2 | An odd link passes (the forms in part 3) | the same |
+| P3 | A missing link crashes, or gives two lines | the same |
+| P4 | A good profile is refused | the test there today, over all 117. It fails on the nine until they are corrected |
+
+So only T3 and P1 to P3 get isolated tests. The rest run the real commands.
+
+**The accepted runs, once, on dev after the renumbering, with no CI run in progress:**
+1. `content -- ranges` leaves `git diff db/content` empty: the new numbers find the same maps.
+2. In the copy, without one profile: `build --remove <id>` passes. The same build without `--remove` passes too (already out of play), and with it refuses.
+3. From the worktree: the full build passes and puts the animal back (a new animal is fine). The four content tables' fingerprints equal those from before step 2.
+
+`docs/SHAPEFILE_BEST_PRACTICES.md:67` asks for care before building a branch into dev. Here the rows end byte for byte as they were, and dev's pool is one animal short for seconds.
+
+### 9. Lines that become false
+
+- `AGENTS.md:37`: the owner's build command.
+- `docs/CONTENT_SOURCES.md:9` and `docs/DEPLOY.md:78`: the build command.
+- `docs/SHAPEFILE_BEST_PRACTICES.md`:
+  - `:18` and `:51`: the import command.
+  - `:38`: the readers of `range_polygons` now include `build`.
+  - `:56`: "no range map … stop" becomes a refusal before any file.
+  - `:59`: the command, and what it refuses.
+  - `:65`: the dev build.
+  - `:72`: a removed profile needs `--remove <id>`.
+- `docs/DATABASE_SCHEMA.md:28`, `:224`, `:235`, and the comment at `docs/schema/phaser-june.mmd:134`: what `build` reads.
+- In code: the headers of `content.ts` and `iucn.ts`, the usage lines of `iucn.ts` and `import-natural-earth.mjs`, and the `iucnId` comment at `profiles.ts:37`.
+- **Left alone:** the code line numbers in `DATABASE_SCHEMA.md` (the page dates them itself), old research notes and plans, `db/schema.sql` (no schema change), and `docs/DATABASE_ACCESS.md` and `docs/CLUE_MATCH.md` (nothing in them turns false). No CI job, deploy script or skill calls these commands.
+
+### Rejected
+
+- **Import IUCN's shapefiles for the nine** (C1, F-01): the brief keeps the drawn polygons.
+- **A separate rollback file:** the same checks twice, and dev would prove a different file.
+- **The live write before the merge:** the brief sets the order, and a build from old `main` would undo it.
+- **`build` refuses when it would change a number in `species`:** a changed number is a normal content change (`SHAPEFILE_BEST_PRACTICES.md:72`). The map is what matters.
+- **The check in `connect()`:** reads would need a target, and it would run outside the transaction.
+- **An `assertTarget(tx)` that each script calls:** it can be forgotten, and it would both set and check.
+- **`import-natural-earth` as TypeScript with `connect()`:** it would begin to read `.env.local`, which is live, and change a documented command.
+- **Folding in `bird-ref`'s guard:** another rule, working, tested, not asked for.
+- **A percentage limit, or `--allow-removals` with no ids:** one lost animal would still pass.
+- **An advisory lock for builds:** it works only if every writer takes it; a table lock holds for all.
+- **A `CHECK` on `species`, an idle timeout, full content checks in the build, a count check for the country file, loading the countries in one statement:** out by the brief, or not in it.
+
 ## Architecture review (Fable)
 
 ## Architecture review (Astra)
@@ -131,5 +327,6 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 ## Log
 
 - 2027-01-02 12:48 UTC · Baseline: typecheck, lint, 329 unit tests and the build pass; E2E `journal,groups,requests` 986/986. The brief's nine rows hold on live and dev, and their polygons' md5 are kept for the proof. The three tiny ranges show on the journal map and the globe, phone and desktop. No code or data changed.
+- 2027-01-02 12:58 UTC · Architecture: seven findings and the design. One SQL file renumbers and rolls back; one shared target guard (`scripts/target.ts`) for four write scripts; build and ranges refuse a lost animal or map; tiny ranges need no change. Only read-only queries ran; the SQL hasn't been run as a whole yet. No code or data changed.
 
 ## Summary
