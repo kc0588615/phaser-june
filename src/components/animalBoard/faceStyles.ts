@@ -1,7 +1,7 @@
 // Where a face's marks (faceMarks) stand in CSS, in a positioned box whose font size is a lone emoji's. Plain styles, because
 // the flying gem (useShownOrders.ts) is made without React.
 import type { CSSProperties } from 'react';
-import { EMOJI_FONT, FACE_EDGE, FACE_EDGE_BLUR, FACE_INK, FACE_SQUARE, FACE_Y, LETTER_FONT, faceMarks, type FaceMark } from '@/game/faceGlyphs';
+import { EMOJI_FONT, FACE_EDGE, FACE_EDGE_SHADOWS, FACE_INK, FACE_SQUARE, FACE_Y, LETTER_FONT, faceMarks, type FaceMark } from '@/game/faceGlyphs';
 import type { GemType } from '@/game/constants';
 
 interface PlacedMark { text: string; style: CSSProperties }
@@ -12,9 +12,9 @@ function placed({ size, x, y }: FaceMark, middle: string): CSSProperties {
   return { position: 'absolute', left: from('50%', x), top: from(middle, y), transform: 'translate(-50%, -50%)', fontSize: `${size}em`, lineHeight: '1', whiteSpace: 'nowrap' };
 }
 
-const EDGE = `0 0 ${FACE_EDGE_BLUR}em ${FACE_EDGE}`;
+const EDGE = FACE_EDGE_SHADOWS.map(({ x, y }) => `${x.toFixed(3)}em ${y.toFixed(3)}em ${FACE_EDGE}`).join(', ');
 const LETTERS: CSSProperties = { fontFamily: LETTER_FONT, fontWeight: 'bold', color: FACE_INK };
-const EMOJI: CSSProperties = { fontFamily: EMOJI_FONT, textShadow: `${EDGE}, ${EDGE}` };
+const EMOJI: CSSProperties = { fontFamily: EMOJI_FONT, textShadow: EDGE };
 
 /** In the text's own ink, in a square box. */
 export const marksInText = (face: string): PlacedMark[] => faceMarks(face).map(mark => ({ text: mark.text, style: placed(mark, '50%') }));

@@ -222,7 +222,7 @@ The board's picture panel shows each question and each witness note as a picture
 - Land, fresh water, sea and coast are one scene, cut through from the side, with a pin at the surface: only what is under the pin differs. By day, at night, at dawn & dusk and day & night share a ground line with a disc above it: only the sky differs.
 - Each picture must say its word alone: two of a set are rarely seen in one round.
 - The answer never changes a drawing. It is a band round it: green and ✓ for yes, hatched and ✗ for no. What tells a picture stays clear of the sign, at the lower right: look at it answered, at the smallest size, in grey.
-- The gem's face (`clueFaces.ts`) shows the same subject. Look at it on all four clue gems, at 19 px.
+- The gem's face (`clueFaces.ts`) shows the same subject. Look at it on all four clue gems, at 19 px (`gem-faces.png` of the test below, which also checks that an emoji's edge stands out from each gem).
 
 **Rules.**
 

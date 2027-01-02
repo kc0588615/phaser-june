@@ -551,7 +551,7 @@ Four steps of work and one fix from the code review (S5), then the final verific
     - `handoff-item.md`, the draft of H59: see item 8 of **Verification**.
   - **Check:** `bash -n $S/release-smoke.sh`; `live-check.mjs https://play.critterconnect.org` says BAD on checks 1 to 5 today, and `live-check.mjs http://localhost:3100` on (L) says OK on all; (Q). No (E).
 
-- [ ] **S5. A solid edge round the gems' emoji, and its contrast read from what is drawn.** From Astra's code review, must-fix 1.
+- [x] **S5. A solid edge round the gems' emoji, and its contrast read from what is drawn.** From Astra's code review, must-fix 1.
   - **Why:** D5 promises 3 to 1, but the edge is a blur, and `drawings.mjs` compares only its colour value with the gem. Measured at 19 px with `$S/scripts/edge-contrast.mjs <out.png>` (a second): on orange and blue at most 18% of an emoji's outline reaches 3 to 1, on any of 12 faces; the moon 0% on all four gems. With a solid edge of .06em in the same colour, every other face has 60 to 100% at 19 px and 92 to 100% at 28 px. The moon has 38 to 50% at 19 px, in part because rays from the middle fit a crescent badly. Picture: `$S/edge-contrast.png`, each gem blurred, then solid.
   - **E2E first.** `scripts/e2e/drawings.mjs`: replace "the edges of the gems' emoji are" (a colour value) with one that reads pixels: every emoji face of `clueFaces.ts` on each clue gem, drawn by the app's own `FaceIcon` at 19 px and 3x, compared with the same gem without a face, in a band round the glyph's outline. Follow the outline itself, not rays from the middle, so that the moon is measured fairly. Measure each mark of a two-emoji face, where the other doesn't cover it. Set the share of the outline that must reach 3 to 1 from what is measured, and write it down here with the reason; don't set it low to pass. It must fail on today's blur. Under a minute.
   - **App:** `faceGlyphs.ts` (`FACE_EDGE_BLUR` becomes the edge's width, its comment too), `faceStyles.ts` (shadows without blur, in eight directions), `faceTextures.ts` (the same eight on the board; read how Phaser offsets a shadow in `node_modules/phaser`, and keep the padding wide enough). One list of the directions, shared. Letters stay as they are. Widen the edge only if 19 px needs it, and look at 🪡 and 🌾, whose thin lines it can fill.
@@ -559,6 +559,7 @@ Four steps of work and one fix from the code review (S5), then the final verific
   - **Look and readers:** `look-faces.mjs <folder> boards` on (L), light and dark. Then the blind faces sheet, made again by `sets.mjs`, for two new readers under S3's rules: none that read right before reads wrong. Add a row to **Reader tests**.
   - **Made again after:** the sheet `docs/playtests/2027-01-02-picture-pairs.png` (`before-after.mjs`), looked at. D5's line in **Decisions**, if the words change.
   - **Check:** (Q); (D); `revised-check.mjs`; `revised-faces.mjs`: row arrows 0%; the fingerprint `c2a54f37`; (E) with `panel,chapter,deals`; (A).
+  - **The share, as measured:** 90% of each mark's outline, read within 2 px of a 3x screenshot (under one CSS px). The faintest of the 180 emoji and gems has 94% (🍖 on green), most have 100%; the 4 points between are room for another version of the emoji font. The blur had 0 to 90%, and 170 of the 180 failed.
 
 - [ ] **V. Final verification, the artifact, the Summary and the owner's item.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, and `status: done`.
 
@@ -579,6 +580,7 @@ Four steps of work and one fix from the code review (S5), then the final verific
 | Faces: the others | right | right, but one reader of six swapped ⏳ and 🕰️ as a guess; those emoji are the old ones | pass, by decision |
 | 🟫 goes with land's card | | yes, both | pass |
 | 🌵 alone | | "desert" first, both: spare 🪡 used | pass after the change |
+| Faces again with the solid edge (S5), 2 new readers | 36 of 38 at the worst (⏳ and 🕰️ swapped) | 38 of 38 each; 🪡 and 🌳🌾 "hard to make out" at 19 px, but named | pass |
 | Truth, 1 reader | | the redraws false for no animal; no note taken for a scene | pass |
 
 ## Verification
@@ -689,7 +691,7 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - **D2:** the seven grounds show their own colour from the start. Fable and Astra keep it; Gemini raises nothing.
 - **D3 (revised):** one yes and one no for every drawing: a green band with ✓, or a hatched band with ✗, round the whole card. The picture inside stays whole. Weights and maps keep theirs.
 - **D4:** the gems keep emoji; no drawn marks.
-- **D5 (revised):** on a gem, an emoji gets a thin dark edge (#383329), and letters are black with no edge, on the board and in the app.
+- **D5 (revised; solid since S5):** on a gem, an emoji gets a thin, solid dark edge (#383329, .07em wide), and letters are black with no edge, on the board and in the app.
 - **D6:** savanna's face is two emoji, 🌳🌾, overlapped in the room of one.
 - **D7 (revised):** groups' face is 👥👥, overlapped the same way, not 👤👥. Spare: 👪.
 - **D8 (revised):** land's face is 🟫, a block of earth, not 📍. Spare: 👣.
@@ -714,6 +716,9 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - **S4, the release's check 4 covers the smallest screen too,** and `live-check.mjs <base> <folder>` also saves a screenshot of each picture it reads.
 - **Code review, must-fix 1 accepted.** The edge's colour passes 3 to 1, the blurred edge as drawn doesn't. So S2's "3.22 or more" for the edge is true of the colour only. S5 mends it.
 - **Code review, for the Summary:** the chapter E2E reads a face's text, which a hidden or cut emoji would pass too; the body and life pictures had no naming readers, though their answered cards have the new bands; a face inside text is read aloud (S2 kept that on purpose, as the bare emoji was).
+- **S5, the edge is .07em wide,** not .06: at .06 the landscape faces (🏞️ on orange and blue, 🌅 and 🏜️ on blue) had only 75 to 85% of their outline clear at 19 px. At .08 it gets heavy and uneven, and starts to fill 🪡 and 🌾.
+- **S5, the board is read within 5 px of the outline,** not 2 (`$S/scripts/board-edge.mjs`): its canvas has one pixel for three of the screen's, as on `main`, and rounds a glyph to its own pixels. The old blur still fails that reading (0 to 67%).
+- **S5, for Verification 5:** the check "the edges of the gems' emoji are at least 3 to 1" became two in `scripts/e2e/gemFaces.mjs`: every emoji face was read on every gem, and each stands out along 90% of its outline.
 
 ## Log
 
@@ -729,5 +734,6 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - 2027-01-02 09:53 UTC · S3: fifteen fresh readers. Every place, habit and pair of the new pictures is named right, small and grey and answered too; fresh water and the sea are told apart alone and are now one set; the seven failing faces are read right. One face sent back: spines is 🪡, because a cactus alone says desert. One redraw tried and dropped: caves beside rocky places still isn't one set. Checked: typecheck, lint, 329 unit tests; the same questions alike, with every spare too; deck fingerprint `c2a54f37`; the drawings are those the readers saw; E2E `chapter,deals` 1012/1012.
 - 2027-01-02 09:59 UTC · S4: the before-and-after sheet, `docs/playtests/2027-01-02-picture-pairs.png` (all 38 drawn questions by set, 659 kB; the script stops if one is missing), and the release's tools in `$S`: `scripts/live-check.mjs`, `release-smoke.sh`, `handoff-item.md`. Checked: the whole sheet looked at; `live-check.mjs` says OK on every check on the dev server, and BAD on checks 1 to 5 on today's live site; `bash -n` passes, the smoke itself runs at the release; typecheck, lint, 329 unit tests.
 - 2027-01-02 10:04 UTC · Code review (Astra): approve with changes, one must-fix: the emoji's dark edge is a blur, so it doesn't reach the 3 to 1 that the check says. Checked: measured on 12 faces, four gems and two sizes (`$S/scripts/edge-contrast.mjs`); it is so, and a solid edge mends most of it. Added as S5. No code changed.
+- 2027-01-02 10:31 UTC · S5: a solid edge round the gems' emoji, .07em wide, on the board and on the screen from one list. Red first: on the blur 170 of 180 emoji and gems failed the new pixel check; now each stands out along 94% or more of its outline at 19 px. The board's own texture, read from screenshots of three rounds with the moon on three gems: 95% or more (the blur: 0 to 67%). Checked: typecheck, lint, 329 unit tests; alike questions the same, with every spare; row arrows hide 0% of every face; deck fingerprint `c2a54f37`; two new readers name 38 of 38 each; E2E `panel,chapter,deals` 1600/1600. Seen (`$S/look-s5/`): the boards of South America 75 and Africa 94 with their toys, and South America 29. The before-and-after sheet made again and looked at.
 
 ## Summary

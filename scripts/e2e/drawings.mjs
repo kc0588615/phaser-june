@@ -8,6 +8,7 @@
 //   drawings-blind-small-no-<group>.png, drawings-blind-small-yes-<group>.png   its questions, small and grey, answered: the hardest to read
 //   drawings-words-<group>.txt   the group's words and five that have no picture
 //   drawings-key.json            the answers: never give it to a reader
+// and gem-faces.png, the emoji on the gems (gemFaces.mjs).
 // The e2e's `panel` part calls it. Alone, without a server: node scripts/e2e/drawings.mjs <folder> <seed>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { openPage, startBrowser } from '../cdp.mjs';
 import { contrast } from '../contrast.mjs';
 import { bundleSrc } from './bundleSrc.mjs';
+import { checkGemFaces } from './gemFaces.mjs';
 
 /** A reader names a group at a time: a sheet of them all would be shrunk when an agent opens it. */
 const GROUP_OF = { body: 'body', habits: 'habits', habitat: 'places', range: 'places', life: 'life' };
@@ -56,7 +58,7 @@ async function appDrawings() {
     import { signCategory, signPhrase } from '@/clueGame/signs';
     import { CluePicture } from '@/components/animalBoard/CluePicture';
     export { CLUE_GEMS } from '@/clueGame/animalBoard';
-    export { FACE_EDGE, FACE_INK } from '@/game/faceGlyphs';
+    export { FACE_INK } from '@/game/faceGlyphs';
     export { PAINT } from '@/components/animalBoard/RegionMap';
     export { GROUND_LINES, SCENE_PAINT } from '@/components/animalBoard/tagDrawings';
     export { mulberry32, shuffled } from '@/lib/seededRng';
@@ -72,7 +74,7 @@ async function appDrawings() {
 
 /** `tab`: a page of its own. `screenshot(name, tab)` saves what the tab shows in `outDir`. */
 export async function checkDrawings({ tab: { page, evaluate }, tab, seed, outDir, check, report, screenshot }) {
-  const { entries, undrawn, draw, GROUND_LINES, SCENE_PAINT, PAINT, CLUE_GEMS, FACE_EDGE, FACE_INK, mulberry32, shuffled } = await appDrawings();
+  const { entries, undrawn, draw, GROUND_LINES, SCENE_PAINT, PAINT, CLUE_GEMS, FACE_INK, mulberry32, shuffled } = await appDrawings();
   const groupOf = ({ category }) => GROUP_OF[category];
   const groups = [...new Set(Object.values(GROUP_OF))].map(name => ({ name, drawn: entries.filter(entry => groupOf(entry) === name) })).filter(({ drawn }) => drawn.length > 0);
 
@@ -128,7 +130,6 @@ export async function checkDrawings({ tab: { page, evaluate }, tab, seed, outDir
   check('drawings: no two have the same picture', entries.length > 0 && twins.length === 0, JSON.stringify(twins));
 
   const gemColours = CLUE_GEMS.flatMap(gem => [...readFileSync(`public/assets/evidence/${gem}.svg`, 'utf8').matchAll(/stop-color="(#\w{6})"/g)].map(([, colour]) => [`${gem} ${colour}`, colour]));
-  const onGems = ink => gemColours.map(([name, colour]) => [name, contrast(ink, colour)]);
   const contrasts = {
     grounds: Object.entries(GROUND_LINES).flatMap(([ground, { fill, line }]) => [[`${ground} on its fill`, contrast(line, fill)], [`${ground} on the paper`, contrast(line, PAINT.paper)]]),
     scenes: [['wave on water', contrast(SCENE_PAINT.wave, PAINT.water)], ...Object.entries({ water: PAINT.water, earth: SCENE_PAINT.earth, rock: SCENE_PAINT.rock }).map(([name, fill]) => [`ink on ${name}`, contrast(PAINT.ink, fill)])],
@@ -138,12 +139,12 @@ export async function checkDrawings({ tab: { page, evaluate }, tab, seed, outDir
     check(`drawings: ${what} at least ${least} to 1 on what is behind them`, pairs.length > 0 && faint.length === 0, JSON.stringify(faint));
   };
   for (const [kind, pairs] of Object.entries(contrasts)) readable(`the ${kind}' lines are`, pairs, CONTRAST_MIN);
-  const faces = { letters: onGems(FACE_INK), edge: onGems(FACE_EDGE) };
+  const letters = gemColours.map(([name, colour]) => [name, contrast(FACE_INK, colour)]);
   check('drawings: every clue gem has its colours in its file', CLUE_GEMS.every(gem => gemColours.some(([name]) => name.startsWith(gem))), JSON.stringify(gemColours));
-  readable("the letters on the gems' faces are", faces.letters, LETTERS_MIN);
-  readable("the edges of the gems' emoji are", faces.edge, CONTRAST_MIN);
+  readable("the letters on the gems' faces are", letters, LETTERS_MIN);
   const rounded = pairs => Object.fromEntries(pairs.map(([name, ratio]) => [name, Math.round(ratio * 100) / 100]));
-  report.drawings = { groups: Object.fromEntries(groups.map(({ name, drawn: list }) => [name, list.map(entry => entry.key)])), sheets, grounds: rounded(contrasts.grounds), scenes: rounded(contrasts.scenes), faces: { letters: rounded(faces.letters), edge: rounded(faces.edge) } };
+  report.drawings = { groups: Object.fromEntries(groups.map(({ name, drawn: list }) => [name, list.map(entry => entry.key)])), sheets, grounds: rounded(contrasts.grounds), scenes: rounded(contrasts.scenes), letters: rounded(letters) };
+  await checkGemFaces({ tab, check, report: report.drawings, screenshot });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
