@@ -514,7 +514,7 @@ Four steps of work, then the final verification. One item is one session. "§1" 
     - measured in the page: a guide row, a log line, the status line and a clue grid head are as high with 🌳🌾 as with 💧.
   - **Check:** (Q); (D); `revised-check.mjs`: alike groups the same as at `699cbb72`, with every spare too; `revised-faces.mjs`: row arrows 0% for every face; the decks: `node scripts/run-typescript.mjs scripts/balance-044.ts --deals | tail -1` prints `8. Fingerprint of the decks: c2a54f37` (one second, no database); (E) with `chapter,card,deals,guesses`, about 22 min; (A). `card` is there because the guide card's rows change.
 
-- [ ] **S3. Reader tests, and what they send back.** §7, §3 "If a redraw reads worse", §5 "If a face reads worse". Needs S1 and S2. This step decides what the owner gets.
+- [x] **S3. Reader tests, and what they send back.** §7, §3 "If a redraw reads worse", §5 "If a face reads worse". Needs S1 and S2. This step decides what the owner gets.
   - **Sheets.** (D) into `$S/after/drawings` with seed 102. `$S/scripts/sets.mjs <folder> <seed>` into `$S/after/sets` with seed 12, after these changes, tools only, nothing in the repo:
     - the gem is the app's `FaceIcon`, on a page of (L) for its styles and gem files (the model is `scripts/e2e/dotsPage.mjs`); keep the old `gem` function for S4;
     - two more pairs: fresh water / coasts, land / coasts;
@@ -552,6 +552,25 @@ Four steps of work, then the final verification. One item is one session. "§1" 
   - **Check:** `bash -n $S/release-smoke.sh`; `live-check.mjs https://play.critterconnect.org` says BAD on checks 1 to 5 today, and `live-check.mjs http://localhost:3100` on (L) says OK on all; (Q). No (E).
 
 - [ ] **V. Final verification, the artifact, the Summary and the owner's item.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, and `status: done`.
+
+### Reader tests
+
+2027-01-02, in S3. All answers: `$S/after/answers.md`. "Small" is the smallest card, grey, as a no, a yes and open.
+
+| Test | Before | After | |
+|---|---|---|---|
+| Naming places, 4 readers | right at full size (cc-question-variety) | 56 of 56 each, small and large; nothing taken for "lives in trees" | pass |
+| Naming habits, 2 readers | the same | 72 of 72 each | pass |
+| Fresh water alone | not asked; "could be sea too" | fresh water 4 of 4, never "either"; fairly sure in grey, sure in colour | pass |
+| Sea alone | not asked | the sea 4 of 4, sure | pass |
+| Pairs, 2 readers | 25 of 25, sea / fresh water only "fairly" | 27 of 27 on each of four sheets, sea / fresh water "sure" | pass |
+| One set: the four water pairs, night / day & night | no | yes, both readers | pass |
+| One set: rocky / caves | no | no; the one redraw didn't change it, so it was dropped | for the owner |
+| Faces: the seven | wrong or don't know | right, six readers of six | pass |
+| Faces: the others | right | right, but one reader of six swapped ⏳ and 🕰️ as a guess; those emoji are the old ones | pass, by decision |
+| 🟫 goes with land's card | | yes, both | pass |
+| 🌵 alone | | "desert" first, both: spare 🪡 used | pass after the change |
+| Truth, 1 reader | | the redraws false for no animal; no note taken for a scene | pass |
 
 ## Verification
 
@@ -603,8 +622,8 @@ Once, in this order, one at a time. `S` as in **Steps**. Mend a failure and run 
    1. **The yes and the no (D3).** Every answered picture now has a green band with ✓ or a hatched band with ✗ round it, and stays whole inside. That changes the round pictures he had passed, too, and there is less green than before.
    2. **The grounds in colour (D2).** Forest, savanna and the other five show their colour before the answer. If he wants them white again until a yes: an agent takes one line out of `CluePicture.tsx`, and no drawing changes.
    3. **Fresh water, sea, land and coast** as one scene.
-   4. **The new faces on the gems:** savanna 🌳🌾, groups 👥👥, land 🟫, spines 🌵, young 1, 3, 10. On an iPhone they look different: does one read badly there?
-   5. Anything the readers or `land.mjs` left open.
+   4. **The new faces on the gems:** savanna 🌳🌾, groups 👥👥, land 🟫, spines 🪡, young 1, 3, 10. On an iPhone they look different: does one read badly there?
+   5. Anything the readers or `land.mjs` left open: rocky places and caves still don't look like one set; the brown square was a guess for every reader; on the smallest card the weight bars show no numbers.
 
    Reply lines: the yes and no (fine, or what to change); the grounds (colour, or white again); the water pictures; the faces. The release adds "live, merge `<commit>`".
 9. **The Summary,** then `status: done`, commit and push. It says: what was redrawn, restyled and kept; the readers' results before and after; any fallback or spare used; that the turtle rounds change too, without a word of their copy; that decks, rules, content and database are the same, so no content build is needed; that the website's screenshots are of 2026-11-02 and show the old gems, as they showed an older panel before; that other phones' emoji weren't seen; Astra's SHOULD-CONSIDER items; the command that repeats the artifact.
@@ -660,6 +679,13 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - **S1, for Verification 5:** two contrast checks changed their name. "a ground's lines are at least 3 to 1 on its fill and on the paper" is now "the grounds' lines are at least 3 to 1 on what is behind them", and the same stands for the scenes.
 - **S2, where a face's styles live:** `FaceIcon` doesn't wrap `Face`. Both, and the flying gem, take their marks from a small new file, `src/components/animalBoard/faceStyles.ts` (`marksOnGem`, `marksInText`), because the flying gem is made without React. The `.ev-fly span` rule in `globals.css` went with it.
 - **S2, for Verification 5:** three new checks in `drawings.mjs` (the letters' ink, the emoji's edge, and that every clue gem's file has its colours); none went.
+- **S3, spines' face is 🪡, not 🌵** (the spare of §5). Both readers asked, and a third unasked, say "desert" first for a cactus alone. Alone, the needle says sewing first and spines second, but no question is about sewing, so it isn't taken for another question.
+- **S3, caves keep S1's drawing.** Every reader names it, but all say "not one set" with rocky places. The one redraw allowed (the mouth in the stones of rocky places) was still "not one set" for both new readers, and it hinted at rocky places. Rocky places itself stays, as the owner passed it. It goes in the owner's item.
+- **S3, ⏳ and 🕰️ stay.** One reader of six swapped them, as a guess. Both are unchanged, and the picture and the word beside them give the number.
+- **S3, no note is redrawn.** The truth reader fears "one island" could pass for sea or coasts. Four naming readers saw all three on one sheet, small and large, and never mixed them.
+- **S3, wetlands and plants & animals stay,** though the truth reader says they mislead for some. Both points were weighed when they were drawn (`2026-12-31-cc-continent-panel.md`, Decisions), and the owner passed them. Fresh water / wetlands is now "not one set", as D1 foresaw.
+- **S3, the weight bars stay.** On the small card, which shows no numbers, both readers of the second round took the second bar for the third. The word stands beside the picture in the game. Old drawing, for the Summary.
+- **S3, for the Summary, outside this mission:** both tapirs are listed as "bare skin (no fur or scales)", though they have short hair. Content, so not touched.
 
 ## Log
 
@@ -672,5 +698,6 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - 2027-01-02 08:48 UTC · Steps: four steps of work (pictures; faces; reader tests; the owner's sheet and the release's tools), then the final verification. Two gaps of the design are mended in them: the check of alike faces would have compared the new faces with themselves, and the naming test lacked "lives in trees". Checked: the deck fingerprint is `c2a54f37` with the command given, the last full E2E has 5022 checks, and the scripts the steps build on exist. No code changed.
 - 2027-01-02 09:10 UTC · S1: one frame for every drawn picture, the seven grounds in colour, and the six redraws; the rule is in `docs/CONTENT_SOURCES.md`. Red first: `drawings.mjs` threw, and no question's picture was a `scene`, so the `panel` loop had none to play (that loop wasn't run on the old code). Checked: typecheck, lint, 329 unit tests; every contrast 3.69 to 1 or more, with no exception left; 96 cards compared with the approved prototype, all the same pixel for pixel (`$S/scripts/same-as-proto.mjs`); E2E `panel` 595/595, with a ground, a scene and a round drawing open, yes and no at nine sizes. Seen (`$S/look-s1/`): the menu button covers nothing that tells a picture, light and dark, at 390x844 and 375x548; when an answer lands the picture steps back once and the band stands round it, and nothing jars.
 - 2027-01-02 09:38 UTC · S2: one description of a face (`faceMarks`) for the board, the gems on the screen, the flying gem and text, and the eleven new faces. Red first: `drawings.mjs` threw without the inks. Checked: typecheck, lint, 329 unit tests; letters 5.39 to 1 or more and the emoji's edge 3.22 or more on every gem; the same questions alike as at `699cbb72`, with every spare too (and the check fails when savanna is given 🌲); row arrows hide 0% of every face; deck fingerprint `c2a54f37`; E2E `chapter,card,deals,guesses` 1654/1654. Seen (`$S/look-s2/`, by `look-faces.mjs` and `look-grid.mjs`): five rounds' boards at 390x844 light and 375x548 dark with the three toys, each column's gem beside them, a gem in flight; letters black, nothing cut. At 320 px wide the status line and a guide row, and the clue grid's head at 390 px, are as high with two emoji or letters as with 💧.
+- 2027-01-02 09:53 UTC · S3: fifteen fresh readers. Every place, habit and pair of the new pictures is named right, small and grey and answered too; fresh water and the sea are told apart alone and are now one set; the seven failing faces are read right. One face sent back: spines is 🪡, because a cactus alone says desert. One redraw tried and dropped: caves beside rocky places still isn't one set. Checked: typecheck, lint, 329 unit tests; the same questions alike, with every spare too; deck fingerprint `c2a54f37`; the drawings are those the readers saw; E2E `chapter,deals` 1012/1012.
 
 ## Summary
