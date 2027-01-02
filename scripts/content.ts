@@ -1,9 +1,11 @@
 // Clue Match content lives in db/content/: sources.json (the tiered source
 // registry) and animals/*.json (one profile per animal). Postgres gets it from
 // here, so git holds the history and the backup.
-//   npm run content -- build --target phaser_june_dev|phaser_june   profiles -> that database (one transaction)
+//   npm run content -- build --target phaser_june_dev|phaser_june [--remove <id>]...   profiles -> that database
+//     (one transaction). Refuses, before anything changes, an animal with no range map, and a build that would take a
+//     playable animal out of play, unless --remove names it by id.
 //   npm run content -- check    validate the live pool and the chapters against it (exit 1 on errors)
-//   npm run content -- ranges   realms and countries from the range maps -> profiles
+//   npm run content -- ranges   realms and countries from the range maps -> profiles (all of them, or none)
 //   npm run content -- photos   a Wikimedia Commons photo for profiles without one
 //   npm run content -- preview [name]   the clues and facts profiles make, and their problems
 // CLUE_USE_TUNNEL=1 connects through the agent SSH tunnel (127.0.0.1:55432).
@@ -18,13 +20,14 @@ import { checkChapter } from '../src/clueGame/chapterRules';
 import { CHAPTERS } from '../src/clueGame/chapters';
 import type { CluePool } from '../src/clueGame/pool';
 import { makeBook } from '../src/clueGame/questionMatch';
-import { checkCitations, checkProfile, contentRowsFromProfiles, rangeCreditKey, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
+import { checkCitations, checkProfile, contentRowsFromProfiles, tracedRangeProblems, type AnimalProfile, type TracedRangeRow } from '../src/clueGame/profiles';
 import { animalsFromPool, witnessNameProblems } from '../src/clueGame/questionMatchContent';
 import { countryName } from '../src/clueGame/regions';
 import { citedPages, contentSources as sources } from '../src/lib/contentCitations';
 import { ANIMALS_DIR, readProfiles } from '../src/lib/contentProfiles';
 import { connect, run } from './connect';
 import { COUNTRY_SHAPES_CTE } from './countryShapes';
+import { assertEveryAnimalMapped, KEPT_POLYGONS_CTE, rangeAnimals } from './keptRanges';
 import { findPhoto } from './photos';
 import { parseTarget, writeTo, type Target } from './target';
 import { rangeKeyOf } from './trace/traceFile';
@@ -49,20 +52,12 @@ async function load(tx: postgres.TransactionSql, table: string, rows: ReadonlyAr
 // Each profile's realms (at least 10% of its range; the nearest realm for a range
 // too small to touch one) and countries, from the range polygons (range_polygons:
 // IUCN's maps and the traced ones), the One Earth bioregions and the game's country
-// shapes (countryShapes.ts). The animals are the profiles themselves, passed as one
-// JSON parameter of [{ id, iucn_id }], so a new animal gets its realms and countries
-// before any build. Ranges are IUCN presence 1-2 (extant, probably extant).
+// shapes (countryShapes.ts). The animals are the profiles themselves (rangeAnimals in
+// keptRanges.ts, which also picks the polygons), so a new animal gets its realms and
+// countries before any build.
 const RANGES_SQL = `
-WITH ranges AS (
-  SELECT p.id AS species_id, i.wkb_geometry AS geom, i.presence
-  FROM json_to_recordset($1::json) AS p(id integer, iucn_id bigint)
-  JOIN range_polygons i ON i.id_no = p.iucn_id
-), kept AS (
-  SELECT r.species_id, ST_Union(ST_MakeValid(r.geom)) AS geom
-  FROM ranges r
-  WHERE r.presence IN (1, 2)
-     OR NOT EXISTS (SELECT 1 FROM ranges x WHERE x.species_id = r.species_id AND x.presence IN (1, 2))
-  GROUP BY r.species_id
+WITH ${KEPT_POLYGONS_CTE}, kept AS (
+  SELECT species_id, ST_Union(ST_MakeValid(geom)) AS geom FROM kept_polygons GROUP BY species_id
 ), realm_area AS (
   SELECT k.species_id, b.realm, sum(ST_Area(ST_Intersection(ST_MakeValid(b.wkb_geometry), k.geom)::geography)) AS area
   FROM kept k JOIN oneearth.oneearth_bioregion b ON ST_Intersects(b.wkb_geometry, k.geom)
@@ -95,9 +90,10 @@ const REALM_TAG: Record<string, string> = {
   IndoMalay: 'realm:indomalayan', Australasia: 'realm:australasian', Oceania: 'realm:oceanian', Antarctic: 'realm:antarctic',
 };
 
-/** Refuses unless every profile passes checkProfile and checkCitations and no two share an id or an iucnId
- *  (species' keys, and the range query's). One line: `run` prints only the first. */
+/** Refuses unless there are profiles, every one passes checkProfile and checkCitations and no two share an id or an
+ *  iucnId (species' keys, and the range query's). One line: `run` prints only the first. */
 function assertProfilesReady(profiles: readonly AnimalProfile[]): void {
+  if (profiles.length === 0) throw new Error('No profiles in db/content/animals.');
   const problems = profiles.flatMap(profile => [...checkProfile(profile, sources), ...checkCitations(profile, sources, citedPages).errors].map(problem => `${profile.commonName}: ${problem}`));
   for (const key of ['id', 'iucnId'] as const) {
     const first = new Map<number, string>();
@@ -117,6 +113,19 @@ async function assertTracedRangesTrue(tx: postgres.TransactionSql, profiles: rea
   if (problems.length) throw new Error(`Traced ranges and profiles disagree: ${problems.join('; ')}`);
 }
 
+/** Refuses unless the playable animals this build would leave without clues are exactly the ones named with --remove. */
+async function assertOnlyNamedLeave(tx: postgres.TransactionSql, clueAnimals: ReadonlySet<number>, named: ReadonlySet<number>): Promise<void> {
+  const playable = await tx.unsafe<{ id: number; name: string }[]>('SELECT id, common_name AS name FROM species WHERE id IN (SELECT species_id FROM species_deduction_clues) ORDER BY id');
+  const leaving = playable.filter(({ id }) => !clueAnimals.has(id));
+  const unnamed = leaving.filter(({ id }) => !named.has(id));
+  const staying = [...named].filter(id => !leaving.some(animal => animal.id === id));
+  const problems = [
+    ...(unnamed.length ? [`this build would take out of play: ${unnamed.map(({ id, name }) => `${id} ${name}`).join(', ')}. Bring back the profile, or name each with --remove <id>.`] : []),
+    ...(staying.length ? [`--remove names an animal that isn't leaving: ${staying.join(', ')}.`] : []),
+  ];
+  if (problems.length) throw new Error(`Nothing was written: ${problems.join(' Also, ')}`);
+}
+
 /** One line per chapter, then its problems. Returns how many there are. */
 function reportChapters(pool: CluePool): number {
   const book = makeBook(animalsFromPool(pool));
@@ -130,17 +139,19 @@ function reportChapters(pool: CluePool): number {
   return count;
 }
 
-/** Every profile's rows into the target, in one transaction: the clues and facts anew, the species and sources by id. */
-async function build(sql: postgres.Sql, target: Target): Promise<void> {
+/** Every profile's rows into the target, in one transaction: the clues and facts anew, the species and sources by id.
+ *  Only the animals in `removed` may go out of play; their species row stays. */
+async function build(sql: postgres.Sql, target: Target, removed: ReadonlySet<number>): Promise<void> {
   const profiles = (await readProfiles()).map(entry => entry.profile);
   assertProfilesReady(profiles);
   console.log(`${profiles.reduce((sum, profile) => sum + checkCitations(profile, sources, citedPages).warnings.length, 0)} citation warnings (see preview).`);
   const rows = contentRowsFromProfiles(profiles);
   await writeTo(sql, target, async tx => {
-    // Whenever range_traced exists, so a traced bird whose profile forgot its credit can't publish as iucn_range;
-    // a credit without the table also runs it and fails loud. Without either, the build doesn't need the table.
-    const [{ hasTraced }] = await tx.unsafe<{ hasTraced: boolean }[]>(`SELECT to_regclass('public.range_traced') IS NOT NULL AS "hasTraced"`);
-    if (hasTraced || profiles.some(profile => rangeCreditKey(profile))) await assertTracedRangesTrue(tx, profiles);
+    await assertTracedRangesTrue(tx, profiles);
+    await assertEveryAnimalMapped(tx, profiles);
+    // Builds run one after the other from here, so none deletes an animal that another just added. Players still read.
+    await tx.unsafe('LOCK TABLE species_deduction_clues IN SHARE ROW EXCLUSIVE MODE');
+    await assertOnlyNamedLeave(tx, new Set(rows.clues.map(clue => clue.species_id)), removed);
     await tx.unsafe('DELETE FROM species_facts');
     await tx.unsafe('DELETE FROM species_deduction_clues');
     // Only the table's columns: sources.json also holds citation fields (citeAs, license).
@@ -152,13 +163,21 @@ async function build(sql: postgres.Sql, target: Target): Promise<void> {
   console.log('Built. Refresh the views if ranges or the set of animals changed (docs/SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal).');
 }
 
+/** The animals' ids given with --remove. */
+function parseRemoved(given: readonly string[] = []): ReadonlySet<number> {
+  const bad = given.filter(id => !/^[1-9]\d*$/.test(id));
+  if (bad.length) throw new Error(`--remove takes an animal's id, a whole number (got ${bad.map(id => `'${id}'`).join(', ')}).`);
+  return new Set(given.map(Number));
+}
+
 run(async () => {
-  const { values, positionals: [mode, ...words] } = parseArgs({ allowPositionals: true, options: { target: { type: 'string', multiple: true } } });
+  const { values, positionals: [mode, ...words] } = parseArgs({ allowPositionals: true, options: { target: { type: 'string', multiple: true }, remove: { type: 'string', multiple: true } } });
   if (!['build', 'check', 'ranges', 'photos', 'preview'].includes(mode)) throw new Error('Choose build, check, ranges, photos or preview.');
   const filter = mode === 'preview' ? words.shift() : undefined;
   if (words.length) throw new Error(`Unexpected '${words.join(' ')}' after ${mode}.`);
-  if (mode !== 'build' && values.target) throw new Error('Only build takes --target.');
+  if (mode !== 'build' && (values.target || values.remove)) throw new Error('Only build takes --target and --remove.');
   const target = mode === 'build' ? parseTarget(values.target) : undefined;
+  const removed = parseRemoved(values.remove);
 
   if (mode === 'preview') {
     const profiles = (await readProfiles()).map(entry => entry.profile).filter(profile => !filter || profile.commonName.toLowerCase().includes(filter.toLowerCase()));
@@ -203,29 +222,34 @@ run(async () => {
 
     if (mode === 'ranges') {
       const entries = await readProfiles();
-      assertProfilesReady(entries.map(({ profile }) => profile)); // before the query: it keys ranges on id and iucnId
-      const animals = entries.map(({ profile }) => ({ id: profile.id, iucn_id: profile.iucnId }));
+      const profiles = entries.map(({ profile }) => profile);
+      assertProfilesReady(profiles); // before the query: it keys ranges on id and iucnId
       // Read only and bounded: critter_dev stops statements at 60 s, and its Postgres serves the live game.
       const rows = await sql.begin('read only', async tx => {
         await tx.unsafe("SET LOCAL statement_timeout = '15min'");
-        await assertTracedRangesTrue(tx, entries.map(({ profile }) => profile));
-        return tx.unsafe<RangeRow[]>(RANGES_SQL, [tx.json(animals)]);
+        await assertTracedRangesTrue(tx, profiles);
+        await assertEveryAnimalMapped(tx, profiles);
+        return tx.unsafe<RangeRow[]>(RANGES_SQL, [tx.json(rangeAnimals(profiles))]);
       });
       const bySpecies = new Map(rows.map(row => [row.species_id, row]));
-      for (const { file, profile } of entries) {
+      // Every range first, then the files, so a failure leaves them all as they were.
+      const found = entries.map(({ file, profile }) => {
         const row = bySpecies.get(profile.id);
-        if (!row) { console.log(`  no range map: ${profile.commonName}`); continue; }
+        if (!row) throw new Error(`The range query found nothing for ${profile.commonName} (iucnId ${profile.iucnId}). No file was written.`);
         const range = {
           realms: (row.realms ?? []).map(realm => REALM_TAG[realm] ?? `realm:${realm.toLowerCase()}`),
           countries: row.countries.map(({ code, name }) => ({ code, name: countryName(code) ?? name })),
         };
+        return { file, profile, range };
+      });
+      for (const { file, profile, range } of found) {
         await writeProfile(file, { ...profile, range });
         console.log(`${profile.commonName}: ${range.realms.join(', ')}; ${range.countries.length} countries`);
       }
       return;
     }
 
-    if (target) await build(sql, target);
+    if (target) await build(sql, target, removed);
   } finally {
     await sql.end({ timeout: 5 });
   }

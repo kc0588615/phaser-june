@@ -495,7 +495,7 @@ Five steps of work, then the final verification. One item is one session. "Part 
   - **Code:** `scripts/target.ts` (new), `scripts/content.ts` (`build` only; no `--remove` yet), `scripts/iucn.ts`, `scripts/import-natural-earth.mjs`, `scripts/trace-range.ts`. Their headers and usage lines too (part 9, "In code").
   - **Check:** (Q). `dev bash tests/db/write-guards.sh > $S/write-guards.txt 2>&1; echo $?`: 0, no `FAIL`, and `grep -c '://[^ ]*@' $S/write-guards.txt` prints 0. `dev npm run content -- check`: 117 playable, 0 errors, 0 warnings. `git grep -n NATURAL_EARTH_DATABASE_URL -- scripts docs` prints nothing.
 
-- [ ] **S2. A build or `ranges` can't lose an animal or its map quietly.** Parts 5 and 6; part 8, R1 to R5 and M1 to M4. The nine still hold the old numbers on both sides here, so the full set passes.
+- [x] **S2. A build or `ranges` can't lose an animal or its map quietly.** Parts 5 and 6; part 8, R1 to R5 and M1 to M4. The nine still hold the old numbers on both sides here, so the full set passes.
   - **Tests first:** the R and M cases in `write-guards.sh`, and `tests/db/kept-ranges.mjs` with its eight made-up animals. Run them on S1's code: R1 to R3, M1 and M2 say `FAIL`, and the fingerprint is the same.
   - **Traps:**
     - R1 runs only against the dead address. An empty folder has no bad fact, so on dev nothing but the guard would stop it from deleting every clue.
@@ -684,6 +684,8 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 · `write-guards.sh` clears the environment in a subshell, not with `env -i DATABASE_URL=…`: that would show the password in `ps`. The commands still see only `PATH`, `HOME` and `DATABASE_URL`.
 - 2027-01-02 · `import-natural-earth.mjs` also takes `run` from `connect.ts`, so a refusal is one line and not a stack trace. `run` reads no settings file, so the script still never reads `.env.local`.
 - 2027-01-02 · The trace loader's success line no longer names the role: the guard has just proved it, and nothing reads that line.
+- 2027-01-02 · `keptRanges.ts` also holds `rangeAnimals`, the query's parameter, so the map check and `ranges` can't look the animals up by different numbers.
+- 2027-01-02 · In `write-guards.sh` the cases that never connect run two at a time, one per CPU. The ones on dev stay one after the other, because they share its locks. 36 s whole, same lines as in series.
 
 ## Log
 
@@ -696,5 +698,6 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
   - **To tell the owner, in the Summary and the one handoff item:** while reading the dev settings file, the `architect` printed `CLERK_SECRET_KEY` (a test key of the sign-in removed in 2026) into this server's private session transcript. It isn't in git or this plan, and no code uses it. Deleting the old Clerk instance, or rotating the key, ends it.
 - 2027-01-02 13:37 UTC · Steps: five steps, the final verification and the release checks. The design missed one thing: two tests in `content.test.ts` read the range rule in `content.ts`, which moves (S2 handles it). Saved and tried `conn.sh` (dev, and live read only) and `nine.sql`; live and dev both still give the Baseline's 18 fingerprints and 117 maps. No code or data changed.
 - 2027-01-02 13:45 UTC · S1: `scripts/target.ts` guards all four write scripts; `content` and `iucn` and the country import need `--target`; the country import reads `DATABASE_URL` only. Tests first: on the old scripts every new refusal said FAIL and no row on dev changed (`$S/write-guards-before-code.txt`). Now `write-guards.sh` passes whole, 32 lines in 29 s (`$S/write-guards.txt`, no address in it); typecheck, lint and 335 tests pass; `content -- check` on dev: 117 playable, 0 errors, 0 warnings. Nothing was written to dev or live.
+- 2027-01-02 13:54 UTC · S2: a build refuses an empty folder, an animal without a range map, and any playable animal that would leave without `--remove <id>`, all before its first delete. `ranges` refuses an animal without a map before its first file. Tests first: on S1's code every new refusal said FAIL and no row on dev changed (`$S/write-guards-before-s2.txt`). Now `write-guards.sh` passes whole, 53 `ok` (`$S/write-guards.txt`, no address in it); typecheck, lint and 335 tests pass; preview has no PROBLEM; `ranges` on dev (125 s) left `db/content` as it was. Nothing was written to dev or live.
 
 ## Summary

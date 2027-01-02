@@ -27,7 +27,8 @@ describe('IDP & SQL drift', () => {
   const read = (file: string) => ({ file, text: readFileSync(path.join(process.cwd(), file), 'utf8') });
   // countryShapes.ts holds RANGES_SQL's (and the tracer's measure's) country shapes; the views keep their own copy.
   const countryFiles = ['scripts/countryShapes.ts', 'db/schema.sql', 'db/proposals/06-traced-ranges.sql'].map(read);
-  const sqlFiles = ['scripts/content.ts', 'db/schema.sql', 'db/proposals/06-traced-ranges.sql'].map(read);
+  // keptRanges.ts holds the polygons RANGES_SQL reads.
+  const sqlFiles = ['scripts/keptRanges.ts', 'db/schema.sql', 'db/proposals/06-traced-ranges.sql'].map(read);
   const LYDEKKER = 'ST_X(ST_Centroid(d.geom)) > 133.2 OR (ST_X(ST_Centroid(d.geom)) > 130 AND ST_Y(ST_Centroid(d.geom)) > -3.5)';
   const count = (text: string, needle: string) => text.split(needle).length - 1;
 
@@ -48,9 +49,9 @@ describe('IDP & SQL drift', () => {
   }
 
   test('every range query keeps IUCN presence 1-2 only', () => {
-    const [content, schema, proposal] = sqlFiles;
+    const [kept, schema, proposal] = sqlFiles;
     for (const { text } of sqlFiles) assert.ok(!text.includes('presence IN (1, 2, 3)'));
-    assert.ok(count(content.text, 'presence IN (1, 2)') >= 2, 'RANGES_SQL WHERE + OR NOT EXISTS');
+    assert.ok(count(kept.text, 'presence IN (1, 2)') >= 2, 'RANGES_SQL WHERE + OR NOT EXISTS');
     for (const { file, text } of [schema, proposal]) {
       assert.ok(count(text, 'presence IN (1, 2)') >= 4, `${file}: clue_match_ranges and clue_match_places WHERE + OR NOT EXISTS`);
     }
@@ -59,7 +60,7 @@ describe('IDP & SQL drift', () => {
   // Traced ranges (range_traced) reach the views and RANGES_SQL only through range_polygons; a reader still joining iucn would drop them.
   test('RANGES_SQL and both materialized views read range_polygons, not iucn', () => {
     for (const { file, text } of sqlFiles) assert.ok(!text.includes('JOIN iucn i ON'), `${file} still joins iucn`);
-    assert.equal(count(sqlFiles[0].text, 'JOIN range_polygons i ON i.id_no = p.iucn_id'), 1, 'scripts/content.ts: RANGES_SQL');
+    assert.equal(count(sqlFiles[0].text, 'JOIN range_polygons i ON i.id_no = p.iucn_id'), 1, 'scripts/keptRanges.ts: RANGES_SQL');
     for (const { file, text } of sqlFiles.slice(1)) {
       assert.equal(count(text, 'JOIN range_polygons i ON i.id_no = s.iucn_id'), 2, `${file}: clue_match_ranges and clue_match_places`);
     }

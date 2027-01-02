@@ -8,10 +8,19 @@
 #   T4. The check runs after a write, or outside the write's transaction.
 #   T5. A lock that someone holds blocks a build for ever.
 #   T6. The right target is refused.
+#   R1. An empty folder of profiles builds.
+#   R2. A build without one playable animal's profile passes, or names only the first of two.
+#   R3. --remove passes with another id, with an id that stays, or with something that isn't an id.
+#   R4. A removal named right is refused.
+#   R5. A second build commits between the check and the delete. T5 shows the lock that stops it.
+#   M1. `ranges` writes some files before it refuses an animal with no map.
+#   M2. `build` deletes before it refuses one, or looks the map up by the number in species and not the profile's.
+#   M3. A traced bird's range, or an extinct animal's, counts as no map: T6's full set has both.
+#   M4. A shape that is no map counts as one: tests/db/kept-ranges.mjs, run from here.
 # No case can change a row, even when the guard it tests is broken, because something else stops it:
-#   - refused before connecting: DATABASE_URL is a dead address;
-#   - a build: one fact ends in a NUL character, which checkProfile passes and Postgres refuses. Facts load last, so
-#     a build that passes every check still rolls back;
+#   - refused before connecting: DATABASE_URL is a dead address. So is every empty folder: it has no bad fact;
+#   - a build: one fact of the first profile ends in a NUL character, which checkProfile passes and Postgres refuses.
+#     Facts load last, so a build that passes every check still rolls back. No case takes that profile away;
 #   - the iucn import: its shapefile's id is already in iucn, so it is skipped;
 #   - the country import: its one country has broken coordinates, which Postgres refuses. Its right target is never
 #     tried: it would empty the countries;
@@ -96,7 +105,20 @@ refuses() {
   out=$(in_copy "$@"); status=$?
   if [ "$status" -ne 0 ] && grep -qE -- "$words" <<<"$out"; then ok "$name"; else fail "$name" "exit $status, $out"; fi
 }
-refuses_offline() { DATABASE_URL=$DEAD refuses "$@"; }
+# refuses_offline …: the same with a dead address. These touch nothing shared, so they run two at a time, and settle
+# waits for them and prints them in order. Settle before the profiles change or a table is held.
+offline=0
+refuses_offline() {
+  while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done
+  offline=$((offline + 1))
+  DATABASE_URL=$DEAD refuses "$@" >"$tmp/case-$(printf '%03d' "$offline")" &
+}
+settle() {
+  wait
+  cat "$tmp"/case-*
+  [ "$(cat "$tmp"/case-* | grep -c '^ok ')" -eq "$offline" ] || failed=1
+  rm "$tmp"/case-*; offline=0
+}
 
 # hold <table> / release: another session with a lock that stops writers and no reader. It waits at its input, so it
 # ends with this script, whatever happens.
@@ -110,7 +132,24 @@ hold() {
 }
 release() { printf 'ROLLBACK;\n\\q\n' >&"${HOLDER[1]}"; wait "$holder"; holder=; }
 
-fingerprint() { db -f tests/db/fingerprint.sql; (cd "$copy" && find db/content -type f -print0 | sort -z | xargs -0 md5sum | md5sum); }
+# vary / unvary: the folder of profiles, to change for some cases, and then as it was.
+animals=$copy/db/content/animals
+vary() { mv "$animals" "$tmp/whole" && cp -r "$tmp/whole" "$animals" || exit 1; }
+unvary() { rm -rf "$animals" && mv "$tmp/whole" "$animals" || exit 1; }
+# unmap <file> <number>: gives that animal an IUCN number no range has, in both places a profile holds it.
+unmap() {
+  node - "$animals/$1" "$2" <<'JS' || { echo "FAIL: could not change $1"; exit 1; }
+const { readFileSync, writeFileSync } = require('node:fs');
+const [file, id] = process.argv.slice(2);
+const profile = JSON.parse(readFileSync(file, 'utf8'));
+profile.iucnId = Number(id);
+profile.redList.url = profile.redList.url.replace(/species\/\d+/, `species/${id}`);
+writeFileSync(file, `${JSON.stringify(profile, null, 2)}\n`);
+JS
+}
+
+files() { (cd "$copy" && find db/content -type f -print0 | sort -z | xargs -0 md5sum | md5sum); }
+fingerprint() { db -f tests/db/fingerprint.sql; files; }
 before=$(fingerprint)
 echo "$before"
 
@@ -136,6 +175,19 @@ for mode in check ranges photos preview; do
 done
 refuses_offline 'T1 iucn: find with a --target' 'Only import takes --target' "${iucn[@]}" find "$tmp" 'Testudo nusquam' --target phaser_june_dev
 
+for remove in abc 5x 0 ''; do
+  refuses_offline "R3 --remove '$remove'" '--remove takes an animal.s id' "${content[@]}" build --target phaser_june_dev --remove "$remove"
+done
+refuses_offline 'R3 ranges with a --remove' 'Only build takes --target and --remove' "${content[@]}" ranges --remove 5
+settle
+vary
+rm "$animals"/*.json
+refuses_offline 'R1 build with no profiles' 'No profiles in db/content/animals' "${content[@]}" build --target phaser_june_dev
+refuses_offline 'R1 build with no profiles and a --remove' 'No profiles in db/content/animals' "${content[@]}" build --target phaser_june_dev --remove 5
+refuses_offline 'R1 ranges with no profiles' 'No profiles in db/content/animals' "${content[@]}" ranges
+settle
+unvary
+
 # ── T2 and T4: connected to dev, asked for live. The build's first table is held, so its refusal came before it ───
 
 WRONG='Refused: --target phaser_june needs database phaser_june as postgres; connected to phaser_june_dev as critter_dev'
@@ -146,11 +198,49 @@ refuses 'T2 iucn: import into the wrong database' "$WRONG" "${iucn[@]}" "${shp[@
 refuses 'T2 countries: import into the wrong database' "$WRONG" "${countries[@]}" --target phaser_june
 refuses 'T2 trace: load into the wrong database' "$WRONG" "${trace[@]}" --target phaser_june
 
+# ── R2, R3 and M2: an animal, or its map, would go. The build's first table is held here too ────────────────────
+
+build=("${content[@]}" build --target phaser_june_dev)
+LEAVES='would take out of play'
+NOT_LEAVING="isn't leaving"
+hold species_facts
+refuses 'R3 --remove of an animal that stays' "$NOT_LEAVING: 5[.]" "${build[@]}" --remove 5
+refuses 'R3 --remove of an animal there never was' "$NOT_LEAVING: 999999[.]" "${build[@]}" --remove 999999
+vary
+rm "$animals/05-wallaces-flying-frog.json"
+refuses 'R2 one profile missing' "$LEAVES: 5 Wallace's Flying Frog[.]" "${build[@]}"
+refuses 'R3 one missing, another named' "$LEAVES: 5 Wallace's Flying Frog[.].*$NOT_LEAVING: 6[.]" "${build[@]}" --remove 6
+refuses 'R3 one missing and named, another named beside it' "$NOT_LEAVING: 6[.]" "${build[@]}" --remove 5 --remove 6
+rm "$animals/06-red-eyed-tree-frog.json"
+refuses 'R2 two profiles missing' "$LEAVES: 5 Wallace's Flying Frog, 6 Red-eyed Tree Frog[.]" "${build[@]}"
+refuses 'R3 two missing, one named' "$LEAVES: 6 Red-eyed Tree Frog[.]" "${build[@]}" --remove 5
+unvary
+
+free=$(db -c 'SELECT greatest((SELECT max(id_no) FROM range_polygons), (SELECT max(iucn_id) FROM species))::bigint + 1')
+[[ $free =~ ^[0-9]+$ ]] || { echo 'FAIL: no free IUCN number'; exit 1; }
+NO_MAP='No range map'
+TIGER="Tiger \\(iucnId $free\\)"
+ELEPHANT="African Savanna Elephant \\(iucnId $((free + 1))\\)"
+vary
+unmap 25-tiger.json "$free"
+refuses 'M2 build: one animal without a map' "$NO_MAP.*: $TIGER[.]" "${build[@]}"
+unmap 64-african-savanna-elephant.json $((free + 1))
+refuses 'M2 build: two animals without a map' "$NO_MAP.*: $TIGER, $ELEPHANT[.]" "${build[@]}"
+release
+# A few animals, so a `ranges` that doesn't refuse ends in time, and finds other countries for them: countries count
+# only when two animals share them. The ones without a map come last, after the files it would write first.
+find "$animals" -name '*.json' ! -name '0[1-9]-*' ! -name 25-tiger.json ! -name 64-african-savanna-elephant.json -delete
+few=$(files)
+refuses 'M1 ranges: two animals without a map' "$NO_MAP.*: $TIGER, $ELEPHANT[.]" "${content[@]}" ranges
+if [ "$few" = "$(files)" ]; then ok 'M1 ranges wrote no file'; else fail 'M1 ranges wrote files' 'the profiles changed'; fi
+unvary
+if out=$(in_copy node "$repo/tests/db/kept-ranges.mjs"); then ok 'M4 which shapes are a map'; else fail 'M4 which shapes are a map' "$out"; fi
+
 # ── T5: a held lock ───────────────────────────────────────────────────────────────────────────────────────────
 
 hold species_deduction_clues
 started=$SECONDS
-refuses 'T5 content: a build gives up on a held table' 'canceling statement due to lock timeout' "${content[@]}" build --target phaser_june_dev
+refuses 'T5 content: a build gives up on a held table' 'canceling statement due to lock timeout' "${build[@]}"
 took=$((SECONDS - started))
 if [ "$took" -lt 30 ]; then ok "T5 content: in ${took} s"; else fail 'T5 content: too slow' "${took} s"; fi
 release
@@ -161,8 +251,12 @@ out=$(in_copy "${iucn[@]}" "${shp[@]}" --target phaser_june_dev); status=$?
 if [ "$status" -eq 0 ] && grep -qF "Testudo nusquam ($ID): already in iucn, skipped" <<<"$out"; then ok 'T6 iucn: import on the right database'
 else fail 'T6 iucn: import on the right database' "exit $status, $out"; fi
 refuses 'T6 trace: load on the right database, as far as the trigger' 'would have range rows in both' "${trace[@]}" --target phaser_june_dev
+vary
+rm "$animals/05-wallaces-flying-frog.json"
+refuses 'R4 a removal named right, as far as the bad fact' 'unsupported Unicode escape sequence' "${build[@]}" --remove 5
+unvary
 # Last: setval survives a rollback, and the full set leaves the sequences where a build does.
-refuses 'T6 content: the full set, as far as the bad fact' 'unsupported Unicode escape sequence' "${content[@]}" build --target phaser_june_dev
+refuses 'T6 content: the full set, as far as the bad fact' 'unsupported Unicode escape sequence' "${build[@]}"
 
 # ── Nothing changed ───────────────────────────────────────────────────────────────────────────────────────────
 
