@@ -1725,7 +1725,7 @@ async function main() {
             const hold = async () => {
               const button = at().querySelector('button');
               const r = button.getBoundingClientRect();
-              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'touch' };
+              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, isPrimary: true, pointerType: 'touch' };
               const was = at().hasAttribute('data-highlight');
               button.dispatchEvent(new PointerEvent('pointerdown', opts));
               await window.__until(() => at().hasAttribute('data-highlight') !== was);
@@ -1755,7 +1755,7 @@ async function main() {
             const hold = async () => {
               const button = head.querySelector('button');
               const r = button.getBoundingClientRect();
-              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'touch' };
+              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, isPrimary: true, pointerType: 'touch' };
               const was = head.hasAttribute('data-highlight');
               button.dispatchEvent(new PointerEvent('pointerdown', opts));
               await window.__until(() => head.hasAttribute('data-highlight') !== was);
@@ -2050,7 +2050,7 @@ async function main() {
             const hold = async () => {
               const button = at().querySelector('button');
               const r = button.getBoundingClientRect();
-              const opts = { bubbles: true, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1, pointerType: 'touch' };
+              const opts = { bubbles: true, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1, isPrimary: true, pointerType: 'touch' };
               const was = at().hasAttribute('data-highlight');
               button.dispatchEvent(new PointerEvent('pointerdown', opts));
               await window.__until(() => at().hasAttribute('data-highlight') !== was);

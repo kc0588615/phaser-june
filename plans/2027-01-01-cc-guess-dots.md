@@ -2,7 +2,7 @@
 mission: cc-guess-dots
 project: critter-connect
 branch: agent/cc-guess-dots
-status: active
+status: done
 started: 2027-01-01 21:05 UTC
 ---
 
@@ -544,7 +544,7 @@ Seven steps of work, then the final verification. One item is one session. "§1"
   - **App:** `cellPress` ignores a pointer that isn't primary. In `useCellSelection.tsx`, split `lift` into a question (is this pointer dragging?) and a command (end the press), for the rule that a function asks or does (review, SHOULD-CONSIDER).
   - **Check:** (Q); (E) with `guesses,card` (`card` holds cells and names); (A).
 
-- [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
+- [x] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then: everything under **Verification**, the Summary, `status: done`.
 
 ## Verification
 
@@ -687,6 +687,9 @@ SHOULD-CONSIDER:
 - S7 (2027-01-02): `live-check.mjs` runs its check 2 after 3 and 4, so that one page load serves the first three, and it reads the grid and draws its strokes with the E2E's own helpers. On a small phone it also asks that the dots are in the page, only not shown; otherwise a site without them would pass. `play.mjs` opens the round's address, not the globe, which this mission doesn't change. `PLANT=1` puts the dots one step short of a full set; `SEED` names the round. Its guesses come from a list of words in the field guides, so some are wrong, as a player's are.
 - Code review (2027-01-02): Astra says REJECT with three MUST-FIX. All three hold when read against the code, and none is rejected: steps F1, F2 and F3. For 1 Astra asks to track what each play earned. F1 asks the saved round itself instead (its right cells), which needs no new stored field. What is left: the same cell got right in two tabs on one deal at the same time shows on both cards, though it is kept, and fills a dot, once. Both SHOULD-CONSIDER items are taken: a check for each case, and the split of `lift` in F3. The base Astra couldn't fetch was fresh: `origin/main` is still `5b75f844`.
 - F1 (2027-01-02): the check gives tab B the same deal with a planned board, not by `?seed=`, so one known move counts the guess tab A didn't make. That guess also completes a full set, so the older card must claim neither the "+1" nor the set. The dots themselves do move on when that card is loaded again: they show what the device holds now. Only what the card claims for its round stays.
+- V (2027-01-02): **three checks failed in the full run because of the test, not the app.** They hold a cell or a question with made-up pointer events that don't say `isPrimary`, and since F3 only the first finger can hold. A real finger always says it, and the real-touch holds in `guesses` passed in the same run. The three events in `scripts/e2e.mjs` now say it; the part `game` run again passes 1870/1870. F3 ran only `guesses` and `card`, so it didn't show there.
+- V (2027-01-02): two check names of cc-group-mode's run are gone, both on purpose. "the four lines read aloud" is now about the lines this mission added to; the how-to check's name also lists dragging and the category dots (S4).
+- V (2027-01-02): the browser runs went one after the other. One playtest alone leaves 3.5% of the CPU idle, and the E2E times its loads, so side by side they would fail falsely.
 
 ## Log
 
@@ -708,5 +711,33 @@ SHOULD-CONSIDER:
 - 2027-01-02 02:59 UTC · F1: the round-end card claims only the right cells of its own saved round, so a replay in another tab no longer adds to an older card. The new check failed first on the old code (the older card took the other tab's "+1" and its full set) and passes now. Typecheck, lint, 329 unit tests pass; E2E `guesses` 451/451 on a fresh server (469 s). Artifact `$S/e2e-step/`.
 - 2027-01-02 03:10 UTC · F2: a selection made by keyboard no longer exempts any element from the rule that the focus landing elsewhere ends it, so Tab after going back ends it and Y sets the answer with the focus. Only a drag still remembers what had the focus. The new check failed first on the old code (the focus on the second answer, Y set the first) and passes now; the checks for rows that re-order pass unchanged. Typecheck, lint, 329 unit tests pass; E2E `guesses` 452/452 on a fresh server (470 s). Artifact `$S/e2e-step/`.
 - 2027-01-02 03:29 UTC · F3: a second finger that rests on an answer or a question during a drag no longer highlights it or breaks the drag: only the first finger can hold. Asking whether a pointer drags and ending its press are now two functions. The four new checks failed first on the old code (a highlight, and no Yes, No and Clear) and pass now. Typecheck, lint, 329 unit tests pass; E2E `guesses,card` 648/648 on a fresh server (478 and 408 s). Artifact `$S/e2e-step/`. Only the final verification is left.
+- 2027-01-02 05:10 UTC · Final verification: typecheck, lint, 329 unit tests and the build pass; `live-check.mjs` all OK on the built app; full E2E 5019/5022 in 66 minutes, the three being a gap in the test (Decisions), mended, and `game` run again 1870/1870; website 444/444. Two playtests without a fault (`docs/playtests/2027-01-02-category-dots.md`). Artifact `$S/e2e-final/`. Next: the release.
 
 ## Summary
+
+**Right guesses now fill five category dots, and you can drag over hidden answers to guess several at once.** Ready to release.
+
+**The dots**
+- One each for Body, Habits, Habitat, Range and Life cycle, each with its own colour and icon. They stand in the grid's corner during a round, on the round-end card ("+2") and in the journal, which counts the full sets.
+- A guess counts only once a move scouts it. Two right guesses fill a dot; five full dots make a set, and they start again. At three a dot, or with every guess counted at the round's end, sets came too slowly or for filling the grid without a thought (the table in §2). By simulation a good guesser needs about 5 to 9 rounds for a set, about 15 with birds alone.
+- Random guessing is slower, not slow: about 1.3 to 1.8 times as many rounds. More would need a penalty, which the brief rules out (§3).
+- South America never asks about Range, and the turtle chapter never about Habits. Those dots fill elsewhere (§4).
+- Phones about 357 px wide and under, and 375x548, show no dots during a round; the card and the journal do (§7).
+- Body's and Habitat's colours aren't the sketch's: those were too close to the error red and the find green.
+- If the number a dot needs changes later, everything is counted again, and a player's sets can go down.
+
+**The drag**
+- Drag over hidden answers, lift, then Yes, No or Clear. By mouse too, and by keyboard: Shift with the arrows, then Y, N or Delete. Also on the turtle board.
+- While open, the three buttons hide the notes button, the Rule out button and, on short phones, part of the status line. They cover no answer.
+- Another drag style is one file to replace: `useCellSelection.tsx`.
+
+**On the device:** one key for each right guess, and one optional field in the saved game. The rules version stays, and saved rounds resume. An older build ignores both, so the release can be taken back. No database or content change, so no content build is needed.
+
+**Checks**
+- Full E2E, 66 minutes (57 before; the new part `guesses` takes 8): 5019 of 5022. The three were a gap in the test, mended; that part run again passes 1870 of 1870. Website 444 of 444. Artifact: `/srv/critter-ai/agent-state/missions/cc-guess-dots/e2e-final/` (`dots.png` shows all states in both themes; `again-game/` is the second run). To repeat: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh`.
+- CI's E2E limit is now 60 minutes, from 45.
+- A tap on Clear that did nothing once (S5) didn't happen again. Its cause isn't known.
+- Reviews: Fable, Astra and Gemini approved the design with changes, all made. Astra rejected the code with three faults; all three are mended, each with a check. Both of its smaller points are done too (those checks, and splitting one function in two).
+- Two playtests: no fault. Small things left as they are: after a full set the card can show "+2" under a half-full dot, and during a round nothing says that a dot is already full.
+
+**For the owner:** one phone check, H58, comes with the release: the dots' look and speed, and the drag, with the two other styles.
