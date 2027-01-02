@@ -1,6 +1,6 @@
 // The animal board screen (plans 044, 045), the same for a continent's rounds and a chapter's. Mobile-first: the picture
 // panel (RoundPanel) on top, with the status line (when the phone is tall enough, globals.css `roomy`), the witness notes'
-// button and, over its picture, the menu button; then the evidence grid (its corner: the moves left); then the board,
+// button and, over its picture, the menu button; then the evidence grid (its corner: the category dots and the moves left); then the board,
 // which is as tall as the screen is wide. A tall phone's spare height grows the panel and the grid's rows.
 // From the md breakpoint the board takes the left, the panel and the grid the right; from
 // lg the witness notes fill the space below them (no notes drawer there, unless the window is too short for a note).
@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
+import { foldDots, rightCells, type Dots, type Gain } from '@/clueGame/categoryDots';
 import { clueFace } from '@/clueGame/clueFaces';
 import { groupIn, originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
@@ -28,11 +29,13 @@ import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useFinishedRounds } from '@/components/clueGame/useFinishedRounds';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
+import { useRightGuesses } from '@/components/clueGame/useRightGuesses';
 import { InUnits, useUnits } from '@/components/clueGame/useUnits';
 import { explorePath } from '@/lib/explorePath';
 import { LARGE } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet } from './AnimalSheets';
+import { CategoryDots } from './CategoryDots';
 import { EvidenceGrid } from './EvidenceGrid';
 import { GuideCard } from './GuideCard';
 import { NotesButton } from './NotesButton';
@@ -136,11 +139,13 @@ function MenuButton({ onMenu, className }: { onMenu: () => void; className: stri
   return <button type="button" onClick={onMenu} aria-label="Menu" className={`btn btn-icon shrink-0 ${className}`}><Menu className="h-5 w-5" aria-hidden="true" /></button>;
 }
 
-// The grid's corner: the moves left, after the menu button where no picture panel holds it. It stays no taller than a
-// column header, so the board keeps its size. Sizes follow the corner's width (@container); narrow phones keep "30 moves".
-function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: number }) {
+// The grid's corner: the moves left, after the menu button where no picture panel holds it, or else under the category dots,
+// if it is wide enough for them (116 px). It stays no taller than a column header, so the board keeps its size. Sizes follow
+// the corner's width (@container); narrow phones keep "30 moves".
+function Corner({ menuButton, movesLeft, dots, moment }: { menuButton: ReactNode; movesLeft: number; dots: Dots; moment: Gain | null }) {
   return (
     <div className="@container">
+      {!menuButton && <div className="pb-xxs @max-[7.25rem]:hidden"><CategoryDots dots={dots} moment={moment} /></div>}
       <div className="flex flex-wrap items-center gap-xxs pb-xxs short:pb-zero">
         {menuButton}
         <div data-moves className={`whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs ${menuButton ? '' : 'pl-xxs'}`}><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
@@ -152,11 +157,22 @@ function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: n
 /** The game with a trail, dealt from the origin `asked` for; with a `chapterBoard`, that one board, without hearts, trail or score (and nothing asked). */
 export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoard?: ChapterBoard }) {
   const inUnits = useUnits();
-  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, origin, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind } = useAnimalSession(asked, chapterBoard);
+  const { session, loadError, seed, rules, recordedRound, board: settledBoard, pool, origin, markSuspect, name, nextRound, pencil, highlight, autoRuleOut, toggleAutoRuleOut, rowOrder, setRowOrder, firstFind, setFirstFind, startedAt } = useAnimalSession(asked, chapterBoard);
   const inChapter = chapterBoard !== undefined;
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
   const { rounds, count } = useFinishedRounds();
+  const { guesses, earned, countRight } = useRightGuesses();
+  /** What the device keeps of a round goes by its deal: the board's seed and the mystery. */
+  const deal = session && `${session.boardSeed}:${session.round.mysteryId}`;
+  // The dots, and what this play of the round has filled in them: its own right cells, kept since it was dealt. Another play
+  // of the deal, before or in another tab, has its own.
+  const { dots, gain } = useMemo(() => {
+    const own = new Set(session && rightCells(session.round, session.pencil).map(cell => `${deal}:${cell}`));
+    return foldDots(guesses, (guess, at) => at >= startedAt && own.has(guess));
+  }, [guesses, session, deal, startedAt]);
+  // What this tab's last move filled: only that plays and is said, never another tab's, an old save's or a reload's.
+  const moment = useMemo(() => earned && foldDots(guesses, guess => earned.has(guess)).gain, [guesses, earned]);
   const [sheet, setSheet] = useState<Sheet>(null);
   // Where a field guide stands on a phone, kept for the rest of the round.
   const [cardStop, setCardStop] = useState<CardStop>('full');
@@ -301,19 +317,19 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   const recorded = useRef<number | null>(null);
   const end = session?.end;
   useEffect(() => {
-    if (!session || !end || recorded.current === session.roundNo) return;
+    if (!session || !deal || !end || recorded.current === session.roundNo) return;
     recorded.current = session.roundNo;
     const { round: done } = session;
     const group = session.book.byId.get(done.mysteryId)?.familyTree.class.latin.toLowerCase();
     const pickedGroup = groupIn(origin);
-    // Its deal is its name (the board's seed and the mystery), so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
-    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed, ...(pickedGroup && { pickedGroup }) });
+    // Its deal is its name, so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
+    if (isAnimalClass(group)) count(deal, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed, ...(pickedGroup && { pickedGroup }) });
     if (recordedRound === session.roundNo || end.outcome !== 'found') return; // the journal has this find, or there is none
     const species = speciesById.get(done.mysteryId);
     if (!species) return;
     if (isNew(species.scientificName)) setFirstFind(session.roundNo); // asked before the find is in the journal
     record(species, done.movesUsed, inChapter ? null : { score: session.score, streak: session.bestStreak }, sharpEye(done));
-  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, origin, count]);
+  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, origin, count, deal]);
 
   // Quiet: the move has settled and no question gem is still flying to the grid.
   const flying = round?.orders.some((order, i) => (shown[i] ?? 0) < order.have) ?? false;
@@ -341,28 +357,30 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     setHint(current => (current?.own ? null : current));
   }, [playing, showInPanel]);
 
-  // Sounds: an answer when its stamp lands; a find or an escape when it happens; a sparkle when a scouted guess was right.
+  // Sounds: an answer when its stamp lands; a find or an escape when it happens; a sparkle when a scouted guess was right, which then counts toward the category dots.
   const heard = useRef({ roundNo: 0, logLength: 0, answers: new Set<string>() });
   useEffect(() => {
-    if (!session) return;
-    const { roundNo: current, round: { log, orders }, pencil: guesses } = session;
+    if (!session || !deal) return;
+    const { roundNo: current, round: { log, orders } } = session;
+    const right = rightCells(session.round, session.pencil);
     // A new round, or this one resumed after a reload: answers already earned don't sound or play again.
     if (heard.current.roundNo !== current) {
       heard.current = { roundNo: current, logLength: log.length, answers: new Set(orders.filter(order => order.answer !== null).map(order => order.tag)) };
       setReveal(NO_REVEAL);
+      countRight(deal, right, false); // all kept already, unless storage refused one or the round was saved before they were
     }
     const scouted: string[] = [];
-    let called = false;
     for (const entry of log.slice(heard.current.logLength)) {
       if (entry.kind === 'found') sfx.solve();
       if (entry.kind === 'note') setIntro('done');
       if (entry.kind === 'escaped' || (entry.kind === 'named' && !entry.correct)) sfx.wrong();
-      if (entry.kind !== 'scouted') continue;
-      scouted.push(`${entry.id}:${entry.tag}`);
-      const guess = guesses[`${entry.id}:${entry.tag}`];
-      if (guess && (guess === 'yes') === entry.yes) called = true;
+      if (entry.kind === 'scouted') scouted.push(`${entry.id}:${entry.tag}`);
     }
-    if (called) sfx.calledIt();
+    const called = scouted.filter(cell => right.includes(cell));
+    if (called.length > 0) {
+      sfx.calledIt();
+      countRight(deal, called, true);
+    }
     // Added to, so a quick next move doesn't cut the last one's flash short.
     if (scouted.length > 0) setReveal(before => new Set([...before, ...scouted]));
     heard.current.logLength = log.length;
@@ -372,7 +390,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
       sfx.answer(order.answer === 'yes');
       EventBus.emit('clue-board-answer', { tag: order.tag, yes: order.answer === 'yes' });
     }
-  }, [session, answerShown]);
+  }, [session, deal, answerShown, countRight]);
 
   const visibleLog = useMemo(() => (round?.log ?? []).filter(entry => entry.kind !== 'answer' || answerShown(entry.tag)), [round, answerShown]);
   const hintId = useRef(0);
@@ -450,13 +468,15 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     pickAnimal(id);
   }, [openGuide, pickAnimal]);
 
-  // Pencil a guess in a hidden cell; the first time a round, say what it is (and isn't).
+  // Pencil a guess in one or more hidden cells (`${id}:${tag}`); the first time a round, say what it is (and isn't).
   const pencilled = useRef(0);
-  const onPencil = useCallback((id: number, tag: string, value: 'yes' | 'no' | null) => {
-    pencil(id, tag, value);
+  const onPencil = useCallback((cells: readonly string[], value: 'yes' | 'no' | null) => {
+    pencil(cells, value);
     if (value && pencilled.current !== roundNo) {
       pencilled.current = roundNo ?? 0;
-      say(<>Pencilled your guess for the {nameOf(id)}. <span className="text-neutral-7">Clear that color next to its card to see the real answer.</span></>);
+      say(cells.length === 1
+        ? <>Pencilled your guess for the {nameOf(Number(cells[0].split(':')[0]))}. <span className="text-neutral-7">Clear that color next to its card to see the real answer.</span></>
+        : <>Pencilled {cells.length} guesses. <span className="text-neutral-7">Clear those colors next to their cards to see the real answers.</span></>);
     }
   }, [pencil, roundNo, nameOf, say]);
 
@@ -503,8 +523,10 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   useCardCover({ isOpen: isGuideOpen, covers, page, board, card: guideCard, title: guideTitle });
   // The notes drawer is drawn only below WIDE: `sheet` can still say notes after the window grows past it.
   const notesOpen = !wide && sheet?.kind === 'notes';
+  /** A sheet is over the page. */
+  const covered = helpOpen || journalOpen || notesOpen || sheet?.kind === 'menu' || round?.status === 'out-of-moves' || covers === 'page';
   // The status line is hidden (short screens, a background tab) or covered: nothing on it counts as read.
-  const tickerHeld = !tickerShown || pageHidden || helpOpen || journalOpen || notesOpen || isGuideOpen || sheet?.kind === 'menu' || round?.status === 'out-of-moves' || reviewing;
+  const tickerHeld = !tickerShown || pageHidden || covered || isGuideOpen || reviewing;
   const landOn = round && end && !boardBusy && !reviewing ? round.mysteryId : null;
 
   // The notes button opens them: a drawer on phones; on desktop they're already beside the board, so it shows the newest.
@@ -522,7 +544,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   // One on a page: over the picture, or in the grid's corner where the picture is tiny or folded away.
   const menuOnPicture = tickerShown && !folded;
   const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 not-narrow:tall-panel:h-10 not-narrow:tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
-  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} />;
+  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} dots={dots} moment={moment} />;
 
   const ticker = (
     <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind}
@@ -540,7 +562,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
         {/* It slides up over the panel at a round's end. The next round's is under the panel at once: sliding down it would cross the new picture. */}
         <motion.div ref={gridBox} initial={false} animate={{ y: folded ? -boardBox.fold : 0 }} transition={folded ? LARGE : { duration: 0 }} className="min-w-0 shrink-0 px-xxs pt-xxs [grid-area:grid] md:px-s md:pt-s">
           {session && round ? (
-            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : openGuide} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} />
+            <EvidenceGrid key={session.roundNo} round={round} speciesById={speciesById} shown={shown} landed={gemsLanded} busy={!quiet} endedOrder={end && rowOrder && rowOrder.roundNo === roundNo ? rowOrder.ids : undefined} onRowOrder={onRowOrder} selected={pick} onSelect={reviewing ? undefined : onSelect} onGuide={reviewing ? undefined : openGuide} onMark={round.status === 'playing' ? rule : undefined} slideHint={slideHint && session.roundNo === 1} onQuestion={reviewing ? undefined : onQuestion} review={reviewing} pencil={session.pencil} onPencil={round.status === 'playing' ? onPencil : undefined} highlight={session.highlight} onHighlight={round.status === 'playing' ? highlight : undefined} reveal={reveal} landOn={landOn} onLanded={onLanded} corner={corner} covered={covered} />
           ) : (
             <div className="flex items-center">{corner}</div>
           )}
@@ -580,12 +602,14 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
         <p aria-live="polite" data-teach-live>{teaching}</p>
         {/* Mounted before the round-end card, so its result is read out once as the card opens. */}
         <p aria-live="polite">{session && mystery && reviewing ? roundEndAnnouncement(session, mystery, chapterText) : ''}</p>
+        {/* A line of its own: the status line has the move's message. */}
+        <p aria-live="polite" data-set-live>{moment?.fullSet ? `All five category dots are full: full set number ${moment.fullSet}! They start again.` : ''}</p>
         <p aria-live="polite">{inUnits(boardStatus)}</p>
       </div>
 
       {/* Overlays animate in and out (src/lib/motion.ts); each needs its own key here. */}
       <AnimatePresence>
-        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={stop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil(picked.id, tag, value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
+        {session && round && picked && <GuideCard key="suspect" card={guideCard} title={guideTitle} isModal={covers === 'page'} animal={picked} round={round} kept={kept} inChapter={inChapter} half={boardBox.top} beside={beside} stop={stop} onStop={setCardStop} pencil={session.pencil} onPencil={(tag, value) => onPencil([`${picked.id}:${tag}`], value)} speciesById={speciesById} onMark={ruledOut => rule(picked.id, ruledOut)} onName={() => { name(picked.id); setSheet(null); }} onShow={onShowGuide} onClose={() => setSheet(null)} />}
         {notesOpen && round && <NotesSheet key="notes" round={round} onClose={() => setSheet(null)} />}
         {sheet?.kind === 'menu' && (
           <GameMenu
@@ -608,10 +632,10 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
         )}
         {round?.status === 'out-of-moves' && <OutOfMovesSheet key="out-of-moves" round={round} chapterText={chapterText} nameOf={nameOf} onName={name} />}
         {session && pool && mystery && mysterySpecies && reviewing && (
-          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={endBox} beside={beside} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
+          <RoundEndSheet key={`end-${session.roundNo}`} session={session} pool={pool} animal={mystery} species={mysterySpecies} entry={journal[mysterySpecies.scientificName]} counts={counts} isFirstFind={firstFind === session.roundNo} dots={dots} gain={gain} range={ranges && (ranges.get(mystery.id) ?? null)} chapterText={chapterText} box={endBox} beside={beside} nameOf={nameOf} onNext={chapterBoard?.onDone ?? (() => { flushSync(nextRound); board.current?.focus({ preventScroll: true }); })} />
         )}
         {helpOpen && <AnimalHowToPlay key="help" rules={rules} autoRuleOut={autoRuleOut} inChapter={inChapter} onClose={closeHelp} />}
-        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} rounds={rounds} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
+        {journalOpen && <JournalSheet key="journal" pool={pool} animals={session?.book.byId} journal={journal} counts={counts} records={records} dots={dots} rounds={rounds} ranges={ranges} kept={kept} onClose={() => setJournalOpen(false)} />}
       </AnimatePresence>
     </>
   );

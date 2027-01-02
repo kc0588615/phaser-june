@@ -37,13 +37,14 @@ function runsOn(grid, pinned) {
 
 /**
  * `moves` (at most two, played in order): `gems`: the one or two colors a swap clears, three of each; `witness`: it takes
- * a witness gem too; `beside`, `above`: animals right next to the cleared run; `again`: what falls into its place clears
- * three more of the first color (only for a move alone, with no animal `above`). `animals`: every animal on the board.
+ * a witness gem too; `beside`, `above`: animals right next to the cleared run; `besideOther`: one next to the second
+ * color's; `again`: what falls into its place clears three more of the first color (only for a move alone, with no animal
+ * `above`). `animals`: every animal on the board.
  * Returns the `board` for a saved round, and each move's swap.
  */
 export function plannedBoard({ animals, moves, roundNo = 1 }) {
   const lanes = moves.map(({ again }, i) => LANES[again ? 1 : i]); // the upper lane has no room for what falls
-  const placed = moves.flatMap(({ beside, above }, i) => [[[0, lanes[i]], beside], [[2, lanes[i] - 1], above]]).filter(([, id]) => id !== undefined);
+  const placed = moves.flatMap(({ beside, above, besideOther }, i) => [[[0, lanes[i]], beside], [[2, lanes[i] - 1], above], [[0, lanes[i] + 1], besideOther]]).filter(([, id]) => id !== undefined);
   const rest = animals.filter(id => !placed.some(([, other]) => other === id));
   const pins = [...placed, ...rest.map((id, i) => [ASIDE[i], id])];
   const pinned = new Set(pins.map(([cell]) => cell.join()));

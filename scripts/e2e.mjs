@@ -11,7 +11,7 @@
 // Sources list; an AmphibiaWeb-sourced animal (found by probing seeds) shows its full CC BY-NC citation.
 //
 //   npm run e2e:fresh  starts its own dev server (scripts/e2e-fresh.mjs)
-//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, journal, card, deals, groups, requests; all by default), CHROME_PATH
+//   npm run e2e        against a running `npm run dev`. env: E2E_BASE_URL, E2E_SEED (7), E2E_RESUME_SEED (7), E2E_ROUNDS (4), E2E_PLACE (a continent key, e.g. continent:africa), E2E_CPU_THROTTLE (slow Chrome down N times, like a CI runner), E2E_PARTS (a comma list of game, chapter, panel, journal, card, deals, groups, guesses, requests; all by default; with a "-" before each, all but those), CHROME_PATH
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,11 +19,13 @@ import { fileURLToPath } from 'node:url';
 import { openPage, startBrowser } from './cdp.mjs';
 import { bundleSrc } from './e2e/bundleSrc.mjs';
 import { checkCard } from './e2e/card.mjs';
+import { cornerDots, foldKept, keptGuesses, showsLevel } from './e2e/categoryDots.mjs';
 import { checkChapters } from './e2e/chapter.mjs';
 import { checkDeals } from './e2e/deals.mjs';
 import { drag } from './e2e/drag.mjs';
-import { RECORD_ENDS, keptRounds, recordedEnds } from './e2e/finishedRounds.mjs';
+import { RECORD_ENDS, dealNow, keptRounds, recordedEnds } from './e2e/finishedRounds.mjs';
 import { checkGroups } from './e2e/groups.mjs';
+import { checkGuesses } from './e2e/guesses.mjs';
 import { checkJournal } from './e2e/journal.mjs';
 import { checkPanel } from './e2e/panel.mjs';
 import { PARTS } from './e2e/parts.mjs';
@@ -1041,10 +1043,10 @@ async function main() {
       };
       const offHowTo = await howTo();
       howToChecks('390x844', false, offHowTo);
-      const tipWords = ['scout', 'pencil', 'highlight', 'field guide', 'Auto rule-out', 'wander', 'line gem', 'It\'s this one', 'Sharp eye', 'witness',
+      const tipWords = ['scout', 'pencil', 'highlight', 'field guide', 'Auto rule-out', 'wander', 'line gem', 'It\'s this one', 'Sharp eye', 'witness', 'category dot', 'drag over several', 'Shift',
         ...(RULES ? [`${RULES.moves} moves`, `${RULES.trailRounds} rounds`, `${RULES.hearts} hearts`] : [])];
       const missingTips = tipWords.filter(word => !offHowTo?.text.toLowerCase().includes(word.toLowerCase()));
-      check('ux1 how-to: the sheet (with More tips) keeps every rule: scouting, pencil, highlight, field guide, Auto rule-out, wandering, line gem, naming, Sharp eye, witness gems, moves, rounds and hearts', Boolean(RULES) && Boolean(offHowTo) && missingTips.length === 0, JSON.stringify({ rules: Boolean(RULES), missing: missingTips }));
+      check('ux1 how-to: the sheet (with More tips) keeps every rule: scouting, pencil, highlight, field guide, Auto rule-out, wandering, line gem, naming, Sharp eye, witness gems, dragging over answers, category dots, moves, rounds and hearts', Boolean(RULES) && Boolean(offHowTo) && missingTips.length === 0, JSON.stringify({ rules: Boolean(RULES), missing: missingTips }));
       const oldWords = offHowTo?.text.match(/On camera|YES|\b(?:tap|hold)\s+an?\s*\?/g) ?? [];
       check('ux1 how-to: no word of the old table is left: no "On camera" row, no "?" to tap', Boolean(offHowTo) && oldWords.length === 0, JSON.stringify(oldWords));
       await autoSwitch(true);
@@ -1723,7 +1725,7 @@ async function main() {
             const hold = async () => {
               const button = at().querySelector('button');
               const r = button.getBoundingClientRect();
-              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'touch' };
+              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, isPrimary: true, pointerType: 'touch' };
               const was = at().hasAttribute('data-highlight');
               button.dispatchEvent(new PointerEvent('pointerdown', opts));
               await window.__until(() => at().hasAttribute('data-highlight') !== was);
@@ -1753,7 +1755,7 @@ async function main() {
             const hold = async () => {
               const button = head.querySelector('button');
               const r = button.getBoundingClientRect();
-              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'touch' };
+              const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, isPrimary: true, pointerType: 'touch' };
               const was = head.hasAttribute('data-highlight');
               button.dispatchEvent(new PointerEvent('pointerdown', opts));
               await window.__until(() => head.hasAttribute('data-highlight') !== was);
@@ -2048,7 +2050,7 @@ async function main() {
             const hold = async () => {
               const button = at().querySelector('button');
               const r = button.getBoundingClientRect();
-              const opts = { bubbles: true, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1, pointerType: 'touch' };
+              const opts = { bubbles: true, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1, isPrimary: true, pointerType: 'touch' };
               const was = at().hasAttribute('data-highlight');
               button.dispatchEvent(new PointerEvent('pointerdown', opts));
               await window.__until(() => at().hasAttribute('data-highlight') !== was);
@@ -2266,6 +2268,8 @@ async function main() {
         let state = start;
         let moves = 0;
         let pinsBefore = pins;
+        // The category dots count a right guess once: one this deal already had, from an earlier try at it, stays.
+        const keptBefore = await keptGuesses({ evaluate });
         // Plan 053: the field guide's "It's this one!" asks first; Back leaves the round playing.
         if (mode === 'idle') {
           const asked = await evaluate(async id => {
@@ -2555,6 +2559,15 @@ async function main() {
             return cell.guess !== expected;
           });
           check(`round ${n} move ${moves}: each scouted guess shows right or wrong, and no hidden one does`, misjudged.length === 0, JSON.stringify(misjudged.slice(0, 3)));
+          // The category dots: what is kept is every scouted right guess, one not scouted never, and the corner shows the test's own fold of it.
+          const deal = await dealNow({ evaluate });
+          const rightSoFar = state.orders.flatMap(order => state.suspects.filter((id, i) => order.seen[i] && state.pencil[`${id}:${order.tag}`] === (order.row[i] ? 'yes' : 'no')).map(id => `${deal}:${id}:${order.tag}`));
+          const keptNow = await keptGuesses({ evaluate }), keptWanted = [...new Set([...Object.keys(keptBefore), ...rightSoFar])].sort();
+          check(`round ${n} move ${moves}: the device keeps each scouted right guess, and no other`, sameList(Object.keys(keptNow), keptWanted), JSON.stringify({ kept: Object.keys(keptNow), wanted: keptWanted }));
+          if (state.status === 'playing') {
+            const dots = await cornerDots({ evaluate });
+            check(`round ${n} move ${moves}: the category dots show what is kept`, showsLevel(dots, foldKept(keptNow).level), JSON.stringify({ dots, wanted: foldKept(keptNow) }));
+          }
           const calledNow = scouted.filter(key => {
             const [id, tag] = [Number(key.split(':')[0]), key.slice(key.indexOf(':') + 1)];
             const guess = state.pencil[key];
@@ -3457,6 +3470,7 @@ async function main() {
     if (PARTS.includes('card')) await checkCard({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('deals')) await checkDeals({ browser, base: BASE, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
     if (PARTS.includes('groups')) await checkGroups({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
+    if (PARTS.includes('guesses')) await checkGuesses({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), check, report, screenshot });
     if (PARTS.includes('requests')) await checkRequests({ browser, base: BASE, seed: SEED, setUpPage, watch: id => watched.add(id), importSrc, check, report, screenshot });
 
     check('no console errors', report.consoleErrors.length === 0, report.consoleErrors.slice(0, 3).join(' | '));

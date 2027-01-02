@@ -7,6 +7,7 @@ import { motion, useIsPresent } from 'motion/react';
 import { sharpEye } from '@/clueGame/animalBoard';
 import { animalPage } from '@/clueGame/animalPage';
 import type { AnimalSession } from '@/clueGame/animalSession';
+import type { Dots, Gain } from '@/clueGame/categoryDots';
 import type { JournalEntry } from '@/clueGame/journal';
 import type { CluePool, PoolSpecies } from '@/clueGame/pool';
 import type { Count } from '@/clueGame/progress';
@@ -18,6 +19,7 @@ import { LABEL, NOTICE } from '@/components/clueGame/Sheet';
 import { metWords } from '@/components/clueGame/savedMet';
 import { backdropMotion, drawerUpMotion } from '@/lib/motion';
 import { SuspectPhoto } from './AnimalCard';
+import { CategoryDots } from './CategoryDots';
 import type { ChapterText } from './useAnimalSession';
 import { useCardStops, type CardStop } from './useCardStops';
 
@@ -39,7 +41,7 @@ export function roundEndAnnouncement(session: AnimalSession, animal: Animal, cha
 /** A grid-key swatch: a cell of the replay grid, small, with the answered cells' edge. */
 const SWATCH = 'h-5 w-7 shrink-0 rounded-xs shadow-[inset_0_0_0_1px_var(--control-edge)]';
 
-export function RoundEndSheet({ session, pool, animal, species, entry, counts, isFirstFind, range, chapterText, box, beside, nameOf, onNext }: {
+export function RoundEndSheet({ session, pool, animal, species, entry, counts, isFirstFind, dots, gain, range, chapterText, box, beside, nameOf, onNext }: {
   session: AnimalSession; pool: CluePool; animal: Animal; species: PoolSpecies;
   /** The player's finds of this animal, a find just made included. */
   entry: JournalEntry | undefined;
@@ -47,6 +49,8 @@ export function RoundEndSheet({ session, pool, animal, species, entry, counts, i
   counts: ReadonlyMap<string, Count>;
   /** This round's find was the animal's first on this device. */
   isFirstFind: boolean;
+  /** The category dots as they stand, and what this round's guesses did in them. */
+  dots: Dots; gain: Gain;
   range: SpeciesRange | null | undefined;
   chapterText: ChapterText;
   /** The board's box (px, viewport), which the card covers, so the grid (above, or beside on desktop) shows the replay (plan 052).
@@ -86,6 +90,7 @@ export function RoundEndSheet({ session, pool, animal, species, entry, counts, i
     return guess ? [(guess === 'yes') === order.row[i]] : [];
   }));
   const called = guesses.filter(Boolean).length;
+  const counted = Object.values(gain.filled).reduce((sum, steps) => sum + steps, 0);
   const answered = round.orders.some(order => order.answer);
   const pencilBonus = chapterText ? null : round.pencilBonus;
   const LostIcon = chapterText ? BookOpen : HeartCrack;
@@ -161,6 +166,11 @@ export function RoundEndSheet({ session, pool, animal, species, entry, counts, i
                   {guesses.length > 0 && <Stat label="pencil guesses right" value={`${called}/${guesses.length}`} data-guesses={`${called}/${guesses.length}`} row />}
                   {pencilBonus !== null && <Stat label="pencil bonus (in the points)" value={pencilBonus < 0 ? `−${-pencilBonus}` : `+${pencilBonus}`} data-pencil-bonus={pencilBonus} row />}
                 </dl>}
+                <div className="@container mt-xxs flex w-full flex-col gap-xxs" data-card-dots>
+                  <CategoryDots dots={dots} filled={gain.filled} />
+                  {gain.fullSet !== null && <p className="m-0 text-s font-medium" data-full-set>Full set number {gain.fullSet}!</p>}
+                  {counted < called && <p className="m-0 text-xs text-neutral-7" data-dots-note>A right guess counts once, when you scout it, if its dot isn&apos;t full.</p>}
+                </div>
                 {sharpEye(round) && <p className="m-0 mt-xxs flex items-center gap-xs text-s font-medium" data-sharp-eye><span aria-hidden="true">🎯</span>Sharp eye! A badge for its journal page.</p>}
               </>
             )}

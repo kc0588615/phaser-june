@@ -172,6 +172,12 @@
   --control-edge: #8f897c;
   /* The highlight ring (game data like --color-notes): 3:1 on its purple fill and the page, per mode. */
   --notes-edge: #7c3aed;
+  /* The category dots (CategoryDots.tsx), one colour a question category: for the dots only. Each is well apart from the others, the gems and the colours above. */
+  --dot-body: #4f5a00;
+  --dot-habits: #8d5406;
+  --dot-habitat: #0f5a74;
+  --dot-range: #2c3eb0;
+  --dot-life: #96296f;
   --neutral-10-transparent: #00000033;
 
   --space-zero: 0px;
@@ -284,6 +290,11 @@
   --neutral-10-transparent: #ffffff33;
   --control-edge: #6b7c78;
   --notes-edge: #b27dff;
+  --dot-body: #b3b85a;
+  --dot-habits: #eab59a;
+  --dot-habitat: #5adcf5;
+  --dot-range: #b4bcff;
+  --dot-life: #ff94d8;
   --color-1: #1fb38a;
   --color-1-transparent: #1fb38a33;
   --error: #ff565b;
