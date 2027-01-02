@@ -556,7 +556,7 @@ Five steps of work, then the final verification. One item is one session. "Part 
   - **Code,** `scripts/content.ts`, `build`: one `LOCK TABLE species, species_deduction_clues IN SHARE ROW EXCLUSIVE MODE` at the start of the transaction, before `assertTracedRangesTrue`, in place of the later one. `species` first, as proposal 07 locks it, so the two can't deadlock. Mend the comment there and any line in the docs that gives the old order.
   - **Check:** typecheck, lint, `npm test`, `write-guards.sh` whole on dev, fingerprint equal to `$S/fp-after.txt`.
 
-- [ ] **S7. The fingerprint in `write-guards.sh` can't fail quietly.** Astra's code review, MUST-FIX 2. `fingerprint` returns the status of `files`, so two failed queries with the same partial output pass as "nothing changed".
+- [x] **S7. The fingerprint in `write-guards.sh` can't fail quietly.** Astra's code review, MUST-FIX 2. `fingerprint` returns the status of `files`, so two failed queries with the same partial output pass as "nothing changed".
   - **Code:** `db -f … && files`; both captures stop or FAIL when it returns an error.
   - **Check:** with a broken query in a temporary copy of `fingerprint.sql`, the script says FAIL and exits 1; then `write-guards.sh` whole on dev, output to `$S/write-guards.txt`.
 
@@ -727,6 +727,7 @@ SHOULD-CONSIDER:
 - 2027-01-02 14:05 UTC · S5: the seven files of part 9 give the new commands and say what `build` and `ranges` read and refuse. Every line that gives a write command to run has `--target`; the rest only name it. The owner's item is drafted in `$S/handoff-item.md`, for the release to file. Typecheck, lint and 348 tests pass. No code or data changed.
 - 2027-01-02 14:08 UTC · Code review (Astra), on `017742cf` against `b4f3e676`: approved with changes, 2 MUST-FIX. Both checked against the code and real: a build doesn't hold `species` while it checks the maps, and the guard test's fingerprint hides a failed query. Added as S6 and S7, before V. No code or data changed.
 - 2027-01-02 14:11 UTC · S6: `build` locks `species`, then the clues, as the first thing in its transaction, before every check but the target's. Test first, as T5's two cases (they replace the old one): with `species` held, the old code said `No range map`, so FAIL (`$S/write-guards-before-s6.txt`); now it gives up on the lock. The case with the clues held passed on the old code too, because that lock already came before its check; it now keeps it there. `write-guards.sh` whole, 55 `ok`, no address in it; dev's fingerprint still equals `fp-after.txt`; typecheck, lint and 348 tests pass. No doc gave the old order. Nothing was written to dev or live.
+- 2027-01-02 14:16 UTC · S7: `write-guards.sh` stops when its first fingerprint can't be taken, and says FAIL when the last one can't. Shown first on copies with a broken `fingerprint.sql` (`$S/scripts/broken-fingerprint.sh`): the old script said "all passed" and exited 0, both when both captures failed and when only the last one did; now both cases say FAIL and exit 1 (`$S/broken-fingerprint-*.txt`). The real script whole on dev: 55 `ok`, no FAIL, no address in it (`$S/write-guards.txt`); dev's fingerprint still equals `fp-after.txt`; typecheck, lint and 348 tests pass. Nothing was written to dev or live. Only V is left.
 
 ## Summary
 

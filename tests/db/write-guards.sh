@@ -5,7 +5,8 @@
 #       nothing takes a --target and ignores it.
 #   T2. A connection to the wrong database is accepted. (Dev has one login, so here the role is wrong too; the pairs
 #       that differ in one of the two are in tests/db/target.test.ts, with T3.)
-#   T4. The check runs after a write, or outside the write's transaction.
+#   T4. The check runs after a write, or outside the write's transaction. Or a row did change and this script misses it,
+#       because its two fingerprints failed halfway in the same way and so look the same.
 #   T5. A lock that someone holds blocks a build for ever.
 #   T6. The right target is refused.
 #   R1. An empty folder of profiles builds.
@@ -152,8 +153,8 @@ JS
 }
 
 files() { (cd "$copy" && find db/content -type f -print0 | sort -z | xargs -0 md5sum | md5sum); }
-fingerprint() { db -f tests/db/fingerprint.sql; files; }
-before=$(fingerprint)
+fingerprint() { db -f tests/db/fingerprint.sql && files; }
+before=$(fingerprint) || { echo 'FAIL: could not take the fingerprint'; exit 1; }
 echo "$before"
 
 # ── T1: what is asked, before any connection ──────────────────────────────────────────────────────────────────
@@ -275,7 +276,7 @@ refuses 'T6 content: the full set, as far as the bad fact' 'unsupported Unicode 
 
 # ── Nothing changed ───────────────────────────────────────────────────────────────────────────────────────────
 
-after=$(fingerprint)
-if [ "$before" = "$after" ]; then ok 'T4 every table and profile is as it was'; else fail 'T4 a table or a profile changed' "$after"; fi
+if ! after=$(fingerprint); then fail 'T4 could not take the fingerprint again' "$after"
+elif [ "$before" = "$after" ]; then ok 'T4 every table and profile is as it was'; else fail 'T4 a table or a profile changed' "$after"; fi
 if [ "$failed" -eq 0 ]; then echo 'write-guards.sh: all passed'; else echo 'write-guards.sh: FAIL'; fi
 exit "$failed"
