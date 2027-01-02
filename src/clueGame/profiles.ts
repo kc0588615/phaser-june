@@ -34,7 +34,7 @@ export interface AnimalProfile {
   commonName: string;
   scientificName: string;
   taxonomy: { class: string; order: string; family: string; genus: string };
-  /** Key into the imported IUCN range polygons (iucn.id_no). */
+  /** The number in redList.url, and the key into the range polygons (range_polygons.id_no). */
   iucnId: number;
   /**
    * trend: leave it out when the assessment doesn't give one. notPresent: countries the same assessment's Country
@@ -384,6 +384,9 @@ export function checkProfile(profile: AnimalProfile, sources: readonly Pick<Cont
   if (!profile.commonName || !profile.scientificName || !Number.isInteger(profile.id) || !Number.isInteger(profile.iucnId)) problems.push('id, names and iucnId are required');
   for (const rank of ['class', 'order', 'family', 'genus'] as const) if (!profile.taxonomy?.[rank]) problems.push(`taxonomy.${rank} is missing`);
   if (!RED_LIST_TEXT[profile.redList?.category] || !profile.redList?.year || !profile.redList?.url) problems.push('redList needs category, year and url');
+  // Compared as text: 09017 isn't 9017. A missing link or number is already reported above.
+  const linked = profile.redList?.url?.match(/^https:\/\/www\.iucnredlist\.org\/species\/(\d+)\/\d+$/)?.[1];
+  if (profile.redList?.url && Number.isInteger(profile.iucnId) && linked !== String(profile.iucnId)) problems.push(`iucnId ${profile.iucnId} isn't the number in redList.url ${profile.redList.url} (https://www.iucnredlist.org/species/<iucnId>/<assessment id>)`);
   if (profile.redList?.trend && !TREND_TEXT[profile.redList.trend]) problems.push(`unknown trend "${profile.redList.trend}"`);
   const tracedPage = profile.sources?.[TRACED_RANGE_KEY];
   if (tracedPage !== undefined && profile.redList?.url && tracedPage !== tracedRangePage(profile)) problems.push(`sources.${TRACED_RANGE_KEY} must be ${tracedRangePage(profile)} (the Red List page's range section)`);

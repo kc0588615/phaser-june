@@ -21,6 +21,43 @@ describe('Content', () => {
   });
 });
 
+// The ways the IUCN number check could fail (plan 2027-01-02-cc-turtle-ids, part 8):
+//   P1. A number that isn't the link's passes: another animal's, one the link's only starts with (901 for 9017), or the assessment's own.
+//   P2. A link that isn't exactly the animal's Red List page passes.
+//   P3. A missing link or a missing iucnId crashes, or is reported twice.
+//   P4. A good profile is refused: 'every profile is complete' above runs the check over them all.
+describe('iucnId and redList.url', () => {
+  const LINK = 'https://www.iucnredlist.org/species/9017/217759270';
+  const tortoise = profiles.find(profile => profile.commonName === 'Pinta Island Tortoise')!;
+  const problems = (iucnId: number | undefined, url: string | undefined) =>
+    checkProfile({ ...tortoise, iucnId, redList: { ...tortoise.redList, url } } as AnimalProfile, sources);
+  const mismatch = (iucnId: number, url: string) =>
+    [`iucnId ${iucnId} isn't the number in redList.url ${url} (https://www.iucnredlist.org/species/<iucnId>/<assessment id>)`];
+
+  test('the number in the link passes', () => assert.deepEqual(problems(9017, LINK), []));
+
+  for (const [what, iucnId] of [["another animal's number", 3902], ['the start of the number', 901], ['a longer number', 90170], ["the assessment's number", 217759270]] as const) {
+    test(`${what} is refused`, () => assert.deepEqual(problems(iucnId, LINK), mismatch(iucnId, LINK)));
+  }
+
+  for (const [what, url] of [
+    ['another site', 'https://example.org/species/9017/217759270'],
+    ['http', 'http://www.iucnredlist.org/species/9017/217759270'],
+    ['no www', 'https://iucnredlist.org/species/9017/217759270'],
+    ['no assessment', 'https://www.iucnredlist.org/species/9017'],
+    ['a # part', `${LINK}#geographic-range`],
+    ['a slash at the end', `${LINK}/`],
+    ['a leading zero', 'https://www.iucnredlist.org/species/09017/217759270'],
+  ]) {
+    test(`a link with ${what} is refused`, () => assert.deepEqual(problems(9017, url), mismatch(9017, url)));
+  }
+
+  test('a missing link or a missing iucnId is reported once', () => {
+    assert.deepEqual(problems(9017, undefined), ['redList needs category, year and url']);
+    assert.deepEqual(problems(undefined, LINK), ['id, names and iucnId are required']);
+  });
+});
+
 // IDP is the range query's own code for Indonesia east of Lydekker's Line (not Natural Earth's).
 // The rounds read it via regions.ts, the globe via the SQL: both copies of the SQL and regions.ts must agree.
 describe('IDP & SQL drift', () => {
