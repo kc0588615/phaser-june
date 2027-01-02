@@ -37,6 +37,7 @@ import { loadPictures } from '@/lib/pictures';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet } from './AnimalSheets';
 import { CategoryDots } from './CategoryDots';
 import { EvidenceGrid } from './EvidenceGrid';
+import { Face } from './FaceIcon';
 import { GuideCard } from './GuideCard';
 import { NotesButton } from './NotesButton';
 import { RoundEndSheet, roundEndAnnouncement } from './RoundEndSheet';
@@ -70,12 +71,12 @@ const REVEAL_MS = 3100;
 function LogText({ entry, nameOf, count, pencil = {} }: { entry: AnimalLogEntry; nameOf: (id: number) => string; count: number; pencil?: Pencil }): ReactNode {
   const inUnits = useUnits();
   switch (entry.kind) {
-    case 'answer': return <span>{clueFace(entry.tag)} {inUnits(entry.question)} <Stamp>{entry.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp></span>;
+    case 'answer': return <span><Face face={clueFace(entry.tag)} /> {inUnits(entry.question)} <Stamp>{entry.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp></span>;
     case 'scouted': {
       const guess = pencil[`${entry.id}:${entry.tag}`];
       return (
         <span>
-          🔍 The {nameOf(entry.id)}: {clueFace(entry.tag)} {inUnits(entry.question)} <b className="font-medium">{entry.yes ? 'Yes.' : 'No.'}</b>
+          🔍 The {nameOf(entry.id)}: <Face face={clueFace(entry.tag)} /> {inUnits(entry.question)} <b className="font-medium">{entry.yes ? 'Yes.' : 'No.'}</b>
           {guess && ((guess === 'yes') === entry.yes ? <> <Stamp>You called it! ✨</Stamp></> : <span className="text-neutral-7"> You guessed {guess === 'yes' ? 'Yes' : 'No'}.</span>)}
         </span>
       );
@@ -431,7 +432,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     round.orders.forEach((order, i) => {
       if ((shown[i] ?? 0) === 0 || order.answer || started.current.tags.has(order.tag)) return;
       started.current.tags.add(order.tag);
-      say(<>{clueFace(order.tag)} <InUnits text={order.question} /> <span className="text-neutral-7">Match more of its gems to find out.</span></>, false);
+      say(<><Face face={clueFace(order.tag)} /> <InUnits text={order.question} /> <span className="text-neutral-7">Match more of its gems to find out.</span></>, false);
     });
   }, [round, roundNo, shown, say]);
 
@@ -440,7 +441,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     const order = round?.orders[i];
     if (!order) return;
     look({ kind: 'question', tag: order.tag });
-    say(<>{clueFace(order.tag)} <InUnits text={order.question} /> {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
+    say(<><Face face={clueFace(order.tag)} /> <InUnits text={order.question} /> {answerShown(order.tag) && <Stamp>{order.answer === 'yes' ? 'Yes.' : 'No.'}</Stamp>}</>);
   }, [round, answerShown, look, say]);
 
   // A tap picks an animal, which the panel then shows, or drops it, which leaves the panel as it is.

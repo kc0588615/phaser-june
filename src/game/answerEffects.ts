@@ -96,7 +96,7 @@ const EFFECTS: Record<string, [effect: Effect, emoji: string]> = {
     'birth:eggs': [eggs, '🥚'],
     'system:freshwater': [water, '💧'],
     'system:marine': [water, '🌊'],
-    'habitat:wetlands': [water, '💧'],
+    'habitat:wetlands': [water, '🏞️'],
     'diet:plants': [leaves, '🍃'],
 };
 

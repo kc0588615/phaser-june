@@ -20,6 +20,7 @@ import { SMALL, drawerUpMotion, useOverlayPresence } from '@/lib/motion';
 import { SuspectPhoto } from './AnimalCard';
 import { CHIP, SignChip } from './AnimalSheets';
 import { CategoryMark } from './CategoryMark';
+import { Face } from './FaceIcon';
 import { useCardStops, type CardStop } from './useCardStops';
 
 /** Set once the photo and the text have nudged sideways, to show they swipe (plan 048). */
@@ -240,7 +241,7 @@ function Section({ section: { category, orders, chips }, index, disabled, guessO
         <ul className="m-0 flex list-none flex-col gap-xxs p-0">
           {orders.map(order => (
             <li key={order.tag} data-answer-tag={order.tag} className="flex min-h-11 items-center gap-s rounded-s bg-neutral-2 px-s py-xxs">
-              <span className="w-6 shrink-0 text-center text-m" aria-hidden="true">{clueFace(order.tag)}</span>
+              <span className="w-6 shrink-0 text-center text-m" aria-hidden="true"><Face face={clueFace(order.tag)} /></span>
               <span className="min-w-0 flex-1">{inUnits(order.short)}</span>
               {order.seen[index] ? <Answer yes={order.row[index]} /> : <PencilButtons question={inUnits(order.question)} guess={guessOf(order.tag)} disabled={disabled} onPencil={value => onPencil(order.tag, value)} />}
             </li>

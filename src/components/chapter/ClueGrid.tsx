@@ -8,6 +8,7 @@ import type { Chapter } from '@/clueGame/chapters';
 import { clueFace } from '@/clueGame/clueFaces';
 import { categoryOf, columnLabel } from '@/clueGame/questionMatch';
 import { CategoryMark } from '@/components/animalBoard/CategoryMark';
+import { Face } from '@/components/animalBoard/FaceIcon';
 import { useUnits } from '@/components/clueGame/useUnits';
 
 type CellState = 'yes' | 'no' | 'none';
@@ -115,7 +116,7 @@ export function ClueGrid({ chapter, compared, nameOf, mystery, level, onOpen }: 
                       className="grid h-7 w-11 shrink-0 place-items-center overflow-hidden rounded-xs bg-neutral-2 text-s font-medium text-neutral-10 shadow-[inset_0_0_0_1px_var(--control-edge)] group-hover:bg-neutral-3 group-active:bg-neutral-4"
                       aria-hidden="true"
                     >
-                      {clueFace(column.tag)}
+                      <Face face={clueFace(column.tag)} />
                     </span>
                     <span className="min-h-[calc(2*var(--line-xs))] w-full text-xs text-neutral-9 tabular-nums hyphens-auto [overflow-wrap:anywhere]" lang="en">
                       <CategoryMark category={categoryOf(column.tag)} word={false} small className="align-[-1px] text-neutral-7" />
