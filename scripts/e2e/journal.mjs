@@ -20,6 +20,7 @@ import { checkMenuSwitches } from './menuSwitches.mjs';
 import { isMetric, isRate, isUs, metricSeen, watchUnits } from './metricWords.mjs';
 import { plannedBoard } from './plannedBoard.mjs';
 import { CONTINENTS, EXPLORE_KEY, savedRounds, seedFinder } from './savedRounds.mjs';
+import { inFront } from './tabs.mjs';
 import { FAST_RUNNER, checkRoundInUnits } from './unitsRound.mjs';
 
 const CONTINENT = 'africa';
@@ -846,7 +847,6 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     const [gameA, gameB] = [tab, tabB].map(at => savedRounds(at, { base, seed: twoRealmSeed, origin: place }));
     const setPhone = at => at.page('Emulation.setDeviceMetricsOverride', { width: PHONE[0], height: PHONE[1], deviceScaleFactor: 2, mobile: true });
     const closeTab = ({ targetId }) => browser.send('Target.closeTarget', { targetId });
-    const inFront = async at => { await at.page('Page.bringToFront'); await at.waitFor(() => document.visibilityState === 'visible', 'the tab in front', 10_000); };
     for (const [at, game] of [[tab, gameA], [tabB, gameB]]) { await inFront(at); await setPhone(at); await game.deal(); }
     const { mysteryId: twoRealm, suspects: five } = await tabB.evaluate(() => window.__cc.clue());
     const once = new Set([nameOf(twoRealm)]);
@@ -888,7 +888,7 @@ export async function checkJournal({ browser, base, seed, setUpPage, watch, impo
     report.journal.firstFind = { place, seed: twoRealmSeed, animal: twoRealm };
     lap('first finds');
     const classOf = id => pool.species.find(species => species.id === id).className.toLowerCase();
-    report.journal.averages = await checkAverages({ tab, newTab, closeTab, inFront, setPhone, base, seedFor, classOf, nameOf: id => plain(commonName.get(id)), lap, check });
+    report.journal.averages = await checkAverages({ tab, newTab, closeTab, setPhone, base, seedFor, classOf, nameOf: id => plain(commonName.get(id)), lap, check });
     await checkAveragesShown({ tab, base, seedFor, classOf, classNames: CLASS_NAMES, classesInPool: classKeys, chapter: CHAPTER, sizes: [PHONE, NARROW], setSize, press, tabTo, lastMove, checkAxe, shootAverages, lap, check, screenshot });
 
     // ---- Kinds of note today's content has none of ----

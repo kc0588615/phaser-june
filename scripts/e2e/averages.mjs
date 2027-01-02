@@ -5,12 +5,13 @@ import { CARD } from './chapterKeys.mjs';
 import { ROUND_PREFIX, averagesWanted, dealNow, keptRounds, plantRounds, readAverages } from './finishedRounds.mjs';
 import { closeJournal, openJournal } from './journalSheet.mjs';
 import { savedRounds } from './savedRounds.mjs';
+import { inFront, refuseStorage } from './tabs.mjs';
 
 const OUT_OF_MOVES = '[role=dialog][aria-label="Out of moves"]';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** `seedFor`, `newTab` (a second tab on the same device), `inFront` and `lap` as journal.mjs has them. `classOf`: an animal's class by id, in lower case; `nameOf`: its name as a button says it. */
-export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, base, seedFor, classOf, nameOf, lap, check }) {
+/** `seedFor`, `newTab` (a second tab on the same device) and `lap` as journal.mjs has them. `classOf`: an animal's class by id, in lower case; `nameOf`: its name as a button says it. */
+export async function checkAverages({ tab, newTab, closeTab, setPhone, base, seedFor, classOf, nameOf, lap, check }) {
   const { evaluate, waitFor } = tab;
   const gameOn = (at, continent, seed) => savedRounds(at, { base, seed, origin: continent });
   const cardUp = at => at.waitFor(card => Boolean(document.querySelector(card)), 'the round-end card', 15_000, CARD);
@@ -133,15 +134,7 @@ export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, 
   // ---- Storage that refuses ----
   // The device is emptied after each deal: a tab that holds an ended round counts it again as it loads.
 
-  /** Until the page goes or `__allowRounds()`, storage takes no finished round. */
-  const refuseRounds = () => evaluate(prefix => {
-    const set = Storage.prototype.setItem;
-    window.__allowRounds = () => { Storage.prototype.setItem = set; };
-    Storage.prototype.setItem = function setItem(key, text) {
-      if (String(key).startsWith(prefix)) throw new DOMException('full', 'QuotaExceededError');
-      set.call(this, key, text);
-    };
-  }, ROUND_PREFIX);
+  const refuseRounds = () => refuseStorage(tab, ROUND_PREFIX);
   await game.deal();
   await plantRounds(tab, {});
   await refuseRounds();
@@ -156,7 +149,7 @@ export async function checkAverages({ tab, newTab, closeTab, inFront, setPhone, 
   await plantRounds(tab, {});
   await refuseRounds();
   await findIt();
-  await evaluate(card => { window.__allowRounds(); document.querySelector(`${card} .btn-primary`).click(); }, CARD);
+  await evaluate(card => { window.__allowStorage(); document.querySelector(`${card} .btn-primary`).click(); }, CARD);
   await waitFor(() => window.__cc.clue().roundNo === 2 && window.__cc.state().ready && window.__cc.state().pins.length === 5 && !document.querySelector('section[aria-labelledby="end-title"]'), 'the next round', 20_000);
   await checkKept('the next round dealt, the refused one still waits', {});
   const next = { [await dealNow(tab)]: { place: 'africa', chapter: null, group: classOf((await clueOf(tab)).mysteryId), found: true, moves: 0 } };

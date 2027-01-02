@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
+import { rightCells } from '@/clueGame/categoryDots';
 import { clueFace } from '@/clueGame/clueFaces';
 import { groupIn, originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
@@ -28,6 +29,7 @@ import { PhaserGame } from '@/components/clueGame/PhaserGame';
 import { useFinishedRounds } from '@/components/clueGame/useFinishedRounds';
 import { useJournal } from '@/components/clueGame/useJournal';
 import { useRanges } from '@/components/clueGame/useRanges';
+import { useRightGuesses } from '@/components/clueGame/useRightGuesses';
 import { InUnits, useUnits } from '@/components/clueGame/useUnits';
 import { explorePath } from '@/lib/explorePath';
 import { LARGE } from '@/lib/motion';
@@ -157,6 +159,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
   const { rounds, count } = useFinishedRounds();
+  const { countRight } = useRightGuesses();
   const [sheet, setSheet] = useState<Sheet>(null);
   // Where a field guide stands on a phone, kept for the rest of the round.
   const [cardStop, setCardStop] = useState<CardStop>('full');
@@ -300,20 +303,22 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   // Count each finished round once for the averages, lost ones too, and record every find (by release or by name) once in the journal.
   const recorded = useRef<number | null>(null);
   const end = session?.end;
+  /** What the device keeps of a round goes by its deal: the board's seed and the mystery. */
+  const deal = session && `${session.boardSeed}:${session.round.mysteryId}`;
   useEffect(() => {
-    if (!session || !end || recorded.current === session.roundNo) return;
+    if (!session || !deal || !end || recorded.current === session.roundNo) return;
     recorded.current = session.roundNo;
     const { round: done } = session;
     const group = session.book.byId.get(done.mysteryId)?.familyTree.class.latin.toLowerCase();
     const pickedGroup = groupIn(origin);
-    // Its deal is its name (the board's seed and the mystery), so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
-    if (isAnimalClass(group)) count(`${session.boardSeed}:${done.mysteryId}`, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed, ...(pickedGroup && { pickedGroup }) });
+    // Its deal is its name, so this is safe to repeat: also for a round resumed on its end card, which storage may have refused before.
+    if (isAnimalClass(group)) count(deal, { at: new Date().toISOString(), place: done.place, chapter, group, found: end.outcome === 'found', moves: done.movesUsed, ...(pickedGroup && { pickedGroup }) });
     if (recordedRound === session.roundNo || end.outcome !== 'found') return; // the journal has this find, or there is none
     const species = speciesById.get(done.mysteryId);
     if (!species) return;
     if (isNew(species.scientificName)) setFirstFind(session.roundNo); // asked before the find is in the journal
     record(species, done.movesUsed, inChapter ? null : { score: session.score, streak: session.bestStreak }, sharpEye(done));
-  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, origin, count]);
+  }, [session, end, speciesById, isNew, setFirstFind, record, recordedRound, inChapter, chapter, origin, count, deal]);
 
   // Quiet: the move has settled and no question gem is still flying to the grid.
   const flying = round?.orders.some((order, i) => (shown[i] ?? 0) < order.have) ?? false;
@@ -341,28 +346,30 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
     setHint(current => (current?.own ? null : current));
   }, [playing, showInPanel]);
 
-  // Sounds: an answer when its stamp lands; a find or an escape when it happens; a sparkle when a scouted guess was right.
+  // Sounds: an answer when its stamp lands; a find or an escape when it happens; a sparkle when a scouted guess was right, which then counts toward the category dots.
   const heard = useRef({ roundNo: 0, logLength: 0, answers: new Set<string>() });
   useEffect(() => {
-    if (!session) return;
-    const { roundNo: current, round: { log, orders }, pencil: guesses } = session;
+    if (!session || !deal) return;
+    const { roundNo: current, round: { log, orders } } = session;
+    const right = rightCells(session.round, session.pencil);
     // A new round, or this one resumed after a reload: answers already earned don't sound or play again.
     if (heard.current.roundNo !== current) {
       heard.current = { roundNo: current, logLength: log.length, answers: new Set(orders.filter(order => order.answer !== null).map(order => order.tag)) };
       setReveal(NO_REVEAL);
+      countRight(deal, right); // all kept already, unless storage refused one or the round was saved before they were
     }
     const scouted: string[] = [];
-    let called = false;
     for (const entry of log.slice(heard.current.logLength)) {
       if (entry.kind === 'found') sfx.solve();
       if (entry.kind === 'note') setIntro('done');
       if (entry.kind === 'escaped' || (entry.kind === 'named' && !entry.correct)) sfx.wrong();
-      if (entry.kind !== 'scouted') continue;
-      scouted.push(`${entry.id}:${entry.tag}`);
-      const guess = guesses[`${entry.id}:${entry.tag}`];
-      if (guess && (guess === 'yes') === entry.yes) called = true;
+      if (entry.kind === 'scouted') scouted.push(`${entry.id}:${entry.tag}`);
     }
-    if (called) sfx.calledIt();
+    const called = scouted.filter(cell => right.includes(cell));
+    if (called.length > 0) {
+      sfx.calledIt();
+      countRight(deal, called);
+    }
     // Added to, so a quick next move doesn't cut the last one's flash short.
     if (scouted.length > 0) setReveal(before => new Set([...before, ...scouted]));
     heard.current.logLength = log.length;
@@ -372,7 +379,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
       sfx.answer(order.answer === 'yes');
       EventBus.emit('clue-board-answer', { tag: order.tag, yes: order.answer === 'yes' });
     }
-  }, [session, answerShown]);
+  }, [session, deal, answerShown, countRight]);
 
   const visibleLog = useMemo(() => (round?.log ?? []).filter(entry => entry.kind !== 'answer' || answerShown(entry.tag)), [round, answerShown]);
   const hintId = useRef(0);

@@ -1,6 +1,7 @@
 // The player's own guesses in the evidence grid (plan 2027-01-01-cc-guess-dots). Dragging over hidden answers to select them, then
-// Yes, No or Clear for all of them at once: `selection.mjs`, and by keyboard `selectionKeys.mjs`.
+// Yes, No or Clear for all of them at once: `selection.mjs`, and by keyboard `selectionKeys.mjs`. What the device keeps of the right ones: `rightGuesses.mjs`.
 import { openPage } from '../cdp.mjs';
+import { checkRightGuesses } from './rightGuesses.mjs';
 import { checkSelection } from './selection.mjs';
 import { checkSelectionKeys } from './selectionKeys.mjs';
 
@@ -13,11 +14,17 @@ export async function checkGuesses({ browser, base, seed, setUpPage, watch, chec
   const lap = name => { report.guesses.laps[name] = Math.round((Date.now() - lapAt) / 1000); lapAt = Date.now(); };
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   try {
-    const tab = await openPage(browser, browserContextId);
-    watch(tab.sessionId);
-    await setUpPage(tab.page);
+    const newTab = async () => {
+      const tab = await openPage(browser, browserContextId);
+      watch(tab.sessionId);
+      await setUpPage(tab.page);
+      return tab;
+    };
+    const closeTab = ({ targetId }) => browser.send('Target.closeTarget', { targetId });
+    const tab = await newTab();
     await checkSelection({ tab, base, seed, lap, check, report, screenshot });
     await checkSelectionKeys({ tab, base, seed, lap, check, screenshot });
+    await checkRightGuesses({ tab, newTab, closeTab, base, seed, lap, check, screenshot });
     check('guesses: the checks ran to the end', true);
   } catch (error) {
     check('guesses: the checks ran to the end', false, error.message);
