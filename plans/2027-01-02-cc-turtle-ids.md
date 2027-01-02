@@ -73,7 +73,7 @@ Approved by the owner in chat on 2027-01-02, after a three-agent database review
 - [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [x] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
-- [ ] Steps: `planner` writes Steps and Verification
+- [x] Steps: `planner` writes Steps and Verification
 
 ## Baseline
 
@@ -451,7 +451,218 @@ SHOULD-CONSIDER:
 
 ## Steps
 
+Five steps of work, then the final verification. One item is one session. "Part 1" to "part 9" are the numbered parts of **Architecture**: read the ones a step names first. Line numbers are those of `b4f3e676`; search by name once code has moved. "Correction:" marks what the Architecture misses against the code. Anything done otherwise than written goes under **Decisions**, with the reason.
+
+### How every step runs
+
+`S=/srv/critter-ai/agent-state/missions/cc-turtle-ids`. Run everything from the worktree's root. One heavy job at a time. Under 1.5 GB free: `rm -rf .next .next-e2e .test-dist e2e-artifacts/*`.
+
+- **The database.** `.env.local` is **live, as a superuser**, and every script falls back to it. This block, with the `S=` line above it, is saved as `conn.sh`. Every shell call starts with `. /srv/critter-ai/agent-state/missions/cc-turtle-ids/scripts/conn.sh` (the full path: a fresh shell has no `$S`; the release needs `M=<merge commit>` again too). Tried on 2027-01-02: `dev` lands on the dev copy, `reader` on live as a role that can't write, and children see `DATABASE_URL` only, no Clerk key.
+
+  ```sh
+  dev() { ( unset DATABASE_URL NATURAL_EARTH_DATABASE_URL CLUE_USE_TUNNEL
+    . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.dev-copy >/dev/null 2>&1 || exit 1
+    : "${DATABASE_URL:?dev settings not loaded}"; export DATABASE_URL
+    [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_dev/phaser_june_dev ] || { echo 'GUARD FAILED: not the dev copy' >&2; exit 1; }
+    "$@" ); }
+  reader() { ( unset DATABASE_URL CLUE_USE_TUNNEL
+    . /srv/critter-ai/agent-state/secrets/critter-connect.env.local.read-only >/dev/null 2>&1 || exit 1
+    : "${DATABASE_URL:?read-only settings not loaded}"; export DATABASE_URL
+    [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = critter_reader/phaser_june ] || { echo 'GUARD FAILED: not the read-only role' >&2; exit 1; }
+    "$@" ); }
+  ```
+
+  - A script that reads `DATABASE_URL`: `dev npm run content -- check`. SQL: `dev ./scripts/db -qAt -f <file>`. The E2E: `dev env CHROME_PATH=$HOME/.local/bin/chrome-nosandbox npm run e2e:fresh`; its server takes the exported setting over `.env.local` (tried).
+  - **Never outside `dev`, before the release:** `content -- build`, `content -- ranges`, `iucn -- import`, `import-natural-earth.mjs`, `trace -- load`, `write-guards.sh`, or a file of `db/proposals/`. Live is read through `reader` only.
+  - **Never print a secret:** no `cat`, `grep` or Read of a settings file, no `echo` of a URL, no `env`, no `set -x`.
+  - **No `content -- build` on dev commits before the merge.** Until then it runs only from `write-guards.sh`'s copy, or S3's, with the bad fact in it.
+- **(Q) Quick checks:** `npm run typecheck`, `npm run lint`, `npm test`, all exit 0 (329 tests today). No step runs the E2E: no app file changes. It runs once, in V.
+- **At the end of each step:** tick it, a Log line, commit code and plan together, push.
+
+### Checklist
+
+- [ ] **S1. One target guard for the four write scripts, and the script that tests it.** Part 4; part 8, all but R and M. First, because every later dev run leans on both.
+  - **Tests first.** The failures are T1 to T6 in part 8; put them in the headers.
+    - `tests/db/target.test.ts`: `parseTarget` (T1) and `targetRefusal` (T2, T3), in the style of `tests/birdRef/guard.test.ts`.
+    - `tests/db/fingerprint.sql`: read only, one `name|rows|md5` line for each of `content_sources`, `species`, `species_deduction_clues`, `species_facts`, `iucn`, `range_traced`, `natural_earth.countries`: `md5(string_agg(md5(t::text), '' ORDER BY <its key>))`. Tried: 2 s. S4 and the release use it too.
+    - `tests/db/write-guards.sh`: T1, T2, T4, T5, T6. One `ok` or `FAIL` line a case, exit 1 on any `FAIL`.
+    - **Run it on today's scripts before changing them:** `dev bash tests/db/write-guards.sh`. Every new refusal must say `FAIL`, and the fingerprint must be the same. That shows that the cases bite, and that a broken guard can't change a row.
+  - **Traps:**
+    - Before that first run, check with two `SELECT`s on dev that Postgres refuses the bad values. Tried: "unsupported Unicode escape sequence" for the fact, "The 'coordinates' in GeoJSON are not an array" for the country. These are the fallbacks' words: a refusal never counts with them.
+    - Hold a lock with a `psql` that waits at its input (`./scripts/db -f -` fed by a FIFO or `coproc`): `BEGIN`, the `LOCK`, `\echo held`, and `ROLLBACK` when told. Start the cases only after `held`. Not `pg_sleep`: `critter_dev` stops a statement at 60 s, and a sleep can outlive its client and keep the lock. Roll back in the script's `EXIT` trap too.
+    - The made-up shapefile and trace take their `id_no` from dev when they run (`SELECT min(id_no) FROM iucn`), as `tests/db/range-traced.sql` does. A fixed one of the nine would be free after S4, and the import would add it.
+    - Put `timeout 90` before every command. Today's build waits behind the held table until the 60 s limit.
+  - **Code:** `scripts/target.ts` (new), `scripts/content.ts` (`build` only; no `--remove` yet), `scripts/iucn.ts`, `scripts/import-natural-earth.mjs`, `scripts/trace-range.ts`. Their headers and usage lines too (part 9, "In code").
+  - **Check:** (Q). `dev bash tests/db/write-guards.sh > $S/write-guards.txt 2>&1; echo $?`: 0, no `FAIL`, and `grep -c '://[^ ]*@' $S/write-guards.txt` prints 0. `dev npm run content -- check`: 117 playable, 0 errors, 0 warnings. `git grep -n NATURAL_EARTH_DATABASE_URL -- scripts docs` prints nothing.
+
+- [ ] **S2. A build or `ranges` can't lose an animal or its map quietly.** Parts 5 and 6; part 8, R1 to R5 and M1 to M4. The nine still hold the old numbers on both sides here, so the full set passes.
+  - **Tests first:** the R and M cases in `write-guards.sh`, and `tests/db/kept-ranges.mjs` with its eight made-up animals. Run them on S1's code: R1 to R3, M1 and M2 say `FAIL`, and the fingerprint is the same.
+  - **Traps:**
+    - R1 runs only against the dead address. An empty folder has no bad fact, so on dev nothing but the guard would stop it from deleting every clue.
+    - The bad fact sits in a profile that every case keeps: never the missing one of R2 to R4.
+    - **Correction:** `tests/clueGame/content.test.ts:51-62` looks for `presence IN (1, 2)` and the `range_polygons` join in the text of `scripts/content.ts`. Both move to `scripts/keptRanges.ts` (part 6), so these two tests must read that file for `RANGES_SQL`, and keep their counts.
+    - `kept-ranges.mjs` loads `keptRanges.ts` as it is, so that file has no import but `import type`.
+  - **Code:** `scripts/keptRanges.ts` (new), `scripts/content.ts` (`--remove`, `assertOnlyNamedLeave`, the two refusals, `ranges` in memory before the first file, the `to_regclass` branch dropped), the header of `content.ts`.
+  - **Check:** (Q). `write-guards.sh` whole, as in S1, over the same file. `npm run content -- preview | grep -c PROBLEM` prints 0. `dev npm run content -- ranges` (under 2 min) exits 0 and `git diff --stat db/content` prints nothing: the new query finds the same realms and countries. If it prints something, see what `main`'s `ranges` writes before you blame the new query, and don't commit it.
+
+- [ ] **S3. The nine profiles, the rule that guards them, and the order trap for real.** Part 3; part 1, "Dev", point 1; part 8, P1 to P4. Needs S2. Dev must still hold the old numbers.
+  - **Tests first:** P1 to P3 in `tests/clueGame/content.test.ts`; they fail. Then the rule in `src/clueGame/profiles.ts`, after the `redList needs category, year and url` line. Now `npm test` must name exactly the brief's nine. (`checkProfile accepts a valid sourced code…` fails with it: its animal is one of the nine.) Then the nine `iucnId` lines in `db/content/animals/{04,12,15,17,18,19,20,21,22}-*.json`, from the brief's table, and the `iucnId` comment at `profiles.ts:37`. Rule, tests and profiles are one commit. Tried on a copy: all 329 pass.
+  - **The order trap.** A one-time script, `$S/scripts/order-trap.sh`: a copy made as `write-guards.sh` makes it, **with the bad fact**, under `env -i` and dev's `DATABASE_URL`. It runs `ranges`, then `build --target phaser_june_dev`. Run as `dev bash $S/scripts/order-trap.sh > $S/order-trap.txt 2>&1`. Both must refuse in part 6's words and name all nine with their new numbers. The copy's profiles and dev's fingerprint don't change.
+  - **Check:** (Q). `npm run content -- preview | grep -c PROBLEM` prints 0. `git diff --stat origin/main...HEAD -- db/content`, after the commit, lists nine files with one line each.
+  - **From here to the end of S4,** `write-guards.sh` can't pass: its full set stops at the nine. That is the trap, not a fault.
+
+- [ ] **S4. The renumbering script, rehearsed on dev and left applied.** Part 1, and "On dev after the renumbering" in part 8. Needs S3.
+  - **Files:** `db/proposals/07-renumber-nine-turtles.sql`; the 18 full fingerprints are in `$S/baseline/facts-live.txt`. And `$S/scripts/nine.sql`, the proof from outside, for dev here and for live in the release. It is saved already, and tried on both, under 1 s:
+
+    ```sql
+    BEGIN TRANSACTION READ ONLY;
+    SELECT s.id, s.iucn_id, count(r.id_no) AS maps, string_agg(md5(ST_AsEWKB(r.wkb_geometry)), ',') AS map_md5,
+           (SELECT string_agg(md5((to_jsonb(i) - 'id_no' - 'wkb_geometry')::text), ',') FROM iucn i WHERE i.id_no = s.iucn_id) AS rest_md5
+    FROM species s LEFT JOIN range_polygons r ON r.id_no = s.iucn_id
+    WHERE s.id IN (4, 12, 15, 17, 18, 19, 20, 21, 22) GROUP BY s.id ORDER BY s.id;
+    SELECT 'joined', count(DISTINCT s.id) FROM species s JOIN range_polygons r ON r.id_no = s.iucn_id;
+    COMMIT;
+    ```
+
+  - **Before:** save `dev ./scripts/db -qAt -f $S/scripts/nine.sql > $S/nine-dev-before.txt`, the same through `reader` as `$S/nine-live-before.txt`, and `dev ./scripts/db -qAt -f tests/db/fingerprint.sql > $S/fp-before.txt`. Both nine-files must match the brief's "now" column, with one map each and `joined|117`. If dev's don't, someone built there: find out before you go on.
+  - **Rehearse,** each as `dev ./scripts/db -v target=phaser_june_dev [-v rollback=…] -f db/proposals/07-renumber-nine-turtles.sql`, the output to `$S/rehearsal.txt`, and the fingerprint after each. A refusal exits 3 and changes no line.
+
+    | Run | Expect |
+    |---|---|
+    | no `-v target`; then `-v target=phaser_june`, still on dev | refused by the target guard |
+    | `-v rollback=tru` | refused by `guard_rollback` |
+    | `-v rollback=true`, not applied yet | refused by the first pre-check |
+    | apply | `COMMIT`; only the `species` and `iucn` lines differ from `fp-before.txt` |
+    | apply again | refused by the first pre-check, the nine rows printed |
+    | `-v rollback=true` | `COMMIT`; equals `fp-before.txt` |
+    | apply, and leave it | `COMMIT`; equals the first apply. Save as `$S/fp-after.txt` |
+
+    Put dev's run time in the header.
+  - **Check, on the renumbered dev:** `nine.sql`: the brief's "correct" column, every other column as before, `joined|117`. `write-guards.sh` whole, as in S1: 0, no `FAIL`. `dev npm run content -- ranges`, then `git diff --stat db/content` prints nothing. `dev npm run content -- check`: 117 playable, 0 errors, 0 warnings. The fingerprint still equals `fp-after.txt`. (Q).
+  - If a run ends in any other way, roll dev back with the same file before you stop, and check it against `fp-before.txt`.
+
+- [ ] **S5. The lines that became false, and the owner's item in draft.** Part 9. Needs S1 to S4.
+  - **Files:** `AGENTS.md`, `docs/CONTENT_SOURCES.md`, `docs/DEPLOY.md`, `docs/SHAPEFILE_BEST_PRACTICES.md`, `docs/DATABASE_SCHEMA.md`, `docs/schema/phaser-june.mmd` (a comment), `db/analysis/clue-match/05_text_quality.sql` (a comment). Only the lines part 9 names, and only what is false in them. The owner's command is `npm run content -- build --target phaser_june`.
+  - **`$S/handoff-item.md`,** in the handoff format, short and plain. The release files it. It says:
+    1. Before the next content build: in WSL, `git checkout main && git pull --ff-only`, then `npm run content -- build --target phaser_june`. Why: an old copy would put the nine wrong numbers back. This change needs no build itself.
+    2. If that happens: pull, build again, and refresh both views if they were refreshed in between (part 2).
+    3. To take an animal out on purpose: `--remove <id>`.
+    4. `~/AGENTS.md:92` still gives the old command. May an agent correct it?
+    5. An agent printed `CLERK_SECRET_KEY`, a test key of the sign-in removed in 2026, into this server's private session log. Nothing uses it. Delete the old Clerk instance, or rotate the key.
+  - **Check:** `git grep -nE 'content -- build|iucn -- import|import-natural-earth\.mjs' -- . ':!plans' ':!docs/research'`: each line that gives a command to run has `--target`; the others only name it. (Q).
+
+- [ ] **V. Final verification.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, the Summary, and `status: done`.
+
 ## Verification
+
+Once, in this order, one at a time. `S`, `dev` and `reader` as in **Steps**. Mend a failure and run its command again before you go on.
+
+1. **The full E2E, once, against the renumbered dev copy.** About 70 minutes. Bash timeout 7200000 ms.
+
+   ```sh
+   . /srv/critter-ai/agent-state/missions/cc-turtle-ids/scripts/conn.sh; rm -rf .next-e2e .next e2e-artifacts/* $S/e2e-final; df -h /
+   dev env CHROME_PATH=$HOME/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh > $S/e2e-final.log 2>&1; echo "exit $?"
+   mv "$(ls -d e2e-artifacts/*-seed* | tail -1)" $S/e2e-final && mv $S/e2e-final.log $S/e2e-final/run.log
+   jq '{parts, checks: (.checks | length), failed: [.checks[] | select(.ok | not) | .name], notReached, consoleErrors, failedRequests}' $S/e2e-final/report.json
+   ```
+
+   Expected: exit 0, all nine parts, 5076 checks (the last mission's number; neither the app nor the E2E changed, so explain any other), and the four lists empty. A failure that is only a gap in the test, or was on `main` already, doesn't hold the release: record it in Decisions and the Summary.
+
+   | Scenario | Part | What it shows |
+   |---|---|---|
+   | Every animal's page in the journal, all 117 | `journal` | the nine and the three tiny ones each have a drawn range map with its credit, their Red List link, realms and countries |
+   | The turtle chapter, its review and final match | `chapter` | the turtles' records still prove the chapter |
+   | The globe, a continent's and a group's rounds | `game`, `groups` | the same animals are dealt |
+   | What a page asks our server for | `requests` | the ranges come once and whole |
+
+2. **`npm run typecheck`, `npm run lint`, `npm test`:** all exit 0.
+3. **`DATABASE_URL=postgres://build@127.0.0.1:1/build npm run build`:** exit 0. CI's own dead address, so the build can't reach live. Then `rm -rf .next`.
+4. **The guards:** `dev bash tests/db/write-guards.sh > $S/write-guards.txt 2>&1; echo $?`: 0, no `FAIL`. S4's output stands if `git diff --quiet <S4's commit> HEAD -- scripts tests/db src/clueGame db/content` holds.
+5. **Dev is ready, live is untouched:**
+   - `nine.sql` through `dev`: the new numbers, one map each, `joined|117`. The fingerprint equals `$S/fp-after.txt`.
+   - `nine.sql` through `reader` equals `$S/nine-live-before.txt`. No step wrote to live.
+6. **Tiny ranges: copying the Baseline's pictures is enough.** They show what ships only if the client and the views are the same, so this must print nothing: `git diff --stat origin/main...HEAD -- src/components src/app src/pages src/lib src/styles db/schema.sql`. Then `cp -r $S/tiny-before $S/e2e-final/tiny-ranges`. Open `sheet.png` once more. If the `git diff` prints a file, take the pictures again on this branch with `$S/scripts/tiny-shots.mjs`.
+7. **The artifact,** `$S/e2e-final/`: `report.json`, `run.log`, the run's screenshots, `tiny-ranges/`, and copies of `$S/write-guards.txt`, `order-trap.txt`, `rehearsal.txt`, `nine-*-before.txt` and `fp-*.txt`. `grep -rlE 'postgres(ql)?://[^ ]*:[^ ]*@' $S/e2e-final` must print nothing. Then `rm -rf .next-e2e e2e-artifacts/*`. To repeat it: the second line of 1, on the same commit, and 4.
+8. **The Summary,** then `status: done`, commit and push. It says: the nine numbers, and that live gets them at the release; what each write script now refuses; that the three tiny ranges show and nothing changed for them (the light sea's 2.39 to 1 is the colour of all range maps); that no content build is needed; the Clerk key (see Log); the reviews' verdicts; what of Astra's code review was left.
+
+`npm run e2e:site` isn't run here: no site file changes, and CI's `check` runs it on the PR.
+
+### Release checks
+
+In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. The order is the safety: merge, deploy, smoke, dev build, **live write last** (part 1). A failure at one point stops all that come after it. `mkdir -p $S/release`.
+
+1. **Merge and deploy.** Just before, save what live answers, and compare it with the Baseline's:
+
+   ```sh
+   for a in pool ranges; do curl -sf https://play.critterconnect.org/api/clue-game/$a/ > $S/release/$a-before.json; cmp $S/release/$a-before.json $S/baseline/live-$a.json; done
+   ```
+
+   A difference means that the owner changed content since; then `-before` is the one to compare with. Rebase, PR, CI's `check`, merge, `deploy critter-connect`. The PR says that dev was renumbered before the merge. `M=<merge commit>`.
+
+2. **Smoke test.** Proves that the code is live and the game answers as before.
+   - `curl -s https://play.critterconnect.org/version.txt` prints `$M`.
+   - 200 for `/`, `/explore/`, `/explore/?chapter=turtles`, `/review/?chapter=turtles` and `https://critterconnect.org/`. (The deploy's own `check.sh` opens the board.)
+   - `pool` and `ranges` saved again as `-deployed`: `diff <(jq -S . $S/release/$a-before.json) <(jq -S . $S/release/$a-deployed.json)` prints nothing, for both.
+   - **If it fails:** revert as the mission rules say. No dev build, no live write. Dev stays renumbered: nothing in the game reads the number, and the next try needs it so.
+
+3. **The dev build, from merged `main`.** The first build that commits. Proves that the merged profiles and the renumbered tables fit, and that a good build passes every new check.
+   - First wait for `main`'s CI run, which plays dev: `gh run list -R kc0588615/phaser-june --branch main --commit $M`, then `gh run watch <id> -R kc0588615/phaser-june`. Its `e2e` is advice.
+   - From a checkout of `$M` that has no `.env.local`, so nothing there can reach live. One line at a time; stop at the first that fails:
+
+     ```sh
+     W=$PWD; git worktree add --detach /tmp/cc-main $M && ln -s $W/node_modules /tmp/cc-main/node_modules && cd /tmp/cc-main && . /srv/critter-ai/agent-state/missions/cc-turtle-ids/scripts/conn.sh
+     dev ./scripts/db -qAt -f $S/scripts/nine.sql | tee $S/release/nine-dev.txt
+     dev npm run content -- build --target phaser_june_dev
+     dev npm run content -- check
+     dev ./scripts/db -qAt -f tests/db/fingerprint.sql | diff $S/fp-after.txt - && echo same
+     dev ./scripts/db -qAt -c 'select count(*) from clue_match_ranges'
+     cd $W; rm /tmp/cc-main/node_modules; git worktree remove --force /tmp/cc-main
+     ```
+
+   - Expected: the build says "Built."; `check` says 117 playable, 0 errors, 0 warnings; `same`; 117. If the nine had moved before the build (part 2), it puts them right, and `same` still holds.
+   - Short of 117: refresh both views on dev, as `docs/SHAPEFILE_BEST_PRACTICES.md` step 9 says, and count again.
+   - **If it fails:** stop, no live write. The release stands.
+
+4. **The live write, last.** Not between 03:00 and 04:45 UTC (the nightly dump). The owner's yes covers this one write. Only this part may use `live`:
+
+   ```sh
+   live() { ( unset DATABASE_URL CLUE_USE_TUNNEL
+     [ "$(./scripts/db -tA -F/ -c 'select current_user, current_database()')" = postgres/phaser_june ] || { echo 'GUARD FAILED: not live' >&2; exit 1; }
+     "$@" ); }
+   ```
+
+   1. **Before.** `reader ./scripts/db -qAt -f $S/scripts/nine.sql > $S/release/nine-before.txt`, then `cmp` it with `$S/nine-live-before.txt`. Save `pool` and `ranges` as `-prewrite`, and `reader ./scripts/db -qAt -f db/analysis/schema-check.sql` as `schema-before.out`; `cmp` that with `$S/baseline/schema-live.out`. Any difference in the nine: stop.
+   2. **A fresh dump, and proof that it exists:**
+
+      ```sh
+      out=$(ssh -o BatchMode=yes play.critterconnect.org /opt/critter-connect/deploy/backup/pg-backup.sh | tail -1); echo "$out"
+      f=$(sed -n 's/.*backup ok: \([^ ]*\) .*/\1/p' <<<"$out"); [ -n "$f" ] && ssh -o BatchMode=yes play.critterconnect.org "ls -l '$f'"
+      ```
+
+      Go on only with `backup ok`, and the file listed at about 120 MB.
+   3. **The script, once, as merged:**
+
+      ```sh
+      git diff --quiet $M -- db/proposals/07-renumber-nine-turtles.sql || echo STOP
+      live ./scripts/db -v target=phaser_june -f db/proposals/07-renumber-nine-turtles.sql > $S/release/live-write.txt 2>&1; echo "exit $?"
+      ```
+
+      Expected: exit 0, the last line `COMMIT`. A failed check means that nothing was written: stop. A lock timeout wrote nothing either, and isn't a failed check: wait a minute and run it again, twice at most. If the connection drops, ask `SELECT iucn_id FROM species WHERE id = 4` through `reader`: 17585 means it is done.
+   4. **From outside, after:**
+      - `nine.sql` through `reader` as `nine-after.txt`. Column 2 is the brief's "correct" column, and `joined|117`. `diff <(cut -d'|' -f1,3- $S/release/nine-before.txt) <(cut -d'|' -f1,3- $S/release/nine-after.txt)` prints nothing. Proves that the nine polygons are byte for byte the same, found through the new number, and that 117 animals have a map. (`cut` drops the 117, so read that line itself.)
+      - `schema-check.sql` again: `cmp` with `schema-before.out` is silent.
+      - `pool` and `ranges` again: the `jq -S` diff with `-prewrite` prints nothing.
+   5. **If a check here fails after the `COMMIT`:** stop. Don't roll back on live: that waits for the owner's word. His item gets the command, `-v rollback=true`, and the dump's name.
+
+5. **Record.** Under `## Release`: the merge commit, the deploy's last line, the smoke results, the dev build's lines, the dump's name, the live write's time and the folder `$S/release/`. File `$S/handoff-item.md` in `/srv/critter-ai/handoff/critter-connect.md` under the next number (today "Last number used: H59"; update that line). One item only: if something stopped, it goes first in the same item.
+   - All done: `Result: done`.
+   - Stopped at 3 or 4: the release stands. `Result: failed: dev build` or `Result: failed: live write`, and `MISSION_BLOCKED`. Live builds from `main` refuse until it is settled (part 2), and the item says so.
+
+### Risks
+
+- **Until the merge, dev holds new numbers and `main` old ones.** A dev build of `main` by someone else puts the old ones back. Release check 3 reads the nine first and heals them (part 2).
+- **`write-guards.sh` takes locks on dev for a few seconds.** They stop no reader, CI's included. They would stop another writer there: run it alone.
+- **A command outside `dev` lands on live.** After S1 the write scripts refuse that by themselves; until then only the rule above does.
 
 ## Code review (Astra)
 
@@ -465,6 +676,11 @@ SHOULD-CONSIDER:
 - 2027-01-02 · `import-natural-earth.mjs` reads `DATABASE_URL` only. `NATURAL_EARTH_DATABASE_URL` goes: a second name for the database is a second way to hit the wrong one.
 - 2027-01-02 · An animal has a map when the views would keep at least one of its polygons and it isn't empty. A tiny or zero-area polygon counts.
 - 2027-01-02 · The right target on the country import isn't tried: it would empty dev's countries, and the brief keeps a count check out.
+- 2027-01-02 · The final E2E runs against the renumbered dev copy, not live, and the build uses CI's dead database address.
+- 2027-01-02 · The Baseline's pictures of the tiny ranges are the final ones, if no client or view file differs from `main` at the end (Verification 6).
+- 2027-01-02 · The release's dev build runs from a checkout of the merge commit without `.env.local`, so it can't reach live.
+- 2027-01-02 · On live, a lock timeout writes nothing and isn't a failed check: the script may run again, twice at most. Any failed check stops it for good.
+- 2027-01-02 · If the dev build or the live write stops, the game's release stays; `## Release` says what failed, and the mission ends blocked with its one handoff item.
 
 ## Log
 
@@ -475,5 +691,6 @@ SHOULD-CONSIDER:
 - 2027-01-02 13:18 UTC · Gemini review: approved with changes, 1 MUST-FIX, checked and real: the tests never try the right role on the wrong database, so a guard that checked only the role would pass; add both cases to `tests/db/target.test.ts`. Also checked: `parseArgs` lets a second `--target` win without a word, and psql takes an unknown `-v rollback=` value as false (`tru` counts as true, unlike its example). It waits for the Revision stage. No code or data changed.
 - 2027-01-02 13:27 UTC · Revision: all five distinct MUST-FIX items accepted and worked into the design. No branch build commits on dev before the merge, each refusal test is stopped by something else if its guard fails, the country import reads `DATABASE_URL` only, a map must be a real polygon the views keep, and the guard is tested with the right role on the wrong database. Three suggestions rejected with reasons (one of them half). Spot-checked on dev, read only: the three tiny ranges are real polygons (15, 4 and 8 km²), and Postgres refuses the tests' bad fact. No code or data changed.
   - **To tell the owner, in the Summary and the one handoff item:** while reading the dev settings file, the `architect` printed `CLERK_SECRET_KEY` (a test key of the sign-in removed in 2026) into this server's private session transcript. It isn't in git or this plan, and no code uses it. Deleting the old Clerk instance, or rotating the key, ends it.
+- 2027-01-02 13:37 UTC · Steps: five steps, the final verification and the release checks. The design missed one thing: two tests in `content.test.ts` read the range rule in `content.ts`, which moves (S2 handles it). Saved and tried `conn.sh` (dev, and live read only) and `nine.sql`; live and dev both still give the Baseline's 18 fingerprints and 117 maps. No code or data changed.
 
 ## Summary
