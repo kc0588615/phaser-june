@@ -1,7 +1,7 @@
 // Clue Match content lives in db/content/: sources.json (the tiered source
 // registry) and animals/*.json (one profile per animal). Postgres gets it from
 // here, so git holds the history and the backup.
-//   npm run content -- build    profiles -> database (one transaction)
+//   npm run content -- build --target phaser_june_dev|phaser_june   profiles -> that database (one transaction)
 //   npm run content -- check    validate the live pool and the chapters against it (exit 1 on errors)
 //   npm run content -- ranges   realms and countries from the range maps -> profiles
 //   npm run content -- photos   a Wikimedia Commons photo for profiles without one
@@ -9,6 +9,7 @@
 // CLUE_USE_TUNNEL=1 connects through the agent SSH tunnel (127.0.0.1:55432).
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { buildCluePool } from '../src/lib/cluePool';
@@ -25,6 +26,7 @@ import { ANIMALS_DIR, readProfiles } from '../src/lib/contentProfiles';
 import { connect, run } from './connect';
 import { COUNTRY_SHAPES_CTE } from './countryShapes';
 import { findPhoto } from './photos';
+import { parseTarget, writeTo, type Target } from './target';
 import { rangeKeyOf } from './trace/traceFile';
 
 async function writeProfile(file: string, profile: AnimalProfile): Promise<void> {
@@ -128,9 +130,35 @@ function reportChapters(pool: CluePool): number {
   return count;
 }
 
+/** Every profile's rows into the target, in one transaction: the clues and facts anew, the species and sources by id. */
+async function build(sql: postgres.Sql, target: Target): Promise<void> {
+  const profiles = (await readProfiles()).map(entry => entry.profile);
+  assertProfilesReady(profiles);
+  console.log(`${profiles.reduce((sum, profile) => sum + checkCitations(profile, sources, citedPages).warnings.length, 0)} citation warnings (see preview).`);
+  const rows = contentRowsFromProfiles(profiles);
+  await writeTo(sql, target, async tx => {
+    // Whenever range_traced exists, so a traced bird whose profile forgot its credit can't publish as iucn_range;
+    // a credit without the table also runs it and fails loud. Without either, the build doesn't need the table.
+    const [{ hasTraced }] = await tx.unsafe<{ hasTraced: boolean }[]>(`SELECT to_regclass('public.range_traced') IS NOT NULL AS "hasTraced"`);
+    if (hasTraced || profiles.some(profile => rangeCreditKey(profile))) await assertTracedRangesTrue(tx, profiles);
+    await tx.unsafe('DELETE FROM species_facts');
+    await tx.unsafe('DELETE FROM species_deduction_clues');
+    // Only the table's columns: sources.json also holds citation fields (citeAs, license).
+    await load(tx, 'content_sources', sources.map(({ id, key, tier, name, url, notes }) => ({ id, key, tier, name, url, notes })));
+    await load(tx, 'species', rows.species);
+    await load(tx, 'species_deduction_clues', rows.clues);
+    await load(tx, 'species_facts', rows.facts);
+  });
+  console.log('Built. Refresh the views if ranges or the set of animals changed (docs/SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal).');
+}
+
 run(async () => {
-  const [mode, filter] = process.argv.slice(2);
+  const { values, positionals: [mode, ...words] } = parseArgs({ allowPositionals: true, options: { target: { type: 'string', multiple: true } } });
   if (!['build', 'check', 'ranges', 'photos', 'preview'].includes(mode)) throw new Error('Choose build, check, ranges, photos or preview.');
+  const filter = mode === 'preview' ? words.shift() : undefined;
+  if (words.length) throw new Error(`Unexpected '${words.join(' ')}' after ${mode}.`);
+  if (mode !== 'build' && values.target) throw new Error('Only build takes --target.');
+  const target = mode === 'build' ? parseTarget(values.target) : undefined;
 
   if (mode === 'preview') {
     const profiles = (await readProfiles()).map(entry => entry.profile).filter(profile => !filter || profile.commonName.toLowerCase().includes(filter.toLowerCase()));
@@ -197,24 +225,7 @@ run(async () => {
       return;
     }
 
-    const profiles = (await readProfiles()).map(entry => entry.profile);
-    assertProfilesReady(profiles);
-    console.log(`${profiles.reduce((sum, profile) => sum + checkCitations(profile, sources, citedPages).warnings.length, 0)} citation warnings (see preview).`);
-    const rows = contentRowsFromProfiles(profiles);
-    await sql.begin(async tx => {
-      // Whenever range_traced exists, so a traced bird whose profile forgot its credit can't publish as iucn_range;
-      // a credit without the table also runs it and fails loud. Without either, the build doesn't need the table.
-      const [{ hasTraced }] = await tx.unsafe<{ hasTraced: boolean }[]>(`SELECT to_regclass('public.range_traced') IS NOT NULL AS "hasTraced"`);
-      if (hasTraced || profiles.some(profile => rangeCreditKey(profile))) await assertTracedRangesTrue(tx, profiles);
-      await tx.unsafe('DELETE FROM species_facts');
-      await tx.unsafe('DELETE FROM species_deduction_clues');
-      // Only the table's columns: sources.json also holds citation fields (citeAs, license).
-      await load(tx, 'content_sources', sources.map(({ id, key, tier, name, url, notes }) => ({ id, key, tier, name, url, notes })));
-      await load(tx, 'species', rows.species);
-      await load(tx, 'species_deduction_clues', rows.clues);
-      await load(tx, 'species_facts', rows.facts);
-    });
-    console.log('Built. Refresh the views if ranges or the set of animals changed (docs/SHAPEFILE_BEST_PRACTICES.md#adding-or-changing-an-animal).');
+    if (target) await build(sql, target);
   } finally {
     await sql.end({ timeout: 5 });
   }

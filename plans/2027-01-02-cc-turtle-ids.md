@@ -481,7 +481,7 @@ Five steps of work, then the final verification. One item is one session. "Part 
 
 ### Checklist
 
-- [ ] **S1. One target guard for the four write scripts, and the script that tests it.** Part 4; part 8, all but R and M. First, because every later dev run leans on both.
+- [x] **S1. One target guard for the four write scripts, and the script that tests it.** Part 4; part 8, all but R and M. First, because every later dev run leans on both.
   - **Tests first.** The failures are T1 to T6 in part 8; put them in the headers.
     - `tests/db/target.test.ts`: `parseTarget` (T1) and `targetRefusal` (T2, T3), in the style of `tests/birdRef/guard.test.ts`.
     - `tests/db/fingerprint.sql`: read only, one `name|rows|md5` line for each of `content_sources`, `species`, `species_deduction_clues`, `species_facts`, `iucn`, `range_traced`, `natural_earth.countries`: `md5(string_agg(md5(t::text), '' ORDER BY <its key>))`. Tried: 2 s. S4 and the release use it too.
@@ -681,6 +681,9 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 · The release's dev build runs from a checkout of the merge commit without `.env.local`, so it can't reach live.
 - 2027-01-02 · On live, a lock timeout writes nothing and isn't a failed check: the script may run again, twice at most. Any failed check stops it for good.
 - 2027-01-02 · If the dev build or the live write stops, the game's release stays; `## Release` says what failed, and the mission ends blocked with its one handoff item.
+- 2027-01-02 · `write-guards.sh` clears the environment in a subshell, not with `env -i DATABASE_URL=…`: that would show the password in `ps`. The commands still see only `PATH`, `HOME` and `DATABASE_URL`.
+- 2027-01-02 · `import-natural-earth.mjs` also takes `run` from `connect.ts`, so a refusal is one line and not a stack trace. `run` reads no settings file, so the script still never reads `.env.local`.
+- 2027-01-02 · The trace loader's success line no longer names the role: the guard has just proved it, and nothing reads that line.
 
 ## Log
 
@@ -692,5 +695,6 @@ In its own session after `status: done`, as `~/.claude/CLAUDE.md` step 8 says. T
 - 2027-01-02 13:27 UTC · Revision: all five distinct MUST-FIX items accepted and worked into the design. No branch build commits on dev before the merge, each refusal test is stopped by something else if its guard fails, the country import reads `DATABASE_URL` only, a map must be a real polygon the views keep, and the guard is tested with the right role on the wrong database. Three suggestions rejected with reasons (one of them half). Spot-checked on dev, read only: the three tiny ranges are real polygons (15, 4 and 8 km²), and Postgres refuses the tests' bad fact. No code or data changed.
   - **To tell the owner, in the Summary and the one handoff item:** while reading the dev settings file, the `architect` printed `CLERK_SECRET_KEY` (a test key of the sign-in removed in 2026) into this server's private session transcript. It isn't in git or this plan, and no code uses it. Deleting the old Clerk instance, or rotating the key, ends it.
 - 2027-01-02 13:37 UTC · Steps: five steps, the final verification and the release checks. The design missed one thing: two tests in `content.test.ts` read the range rule in `content.ts`, which moves (S2 handles it). Saved and tried `conn.sh` (dev, and live read only) and `nine.sql`; live and dev both still give the Baseline's 18 fingerprints and 117 maps. No code or data changed.
+- 2027-01-02 13:45 UTC · S1: `scripts/target.ts` guards all four write scripts; `content` and `iucn` and the country import need `--target`; the country import reads `DATABASE_URL` only. Tests first: on the old scripts every new refusal said FAIL and no row on dev changed (`$S/write-guards-before-code.txt`). Now `write-guards.sh` passes whole, 32 lines in 29 s (`$S/write-guards.txt`, no address in it); typecheck, lint and 335 tests pass; `content -- check` on dev: 117 playable, 0 errors, 0 warnings. Nothing was written to dev or live.
 
 ## Summary
