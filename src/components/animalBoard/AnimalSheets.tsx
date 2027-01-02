@@ -6,6 +6,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { BookOpen, Camera, ChevronRight, CircleHelp, Gem, Globe2, Heart, HeartCrack, NotebookPen } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PENCIL_POINTS, type AnimalRound } from '@/clueGame/animalBoard';
+import { RIGHT_PER_DOT } from '@/clueGame/categoryDots';
 import { clueFace } from '@/clueGame/clueFaces';
 import { columnLabel } from '@/clueGame/questionMatch';
 import { signCategory, signPhrase } from '@/clueGame/signs';
@@ -272,6 +273,8 @@ export function AnimalHowToPlay({ rules, autoRuleOut, inChapter, onClose }: { ru
   const tips: ReactNode[] = [
     <>Each animal&apos;s answers start hidden as <b>dots</b>. <b>Scout</b> them: clear a gem next to an animal&apos;s card to reveal its answer to that gem&apos;s question. Know one already? Tap a dot to pencil a guess, then scout it to check. Guesses rule nothing out.</>,
     <>Hold a dot to <b>highlight</b> it: that question&apos;s gems glow next to the animal&apos;s card until you scout it. Hold a gem at the top of a column and all those gems glow until the camera answers. Hold an animal&apos;s photo to open its <b>field guide</b> and pencil guesses as you read.</>,
+    <><b>Drag over several dots</b> to guess them all at once: Yes, No or Clear. By keyboard: Shift and the arrow keys, then Y, N or Delete.</>,
+    <>Each right guess you scout fills part of a <b>category dot</b>: body, habits, habitat, range or life cycle. {RIGHT_PER_DOT} fill a dot, five full dots make a set. Your journal keeps them.</>,
     <>After each move, <b>Auto rule-out</b> rules out every animal with a shown answer that doesn&apos;t match; turn it off in the menu to do it all yourself. Drag a ruled-out photo again to bring it back. A ruled-out animal <b>wanders</b> a step toward the edge after each move and leaves the board there (bring it back to stop it, unless Auto rule-out is on and it doesn&apos;t match). Clear a gem next to it to release it now: your own match leaves a <b>line gem</b> in its place. Release every look-alike: the last one is your find. <b>Rule out the one caught on camera and it escapes!</b></>,
     <>Sure already? Open its field guide and tap <b>It&apos;s this one!</b> You get one try a round, even when the moves run out: right is a find worth ★, wrong loses the round.{!inChapter && <> Once you&apos;ve ruled one out, a right name also scores your <b>pencil marks</b> on the other animals: each right one adds (harder kinds of questions more), each wrong one takes away, and calling more kinds, or naming it with more animals still in (the fewest you&apos;ve had in this round), multiplies it. A bonus of {PENCIL_POINTS.sharpAt} or more from {PENCIL_POINTS.sharpPencils} or more pencil marks, none wrong, earns a second ★ and a 🎯 <b>Sharp eye</b> badge on that animal&apos;s journal page.</>}</>,
     <>Glowing purple <b>witness gems</b> give a note about the camera&apos;s animal and how many of the {rules.suspects} share it.</>,

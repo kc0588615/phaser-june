@@ -2,9 +2,16 @@
 // cell counts toward its question's category. Everything is counted from the right guesses the device keeps, one by one
 // (`useRightGuesses`); no total is stored. Pure.
 import type { AnimalRound, Pencil } from '@/clueGame/animalBoard';
+import { CATEGORY_LABELS, CHARGE_CATEGORIES, categoryOf, type ChargeCategory } from '@/clueGame/questionMatch';
+
+/** Right guesses that fill a dot. Everything is counted again from the guesses, so a new number changes what players have. */
+export const RIGHT_PER_DOT = 2;
 
 /** When each right guess counted (ms), by `${deal}:${animal id}:${tag}`. */
 export type RightGuesses = ReadonlyMap<string, number>;
+
+/** `level`: the right guesses in each dot, up to RIGHT_PER_DOT. `sets`: how often all five were full, which empties them. */
+export interface Dots { level: Record<ChargeCategory, number>; sets: number }
 
 /** The cells (`${id}:${tag}`) a move scouted whose guess was right. A hidden cell is in none of them, also once the round is over and the grid shows it. */
 export function rightCells({ suspects, orders }: AnimalRound, pencil: Pencil): string[] {
@@ -13,3 +20,24 @@ export function rightCells({ suspects, orders }: AnimalRound, pencil: Pencil): s
     return order.seen[i] && guess && (guess === 'yes') === order.row[i] ? [cell] : [];
   }));
 }
+
+const NO_STEPS: Dots['level'] = { body: 0, habits: 0, habitat: 0, range: 0, life: 0 };
+/** The question's tag in `${boardSeed}:${mystery id}:${animal id}:${tag}`. */
+const tagOf = (guess: string): string => guess.split(':').slice(3).join(':');
+
+/** The dots these guesses filled. A guess on a full dot is lost. Those one move counted share a time: then their text decides, so the order is the same everywhere. */
+export function foldDots(guesses: RightGuesses): Dots {
+  let level = { ...NO_STEPS }, sets = 0;
+  for (const [guess] of [...guesses].sort(([a, atA], [b, atB]) => atA - atB || (a < b ? -1 : 1))) {
+    const category = categoryOf(tagOf(guess));
+    if (level[category] === RIGHT_PER_DOT) continue;
+    level[category]++;
+    if (CHARGE_CATEGORIES.some(other => level[other] < RIGHT_PER_DOT)) continue;
+    sets++;
+    level = { ...NO_STEPS };
+  }
+  return { level, sets };
+}
+
+/** The dots in words, for who can't see them. */
+export const dotsText = ({ level }: Dots): string => `Category dots: ${CHARGE_CATEGORIES.map(category => `${CATEGORY_LABELS[category]} ${level[category]} of ${RIGHT_PER_DOT}`).join(', ')}`;

@@ -1,6 +1,6 @@
 // The animal board screen (plans 044, 045), the same for a continent's rounds and a chapter's. Mobile-first: the picture
 // panel (RoundPanel) on top, with the status line (when the phone is tall enough, globals.css `roomy`), the witness notes'
-// button and, over its picture, the menu button; then the evidence grid (its corner: the moves left); then the board,
+// button and, over its picture, the menu button; then the evidence grid (its corner: the category dots and the moves left); then the board,
 // which is as tall as the screen is wide. A tall phone's spare height grows the panel and the grid's rows.
 // From the md breakpoint the board takes the left, the panel and the grid the right; from
 // lg the witness notes fill the space below them (no notes drawer there, unless the window is too short for a note).
@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Gem, Menu, NotebookPen } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { sharpEye, type AnimalLogEntry, type Pencil } from '@/clueGame/animalBoard';
-import { rightCells } from '@/clueGame/categoryDots';
+import { foldDots, rightCells, type Dots } from '@/clueGame/categoryDots';
 import { clueFace } from '@/clueGame/clueFaces';
 import { groupIn, originName, type Origin } from '@/clueGame/origin';
 import { countsByTag } from '@/clueGame/progress';
@@ -35,6 +35,7 @@ import { explorePath } from '@/lib/explorePath';
 import { LARGE } from '@/lib/motion';
 import { loadPictures } from '@/lib/pictures';
 import { ANIMAL_HOW_TO_KEY, AnimalHowToPlay, GameMenu, NotesList, NotesSheet, OutOfMovesSheet } from './AnimalSheets';
+import { CategoryDots } from './CategoryDots';
 import { EvidenceGrid } from './EvidenceGrid';
 import { GuideCard } from './GuideCard';
 import { NotesButton } from './NotesButton';
@@ -138,11 +139,13 @@ function MenuButton({ onMenu, className }: { onMenu: () => void; className: stri
   return <button type="button" onClick={onMenu} aria-label="Menu" className={`btn btn-icon shrink-0 ${className}`}><Menu className="h-5 w-5" aria-hidden="true" /></button>;
 }
 
-// The grid's corner: the moves left, after the menu button where no picture panel holds it. It stays no taller than a
-// column header, so the board keeps its size. Sizes follow the corner's width (@container); narrow phones keep "30 moves".
-function Corner({ menuButton, movesLeft }: { menuButton: ReactNode; movesLeft: number }) {
+// The grid's corner: the moves left, after the menu button where no picture panel holds it, or else under the category dots,
+// if it is wide enough for them (116 px). It stays no taller than a column header, so the board keeps its size. Sizes follow
+// the corner's width (@container); narrow phones keep "30 moves".
+function Corner({ menuButton, movesLeft, dots }: { menuButton: ReactNode; movesLeft: number; dots: Dots }) {
   return (
     <div className="@container">
+      {!menuButton && <div className="pb-xxs @max-[7.25rem]:hidden"><CategoryDots dots={dots} /></div>}
       <div className="flex flex-wrap items-center gap-xxs pb-xxs short:pb-zero">
         {menuButton}
         <div data-moves className={`whitespace-nowrap text-xs text-neutral-7 short:text-xxs @max-[7.25rem]:text-xxs ${menuButton ? '' : 'pl-xxs'}`}><b className="font-data text-m font-heavy tabular-nums text-neutral-10 short:text-s @max-[7.25rem]:text-s">{movesLeft}</b> {movesLeft === 1 ? 'move' : 'moves'}<span className="narrow:sr-only"> left</span></div>
@@ -159,7 +162,8 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   const chapter = chapterBoard?.chapter ?? null;
   const { journal, records, isNew, record } = useJournal();
   const { rounds, count } = useFinishedRounds();
-  const { countRight } = useRightGuesses();
+  const { guesses, countRight } = useRightGuesses();
+  const dots = useMemo(() => foldDots(guesses), [guesses]);
   const [sheet, setSheet] = useState<Sheet>(null);
   // Where a field guide stands on a phone, kept for the rest of the round.
   const [cardStop, setCardStop] = useState<CardStop>('full');
@@ -533,7 +537,7 @@ export function AnimalGame({ asked, chapterBoard }: { asked: Origin; chapterBoar
   // One on a page: over the picture, or in the grid's corner where the picture is tiny or folded away.
   const menuOnPicture = tickerShown && !folded;
   const menuButton = <MenuButton onMenu={() => setSheet({ kind: 'menu' })} className={menuOnPicture ? 'absolute left-xxs top-xxs z-10 h-8 w-8 rounded-xs bg-neutral-1 p-zero text-neutral-10 hover:bg-neutral-3 not-narrow:tall-panel:h-10 not-narrow:tall-panel:w-10' : 'btn-ghost @max-[9rem]:p-xs short:p-xs'} />;
-  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} />;
+  const corner = <Corner menuButton={menuOnPicture ? null : menuButton} movesLeft={round?.movesLeft ?? 0} dots={dots} />;
 
   const ticker = (
     <StatusTicker key={reviewing ? `end-${roundNo}` : roundNo ?? 0} keys={boardFocus} now={session ? status : 'Loading animals…'} nowKey={hinting ? `h${hint.id}` : `l${visibleLog.length}`} nowKind={nowKind}
