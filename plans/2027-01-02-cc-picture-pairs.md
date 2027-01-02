@@ -349,6 +349,6 @@ From the Architecture (2027-01-02), before the reviews. The reasons stand there.
 ## Log
 
 - 2027-01-02 07:55 UTC · Baseline: typecheck, lint, 329 unit tests pass; E2E `panel,deals` 607/607 here. Every picture put on sheets by set, and shown to two new readers: no pair is mistaken, but ten aren't drawn as one set (fresh water and sea among them), and seven gem emoji say something else. Counted which pictures meet in a round. No code changed.
-- 2027-01-02 08:15 UTC · Architecture: six redraws (fresh water, sea, land and coasts as one scene; caves; day & night), the grounds in colour from the start, one yes and one no, eleven gem faces. Checked: the prototypes looked at, the code it cites read, and the new faces keep the same questions alike (`$S/proto/alike.mjs`). No code changed.
+- 2027-01-02 08:06 UTC · Architecture: six redraws (fresh water, sea, land and coasts as one scene; caves; day & night), the grounds in colour from the start, one yes and one no, eleven gem faces. Checked: the prototypes looked at, the code it cites read, and the new faces keep the same questions alike (`$S/proto/alike.mjs`). No code changed.
 
 ## Summary
