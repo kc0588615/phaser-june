@@ -736,7 +736,7 @@ SHOULD-CONSIDER:
 
 - **The nine turtles have their correct Red List numbers** in their profiles and in the dev copy. Live gets them at the release, by `db/proposals/07-renumber-nine-turtles.sql`: 18 rows in one transaction, with its own rollback. Maps and credits stay as they are.
 - **A wrong number can't come back:** a profile whose `iucnId` isn't the number in its Red List link is refused.
-- **The write scripts need the database's name.** `content -- build`, `content -- ranges`, `iucn -- import` and `import-natural-earth.mjs` stop without `--target`, or when the database or role isn't the one named. `trace -- load` uses the same shared check.
+- **The write scripts need the database's name.** `content -- build`, `iucn -- import` and `import-natural-earth.mjs` stop without `--target`, or when the database or role isn't the one named. `trace -- load` uses the same shared check.
 - **A build can't lose an animal quietly.** It refuses an empty folder, an animal without a map, and any playable animal that would leave without `--remove <id>`. `ranges` refuses an animal without a map before its first file.
 - **The three tiny ranges already show** on the journal map (dot and ring) and on the globe (icon), phone and desktop. Nothing was changed for them. The mark is pale on the light sea (2.39 to 1), but that is the color of every range map.
 
