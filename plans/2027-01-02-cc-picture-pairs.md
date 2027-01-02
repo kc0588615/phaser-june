@@ -683,6 +683,13 @@ Reviewed `agent/cc-picture-pairs` at `ec7152ae` against local `origin/main` at `
 
 ## Release
 
+- **Merge:** `b4f3e676` (PR #127), 2027-01-02. `main` was still `699cbb72`, so there was nothing to rebase and the final Verification stands.
+- **CI:** `check` passes, and three of the four E2E jobs. `e2e (panel,journal)` failed twice (one rerun), each time on one step: "panel: with an animal up, the witness intro comes once, after the first hint, and the hint returns". It is the parked 20-second timing check (issue #122), which fails on `main` too and passes here. Merged anyway, as the owner's rule says. Run: https://github.com/kc0588615/phaser-june/actions/runs/53292812085
+- **Deploy:** `deploy critter-connect: live at https://critterconnect.org`. `version.txt` shows the merge commit. Log: `/srv/critter-ai/agent-state/missions/cc-picture-pairs/deploy.log`.
+- **Smoke:** 19 of 19 OK: seven pages 200, two boards drawn, and every picture check of `live-check.mjs`. Log: `release-smoke.log`, same folder.
+
+Result: done
+
 ## Decisions
 
 From the Architecture (2027-01-02), as revised after the reviews. The reasons stand there.
@@ -738,10 +745,11 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - 2027-01-02 10:04 UTC · Code review (Astra): approve with changes, one must-fix: the emoji's dark edge is a blur, so it doesn't reach the 3 to 1 that the check says. Checked: measured on 12 faces, four gems and two sizes (`$S/scripts/edge-contrast.mjs`); it is so, and a solid edge mends most of it. Added as S5. No code changed.
 - 2027-01-02 10:31 UTC · S5: a solid edge round the gems' emoji, .07em wide, on the board and on the screen from one list. Red first: on the blur 170 of 180 emoji and gems failed the new pixel check; now each stands out along 94% or more of its outline at 19 px. The board's own texture, read from screenshots of three rounds with the moon on three gems: 95% or more (the blur: 0 to 67%). Checked: typecheck, lint, 329 unit tests; alike questions the same, with every spare; row arrows hide 0% of every face; deck fingerprint `c2a54f37`; two new readers name 38 of 38 each; E2E `panel,chapter,deals` 1600/1600. Seen (`$S/look-s5/`): the boards of South America 75 and Africa 94 with their toys, and South America 29. The before-and-after sheet made again and looked at.
 - 2027-01-02 11:44 UTC · Final verification, on `5b7a6199`: full E2E 5076/5076 in nine parts, nothing failed or not reached, no console error; typecheck, lint, 329 unit tests, build; deck fingerprint `c2a54f37`; the same questions alike; `live-check.mjs` all OK on the built app. Every picture the plan names looked at: the answered cards at 390x844 and 375x548, light and dark, five boards, the turtle clue grid, both sheets. H59 added. No code changed.
+- 2027-01-02 12:19 UTC · Release: PR #127 merged (`b4f3e676`) and deployed; the live smoke passes, 19 of 19. CI's `check` passes; its panel E2E failed twice on the parked hint check (issue #122) only.
 
 ## Summary
 
-**Done.** The clue pictures now read as sets, and fresh water and the sea look like opposites.
+**Done and live** (PR #127, merge `b4f3e676`; 19 of 19 live checks pass). The clue pictures now read as sets, and fresh water and the sea look like opposites.
 
 **What changed**
 - **Redrawn (six):** fresh water, sea, land and coasts are one scene with one pin, and only what is under the pin differs. Caves fills the card, and day & night stands on the same ground as the others.
@@ -758,6 +766,8 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - One spare was used: spines is a needle 🪡, because a cactus alone says "desert".
 
 **Verification:** E2E 5076/5076, 329 unit tests, typecheck, lint, build. Artifact: `/srv/critter-ai/agent-state/missions/cc-picture-pairs/e2e-final/` (`report.json`, `run.log`, screenshots). To repeat it: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh`. Before and after: `docs/playtests/2027-01-02-picture-pairs.png`.
+
+**CI:** `check` passes. Its E2E job `panel,journal` failed twice on one step, "the witness intro comes once, after the first hint, and the hint returns": the parked timing check (issue #122), not this change. [Run](https://github.com/kc0588615/phaser-june/actions/runs/53292812085).
 
 **Reviews:** Fable, Astra and Gemini on the design, and Astra on the code: all "approve with changes", and every must-fix is done.
 
