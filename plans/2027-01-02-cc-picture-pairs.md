@@ -2,7 +2,7 @@
 mission: cc-picture-pairs
 project: critter-connect
 branch: agent/cc-picture-pairs
-status: active
+status: done
 started: 2027-01-02 07:36 UTC
 ---
 
@@ -561,7 +561,7 @@ Four steps of work and one fix from the code review (S5), then the final verific
   - **Check:** (Q); (D); `revised-check.mjs`; `revised-faces.mjs`: row arrows 0%; the fingerprint `c2a54f37`; (E) with `panel,chapter,deals`; (A).
   - **The share, as measured:** 90% of each mark's outline, read within 2 px of a 3x screenshot (under one CSS px). The faintest of the 180 emoji and gems has 94% (🍖 on green), most have 100%; the 4 points between are room for another version of the emoji font. The blur had 0 to 90%, and 170 of the 180 failed.
 
-- [ ] **V. Final verification, the artifact, the Summary and the owner's item.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, and `status: done`.
+- [x] **V. Final verification, the artifact, the Summary and the owner's item.** Last, in a session of its own, once `## Code review (Astra)` is filled and the fixes it asked for are done as steps above this one. If that section is still empty, the review is this session's unit of work (mission step 6): do it and leave this item open. Then everything under **Verification**, and `status: done`.
 
 ### Reader tests
 
@@ -719,6 +719,8 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - **S5, the edge is .07em wide,** not .06: at .06 the landscape faces (🏞️ on orange and blue, 🌅 and 🏜️ on blue) had only 75 to 85% of their outline clear at 19 px. At .08 it gets heavy and uneven, and starts to fill 🪡 and 🌾.
 - **S5, the board is read within 5 px of the outline,** not 2 (`$S/scripts/board-edge.mjs`): its canvas has one pixel for three of the screen's, as on `main`, and rounds a glyph to its own pixels. The old blur still fails that reading (0 to 67%).
 - **S5, for Verification 5:** the check "the edges of the gems' emoji are at least 3 to 1" became two in `scripts/e2e/gemFaces.mjs`: every emoji face was read on every gem, and each stands out along 90% of its outline.
+- **V, checks lost since cc-guess-dots:** one kind, the grounds' contrast check, renamed in S1 (above). The other new kinds are this mission's (fresh water answered yes and no, the gems' faces) and the `guesses` part's, which depend on how a run goes.
+- **V, the artifact's `land/`** was filmed in S1. The drawings and the band haven't changed since; only the gems' edge did, and it isn't in those pictures.
 
 ## Log
 
@@ -735,5 +737,37 @@ From the Architecture (2027-01-02), as revised after the reviews. The reasons st
 - 2027-01-02 09:59 UTC · S4: the before-and-after sheet, `docs/playtests/2027-01-02-picture-pairs.png` (all 38 drawn questions by set, 659 kB; the script stops if one is missing), and the release's tools in `$S`: `scripts/live-check.mjs`, `release-smoke.sh`, `handoff-item.md`. Checked: the whole sheet looked at; `live-check.mjs` says OK on every check on the dev server, and BAD on checks 1 to 5 on today's live site; `bash -n` passes, the smoke itself runs at the release; typecheck, lint, 329 unit tests.
 - 2027-01-02 10:04 UTC · Code review (Astra): approve with changes, one must-fix: the emoji's dark edge is a blur, so it doesn't reach the 3 to 1 that the check says. Checked: measured on 12 faces, four gems and two sizes (`$S/scripts/edge-contrast.mjs`); it is so, and a solid edge mends most of it. Added as S5. No code changed.
 - 2027-01-02 10:31 UTC · S5: a solid edge round the gems' emoji, .07em wide, on the board and on the screen from one list. Red first: on the blur 170 of 180 emoji and gems failed the new pixel check; now each stands out along 94% or more of its outline at 19 px. The board's own texture, read from screenshots of three rounds with the moon on three gems: 95% or more (the blur: 0 to 67%). Checked: typecheck, lint, 329 unit tests; alike questions the same, with every spare; row arrows hide 0% of every face; deck fingerprint `c2a54f37`; two new readers name 38 of 38 each; E2E `panel,chapter,deals` 1600/1600. Seen (`$S/look-s5/`): the boards of South America 75 and Africa 94 with their toys, and South America 29. The before-and-after sheet made again and looked at.
+- 2027-01-02 11:44 UTC · Final verification, on `5b7a6199`: full E2E 5076/5076 in nine parts, nothing failed or not reached, no console error; typecheck, lint, 329 unit tests, build; deck fingerprint `c2a54f37`; the same questions alike; `live-check.mjs` all OK on the built app. Every picture the plan names looked at: the answered cards at 390x844 and 375x548, light and dark, five boards, the turtle clue grid, both sheets. H59 added. No code changed.
 
 ## Summary
+
+**Done.** The clue pictures now read as sets, and fresh water and the sea look like opposites.
+
+**What changed**
+- **Redrawn (six):** fresh water, sea, land and coasts are one scene with one pin, and only what is under the pin differs. Caves fills the card, and day & night stands on the same ground as the others.
+- **Restyled:** the seven places drawn as a pattern (forest, savanna, shrubland, grassland, wetlands, rocky places, desert) show their color before the answer. Every drawing has one yes (a green band, ✓) and one no (a hatched band, ✗), and stays whole inside it.
+- **Kept:** all the other drawings, the weight bars, the maps and the witness notes.
+- **Gems:** new faces for savanna, groups, land, wetlands, grassland, spines and the three "young" questions; forests and "lives in trees" swapped. Every emoji has a thin solid edge, and letters are black.
+- **The rule** is in `docs/CONTENT_SOURCES.md#adding-a-drawing`.
+- **The turtle rounds** use the same pictures, so they changed too. None of their words did.
+- **Not changed:** decks, rules, content, database. No content build is needed.
+
+**Readers** (fresh agents, told nothing)
+- Before, ten pairs didn't look like one set, sea and fresh water among them, and seven gem emoji said something else.
+- After, they named every place and habit right, small and grey and answered too. Sea and fresh water: told apart, and one set. All faces right for the last two readers.
+- One spare was used: spines is a needle 🪡, because a cactus alone says "desert".
+
+**Verification:** E2E 5076/5076, 329 unit tests, typecheck, lint, build. Artifact: `/srv/critter-ai/agent-state/missions/cc-picture-pairs/e2e-final/` (`report.json`, `run.log`, screenshots). To repeat it: `CHROME_PATH=~/.local/bin/chrome-nosandbox E2E_TIMEOUT_MIN=110 npm run e2e:fresh`. Before and after: `docs/playtests/2027-01-02-picture-pairs.png`.
+
+**Reviews:** Fable, Astra and Gemini on the design, and Astra on the code: all "approve with changes", and every must-fix is done.
+
+**Left open**
+- Rocky places and caves still don't look like one set. One more try didn't help and was dropped.
+- Land's brown block is a guess when seen alone. 🪡 and 🌳🌾 are hard to make out at the smallest size.
+- On the smallest screens the weight bars show no numbers, as before.
+- Emoji on other phones, iPhones above all, weren't seen.
+- The website's screenshots are of 2026-11-02 and show the old gems.
+- Outside this mission: both tapirs are listed as "bare skin", though they have short hair.
+- Astra's suggestions, not done: the chapter E2E should check that both emoji of a face can be seen; the body and life pictures, whose answered cards have the new bands, should get naming readers; screen readers should skip the decorative emoji.
+
+**For the owner:** H59, judge the before-and-after sheet.
