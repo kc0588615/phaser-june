@@ -55,7 +55,7 @@ The witness notes' drawings, except one that clashes with a redrawn question; ph
 
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
-- [ ] Fable review: `architecture-reviewer`
+- [x] Fable review: `architecture-reviewer`
 - [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
@@ -317,6 +317,30 @@ Seen on the prototypes by the lead, not settled:
 
 ## Architecture review (Fable)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. **The sea's answered card doesn't say sea** (the reviewers' first point: yes, fix it). With `breaker(30, 14)` from x −46.4 the curls stand at x 2–7 and 32–37, y 6–12, and the round (18, 18, r 17) is only x 4–32 wide there. So it cuts the left curl in half and the right one away. At 53x40 px what is left is a blue round with a pin (enlarged: `$S/proto/fable/zoom.png`, made with the prototype's own `card`). That is what the Baseline readers said of today's fresh water. Put one whole crest inside the round, beside the pin. The simplest way: the sea takes the coast's breaker (19 by 11.5). It fits whole, and the two then share a scale, as the plan's own rule asks.
+   - The same for every scene: what tells it must lie inside the round **and** clear of the corner sign. At the smallest card the sign (centre 96,66, r 19.2) hides the round's lower right: about 11 units round (38, 30) in the drawing. Fresh water's right bank is a sliver about 3 px wide there, so "both banks still show" holds only at full size. Its left bank, bowl and pin are enough; say so, and keep the sea's crest up and left.
+2. **Section 7 tests open cards only, and not the new neighbours.** The Baseline's pair sheets (`pairs-blind*.png`) and the "alone" test show the open card. D3 makes every answered place a round cut from a scene drawn for the whole card, and that is what stays on screen. Without a test the fault in 1 passes. Add:
+   - to "alone": the sea and fresh water as yes and as no, at the smallest card, in grey, with the same pass rule;
+   - to the pairs: fresh water / coasts and land / coasts. The Baseline's 25 lack them, and the redraw makes these alike in all but one thing (the brief: "for each pair").
+
+MISSED:
+1. **With D2, the round can't be seen inside a yes.** A ground's fill against `PAINT.yes`: forest 1.16, grassland 1.40, wetlands 1.55, rocky 1.65, shrubland 1.67, savanna 1.88, desert 2.00. Paper is 2.61 today. The scenes' earth is 1.20. So for the places asked most, "green round the drawing" is a green card with a few marks. The ✓ and the solid edge still say yes, so no rule breaks, but the one yes looks like two again. A thin ink ring round the window, as `Note` has a soft one, mends it for every card in one line.
+2. **The `panel` E2E may never show a scene.** Its loop (`panel.mjs:604`) takes one `ground` and the first `tag` it finds, which can be a round one. So the new path (a tag that fills the card while open and closes to the round once answered) isn't sure to run in the app, or to be in the `31-panel-drawn-*` screenshots that section 7 leans on. Add fresh water (15 in 100 rounds) to that loop.
+3. **`faceScale` can't go by length.** ☀️ and 🏞️ are two code points, 1️⃣ is three, "XL" is two letters. Say how a two-emoji face is told (two `\p{Extended_Pictographic}`), or the planner will guess.
+4. **D9 leaves out day / night.** Both readers said "not one set" (no sky against a full dark one), and the audit keeps both. Record it with its reason, as for desert, shell and spines.
+
+Checked and found right: the cited lines; the scene covers the card at both sizes (x −7 to 140, y −5 to 101 at full size); every ground line is 3.7 to 1 or more on its fill; the dealer, `chapterRules.ts` and `deals.mjs` only ask whether faces are equal, and the new table keeps all non-region faces different; each question has its own gem in a round, so alike faces never have to be told apart there; the holders of caves, sea, coasts, spines and shell in `held.txt`; no chapter copy names a picture's look; `FACE_INK` in `src/game/` is outside the theme check's roots.
+
+SHOULD-CONSIDER:
+1. **D2 (the reviewers' second point): keep it.** Without it the redraw itself makes the split the readers named: five coloured scenes beside seven line drawings. Rocky (lines on white) wouldn't pair with caves (grey stone), which the plan promises, and wetlands would leave fresh water, which is "one set" today. No line changes and the fills are the owner's. But settle it before coding: give blocks 1 and 2 of `$S/proto/places.png` to the two set readers, and put their answer in the owner's item.
+2. **Make D2's undo truly one line:** keep the `drawings.mjs` check on the paper too. Every ground passes it today (5.2 or more), and then an undo needs no E2E change.
+3. **Young: try plain "1", "3", "10" in the letters' ink,** drawn by a text font that `faceStyle` picks only for a face with no emoji in it. No spill on any phone, no likeness to the region arrows, the same style as S to XL, and the emoji font order stays as the plan rightly left it. Put them on the face sheet beside the keycaps.
+4. **Land's 📍 names what all four scene cards share,** so by the plan's own rule it says none of them; the readers read it as land from today's picture. In the after test, also ask which of the four scene cards the face goes with. If they split, 🟫. And 🌵: Noto's 🏜️ has a cactus in it too, so watch for "desert".
+5. **On the after sheet, look at the blue busts (👤 👥 👤👥) on the blue gem and the red pin on the orange one.** D5 names only the moon, sun, hand and egg, and these are as close to their gem's colour.
+
 ## Architecture review (Astra)
 
 ## Architecture review (Gemini)
@@ -350,5 +374,6 @@ From the Architecture (2027-01-02), before the reviews. The reasons stand there.
 
 - 2027-01-02 07:55 UTC · Baseline: typecheck, lint, 329 unit tests pass; E2E `panel,deals` 607/607 here. Every picture put on sheets by set, and shown to two new readers: no pair is mistaken, but ten aren't drawn as one set (fresh water and sea among them), and seven gem emoji say something else. Counted which pictures meet in a round. No code changed.
 - 2027-01-02 08:06 UTC · Architecture: six redraws (fresh water, sea, land and coasts as one scene; caves; day & night), the grounds in colour from the start, one yes and one no, eleven gem faces. Checked: the prototypes looked at, the code it cites read, and the new faces keep the same questions alike (`$S/proto/alike.mjs`). No code changed.
+- 2027-01-02 08:17 UTC · Fable review: approve with changes. Two must-fix items: the sea's crest is cut away once the card is answered, and the reader tests must cover the answered cards and two new pairs. It backs D2, the grounds in colour. Checked: its picture of the answered cards looked at, and its E2E finding read in `panel.mjs`. No code changed.
 
 ## Summary
