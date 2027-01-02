@@ -56,7 +56,7 @@ The witness notes' drawings, except one that clashes with a redrawn question; ph
 - [x] Baseline: install, migrate, run typecheck, lint, unit and E2E tests; record the results under Baseline
 - [x] Architecture: `architect` writes findings and the target design
 - [x] Fable review: `architecture-reviewer`
-- [ ] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
+- [x] Astra review: `astra-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Gemini review: `gemini-review` (write "Skipped: <reason>" if it's unavailable)
 - [ ] Revision: `architect` resolves MUST-FIX items (check off as "none needed" if there are none)
 - [ ] Steps: `planner` writes Steps and Verification
@@ -343,6 +343,21 @@ SHOULD-CONSIDER:
 
 ## Architecture review (Astra)
 
+VERDICT: APPROVE_WITH_CHANGES
+
+MUST-FIX:
+1. The shared answer frame clips essential visual information. The prototype loses the sea’s breaking waves and compact savanna’s grass. Require every drawing’s distinguishing features to survive the answered window and corner sign.
+2. Section 7 cannot reliably detect that regression. Test recognition in open, yes and no states at the smallest size in greyscale. Explicitly exercise a scene in the panel E2E.
+
+SHOULD-CONSIDER:
+1. Keep D2. Consistent fills bring the grounds and scenes together without redrawing accepted artwork.
+2. Keep face selection and scaling metadata together so React and Phaser cannot interpret compound faces differently.
+3. Compare the complete face-equivalence groups against the baseline after every fallback. A sampled deal fingerprint alone cannot prove unchanged dealing rules.
+4. Test whether readers associate the land pin with land specifically, since all four water scenes share it.
+5. Remote freshness is unverified. The read-only workspace blocked fetching. Reviewed `agent/cc-picture-pairs` at `1bdc4a09`.
+
+**Checked by the lead, for the Revision:** must-fix 1 is right, and wider than Fable's point. In `$S/proto/places.png`, at the smallest size, an answered savanna is one tree with no grass, and an answered forest is one tree too, close to the "lives in trees" picture. Today a "no" already looks so; the one yes (D3) makes it so for a "yes" as well. On its 5th point: `git fetch` ran just before this review, and `origin/main` had nothing new.
+
 ## Architecture review (Gemini)
 
 ## Revision notes
@@ -375,5 +390,6 @@ From the Architecture (2027-01-02), before the reviews. The reasons stand there.
 - 2027-01-02 07:55 UTC · Baseline: typecheck, lint, 329 unit tests pass; E2E `panel,deals` 607/607 here. Every picture put on sheets by set, and shown to two new readers: no pair is mistaken, but ten aren't drawn as one set (fresh water and sea among them), and seven gem emoji say something else. Counted which pictures meet in a round. No code changed.
 - 2027-01-02 08:06 UTC · Architecture: six redraws (fresh water, sea, land and coasts as one scene; caves; day & night), the grounds in colour from the start, one yes and one no, eleven gem faces. Checked: the prototypes looked at, the code it cites read, and the new faces keep the same questions alike (`$S/proto/alike.mjs`). No code changed.
 - 2027-01-02 08:17 UTC · Fable review: approve with changes. Two must-fix items: the sea's crest is cut away once the card is answered, and the reader tests must cover the answered cards and two new pairs. It backs D2, the grounds in colour. Checked: its picture of the answered cards looked at, and its E2E finding read in `panel.mjs`. No code changed.
+- 2027-01-02 08:18 UTC · Astra review: approve with changes. Two must-fix items, both widening Fable's: every drawing must still say its word in the answered window beside the sign (savanna loses its grass there), and the tests must cover open, yes and no at the smallest size, with a scene in the `panel` E2E. Checked: the savanna claim holds on the prototype sheet. No code changed.
 
 ## Summary
